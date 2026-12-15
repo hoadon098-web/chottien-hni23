@@ -1588,7 +1588,7 @@ def t1_f18_04(h: HNI23Harness) -> None:
         ztog = s.page.locator("button.btn-toggle-group[data-act-click*='toggleZeroPaymentRows']")
         if ztog.count() > 0 and ztog.first.is_visible():
             ztog.first.click()
-        s.page.locator("button.btn-other-rows").click()
+        s.page.locator("button.btn-other-rows").first.click()
         assert "ONEPAY" in s.page.locator("#sec1-table").inner_text()
         assert "Giảm trừ tiền dịch vụ" in s.page.locator("#sec1-table").inner_text()
         s.assert_no_runtime_errors()

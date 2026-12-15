@@ -498,7 +498,7 @@ test("extractUnknownStaffInfo extracts 6-digit erpCode without \\x08 regex corru
 
 test("version numbering enforces V<major>.<0..5> rollover to next major (V10.5 -> V11.0)", () => {
   const appVer = vm.runInContext("APP_VERSION", sb);
-  assert.equal(appVer, "V19.2");
+  assert.equal(appVer, "V19.3");
   assert.match(appVer, /^V\d+\.[0-5]$/);
   assert.equal(sb.nextHniAppVersion("V10.0"), "V10.1");
   assert.equal(sb.nextHniAppVersion("V10.1"), "V10.2");
@@ -1075,17 +1075,17 @@ test("V11.0 STAFF_ALWAYS_OPEN_KEYS keeps exact 9 staff rows open and blocks dire
   }
 });
 
-test("V19.2 APP_VERSION is V19.2 and built index.html/sw.js match when provided", () => {
-  assert.equal(vm.runInContext("APP_VERSION", sb), "V19.2");
+test("V19.3 APP_VERSION is V19.3 and built index.html/sw.js match when provided", () => {
+  assert.equal(vm.runInContext("APP_VERSION", sb), "V19.3");
   const swPath = process.env.HNI23_BUILD_SW;
   const htmlPath = process.env.HNI23_BUILD_HTML;
   if (swPath && fs.existsSync(swPath)) {
     const swTxt = fs.readFileSync(swPath, "utf8");
-    assert.ok(swTxt.includes("V19.2"), "Built sw.js should include V19.2");
+    assert.ok(swTxt.includes("V19.3"), "Built sw.js should include V19.3");
   }
   if (htmlPath && fs.existsSync(htmlPath)) {
     const htmlTxt = fs.readFileSync(htmlPath, "utf8");
-    assert.ok(htmlTxt.includes("V19.2"), "Built index.html should include V19.2");
+    assert.ok(htmlTxt.includes("V19.3"), "Built index.html should include V19.3");
   }
 });
 
