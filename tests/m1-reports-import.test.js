@@ -686,6 +686,17 @@ function loadM1Sandbox() {
   sandbox.globalThis = sandbox;
 
   vm.createContext(sandbox);
+  // V19.3: ghim đồng hồ sandbox lúc 12:00 giờ VN (05:00 UTC) của ngày UTC hôm nay, chạy tiếp theo thời gian thật.
+  // Trước đây unit test chạy theo giờ thật nên hỏng từ 23h tới 24h giờ VN (V19.0: NV tự khóa sổ ngày hôm nay lúc 23h).
+  vm.runInContext(`(() => {
+    const RealDate = Date, start = RealDate.now(), n = new RealDate(start);
+    const base = RealDate.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 5, 0, 0);
+    class PinnedDate extends RealDate {
+      constructor(...a) { if (a.length === 0) super(base + (RealDate.now() - start)); else super(...a); }
+      static now() { return base + (RealDate.now() - start); }
+    }
+    globalThis.Date = PinnedDate;
+  })()`, sandbox);
   vm.runInContext(combined, sandbox, { filename: "hni23-m1-bundle.js" });
 
   sandbox.__saveDBCalls = [];
