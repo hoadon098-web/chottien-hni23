@@ -1,0 +1,163 @@
+// Lấy access token Google bằng Service Account, gọi Firebase RTDB / Identity Toolkit.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+import { DEFAULT_FIREBASE_DB_URL, getFetch, getNowMs, getProjectId, GOOGLE_TOKEN_URL, IDKIT_BASE, OAUTH_SCOPES, tokenCache } from "./01-config-http.js";
+
+function base64UrlEncodeBytes(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlEncodeStr(str) {
+  return base64UrlEncodeBytes(new TextEncoder().encode(str));
+}
+
+function pemToArrayBuffer(pem) {
+  const cleaned = String(pem || "")
+    .replace(/\\n/g, "\n")
+    .replace(/-----BEGIN [^-]+-----/g, "")
+    .replace(/-----END [^-]+-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(cleaned);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+async function importServiceAccountKey(pem) {
+  const der = pemToArrayBuffer(pem);
+  return crypto.subtle.importKey(
+    "pkcs8",
+    der,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+}
+
+export async function getGoogleAccessToken(env, deps) {
+  const projectId = getProjectId(env);
+  const clientEmail = String((env && env.FIREBASE_CLIENT_EMAIL) || "").trim();
+  const privateKeyPem = String((env && env.FIREBASE_PRIVATE_KEY) || "").trim();
+  if (!projectId || !clientEmail || !privateKeyPem) {
+    const err = new Error("Thiếu cấu hình Service Account (FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY) trên Worker.");
+    err.status = 500;
+    err.code = "WORKER_MISCONFIGURED";
+    throw err;
+  }
+
+  const cacheKey = `${projectId}:${clientEmail}:${privateKeyPem.slice(-24)}`;
+  const nowSec = Math.floor(getNowMs(deps) / 1000);
+  const cached = tokenCache.get(cacheKey);
+  if (cached && cached.accessToken && cached.expSec > nowSec + 120) {
+    return cached.accessToken;
+  }
+
+  const headerB64 = base64UrlEncodeStr(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claimB64 = base64UrlEncodeStr(JSON.stringify({
+    iss: clientEmail,
+    scope: OAUTH_SCOPES,
+    aud: GOOGLE_TOKEN_URL,
+    iat: nowSec,
+    exp: nowSec + 3600
+  }));
+  const signingInput = `${headerB64}.${claimB64}`;
+  const key = await importServiceAccountKey(privateKeyPem);
+  const sigBuf = await crypto.subtle.sign(
+    { name: "RSASSA-PKCS1-v1_5" },
+    key,
+    new TextEncoder().encode(signingInput)
+  );
+  const assertion = `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sigBuf))}`;
+
+  const fetchImpl = getFetch(deps);
+  const body = `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${encodeURIComponent(assertion)}`;
+  const res = await fetchImpl(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    const err = new Error(`Không lấy được Google OAuth2 Access Token (${data.error_description || data.error || res.status}).`);
+    err.status = 502;
+    err.code = "GOOGLE_OAUTH_FAILED";
+    throw err;
+  }
+  const expiresIn = Math.max(300, Number(data.expires_in) || 3600);
+  tokenCache.set(cacheKey, { accessToken: data.access_token, expSec: nowSec + expiresIn });
+  return data.access_token;
+}
+
+export function getDbBaseUrl(env) {
+  return String((env && env.FIREBASE_DB_URL) || DEFAULT_FIREBASE_DB_URL).trim().replace(/\/+$/, "");
+}
+
+export async function rtdbRequest(env, accessToken, path, opts, deps) {
+  const dbBase = getDbBaseUrl(env);
+  if (!dbBase) {
+    const err = new Error("Thiếu FIREBASE_DB_URL trên Worker.");
+    err.status = 500;
+    err.code = "WORKER_MISCONFIGURED";
+    throw err;
+  }
+  const cleanPath = String(path || "").replace(/^\/+/, "");
+  const query = opts && opts.shallow ? "?shallow=true&" : "?";
+  const url = `${dbBase}/${cleanPath}.json${query}access_token=${encodeURIComponent(accessToken)}`;
+  const fetchImpl = getFetch(deps);
+  const method = (opts && opts.method) || "GET";
+  const fetchOpts = { method, headers: {} };
+  if (opts && Object.prototype.hasOwnProperty.call(opts, "body")) {
+    fetchOpts.headers["Content-Type"] = "application/json";
+    fetchOpts.body = JSON.stringify(opts.body);
+  }
+  const res = await fetchImpl(url, fetchOpts);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error((data && data.error) || `RTDB ${method} ${cleanPath} lỗi (${res.status})`);
+    err.status = res.status >= 400 ? res.status : 502;
+    err.code = "RTDB_ERROR";
+    throw err;
+  }
+  return data;
+}
+
+export async function idkitRequest(env, accessToken, suffixPath, bodyObj, deps) {
+  const projectId = getProjectId(env);
+  const url = `${IDKIT_BASE}/projects/${encodeURIComponent(projectId)}/${suffixPath.replace(/^\/+/, "")}`;
+  const fetchImpl = getFetch(deps);
+  const res = await fetchImpl(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${accessToken}`
+    },
+    body: JSON.stringify(bodyObj || {})
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = (data && data.error && data.error.message) || `Identity Toolkit HTTP ${res.status}`;
+    const err = new Error(msg);
+    err.status = res.status;
+    err.idkitMessage = msg;
+    throw err;
+  }
+  return data;
+}
+
+export function unwrapRtdbPayload(node) {
+  if (!node) return null;
+  if (typeof node === "object" && typeof node.payload === "string") {
+    try {
+      const parsed = JSON.parse(node.payload);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch {}
+  }
+  return node;
+}
+
+export function extractRoleString(roleRec) {
+  if (typeof roleRec === "string") return roleRec.trim().toLowerCase();
+  if (roleRec && typeof roleRec === "object") return String(roleRec.role || "").trim().toLowerCase();
+  return "";
+}

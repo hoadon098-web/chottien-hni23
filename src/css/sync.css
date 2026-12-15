@@ -1,0 +1,42 @@
+/* V18.3: nút ⚠️ Xung đột, ô Cloud báo đỏ khi chờ gửi quá lâu, màn hình Xung đột & Lịch sử sửa */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.nav-tool-btn.btn-conflict-center[hidden] { display: none; }
+.nav-tool-btn.btn-conflict-center { gap: 4px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-weight: 800; }
+.nav-tool-btn.btn-conflict-center.has-unseen { background: #dc2626; border-color: #b91c1c; color: #fff; }
+.conflict-badge-count { min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.nav-tool-btn.btn-cloud-live.cloud-st-stale { background: #fef2f2; border-color: #dc2626; color: #991b1b; }
+.nav-tool-btn.btn-cloud-live.cloud-st-stale .cloud-dot { background: #dc2626; }
+
+.modal.conflict-center { width: min(760px, 96vw); max-width: 760px; max-height: 88vh; display: flex; flex-direction: column; }
+.conflict-center-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.conflict-center-head h3 { margin: 0; color: #9a3412; }
+.conflict-center-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.conflict-tabs { display: flex; gap: 6px; margin: 10px 0; }
+.conflict-tabs button { flex: 1; min-height: 40px; border: 1px solid var(--border); background: #f8fafc; border-radius: 8px; font-weight: 700; cursor: pointer; color: #0f172a; }
+.conflict-tabs button.is-active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.conflict-center-body { overflow: auto; flex: 1; min-height: 120px; }
+.cf-card { border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #fff; }
+.cf-card.cf-conflict { border-left-color: #dc2626; }
+.cf-card.cf-backup { border-left-color: #f59e0b; }
+.cf-card.cf-hist { border-left-color: #64748b; }
+.cf-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13.5px; color: #0f172a; }
+.cf-head .cf-del { margin-left: auto; }
+.cf-reason, .cf-sub { margin: 6px 0; color: #475569; font-size: 13px; }
+.cf-locked { margin: 4px 0; color: #b45309; font-weight: 700; }
+.cf-empty { padding: 16px; color: #64748b; text-align: center; }
+.cf-row { border-top: 1px solid #e2e8f0; padding: 8px 0 2px; }
+.cf-row-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: 13.5px; }
+.cf-row-label span { color: #475569; }
+.cf-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 6px; }
+.cf-opt { display: flex; flex-direction: column; gap: 3px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 9px; background: #f8fafc; font-variant-numeric: tabular-nums; }
+.cf-opt.is-cur { border-color: #86efac; background: #f0fdf4; }
+.cf-opt small { color: #64748b; font-size: 12px; }
+.cf-opt b { font-size: 15px; color: #0f172a; }
+.cf-opt button { align-self: flex-start; }
+.cf-cur { color: #15803d; font-weight: 700; font-size: 12px; }
+.cf-card ul { margin: 6px 0 0 18px; padding: 0; font-size: 13px; }
+
+@media (max-width: 640px) {
+  .modal.conflict-center { width: 100vw; max-height: 94vh; }
+  .cf-opt button, .cf-head .cf-del { min-height: 40px; }
+}

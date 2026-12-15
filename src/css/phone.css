@@ -1,0 +1,150 @@
+/* ==================== V18.2: UX ĐIỆN THOẠI (≤640px) — Nhân viên & Quản lý ====================
+   Chỉ đổi cách hiển thị, không đổi nghiệp vụ. Nạp sau cùng nên ghi đè các khối CSS cũ.
+   1. Thanh trên: 2 hàng (logo + tháng | các nút 1 hàng).
+   2. Thông báo nổi ở trên cùng, chạm để tắt — không che ô nhập / nút xác nhận ở đáy màn hình.
+   3. Nút & ô nhập ≥44px cho dễ bấm.
+   4. NV: Bảng kê tiền nộp lên trước Bảng I; nút xác nhận luôn ghi rõ chữ (xem JS renderStaffConfirmFab).
+   5. QL: 4 ô tóm tắt gọn 2×2; tiến độ lưới 3 cột; nút thao tác ngày tự giãn (V19.1); số Bảng I cùng cỡ; ô công nợ đủ rộng. */
+@media screen and (max-width: 640px) {
+  /* ---------- 1. Thanh trên ---------- */
+  html body header.nav-header { padding: 5px 8px; gap: 6px; }
+  /* V19.1: nút rộng theo chữ (không chia đều); Khóa chỉ còn ổ khóa, đứng đầu */
+  html body header.nav-header .nav-right-cluster { display: flex !important; flex-wrap: nowrap; align-items: stretch; gap: 5px; }
+  html body header.nav-header .nav-right-cluster > * { flex: 1 1 auto; min-width: 0; }
+  html body header.nav-header .nav-right-cluster .nav-tool-btn,
+  html body header.nav-header .nav-right-cluster .nav-dropdown-wrap > .nav-tool-btn {
+    width: 100%; min-height: 44px; padding: 3px 6px; font-size: 12px; line-height: 1.15;
+    justify-content: center; text-align: center; text-wrap: balance;
+ }
+  html body header.nav-header .nav-right-cluster > #btnLockNow { flex: 0 0 44px; width: 44px; padding: 0; order: -1; }
+  html body header.nav-header #btnLockNow .lk-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html body header.nav-header #btnLockNow .lk-svg { margin: 0; }
+  html body header.nav-header #btnHeaderSummary, html body header.nav-header #featureDropdownWrap > .nav-tool-btn { white-space: nowrap; }
+  html body header.nav-header .nav-right-cluster > #btnHeaderSummary, html body header.nav-header .nav-right-cluster > #featureDropdownWrap { min-width: max-content; }
+  html body header.nav-header #btnHeaderActAs .actas-ico { display: none; }
+  html body header.nav-header .nav-right-cluster .nav-dropdown-wrap { min-width: 0; }
+  html body header.nav-header .nav-right-cluster .nav-tool-btn > svg.ui-ico { display: none; }
+  html body header.nav-header #btnCloudSync .cloud-chip-txt { align-items: center; text-align: center; }
+  html body header.nav-header #btnCloudSync .cloud-chip-txt small { display: none; }
+  /* V19.1: chip Cloud 2 dòng "HNI23 / Đã đồng bộ" thay vì cắt "HNI2…" */
+  html body header.nav-header #btnCloudSync { gap: 5px; padding: 3px 6px; }
+  html body header.nav-header #btnCloudSync .cloud-chip-txt b { font-size: 12px !important; display: flex; flex-direction: column; align-items: center; white-space: nowrap; line-height: 1.15; overflow: visible; }
+  html body header.nav-header #btnCloudSync .cloud-chip-txt b > svg.ui-ico, html body header.nav-header #btnCloudSync .cloud-sep { display: none; }
+  html body header.nav-header #btnCloudSync .cloud-st-txt { display: block; font-size: 11px; font-weight: 600; }
+
+  /* ---------- 2. Thông báo nổi ---------- */
+  html body #hniToast.hni-toast {
+    left: 10px; right: 10px; bottom: auto; top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    max-width: none; transform: translateY(-14px); font-size: 13.5px; line-height: 1.35; padding: 11px 14px;
+ }
+  html body #hniToast.hni-toast.show { transform: translateY(0); pointer-events: auto; cursor: pointer; }
+
+  /* ---------- 3. Vùng chạm ---------- */
+  html body main#app .btn-sm, html body main#app .btn-toggle-group, html body main#app .ckdv-ro-badge { min-height: 44px !important; }
+  html body main#app .btn-toggle-group, html body main#app .ckdv-ro-badge { padding: 6px 10px; display: inline-flex; align-items: center; }
+  html body main#app .chk-pill, html body main#app .chk-todo-btn { min-height: 44px; }
+  html body main#app #sec1-table input.calc-input { height: 44px; }
+  html body main#app input.qty-input { height: 44px; font-size: 17px; }
+  html body main#app input.debt-edit-input { height: 44px; }
+  html body main#app .rep-switch { min-height: 44px; }
+
+  /* ---------- 4. Nhân viên: Bảng kê tiền nộp lên trước ---------- */
+  html body main#app .staff-side-row { display: flex; flex-direction: column; }
+  html body main#app .staff-side-row > #sec2-card { order: -1; }
+  html body main#app .staff-side-row > .staff-kpi-under { order: 1; }
+  html body #staffConfirmFab.fab-compact.is-expanded {
+    left: 10px !important; right: 10px; width: auto !important; max-width: none; height: 56px;
+ }
+  html body #staffConfirmFab.fab-compact.is-expanded .fab-ico { flex-basis: 52px; width: 52px; }
+  html body #staffConfirmFab.fab-compact.is-expanded .fab-body { min-width: 0; padding-right: 14px; }
+  html body #staffConfirmFab.fab-compact.is-expanded .fab-body b,
+  html body #staffConfirmFab.fab-compact.is-expanded .fab-body small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- 5. Quản lý ---------- */
+  /* 4 ô tóm tắt gọn 2×2; ô trống ("Chưa có số liệu") giữ cùng chiều cao ô có số -> gõ số đầu tiên bảng không bị nhảy */
+  html body main#app .day-kpi-strip:not(.staff-kpi-under) .day-kpi-box { padding: 5px 9px; }
+  html body main#app .day-kpi-strip:not(.staff-kpi-under) .day-kpi-box .k-val.k-empty { font-size: clamp(13px, 4.1vw, 17px); line-height: 1.2; color: #94a3b8; }
+  /* V19.1: tiến độ chốt ngày lưới 3 cột, thấy hết các bước, không phải vuốt ngang */
+  html body main#app .day-checklist-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  html body main#app .day-checklist-bar > strong { display: none; }
+  html body main#app .day-checklist-bar > .chk-pill, html body main#app .day-checklist-bar .chk-bar-actions { min-width: 0; white-space: normal; }
+  html body main#app .day-checklist-bar .chk-bar-actions { display: flex; width: auto; margin-left: 0; }
+  html body main#app .day-checklist-bar .chk-pill, html body main#app .day-checklist-bar .chk-todo-btn {
+    flex: 1 1 auto; min-width: 0; justify-content: center; gap: 4px; padding: 4px 6px; font-size: 12px; line-height: 1.2; text-align: center;
+ }
+  html body main#app .day-checklist-bar .chk-pill > span, html body main#app .day-checklist-bar .chk-todo-btn > span { white-space: normal; min-width: 0; }
+  /* nút thao tác ngày (In, Xóa, Kiểm tra sổ, Báo cáo, Khóa ngày): 3 nút 1 hàng; V19.1: hàng cuối thiếu nút thì các nút kéo rộng, không để ô trống */
+  html body main#app .upload-bar > div[style*="margin-left:auto"] {
+    margin-left: 0 !important; width: 100%; display: flex !important; flex-wrap: wrap; gap: 6px;
+ }
+  html body main#app .upload-bar > div[style*="margin-left:auto"] > *,
+  html body main#app .upload-bar > div[style*="margin-left:auto"] .day-action-dd-wrap > .btn-sm { width: 100%; min-width: 0; }
+  html body main#app .upload-bar > div[style*="margin-left:auto"] > * { flex: 1 1 calc(33.333% - 6px); }
+  html body main#app .upload-bar > div[style*="margin-left:auto"] .btn-sm { padding: 4px 6px; font-size: 12px; white-space: nowrap; gap: 4px; line-height: 1.15; justify-content: center; text-align: center; }
+  /* Bảng I: cột tên dòng rộng hơn để chữ không xuống 3–4 dòng */
+  html body main#app #sec1-table:not(.staff-single) th:first-child, html body main#app #sec1-table:not(.staff-single) td:first-child { width: 108px; min-width: 108px; max-width: 116px; line-height: 1.25; }
+  html body main#app #sec1-table:not(.staff-single) td:not(:first-child):not(:last-child) { min-width: 108px; }
+  /* V19.1: số ở ô nhập và ô tổng cùng cỡ 16px (≥16px để iPhone không tự phóng to khi chạm ô) */
+  html body main#app #sec1-table tr:not(.row-staff-confirm) > td:not(.left):not([colspan]) { font-size: 16px; font-variant-numeric: tabular-nums; }
+  /* V19.1: mục IV Công nợ — ô N-1 / N-2 đủ rộng cho 999.999.999; chỉ bảng vuốt ngang, cột "Hạng mục" đứng yên */
+  html body main#app #sec4-card .debt-summary-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  html body main#app #sec4-card .debt-summary-table th, html body main#app #sec4-card .debt-summary-table td { white-space: nowrap; font-size: 15px; font-variant-numeric: tabular-nums; }
+  html body main#app #sec4-card .debt-summary-table th:first-child, html body main#app #sec4-card .debt-summary-table td:first-child {
+    position: sticky; left: 0; z-index: 1; background: #fff; white-space: normal; min-width: 64px; max-width: 72px; font-size: 13px;
+ }
+  html body main#app #sec4-card .debt-summary-table .debt-edit-input { min-width: 134px; width: 134px; font-size: 16px; padding: 3px 4px; font-variant-numeric: tabular-nums; }
+}
+
+/* ---------- Hộp thoại: đỏ chỉ cho việc xóa / ghi đè / đăng xuất; cảnh báo thường dùng cam ---------- */
+.hni-tone-danger { border-top-color: #dc2626; }
+.hni-tone-danger .hni-dlg-okbtn { background: #dc2626; border-color: #dc2626; }
+html body .hni-tone-warn .hni-dlg-okbtn { background: #b45309; border-color: #b45309; }
+
+/* ---------- Hộp Xác nhận Mã NV (điện thoại): nút chính rộng, nằm trên cùng hàng nút ---------- */
+@media screen and (max-width: 640px) {
+  html body #staffErpUnlockModal .modal-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+  html body #staffErpUnlockModal .modal-footer > div { margin-left: 0 !important; width: 100%; }
+  html body #staffErpUnlockModal .modal-footer > div > button { flex: 1 1 0; min-height: 46px; }
+  html body #staffErpUnlockModal .modal-footer > button { width: 100%; min-height: 44px; }
+  html body #staffErpCodeInput { font-size: 20px; letter-spacing: .12em; min-height: 48px; }
+}
+
+/* ---------- Các màn phụ trên điện thoại ---------- */
+@media screen and (max-width: 640px) {
+  /* đang mở hộp (modal): thông báo xuống đáy để không che tiêu đề & nút Đóng */
+  html body:has(.modal-backdrop.open) #hniToast.hni-toast { top: auto !important; bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; transform: translateY(14px); }
+  html body:has(.modal-backdrop.open) #hniToast.hni-toast.show { transform: translateY(0); }
+  /* Nhân sự: bảng vuốt ngang trong khung, ô nhập gọn hơn */
+  html body #staffPopupContent { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  html body #staffPopupContent table input { min-width: 0; font-size: 16px; }
+  /* Nút Tính năng khi đang ở màn đặc biệt (Kiểm tra 31N, Nộp gộp...) không làm thanh trên cao thêm */
+  html body header.nav-header #btnFeatureMenu.is-active-tab { font-size: 11px; line-height: 1.1; }
+}
+
+/* ---------- V18.4: chuẩn chạm cho màn hình cảm ứng (điện thoại, máy tính bảng) ----------
+   Mọi nút / ô nhập ≥ 44px (chuẩn Apple/Google), chữ trong ô nhập ≥ 16px để iPhone không tự phóng to khi chạm. */
+@media (pointer: coarse) {
+  html body .lock-input, html body #cloudLoginGate input[type="email"], html body #cloudLoginGate input[type="password"],
+  html body #cloudLoginGate input[type="text"] { min-height: 48px; font-size: 16px; }
+  html body #gateCloudBtn { min-height: 48px; font-size: 16px; }
+  html body .pw-eye-btn { min-width: 44px; min-height: 44px; }
+  html body .shared-machine-chk { min-height: 48px; }
+  html body .shared-machine-chk input[type="checkbox"], html body #gateSharedMachineChk { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
+  html body header.nav-header .nav-date-pill { min-height: 44px; height: auto; padding-top: 0; padding-bottom: 0; }
+  html body header.nav-header .nav-date-pill select,
+  html body header.nav-header .nav-date-pill input[type="number"],
+  html body header.nav-header .nav-date-pill .btn-sm { height: 44px; min-height: 44px; font-size: 16px; }
+  html body main#app .btn-sm, html body main#app .btn-toggle-group, html body main#app .ckdv-ro-badge,
+  html body main#app .chk-pill, html body main#app .chk-todo-btn, html body main#app .day-inline-dropzone,
+  html body main#app .shared-pull-btn, html body main#app .rep-switch, html body .modal .btn-sm,
+  html body main#app .hd098-empty, html body main#app .hd098-btn-group button, html body main#app .btn-other-rows,
+  html body main#app .btn-print-staff-slip,
+  html body .modal-footer button, html body .hni-dlg-bd button { min-height: 44px; }
+  html body main#app input.calc-input, html body main#app #sec1-table input.calc-input,
+  html body main#app input.debt-edit-input { min-height: 44px; font-size: 16px; }
+  html body main#app input:not([type="checkbox"]):not([type="radio"]),
+  html body main#app select, html body main#app textarea,
+  html body .modal input:not([type="checkbox"]):not([type="radio"]), html body .modal select, html body .modal textarea,
+  html body .hni-dlg-bd input { font-size: 16px; }
+  html body main#app input[type="checkbox"], html body .modal input[type="checkbox"] { min-width: 24px; min-height: 24px; }
+}

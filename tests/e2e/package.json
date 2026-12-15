@@ -1,0 +1,8 @@
+{
+  "name": "hni23-e2e",
+  "private": true,
+  "description": "Thư viện cho E2E (V18.4): axe-core kiểm tra khả năng truy cập (tests/e2e/tier9_mobile.py T9-03).",
+  "devDependencies": {
+    "axe-core": "4.14.1"
+  }
+}

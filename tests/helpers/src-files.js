@@ -1,0 +1,33 @@
+"use strict";
+// V18.1: đọc nguồn đã chia nhỏ để test kiểm tra theo nội dung, không phụ thuộc cách chia file.
+const fs = require("node:fs");
+const path = require("node:path");
+
+// Ghép mọi file .js trong 1 thư mục module (vd "render-views"), theo thứ tự tên file.
+function readModuleDir(root, dirName) {
+  const dir = path.join(root, "src/js/modules", dirName);
+  return fs.readdirSync(dir).filter(f => f.endsWith(".js")).sort().map(f => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
+}
+
+// Đọc 1 khối CSS: file src/css/<name>.css hoặc thư mục src/css/<name>/ (ghép theo thứ tự tên).
+function readCss(root, name) {
+  const dir = path.join(root, "src/css", name);
+  if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+    return fs.readdirSync(dir).filter(f => f.endsWith(".css")).sort().map(f => fs.readFileSync(path.join(dir, f), "utf8")).join("");
+  }
+  return fs.readFileSync(dir + ".css", "utf8");
+}
+
+// Mọi file .css (kể cả trong thư mục con), trả về [{ name, css }].
+function listCssFiles(root) {
+  const base = path.join(root, "src/css");
+  const out = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p); else if (e.name.endsWith(".css")) out.push({ name: path.relative(base, p), css: fs.readFileSync(p, "utf8") });
+  } };
+  walk(base);
+  return out;
+}
+
+module.exports = { readModuleDir, readCss, listCssFiles };

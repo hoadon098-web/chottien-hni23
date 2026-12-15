@@ -1,0 +1,106 @@
+# Cấu trúc mã nguồn app (src/js)
+
+Từ V18.0 toàn bộ app là **module ES** trong `modules/` (có `import`/`export`, ranh giới do ngôn ngữ chặn).
+`build.py` gom chúng bằng esbuild (`tools/minify/bundle-modules.mjs`, điểm vào `modules/main.js`) thành một khối script.
+Ngoài thư mục `modules/` chỉ còn 3 script thường:
+
+- `app-version.js` — `const APP_VERSION = "..."` (build, release, CI và tính năng tự cập nhật dò dòng này). Module đọc
+  qua `getAppVersion()` (`modules/core`).
+- `00-store-switch-guard.js`, `09-ui-polish.js` — chạy trước / sau khối module, không gọi hàm nào của app.
+
+Các thư mục module:
+
+- `modules/main.js` — điểm vào: gắn `window.HNI`, chạy `runLoadTimeSetup()` rồi `init()` (`modules/boot/boot.js`).
+- `modules/boot/` — **khởi động** (V18.0): các việc lúc nạp trang theo đúng thứ tự cũ, mẫu Service Worker
+  (build chèn vào chỗ `"@@SW_TEMPLATE_JSON@@"`), hàm `init()`.
+- `modules/core/ui-actions.js` — **gắn sự kiện cho nút bấm** (V18.1): HTML khai báo `data-act-click="tênHàm(đối số); hàm2()"`
+  (tương tự `data-act-change/input/keydown/dragover/dragleave/drop`), cờ `@self @enter @stop @prevent @reset`. Đối số chỉ là
+  giá trị cố định hoặc `this.value/this.checked/this.files/this.dataset.x/event`.
+- `modules/action-registry.js` — danh sách hàm nút bấm được gọi, do `node tools/lint/gen-app-api.mjs` sinh ra từ chính
+  các thuộc tính `data-act-*` (và chuỗi `fn: \`...\`` của nút dựng động); import thẳng từng hàm nên sai tên là CI/esbuild báo lỗi.
+- `modules/app-api.js` — **`window.HNI`**: chỉ còn cho công cụ tờ rơi `src/toroi/host.js` và kiểm thử E2E. File do
+  `node tools/lint/gen-app-api.mjs` sinh ra từ các chỗ viết `HNI.x`; CI báo lỗi nếu thiếu/thừa.
+- `modules/pure/` — module thuần: chỉ nhận tham số và trả kết quả. ESLint chỉ cho dùng hàm có sẵn của JavaScript
+  và những gì đã `import` (không `document`, `window`, `localStorage`, biến của app).
+- `modules/state/` — **kho trạng thái** (V16.5): mỗi nhóm có 1 file, mỗi biến là `export let x` kèm
+  `export function setX(v)`. Module khác chỉ đọc được, không gán được.
+- `modules/core/` — **lõi**: `01-core-dialogs-state.js` (lưu/nạp dữ liệu, IndexedDB), `ui-dialogs.js` (V18.4: hộp thoại
+  `uiAlert` / `uiConfirm` / `uiPrompt` — import thẳng, không dùng `alert()`), `toroi-bridge.js` (V18.4: cầu nối tới công cụ tờ rơi), `02-month-day-calc.js`
+  (tạo tháng, tính số 1 ngày), `03-depositors-mb-slip.js` (người nộp, phiếu nộp MB), `safe-html.js` (V18.4: cửa duy nhất
+  chèn chuỗi HTML — `setHtml` / `appendHtml` có bộ lọc).
+- `modules/pwa-boot/` — **PWA / cài app / tải bộ file web** (`08`), phím tắt ô nhập số (`09`), kéo thả file (`10`).
+- `modules/undo-auth-admin/` — **hoàn tác / đăng nhập / quản trị**.
+- `modules/render-views/` — **hiển thị**.
+- `modules/print-export-storage/` — **in / xuất file / lưu trữ**.
+- `modules/cloud-sync/` — **đồng bộ Cloud** (sơ đồ trong `modules/cloud-sync/README.md`).
+- `modules/data-mutations/` — **sửa dữ liệu**.
+- `modules/reports-import/` — **nạp báo cáo**.
+
+| Module thuần | Nội dung |
+|---|---|
+| `app-constants.js` | Mệnh giá, dòng BM/DV, nhân viên mặc định, quy tắc thẻ, khóa hợp lệ, giới hạn |
+| `app-keys.js` | Khóa lưu trữ localStorage/IndexedDB, hằng cấu hình của các nhóm, `FIREBASE_SDK_VER` (V17.1) |
+| `data-sanitize.js` | Kiểm tra khóa tháng/ngày, kẹp số tiền, làm sạch & khử trùng lặp dữ liệu ngày/tháng |
+| `day-staff.js` | Danh sách NV thực tế của một ngày |
+| `format-vn.js` | Định dạng tiền, giờ VN, đọc số thành chữ, ghi chú NV |
+| `deposit-split.js` | Chia mệnh giá nộp tiền, chuẩn hóa người nộp |
+| `password-hash.js` | SHA-256 thuần JS, băm mật khẩu kéo giãn |
+| `erp-hash.js` | Băm mã ERP của NV (mã cửa hàng do app cài qua `setErpHashStoreIdProvider`) |
+| `report-text.js` | Đọc chữ báo cáo: tách dòng, số kiểu VN, đọc báo cáo CK DV / ERP |
+| `report-date.js` | (V18.4, tách từ `report-text.js`) Nhận ngày của báo cáo từ nội dung hoặc tên file |
+| `report-staff-names.js` | (V18.4, tách từ `report-text.js`) Nhận tên / mã NV trong báo cáo, gợi ý tên ngắn |
+| `sync-core.js` | Lõi đồng bộ: chuẩn hóa, tách/ghép lát NV |
+| `sync-merge.js` | (V18.4) Gộp 3 chiều, so sánh khác biệt |
+| `html-safety.js` | (V18.4) Luật lọc chuỗi HTML (thẻ / thuộc tính nguy hiểm) cho `core/safe-html.js` |
+
+Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint/architecture.mjs` (chạy trong CI):
+
+- **A.** Module thuần chỉ import module thuần cùng thư mục và không chạy lệnh nào khi nạp.
+- **B.** Hằng số viết HOA (`BM_ROWS`, `CARD_RULES`, ...) không bị sửa.
+- **C.** Biến trạng thái chỉ đổi bằng `setX(...)`; hàm `setX` của nhóm nào chỉ nhóm đó gọi, trừ các cửa công khai trong
+  `PUBLIC_STATE_SETTERS`.
+- **G.** Không module nào dùng `globalThis` (không còn cầu nối); chỉ `main.js` gắn `window.HNI`; `app-api.js` khớp đúng
+  các tên `HNI.x` đang dùng, `action-registry.js` khớp các nút `data-act-*`, không còn thuộc tính `on...=`; trong `src/js` không có file code nào khác ngoài 3 script thường ở trên.
+- **D.** Không hàm nào dài quá 200 dòng (kể cả callback).
+- **E.** (V18.4) Không file JS nào dài quá 900 dòng.
+- **H.** (V18.4) Không gán `.innerHTML` / `.outerHTML`, không `insertAdjacentHTML` / `document.write` ngoài `core/safe-html.js`.
+- **I.** (V18.4) Module không đặt / đọc biến riêng của app trên `window` (chỉ API trình duyệt + vài tên ngoài khối module
+  có chủ đích: Firebase SDK, `window.HNI`, cờ đổi cửa hàng của `00-store-switch-guard.js`). ESLint `no-alert` chặn `alert()`.
+
+Kiểm tra kiểu (`tools/lint/typecheck.mjs`, V18.4): TypeScript đọc JSDoc trong code JS (không có file `.ts`, không đổi cách
+build) — toàn app, module thuần thêm `strictNullChecks`, và các module thuần trong `TYPED_FILES` thêm `noImplicitAny`.
+Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts`.
+Độ phủ unit test (`tools/lint/coverage.mjs`, V18.4): CI đo bằng c8, mức tối thiểu ở `tools/lint/coverage-baseline.json`.
+
+## Kho trạng thái theo nhóm sở hữu
+
+Tổng cộng 235 biến (gồm cả các Set/Map đệm dùng chung), nằm trong `modules/state/`. Đọc thì nhóm nào cũng được; **đổi** chỉ bằng `setX` của nhóm sở hữu.
+
+| Nhóm (kho) | Số biến | Nội dung |
+|---|---|---|
+| `modules/core` (`state/core.js`) | 19 | Dữ liệu app (`db`), tháng/ngày đang xem, hộp thoại chung |
+| `modules/render-views` (`state/render.js`) | 14 | Trạng thái hiển thị (ẩn/hiện cột, nhóm dòng) |
+| `modules/undo-auth-admin` (`state/undo-auth-admin.js`) | 61 | Hoàn tác, đăng nhập & vai trò, phiên NV, chế độ xem thử / làm thay NV |
+| `modules/data-mutations` (`state/data-mutations.js`) | 4 | Ô đang nhập, hoãn vẽ lại |
+| `modules/reports-import` (`state/reports-import.js`) | 29 | Nạp báo cáo, đối chiếu, tìm kiếm tháng |
+| `modules/print-export-storage` (`state/print-export-storage.js`) | 28 | In, xuất file, mật khẩu cấu hình, đồng bộ thư mục, tự cập nhật |
+| `modules/cloud-sync` (`state/cloud-sync.js`) | 77 | Đồng bộ Firebase (xem `modules/cloud-sync/README.md`) |
+| `modules/pwa-boot` (`state/pwa-boot.js`) | 3 | Khởi động app |
+
+Danh sách đầy đủ: các dòng `export let` trong từng file kho. CI báo lỗi `[C]` khi nhóm khác gọi `setX` không phải cửa công khai.
+
+## Quy ước khi sửa code
+
+- **Unit test** (`tests/helpers/bundle-test.mjs`) gom lại các module với 2 thứ CHỈ có trong test: "cầu nối test" gắn
+  mọi export lên `globalThis` của sandbox (biến trạng thái thành thuộc tính đọc/ghi qua `setX`), và "điểm thay hàm":
+  hàm nào test có gán lại (VD `sb.renderApp = () => {}`) thì lời gọi hàm đó trong module được đổi thành
+  `globalThis.tênHàm(...)` khi gom cho test. Code app không cần biết gì về việc này.
+- Nút bấm mới trong HTML: viết `data-act-click="tênHàm(...)"` (không dùng `onclick=`), hàm phải là `export function`, rồi chạy
+  `node tools/lint/gen-app-api.mjs`.
+- Hàm tính toán mới không cần trạng thái app / giao diện → viết trong module thuần (`modules/pure/`) và `export` nó.
+
+- Hàm mới ≤ 200 dòng; phần dài thì tách thành hàm con có tên nói rõ việc nó làm.
+- Khi tách 1 đoạn dùng nhiều biến cục bộ, gom chúng vào 1 đối tượng ngữ cảnh (VD `pushCtx`, `mctx`) với getter/setter
+  trỏ về biến cục bộ, để hàm con đọc/ghi đúng biến của lượt chạy đó.
+- Biến trạng thái mới → thêm `export let x` + `export function setX(v) { return (x = v); }` vào kho của nhóm.
+- Cần đổi biến → gọi `setX(...)`; biến của nhóm khác → gọi hàm của nhóm đó (hoặc cửa công khai).

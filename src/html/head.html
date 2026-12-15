@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+  <meta charset="UTF-8">
+  <!-- @@CSP@@ -->
+  <!-- V14.2: mở sẵn kết nối tới máy chủ thư viện Firebase & Cloud để đăng nhập / tải số nhanh hơn trên 4G -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com">
+  <link rel="dns-prefetch" href="https://chot-tien-hni23-default-rtdb.asia-southeast1.firebasedatabase.app">
+  <link rel="manifest" href="manifest.webmanifest" data-hni-pwa="1">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" data-hni-pwa="1">
+  <meta name="mobile-web-app-capable" content="yes" data-hni-pwa="1">
+  <meta name="apple-mobile-web-app-capable" content="yes" data-hni-pwa="1">
+  <meta name="apple-mobile-web-app-title" content="Chốt Tiền" data-hni-pwa="1">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" data-hni-pwa="1">
+
+  
+  
+  
+  
+  
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script>
+    /* V5.7: iPhone/iPad tự phóng to khi chạm ô nhập có chữ < 16px. Chỉ trên iOS: khóa mức phóng khi nhập (iOS vẫn cho véo 2 ngón để phóng to). Android/máy tính giữ nguyên zoom. */
+    (function () {
+      try {
+        var ua = navigator.userAgent || "";
+        var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (isIOS) {
+          var m = document.querySelector('meta[name="viewport"]');
+          if (m) m.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <!-- Dấu hiệu phiên bản cho chức năng tự cập nhật (giữ nguyên dạng này, kể cả bản thu gọn JS): const APP_VERSION = "@@APP_VERSION@@"; -->
+  <title>Viettel Store HNI23 — Hệ Thống Chốt Tiền Offline &amp; Cloud Real-time (@@APP_VERSION@@)</title>
+  <link rel="icon" type="image/png" href="data:image/png;base64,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">
+  <meta name="theme-color" content="#16324f">
+<!-- @@STYLES@@ -->
+</head>

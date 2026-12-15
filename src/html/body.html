@@ -1,0 +1,1599 @@
+<body class="cloud-gate-locked">
+
+<header class="no-print nav-header">
+  <!-- BÊN TRÁI: CHỌN THÁNG/NĂM/LỊCH + TRỞ VỀ -->
+  <div class="nav-left-cluster">
+    <div class="nav-date-pill">
+      <label for="selMonth">Tháng:</label>
+      <select id="selMonth" style="width:52px;"></select>
+      <label for="inpYear">Năm:</label>
+      <input type="number" id="inpYear" style="width:62px; text-align:center;">
+      <button type="button" class="btn-white btn-sm" style="padding:3px 7px; font-size:11.5px;" data-act-click="openCalendarNavModal()" title="Mở bảng lịch tháng"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Lịch</button>
+    </div>
+    <button type="button" class="nav-tool-btn" id="btnHdrBack" style="display: none; background: rgb(254, 240, 138) !important; color: rgb(15, 23, 42) !important; border: 1.5px solid rgb(245, 158, 11) !important;" data-act-click="goBackTab()" title="Quay lại màn hình trước đó"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path></svg>Trở về</button>
+  </div>
+
+  <!-- CHÍNH GIỮA: LOGO VIETTEL STORE HNI23 -->
+  <div class="nav-center-logo">
+    <div class="vs-brand-badge" title="Viettel Store — Chi nhánh HNI23 (282 Minh Khai, Hà Nội)">
+      <img class="vs-brand-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
+      <div class="vs-brand-text" style="border-left:1.5px solid #e2e8f0; padding-left:9px;">
+        <span class="vs-brand-sub js-store-id-text fs-min12" style="font-size:11.5px; color:#0f172a; font-weight:900; letter-spacing:0.4px;">HNI23</span>
+        <span class="nav-ver-badge fs-min12" style="background:#1d4ed8; border-color:#1d4ed8; color:#fff; font-size:11.5px; padding:1px 6px; margin-top:1px;">@@APP_VERSION@@</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- BÊN PHẢI: CHỈ GIỮ 4 NÚT GỌN GÀNG (TỔNG THÁNG • CLOUD • TÍNH NĂNG • KHÓA NGAY) -->
+  <div class="nav-right-cluster">
+    <button type="button" class="nav-tool-btn btn-summary-compact admin-only-ui" id="btnHeaderSummary" data-act-click="openSummaryPopup()" title="Xem Tổng hợp doanh thu &amp; thanh toán thẻ cả tháng"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg>Tổng tháng</button>
+    <button type="button" class="nav-tool-btn btn-actas-switch admin-only-ui" id="btnHeaderActAs" data-act-click="openActAsStaffPicker()" title="Chuyển sang giao diện của 1 nhân viên để nhập &amp; chốt tiền thay (lưu &amp; đồng bộ thật)"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></span> Chuyển sang NV</button>
+    <button type="button" class="nav-tool-btn btn-actas-back" id="btnHeaderBackMgr" data-act-click="exitActAsStaff()" title="Quay về giao diện Quản lý"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></span> Về Quản lý</button>
+    <button type="button" class="nav-tool-btn btn-conflict-center admin-only-ui" id="btnConflictCenter" hidden data-act-click="openConflictCenter()" title="Xung đột đồng bộ cần xem"><span aria-hidden="true">⚠️</span><span class="conflict-badge-count">0</span><span class="sr-only"> xung đột</span></button>
+    <button type="button" class="nav-tool-btn btn-cloud-idle" id="btnCloudSync" data-act-click="openCloudSyncModal()" title="Kết nối &amp; đồng bộ Firebase Cloud">☁️ Cloud</button>
+
+    <div class="nav-dropdown-wrap" id="featureDropdownWrap">
+      <button type="button" class="nav-tool-btn btn-feature-menu" id="btnFeatureMenu" data-act-click="toggleFeatureMenu(event)" title="Mở danh sách Tính năng &amp; Cài đặt">🛠️ Tính năng ▾</button>
+      <div class="nav-dropdown-menu" id="featureDropdownMenu" style="left: 0px; right: auto;">
+        <button type="button" class="nav-dd-item" id="ddItemInstallApp" style="display:none;" data-act-click="closeFeatureMenu(); installHniApp()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M12 18h.01"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Cài app lên máy này</strong>
+            <small id="lblDdInstallSub" class="fs-min12">Mở như ứng dụng riêng, có biểu tượng trên màn hình • dùng chung dữ liệu Cloud với web</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemMonthSearch" data-act-click="closeFeatureMenu(); openMonthSearchModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><circle cx="11" cy="11" r="7.5"></circle><path d="m21 21-4.6-4.6"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Tìm kiếm giao dịch 31 ngày (Ctrl + K)</strong>
+            <small id="lblDdSearchSub" class="fs-min12">Tra soát nhanh số tiền, mã bút toán FT/TT, khoản thẻ, ghi chú ca trong cả tháng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemAudit" data-act-click="closeFeatureMenu(); switchTab('audit')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-ok solo"><circle cx="12" cy="12" r="9.5"></circle><path d="m8 12.5 2.8 2.8L16.5 9.5"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Kiểm tra 31 ngày</strong>
+            <small class="fs-min12">Rà soát nhanh tiền mặt, đối soát CK DV &amp; trạng thái chia mệnh giá cả tháng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemMerge" data-act-click="closeFeatureMenu(); switchTab('merge')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"></path><path d="M3.3 7 12 12l8.7-5M12 22V12"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Nộp gộp tiền nhiều ngày</strong>
+            <small class="fs-min12">Gộp tiền mặt nhiều ngày liên tiếp &amp; in giấy nộp tiền MB</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="rec" aria-expanded="false" data-act-click="toggleFeatureGroup('rec', event)">
+          <span class="dd-ico">🧾</span>
+          <span class="dd-txt">
+            <strong>Đối chiếu số liệu</strong>
+            <small class="fs-min12">Tiền nộp ngân hàng • Tổng hợp thanh toán thẻ</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-rec">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemBankReconcile" data-act-click="closeFeatureMenu(); openBankReconcileModal()">
+          <span class="dd-ico">🏦</span>
+          <span class="dd-txt">
+            <strong>Tiền nộp ngân hàng</strong>
+            <small class="fs-min12">Nạp sao kê TK Bán máy &amp; Dịch vụ → so từng giấy nộp với tiền vào tài khoản (nộp tại quầy TT, nộp CRM)</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemCardReconcile" data-act-click="closeFeatureMenu(); openCardReconcileModal()">
+          <span class="dd-ico">💳</span>
+          <span class="dd-txt">
+            <strong>Tổng hợp thanh toán thẻ</strong>
+            <small class="fs-min12">Nạp Báo cáo thanh toán thẻ nhiều ngày → so từng ngày, từng loại thẻ, từng nhân viên với số đã nhập</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemToRoi" data-act-click="closeFeatureMenu(); openToRoiTool()">
+          <span class="dd-ico">🗞️</span>
+          <span class="dd-txt">
+            <strong>Tạo tờ rơi SP trọng điểm</strong>
+            <small class="fs-min12">Thả PDF định giá → tự cập nhật giá &amp; KM • xuất Excel đúng mẫu / in • lưu mẫu Tiêu đề, Dòng quảng cáo, Lời chào</small>
+          </span>
+        </button>
+        <div class="nav-dd-divider admin-only-ui"></div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="cfg" aria-expanded="false" data-act-click="toggleFeatureGroup('cfg', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Cài đặt tháng</strong>
+            <small class="fs-min12">Nhân sự (mã ERP, BCCS2) • Thứ 7, ngày lễ, số tồn đầu tháng</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-cfg">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemStaff" data-act-click="closeFeatureMenu(); openStaffSettingsPopup()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Nhân sự (ERP &amp; BCCS2)</strong>
+            <small id="lblDdStaffSub" class="fs-min12">Đang có 6/9 nhân sự • <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Có MK bảo vệ</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemMonthCfg" data-act-click="closeFeatureMenu(); openMonthSettingsModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Cài đặt đầu tháng</strong>
+            <small class="fs-min12">Mặc định nộp sáng Thứ 7, danh sách ngày lễ &amp; số tồn tháng trước (ERP / DV)</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="bk" aria-expanded="false" data-act-click="toggleFeatureGroup('bk', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Sao lưu &amp; xuất file</strong>
+            <small class="fs-min12">Sao lưu toàn bộ / theo tháng • Khôi phục • Bản xung đột • Excel</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-bk">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); exportJSON()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Sao lưu dự phòng (.json)</strong>
+            <small class="fs-min12">Tải bản lưu nguội định kỳ (Ctrl + S) gồm toàn bộ các tháng &amp; mật khẩu</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openMonthBackupModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Sao lưu theo tháng (.json)</strong>
+            <small class="fs-min12">Tải dữ liệu từng tháng về máy • xem dung lượng Cloud đã dùng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openImportJsonModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Khôi phục dữ liệu (.json)</strong>
+            <small class="fs-min12">Kéo thả hoặc chọn file .json để khôi phục dữ liệu</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openConflictCenter()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xung đột đồng bộ (<span id="lblConflictCount">0</span>)</strong>
+            <small class="fs-min12">So sánh số của máy này với Cloud khi 2 máy cùng sửa 1 ô, hoặc khi Cloud thay thế số (ngày bị khóa / bị xóa) • chọn số đúng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openConflictCenter('history')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 3"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Lịch sử sửa ngày đang xem</strong>
+            <small class="fs-min12">Ai đổi ô nào, lúc nào, từ bao nhiêu thành bao nhiêu • hoàn tác 1 lần sửa</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); exportExcelOffline()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xuất Excel (.xls)</strong>
+            <small class="fs-min12">Xuất bảng tổng hợp &amp; chi tiết 31 ngày ra file Excel dùng offline</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="sec" aria-expanded="false" data-act-click="toggleFeatureGroup('sec', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Bảo mật &amp; quyền</strong>
+            <small class="fs-min12">Quyền Quản lý • Đổi mật khẩu • Xem thử giao diện NV</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-sec">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemActiveSessions" data-act-click="closeFeatureMenu(); openActiveSessionsModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-ok solo"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Tài khoản đang đăng nhập (<span id="lblDdOnlineCnt">0</span>)</strong>
+            <small class="fs-min12">Xem trực tiếp Quản lý &amp; Nhân viên nào đang mở app trên thiết bị nào</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item admin-only-ui" id="btnManagerSession" data-act-click="closeFeatureMenu(); handleManagerSessionBtnClick()" style="display: flex;">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-gold solo"><path d="m2 6 4 10h12l4-10-6 5-4-7-4 7z"></path><path d="M6 20h12"></path></svg></span>
+          <span class="dd-txt">
+            <strong id="lblMgrSessionTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-gold"><path d="m2 6 4 10h12l4-10-6 5-4-7-4 7z"></path><path d="M6 20h12"></path></svg>Toàn quyền Quản lý (Đang mở)</strong>
+            <small id="lblMgrSessionSub" class="fs-min12">Đã đăng nhập tài khoản Quản lý — mọi chức năng đều mở sẵn</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="btnPwManage" data-act-click="closeFeatureMenu(); openPwModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+          <span class="dd-txt">
+            <strong id="lblPwManageTitle">Đổi mật khẩu mở file</strong>
+            <small class="fs-min12">Đặt / đổi mật khẩu khóa màn hình khi dùng Offline</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="btnDdCloudChangePw" style="display: none;" data-act-click="closeFeatureMenu(); openCloudChangePwModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Đổi mật khẩu Cloud</strong>
+            <small class="fs-min12">Đổi mật khẩu tài khoản đăng nhập Firebase đang dùng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="btnPreviewStaffMenu" data-act-click="closeFeatureMenu(); toggleManagerStaffPreview(true)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+          <span class="dd-txt">
+            <strong>Xem thử giao diện Nhân viên</strong>
+            <small class="fs-min12">Môi trường chạy thử cách ly (Sandbox): mọi số nhập &amp; file nạp chỉ để test, tự hủy khi thoát</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="clean" aria-expanded="false" data-act-click="toggleFeatureGroup('clean', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Dọn &amp; xóa dữ liệu</strong>
+            <small class="fs-min12">Gỡ trùng lặp • Xóa 1 ngày / 1 NV • Xóa cả tháng</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-clean">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); runManualDataDedupeAndCleanup()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M12 3 13.9 8.8 20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Gỡ trùng lặp &amp; dọn sạch dữ liệu tháng</strong>
+            <small class="fs-min12">Quét sạch dòng trùng (ngày lễ, nhật ký, lịch sử tính nhanh, mã NV, khoản thẻ trùng ID)</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item dd-danger admin-only-ui" data-act-click="closeFeatureMenu(); openClearDataModal('staff')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xóa dữ liệu 1 ngày / 1 nhân viên</strong>
+            <small class="fs-min12">Xóa riêng dữ liệu của 1 nhân viên (trong ngày hoặc cả tháng) hoặc xóa trắng 1 ngày cụ thể</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item dd-danger admin-only-ui" data-act-click="closeFeatureMenu(); resetCurrentMonth()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xóa dữ liệu tháng</strong>
+            <small class="fs-min12">Đặt lại toàn bộ dữ liệu tháng đang mở về trống</small>
+          </span>
+        </button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="importJsonInput" accept=".json" style="display:none" data-act-change="importJSON(event)">
+    <button type="button" class="btn-dark nav-tool-btn" id="btnLockNow" style="display: inline-block;" data-act-click="lockAppNowAnimated()" title="File đang mở — bấm để khóa lại" aria-label="Khóa file"><svg class="lk-svg no-ui-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="lk-shackle" d="M8 11V7a4 4 0 0 1 8 0v4"></path><rect class="lk-body" x="4.5" y="11" width="15" height="10" rx="2.2"></rect><circle class="lk-hole" cx="12" cy="16" r="1.3"></circle></svg><span class="lk-txt">Khóa</span></button>
+  </div>
+</header>
+
+<div id="previewStaffBanner" class="no-print preview-staff-banner" style="display:none;">
+  <span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="11" cy="11" r="7.5"></circle><path d="m21 21-4.6-4.6"></path></svg><strong>Xem thử giao diện nhân viên</strong> — số liệu chỉ chạy thử trên màn hình, <strong>không lưu</strong> và không gửi lên Cloud.</span>
+  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+    <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid #93c5fd; color:#1e3a8a;" data-act-click="resetManagerStaffPreviewSandbox()" title="Xóa toàn bộ số liệu &amp; file đã test để chạy thử lại từ đầu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"></path></svg>Xóa dữ liệu test</button>
+    <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="toggleManagerStaffPreview(false)">↩ Thoát xem thử (Về Quản lý)</button>
+  </div>
+</div>
+<div id="cloudVersionBanner" class="no-print cloud-ver-banner" style="display:none;">
+  <span id="cloudVersionBannerText"></span>
+  <span style="display:flex; gap:6px; flex-wrap:wrap;">
+    <button type="button" id="cloudVersionReloadBtn" class="btn-sm fs-min12" style="background:#1d4ed8; border:1px solid #1d4ed8; color:#fff; font-weight:700;" data-act-click="reloadToUpdateNow()">🔄 Tải lại để cập nhật</button>
+    <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid #f59e0b; color:#92400e;" data-act-click="dismissCloudVersionBanner()">✕ Để sau</button>
+  </span>
+</div>
+<div id="monthBackupBanner" class="no-print cloud-ver-banner month-bk-banner" style="display:none;">
+  <span id="monthBackupBannerText"></span>
+  <span style="display:flex; gap:6px; flex-wrap:wrap;">
+    <button type="button" class="btn-blue btn-sm fs-min12" id="monthBackupBannerBtn" data-act-click="downloadBannerMonthBackup()">⬇ Tải sao lưu</button>
+    <button type="button" class="btn-amber btn-sm fs-min12" id="monthBackupPruneBtn" style="display:none;" data-act-click="openMonthBackupModal()">🧹 Nén tháng cũ</button>
+    <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid #cbd5e1;" data-act-click="openMonthBackupModal()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Xem các tháng</button>
+    <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid #86efac; color:#166534;" data-act-click="confirmMonthAlreadyBackedUp()">✓ Đã sao lưu rồi</button>
+    <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid #cbd5e1;" data-act-click="snoozeMonthBackupBanner()">Để mai nhắc</button>
+  </span>
+</div>
+<div id="folderStatusBar" class="no-print folder-status-bar admin-only-ui" style="display:none;">
+  <span id="folderStatusText"></span>
+  <div id="folderStatusActions" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"></div>
+</div>
+<div id="cloudStatusBar" class="no-print cloud-banner-bar is-offline" style="display: none;">
+  <span id="cloudStatusText">🟠 Đang mất mạng — Lưu tạm trên máy [HNI23], tự đồng bộ khi có Internet</span>
+  <div id="cloudStatusActions" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid #cbd5e1;" data-act-click="openCloudSyncModal()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>Quản lý Cloud</button></div>
+</div>
+<div class="sticky-day-dock no-print" id="stickyDayDock">
+  <div class="tabs-bar no-print" id="tabsBar"></div>
+</div>
+<main id="app" class="app-soft-in"></main>
+
+<!-- Popup Bảng Lịch Ngày / Tháng / Năm (1 → 31) -->
+<div class="modal-backdrop no-print" id="calendarNavModal" data-act-click="@self closeCalendarNavModal()">
+  <div class="modal" style="max-width:520px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3 style="margin:0; color:var(--primary);"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Chọn ngày chốt tiền</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeCalendarNavModal()">✕ Đóng</button>
+    </div>
+
+    <div class="cal-header-controls">
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="shiftCalMonth(-1)">◀ Tháng trước</button>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <label for="calSelMonth" style="font-weight:600;">Tháng:</label>
+        <select id="calSelMonth" style="width:62px;" data-act-change="onCalMonthYearChange()"></select>
+        <label for="calInpYear" style="font-weight:600;">Năm:</label>
+        <input type="number" id="calInpYear" style="width:74px; text-align:center;" data-act-change="onCalMonthYearChange()">
+      </div>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="shiftCalMonth(1)">Tháng sau ▶</button>
+    </div>
+
+    <div class="cal-grid" id="calGridContainer"></div>
+
+    <div class="cal-legend">
+      <span class="fs-min12"><i class="cal-dot" style="background:var(--primary); border-color:var(--primary);"></i> Đang xem</span>
+      <span class="fs-min12"><i class="cal-dot" style="background:#dcfce7; border-color:#86efac;"></i> Đã khóa ngày (<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>)</span>
+      <span class="fs-min12"><i class="cal-dot" style="background:#fffbeb; border-color:#fcd34d;"></i> Cuối tuần / Lễ</span>
+    </div>
+
+    <div class="modal-footer" style="justify-content:space-between; margin-top:12px;">
+      <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="jumpToToday()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>Hôm nay</button>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn-blue btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); openStaffSettingsPopup()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Nhân sự</button>
+        <button type="button" class="btn-amber btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); openSummaryPopup()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg>Tổng tháng</button>
+        <button type="button" class="btn-dark btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); switchTab('audit')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-ok"><circle cx="12" cy="12" r="9.5"></circle><path d="m8 12.5 2.8 2.8L16.5 9.5"></path></svg>Kiểm tra 31N</button>
+        <button type="button" class="btn-green btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); switchTab('merge')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"></path><path d="M3.3 7 12 12l8.7-5M12 22V12"></path></svg>Nộp gộp</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Popup Cài Đặt Nhân Sự riêng biệt bên TRÁI -->
+<div class="modal-backdrop no-print" id="staffPopupBackdrop" data-act-click="@self closeStaffSettingsPopup()">
+  <div class="modal staff-popup-drawer">
+    <div class="summary-popup-header">
+      <h3 style="margin:0; font-size:15px; color:#1d4ed8; display:flex; align-items:center; gap:8px;" id="staffPopupTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Nhân sự</h3>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeStaffSettingsPopup()">✕ Đóng</button>
+      </div>
+    </div>
+    <div class="summary-popup-body" id="staffPopupContent"></div>
+  </div>
+</div>
+
+
+<!-- Modal Cài Đặt Đầu Tháng (Tách riêng từ Tổng tháng trong V2.0) -->
+<div class="modal-backdrop no-print" id="monthSettingsModal" data-act-click="@self closeMonthSettingsModal()">
+  <div class="modal" style="max-width:560px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <h3 style="margin:0; color:#1d4ed8;" id="monthSettingsTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>Cài đặt đầu tháng</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeMonthSettingsModal()">✕ Đóng</button>
+    </div>
+    <div id="monthSettingsContent"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-blue" data-act-click="closeMonthSettingsModal()">Xong</button>
+    </div>
+  </div>
+</div>
+
+<!-- Popup Tổng Tháng riêng biệt bên PHẢI -->
+<div class="modal-backdrop no-print" id="summaryPopupBackdrop" data-act-click="@self closeSummaryPopup()">
+  <div class="modal summary-popup-drawer">
+    <div class="summary-popup-header">
+      <h3 style="margin:0; font-size:15px; color:#b45309; display:flex; align-items:center; gap:8px;" id="summaryPopupTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg>TỔNG THÁNG — Tháng 12/2026</h3>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="btn-green btn-sm fs-min12" data-act-click="exportExcelOffline()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>Xuất Excel (.xls)</button>
+        <button class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeSummaryPopup()">✕ Đóng</button>
+      </div>
+    </div>
+    <div class="summary-popup-body" id="summaryPopupContent"></div>
+  </div>
+</div>
+
+
+<!-- Modal Upload / Kéo thả / Dán dữ liệu 4 báo cáo -->
+<div class="modal-backdrop no-print" id="uploadModal" data-act-click="@self closeUploadModal()">
+  <div class="modal" id="uploadModalCard">
+    <h3 id="modalTitle">Nạp dữ liệu báo cáo</h3>
+    <p id="modalDesc" style="margin:0 0 8px; color:var(--muted); font-size:13px;"></p>
+
+    <input type="file" id="reportFileInput" accept=".xlsx,.csv,.tsv,.txt,.xls,.html,.htm" style="display:none;" data-act-change="handleReportFile(event)">
+    <div id="reportDropZone" class="file-drop-zone" data-act-click="clickEl('reportFileInput')" title="Kéo thả file Excel vào đây hoặc bấm để chọn file từ máy tính">
+      <div class="dz-icon" id="reportDropIcon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>
+      <div class="dz-title" id="reportDropTitle">Kéo thả file Excel (.xlsx, .xls, .csv) vào đây</div>
+      <div class="dz-sub fs-min12" id="reportDropSub">Hoặc bấm trực tiếp vào khung này để chọn file từ máy tính</div>
+      <span class="dz-btn-fake fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Chọn file từ máy tính</span>
+    </div>
+
+    <div style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px;">
+      <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; color:#0f172a;">
+        <input type="checkbox" id="chkAutoImportOnFile" checked="" style="width:auto; min-width:auto;">
+        <span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Nạp ngay khi chọn file</span>
+      </label>
+      <span style="color:var(--muted); font-size:11.5px;" class="fs-min12">(Bỏ chọn nếu muốn xem dữ liệu trước khi nạp)</span>
+    </div>
+
+    <div id="uploadStaffFileOnlyNote" style="display:none; margin-bottom:8px; padding:7px 10px; background:#e0f2fe; border:1px solid #7dd3fc; border-radius:6px; color:#0c4a6e; font-size:13px; font-weight:600;">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><strong>Nhân viên quầy:</strong> chỉ nạp file báo cáo Excel, không sửa tay nội dung file.
+    </div>
+    <div id="reportPasteWrap">
+      <label style="font-weight:600; display:block; margin-bottom:4px;">Hoặc dán trực tiếp dữ liệu từ Excel / PDF (Ctrl+C → Ctrl+V):</label>
+      <textarea id="reportPasteArea" placeholder="Dán dữ liệu bảng vào đây hoặc kéo thả file trực tiếp vào cửa sổ này..." class="fs-min12"></textarea>
+    </div>
+    <div id="modalLog" style="margin-top:6px; font-size:13px; color:#1d4ed8; font-weight:600;"></div>
+    <div class="modal-footer">
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeUploadModal()">Đóng</button>
+      <button class="btn-blue" id="btnManualImportReport" data-act-click="processUploadedReport()">Nạp vào bảng ngày</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Khôi phục JSON (Hỗ trợ kéo thả file .json) -->
+<div class="modal-backdrop no-print" id="importJsonModal" data-act-click="@self closeImportJsonModal()">
+  <div class="modal" id="importJsonModalCard" style="max-width:480px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3 style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>Khôi phục dữ liệu từ file JSON</h3>
+      <button class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeImportJsonModal()">✕ Đóng</button>
+    </div>
+    <p style="margin:0 0 10px; color:var(--muted); font-size:13px;">
+      Kéo thả file sao lưu <strong>(.json)</strong> vào khung bên dưới hoặc bấm để chọn file từ máy tính. Dữ liệu các tháng và cấu hình bảo mật sẽ được khôi phục ngay.
+    </p>
+    <div id="jsonDropZone" class="file-drop-zone" data-act-click="clickEl('importJsonInput')" title="Kéo thả file .json vào đây hoặc bấm để chọn file">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg></div>
+      <div class="dz-title" id="jsonDropTitle">Kéo thả file sao lưu (.json) vào đây</div>
+      <div class="dz-sub fs-min12">Hỗ trợ file Sao_Luu_HNI23_*.json hoặc hni23_data_and_auth.json</div>
+      <span class="dz-btn-fake fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Chọn file .json từ máy tính</span>
+    </div>
+    <div id="jsonModalLog" style="font-size:13px; color:#1d4ed8; font-weight:600; min-height:18px;"></div>
+    <div class="modal-footer">
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeImportJsonModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- V6.0.2: Modal Hóa đơn 098 (lập từ báo cáo BCCS2) -->
+<div class="modal-backdrop no-print" id="hd098Modal" data-act-click="@self closeHd098Modal()" data-act-dragover="hd098DragOver(event)" data-act-dragleave="hd098DragLeave(event)" data-act-drop="hd098Drop(event)">
+  <div class="modal" style="max-width:980px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3 id="hd098ModalTitle" style="margin:0; color:#15803d;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>Hóa đơn 098</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeHd098Modal()">✕ Đóng</button>
+    </div>
+    <p style="margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.45;">
+      Tự lập từ báo cáo <strong>BCCS2</strong> mỗi lần nạp, <strong>gộp các mục trùng tên</strong>. File Excel xuất đúng mẫu LẬP HĐ 098 để up lên hệ thống.
+    </p>
+    <input type="file" id="hd098Input" accept=".xlsx,.xls,.csv" style="display:none" data-act-change="@reset processHd098File(this.files[0])">
+    <div id="hd098DropZone" class="file-drop-zone" data-act-click="clickEl('hd098Input')" title="Kéo thả file BCCS2 vào đây hoặc bấm để chọn file">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M4.9 19.1a10 10 0 0 1 0-14.2"></path><path d="M7.8 16.2a6 6 0 0 1 0-8.4"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8a6 6 0 0 1 0 8.4"></path><path d="M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg></div>
+      <div class="dz-title" id="hd098DropTitle">Kéo thả file báo cáo BCCS2 (.xlsx) vào đây</div>
+      <div class="dz-sub fs-min12">BÁO CÁO DOANH THU THEO LOẠI HÀNG (BCCS2_REPORT_SALE_DOANHTHU_…)</div>
+      <span class="dz-btn-fake fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Chọn file BCCS2</span>
+    </div>
+    <div id="hd098Log" style="font-size:13px; font-weight:600; min-height:18px; margin-top:6px;"></div>
+    <div id="hd098Period" style="font-size:12px; color:var(--muted);"></div>
+    <div id="hd098Preview" style="display:none; margin-top:8px; max-height:52vh; overflow:auto; border:1px solid var(--border); border-radius:6px;"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeHd098Modal()">Đóng</button>
+      <button type="button" class="btn-green" id="btnHd098Download" disabled="" data-act-click="downloadHd098Excel()">⬇️ Tải Excel Hóa đơn 098 (.xlsx)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Xác nhận Nhân sự phát sinh ngoài bảng Nhân sự -->
+<div class="modal-backdrop no-print" id="extraStaffModal">
+  <div class="modal" style="max-width:860px;">
+    <h3 style="color:#b45309;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-warn"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>Phát sinh nhân viên mới trong báo cáo Upload</h3>
+    <p id="extraStaffDesc" style="margin:0 0 10px; color:#0f172a; font-size:13px; line-height:1.45;"></p>
+    <div style="max-height:290px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:48px;">Gán?</th>
+            <th class="left">Nhân viên mới phát sinh trong file</th>
+            <th class="left">Dữ liệu tiền phát hiện</th>
+            <th style="width:158px;">Gán vào cột</th>
+            <th style="width:128px;">Tên cột (chỉ ngày này)</th>
+          </tr>
+        </thead>
+        <tbody id="extraStaffTbody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px; font-size:13px;">
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:700; color:#1e40af;">
+        <input type="checkbox" id="chkReplaceNameDayOnly" checked="" style="width:auto; min-width:auto;">
+        <span id="lblReplaceNameDayOnly">Đổi tên cột NV <strong>chỉ riêng ngày này</strong></span>
+      </label>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:#475569;">
+          <input type="checkbox" id="chkSaveExtraToConfig" style="width:auto; min-width:auto;">
+          <span>Lưu vào <strong>Nhân sự cả tháng</strong> (chỉ Quản lý)</span>
+        </label>
+        <span id="extraStaffLockNote" style="color:#b91c1c; font-weight:600; display:none;">(Chỉ Quản lý mới được lưu cố định cả tháng — vẫn thay tên tạm riêng ngày hôm nay bình thường)</span>
+      </div>
+    </div>
+    <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;">
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeExtraStaffModal()">Hủy nạp</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-dark" data-act-click="confirmExtraStaffImport(false)">Không gán (Bỏ qua NV mới)</button>
+        <button class="btn-blue" id="btnConfirmExtraStaff" data-act-click="confirmExtraStaffImport(true)">✓ Xác nhận gán &amp; thay tên trong ngày này</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Đối Soát Số Liệu Báo Cáo Quản Lý vs. Dữ Liệu Nhân Viên Hiện Tại (V4.9) -->
+<div class="modal-backdrop no-print" id="managerReconcileModal" data-act-click="@self closeManagerReconcileModal()">
+  <div class="modal" style="max-width:940px; max-height:92vh; display:flex; flex-direction:column;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <h3 id="managerReconcileTitle" style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 3v18M6 21h12M3 7h18"></path><path d="m6 7-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"></path></svg>Đối soát số liệu báo cáo quản lý vs. nhân viên</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeManagerReconcileModal()">✕ Đóng (Giữ nguyên)</button>
+    </div>
+    <p id="managerReconcileDesc" style="margin:0 0 8px; color:#0f172a; font-size:13px; line-height:1.45;"></p>
+    <div id="managerReconcileFileCheck" style="display:none;"></div>
+    <div id="managerReconcileKpi" class="reconcile-kpi-strip"></div>
+    <div class="rec-toolbar">
+      <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="toggleAllManagerReconcileDiffs(true)">☑ Chọn tất cả dòng lệch (Ghi đè theo BC Quản lý)</button>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="toggleAllManagerReconcileDiffs(false)">☐ Bỏ chọn dòng lệch (Giữ nguyên số NV đã nhập)</button>
+      <span style="margin-left:auto; font-size:11.5px; color:#475569; font-weight:600;" id="managerReconcileSelHint"></span>
+    </div>
+    <div style="flex:1; min-height:120px; max-height:46vh; overflow-y:auto; border:1px solid var(--border); border-radius:7px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:58px;">Cập nhật?</th>
+            <th class="left" style="width:130px;">Nhân viên</th>
+            <th style="width:135px;">NV hiện có trên bảng</th>
+            <th style="width:135px;">Số từ BC Quản lý</th>
+            <th style="width:125px;">Chênh lệch</th>
+            <th class="left">Trạng thái &amp; chi tiết so sánh</th>
+          </tr>
+        </thead>
+        <tbody id="managerReconcileTbody"></tbody>
+      </table>
+    </div>
+    <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; margin-top:10px;">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeManagerReconcileModal(true)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Chỉ xem đối soát (Không sửa gì)</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-blue" id="btnApplyManagerReconcile" data-act-click="applyManagerReconcileSelection()">✓ Áp dụng các cột đã chọn</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Hộp Kiểm Phát Hiện Chuyển Chủ Quyền Không Cấp SIM Trong Báo Cáo BCCS2 (V4.2) -->
+<div class="modal-backdrop no-print" id="bccsCcqModal" data-act-click="@self closeBccsCcqModal()">
+  <div class="modal" style="max-width:740px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <h3 id="bccsCcqModalTitle" style="margin:0; color:#b45309;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M4.9 19.1a10 10 0 0 1 0-14.2"></path><path d="M7.8 16.2a6 6 0 0 1 0-8.4"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8a6 6 0 0 1 0 8.4"></path><path d="M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg>Phát hiện "Chuyển chủ quyền không cấp SIM" (BCCS2 → DV 098)</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeBccsCcqModal()">✕ Đóng</button>
+    </div>
+    <p id="bccsCcqModalDesc" style="margin:0 0 10px; color:#0f172a; font-size:13px; line-height:1.45;"></p>
+    <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:54px;">Cộng?</th>
+            <th class="left">Dòng phát hiện trong báo cáo BCCS2</th>
+            <th style="width:118px;">Số tiền (VNĐ)</th>
+            <th style="width:215px;">Chọn nhân viên cộng vào DV 098</th>
+          </tr>
+        </thead>
+        <tbody id="bccsCcqTbody"></tbody>
+      </table>
+    </div>
+    <div id="bccsCcqFooterNote" style="margin-top:8px; font-size:11.5px; color:#475569; line-height:1.4;" class="fs-min12">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 18h6M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>Tích <strong>Cộng?</strong> và chọn nhân viên để cộng vào <strong>DV 098</strong> của người đó. Có thể đổi lại sau, không bị cộng trùng.
+    </div>
+    <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeBccsCcqModal()">Để sau (Đóng)</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-blue" id="btnApplyBccsCcq" data-act-click="applyBccsCcqSelection()">✓ Xác nhận cộng vào DV 098</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Chi tiết các khoản Thanh toán Thẻ & Chuyển khoản sang nhân viên khác -->
+<div class="modal-backdrop no-print" id="cardDetailModal">
+  <div class="modal" style="max-width:780px;">
+    <h3 id="cardDetailTitle" style="color:#1d4ed8;">Chi tiết các khoản thanh toán</h3>
+    <p id="cardDetailSub" style="margin:0 0 8px; color:var(--muted); font-size:13px;"></p>
+    <div style="margin-bottom:8px;">
+      <input type="text" id="cardDetailSearch" placeholder="🔍 Tìm nhanh theo nội dung, mã giao dịch hoặc số tiền..." data-act-input="debouncedRenderCardDetailModal()" style="padding:6px 10px; border-radius:6px;">
+    </div>
+    <div style="max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px;">STT</th>
+            <th class="left">Nội dung / Chi tiết giao dịch từ báo cáo</th>
+            <th style="width:115px;">Số tiền (VNĐ)</th>
+            <th style="width:210px;">Gán sang nhân viên khác</th>
+          </tr>
+        </thead>
+        <tbody id="cardDetailTbody"></tbody>
+      </table>
+    </div>
+    <div id="cardDetailFooterInfo" style="margin-top:8px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
+    <div class="modal-footer">
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeCardDetailModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- Modal Xem chi tiết Báo cáo Chuyển khoản dịch vụ (Chỉ xem — Không sửa tay) -->
+<div class="modal-backdrop no-print" id="ckDvDetailModal" data-act-click="@self closeCkDvDetailModal()">
+  <div class="modal" style="max-width:860px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+      <h3 id="ckDvDetailTitle" style="margin:0; color:#6d28d9;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 22h18"></path><path d="M6 18v-7M10 18v-7M14 18v-7M18 18v-7"></path><path d="M12 2 21 7H3z"></path></svg>Chi tiết Báo cáo Chuyển khoản dịch vụ (Ghi có)</h3>
+      <button class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeCkDvDetailModal()">✕ Đóng</button>
+    </div>
+    <p id="ckDvDetailSub" style="margin:0 0 8px; color:var(--muted); font-size:13px;"></p>
+    <div style="margin-bottom:8px;">
+      <input type="text" id="ckDvDetailSearch" placeholder="🔍 Tìm nhanh theo ngày, tài khoản đối ứng, bút toán, mô tả hoặc số tiền..." data-act-input="debouncedRenderCkDvDetailModal()" style="padding:6px 10px; border-radius:6px;">
+    </div>
+    <div style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:38px;">STT</th>
+            <th style="width:118px;">Ngày GD</th>
+            <th style="width:115px;">TK đối ứng</th>
+            <th style="width:128px;">Bút toán</th>
+            <th class="left">Mô tả giao dịch</th>
+            <th style="width:105px;">Ghi có (VNĐ)</th>
+            <th style="width:150px;" id="ckDvClaimTh">NV xác nhận</th>
+          </tr>
+        </thead>
+        <tbody id="ckDvDetailTbody"></tbody>
+      </table>
+    </div>
+    <div id="ckDvExcludedBox" class="ckdv-excluded-box" style="display:none;"></div>
+    <div id="ckDvDetailFooterInfo" style="margin-top:9px; padding:8px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:6px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
+    <div class="modal-footer" style="justify-content:space-between;">
+      <button class="btn-purple" id="btnReuploadCkDv" data-act-click="reuploadCkDvFromModal()">⬆ Upload lại file CK DV mới</button>
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeCkDvDetailModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cổng Đăng Nhập Bắt Buộc Khi Mở Link Web Công Khai (Netlify / Cloud) (V2.4) -->
+<div id="cloudLoginGate" class="no-print">
+  <div class="lock-card" id="cloudGateCard">
+    <div class="lock-icon-wrap">
+      <span class="lock-icon" id="gateLockIcon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+    </div>
+    <div style="margin-bottom:6px;">
+      <img class="lock-vs-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
+      <div style="font-size:11.5px; font-weight:800; color:#64748b; letter-spacing:0.5px;" class="fs-min12">Siêu thị HNI23 • 282 Minh Khai</div>
+    </div>
+    <h2 id="gateCloudTitle" style="font-size:21px;">Đăng nhập hệ thống</h2>
+    <p id="gateCloudSub">Kho dữ liệu [HNI23] được bảo vệ bởi Firebase Cloud. Nhập Tên đăng nhập (hoặc Email) &amp; Mật khẩu được cấp để mở bảng chốt tiền.</p>
+
+    <div id="gateCheckingBox" class="gate-checking-box" style="display: block;">
+      ⏳ Đang kiểm tra phiên đăng nhập bảo mật...
+    </div>
+
+    <div id="gateFormBox" style="display: none;">
+      <div class="pw-field-group">
+        <label for="gateCloudEmail">Tên đăng nhập / Email:</label>
+        <input type="text" id="gateCloudEmail" class="lock-input" style="margin-bottom:6px;" placeholder="Tên đăng nhập hoặc Email..." autocomplete="username" data-act-keydown="@enter focusEl('gateCloudPassword')" value="">
+      </div>
+      <div class="pw-field-group">
+        <label for="gateCloudPassword">Mật khẩu:</label>
+        <div class="pw-eye-wrap" style="margin-bottom:6px;">
+          <input type="password" id="gateCloudPassword" class="lock-input" style="margin-bottom:0;" placeholder="Nhập mật khẩu đăng nhập..." autocomplete="current-password" data-act-keydown="@enter submitCloudGateLogin()" value="">
+          <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('gateCloudPassword', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+        </div>
+      </div>
+      <label class="shared-machine-chk" for="gateSharedMachineChk" title="Phiên đăng nhập Cloud chỉ giữ trong tab này. Đóng trình duyệt là tự đăng xuất (nên bật trên máy tính chung ở quầy).">
+        <input type="checkbox" id="gateSharedMachineChk" data-act-change="setCloudSharedMachinePref(this.checked)">
+        <span>🖥️ Máy dùng chung — tự đăng xuất khi đóng trình duyệt</span>
+      </label>
+      <div id="gateCloudErr" class="lock-err"></div>
+      <button type="button" id="gateCloudBtn" class="btn-blue" style="width:100%; padding:10px; font-size:13px; border-radius:8px;" data-act-click="submitCloudGateLogin()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg>Đăng nhập hệ thống</button>
+      <input type="file" id="gateCloudProfileInput" accept=".json,.txt,.js,.hni23cloud" style="display:none;" data-act-change="handleCloudProfileFileInput(event, 'gate')">
+      <div id="gateProfileDropZone" class="gate-profile-dz fs-min12" data-act-click="clickEl('gateCloudProfileInput')" title="Kéo thả hoặc chọn file Cau_Hinh_Cloud_HNI23.json để tự điền &amp; đăng nhập ngay">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Kéo thả hoặc bấm chọn <strong>File Cấu Hình Cloud (.json)</strong> để tự đăng nhập
+      </div>
+    </div>
+
+    <div class="gate-sec-foot fs-min12">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>Chỉ tải &amp; cho phép chỉnh sửa dữ liệu sau khi xác thực thành công trên máy chủ Firebase.
+    </div>
+  </div>
+</div>
+
+<!-- Màn hình khóa mật khẩu -->
+<div id="lockScreen" class="no-print">
+  <div class="lock-card" id="lockCard">
+    <div class="lock-icon-wrap">
+      <span class="lock-icon" id="lockIcon">🔒</span>
+    </div>
+    <div style="margin-bottom:6px;">
+      <img class="lock-vs-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
+      <div style="font-size:11.5px; font-weight:800; color:#64748b; letter-spacing:0.5px;" class="fs-min12">Siêu thị HNI23 • 282 Minh Khai</div>
+    </div>
+    <h2 id="lockTitle">Welcome</h2>
+    <p id="lockSub">Nhập mật khẩu để mở bảng chốt tiền Siêu thị HNI23.</p>
+    <div class="pw-eye-wrap" style="margin-bottom:10px;">
+      <input type="password" id="unlockPwInput" class="lock-input" style="margin-bottom:0;" placeholder="Nhập mật khẩu mở file..." data-act-keydown="@enter submitUnlock()" autocomplete="current-password" value="">
+      <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('unlockPwInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+    </div>
+    <div id="unlockHint" style="font-size:11.5px; color:#64748b; margin-bottom:6px;"></div>
+    <div id="unlockErr" class="lock-err"></div>
+    <button id="unlockBtn" class="btn-blue" style="width:100%; padding:10px; font-size:13px; border-radius:8px;" data-act-click="submitUnlock()">Mở khóa</button>
+  </div>
+</div>
+
+<!-- Modal Đặt / Đổi mật khẩu -->
+<div class="modal-backdrop no-print" id="pwModal">
+  <div class="modal" style="max-width:440px;">
+    <h3 id="pwModalTitle">Quản lý mật khẩu mở file</h3>
+    <p id="pwModalDesc" style="margin:0 0 12px; color:var(--muted); font-size:13px;"></p>
+
+    <div class="pw-field-group" id="pwOldGroup" style="display:none;">
+      <label>Mật khẩu hiện tại:</label>
+      <input type="password" id="pwOldInput" placeholder="Nhập mật khẩu hiện tại..." autocomplete="current-password" value="">
+    </div>
+    <div class="pw-field-group" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 10px;">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#1d4ed8;">
+        <input type="checkbox" id="pwDailyChk" checked="" data-act-change="syncPwDailyUI()" style="width:auto; margin:0;">
+        Mật khẩu tự đổi theo ngày (DDMM)
+      </label>
+      <div id="pwDailyNote" style="font-size:12px; color:#334155; margin-top:4px;">Mật khẩu = ngày + tháng hôm nay theo giờ Việt Nam. VD ngày 30/11 là <b>3011</b>, ngày 01/12 là <b>0112</b>. Tự đổi lúc 0h mỗi ngày.</div>
+    </div>
+    <div class="pw-field-group">
+      <label id="pwNewLabel">Mật khẩu mới (tối thiểu 6 ký tự):</label>
+      <input type="password" id="pwNewInput" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="">
+    </div>
+    <div class="pw-field-group">
+      <label>Nhập lại mật khẩu mới:</label>
+      <input type="password" id="pwConfirmInput" placeholder="Xác nhận mật khẩu mới..." autocomplete="new-password" data-act-keydown="@enter savePasswordSettings()" value="">
+    </div>
+    <div class="pw-field-group">
+      <label>Gợi ý mật khẩu (tuỳ chọn, hiển thị khi mở khóa):</label>
+      <input type="text" id="pwHintInput" placeholder="VD: Số điện thoại cửa hàng...">
+    </div>
+    <div class="pw-field-group">
+      <label>Tự động khóa khi không thao tác:</label>
+      <select id="pwIdleSelect">
+        <option value="0">Không tự động khóa (chỉ khóa khi mở lại file / bấm Khóa ngay)</option>
+        <option value="5">Sau 5 phút không thao tác</option>
+        <option value="15">Sau 15 phút không thao tác</option>
+        <option value="30">Sau 30 phút không thao tác</option>
+      </select>
+    </div>
+
+    <div id="pwModalMsg" style="font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
+
+    <div class="modal-footer" style="justify-content:space-between;">
+      <button class="btn-dark" id="btnRemovePw" style="display:none; background:#b91c1c;" data-act-click="removePassword()">Tắt mật khẩu</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closePwModal()">Đóng</button>
+        <button class="btn-blue" data-act-click="savePasswordSettings()">Lưu mật khẩu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Modal Xác Nhận Mã Nhân Viên Khi Đăng Nhập Tài Khoản Nhân Viên Quầy (V4.4) -->
+<div class="modal-backdrop no-print" id="staffErpUnlockModal" data-act-click="@self closeStaffErpUnlockModal(false)">
+  <div class="modal" style="max-width:435px;">
+    <h3 id="staffErpModalTitle" style="color:#1d4ed8; margin:0 0 6px;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Xác nhận Mã nhân viên</h3>
+    <p id="staffErpModalDesc" style="margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.48;"></p>
+    <div class="pw-field-group">
+      <label for="staffErpCodeInput">Mã nhân viên ERP của bạn (6 số):</label>
+      <div class="pw-eye-wrap">
+        <input type="password" id="staffErpCodeInput" inputmode="numeric" placeholder="VD: 700102" autocomplete="off" data-act-keydown="@enter submitStaffErpUnlock()" value="">
+        <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('staffErpCodeInput', this)" title="Hiện / ẩn mã nhân viên" aria-label="Hiện / ẩn mã nhân viên"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+    </div>
+    <div id="staffErpModalErr" style="color:#b91c1c; font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
+    <div style="font-size:11.5px; color:#475569; margin-bottom:8px; line-height:1.45; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:7px 9px;" class="fs-min12">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>Bạn chỉ thấy và sửa được <strong>số liệu của mình</strong>. Phiên kết thúc khi bấm <strong>Xác nhận đã chốt tiền</strong>, <strong>Kết thúc phiên</strong>, hoặc sau 10 phút không thao tác.
+    </div>
+    <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;">
+      <button type="button" class="btn-dark" id="btnStaffIdentityAlt" style="display:none;" data-act-click="handleStaffIdentityAltAction()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>Đăng xuất</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button type="button" class="btn-white" id="btnStaffIdentityCancel" style="border:1px solid var(--border);" data-act-click="closeStaffErpUnlockModal(false)">Hủy</button>
+        <button type="button" class="btn-blue" id="btnStaffIdentitySubmit" data-act-click="submitStaffErpUnlock()">✓ Xác nhận mã nhân viên</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Mở khóa chỉnh sửa Nhân sự -->
+<div class="modal-backdrop no-print" id="staffUnlockModal">
+  <div class="modal" style="max-width:380px;">
+    <h3><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Nhập mật khẩu Nhân sự</h3>
+    <p style="margin:0 0 10px; color:var(--muted); font-size:13px;">Cần nhập đúng mật khẩu riêng của phần nhân sự để mở khóa chỉnh sửa tên, mã ERP và User BCCS2.</p>
+    <div class="pw-field-group">
+      <label>Mật khẩu phần nhân sự:</label>
+      <div class="pw-eye-wrap">
+        <input type="password" id="staffUnlockInput" placeholder="Nhập mật khẩu..." data-act-keydown="@enter submitStaffUnlock()" autocomplete="current-password" value="">
+        <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('staffUnlockInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+    </div>
+    <div id="staffUnlockHint" style="font-size:11.5px; color:#64748b; margin-bottom:4px;"></div>
+    <div id="staffUnlockErr" style="color:#b91c1c; font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
+    <div class="modal-footer">
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeStaffUnlockModal()">Hủy</button>
+      <button class="btn-blue" data-act-click="submitStaffUnlock()">Mở khóa sửa</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Đặt / Đổi mật khẩu riêng cho Nhân sự -->
+<div class="modal-backdrop no-print" id="staffPwModal">
+  <div class="modal" style="max-width:440px;">
+    <h3 id="staffPwModalTitle">Quản lý mật khẩu Nhân sự</h3>
+    <p id="staffPwModalDesc" style="margin:0 0 12px; color:var(--muted); font-size:13px;"></p>
+
+    <div class="pw-field-group" id="staffPwOldGroup" style="display:none;">
+      <label>Mật khẩu nhân sự hiện tại:</label>
+      <input type="password" id="staffPwOldInput" placeholder="Nhập mật khẩu hiện tại..." autocomplete="current-password" value="">
+    </div>
+    <div class="pw-field-group">
+      <label>Mật khẩu mới (tối thiểu 6 ký tự):</label>
+      <input type="password" id="staffPwNewInput" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="">
+    </div>
+    <div class="pw-field-group">
+      <label>Nhập lại mật khẩu mới:</label>
+      <input type="password" id="staffPwConfirmInput" placeholder="Xác nhận mật khẩu mới..." autocomplete="new-password" data-act-keydown="@enter saveStaffPassword()" value="">
+    </div>
+    <div class="pw-field-group">
+      <label>Gợi ý mật khẩu (tuỳ chọn):</label>
+      <input type="text" id="staffPwHintInput" placeholder="VD: Mã quản lý...">
+    </div>
+
+    <div id="staffPwModalMsg" style="font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
+
+    <div class="modal-footer" style="justify-content:space-between;">
+      <button class="btn-dark" id="btnRemoveStaffPw" style="display:none; background:#b91c1c;" data-act-click="removeStaffPassword()">Tắt mật khẩu</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeStaffPwModal()">Đóng</button>
+        <button class="btn-blue" data-act-click="saveStaffPassword()">Lưu mật khẩu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Xác nhận Mật khẩu để Xóa dữ liệu tháng -->
+<div class="modal-backdrop no-print" id="resetMonthPwModal">
+  <div class="modal" style="max-width:400px;">
+    <h3 style="color:#b91c1c;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-warn"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>Xác nhận mật khẩu Xóa dữ liệu tháng</h3>
+    <p id="resetMonthPwDesc" style="margin:0 0 10px; color:var(--muted); font-size:13px;"></p>
+    <div class="pw-field-group">
+      <label>Mật khẩu mở khóa sửa đổi nhân sự:</label>
+      <input type="password" id="resetMonthPwInput" placeholder="Nhập mật khẩu..." data-act-keydown="@enter submitResetMonthPw()" autocomplete="current-password" value="">
+    </div>
+    <div id="resetMonthPwHint" style="font-size:11.5px; color:#64748b; margin-bottom:4px;"></div>
+    <div id="resetMonthPwErr" style="color:#b91c1c; font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
+    <div class="modal-footer">
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeResetMonthPwModal()">Hủy</button>
+      <button class="btn-dark" style="background:#b91c1c;" data-act-click="submitResetMonthPw()">Xác nhận Xóa tháng</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Modal In Phiếu Chốt Tiền & Bàn Giao Ca Cá Nhân Từng Nhân Viên (V3.4) -->
+<div class="modal-backdrop no-print" id="staffSlipModal" data-act-click="@self closeStaffSlipModal()">
+  <div class="modal" style="max-width:760px; max-height:93vh; overflow-y:auto;">
+    <div class="staff-slip-modal-header" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <h3 id="staffSlipModalTitle" style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Phiếu chốt tiền &amp; bàn giao ca cá nhân</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeStaffSlipModal()">✕ Đóng</button>
+    </div>
+
+    <div class="staff-slip-controls" style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:11px;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:8px; align-items:end;">
+        <div>
+          <label for="ssShiftSel" style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Ca làm việc: <span style="color:#dc2626;">*</span></label>
+          <select id="ssShiftSel" class="yellow-input" data-act-change="onStaffSlipShiftChange()">
+            <option value="">— Chọn ca làm việc —</option>
+            <option value="ca1">☀️ Ca 1 (Sáng / Chiều)</option>
+            <option value="ca2">🌙 Ca 2 (Chiều / Tối)</option>
+          </select>
+        </div>
+        <div>
+          <label for="ssManagerSel" style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Quản lý ca nhận tiền: <span style="color:#dc2626;">*</span></label>
+          <select id="ssManagerSel" class="yellow-input" data-act-change="onStaffSlipManagerChange()">
+            <option value="">— Chọn quản lý nhận tiền —</option>
+            <option value="Lê Ngọc Toán">Lê Ngọc Toán</option>
+            <option value="Phạm Văn Thắng">Phạm Văn Thắng</option>
+            <option value="__CUSTOM__">Nhập tên quản lý khác...</option>
+          </select>
+          <input type="text" id="ssManagerCustom" class="yellow-input" placeholder="Nhập họ tên quản lý ca..." style="display:none; margin-top:5px;" data-act-input="renderStaffSlipPreview()">
+        </div>
+        <div>
+          <label for="ssNoteInp" style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Ghi chú trên phiếu (tuỳ chọn):</label>
+          <input type="text" id="ssNoteInp" placeholder="VD: Bàn giao đủ tiền mặt cuối ca..." data-act-input="renderStaffSlipPreview()" data-act-change="onStaffSlipNoteChange()">
+        </div>
+      </div>
+      <div style="margin-top:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px;">
+        <span style="font-weight:600; color:#0f172a;">ℹ️ Phiếu chỉ in các mệnh giá có số tờ</span>
+        <span></span>
+      </div>
+    </div>
+
+    <div id="staffSlipPrintSheet" class="staff-slip-sheet"></div>
+
+    <div class="modal-footer" style="margin-top:12px; justify-content:space-between;">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeStaffSlipModal()">Đóng</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-green" data-act-click="exportStaffSlipExcel()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>Xuất Excel Phiếu NV (.xls)</button>
+        <button type="button" class="btn-blue" data-act-click="printStaffSlipSheet()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>In Phiếu Chốt Tiền</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal In Biên Bản Bàn Giao Ca (Theo mẫu Sổ bàn giao tiền mặt HNI23) -->
+<div class="modal-backdrop no-print" id="handoverModal" data-act-click="@self closeHandoverModal()">
+  <div class="modal" style="max-width:900px; max-height:92vh; overflow-y:auto;">
+    <div class="handover-modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:8px;">
+      <h3 style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>In biên bản bàn giao ca tiền mặt — Siêu thị HNI23</h3>
+      <button class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeHandoverModal()">✕ Đóng</button>
+    </div>
+
+    <!-- Khu vực tùy chọn trước khi in -->
+    <div class="handover-controls" style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:12px;">
+      <!-- 1. Chọn chế độ in Ca 1 / Ca 2 / Cả ngày -->
+      <div class="ho-shift-bar">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:13px; color:#0f172a;">Phiếu cần in:</strong>
+          <div class="ho-mode-tabs">
+            <button type="button" class="ho-mode-btn" id="btnHoModeCa1" data-act-click="setHandoverShiftMode('ca1')">☀️ Ca 1 (15:00)</button>
+            <button type="button" class="ho-mode-btn" id="btnHoModeCa2" data-act-click="setHandoverShiftMode('ca2')">🌙 Ca 2 (22:00)</button>
+            <button type="button" class="ho-mode-btn" id="btnHoModeAll" data-act-click="setHandoverShiftMode('all')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Cuối ngày (Cả 2 ca)</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12" style="border:1px solid #fcd34d; color:#b45309;" data-act-click="setAllHandoverStaffShift('ca1')">Tất cả → Ca 1</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="setAllHandoverStaffShift('ca2')">Tất cả → Ca 2</button>
+        </div>
+      </div>
+
+      <!-- 2. Chọn ca cho từng nhân viên -->
+      <div class="ho-staff-shift-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px;">
+          <strong style="color:#0f172a;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Chọn ca làm việc cho từng nhân viên (tự lưu theo ngày):</strong>
+          <span id="hoShiftSummaryCount" style="color:var(--muted); font-weight:600;"></span>
+        </div>
+        <div class="ho-staff-shift-grid" id="hoStaffShiftGrid"></div>
+        <div id="hoEmptyShiftWarn" class="ho-empty-warn" style="display:none;"></div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; align-items:end;">
+        <div>
+          <label style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Quản lý ca (Bên nhận):</label>
+          <select id="hoManagerSelect" class="yellow-input" data-act-change="onHandoverManagerChange()">
+            <option value="Lê Ngọc Toán">Lê Ngọc Toán</option>
+            <option value="Phạm Văn Thắng">Phạm Văn Thắng</option>
+            <option value="__CUSTOM__">Nhập tên quản lý khác...</option>
+          </select>
+          <input type="text" id="hoManagerCustom" class="yellow-input" placeholder="Nhập họ tên quản lý ca..." style="display:none; margin-top:5px;" data-act-input="renderHandoverPreview()">
+        </div>
+
+        <div>
+          <label id="lblHoTimeInput" style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Giờ bàn giao:</label>
+          <input type="text" id="hoTimeInput" class="yellow-input" value="15:00" placeholder="VD: 15:00 hoặc 22:00" data-act-input="onHandoverTimeInput()">
+        </div>
+
+        <div>
+          <label style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Ghi chú trên sổ (tuỳ chọn):</label>
+          <input type="text" id="hoNoteInput" placeholder="VD: Bàn giao ca 1 / cuối ca..." data-act-input="renderHandoverPreview()">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; align-items:end; margin-top:9px; padding-top:9px; border-top:1px dashed #cbd5e1;">
+        <div>
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:700; color:#b45309; font-size:13px;">
+            <input type="checkbox" id="chkIncludeEndShift" checked="" style="width:auto; min-width:auto;" data-act-change="renderHandoverPreview()">
+            <span>Thêm phần Cuối ca</span>
+          </label>
+        </div>
+
+        <div>
+          <label style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Bên nhận cuối ca (tuỳ chọn):</label>
+          <input type="text" id="hoEndReceiverInput" placeholder="Để trống để ký nhận hoặc nhập tên..." data-act-input="renderHandoverPreview()">
+        </div>
+
+        <div>
+          <label style="font-weight:700; display:block; margin-bottom:4px; font-size:13px;">Ghi chú dòng Cuối ca:</label>
+          <input type="text" id="hoEndNoteInput" value="Cuối ca bàn giao" data-act-input="renderHandoverPreview()">
+        </div>
+      </div>
+
+      <div style="margin-top:9px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px;">
+        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; color:#0f172a;">
+          <input type="checkbox" id="chkAutoFillManager" checked="" style="width:auto; min-width:auto;" data-act-change="renderHandoverPreview()">
+          <span>Tự điền tên Quản lý ca &amp; Bên giao</span>
+        </label>
+        <span style="color:var(--muted);">Cuối ca tự cộng tổng tiền mặt Bán máy &amp; Dịch vụ của nhân viên thuộc phiếu đang chọn</span>
+      </div>
+    </div>
+
+    <!-- Vùng xem trước & In chuẩn mẫu Sổ bàn giao tiền mặt -->
+    <div id="handoverPrintSheet" class="handover-sheet-box"></div>
+
+    <div class="modal-footer" style="margin-top:12px; justify-content:space-between;">
+      <button class="btn-white" style="border:1px solid var(--border);" data-act-click="closeHandoverModal()">Đóng</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-green" id="btnExportHandoverExcel" data-act-click="exportHandoverExcel()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>Xuất file Excel Biên bản (.xls)</button>
+        <button class="btn-blue" id="btnPrintHandoverSheet" data-act-click="printHandoverSheet()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>In Biên Bản Bàn Giao Ca</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+<!-- Modal Đồng bộ Cloud Real-time (Firebase Realtime Database + Auth) (V1.8) -->
+<div class="modal-backdrop no-print" id="cloudSyncModal" data-act-click="@self closeCloudSyncModal()">
+  <div class="modal" style="max-width:700px; max-height:92vh; overflow-y:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>Đồng bộ dữ liệu thời gian thực (Firebase Cloud)</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeCloudSyncModal()">✕ Đóng</button>
+    </div>
+
+    <div class="cloud-tabs">
+      <button type="button" class="cloud-tab-btn active" id="btnCloudTabConn" data-act-click="switchCloudModalTab('conn')">🔌 Kết nối &amp; Đăng nhập</button>
+      <button type="button" class="cloud-tab-btn admin-only-ui region-only-ui" id="btnCloudTabSetup" data-act-click="switchCloudModalTab('setup')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>Cấu hình &amp; Phân quyền</button>
+      <button type="button" class="cloud-tab-btn" id="btnCloudTabGuide" style="display: none;" data-act-click="switchCloudModalTab('guide')">📘 Hướng dẫn 5 phút (Netlify + Firebase)</button>
+    </div>
+
+    <!-- TAB 1: KẾT NỐI & ĐĂNG NHẬP -->
+    <div id="cloudTabConn" style="display: block;">
+      <div id="cloudModalStatusCard" class="cloud-status-card">⚪ Chưa đăng nhập Firebase Cloud.</div>
+
+      <input type="file" id="cloudProfileFileInput" accept=".json,.txt,.js,.hni23cloud" style="display:none;" data-act-change="handleCloudProfileFileInput(event, 'modal')">
+      <div id="cloudProfileDropZone" class="cloud-profile-dz" data-act-click="clickEl('cloudProfileFileInput')" title="Kéo thả hoặc bấm để nạp File Cấu Hình Cloud (.json / .txt) — tự động nhận diện dự án Firebase &amp; đăng nhập ngay">
+        <div class="cpdz-title" id="cloudProfileDzTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Kéo thả hoặc bấm chọn File Cấu Hình Cloud (.json / .txt)</div>
+        <div class="cpdz-sub fs-min12" id="cloudProfileDzSub">Tự động nhận diện mã Firebase + Email + Mật khẩu &amp; đăng nhập đồng bộ ngay trong 1 chạm</div>
+      </div>
+
+      <div id="cloudLoginFormBox" style="background: rgb(248, 250, 252); border: 1px solid rgb(203, 213, 225); border-radius: 8px; padding: 12px; margin-bottom: 10px; display: block;">
+        <div style="font-weight:700; margin-bottom:8px; color:#0f172a;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Đăng nhập tài khoản quản trị Firebase (Email / Mật khẩu):</div>
+        <div class="cloud-login-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+          <div class="pw-field-group" style="margin-bottom:0;">
+            <label>Tên đăng nhập / Email:</label>
+            <input type="text" id="cloudLoginEmail" placeholder="Tên đăng nhập (VD: nv.lan) hoặc Email" autocomplete="username" value="">
+          </div>
+          <div class="pw-field-group" style="margin-bottom:0;">
+            <label>Mật khẩu Firebase Auth:</label>
+            <div class="pw-eye-wrap">
+              <input type="password" id="cloudLoginPassword" placeholder="Nhập mật khẩu..." autocomplete="current-password" data-act-keydown="@enter signInFirebaseCloud()" value="">
+              <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('cloudLoginPassword', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+            </div>
+          </div>
+        </div>
+        <label class="shared-machine-chk" for="cloudSharedMachineChk" title="Phiên đăng nhập Cloud chỉ giữ trong tab này. Đóng trình duyệt là tự đăng xuất (nên bật trên máy tính chung ở quầy).">
+          <input type="checkbox" id="cloudSharedMachineChk" data-act-change="setCloudSharedMachinePref(this.checked)">
+          <span>🖥️ Máy dùng chung — tự đăng xuất khi đóng trình duyệt</span>
+        </label>
+        <div style="margin-top:10px; display:flex; gap:7px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="btn-blue" id="btnCloudSignIn" data-act-click="signInFirebaseCloud()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg>Đăng nhập &amp; Bật đồng bộ Real-time</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui region-strict-ui fs-min12" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="exportCloudProfileFile()" title="Đóng gói cấu hình Firebase + Email/Mật khẩu vừa nhập thành 1 file .json để lần sau kéo thả là tự đăng nhập"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Xuất File Cấu Hình (.json)</button>
+          <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border); color:#475569;" data-act-click="downloadCloudProfileTemplate()" title="Tải file mẫu trống để tự điền bằng Notepad"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>Tải File Mẫu</button>
+        </div>
+      </div>
+
+      <div id="cloudConnectedActionsBox" style="display: none; background: rgb(240, 253, 244); border: 1px solid rgb(134, 239, 172); border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+        <div style="font-weight:700; color:#166534; margin-bottom:4px;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Điều khiển đồng bộ trực tiếp (gộp 3 chiều theo từng ô — nhiều người cùng nhập 1 ngày không ghi đè nhau):</div>
+        <div id="cloudPwProtectNote" style="font-size: 11.5px; margin-bottom: 8px; font-weight: 600; color: rgb(22, 101, 52);" class="fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải index.html) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý). Xem thử NV &amp; Đăng xuất không cần mật khẩu.</div>
+        <div style="display:flex; gap:7px; flex-wrap:wrap;">
+          <button type="button" class="btn-green btn-sm admin-only-ui region-strict-ui fs-min12" data-act-click="manualCloudPushAll()">⬆️ Đẩy toàn bộ dữ liệu máy này lên Cloud</button>
+          <button type="button" class="btn-blue btn-sm fs-min12" data-act-click="manualCloudPullAll()">⬇️ Tải toàn bộ từ Cloud về máy này</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui region-strict-ui fs-min12" style="border:1px solid #86efac; color:#15803d;" data-act-click="exportCloudProfileFile()" title="Tạo file Cau_Hinh_Cloud_HNI23.json (hỗ trợ lưu mật khẩu 1 chạm hoặc bảo vệ bằng mã PIN) để kéo thả đăng nhập nhanh ở máy khác"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Xuất File Cấu Hình Đăng Nhập (.json)</button>
+          <button type="button" class="btn-amber btn-sm admin-only-ui region-strict-ui fs-min12" data-act-click="exportWebNetlifyHTML()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg>Tải bộ file đưa lên Web (web + app)</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="closeCloudSyncModal(); toggleManagerStaffPreview(true)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Xem thử giao diện NV</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12" style="border:1px solid #cbd5e1;" data-act-click="openCloudAuditLog()">📜 Nhật ký thao tác</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12" style="border:1px solid #fca5a5; color:#b91c1c;" data-act-click="openClientErrorLog()" title="Lỗi chương trình tự ghi lại từ máy NV / Quản lý">🐞 Lỗi trên các máy</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12" id="btnOpenActiveSessions" style="border:1px solid #86efac; color:#15803d; font-weight:700;" data-act-click="openActiveSessionsModal()">🟢 Đang đăng nhập (<span id="lblCloudBtnOnlineCnt">0</span>)</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui region-strict-ui fs-min12" style="border:1px solid #fcd34d; color:#92400e;" data-act-click="openCloudBackupList()">🗂 Sao lưu Cloud 7 ngày</button>
+          <button type="button" class="btn-white btn-sm fs-min12" id="btnCloudChangePw" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="openCloudChangePwModal()" title="Đổi mật khẩu của tài khoản Firebase Cloud đang đăng nhập"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg>Đổi mật khẩu Cloud</button>
+          <button type="button" class="btn-dark btn-sm fs-min12" data-act-click="signOutFirebaseCloud()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>Đăng xuất Cloud</button>
+        </div>
+        <div id="idbStorageBadge" class="cfg-muted fs-min12" style="margin-top:6px;">💾 Bộ nhớ cục bộ: IndexedDB</div>
+        <div id="cloudLiveSessionsInline" class="cloud-live-sessions-inline admin-only-ui" style="display:none;"></div>
+      </div>
+
+      <div id="cloudModalMsg" style="font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 4px; color: rgb(21, 128, 61);"></div>
+    </div>
+
+    <!-- TAB 2: CẤU HÌNH FIREBASE -->
+    <div id="cloudTabSetup" style="display:none;">
+      <div id="cloudSetupLockShield" class="cloud-lock-shield" style="display:none;"></div>
+      <div id="cloudSetupFieldsWrap">
+        <div id="cloudSetupUnlockedBar" class="cloud-setup-unlocked-bar" style="display:none;">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.8-1.2"></path></svg>Đang mở khóa (tự khóa khi đóng cửa sổ)</span>
+          <button type="button" class="btn-dark btn-sm fs-min12" data-act-click="lockCloudSetupPanelNow()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Khóa lại</button>
+        </div>
+
+        <!-- Thẻ 1: Quyền của bạn -->
+        <div class="cfg-card cfg-card-role">
+          <div class="cfg-card-title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Quyền của bạn</div>
+          <div id="cloudRoleSummaryHint" class="cfg-role-line">ℹ️ Đăng nhập để xem quyền của tài khoản.</div>
+          <div class="cfg-uid-row">
+            <span class="cfg-muted fs-min12">UID:</span>
+            <span id="cloudMyUidText" class="cfg-uid fs-min12"></span>
+            <button type="button" class="btn-white btn-sm fs-min12" data-act-click="copyCloudUidToClipboard()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Copy</button>
+          </div>
+        </div>
+
+        <!-- Thẻ 2: Kết nối Firebase -->
+        <div class="cfg-card">
+          <div class="cfg-card-title">🔗 Kết nối Firebase</div>
+          <div id="cloudSetupSummary" class="cfg-summary"><b>Trạng thái</b><span>⚪ Chưa đăng nhập</span></div>
+          <details id="cloudSetupEditBox" class="cfg-details">
+            <summary><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"></path></svg>Thay đổi kết nối</summary>
+            <div class="cfg-details-body">
+              <div class="pw-field-group">
+                <label>Mã <code>firebaseConfig</code> (copy từ Firebase Console → Project settings → Your apps):</label>
+                <textarea id="cloudConfigInput" style="height:110px;" placeholder="const firebaseConfig = {
+  apiKey: &quot;AIzaSy...&quot;,
+  authDomain: &quot;ten-du-an.firebaseapp.com&quot;,
+  databaseURL: &quot;https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app&quot;,
+  projectId: &quot;ten-du-an&quot;,
+  appId: &quot;1:123456:web:abcdef&quot;
+};" class="fs-min12" value=""></textarea>
+              </div>
+              <div class="cfg-grid2">
+                <div class="pw-field-group">
+                  <label>Database URL <span class="cfg-muted fs-min12">(nếu mã trên chưa có)</span>:</label>
+                  <input type="text" id="cloudDbUrlOverride" placeholder="https://...firebasedatabase.app" value="">
+                </div>
+                <div class="pw-field-group">
+                  <label>Mã kho:</label>
+                  <input type="text" id="cloudStoreIdInput" value="" placeholder="HNI23">
+                </div>
+              </div>
+              <div class="cfg-btn-row">
+                <button type="button" class="btn-blue btn-sm fs-min12" data-act-click="saveFirebaseConfigFromUI()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Lưu kết nối</button>
+                <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="clickEl('cloudProfileFileInput')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Nạp từ file .json</button>
+                <button type="button" class="btn-white btn-sm cfg-danger fs-min12" data-act-click="clearFirebaseConfig()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Xóa kết nối trên máy này</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Thẻ 3: Chia sẻ cho máy khác -->
+        <div class="cfg-card">
+          <div class="cfg-card-title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg>Cài cho máy / điện thoại khác</div>
+          <div class="cfg-action-list">
+            <div class="cfg-action">
+              <div><strong>File cấu hình đăng nhập</strong><div class="cfg-muted fs-min12">Máy khác kéo thả file này là kết nối xong.</div></div>
+              <button type="button" class="btn-green btn-sm fs-min12" data-act-click="exportCloudProfileFile()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Xuất file</button>
+            </div>
+            <div class="cfg-action">
+              <div><strong>Bản web + app</strong><div class="cfg-muted fs-min12">Tải bộ 8 file (index.html, sw.js, manifest, biểu tượng) rồi đưa cả thư mục lên Cloudflare / Netlify.</div></div>
+              <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="exportWebNetlifyHTML()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg>Xuất bản web</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thẻ V12.3: Cloud Gateway & Thông báo tự động Telegram / Zalo -->
+        <div class="cfg-card admin-only-ui" id="gatewayNotifyCard">
+          <div class="cfg-card-title">⚡ Cloud Gateway &amp; Thông báo tự động (Telegram / Zalo)</div>
+          <div class="cfg-muted fs-min12" style="margin-bottom:8px;">
+            Dùng Cloudflare Worker miễn phí để Admin tạo tài khoản &amp; đặt lại mật khẩu trực tiếp không cần mở Firebase Console, đồng thời tự động gửi thông báo chốt tiền / tổng kết cuối ngày về nhóm Quản lý. Nếu để trống URL Worker, quản lý vẫn gửi thông báo được khi đang mở app.
+          </div>
+          <div class="pw-field-group">
+            <label for="inpGatewayUrl" class="fs-min12">URL Cloud Gateway (Cloudflare Worker):</label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="inpGatewayUrl" placeholder="https://hni23-gateway.ten-cua-ban.workers.dev" style="flex:1; min-width:220px;" value="">
+              <button type="button" class="btn-white btn-sm fs-min12" id="btnTestGateway" data-act-click="testCloudGatewayFromUI()">🔍 Kiểm tra Gateway</button>
+            </div>
+            <div id="gwHealthStatus" class="cfg-muted fs-min12" style="margin-top:4px;"></div>
+          </div>
+
+          <div class="notify-toggle-list" style="margin:8px 0; display:flex; flex-direction:column; gap:6px;">
+            <label class="rr-inline-chk fs-min12"><input type="checkbox" id="chkNotifyEnabled"> <span>Bật thông báo tự động về nhóm Quản lý (Telegram / Zalo)</span></label>
+            <label class="rr-inline-chk fs-min12"><input type="checkbox" id="chkNotifyOnStaffClose"> <span>Nhắn ngay khi nhân viên xác nhận chốt tiền (giờ chốt, chênh lệch, lý do, ghi chú)</span></label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <span class="fs-min12">🚨 Báo ngay khi NV chốt lệch từ</span>
+              <input type="number" id="inpDiffAlertVnd" min="0" step="10000" value="200000" data-no-smart-zero="1" style="width:110px; min-width:110px; text-align:right;" aria-label="Mức lệch cần báo ngay (đồng)">
+              <span class="fs-min12 cfg-muted">đ trở lên (0 = tắt; báo cả khi tắt dòng trên)</span>
+            </div>
+            <label class="rr-inline-chk fs-min12"><input type="checkbox" id="chkWeeklyReport" checked> <span>📅 Báo cáo tuần qua Worker Cron sáng thứ Hai 08:00 (tổng nộp, tổng lệch theo từng NV của tuần trước)</span></label>
+            <label class="rr-inline-chk fs-min12"><input type="checkbox" id="chkNotifyOnDayLock"> <span>Nhắn báo cáo tổng kết cuối ngày + toàn bộ ghi chú NV ngay khi Quản lý Khóa sổ</span></label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label class="rr-inline-chk fs-min12"><input type="checkbox" id="chkAutoCronEod" checked> <span>Tự gửi tổng kết cuối ngày qua Worker Cron (kể cả tắt máy) lúc:</span></label>
+              <div style="display:inline-flex; gap:4px; align-items:center;">
+                <input type="number" id="inpNotifyEodHour" min="0" max="23" value="22" data-no-smart-zero="1" style="width:54px; min-width:54px; text-align:center;" aria-label="Giờ gửi tổng kết">
+                <span>:</span>
+                <input type="number" id="inpNotifyEodMinute" min="0" max="59" value="30" data-no-smart-zero="1" style="width:54px; min-width:54px; text-align:center;" aria-label="Phút gửi tổng kết">
+                <span class="fs-min12 cfg-muted">(giờ VN)</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label class="rr-inline-chk fs-min12"><input type="checkbox" id="chkRemindPending" checked> <span>Tổng kết Ca 1 qua Worker Cron (số NV ca 1 đã chốt, chênh lệch từng NV, ghi chú) lúc:</span></label>
+              <div style="display:inline-flex; gap:4px; align-items:center;">
+                <input type="number" id="inpRemindHour" min="0" max="23" value="16" data-no-smart-zero="1" style="width:54px; min-width:54px; text-align:center;" aria-label="Giờ nhắc chốt tiền">
+                <span>:</span>
+                <input type="number" id="inpRemindMinute" min="0" max="59" value="30" data-no-smart-zero="1" style="width:54px; min-width:54px; text-align:center;" aria-label="Phút nhắc chốt tiền">
+                <span class="fs-min12 cfg-muted">(giờ VN, cần bật dòng tổng kết ở trên)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="notify-channels-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px; margin-top:8px;">
+            <div class="notify-ch-box" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px;">
+              <div style="font-weight:700; color:#0f172a; margin-bottom:6px;" class="fs-min12">✈️ Kênh Telegram nhóm Quản lý</div>
+              <div class="pw-field-group" style="margin-bottom:6px;">
+                <label for="inpTgBotToken" class="fs-min12">Telegram Bot Token (tuỳ chọn nếu đã đặt Secret trên Worker):</label>
+                <div class="pw-eye-wrap">
+                  <input type="password" id="inpTgBotToken" placeholder="123456:ABC-..." autocomplete="off" value="">
+                  <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('inpTgBotToken', this)" title="Hiện / ẩn token" aria-label="Hiện / ẩn token"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                </div>
+              </div>
+              <div class="pw-field-group" style="margin-bottom:0;">
+                <label for="inpTgChatId" class="fs-min12">Telegram Chat ID nhận thông báo (ID nhóm, hoặc ID của riêng bạn nếu chỉ mình bạn nhận — nhắn riêng bot lệnh <code>/id</code> để lấy; nhiều ID cách nhau dấu phẩy):</label>
+                <input type="text" id="inpTgChatId" placeholder="VD: 123456789 (riêng bạn) hoặc -1001234567890 (nhóm)" value="">
+              </div>
+              <div class="pw-field-group" style="margin:6px 0 0;">
+                <label for="inpTgLookupIds" class="fs-min12">Thêm Telegram ID chỉ để tra cứu (không nhận thông báo, có nút ☰ Menu; không bắt buộc):</label>
+                <input type="text" id="inpTgLookupIds" placeholder="VD: 123456789, 987654321" autocomplete="off" value="">
+                <div class="cfg-muted fs-min12" style="margin-top:2px;">Lấy ID: nhắn riêng cho bot lệnh <code>/id</code>. Điền xong bấm 💾 Lưu cấu hình rồi bấm lại 🤖 Bật lệnh tra cứu Telegram.</div>
+                <label class="rr-inline-chk fs-min12"><input type="checkbox" id="chkTgLookupPrivateOnly"> <span>Chỉ cho tra cứu trong chat riêng với bot (nhóm chỉ nhận thông báo 16:00 / 22:30, không trả lời lệnh tra cứu)</span></label>
+              </div>
+            </div>
+
+            <div class="notify-ch-box" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px;">
+              <div style="font-weight:700; color:#0f172a; margin-bottom:6px;" class="fs-min12">💬 Kênh Zalo OA / Zalo Bot / Webhook</div>
+              <div style="display:grid; grid-template-columns:100px 1fr; gap:6px; margin-bottom:6px;">
+                <select id="selZaloMode" aria-label="Chế độ Zalo">
+                  <option value="oa">Zalo OA</option>
+                  <option value="bot">Zalo Bot</option>
+                </select>
+                <div class="pw-eye-wrap">
+                  <input type="password" id="inpZaloBotToken" placeholder="Zalo Access / Bot Token" autocomplete="off" value="">
+                  <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('inpZaloBotToken', this)" title="Hiện / ẩn token" aria-label="Hiện / ẩn token"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                </div>
+              </div>
+              <div class="pw-field-group" style="margin-bottom:6px;">
+                <input type="text" id="inpZaloChatId" placeholder="Zalo User / Group ID" aria-label="Zalo Chat ID" value="">
+              </div>
+              <div class="pw-field-group" style="margin-bottom:6px;">
+                <input type="text" id="inpZaloWebhookUrl" placeholder="Webhook relay Zalo (n8n / Make / Apps Script https://...)" aria-label="Webhook URL Zalo" value="">
+              </div>
+              <div class="pw-eye-wrap">
+                <input type="password" id="inpZaloWebhookSecret" placeholder="X-Webhook-Secret (tuỳ chọn)" autocomplete="off" value="">
+                <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('inpZaloWebhookSecret', this)" title="Hiện / ẩn secret" aria-label="Hiện / ẩn secret"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cfg-btn-row" style="margin-top:8px;">
+            <button type="button" class="btn-blue btn-sm fs-min12" data-act-click="saveGatewayAndNotifyConfigFromUI()">💾 Lưu cấu hình Gateway &amp; Thông báo</button>
+            <button type="button" class="btn-white btn-sm fs-min12" data-act-click="sendTestNotificationFromUI()">📨 Gửi tin thử</button>
+            <button type="button" class="btn-green btn-sm fs-min12" data-act-click="sendManualEndOfDayNotification()">📊 Gửi báo cáo hôm nay</button>
+            <button type="button" class="btn-white btn-sm fs-min12" id="btnEnableTgLookup" data-act-click="enableTelegramLookupFromUI()">🤖 Bật lệnh tra cứu Telegram</button>
+          </div>
+          <div id="gwNotifyStatusMsg" class="cfg-muted fs-min12" style="margin-top:6px;"></div>
+          <div class="cfg-muted fs-min12" style="margin-top:4px;">🤖 Tra cứu trong Telegram (nhóm hoặc chat riêng với bot; cần Bot Token + Chat ID, lưu cấu hình rồi bấm nút trên 1 lần): gõ <code>/menu</code> để hiện <strong>bảng nút bấm</strong>, hoặc gõ lệnh <code>/nv Tên ngày</code> tiền nộp của 1 nhân viên (vd <code>/nv An 5</code>), <code>/ngay ngày</code> tổng tiền cửa hàng (vd <code>/ngay 5</code>, <code>/ngay 5/11</code>), <code>/chuachot</code> ai chưa xác nhận chốt tiền, <code>/lech</code> các lần lệch trong tháng, <code>/tongthang</code> tổng tiền cả tháng, <code>/hd098 ngày</code> Hóa đơn 098 đã lập của 1 ngày, <code>/help</code>. Bot chỉ trả lời trong nhóm / chat riêng đã cài.</div>
+        </div>
+
+        <!-- Thẻ V7.5: Phân quyền ngay trong app (Admin) -->
+        <div class="cfg-card region-strict-ui" id="regionRolesCard">
+          <div class="cfg-card-title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Phân quyền cửa hàng <span class="js-store-id-text">HNI23</span></div>
+          <div class="cfg-muted" style="font-size:12.5px; margin-bottom:8px;">Cấp / đổi / thu quyền <strong>Quản lý cửa hàng</strong> và <strong>Nhân viên quầy</strong>. Quyền <strong>Admin</strong> chỉ chủ dự án gán trên Firebase Console.</div>
+          <div class="rr-create">
+            <div style="font-weight:700; margin-bottom:6px;">🆕 Tạo tài khoản mới (tên đăng nhập, không cần email)</div>
+            <div class="rr-add">
+              <div class="pw-field-group" style="margin:0;"><label for="rrNewUser">Tên đăng nhập:</label><input type="text" id="rrNewUser" placeholder="VD: nv.lan" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+              <div class="pw-field-group" style="margin:0;"><label for="rrNewPw">Mật khẩu (≥ 6 ký tự):</label><input type="text" id="rrNewPw" placeholder="Mật khẩu ban đầu" autocomplete="new-password"></div>
+              <div class="pw-field-group" style="margin:0;"><label for="rrNewName">Họ tên (để nhớ):</label><input type="text" id="rrNewName" placeholder="VD: Nguyễn Thị Lan" autocomplete="off"></div>
+              <div class="pw-field-group" style="margin:0;"><label for="rrNewRole">Quyền:</label><select id="rrNewRole" data-act-change="toggleRrNewStaffSlotUI()"><option value="staff">👤 Nhân viên</option><option value="manager">👑 Quản lý</option></select></div>
+              <div class="pw-field-group" id="rrNewStaffSlotWrap" style="margin:0;"><label for="rrNewStaffSlot">Loại TK NV:</label><select id="rrNewStaffSlot"><option value="*">🌐 Máy chung (mọi cột)</option><option value="0">📌 Cá nhân — STT 1</option><option value="1">📌 Cá nhân — STT 2</option><option value="2">📌 Cá nhân — STT 3</option><option value="3">📌 Cá nhân — STT 4</option><option value="4">📌 Cá nhân — STT 5</option><option value="5">📌 Cá nhân — STT 6</option><option value="6">📌 Cá nhân — STT 7</option><option value="7">📌 Cá nhân — STT 8</option><option value="8">📌 Cá nhân — STT 9</option></select></div>
+              <button type="button" class="btn-green btn-sm fs-min12" data-act-click="regionCreateAccountFromUI()">🆕 Tạo &amp; cấp quyền</button>
+            </div>
+            <div style="margin-top:6px;">
+              <label class="rr-inline-chk fs-min12">
+                <input type="checkbox" id="rrNewMustChangePw" checked style="width:auto; min-width:auto;">
+                <span>Bắt buộc nhân sự đổi mật khẩu khi đăng nhập lần đầu</span>
+              </label>
+            </div>
+            <details class="rr-reset-help" style="margin-top:6px; font-size:12.5px;">
+              <summary style="cursor:pointer; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg>Đặt lại mật khẩu trực tiếp / khi nhân viên quên?</summary>
+              <ol style="margin:6px 0 0 18px; padding:0;">
+                <li>Nếu đã kết nối <strong>⚡ Cloud Gateway Worker</strong> ở card trên: Admin bấm thẳng nút <strong>🔑 Đặt lại MK</strong> tại bảng danh sách bên dưới để đổi mật khẩu ngay trong app (không cần mở Firebase Console, vẫn hoạt động khi đã tắt tự đăng ký).</li>
+                <li>Nếu chưa dùng Gateway: bấm nút <strong>🔑 Mã tạm</strong> ngay tại bảng bên dưới hoặc thu quyền rồi xóa user <code>tên@hni23.vn</code> trong Firebase Console → <em>Authentication → Users</em> và tạo lại.</li>
+              </ol>
+              <div class="cfg-muted fs-min12" style="margin-top:4px;">Nếu còn nhớ mật khẩu cũ, người dùng tự đổi ngay bằng nút <strong>🔑 Đổi mật khẩu Cloud</strong> trên máy đang đăng nhập.</div>
+            </details>
+          </div>
+          <div style="font-weight:700; margin:10px 0 6px;">🔗 Hoặc cấp quyền bằng UID (cách cũ)</div>
+          <div class="rr-add">
+            <div class="pw-field-group" style="margin:0;"><label for="rrUidInput">UID tài khoản:</label><input type="text" id="rrUidInput" placeholder="Dán UID người đó gửi" autocomplete="off"></div>
+            <div class="pw-field-group" style="margin:0;"><label for="rrNameInput">Tên / Email (để nhớ):</label><input type="text" id="rrNameInput" placeholder="VD: admin.cu1@example.com" autocomplete="off"></div>
+            <div class="pw-field-group" style="margin:0;"><label for="rrRoleSelect">Quyền:</label><select id="rrRoleSelect"><option value="manager">👑 Quản lý</option><option value="staff">👤 Nhân viên</option></select></div>
+            <button type="button" class="btn-green btn-sm fs-min12" data-act-click="regionGrantRoleFromUI()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 5v14M5 12h14"></path></svg>Cấp quyền</button>
+          </div>
+          <div id="regionRolesList" style="margin-top:8px;"><span class="cfg-muted fs-min12">Đang tải danh sách...</span></div>
+          <div class="cfg-btn-row" style="margin-top:6px;"><button type="button" class="btn-white btn-sm fs-min12" data-act-click="loadRegionRolesList()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"></path></svg>Tải lại danh sách</button> <button type="button" class="btn-white btn-sm fs-min12" data-act-click="copyFirebaseRules()" title="Copy đoạn Rules bảo mật đầy đủ để dán vào Firebase Console → Realtime Database → Rules">📋 Copy Rules Firebase</button></div>
+        </div>
+
+        <!-- Thẻ 4: Thêm người dùng -->
+        <div class="cfg-card">
+          <div class="cfg-card-title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 5v14M5 12h14"></path></svg>Thêm người dùng mới</div>
+          <ol class="cfg-steps">
+            <li>Tạo tài khoản ở Firebase Console → <em>Authentication → Users</em>.</li>
+            <li>Người đó đăng nhập app, màn hình báo "chưa được cấp quyền" có UID — copy gửi cho Admin.</li>
+            <li>Admin dán UID vào thẻ <strong><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Phân quyền</strong> bên trên → chọn Quản lý / Nhân viên → <strong><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 5v14M5 12h14"></path></svg>Cấp quyền</strong>. (Hoặc trên Firebase Console: <code>stores / <span class="js-store-id-text">HNI23</span> / roles</code> → tên = UID, giá trị = <code>manager</code>, <code>staff</code> hoặc <code>region</code> = Admin.)</li>
+          </ol>
+          <details id="cloudLegacyEmailBox" class="cfg-details cfg-legacy" style="display: none;">
+            <summary class="fs-min12">Cách cũ: phân quyền theo email (chỉ khi chưa dán Rules phân quyền theo UID)</summary>
+            <div class="cfg-details-body">
+              <div class="pw-field-group">
+                <label for="cloudManagerEmailsInput">Email Quản lý (cách nhau dấu phẩy). Email khác = Nhân viên:</label>
+                <input type="text" id="cloudManagerEmailsInput" placeholder="VD: admin.cu2@example.com" value="">
+              </div>
+              <div class="cfg-btn-row">
+                <button type="button" class="btn-green btn-sm fs-min12" data-act-click="saveManagerEmailsFromUI()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Lưu</button>
+                <button type="button" class="btn-white btn-sm fs-min12" data-act-click="fillCurrentEmailAsManager()">Lấy email đang đăng nhập</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: HƯỚNG DẪN TỪNG BƯỚC & RULES BẢO MẬT -->
+    <div id="cloudTabGuide" style="display:none; font-size:13px; line-height:1.55;">
+      <ol style="padding-left:18px; margin:0 0 10px;">
+        <li>Vào <strong>console.firebase.google.com</strong> → <strong>Add project</strong> → đặt tên (VD: <code>chot-tien-hni23</code>) → tạo (miễn phí).</li>
+        <li><strong>Authentication → Sign-in method → Email/Password → Enable</strong>.<br><strong style="color:#b91c1c;">Khuyến nghị bảo mật:</strong> Để chống người lạ tự đăng ký tài khoản rác qua API, hãy <strong>TẮT mục Settings → User actions → "Enable create (sign-up)"</strong> trong vận hành hằng ngày (tạo user trực tiếp tại <strong>Authentication → Users → Add user</strong> rồi cấp quyền bằng UID).<br><span class="cfg-muted">Chỉ bật tạm "Enable create (sign-up)" khoảng 1 phút khi Admin bấm nút <strong>🆕 Tạo &amp; cấp quyền</strong> hoặc <strong>🔑 Cấp mã tạm</strong> trong app, xong việc tắt lại ngay.</span></li>
+        <li><strong>Realtime Database → Create Database</strong> → máy chủ <strong>Singapore</strong> → <strong>Locked mode</strong>.</li>
+        <li>Tab <strong>Rules</strong>: dán đoạn Rules bên dưới → <strong>Publish</strong>.</li>
+        <li><strong>Cấp quyền:</strong> copy <strong>User UID</strong> (Authentication → Users, hoặc nút <strong>Copy UID</strong> trong app) → <strong>Realtime Database → Data</strong> → tạo <code>stores / HNI23 / roles / &lt;UID&gt;</code> = <code>"region"</code> (Admin — chỉ gán ở đây), <code>"manager"</code> hoặc <code>"staff"</code>. Sau đó Admin tự tạo / cấp quyền các tài khoản khác ngay trong app.</li>
+      </ol>
+      <details style="margin-bottom:8px;"><summary style="cursor:pointer; font-weight:700; color:#1d4ed8; padding:4px 0;">Xem đoạn Rules bảo mật (bản đầy đủ @@APP_VERSION@@ — dán đè toàn bộ Rules cũ)</summary>
+      <div class="cloud-code-box fs-min12" id="firebaseRulesPreview">@@FIREBASE_RULES_PREVIEW@@</div>
+      </details>
+      <button type="button" class="btn-blue btn-sm fs-min12" data-act-click="copyFirebaseRules()" style="margin-bottom:10px;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Copy đoạn Rules bảo mật</button>
+      <ol start="6" style="padding-left:18px; margin:0;">
+        <li><strong>Project settings → Your apps → Web (&lt;/&gt;)</strong> → copy <code>firebaseConfig</code> dán vào tab <strong>Cấu hình &amp; Phân quyền</strong>, kèm <strong>Database URL</strong> (<code>https://...firebasedatabase.app</code>).</li>
+        <li><strong>Đưa lên web:</strong> bấm <strong>Tải file index.html</strong> → bỏ vào 1 thư mục → kéo thả thư mục vào <strong>app.netlify.com/drop</strong>.</li>
+      </ol>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeCloudSyncModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Modal Xác nhận Mật khẩu Nhân sự cho thao tác Cloud Real-time (V2.1) -->
+<div class="modal-backdrop no-print" id="cloudActionPwModal" data-act-click="@self closeCloudActionPwModal()">
+  <div class="modal" style="max-width:410px;">
+    <h3 id="cloudActionPwTitle" style="color:#1d4ed8; margin:0 0 6px;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Xác nhận mật khẩu Nhân sự</h3>
+    <p id="cloudActionPwDesc" style="margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.45;"></p>
+    <div class="pw-field-group">
+      <label>Mật khẩu Nhân sự / Quản lý:</label>
+      <div class="pw-eye-wrap">
+        <input type="password" id="cloudActionPwInput" placeholder="Nhập mật khẩu nhân sự / quản lý..." data-act-keydown="@enter submitCloudActionPw()" autocomplete="current-password" value="">
+        <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('cloudActionPwInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+    </div>
+    <div id="cloudActionSessionWrap" style="margin-bottom:6px; font-size:13px;">
+      <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; color:#065f46;">
+        <input type="checkbox" id="chkRememberManagerSession" style="width:auto; min-width:auto;">
+        <span>⏱️ Giữ mở khóa Quản lý 15 phút</span>
+      </label>
+    </div>
+    <div id="cloudActionPwHint" style="font-size:11.5px; color:#64748b; margin-bottom:4px;"></div>
+    <div id="cloudActionPwErr" style="color:#b91c1c; font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeCloudActionPwModal()">Hủy</button>
+      <button type="button" class="btn-blue" data-act-click="submitCloudActionPw()">✓ Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Modal Xóa Dữ Liệu 1 Ngày Hoặc 1 Nhân Viên (Chỉ Tài Khoản Quản Lý) (V4.7) -->
+<div class="modal-backdrop no-print" id="clearDataModal" data-act-click="@self closeClearDataModal()">
+  <div class="modal" style="max-width:560px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <h3 style="margin:0; color:#b91c1c;" id="clearDataModalTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Xóa dữ liệu (chỉ quản lý)</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeClearDataModal()">✕ Đóng</button>
+    </div>
+
+    <div class="clear-mode-tabs">
+      <button type="button" class="clear-tab-btn active" id="btnClearTabStaff" data-act-click="switchClearDataTab('staff')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Xóa dữ liệu 1 nhân viên</button>
+      <button type="button" class="clear-tab-btn" id="btnClearTabDay" data-act-click="switchClearDataTab('day')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Xóa toàn bộ 1 ngày</button>
+    </div>
+
+    <!-- TAB 1: XÓA 1 NHÂN VIÊN -->
+    <div id="clearTabStaffPanel">
+      <div class="clear-staff-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="clearStaffSel">Chọn nhân viên cần xóa dữ liệu:</label>
+          <select id="clearStaffSel" class="yellow-input" data-act-change="renderClearDataPreview()"></select>
+        </div>
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="clearStaffScopeSel">Phạm vi xóa:</label>
+          <select id="clearStaffScopeSel" class="yellow-input" data-act-change="onClearStaffScopeChange()">
+            <option value="day">Chỉ trong 1 ngày cụ thể</option>
+            <option value="month">Cả tháng (tất cả ngày chưa khóa)</option>
+          </select>
+        </div>
+      </div>
+      <div class="pw-field-group" id="clearStaffDayWrap" style="margin-top:8px; margin-bottom:0;">
+        <label for="clearStaffDaySel">Ngày cần xóa dữ liệu của nhân viên:</label>
+        <select id="clearStaffDaySel" class="yellow-input" data-act-change="onClearStaffDayChange()"></select>
+      </div>
+    </div>
+
+    <!-- TAB 2: XÓA TOÀN BỘ 1 NGÀY -->
+    <div id="clearTabDayPanel" style="display:none;">
+      <div class="pw-field-group" style="margin-bottom:0;">
+        <label for="clearWholeDaySel">Chọn ngày cần xóa trắng toàn bộ dữ liệu:</label>
+        <select id="clearWholeDaySel" class="yellow-input" data-act-change="renderClearDataPreview()"></select>
+      </div>
+    </div>
+
+    <div id="clearDataPreviewBox" class="clear-preview-box"></div>
+
+    <div style="margin-top:8px; font-size:11.5px; color:#475569; line-height:1.45;" class="fs-min12">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 18h6M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg><span class="kbd-hint">Xóa nhầm? Bấm <strong>Ctrl + Z</strong> để hoàn tác. </span><span class="touch-hint">Xóa nhầm? Bấm nút ↶ Hoàn tác. </span> Xóa 1 nhân viên không ảnh hưởng người khác.
+    </div>
+
+    <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap;">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeClearDataModal()">Hủy</button>
+      <button type="button" class="btn-dark" id="btnConfirmClearData" style="background:#b91c1c;" data-act-click="executeClearDataAction()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Xác nhận xóa</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Nhật ký thao tác trong ngày (V2.7) -->
+<div class="modal-backdrop no-print" id="dayLogModal" data-act-click="@self closeDayLogModal()">
+  <div class="modal" style="max-width:620px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <h3 id="dayLogTitle" style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7v5l3 2"></path></svg>Nhật ký thao tác trong ngày</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeDayLogModal()">✕ Đóng</button>
+    </div>
+    <p style="margin:0 0 8px; color:var(--muted); font-size:13px;">
+      Lưu 25 thao tác quan trọng gần nhất trong ngày (nạp báo cáo, khóa ngày, sửa công nợ, gán thẻ...) và đồng bộ qua Cloud.
+    </p>
+    <div id="dayLogContent" class="daylog-list"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeDayLogModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="smartMultiFileInput" accept=".xlsx,.csv,.tsv,.txt,.xls,.html,.htm" multiple="" style="display:none;" data-act-change="handleSmartMultiFileInput(event)">
+
+
+<!-- Modal Quản lý Người nộp tiền tùy chỉnh (V2.8) -->
+<div class="modal-backdrop no-print" id="depositorManagerModal" data-act-click="@self closeDepositorManagerModal()">
+  <div class="modal" style="max-width:640px; max-height:92vh; overflow-y:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <h3 style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Quản lý người nộp tiền ngân hàng MB</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeDepositorManagerModal()">✕ Đóng</button>
+    </div>
+
+    <div style="margin-bottom:10px; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#ffffff;">
+      <div style="background:#f8fafc; padding:6px 10px; font-weight:700; font-size:13px; border-bottom:1px solid var(--border); color:#334155;">
+        Danh sách người nộp hiện có (tự đồng bộ Cloud &amp; file sao lưu JSON):
+      </div>
+      <div id="depositorListBox"></div>
+    </div>
+
+    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:9px; padding:11px 12px;">
+      <div style="font-weight:800; color:#0f172a; margin-bottom:8px; font-size:13px;" id="depFormHeading"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 5v14M5 12h14"></path></svg>Thêm người nộp tiền mới:</div>
+      <input type="hidden" id="depEditId" value="">
+      <div class="dep-form-grid">
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="depInpName">Họ và tên đầy đủ (*):</label>
+          <input type="text" id="depInpName" placeholder="VD: Nguyễn Thu Trang" value="">
+        </div>
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="depInpIdNo">Số CCCD / CMND (*):</label>
+          <input type="text" id="depInpIdNo" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="12 chữ số" value="">
+        </div>
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="depInpDate">Ngày cấp CCCD (*):</label>
+          <input type="text" id="depInpDate" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="dd/mm/yyyy" value="">
+        </div>
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="depInpPlace">Nơi cấp (in trên giấy nộp tiền):</label>
+          <input type="text" id="depInpPlace" value="Cục trưởng Cục cảnh sát QLHC về TTXH" placeholder="VD: Cục trưởng Cục cảnh sát QLHC về TTXH">
+        </div>
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="depInpPhone">Số điện thoại:</label>
+          <input type="text" id="depInpPhone" placeholder="VD: 098xxxxxxx" value="">
+        </div>
+        <div class="pw-field-group" style="margin-bottom:0;">
+          <label for="depInpIssuedBy">Cơ quan cấp (hiển thị tóm tắt):</label>
+          <input type="text" id="depInpIssuedBy" value="Bộ Công An" placeholder="VD: Bộ Công An">
+        </div>
+      </div>
+      <div class="pw-field-group" style="margin-top:8px; margin-bottom:8px;">
+        <label for="depInpAddr">Địa chỉ in trên Giấy nộp tiền MB:</label>
+        <input type="text" id="depInpAddr" value="HNI23 - HNI, P, 282 Minh khai, Tổ dân phố 20, Phường Tương Mai, Thành phố Hà Nội">
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="btn-blue" id="btnDepSave" data-act-click="saveCustomDepositorFromForm()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Lưu người nộp &amp; Chọn dùng ngay</button>
+        <button type="button" class="btn-white" id="btnDepCancelEdit" style="display:none; border:1px solid var(--border);" data-act-click="resetDepositorForm()">Hủy sửa</button>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeDepositorManagerModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Modal Tìm Kiếm Giao Dịch Toàn Tháng (Search 31 Ngày) (V3.0) -->
+<div class="modal-backdrop no-print" id="monthSearchModal" data-act-click="@self closeMonthSearchModal()">
+  <div class="modal" style="max-width:980px; max-height:92vh; display:flex; flex-direction:column;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <h3 id="monthSearchTitle" style="margin:0; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="11" cy="11" r="7.5"></circle><path d="m21 21-4.6-4.6"></path></svg>Tìm kiếm giao dịch toàn tháng (31 ngày)</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeMonthSearchModal()">✕ Đóng (Esc)</button>
+    </div>
+
+    <div class="msearch-toolbar">
+      <div class="msearch-input-wrap">
+        <input type="text" id="monthSearchInput" placeholder="Nhập số tiền (VD: 15.490.000 hoặc 500k), mã bút toán (FT..., TT...), tên nhân viên, loại thẻ hoặc ghi chú..." data-act-input="onMonthSearchInput()" data-act-keydown="@enter @prevent renderMonthSearchResults()" value="">
+        <button type="button" class="msearch-clear-btn fs-min12" id="btnMonthSearchClear" data-act-click="clearMonthSearchInput()" title="Xóa từ khóa">✕</button>
+      </div>
+      <select id="monthSearchStaffSel" style="width:auto; min-width:138px;" data-act-change="renderMonthSearchResults()" title="Lọc theo nhân viên"></select>
+      <div style="display:inline-flex; align-items:center; gap:4px; font-size:13px;">
+        <span style="color:#475569; font-weight:600;">Ngày:</span>
+        <input type="number" id="monthSearchFromDay" min="1" max="31" value="1" data-no-smart-zero="1" style="width:52px; min-width:52px; text-align:center;" data-act-change="renderMonthSearchResults()" title="Từ ngày">
+        <span>–</span>
+        <input type="number" id="monthSearchToDay" min="1" max="31" value="31" data-no-smart-zero="1" style="width:52px; min-width:52px; text-align:center;" data-act-change="renderMonthSearchResults()" title="Đến ngày">
+      </div>
+    </div>
+
+    <div class="msearch-filters-row">
+      <button type="button" class="ms-cat-btn active fs-min12" data-mscat="all" data-act-click="setMonthSearchCategory('all')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Tất cả (<span id="msCntAll">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="card" data-act-click="setMonthSearchCategory('card')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path></svg>Thẻ / QR (<span id="msCntCard">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="ck_dv" data-act-click="setMonthSearchCategory('ck_dv')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 22h18"></path><path d="M6 18v-7M10 18v-7M14 18v-7M18 18v-7"></path><path d="M12 2 21 7H3z"></path></svg>CK DV (<span id="msCntCkDv">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="val" data-act-click="setMonthSearchCategory('val')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg>Bảng số liệu (<span id="msCntVal">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="note" data-act-click="setMonthSearchCategory('note')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>Ghi chú &amp; Nhật ký (<span id="msCntNote">0</span>)</button>
+      <label style="margin-left:auto; display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:#334155; cursor:pointer;">
+        <input type="checkbox" id="chkMonthSearchExactAmt" style="width:auto; min-width:auto;" data-act-change="renderMonthSearchResults()">
+        <span class="fs-min12">Đúng số tiền</span>
+      </label>
+    </div>
+
+    <div id="monthSearchSummaryBar" class="ms-summary-bar"></div>
+
+    <div class="ms-results-scroll" id="monthSearchResultsBox"></div>
+
+    <div class="modal-footer" style="justify-content:space-between; margin-top:10px;">
+      <span style="font-size:11.5px; color:var(--muted);" class="fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 18h6M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>Hỗ trợ gõ tắt <strong>500k</strong>, <strong>1.5tr</strong>, tìm nhiều từ cùng lúc (VD: <em>trang vnpay</em> hoặc <em>FT26 200k</em>) • Phím tắt: <strong>Ctrl + K</strong></span>
+      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeMonthSearchModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Đặt lại mật khẩu trực tiếp qua Cloud Gateway (V12.3) -->
+<div class="modal-backdrop no-print" id="regionResetPwModal" data-act-click="@self closeRegionDirectResetPwModal()">
+  <div class="modal" style="max-width:440px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+      <h3 style="margin:0; color:#1d4ed8;">🔑 Đặt lại mật khẩu trực tiếp</h3>
+      <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeRegionDirectResetPwModal()">✕ Đóng</button>
+    </div>
+    <input type="hidden" id="rrResetTargetUid" value="">
+    <div id="rrResetTargetInfo" style="margin:0 0 10px; font-size:13px; color:#1e293b; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; line-height:1.45;"></div>
+    <div class="pw-field-group">
+      <label for="rrResetNewPw" class="fs-min12">Mật khẩu mới (tối thiểu 6 ký tự):</label>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <div class="pw-eye-wrap" style="flex:1;">
+          <input type="password" id="rrResetNewPw" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="" data-act-keydown="@enter submitRegionDirectResetPw()">
+          <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('rrResetNewPw', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+        </div>
+        <button type="button" class="btn-white btn-sm fs-min12" id="btnGenRrResetPw" data-act-click="fillRandomResetPw()">🎲 Tạo ngẫu nhiên</button>
+      </div>
+    </div>
+    <label class="rr-inline-chk fs-min12" style="margin:6px 0 8px;">
+      <input type="checkbox" id="rrResetMustChange" checked style="width:auto; min-width:auto;">
+      <span>Bắt buộc tài khoản đổi mật khẩu ở lần đăng nhập kế tiếp</span>
+    </label>
+    <div id="rrResetPwErr" class="fs-min12" style="color:#b91c1c; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white fs-min12" style="border:1px solid var(--border);" data-act-click="closeRegionDirectResetPwModal()">Hủy</button>
+      <button type="button" class="btn-blue fs-min12" id="btnSubmitRegionResetPw" data-act-click="submitRegionDirectResetPw()">🔑 Xác nhận đặt lại MK</button>
+    </div>
+  </div>
+</div>
+
+<div id="hniToast" class="hni-toast no-print" role="status" aria-live="polite"></div>
+<div id="calcPreviewTip" class="calc-preview-tip no-print" aria-live="polite" style="display: none;"></div>

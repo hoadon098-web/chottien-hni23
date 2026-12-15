@@ -1,0 +1,618 @@
+name: HNI23 Build, Test & Deploy
+
+on:
+  push:
+    branches: [master, main]
+    # V19.2: chỉ sửa tài liệu (.md) thì không chạy CI (tiết kiệm phút GitHub Actions).
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  pull_request:
+    branches: [master, main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  schedule:
+    # Chạy toàn bộ E2E 1 lần/tuần: 02:00 sáng Chủ nhật giờ Việt Nam (= 19:00 UTC thứ Bảy). Lịch chạy tuần KHÔNG deploy.
+    - cron: "0 19 * * 6"
+  workflow_dispatch:
+    inputs:
+      run_e2e_full:
+        description: "Chạy toàn bộ E2E Playwright thay vì smoke check"
+        required: false
+        default: "false"
+      deploy_target:
+        description: "Đích deploy (none | cloudflare | netlify | worker | firebase | all)"
+        required: false
+        default: "cloudflare"
+
+permissions:
+  contents: read
+
+# V19.2: PR đẩy commit mới thì hủy lần chạy cũ của chính PR đó (không tốn phút cho bản đã cũ).
+# Push master / chạy tay / lịch tuần không bị hủy (mỗi lần có group riêng theo run_id).
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    name: Build PWA & Run Unit + E2E Checks
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      web_dir: ${{ steps.ver.outputs.web_dir }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Detect APP_VERSION
+        id: ver
+        run: |
+          VERSION=$(python3 -c 'import re; m = re.search(r"APP_VERSION\s*=\s*\"([^\"]+)\"", open("src/js/app-version.js", encoding="utf-8").read()); print(m.group(1))')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "web_dir=web_${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Phát hiện phiên bản: \`${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Kiểm tra số phiên bản (khớp app/Worker; PR sửa mã app phải nâng số)
+        run: |
+          python3 -m unittest discover -s tests/scripts -v
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            python3 scripts/release_tools.py check-version --base-ref "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/release_tools.py check-version
+          fi
+
+      - name: Install esbuild (thu gọn JS bản phát hành)
+        working-directory: tools/minify
+        run: npm ci --no-audit --no-fund
+
+      - name: Install axe-core (E2E kiểm tra khả năng truy cập, T9-03)
+        working-directory: tests/e2e
+        run: npm ci --no-audit --no-fund
+
+      - name: Run Automated Build + Unit Tests + E2E + Package
+        env:
+          # V18.4: unit test chạy kèm đo độ phủ; bước kiểm tra bên dưới đọc kết quả (không chạy test lần 2).
+          HNI23_COVERAGE_DIR: ${{ runner.temp }}/hni23-coverage
+        run: |
+          if [ "${{ github.event.inputs.run_e2e_full }}" = "true" ] || [ "${{ github.event_name }}" = "schedule" ]; then
+            python3 scripts/pipeline.py --minify --workers 2 --package --out-dir dist
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            # V19.2: push lên master là lúc merge PR, E2E smoke đã chạy đạt trên PR nên không chạy lại (tiết kiệm ~6 phút mỗi lần).
+            # Build + unit test vẫn chạy; E2E đầy đủ vẫn chạy hằng tuần.
+            python3 scripts/pipeline.py --minify --skip-e2e --package --out-dir dist
+          else
+            python3 scripts/pipeline.py --minify --e2e-smoke --package --out-dir dist
+          fi
+
+      - name: ESLint + kiến trúc + kiểu dữ liệu (TypeScript/JSDoc) + độ phủ unit test
+        working-directory: tools/lint
+        run: |
+          npm ci --no-audit --no-fund
+          node lint.mjs
+          node architecture.mjs
+          node css-guard.mjs
+          node typecheck.mjs
+          node coverage.mjs --from "${{ runner.temp }}/hni23-coverage"
+
+      - name: Upload báo cáo độ phủ unit test
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hni23-coverage-${{ steps.ver.outputs.version }}
+          path: ${{ runner.temp }}/hni23-coverage/report
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload built release archives
+        uses: actions/upload-artifact@v7
+        with:
+          name: hni23-${{ steps.ver.outputs.version }}
+          path: |
+            ${{ steps.ver.outputs.web_dir }}
+            dist/*.zip
+          retention-days: 30
+
+  rules-test:
+    name: Firebase Rules Tests (Database Emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21 (Firebase Emulator)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/rules/package-lock.json
+
+      - name: Run Rules tests + Firebase SDK compat tests (Emulator)
+        working-directory: tests/rules
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+  deploy:
+    name: Deploy Web App & Cloudflare Worker
+    # V15.5: chờ cả bài test Rules — tránh web/Gateway mới lên Cloudflare trong khi Rules mới bị chặn (app & Rules lệch nhau).
+    needs: [build-and-test, rules-test]
+    if: |
+      github.event_name != 'pull_request' &&
+      github.event_name != 'schedule' &&
+      github.ref == 'refs/heads/master' &&
+      github.event.inputs.deploy_target != 'none' &&
+      github.event.inputs.deploy_target != 'netlify'
+    runs-on: ubuntu-latest
+    outputs:
+      web_deployed: ${{ steps.deploy_web.outputs.deployed }}
+    # Push và chạy tay trên cùng commit không deploy chồng lên nhau: lần sau chờ lần trước xong.
+    concurrency:
+      group: web-deploy-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Python 3.12 & Node.js 22
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Download built artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: hni23-${{ needs.build-and-test.outputs.version }}
+
+      - name: Add security headers (_headers)
+        run: |
+          # Cloudflare Workers Assets và Netlify đều đọc file _headers trong thư mục web.
+          # Chặn trang web bị nhúng iframe ở tên miền khác (clickjacking), bật HSTS, chống đoán kiểu MIME.
+          cat > "${{ needs.build-and-test.outputs.web_dir }}/_headers" <<'HDR'
+          /*
+            X-Frame-Options: SAMEORIGIN
+            Content-Security-Policy: frame-ancestors 'self'
+            Strict-Transport-Security: max-age=31536000
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: strict-origin-when-cross-origin
+            Permissions-Policy: camera=(), microphone=(), geolocation=()
+          HDR
+          cat "${{ needs.build-and-test.outputs.web_dir }}/_headers"
+
+      - name: Deploy Web to Cloudflare Workers Assets
+        id: deploy_web
+        if: |
+          github.event.inputs.deploy_target == '' || github.event.inputs.deploy_target == 'cloudflare' || github.event.inputs.deploy_target == 'all'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_WEB_WORKER: ${{ vars.CLOUDFLARE_WEB_WORKER || 'chottien' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Thiếu CLOUDFLARE_API_TOKEN hoặc CLOUDFLARE_ACCOUNT_ID, bỏ qua deploy Web."
+            exit 0
+          fi
+          npx --yes wrangler@4 deploy --name "$CF_WEB_WORKER" --assets "${{ needs.build-and-test.outputs.web_dir }}" --compatibility-date 2026-12-07
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Gateway to Cloudflare Workers
+        id: deploy_gateway
+        if: |
+          github.event.inputs.deploy_target == 'worker' || github.event.inputs.deploy_target == 'all' || vars.DEPLOY_WORKER == 'true' ||
+          (github.event_name == 'push' && vars.GATEWAY_URL != '')
+        # V15.3: cửa hàng đã dùng Gateway (có biến GATEWAY_URL) thì mỗi lần đưa bản mới lên master tự deploy luôn Gateway,
+        # tránh Worker chạy bản cũ lệch số phiên bản với app.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: worker
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Thiếu CLOUDFLARE_API_TOKEN hoặc CLOUDFLARE_ACCOUNT_ID, bỏ qua deploy Worker."
+            exit 0
+          fi
+          # Sao lưu Firebase hằng đêm lên R2: chỉ bật khi biến R2_BACKUP = true (cần bật R2 trong tài khoản Cloudflare).
+          if [ "${{ vars.R2_BACKUP }}" = "true" ]; then
+            BUCKET="${{ vars.R2_BACKUP_BUCKET || 'hni23-backup' }}"
+            npx --yes wrangler@4 r2 bucket create "$BUCKET" 2>&1 | tee /tmp/r2.log || grep -qi "already exists\|already own" /tmp/r2.log
+            printf '\n[[r2_buckets]]\nbinding = "BACKUP_BUCKET"\nbucket_name = "%s"\n' "$BUCKET" >> wrangler.toml
+            echo "Bật sao lưu R2 vào bucket $BUCKET"
+          fi
+          npx --yes wrangler@4 deploy
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Kiểm tra trang thật sau deploy (sai số phiên bản thì quay về bản trước)
+        if: steps.deploy_web.outputs.deployed == 'true' || steps.deploy_gateway.outputs.deployed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_WEB_WORKER: ${{ vars.CLOUDFLARE_WEB_WORKER || 'chottien' }}
+          WEB_URL: ${{ vars.WEB_URL || 'https://chottien.hni23.workers.dev' }}
+          GATEWAY_URL: ${{ vars.GATEWAY_URL || 'https://hni23-gateway.hni23.workers.dev' }}
+          WEB_DEPLOYED: ${{ steps.deploy_web.outputs.deployed }}
+          GW_DEPLOYED: ${{ steps.deploy_gateway.outputs.deployed }}
+          VERSION: ${{ needs.build-and-test.outputs.version }}
+        run: |
+          ARGS=(--url "$WEB_URL" --expect "$VERSION")
+          if [ "$GW_DEPLOYED" = "true" ]; then ARGS+=(--gateway "$GATEWAY_URL"); fi
+          if python3 scripts/release_tools.py post-deploy-check "${ARGS[@]}"; then
+            exit 0
+          fi
+          echo "::error::Trang thật không đúng $VERSION sau deploy, đang quay về bản trước."
+          if [ "$WEB_DEPLOYED" = "true" ]; then
+            npx --yes wrangler@4 rollback --name "$CF_WEB_WORKER" -y -m "Tự quay về: kiểm tra sau deploy $VERSION thất bại" || echo "::error::Quay về bản trước của Web thất bại, cần xử lý tay trên Cloudflare."
+          fi
+          if [ "$GW_DEPLOYED" = "true" ]; then
+            npx --yes wrangler@4 rollback --name hni23-gateway -y -m "Tự quay về: kiểm tra sau deploy $VERSION thất bại" || echo "::error::Quay về bản trước của Gateway thất bại, cần xử lý tay trên Cloudflare."
+          fi
+          exit 1
+
+  deploy-netlify:
+    name: Deploy Web App lên Netlify
+    needs: [build-and-test, rules-test]
+    # Netlify CẦN DUYỆT: push lên master chỉ tự deploy Cloudflare. Muốn lên Netlify thì vào Actions -> chạy tay
+    # workflow này với deploy_target = netlify (hoặc all). Job riêng: lỗi ở đây không ảnh hưởng Cloudflare / Firebase.
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event.inputs.deploy_target == 'netlify' || github.event.inputs.deploy_target == 'all')
+    runs-on: ubuntu-latest
+    outputs:
+      deployed: ${{ steps.deploy.outputs.deployed }}
+    concurrency:
+      group: netlify-deploy-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      WEB_DIR: ${{ needs.build-and-test.outputs.web_dir }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Python 3.12 & Node.js 22
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Download built artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: hni23-${{ needs.build-and-test.outputs.version }}
+
+      - name: Add security headers (_headers)
+        run: |
+          # Netlify đọc file _headers trong thư mục web (giống Cloudflare Workers Assets).
+          cat > "$WEB_DIR/_headers" <<'HDR'
+          /*
+            X-Frame-Options: SAMEORIGIN
+            Content-Security-Policy: frame-ancestors 'self'
+            Strict-Transport-Security: max-age=31536000
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: strict-origin-when-cross-origin
+            Permissions-Policy: camera=(), microphone=(), geolocation=()
+          HDR
+          cat "$WEB_DIR/_headers"
+
+      - name: Deploy Web to Netlify
+        id: deploy
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::warning::Thiếu secret NETLIFY_AUTH_TOKEN hoặc NETLIFY_SITE_ID, bỏ qua deploy Netlify."
+            exit 0
+          fi
+          # Ghi lại bản Netlify đang chạy để quay về nếu bản mới lỗi.
+          PREV=$(curl -fsS -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID" \
+            | python3 -c 'import json,sys; print((json.load(sys.stdin).get("published_deploy") or {}).get("id") or "")' || true)
+          echo "prev=$PREV" >> "$GITHUB_OUTPUT"
+          echo "Bản Netlify đang chạy trước khi deploy: ${PREV:-(không rõ)}"
+          npx --yes netlify-cli@27 deploy --prod --no-build --dir="$WEB_DIR" --site="$NETLIFY_SITE_ID" \
+            --message "${{ needs.build-and-test.outputs.version }} (${{ github.sha }})"
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Kiểm tra trang Netlify sau deploy (sai số phiên bản thì quay về bản trước)
+        if: steps.deploy.outputs.deployed == 'true'
+        env:
+          NETLIFY_URL: ${{ vars.NETLIFY_URL || 'https://hni23.netlify.app' }}
+          VERSION: ${{ needs.build-and-test.outputs.version }}
+          PREV: ${{ steps.deploy.outputs.prev }}
+        run: |
+          if python3 scripts/release_tools.py post-deploy-check --url "$NETLIFY_URL" --expect "$VERSION"; then
+            echo "Đã đưa $VERSION lên Netlify: $NETLIFY_URL" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::Trang Netlify không đúng $VERSION sau deploy, đang quay về bản trước."
+          if [ -n "$PREV" ]; then
+            curl -fsS -X POST -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+              "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys/$PREV/restore" >/dev/null \
+              || echo "::error::Quay về bản Netlify trước thất bại, cần xử lý tay trên Netlify."
+          fi
+          exit 1
+
+  deploy-firebase:
+    name: Deploy Firebase (Database Rules)
+    needs: [build-and-test, rules-test]
+    if: |
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || github.event.inputs.deploy_target == 'firebase' || github.event.inputs.deploy_target == 'all')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: firebase-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect Firebase changes
+        id: changes
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # Chạy tay (workflow_dispatch) với firebase/all thì luôn deploy.
+          if [ "${{ github.event_name }}" != "push" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Push đầu tiên của nhánh hoặc không tìm thấy commit trước -> deploy cho chắc.
+          if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          CHANGED=$(git diff --name-only "$BEFORE_SHA" "${{ github.sha }}" -- \
+            firebase.json .firebaserc firebase.rules.json src/firebase.rules.json \
+            database.rules.json firestore.rules firestore.indexes.json storage.rules \
+            .github/workflows/ci-deploy.yml)
+          if [ -n "$CHANGED" ]; then
+            echo "File Firebase thay đổi:"; echo "$CHANGED"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Không có thay đổi Firebase, bỏ qua."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js 22
+        if: steps.changes.outputs.deploy == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Deploy to Firebase
+        if: steps.changes.outputs.deploy == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || 'chot-tien-hni23' }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::warning::Thiếu secret FIREBASE_SERVICE_ACCOUNT, bỏ qua deploy Firebase."
+            exit 0
+          fi
+          SA_FILE="$RUNNER_TEMP/firebase-sa.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$SA_FILE"
+          export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
+          # Tự gom mọi phần Firebase có cấu hình trong firebase.json (database, firestore, storage, auth...).
+          TARGETS=$(node -e 'const c=require("./firebase.json");console.log(["database","firestore","storage","auth"].filter(k=>c[k]).join(","))')
+          echo "Deploy Firebase: --only $TARGETS lên project $FIREBASE_PROJECT_ID"
+          npx --yes firebase-tools@15 deploy --only "$TARGETS" --project "$FIREBASE_PROJECT_ID" --non-interactive
+          rm -f "$SA_FILE"
+          echo "Đã deploy Firebase (\`$TARGETS\`) lên \`$FIREBASE_PROJECT_ID\`." >> "$GITHUB_STEP_SUMMARY"
+
+  rules-live-check:
+    name: Rules & đồng bộ trên Firebase thật (cửa hàng thử riêng, tự dọn)
+    # V18.2: kiểm tra Rules ĐANG CHẠY trên Firebase thật — NV chỉ sửa số hôm nay (V19.0: trước 23h giờ VN).
+    # Dùng cửa hàng thử stores/zz-rulecheck-<ngẫu nhiên> + 2 tài khoản thử tạm, xong xóa sạch; không đụng stores/HNI23.
+    # PR: kiểm tra Rules đang chạy; push master: chạy sau khi deploy Rules.
+    needs: [deploy-firebase]
+    if: |
+      always() && needs.deploy-firebase.result != 'failure' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/rules-live/package-lock.json
+
+      - name: Kiểm tra Rules trên Firebase thật
+        working-directory: tests/rules-live
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          # V19.1: bài kiểm tự so Rules đang chạy với src/firebase.rules.json; biến này chỉ dùng khi không đọc được Rules.
+          LIVE_EXPECT_NEW_RULES: ${{ github.event_name != 'pull_request' }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+
+      # V18.3: nhiều máy cùng ghi (transaction + gộp 3 chiều bằng lõi của app), NV gửi đúng lúc khóa sổ, máy mất mạng có mạng lại.
+      # PR: Rules của PR chưa deploy nên bỏ qua phần nhánh mới (conflicts/history); push master: kiểm đủ sau khi deploy Rules.
+      - name: Kiểm tra đồng bộ nhiều máy trên Firebase thật
+        if: always()
+        working-directory: tests/rules-live
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          LIVE_EXPECT_NEW_RULES: ${{ github.event_name != 'pull_request' }}
+        run: npm run sync
+
+  preview:
+    name: Link xem thử cho PR (Cloudflare preview)
+    needs: build-and-test
+    # Chỉ PR từ chính repo này (PR từ fork không có secret).
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download built artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: hni23-${{ needs.build-and-test.outputs.version }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      # V14.2: bản xem thử KHÔNG dùng Firebase thật. Có biến PREVIEW_FIREBASE_CONFIG (project thử riêng) thì dùng project đó,
+      # không có thì bản xem thử chỉ lưu trên máy đang mở link.
+      - name: Tách bản xem thử khỏi dữ liệu thật
+        env:
+          PREVIEW_FIREBASE_CONFIG: ${{ vars.PREVIEW_FIREBASE_CONFIG }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/release_tools.py make-preview --web-dir "${{ needs.build-and-test.outputs.web_dir }}" --pr "$PR_NUMBER"
+
+      - name: Tải bản xem thử lên Cloudflare (KHÔNG thay bản đang chạy)
+        id: upload
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_WEB_WORKER: ${{ vars.CLOUDFLARE_WEB_WORKER || 'chottien' }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Thiếu CLOUDFLARE_API_TOKEN hoặc CLOUDFLARE_ACCOUNT_ID, bỏ qua bản xem thử."
+            exit 0
+          fi
+          # "versions upload" chỉ tạo phiên bản mới kèm link riêng, bản chính thức vẫn giữ nguyên.
+          npx --yes wrangler@4 versions upload --name "$CF_WEB_WORKER" \
+            --assets "${{ needs.build-and-test.outputs.web_dir }}" --compatibility-date 2026-12-07 \
+            --preview-alias "pr-$PR_NUMBER" --message "PR #$PR_NUMBER" 2>&1 | tee /tmp/upload.log
+          URL=$(grep -oE "https://pr-$PR_NUMBER-[A-Za-z0-9.-]+\.workers\.dev" /tmp/upload.log | head -1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Ghi link xem thử vào PR
+        if: steps.upload.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.upload.outputs.url }}
+          VERSION: ${{ needs.build-and-test.outputs.version }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          MARK="<!-- hni23-preview -->"
+          BODY="$MARK
+          🔎 **Bản xem thử $VERSION của PR này:** $URL
+
+          🛡️ Bản xem thử **không dùng dữ liệu Firebase thật**: có biến \`PREVIEW_FIREBASE_CONFIG\` thì dùng project Firebase thử riêng, không có thì chỉ lưu trên máy đang mở link. Có dải đỏ **BẢN XEM THỬ** ở cuối màn hình. Gateway (đặt lại MK, thông báo) không chạy trên link này.
+          _Commit: ${{ github.event.pull_request.head.sha }}_"
+          OLD_ID=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" --jq "[.[] | select(.body | startswith(\"$MARK\"))][0].id // empty")
+          if [ -n "$OLD_ID" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$OLD_ID" -f body="$BODY" >/dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -f body="$BODY" >/dev/null
+          fi
+          echo "Link xem thử: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Tạo bản phát hành GitHub (tag + zip + ghi chú)
+    needs: [build-and-test, deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.deploy.outputs.web_deployed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download built artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: hni23-${{ needs.build-and-test.outputs.version }}
+          path: artifact
+
+      - name: Tạo bản phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-and-test.outputs.version }}
+        run: |
+          if gh api "repos/${{ github.repository }}/releases/tags/$VERSION" >/dev/null 2>&1; then
+            echo "Đã có bản phát hành $VERSION, bỏ qua (chỉ tạo 1 lần cho mỗi số phiên bản)."
+            exit 0
+          fi
+          python3 scripts/release_tools.py release-notes --version "$VERSION" --out notes.md
+          printf '\n---\nĐã lên web: %s\n' "${{ vars.WEB_URL || 'https://chottien.hni23.workers.dev' }}" >> notes.md
+          gh release create "$VERSION" artifact/dist/*.zip --target "${{ github.sha }}" --title "Chốt Tiền HNI23 $VERSION" --notes-file notes.md
+          echo "Đã tạo bản phát hành $VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+  notify:
+    name: Báo kết quả qua Telegram
+    needs: [build-and-test, rules-test, deploy, deploy-netlify, deploy-firebase, release]
+    if: always() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Gửi Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT: ${{ github.event_name }}
+          VERSION: ${{ needs.build-and-test.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          R_BUILD: ${{ needs.build-and-test.result }}
+          R_RULES: ${{ needs.rules-test.result }}
+          R_DEPLOY: ${{ needs.deploy.result }}
+          R_NETLIFY: ${{ needs.deploy-netlify.result }}
+          R_FIREBASE: ${{ needs.deploy-firebase.result }}
+          R_RELEASE: ${{ needs.release.result }}
+          WEB_DEPLOYED: ${{ needs.deploy.outputs.web_deployed }}
+          WEB_URL: ${{ vars.WEB_URL || 'https://chottien.hni23.workers.dev' }}
+          NETLIFY_DEPLOYED: ${{ needs.deploy-netlify.outputs.deployed }}
+          NETLIFY_URL: ${{ vars.NETLIFY_URL || 'https://hni23.netlify.app' }}
+        run: |
+          FAILED=""
+          for pair in "Build & test:$R_BUILD" "Rules test:$R_RULES" "Deploy web/Gateway:$R_DEPLOY" "Deploy Netlify:$R_NETLIFY" "Deploy Firebase:$R_FIREBASE" "Bản phát hành:$R_RELEASE"; do
+            name="${pair%%:*}"; res="${pair##*:}"
+            if [ "$res" = "failure" ] || [ "$res" = "cancelled" ]; then FAILED="$FAILED\n• $name: $res"; fi
+          done
+          if [ -n "$FAILED" ]; then
+            if [ "$EVENT" = "schedule" ]; then TITLE="❌ Test hằng tuần HNI23 $VERSION bị lỗi"; else TITLE="❌ CI HNI23 $VERSION bị lỗi"; fi
+            TEXT="$TITLE$(printf "$FAILED")
+          Xem chi tiết: $RUN_URL"
+          elif [ "$WEB_DEPLOYED" = "true" ]; then
+            TEXT="✅ Đã đưa Chốt Tiền HNI23 $VERSION lên web và kiểm tra trang thật đạt.
+          $WEB_URL"
+            if [ "$NETLIFY_DEPLOYED" = "true" ]; then TEXT="$TEXT
+          $NETLIFY_URL"; fi
+          else
+            echo "Không có lỗi và không có deploy mới, không cần báo."
+            exit 0
+          fi
+          python3 scripts/release_tools.py telegram --text "$TEXT"

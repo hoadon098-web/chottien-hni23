@@ -1,0 +1,59 @@
+name: HNI23 Weekly Checks
+
+on:
+  schedule:
+    # Thứ Hai 08:00 giờ Việt Nam (01:00 UTC).
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  firebase-sdk:
+    name: Firebase SDK có bản mới không
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: So bản Firebase SDK của app với npm
+        id: sdk
+        run: python3 scripts/release_tools.py firebase-sdk-check
+
+      - name: Mở issue nhắc nâng cấp (nếu chưa có)
+        if: steps.sdk.outputs.newer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CUR: ${{ steps.sdk.outputs.current }}
+          LATEST: ${{ steps.sdk.outputs.latest }}
+          MAJOR: ${{ steps.sdk.outputs.major }}
+        run: |
+          TITLE="Firebase SDK có bản mới $LATEST (app đang dùng $CUR)"
+          EXISTS=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq "[.[] | select(.title == \"$TITLE\")] | length")
+          if [ "$EXISTS" != "0" ]; then
+            echo "Đã có issue mở: $TITLE"; exit 0
+          fi
+          NOTE=""
+          if [ "$MAJOR" = "true" ]; then NOTE="
+          ⚠️ Đây là bản lớn (đổi số đầu), có thể thay đổi cách hoạt động: cần đọc ghi chú phát hành của Firebase trước khi nâng."; fi
+          BODY="Firebase JS SDK trên npm đã có bản **$LATEST**, app đang nạp **$CUR** từ gstatic.$NOTE
+
+          Cách nâng cấp:
+          1. Sửa \`FIREBASE_SDK_VER\` trong \`src/js/modules/pure/app-keys.js\`.
+          2. Sửa alias \`firebase-web-sdk\` trong \`tests/rules/package.json\` cho khớp, chạy \`npm install\` trong \`tests/rules\`.
+          3. Nâng số phiên bản app, mở PR: CI sẽ chạy test Rules + SDK trên Emulator thật."
+          gh api -X POST "repos/$REPO/issues" -f title="$TITLE" -f body="$BODY" --jq .html_url
+
+      - name: Báo Telegram
+        if: steps.sdk.outputs.newer == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 scripts/release_tools.py telegram --text "ℹ️ Firebase SDK có bản mới ${{ steps.sdk.outputs.latest }} (app HNI23 đang dùng ${{ steps.sdk.outputs.current }}). Đã mở issue nhắc trên GitHub."

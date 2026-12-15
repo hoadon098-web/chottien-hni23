@@ -1,0 +1,464 @@
+# Chốt Tiền HNI23 — Mã nguồn & Quy trình Build
+
+Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và đồng bộ Firebase Realtime Database cho cửa hàng **Viettel Store HNI23 (282 Minh Khai)**.
+
+## Cấu trúc thư mục
+
+- `src/` — Mã nguồn đã tách theo chức năng:
+  - `src/html/` — Phần `<head>` (`head.html`) và toàn bộ giao diện / modal (`body.html`)
+  - `src/css/` — CSS chia theo vai trò: `fonts.css`, `base/` (8 phần), `theme.css`, `features.css`, `phone.css`, `sync.css` — xem `src/css/README.md`
+  - `src/js/` — Mã nguồn app. Từ `V18.0` toàn bộ là module ES trong `src/js/modules/` (điểm vào `main.js`, gom bằng esbuild); ngoài ra chỉ còn `app-version.js` (`APP_VERSION`), `00-store-switch-guard.js` và `09-ui-polish.js`. Xem `src/js/README.md`.
+  - `src/toroi/` — Khung nhúng công cụ Tạo tờ rơi (`overlay.css`, `overlay.html`, `host.js`)
+  - `src/config/` — Cấu hình nhúng (`embedded-data.json`, `cloud-config.json`)
+  - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, 4 biểu tượng `.png`)
+  - `src/firebase.rules.json` — Quy tắc bảo mật chuẩn cho Firebase Realtime Database (tự động bơm vào `#firebaseRulesPreview` trong app)
+  - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
+- `worker/` — **Cloudflare Worker Gateway (`V19.2`)** (`hni23-gateway.js`, `wrangler.toml`) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), và Cron Trigger tự tổng kết cuối ngày theo giờ Việt Nam (`UTC+7`).
+- `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 5 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Pages / Cloudflare Worker / Netlify.
+- `tests/*.test.js` — Bộ kiểm thử đơn vị Node (`core`, `m1-reports-import`, `m2-cloud-security`, `m3-ui-state`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
+- `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **9 file PWA** (từ V18.2 font chữ nằm riêng ở `hni-fonts.css`) (`--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 5 bộ Node unit test.
+- `firebase.rules.json` — Bản Rules xuất ra ở thư mục gốc để tiện copy/publish lên Firebase Console (đã bổ sung `notifySecrets`, `notifyQueue`, `notifySent`).
+- `HUONG_DAN_SU_DUNG.md` — Tài liệu hướng dẫn sử dụng chi tiết cho Nhân viên quầy, Quản lý cửa hàng và Admin (*tài liệu sống*: luôn cập nhật kèm mỗi khi thay đổi giao diện, nút bấm, phân quyền hoặc cách dùng).
+
+## Cách build & chạy kiểm thử
+
+```bash
+python3 build.py
+python3 scripts/pipeline.py --e2e-smoke --package --out-dir dist
+node --test tests/*.test.js
+```
+
+Bản phát hành (CI dùng) được **thu gọn JS** bằng esbuild: chỉ bỏ khoảng trắng & chú thích, giữ nguyên tên hàm/biến, nên trang nhẹ hơn khoảng 10% (gzip ~636 KB → ~572 KB) mà hành vi không đổi. Cần cài 1 lần `cd tools/minify && npm ci`, rồi `python3 build.py --minify` (hoặc `scripts/pipeline.py --minify`). Khi cần gỡ lỗi theo số dòng, build không có `--minify`.
+
+Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V19.2/`), gồm:
+`index.html`, `toroi.b64`, `sw.js`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.
+
+Có thể mở trực tiếp `web_<APP_VERSION>/index.html` trên máy (qua `file://`) hoặc kéo thả cả thư mục lên Cloudflare Pages / Netlify Drop / hosting HTTPS.
+
+## Thứ tự triển khai bản mới không gián đoạn
+
+1. Đưa thư mục `web_<APP_VERSION>/` (VD `web_V19.2/`) lên web/hosting (hoặc chạy pipeline tự động `.github/workflows/ci-deploy.yml`).
+2. Rules Firebase được **deploy tự động** bởi job `deploy-firebase` trong `.github/workflows/ci-deploy.yml` mỗi khi push lên `master` có thay đổi `src/firebase.rules.json` / `firebase.json` (cần secret `FIREBASE_SERVICE_ACCOUNT`, xem mục *Tự động deploy Firebase* bên dưới). Cách thủ công: vào **Firebase Console → Realtime Database → Rules**, bấm nút **📋 Copy Rules Firebase** trong app (hoặc copy từ `firebase.rules.json`) rồi dán đè & **Publish** (bổ sung nhánh `notifySecrets`, `notifyQueue`, `notifySent` và `mustChangePw`).
+3. *(Tùy chọn khuyến nghị)* Deploy `worker/hni23-gateway.js` lên Cloudflare Workers theo hướng dẫn `worker/README.md`, sau đó dán URL Worker vào **Cài đặt & Phân quyền → ⚡ Cloud Gateway & Thông báo tự động** để bật tạo/đặt lại MK không cần Console và Cron báo cáo cuối ngày UTC+7.
+
+## Tự động hóa trong CI (V12.4)
+
+- **Chặn quên nâng số:** PR có sửa `src/` hoặc `worker/` mà `APP_VERSION` không cao hơn nhánh gốc thì CI báo lỗi. Số phiên bản ở app, `worker/hni23-gateway.js` và `worker/package.json` phải khớp nhau (`scripts/release_tools.py check-version`).
+- **Link xem thử cho mỗi PR:** CI tải bản build lên Cloudflare dưới dạng phiên bản xem thử (`wrangler versions upload --preview-alias pr-<số>`), bản chính thức giữ nguyên, rồi ghi link vào PR. Từ V14.2 bản xem thử **không dùng dữ liệu Firebase thật** (project thử riêng qua biến `PREVIEW_FIREBASE_CONFIG`, hoặc chỉ lưu trên máy).
+- **Kiểm tra trang thật sau deploy:** mở trang chính, `sw.js` (và `/api/health` của Gateway nếu vừa deploy) tới khi đúng số phiên bản mới, tối đa ~2 phút. Sai thì tự `wrangler rollback` về bản trước và báo lỗi.
+- **Bản phát hành GitHub:** deploy thành công trên `master` thì tự tạo tag + Release `V<số>` kèm 2 file zip, ghi chú lấy từ mục *Điểm mới* trong README (mỗi số chỉ tạo 1 lần).
+- **E2E tự chạy lại bài lỗi 1 lần** (`run_e2e.py --retries 1`): đạt khi chạy lại thì ghi là *FLAKY* (chập chờn) thay vì làm hỏng cả lần chạy.
+- **Tự cập nhật thư viện:** Dependabot mở PR hằng tuần cho GitHub Actions và công cụ build/test; workflow `weekly-checks.yml` mỗi thứ Hai kiểm tra Firebase JS SDK có bản mới thì mở issue nhắc.
+- **Báo Telegram:** thêm secret `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` trong GitHub Actions để nhận tin khi deploy xong hoặc khi CI/test hằng tuần lỗi. Thiếu secret thì bỏ qua.
+- **Sao lưu Firebase lên R2:** xem `worker/README.md`.
+
+Biến tùy chọn (GitHub Actions → Variables): `WEB_URL`, `GATEWAY_URL` (địa chỉ dùng để kiểm tra sau deploy), `CLOUDFLARE_WEB_WORKER`, `R2_BACKUP`, `R2_BACKUP_BUCKET`, `PREVIEW_FIREBASE_CONFIG` (V14.2: JSON cấu hình project Firebase thử cho bản xem thử PR).
+
+## Tự động deploy Firebase
+
+- `firebase.json` + `.firebaserc` trỏ tới project `chot-tien-hni23`, Rules lấy từ `src/firebase.rules.json` (nguồn gốc, `build.py` chép ra `firebase.rules.json` ở gốc).
+- Job `deploy-firebase` chạy sau khi build + test đạt, chỉ khi push lên `master` có đổi file Firebase (`src/firebase.rules.json`, `firebase.rules.json`, `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`) hoặc khi chạy tay workflow với `deploy_target` = `firebase` / `all`.
+- Job tự deploy mọi phần có khai báo trong `firebase.json` (`database` Rules; `firestore`, `storage` nếu sau này thêm). Cấu hình Authentication (Email/Password) KHÔNG deploy tự động: `firebase deploy --only auth` đòi service account có quyền bật API (`serviceusage.services.enable`), quá rộng cho CI; chỉnh Auth trên Firebase Console.
+- Cần secret GitHub `FIREBASE_SERVICE_ACCOUNT` = nội dung file JSON khóa service account (Firebase Console → Project settings → Service accounts → Generate new private key). Thiếu secret thì job chỉ cảnh báo và bỏ qua.
+
+## Tự động deploy Netlify (V14.4)
+
+- **Netlify cần duyệt:** push lên `master` chỉ tự deploy Cloudflare. Muốn lên Netlify: GitHub → Actions → *HNI23 Build, Test & Deploy* → *Run workflow* (nhánh `master`), chọn `deploy_target` = `netlify` (chỉ Netlify) hoặc `all`. Job `deploy-netlify` dùng đúng bản build đã test (đã thu gọn JS) và cùng file `_headers` bảo mật.
+- Lỗi ở Netlify **không** làm hỏng deploy Cloudflare / Firebase / bản phát hành (2 job độc lập).
+- Sau deploy, job mở trang Netlify tới khi đúng số phiên bản mới (tối đa ~2 phút). Sai thì tự khôi phục bản Netlify trước đó (API `restore`) và báo lỗi.
+- Cần 2 secret GitHub: `NETLIFY_AUTH_TOKEN` (Netlify → User settings → Applications → Personal access tokens) và `NETLIFY_SITE_ID` (Netlify → Project configuration → Project ID). Thiếu secret thì job bỏ qua. Biến tùy chọn `NETLIFY_URL` (mặc định `https://hni23.netlify.app`).
+- Gateway cho phép thêm tên miền `https://hni23.netlify.app` (`ALLOWED_ORIGINS` trong `worker/wrangler.toml`). Đăng nhập Firebase trên tên miền Netlify cần thêm `hni23.netlify.app` vào **Firebase Console → Authentication → Settings → Authorized domains**.
+
+## Điểm mới V19.2
+
+- **Giảm phút GitHub Actions** (repo riêng tư chỉ có 2.000 phút miễn phí/tháng):
+  - Push lên `master` (lúc merge PR) không chạy lại E2E smoke vì PR đã chạy đạt; vẫn build + unit test + deploy. E2E đầy đủ vẫn chạy hằng tuần (2h sáng Chủ nhật).
+  - PR đẩy commit mới thì tự hủy lần chạy CI cũ của PR đó.
+  - Chỉ sửa tài liệu (`.md`, `docs/`) thì không chạy CI.
+
+## Điểm mới V19.1
+
+- **Nút trên điện thoại gọn hơn**: thanh trên không còn cắt chữ "HNI2…" (chip Cloud hiện 2 dòng "HNI23 / Đã đồng bộ"), nút Khóa chỉ còn biểu tượng ổ khóa,
+  các nút rộng theo chữ. Nút thao tác ngày (In & Báo cáo, Xóa, Kiểm tra sổ, Báo cáo, Khóa ngày) tự giãn, không còn ô trống lệch hàng.
+  Tiến độ chốt ngày xếp lưới 3 cột, thấy hết các bước, không phải vuốt ngang.
+- **Con số trong Bảng I cùng cỡ chữ** trên điện thoại (ô nhập và ô tổng đều 16px). Mọi ô nhập tiền hiện đủ số hàng trăm triệu (999.999.999);
+  ô N-1 / N-2 ở mục IV Công nợ không còn bị cắt số (bảng vuốt ngang, cột Hạng mục đứng yên).
+- **Trả góp tài chính, Thu khác ERP, Giảm trừ tiền ERP**: màn Nhân viên luôn hiện đủ; màn Quản lý chỉ hiện khi có NV phát sinh số,
+  còn lại gom vào nút "+ Khoản khác".
+- **In ngay trong app đã cài trên điện thoại** (không phải mở Safari / Chrome): trên iPhone mở từ Màn hình chính hoặc mở link trong Zalo,
+  bấm In thì app tự tạo file PDF đúng mẫu in (Biên bản bàn giao A4 ngang, Giấy nộp tiền MB, Phiếu chốt tiền A5) rồi mở bảng Chia sẻ:
+  chọn **In** (máy in AirPrint cùng Wi-Fi), gửi Zalo hoặc lưu Tệp. Trình duyệt thường mà hộp thoại in không mở được cũng có nút "Tạo PDF để in".
+  PDF tạo ngay trên máy (thư viện `html2canvas`), không gửi dữ liệu đi đâu.
+- **Kiểm thử E2E đầy đủ chạy 1 lần/tuần** lúc 02:00 sáng Chủ nhật giờ Việt Nam (thay cho chạy hằng đêm).
+
+## Điểm mới V19.0
+
+- **Tự khóa sửa ngày lúc 23h (giờ Việt Nam)**: tài khoản Nhân viên chỉ sửa được số của **hôm nay, trước 23h**. Từ 23h, ngày hôm nay tự khóa sửa
+  với NV (không còn cho sửa "hôm qua" như từ V16.0). Firebase Rules chặn ngay trên máy chủ (`(now + 7h) % 1 ngày < 23h`), không chỉ app;
+  app hiện "🔒 Đã quá 23h — tự khóa sửa" và tự vẽ lại đúng lúc 23h.
+- **Quản lý cũng tự khóa sổ lúc 23h**: máy Quản lý / Khu vực đang mở app (hoặc mở lại sau đó) tự khóa sổ các ngày đã quá 23h
+  (hôm nay và tối đa 3 ngày trước, ngày cũ hơn giữ nguyên), ghi nhật ký "Tự khóa sổ sau 23h". Khác Nhân viên, Quản lý **mở khóa được**
+  như khóa tay (nhập mật khẩu Quản lý); ngày đã mở lại sau khi tự khóa thì không bị tự khóa lần nữa (cờ `autoLocked` trên ngày).
+- Số NV sửa trên máy nhưng chưa gửi kịp trước 23h không mất: Cloud từ chối thì app gửi vào mục "Số NV gửi sau khi khóa sổ" để Quản lý duyệt.
+- Gồm luôn bản sửa V18.5 bên dưới.
+
+## Điểm mới V18.5
+
+- **Hết báo nhầm "Số NV gửi sau khi khóa sổ"**: máy NV mất mốc đồng bộ (đăng nhập lại, Tải lại toàn bộ...) và nhận phần chung của ngày trước phần số riêng của NV
+  từng tạm coi ô NV trên Cloud là trống, nên báo số NV kê (VD "kê nộp 160.000 đ") dù NV không sửa gì. Nay chỉ báo khi đã biết số thật trên Cloud
+  và ô NV trên máy khác với lần đồng bộ trước (NV có sửa mà chưa gửi kịp).
+- Máy QL tự ẩn mục có số giống hệt ngày đã khóa (mục báo nhầm đã gửi từ máy NV bản cũ).
+
+## Điểm mới V18.4
+
+An toàn hơn, code gọn hơn, dễ đọc hơn (không đổi dữ liệu, không đổi cách dùng):
+
+- **Dễ bấm, dễ đọc hơn (UX/UI)**: trên điện thoại mọi nút và ô nhập ≥ 44px, chữ trong ô nhập 16px (iPhone không tự phóng to);
+  trên máy tính nút ≥ 32px; chữ trên màn hình ≥ 12px; dấu ✓ ✖ ⏳ ▶ 🔔 trên nút đổi thành biểu tượng SVG cùng bộ;
+  ô chọn 24px; máy bật "Giảm chuyển động" thì tắt hiệu ứng. Bài E2E T9-05 đo các chuẩn này ở 1366 / 390 / 320px.
+
+- **Chặn chạy mã lạ (CSP đầy đủ)**: trang chỉ chạy đúng các đoạn script có mã băm do `build.py` tính lúc build (cả công cụ tờ rơi), script ngoài chỉ từ Firebase; kết nối mạng chỉ tới Firebase, Cloud Gateway (`*.workers.dev`) và Telegram. Chuỗi lạ lỡ lọt vào trang (`<script>`, `onclick=`...) cũng không chạy được. Build tự kiểm tra lại CSP.
+- **Chèn HTML qua 1 cửa có bộ lọc**: 158 chỗ `innerHTML` chuyển sang `setHtml()` / `appendHtml()` (`src/js/modules/core/safe-html.js`), tự gỡ thẻ / thuộc tính chạy code trước khi hiển thị. Kiểm tra kiến trúc cấm viết `innerHTML` trực tiếp (luật H).
+- **Không còn biến riêng của app trên `window`**: hộp thoại `uiAlert` / `uiConfirm` / `uiPrompt` thành module riêng (gọi thẳng, không qua `alert()` của trình duyệt); các cờ dùng chung chuyển vào kho trạng thái; công cụ tờ rơi nối với app qua `HNI.registerToroi`. CI chặn việc đặt lại (luật I, ESLint `no-alert`). Nút "Xóa sao kê đối chiếu" giờ hỏi bằng hộp thoại của app thay vì hộp của trình duyệt.
+- **Kiểm tra kiểu dữ liệu tự động** (`tools/lint/typecheck.mjs`): TypeScript đọc chú thích JSDoc trong code JS (không đổi cách build). Đã sửa các chỗ nó bắt được: 2 hàm đồng bộ có thể đọc vào `null` khi số ô NV sai, 1 tham số thừa, 1 phép trừ ngày.
+- **Đo độ phủ unit test trong CI** (`tools/lint/coverage.mjs`): hiện 69% dòng, 72% nhánh, 69% hàm; CI báo lỗi nếu tụt, báo cáo HTML tải về từ trang chạy CI.
+- **Chia file lớn**: 8 file JS dài nhất được chia ra, thêm 12 file mới theo nhóm việc (lõi, gửi dữ liệu, lõi đồng bộ, nạp báo cáo, đọc chữ báo cáo, khởi động, hộp Đồng bộ Cloud); file dài nhất còn 882 dòng, CI chặn file quá 900 dòng (luật E).
+- **Gọn CSS**: bỏ thêm 455 `!important` thừa (734 → 279) và 1 nhóm CSS không còn dùng. Cách làm: trình duyệt tự đi qua màn đăng nhập, Quản lý, Nhân viên, mọi hộp thoại, mọi tab, 6 cỡ màn hình (máy tính, máy tính bảng, điện thoại, điện thoại nhỏ, điện thoại xoay ngang), chế độ in, chế độ giảm chuyển động và trạng thái rê chuột / chọn ô; so style tính ra trước và sau từng chỗ, chỉ bỏ chỗ không làm đổi gì; vòng kiểm lại cuối với đúng bộ đã bỏ: 0 khác biệt.
+- **Dễ đọc hơn**: số 0 trong bảng, chữ phụ trên nút xác nhận của nhân viên và ô kéo thả đậm hơn (đạt độ tương phản WCAG AA). E2E thêm bài kiểm tra khả năng truy cập bằng axe-core (T9-03): màn đăng nhập, Quản lý trên máy tính, Nhân viên trên điện thoại hiện 0 lỗi; số lỗi chỉ được giảm (`tests/e2e/axe-baseline.json`).
+- **Hộp thoại dễ dùng với trình đọc màn hình**: E2E quét thêm 8 hộp thoại hay dùng của Quản lý (lịch, tổng hợp tháng, đối chiếu ngân hàng / thẻ, đồng bộ Cloud, sao lưu, nhập JSON, hộp xác nhận) và hộp nhập chữ của NV bằng axe-core; đã gắn nhãn cho 7 ô nhập thiếu nhãn — còn 0 lỗi WCAG A/AA.
+- Sửa ô chia mệnh giá ở màn Gộp tháng không lưu được khi gõ (nút cũ gọi hàm không còn trong `window.HNI`).
+
+## Điểm mới V18.3
+
+Đồng bộ nhiều máy an toàn hơn và code gọn hơn (không đổi dữ liệu cũ):
+
+- **Báo xung đột ngay khi xảy ra**: hai máy cùng sửa một ô ra hai số khác nhau → nút ⚠️ trên thanh trên hiện số xung đột chưa xem. Mở ra thấy từng ô: "Số máy này" và "Số máy khác", chọn **Dùng số này** để sửa, hoặc **Xong, ẩn**.
+- **Bản ghi xung đột lưu lên Cloud** (`stores/<cửa hàng>/conflicts`): quản lý xem được từ máy nào cũng được, không mất khi đổi máy; vẫn tải được file sao lưu.
+- **Lịch sử sửa trên server** (`stores/<cửa hàng>/history`): mỗi lần lưu ghi ai sửa ô nào, từ số nào thành số nào. Menu Tính năng → "Lịch sử sửa ngày đang xem", có nút **↩ Hoàn tác** từng thay đổi.
+- **Cảnh báo dữ liệu chưa gửi**: chip Cloud ghi "Chưa gửi được N · X phút" (màu đỏ) khi kẹt quá 5 phút; đăng xuất khi còn dữ liệu chưa gửi phải xác nhận lần nữa.
+- **Sửa lỗi đồng bộ**: máy vừa mất mạng rồi gửi lại có thể hiện số cũ khác với Cloud — đã sửa.
+- **Kiểm tra trên Firebase thật** sau mỗi lần đưa lên: 2 máy cùng sửa, 20 lần ghi cùng lúc, mất mạng rồi gửi lại, nhân viên ghi đúng lúc quản lý khóa ngày (dùng cửa hàng và tài khoản thử, tự xóa sau khi chạy).
+- **Cấu trúc code**: CSS đặt tên theo vai trò (`base/`, `theme.css`, `features.css`, `phone.css`, `sync.css`, token chung `--ui-*`) gỡ 401 `!important` thừa (1.135 → 734, đã so style trên 160 màn hình × cỡ máy, giao diện y nguyên) và có kiểm tra tự động chặn CSS phình thêm; Worker chia thành 11 file theo chức năng trong `worker/src/`.
+
+## Điểm mới V18.2
+
+Giao diện dễ dùng hơn trên điện thoại (cách làm nghiệp vụ giữ nguyên, không đổi dữ liệu):
+
+- **Thanh trên gọn còn 2 hàng**: logo + tháng/năm, các nút (Tổng tháng, Chuyển sang NV, Cloud, Tính năng) xếp 1 hàng.
+- **Thông báo nổi hiện ở trên cùng**, chạm để tắt, câu dài hiện lâu hơn — không còn che ô nhập số tờ và nút xác nhận ở đáy.
+- **Nút & ô nhập to hơn** (≥40px; ô số tờ 44px, chữ 17px) cho dễ bấm bằng ngón tay.
+- **Nhân viên**: Bảng kê tiền nộp (đếm tờ) lên ngay dưới thanh trạng thái, Bảng I xuống dưới. Nút xác nhận ở đáy luôn ghi rõ chữ và số đã đếm / thừa thiếu, **chạm 1 lần** là mở hộp xác nhận (trước đây phải chạm 2 lần).
+- **Quản lý**: 4 ô tóm tắt gọn 2×2 (giữ chỗ cả khi ngày trống để bảng không nhảy khi gõ số đầu tiên); tiến độ chốt ngày 1 hàng vuốt ngang; 5 nút thao tác ngày xếp lưới 3 cột; cột tên dòng Bảng I rộng hơn (bớt xuống 3–4 dòng).
+- Hộp thoại: nút Đồng ý **màu đỏ chỉ cho việc xóa / ghi đè / thu quyền / đăng xuất**; cảnh báo thường dùng màu cam.
+- Hộp "Xác nhận Mã nhân viên": ô nhập to, gợi ý ngắn, nút chính rộng dễ bấm.
+- Thêm biểu tượng nét (SVG) cho các nút còn dùng emoji (🔌 ⬇ ⬆ 📜 🐞 🧹) để đồng bộ giao diện.
+- **Test E2E trên khung điện thoại** (`tests/e2e/tier9_mobile.py`, chạy trong CI smoke): 390×844 cảm ứng, cả 2 vai — nạp ERP → NV giải trình/xác nhận chạm 1 lần → QL khóa sổ; kiểm tra bố cục, vùng chạm ≥40px, không tràn ngang.
+- **Font chữ tách ra `hni-fonts.css`** (trước nhúng ~205KB trong `index.html`): file app nén gzip giảm từ ~626KB còn ~474KB. Service Worker lưu font vào cache riêng `hni-fonts-1` (không xóa khi lên bản mới, đổi font thì nâng số). Bộ file web xuất ra thêm `hni-fonts.css` (9 file).
+- **Dọn CSS**: bỏ 150 khai báo bị ghi đè hoàn toàn (cùng selector, cùng ngữ cảnh @media, có khai báo sau thắng). Đã so sánh `getComputedStyle` của ~37.000 phần tử ở 14 màn (máy tính + điện thoại, QL + NV, hộp thoại, bản in) trước/sau: không khác.
+- **Màn phụ trên điện thoại**: đang mở hộp thì thông báo nổi xuống đáy (không che nút Đóng); bảng Nhân sự vuốt ngang trong khung.
+- **Hướng dẫn 1 trang cho Nhân viên**: `HUONG_DAN_NHAN_VIEN.md`.
+- **CI mới `rules-live-check`** (thiếu secret `FIREBASE_SERVICE_ACCOUNT` thì báo lỗi, không bỏ qua): kiểm tra Rules đang chạy trên **Firebase thật** (NV chỉ sửa số hôm nay/hôm qua, không sửa cột người khác, ngày đã khóa thì chặn, QL sửa được ngày cũ) bằng cửa hàng thử riêng `stores/zz-rulecheck-…` và 2 tài khoản thử tạm — chạy xong tự xóa sạch, không đụng `stores/HNI23`. Script: `tests/rules-live/live-check.mjs`.
+
+## Điểm mới V18.1
+
+Dọn cấu trúc code (không đổi cách dùng, không đổi dữ liệu):
+
+- **Nút bấm không còn gọi hàm bằng chữ.** 533 chỗ `onclick="HNI.x(...)"` (và các sự kiện change/input/keydown/kéo thả) đổi thành `data-act-<sự kiện>="x(...)"`. `src/js/modules/core/ui-actions.js` gắn sự kiện thẳng lên từng phần tử (giữ đúng thứ tự và cách lan sự kiện như onclick cũ). Đối số chỉ được là giá trị cố định hoặc `this.value`/`this.checked`/`this.files`/`this.dataset.x`/`event`; cờ `@self @enter @stop @prevent @reset`.
+- Danh sách hàm nút bấm `src/js/modules/action-registry.js` do `tools/lint/gen-app-api.mjs` sinh ra, import thẳng từng hàm: gõ sai tên → CI báo lỗi, hàm bị xóa → esbuild báo lỗi. Còn sót thuộc tính `on...=` → CI báo lỗi.
+- `window.HNI` thu nhỏ từ 348 còn 41 tên, chỉ cho công cụ tờ rơi và kiểm thử E2E.
+- Sửa nút "Xem bảng Nhận tiền" trong hộp kiểm tra trước khóa sổ (trước đây gọi hàm không tồn tại).
+- Chia nhỏ file lớn: màn hình chính (2.930 dòng → 6 file trong `render-views/`), ghi số (2.640 dòng → 6 file trong `data-mutations/`), CSS nền 4.700 dòng → 8 phần trong `src/css/02-base/` (build ghép theo thứ tự tên, CSS ra giống hệt).
+- Bỏ khoảng 440 nhãn phiên bản kiểu "V5.4:" trong chú thích code/CSS (lịch sử đã có ở README/Hướng dẫn); nội dung giải thích giữ nguyên.
+
+## Điểm mới V18.0
+
+Chuyển sang module ES — giai đoạn 4, hoàn tất (không đổi cách dùng, không đổi dữ liệu):
+
+- **Bỏ hẳn cầu nối tạm**: app không còn gắn ~1.700 hàm/biến lên `globalThis`. `legacy-bridge.js`, `legacy-api.js` và `src/js/main-files.json` đã xóa; phần khởi động cuối cùng chuyển vào `src/js/modules/boot/boot.js`.
+- Phần ngoài khối module chỉ gọi app qua **`window.HNI`** (`src/js/modules/app-api.js`, 338 tên): nút bấm trong HTML viết `onclick="HNI.tênHàm(...)"`, công cụ tờ rơi (`src/toroi/host.js`) và kiểm thử E2E dùng `HNI.x`. Danh sách do `tools/lint/gen-app-api.mjs` sinh ra; CI báo lỗi nếu thiếu/thừa tên.
+- `APP_VERSION` nằm riêng trong `src/js/app-version.js` (script thường 1 dòng; build/CI/tự cập nhật đọc file này).
+- Unit test dùng bản gom riêng `tests/helpers/bundle-test.mjs`: cầu nối và "điểm thay hàm" chỉ có trong test; code app không còn gọi `globalThis.tênHàm(...)`.
+- Kiểm tra kiến trúc thêm luật **G** (không `globalThis` trong module, `window.HNI` khớp danh sách); bỏ luật E/F của cầu nối.
+- E2E: 1 kịch bản đồng bộ (tier6) trước đây thay hàm đẩy Cloud từ trang; từ V17.2 lệnh thay đó đã không còn tác dụng, nay bỏ hẳn (kịch bản giữ nguyên các bước).
+
+## Điểm mới V17.5
+
+Chuyển sang module ES — giai đoạn 3 xong (không đổi cách dùng, không đổi dữ liệu):
+
+- Nhóm **lõi** (`01-core-dialogs-state.js`: hộp thoại, lưu/nạp dữ liệu, IndexedDB, logo, bắt lỗi, thu/mở mục) và nhóm **khởi động** (`08-pwa-boot.js`: PWA, tải bộ file web, hướng dẫn cài) thành module `src/js/modules/core/` và `src/js/modules/pwa-boot/`.
+- Code cũ chỉ còn ~140 dòng "khởi động": `01-core-dialogs-state.js` giữ `APP_VERSION` + các việc lúc nạp trang (hộp thoại, logo, bắt lỗi, nạp dữ liệu); `08-pwa-boot.js` giữ mẫu Service Worker (chèn lúc build), danh sách `install…()` của các nhóm và hàm `init()` khởi động app.
+- `legacy-api.js` còn 11 hàm (hộp thoại `ui*`, công cụ tờ rơi, `getAppVersion`, `buildWebServiceWorkerJs`). Giai đoạn 4 sẽ dọn test và bỏ cầu nối tạm.
+
+## Điểm mới V17.4
+
+Chuyển sang module ES — giai đoạn 3e+3f (không đổi cách dùng, không đổi dữ liệu):
+
+- Nhóm **hiển thị** (`src/js/02-render-views.js`, ~2.900 dòng: vẽ bảng tháng/ngày, thẻ NV, nút nổi) thành module `src/js/modules/render-views/`.
+- Nhóm **hoàn tác / đăng nhập / quản trị** (`src/js/03-undo-auth-admin/`, 9 file: hoàn tác, vai trò & phiên đăng nhập, máy đang dùng, sao lưu Cloud, phân quyền, mã NV, làm thay NV, duyệt, thông báo Gateway) thành module `src/js/modules/undo-auth-admin/`.
+- Các việc chạy lúc nạp trang của 2 nhóm này (bộ nghe sự kiện, hẹn giờ sao lưu / hết phiên NV) gói vào hàm `install…()` / `start…Timer()` và gọi ở đầu `08-pwa-boot.js`, đúng thứ tự cũ. Code cũ nay chỉ còn `01-core-dialogs-state.js` và `08-pwa-boot.js`.
+- 20 hàm mà unit test cần thay tạm (VD `renderApp`, `renderTabs`, `updateAuthButtons`, `showQuickToast`, `downloadBlobFile`, `signInWithLoginId`) được module gọi qua `globalThis.` — hành vi chạy thật không đổi. Giai đoạn 4 sẽ bỏ dần cách này khi sửa lại test.
+- `legacy-api.js` còn 35 hàm (chỉ còn hàm của 01 và 08).
+
+## Điểm mới V17.3
+
+Chuyển sang module ES — giai đoạn 3d (không đổi cách dùng, không đổi dữ liệu):
+
+- Nhóm **in / xuất file / lưu trữ** (`src/js/06-print-export-storage/`, 9 file ~4.200 dòng: phiếu NV, bàn giao ca, xuất Excel/JSON, sao lưu tháng, mật khẩu file, đồng bộ thư mục, tự cập nhật, in trên điện thoại) thành module `src/js/modules/print-export-storage/`.
+- Các bộ nghe sự kiện của nhóm (phím tắt, menu, in, rời trang, đồng bộ giữa các tab) gói vào 4 hàm `install…Listeners()` và được gắn ở đầu `08-pwa-boot.js`, giữ đúng thứ tự cũ.
+- `legacy-api.js` còn 116 hàm.
+
+## Điểm mới V17.2
+
+Chuyển sang module ES — giai đoạn 3c (không đổi cách dùng, không đổi dữ liệu):
+
+- Nhóm **đồng bộ Cloud** (`src/js/07-cloud-sync/`, 11 file ~9.000 dòng: cấu hình Firebase, đăng nhập bắt buộc, gộp 3 chiều, nghe realtime, đẩy/kéo dữ liệu) thành module `src/js/modules/cloud-sync/`. Sơ đồ: `src/js/modules/cloud-sync/README.md`.
+- Hàm của code cũ có thể vắng mặt (công cụ tờ rơi, hộp thoại) vẫn được kiểm tra trước khi gọi như trước.
+- Module đọc số phiên bản qua hàm `getAppVersion()`; `legacy-api.js` nay 130 hàm (sẽ giảm dần khi các nhóm còn lại chuyển xong).
+
+## Điểm mới V17.1
+
+Chuyển sang module ES — giai đoạn 3b (không đổi cách dùng, không đổi dữ liệu):
+
+- 98 hằng số còn nằm trong code cũ chuyển vào module: 77 khóa lưu trữ / hằng cấu hình vào `src/js/modules/pure/app-keys.js` (kể cả `FIREBASE_SDK_VER`; công cụ kiểm tra bản SDK đã trỏ sang file mới), 21 đối tượng dùng chung (Set/Map đệm) vào kho trạng thái. Riêng `APP_VERSION` và mẫu Service Worker vẫn ở code cũ vì công cụ build/cập nhật đọc trực tiếp.
+- Nhóm **sửa dữ liệu** (`src/js/04-data-mutations.js`, ~2.500 dòng: nhập số, khóa sổ, kiểm tra trước khóa, xóa dữ liệu ngày/NV) thành module `src/js/modules/data-mutations/`.
+- Nhóm nạp báo cáo gọi thẳng module sửa dữ liệu thay vì qua cửa gọi code cũ; `legacy-api.js` còn 48 hàm.
+
+## Điểm mới V17.0
+
+Chuyển sang module ES — giai đoạn 3 bắt đầu: **nhóm nạp báo cáo là module thật** (không đổi cách dùng, không đổi dữ liệu):
+
+- 14 file của `src/js/05-reports-import/` (~7.700 dòng: đọc file, nhận diện báo cáo, khớp nhân viên, ghi số, HĐ 098, BCCS/CCQ, tìm kiếm tháng, đối chiếu thẻ/CK/ngân hàng) chuyển thành module trong `src/js/modules/reports-import/`, mỗi file khai báo rõ `import` những gì nó dùng và `export` những gì nó cho ra. Code này giờ chạy ở chế độ nghiêm ngặt (strict mode) của JavaScript.
+- Gọi sang phần code cũ chưa chuyển đi qua `src/js/modules/legacy-api.js` (40 hàm, mỗi dòng chuyển tiếp tới hàm cùng tên). CI (luật F) bắt xóa dòng khi phần đó đã thành module.
+- 3 hằng/đối tượng dùng chung chuyển vào module (`SHARED_REPORT_MAX_AGE_MS`, `expandPaymentGroups`, `staffSelfEditCtx`). Luật C (chỉ nhóm sở hữu gọi `setX`) áp cả cho module tính năng.
+- Hạn dung lượng bản build chưa thu gọn nâng lên 2,6 MB (bản phát hành thu gọn ~2,1 MB).
+
+## Điểm mới V16.5
+
+Chuyển sang module ES — giai đoạn 2/4: **kho trạng thái** (không đổi cách dùng, không đổi dữ liệu):
+
+- Toàn bộ 200 biến trạng thái của app (dữ liệu `db`, tháng/ngày đang xem, đăng nhập, đồng bộ Cloud, ...) chuyển khỏi code cũ vào 8 module kho `src/js/modules/state/<nhóm>.js`. Mỗi biến là `export let` kèm hàm `setX`; module khác không gán được biến của kho (ngôn ngữ chặn).
+- 606 chỗ code cũ gán thẳng biến đã đổi thành gọi `setX(...)`. ESLint (`no-global-assign`) báo lỗi nếu code cũ gán thẳng lại; CI (`architecture.mjs`, luật C) chỉ cho nhóm sở hữu gọi `setX`, trừ 28 cửa công khai có từ V16.3 (`setDb`, `setCurrentTab`, ...).
+- Cầu nối gắn mỗi biến lên `globalThis` dạng thuộc tính đọc giá trị hiện tại của kho, nên nút bấm, unit test và E2E cũ vẫn đọc/đặt được trạng thái như trước.
+
+## Điểm mới V16.4
+
+Bắt đầu chuyển app sang **module ES thật** (giai đoạn 1/4; không đổi cách dùng, không đổi dữ liệu):
+
+- Khoảng 3.300 dòng code thuần (hằng số, làm sạch dữ liệu, định dạng tiền/giờ VN, chia mệnh giá, băm mật khẩu & mã ERP, đọc chữ báo cáo, **lõi đồng bộ**) chuyển thành 9 module trong `src/js/modules/pure/`, có `import`/`export` rõ ràng. Lõi đồng bộ trước đây ở `07-cloud-sync/00-sync-core.js` nay là `modules/pure/sync-core.js`.
+- Module thuần **không thể** dùng biến của app, `document`, `localStorage`...: ESLint báo lỗi ngay (chỉ được dùng hàm có sẵn của JavaScript và những gì đã `import`). Mã cửa hàng cho băm ERP được app cài vào qua `setErpHashStoreIdProvider` thay vì module tự đọc cấu hình.
+- `build.py` gom module bằng esbuild (cần `cd tools/minify && npm ci`), chạy trước code cũ; **cầu nối** `modules/legacy-bridge.js` gắn các hàm lên `globalThis` để code cũ, nút bấm và test vẫn chạy như trước. Unit test dựng script giống hệt bản build (`tests/helpers/main-script.js`); test Worker import thẳng `BM_ROWS`/`DV_ROWS` từ module.
+- CI (`architecture.mjs`): module thuần chỉ import module thuần và không chạy lệnh khi nạp; tên qua cầu nối không được khai báo lại trong code cũ. Hạn dung lượng bản build chưa thu gọn nâng lên 2,5 MB (bản phát hành thu gọn ~2,07 MB).
+
+## Điểm mới V16.3
+
+Sắp xếp lại code cho dễ bảo trì (không đổi cách dùng, không đổi dữ liệu):
+
+- Không còn hàm nào dài quá 200 dòng. Các hàm lớn nhất đã được tách thành từng bước có tên: đọc báo cáo tải lên (1.198 dòng), vẽ màn hình ngày (972 dòng — HTML ra giống hệt bản cũ), khởi động app (675 dòng), ghi số nhập (471 dòng), dò nhân viên theo dòng báo cáo, hoàn tác, kiểm tra trước khóa sổ, hóa đơn 098, đọc file Excel, tìm kiếm tháng, file xuất mang đi.
+- Mỗi biến dùng chung có một nhóm sở hữu; nhóm khác muốn đổi phải gọi hàm `set...` của nhóm đó (28 biến trước đây bị ghi chéo nhóm). 5 biến không bao giờ đổi chuyển thành hằng.
+- CI (`tools/lint/architecture.mjs`) chặn ghi chéo nhóm và chặn hàm dài quá 200 dòng (kể cả callback). Sơ đồ: `src/js/README.md`.
+
+## Điểm mới V16.2
+
+- **Thêm 2 loại báo cáo thật (ẩn danh) vào bộ test luôn chạy trên CI:** *BCCS2 – Báo cáo doanh thu (DV 098 + BankPlus)* và *Tổng hợp – Doanh số theo nhân viên bán (ERP)* ngày 12/12/2026, trong `tests/fixtures/real_anon/` (chỉ đổi tên NV ngoài danh sách; giữ mã NV và số liệu). Tạo lại bằng `anonymize_real_reports.py erp|bccs`.
+- Unit test `m1-reports-import` 61: nhận đúng loại + ngày báo cáo (không lấy ngày in 13/12), chia DV 098 / BankPlus / ERP đúng 6 NV, khớp dòng tổng cộng của file, HĐ 098 5 dòng = 1.100.000 đ.
+
+## Điểm mới V16.1
+
+Tái cấu trúc phần đồng bộ Cloud (không đổi cách dùng, không đổi dữ liệu):
+
+- Toàn bộ phép tính gộp/tách dữ liệu đồng bộ gom vào **lõi thuần** `src/js/07-cloud-sync/00-sync-core.js` (không gọi Firebase, không chạm giao diện; từ V16.4 là module `src/js/modules/pure/sync-core.js`).
+- Các hàm đồng bộ dài (đẩy Cloud ~1.100 dòng, gộp 3 chiều ~440 dòng, bộ nghe realtime ~360 dòng, tải cột NV ~240 dòng) tách thành các bước có tên; mọi hàm trong `07-cloud-sync/` nay ≤ 200 dòng.
+- Phần khác của app không còn ghi thẳng biến trạng thái đồng bộ, mà gọi hàm (`cancelScheduledCloudPush`, `withCloudApplyingRemote`, ...).
+- CI có thêm bước `tools/lint/architecture.mjs` giữ các ranh giới trên (lõi thuần, biến đồng bộ có chủ, độ dài hàm). Sơ đồ chi tiết: `src/js/07-cloud-sync/README.md` (từ V17.2: `src/js/modules/cloud-sync/README.md`).
+
+## Điểm mới V16.0
+
+Siết bảo mật ở Firebase Rules (không chỉ chặn trong app):
+
+- **NV chỉ ghi được số của hôm nay và hôm qua (giờ Việt Nam)** ngay ở Rules: nhánh `dayStaff` / `dayShared` từ chối ngày cũ hơn hoặc ngày tương lai, kể cả khi NV vượt qua app. Rules tự tính "hôm nay" từ giờ máy chủ Firebase (`now` + 7 giờ), không tin giờ trên điện thoại; bảng năm trong Rules dùng được tới hết năm 2045. Số gửi quá hạn (VD sửa lúc 23:59 mà mất mạng tới sáng) không mất: app chuyển vào **📨 Số gửi sau khóa sổ** cho Quản lý xem như trước.
+- **TK Nhân viên chưa được Admin gắn cột** không còn đọc/ghi được cột của mọi NV (trước đây "chưa gắn" = ghi được mọi cột). Admin chọn cột cụ thể, hoặc **🌐 Mọi cột (máy chung)** cho máy dùng chung. App báo rõ khi TK chưa được gắn cột.
+- **Đóng tra cứu tên đăng nhập công khai (L1):** TK cấp bằng *mã tạm* giờ tra email bằng khóa `p_…` băm kéo giãn từ **tên + mật khẩu** + mã kho, nên người lạ chỉ biết tên đăng nhập không tra ra được email. Danh sách khóa chỉ Admin đọc. Khóa kiểu cũ (`h_…` / tên thường) còn đọc được để không khóa ngoài người đang dùng; người đó đăng nhập lại 1 lần là app tự chuyển sang khóa mới và xóa khóa cũ. Đổi mật khẩu, Admin đặt lại MK qua Gateway, cấp mã tạm mới đều tự ghi lại khóa.
+
+## Điểm mới V15.5
+
+Rà soát lại toàn bộ code (app, Gateway, Rules, CI) và sửa các lỗi tìm được:
+
+- **Chặn tin giả chặn báo cáo cuối ngày:** Nhân viên không còn dùng được khóa chống trùng của Cron (`cron_…`, `r2_…`) hay khóa khóa sổ của Quản lý (`eod_lock_…`) — trước đây NV có thể làm Cron tổng kết cuối ngày bỏ qua vì tưởng "đã gửi". Gateway trả `RESERVED_DEDUPE_KEY`, Rules chặn hàng chờ, máy Quản lý chỉ chuyển tiếp khóa `staff_close_…`.
+- **Tổng kết Ca 1 (16:00):** đọc Firebase lỗi thì không gửi "chưa có NV nào chọn Ca 1" sai sự thật, lượt Cron sau tự gửi lại.
+- **Tra cứu Telegram** (`/ngay`, `/nv`, `/chuachot`, `/lech`, `/tongthang`, bảng nút): đọc Firebase lỗi thì báo "chưa đọc được số liệu" thay vì trả 0đ / chưa có số liệu.
+- **NV sửa hôm nay / hôm qua theo giờ Việt Nam**, không theo múi giờ cài trên điện thoại (máy để sai múi giờ trước đây bị chặn từ 0h–7h sáng).
+- **Duyệt lệch tiền** luôn ghi đúng số lệch đang duyệt (trước đây giữ số lệch cũ nếu NV đã sửa số sau khi xác nhận → báo cáo Telegram sai số lệch).
+- **Đăng xuất** thoát luôn chế độ "QL làm thay NV".
+- **CI:** chỉ deploy web/Gateway khi bài test Rules cũng đạt (tránh app mới lên mà Rules mới bị chặn).
+
+## Điểm mới V15.4
+
+- **Bài test theo báo cáo thật, luôn chạy trên CI:** thêm `tests/fixtures/real_anon/` gồm bản **ẩn danh** của sao kê MB TK Bán máy, TK Dịch vụ và *Báo cáo thanh toán thẻ* 01–12/12/2026 (giữ cấu trúc file + số tiền; đổi tên khách, số TK đối ứng, mã giao dịch, số dư). Tạo lại bằng `python3 tests/fixtures/anonymize_real_reports.py bank|card <file gốc> <file ra>` (file gốc không đưa vào repo).
+- Unit test mới (`m1-reports-import` 58–60): CK DV và tiền nộp từ sao kê thật (mẫu `Nop tien`, CRM viết liền `HNI23NOPTIEN-…`, Ghi nợ `649001`, dòng TỔNG CỘNG), nạp nhầm sao kê TK Bán máy vào *Nạp báo cáo* không cộng vào CK DV, báo cáo thẻ đủ 7 loại thẻ (ONEPAY, MoMo Online, VNP-ONLINE, Kredivo Online…) và cả tháng khớp khi app nhập đủ.
+- E2E smoke mới **Tier 8** (`tests/e2e/tier8_v15.py`): Tổng tháng chọn khoảng ngày trên giao diện; *Đối chiếu số liệu* nạp 2 sao kê + báo cáo thẻ qua nút trong menu.
+
+## Điểm mới V15.3
+
+- **Sửa lỗi mất số NV khi đồng bộ:** xóa số NV làm ngày trống không còn xóa thẳng cả ngày trên Cloud (`days` + `dayStaff` + `dayShared`) mà đi qua transaction; ngày máy khác vừa khóa sổ được giữ nguyên, số NV khác vừa gửi không bị xóa.
+- **Ghi đè "mềm"** cho *Xóa trắng ngày* và *Hoàn tác nạp báo cáo*: không mở khóa ngày đã bị máy khác khóa sổ; ô NV gửi sau mốc máy Quản lý đã thấy được chuyển vào **📨 Số gửi sau khóa sổ** thay vì xóa. Chỉ *Khôi phục từ file* (đã xác nhận) mới ghi đè cứng. Nén gọn tháng cũ lỗi mạng không còn ghi đè cưỡng bức cả tháng.
+- **Phân quyền:** quyền + cột NV ghi trong 1 lệnh (không còn lỗi ghi cột bị bỏ qua); danh sách hiện **⚠️ Chưa gắn cột**. Rules chặn NV giả cờ `byManager` trên `dayShared` để giành CCQ của người khác.
+- Hoàn tác nạp báo cáo kiểm tra lại khóa sổ sau khi nhập mật khẩu.
+- **Khôi phục từ file khi bật Cloud chỉ Admin** (ghi đè cứng mọi máy, kể cả ngày đã khóa).
+- **Đăng xuất mọi máy có hiệu lực ở Rules + Gateway:** phiên đăng nhập trước mốc `kick` bị Firebase và Worker từ chối (so `auth.token.auth_time`).
+- **Hàng chờ thông báo `notifyQueue`:** NV chỉ ghi loại `staff_close` kèm `byUid`; máy Quản lý chỉ chuyển tiếp loại này, tối đa 30 tin/giờ mỗi NV.
+- **Chỉ 1 tab được sửa** trên mỗi trình duyệt (BroadcastChannel): tab cũ khóa chỉ xem, không ghi máy / không đẩy Cloud.
+- **Đối chiếu ngân hàng:** tối đa 400 khoản/tháng và báo rõ khi vượt; ngày nộp kế tiếp sang tháng sau bỏ qua ngày lễ; nhận TK theo tên file khi sao kê không đủ dấu hiệu, báo ⚠️ khi chưa chắc.
+- **Khóa sổ giữ nguyên phiếu nộp:** *Khóa tất cả ngày trước hôm nay* và *Quản lý đã nhận tiền* chốt chế độ gộp công nợ N-1/N-2 trước khi khóa (như nút 🔒), số trên giấy nộp không tự đổi sau khi khóa.
+- **Ctrl+Z an toàn hơn cho Quản lý:** hoàn tác cả tháng không mở khóa ngày đang khóa sổ (mở khóa phải qua nút 🔓); hoàn tác cả tháng / cả ngày giữ số NV gửi lên sau thao tác đó.
+- Số bị Cloud từ chối quá lớn để gửi cho Quản lý thì báo rõ; gửi lỗi mạng thì lần sau gửi lại. Tự cập nhật bản mới hoãn khi đang mở hộp thoại (tối đa 10 phút).
+- CI tự deploy Gateway mỗi lần đưa bản mới lên master khi đã đặt biến `GATEWAY_URL`. Sao lưu Cloud hằng ngày bỏ qua bản trùng nội dung với bản gần nhất. `calcDay` có bộ nhớ đệm cho tháng khác / góc nhìn NV.
+
+## Điểm mới V15.2
+
+- Mục mới **🧾 Đối chiếu số liệu** trong `🛠️ Tính năng ▾` (chỉ Quản lý / Admin), gồm **🏦 Tiền nộp ngân hàng** (chuyển từ V15.1) và **💳 Tổng hợp thanh toán thẻ**.
+- **Tổng hợp thanh toán thẻ**: nạp file *Báo cáo thanh toán thẻ* nhiều ngày; app so từng ngày với số thẻ đã nhập theo 12 loại thẻ và theo nhân viên (cột THU NGÂN), báo ✅ Khớp / 🔀 Lệch người nhập / ⚠️ Lệch số tiền / 🚨 App chưa nhập; ngày đã nạp chi tiết khoản thẻ thì chỉ ra từng giao dịch có trong báo cáo mà app chưa có và ngược lại. Mặc định xem **theo trường hợp lệch**: mỗi chỗ lệch ghi rõ ngày, nhân viên, loại thẻ, số báo cáo / app / chênh (chưa nhập ngày, NV chưa nhập, sai số tiền, app thừa, ghi nhầm người, thu ngân lạ, giao dịch thiếu / thừa). Chỉ đọc, không ghi dữ liệu ngày.
+
+## Điểm mới V15.1
+
+- **Đối chiếu tiền nộp ngân hàng** (`🛠️ Tính năng ▾` → `🏦 Đối chiếu tiền nộp ngân hàng`, chỉ Quản lý / Admin): nạp *Báo cáo chi tiết số dư tài khoản ngân hàng của siêu thị* (nhiều ngày) của TK Bán máy và TK Dịch vụ. App tự nhận file nào là TK nào, chỉ lấy tiền **nộp tại quầy (mã TT…)** và **nộp CRM**, bỏ qua tiền khách chuyển khoản. Mỗi giấy nộp (Mục V) được so với tiền vào tài khoản ở ngày nộp kế tiếp: ✅ Khớp, ✅ Khớp (nộp chung nhiều ngày / có CRM), ⚠️ Lệch số tiền, 🚨 Chưa thấy tiền vào, ⏳ Chờ sao kê. Có lọc theo tài khoản, trạng thái, khoảng ngày; danh sách nộp CRM theo ngày và các khoản tiền vào chưa khớp giấy nộp nào. Mục V của từng ngày có dòng trạng thái 🏦 Ngân hàng.
+- Dữ liệu sao kê lưu gọn trong cấu hình tháng (`meta.bankDeps`, chỉ các khoản nộp tiền mặt) nên đồng bộ mọi máy Quản lý, không ghi vào ngày đã khóa sổ, hoàn tác được bằng `Ctrl + Z`.
+
+## Điểm mới V15.0
+
+- **Tổng tháng theo khoảng ngày:** popup *Tổng tháng* có thêm thanh **Từ ngày – đến ngày**. Mặc định **lũy kế từ ngày 1 đến hôm nay** (tháng khác: cả tháng). Nút nhanh *Lũy kế đến hôm nay*, *Hôm nay*, *Cả tháng*; chọn Từ = Đến để xem 1 ngày, hoặc vài ngày liền nhau. Mọi chỉ số chỉ cộng các ngày trong khoảng đã chọn.
+
+## Điểm mới V14.5
+
+- **Sửa lỗi chạy tay Netlify:** chạy workflow với `deploy_target` = `netlify` trước đây vẫn deploy lại Gateway Cloudflare (do biến `DEPLOY_WORKER`), rồi kiểm tra trang Cloudflare chưa lên bản mới nên báo lỗi và quay Gateway về bản trước. Nay chọn `netlify` thì job Cloudflare bỏ qua hẳn, chỉ deploy Netlify.
+
+## Điểm mới V14.4
+
+- **Đưa app lên Netlify** (`https://hni23.netlify.app`) bằng 1 lần bấm *Run workflow* (cần duyệt, không tự chạy), dùng chung bản build đã test với Cloudflare. Xem mục *Tự động deploy Netlify*.
+
+## Điểm mới V14.3
+
+- **Nút In trên điện thoại:** mọi nút In (giấy nộp tiền MB, phiếu chốt tiền NV, biên bản bàn giao ca) đi qua `hniRequestPrint()` (`src/js/modules/print-export-storage/09-mobile-print.js`). Trình duyệt nhúng của Zalo / Facebook (Android WebView, iOS WKWebView) và app iPhone đã "Thêm vào MH chính" bỏ qua `window.print()` mà không báo lỗi, nên trước đây bấm In không có gì xảy ra. Nay trên điện thoại, nếu sau ~2 giây hộp thoại in không mở, app báo lý do và có nút **Mở bằng Chrome** (Android, `intent://`) / **Mở bằng Safari** (iOS 17+, `x-safari-https://`) để in.
+- **Mục Dịch vụ (DV 098) của Quản lý gọn hơn:** `Chuyển mạng giữ số`, `Sim đã thanh toán`, `Giảm trừ tiền dịch vụ`, `Thu khác dịch vụ` gom vào nút **＋ Khoản khác** cùng `Cước`, `Cước đóng trước`; dòng nào có nhân viên phát sinh số thì tự hiện ra. Luôn hiện: `DV 098`, `Bank (BankPlus)`, `Chuyển khoản dịch vụ` (`DV_MANAGER_ALWAYS_SHOW_KEYS`). Giao diện Nhân viên không đổi (vẫn thấy đủ mọi dòng).
+
+## Điểm mới V14.2
+
+- **Sắp xếp lại mục Dịch vụ (DV 098)** theo thứ tự: `DV 098`, `Bank (BankPlus)`, `Cước`, `Cước đóng trước`, `Chuyển mạng giữ số`, `Sim đã thanh toán`, `Giảm trừ tiền dịch vụ`, `Thu khác dịch vụ`, `Chuyển khoản dịch vụ` — áp dụng cho bảng chốt (QL & NV), phiếu in, xuất Excel.
+- **Đổi tên `CMGS` thành `Chuyển mạng giữ số`** (dữ liệu cũ giữ nguyên, key vẫn là `cmgs`).
+- **Nhân viên được tự sửa dòng `Sim đã thanh toán`** (đổi tên từ `SIM TT ONLINE`): thêm `sim_online` vào `STAFF_ALWAYS_OPEN_KEYS` (nay 10 mục luôn mở cho NV).
+- **Đổi người cùng STT giữa tháng:** sửa tên ở bảng Nhân sự của 1 STT đã có số liệu, app hỏi **"Người mới vào thay"** (hỏi từ ngày nào; các ngày trước được giữ tên + mã ERP/BCCS2 người cũ qua `dayStaffOverrides`, mã của STT được xóa để nhập mã người mới) hay **"Chỉ sửa tên"** (sửa chính tả, như cũ). Trước đây đổi tên làm mọi ngày trong tháng (phiếu in, Excel, tra cứu, báo cáo Telegram) ghi nhầm sang người mới.
+- **Nhân sự có nút 👥 Đổi người / Lịch sử cho từng STT:** xem ai làm ngày nào trong tháng; **Người mới vào thay** (tên, Mã ERP, User BCCS2, ngày bắt đầu trong 1 lần); **Nghỉ từ ngày** (STT để trống, ngày trước giữ người cũ); **Hoàn tác lần đổi gần nhất**.
+- **Gộp công nợ N-1/N-2 vào chia mệnh giá & giấy nộp (Mục V):** ngày không nộp (CN, lễ, T7 không nộp) có công nợ thì tự cộng tờ tiền các ngày chưa nộp và chia theo Tổng công nợ ERP / DV 098; giấy nộp ghi khoảng ngày, ngày đã gộp ghi "đã gộp vào giấy nộp Ngày …" và không bị cộng 2 lần ở tổng tháng. Nút **✂️ Chỉ nộp tiền trong ngày / 🔗 Gộp công nợ vào giấy nộp** ở Mục IV (lưu `debtMerge` theo ngày, đồng bộ Cloud). Ngày đã khóa sổ hoặc đã chia tay từ trước giữ cách chia cũ.
+- **Gán người mới phát sinh an toàn hơn:** chặn 2 người mới vào cùng 1 cột cả khi chỉ gán riêng ngày; gán vào cột đã có số của người khác thì hỏi lại (tránh cộng chung tiền 2 người).
+- **Báo cáo Telegram / Zalo chắc chắn hơn (Worker):** đọc Firebase lỗi lúc 22:30 thì KHÔNG gửi báo cáo rỗng "0 đ" mà ghi dấu để gửi lại; tin dài gửi dở thì lần sau gửi tiếp đúng phần còn thiếu (không trùng phần đầu); nhiều nhóm nhận thì chỉ gửi lại cho nhóm bị lỗi; chờ và gửi lại khi Telegram báo 429; dấu "chờ gửi" đặt sẵn từ sáng nên cả tối Worker không chạy được thì 07:00 sáng hôm sau vẫn gửi bù (tối đa 8 lần thử). Zalo chia tin dài theo 2.000 ký tự; tin quá dài ghi rõ "… còn nữa".
+- **🚨 Báo ngay khi NV chốt lệch lớn** (mặc định từ 200.000 đ, đổi / tắt trong mục Thông báo), kể cả khi tắt "Nhắn ngay khi NV xác nhận chốt".
+- **📅 Báo cáo tuần** sáng thứ Hai 08:00 qua Worker Cron: tổng phải nộp, tổng lệch, từng NV (số ca, nộp, lệch, ca chưa chốt) của tuần trước. Bật/tắt trong mục Thông báo (bắt đầu chạy sau khi bấm 💾 Lưu cấu hình 1 lần).
+- **Diễn tập khôi phục sao lưu R2:** ngày 1 hằng tháng, sau khi sao lưu Worker tải lại file từ R2, giải nén, đọc từng ngày như khi khôi phục thật và báo ✅ / 🚨 qua Telegram/Zalo.
+- **🐞 Lỗi trên các máy** (Cài đặt & Phân quyền, cạnh Nhật ký thao tác): lỗi chương trình trên máy NV / Quản lý tự ghi lên Cloud (`clientErrors`, tối đa 15 lỗi khác nhau/lần mở app), QL / Admin xem gộp theo lỗi và xóa khi đã xử lý.
+- **Giờ Việt Nam:** giờ xác nhận, tự chọn Ca 1/Ca 2 và giờ hiển thị luôn theo giờ VN, không phụ thuộc múi giờ cài trên máy.
+- **Nhật ký ngày** giữ 80 dòng gần nhất (trước 25).
+- **Bản xem thử của PR không dùng dữ liệu Firebase thật:** đặt biến GitHub Actions `PREVIEW_FIREBASE_CONFIG` (JSON cấu hình 1 project Firebase thử riêng) để bản xem thử dùng project đó; không đặt thì bản xem thử chỉ lưu trên máy đang mở link. Luôn có dải đỏ "BẢN XEM THỬ".
+- **Mở app nhanh hơn:** 3 file Firebase SDK tải song song (trước tải lần lượt), mở sẵn kết nối tới máy chủ Firebase.
+- Thêm test: E2E tầng 7 (T7-01..T7-08: đổi người giữa tháng, nhiều người mới 1 ngày, gán trùng cột, 2 máy QL, ghi lỗi, nút 👥 Nhân sự, gộp công nợ T7+CN trên số liệu mẫu 01/12), unit gộp công nợ 8 tình huống, Worker (đọc lỗi, gửi tiếp, 2 nhóm, 429, gửi bù, Zalo, báo cáo tuần, diễn tập khôi phục), Rules `clientErrors`, giờ VN, cảnh báo lệch lớn.
+
+## Điểm mới V14.1
+
+- **"Đã xử lý" số NV gửi sau khóa sổ đồng bộ mọi máy:** bấm trên 1 máy Quản lý / Admin là các máy khác hết ngay. Dấu đã xử lý được lưu trên Cloud (`lateSubmitsDone`), nên máy NV (kể cả máy khác hoặc bản cũ) có gửi lại đúng số đó cũng không hiện lại nữa.
+- **Hết báo nhầm "kê nộp 0 đ":** trước đây chỉ cần nhật ký ngày khác (QL khóa sổ / duyệt thêm 1 dòng nhật ký) là máy NV mở lại app sẽ đẩy hàng loạt ngày đã khóa vào danh sách dù NV không đổi số nào. Nay chỉ so phần số NV thật sự nhập.
+- **"Việc cần duyệt" đồng bộ giữa các máy Quản lý:** Duyệt lệch / Chấp nhận số mới / QL xác nhận thay / Từ chối khoản thẻ trên máy A không còn bị máy B (chưa kịp đẩy bản cũ) ghi đè làm hiện lại. Khi 2 máy cùng sửa 1 ô NV, máy có thao tác mới hơn được giữ.
+- Thêm test: E2E T6-01..T6-03 (2 máy Quản lý + 1 máy NV), test gộp 3 chiều, test Rules `lateSubmitsDone`.
+
+## Điểm mới V14.0
+
+- **Sửa lỗi bấm ô bị "nảy":** gõ số vào 1 ô rồi bấm ra chỗ khác (vùng trống, tiêu đề mục, ô năm…) không còn bị kéo con trỏ ngược về ô vừa sửa (trước đây gõ tiếp sẽ đè mất số cũ).
+- **Điện thoại:** chạm vào các ô không còn làm cả bảng nhảy lên/xuống (ô "Thừa/Thiếu tổng" giờ luôn nằm 1 dòng riêng trên màn hẹp).
+- **Telegram gửi bù:** nếu báo cáo 22:30 gửi lỗi tới nửa đêm, Worker tự gửi bù từ 07:00 sáng hôm sau (ghi rõ "⏪ GỬI BÙ"), chỉ 1 lần.
+- **Tin dài không bị cắt:** báo cáo / tra cứu dài hơn 4096 ký tự được chia thành nhiều tin có số (1/2), (2/2).
+- **Tuỳ chọn mới "Chỉ cho tra cứu trong chat riêng với bot"** (mục Thông báo): nhóm chỉ nhận thông báo 16:00 / 22:30, không trả lời lệnh tra cứu và được gỡ bảng nút. Bật xong bấm 💾 Lưu cấu hình rồi bấm lại 🤖 Bật lệnh tra cứu Telegram.
+- Nút **Kiểm tra Gateway** ghi rõ Telegram đang dùng cấu hình trong app hay cấu hình dự phòng trên Worker.
+- Thêm test: lỗi nảy (E2E T5-08, T5-09), gửi bù, chia tin dài, chỉ tra cứu riêng, và test chặn lệch dấu +/− dòng BM/DV giữa app và Worker.
+
+## Điểm mới V13.5
+
+- **Sửa lỗi kiểm thử đêm:** nút 🚨 "Giải trình chênh lệch & XN chốt tiền" giờ hiện biểu tượng cảnh báo đồng bộ với các nút khác (trước đây chỉ là emoji nên bài kiểm tra độ tương phản biểu tượng bị lỗi). Không đổi cách dùng.
+
+## Điểm mới V13.4
+
+- **Nút ☰ Menu Telegram gọn như bảng nút:** danh sách lệnh giờ là `🏠 Menu chính`, `📊 Hôm nay`, `📅 Chọn ngày`, `👤 Tiền nộp NV`, `⏳ Chưa chốt`, `⚖️ Lệch tháng`, `📈 Tổng tháng`, `📄 HĐ 098`, `❓ Hướng dẫn`; bấm là ra kết quả hoặc nút chọn, không cần gõ thêm. Lệnh mới `/homnay`, `/chonngay`; `/nv`, `/hd098` không kèm tham số sẽ hiện nút chọn. Lệnh gõ kèm tham số vẫn như cũ. Cần bấm lại **🤖 Bật lệnh tra cứu Telegram** 1 lần để Telegram cập nhật danh sách.
+
+## Điểm mới V13.3
+
+- **Sửa: chat riêng với bot không trả lời `/menu`.** Telegram Chat ID cài trong app (VD ID riêng của bạn) giờ được ưu tiên hơn Chat ID cài cứng trên Worker (`TELEGRAM_CHAT_ID`, chỉ còn là dự phòng), nên đổi từ nhóm sang chat riêng trong app là có hiệu lực ngay cho cả thông báo 16:00 / 22:30 lẫn tra cứu.
+- Nhắn riêng cho bot khi ID chưa được cài: bot trả lời rõ "Telegram ID … chưa được cài để tra cứu" kèm cách cài, thay vì im lặng (không lộ số liệu).
+- Dòng báo sau khi bấm **🤖 Bật lệnh tra cứu Telegram** ghi đúng nơi nhận (chat riêng / nhóm) và liệt kê ID đã nhận bảng nút.
+
+## Điểm mới V13.2
+
+- **Nút ☰ Menu xanh trong chat riêng với bot:** Telegram chỉ hiện nút này ở chat riêng (không hiện trong nhóm). Ô mới **Telegram ID tra cứu riêng** (mục Thông báo) cho phép Quản lý tra cứu khi nhắn riêng với bot: có nút ☰ Menu (danh sách lệnh) và bảng nút dưới khung chat. Chỉ ID đã cài được trả lời; chat riêng không nhận thông báo (thông báo vẫn chỉ gửi vào nhóm).
+- **Thông báo Telegram chỉ còn 2 lần/ngày:** 16:00 **tổng kết Ca 1** (số NV ca 1 đã chốt / tổng, chênh lệch từng NV kèm lý do, ghi chú NV ca 1) và 22:30 tổng kết cuối ngày (thêm dòng **tổng đã lập HĐ 098**), cả hai do Worker Cron gửi. Bỏ tin nhắn theo từng lần NV chốt ca, tin khi khóa sổ và tin nhắc 21:30. Cấu hình cũ tự chuyển sang lịch mới; Quản lý vẫn đổi giờ / bật lại được ở mục Thông báo.
+- **Không cần nhóm:** điền Telegram ID của riêng bạn vào ô **Telegram Chat ID nhận thông báo** thì tin 16:00 / 22:30 gửi thẳng vào chat riêng với bot, ở đó có nút ☰ Menu và bảng nút tra cứu.
+- Lệnh `/id` trong chat riêng: bot trả lại Telegram ID của chính người nhắn để điền vào app (không trả số liệu).
+- **Mẫu báo cáo gọn, không lặp:** tổng nộp tách 📱 Bán máy / 🛠 Dịch vụ; mỗi NV 1 dòng `Tên giờ • BM … • DV … • lệch …`; lý do lệch và ghi chú chỉ ghi 1 lần ở **📝 Ghi chú trong ngày** (`- Tên (±lệch): lý do`), bỏ các dòng Quản lý đã chép trùng. Áp dụng cho tin 16:00, 22:30, nút `📤 Báo cáo`, tra cứu ngày, cột Ghi chú ở **Kiểm tra nhanh 31 ngày** và tìm kiếm 31 ngày.
+- **Bắt buộc giải trình chênh lệch:** NV đang thừa/thiếu thì nút nổi luôn mở dài với chữ **🚨 Giải trình chênh lệch & XN chốt tiền** (không thu thành biểu tượng). Trong hộp giải trình phải chọn **Chênh lệch tiền lẻ** hoặc **Khác** (Khác thì phải ghi lý do); nút **✅ Xác nhận chốt tiền & in phiếu** chỉ sáng khi đã chọn đủ, bấm xong mở luôn phiếu in.
+- **Sửa lỗi bấm hụt / ô bị nảy:** nút (VD ô chọn NV ở **Làm việc thay NV**) không còn co lại & dịch xuống khi bấm, nên bấm sát mép nút không bị mất cú bấm nữa; khi bấm chỉ tối màu nhẹ.
+- **Bỏ ô ghi chú tự do của NV** dưới bảng mệnh giá: thừa/thiếu tiền giải trình ở bước **✅ Xác nhận đã chốt tiền**. Ghi chú đã lưu trước đây vẫn hiện để đọc; Quản lý vẫn có **Ghi chú cuối ca**.
+
+## Điểm mới V13.1
+
+- **Bảng nút cố định dưới khung chat Telegram:** 8 nút `📊 Hôm nay`, `📅 Chọn ngày`, `👤 Tiền nộp NV`, `⏳ Chưa chốt`, `⚖️ Lệch tháng`, `📈 Tổng tháng`, `📄 HĐ 098`, `❓ Hướng dẫn` nằm thay chỗ bàn phím, bấm là ra tra cứu (bấm biểu tượng bàn phím cạnh khung chat để ẩn/hiện). Bảng được gửi vào nhóm khi Quản lý bấm **🤖 Bật lệnh tra cứu Telegram** hoặc khi gõ `/menu`. Chỉ trả lời trong nhóm đã cài.
+- Bot phải là **Quản trị viên của nhóm** để đọc được nút bấm ở bảng này (Telegram chỉ cho bot thường thấy lệnh `/...`). Khi bật tra cứu, app tự kiểm tra và cảnh báo nếu bot chưa là Quản trị viên.
+
+## Điểm mới V13.0
+
+- **Khóa sổ không còn làm mất số NV gửi đúng lúc khóa:** trước đây khi Quản lý khóa ngày, app xóa toàn bộ phần nháp của nhân viên trên Cloud; số NV gửi trong vài giây máy Quản lý chưa kịp nhận sẽ mất. Nay app chỉ xóa phần đã gộp vào ngày; phần gửi trễ được chuyển vào **📨 Số NV gửi sau khóa sổ** để Quản lý xem lại (không chép được thì giữ nguyên trên Cloud, không xóa).
+- **Tra cứu Hóa đơn 098 trong Telegram:** nút `📄 HĐ 098` trong `/menu` hiện các ngày đã lập HĐ 098 của tháng (có nút sang tháng trước), bấm ngày để xem từng dòng hàng, số lượng, tiền có VAT và tổng. Hoặc gõ `/hd098 5`, `/hd098 5/11`. Quản lý bấm lại **🤖 Bật lệnh tra cứu Telegram** 1 lần để lệnh mới hiện trong danh sách lệnh của Telegram.
+- Số phiên bản theo quy tắc `V<lớn>.<0..5>`: sau `V12.5` là `V13.0`.
+
+## Điểm mới V12.5
+
+- **Bảng nút tra cứu trong Telegram:** gõ `/menu` (hoặc chọn từ nút Menu của Telegram) để hiện bảng nút `📊 Hôm nay`, `📅 Chọn ngày`, `👤 Tiền nộp NV`, `⏳ Chưa chốt`, `⚖️ Lệch tháng`, `📈 Tổng tháng`, `❓ Hướng dẫn`. Chọn nhân viên và ngày bằng nút bấm, không cần gõ lệnh. Nút hoạt động cả khi bot bật Privacy Mode trong nhóm, chỉ trả lời trong nhóm đã cài.
+- Sau khi cập nhật, Quản lý bấm lại **🤖 Bật lệnh tra cứu Telegram** 1 lần để Telegram gửi cả sự kiện bấm nút về Gateway.
+- Cập nhật công cụ build/test (Dependabot): ESLint 10, GitHub Actions bản mới.
+
+## Điểm mới V12.4
+
+- **Quy tắc số phiên bản:** từ nay mỗi lần phát hành đều nâng số (`V12.4`, `V12.5`, rồi `V13.0`) để nhìn là biết máy đang chạy bản nào.
+- **Đồng bộ Cloud nhẹ hơn:** Quản lý chỉ ghi lại phần `dayPublic` / `daySlots` thật sự thay đổi (trước đây mỗi lần sửa ghi lại toàn bộ). Đo trên ngày mẫu: mỗi lần sửa giảm từ ~96 KB xuống ~44–57 KB. Bộ nhớ đệm tự xóa khi máy khác sửa cùng ngày, khi xóa ngày, khi đăng xuất, và chỉ cập nhật sau khi ghi thành công.
+- **Trang nhẹ hơn ~10%:** bản phát hành thu gọn JS (`build.py --minify`).
+- **Lệnh tra cứu trong Telegram:** `/nv An 5` xem tiền nộp của nhân viên, `/ngay 5` xem tổng tiền cửa hàng 1 ngày, `/chuachot` ai chưa xác nhận, `/lech` các lần lệch trong tháng, `/tongthang` tổng tiền cả tháng, không phải lướt tìm tin cũ. Bật bằng nút `🤖 Bật lệnh tra cứu Telegram`.
+- **Nhắc chốt tiền lúc 21:30:** Worker nhắn tên nhân viên chưa xác nhận chốt tiền trước giờ tổng kết (đổi giờ hoặc tắt trong mục Thông báo).
+- **Sao lưu Firebase mỗi đêm lên Cloudflare R2**, giữ 30 ngày, nhắn Telegram khi dung lượng đạt 80% và 100% của 10 GB miễn phí (cần bật R2, xem `worker/README.md`).
+- **Nút `🔄 Tải lại để cập nhật`** trên thanh báo bản mới, thay cho hướng dẫn bấm Ctrl + F5.
+- **Tự động hóa CI:** chặn quên nâng số, link xem thử cho mỗi PR, kiểm tra trang thật sau deploy và tự quay về bản trước nếu lỗi, tự tạo bản phát hành GitHub, E2E tự chạy lại bài lỗi, Dependabot, báo Telegram.
+- **Tách file code lớn:** `03`, `05`, `06`, `07` thành thư mục nhiều file nhỏ theo chức năng, thứ tự ghép ở `src/js/main-files.json`.
+- **Bảo mật & ổn định (đã phát hành trong bản sửa lỗi trước):** Worker chặn sửa tài khoản Admin, giới hạn nhân viên 30 thông báo/giờ, CORS chỉ nhận trang chính thức, webhook chỉ HTTPS; mã PIN Cloud băm 600.000 vòng; Firebase SDK 13.4.0 kèm test trên Emulator; header bảo mật cho trang; CI chạy ESLint và E2E đầy đủ hằng đêm.
+
+## Điểm mới V12.3
+
+- **Pre-Lock Guard (`🛡️ Kiểm tra sổ`):** Quét 8 hạng mục trước khi khóa ngày (`ERP/BCCS2`, `CK DV`, `Lên hộ Thẻ`, `BCCS2 CCQ`, `Số NV gửi sau khóa sổ`, `Xác nhận NV`, `Lệch tiền mặt chưa duyệt`, `Chia mệnh giá MB Mẫu 1111`), hỗ trợ sửa nhanh 1 chạm ngay trên `#preLockGuardModal` và vẫn cho ngày trống khóa ngay trong 1 lần bấm.
+- **Thông báo tự động nhóm Quản lý (Telegram / Zalo):** Nhắn ngay khi nhân viên xác nhận chốt tiền (`giờ chốt`, `chênh lệch`, `lý do lệch`, `ghi chú`), tự động gửi tổng kết cuối ngày kèm toàn bộ ghi chú khi Quản lý Khóa sổ, qua nút `📤 Báo cáo`, hoặc Worker Cron UTC+7 (hỗ trợ cả Gateway Worker lẫn fallback `notifyQueue` / trình duyệt Quản lý).
+- **Chuyển lưu trữ cục bộ sang `IndexedDB` (`hni23_local_idb_v1`):** Tự migrate dữ liệu từ `localStorage` bản `V12.2`, chống tràn hạn mức ~5MB bằng `__idbPrimary` stub fallback khi `localStorage` đầy, đồng thời dọn sạch cả IndexedDB khi đăng xuất Cloud.
+- **Tạo & đặt lại mật khẩu trực tiếp không cần Console Firebase:** Admin dùng `🔑 Đặt lại MK` (`#regionResetPwModal`), `#rrNewMustChangePw` và tạo tài khoản mới qua Worker `/api/admin/create-user` & `/api/admin/reset-password` ngay cả khi đã tắt Self Sign-up trên Firebase Console.
+- **Pipeline tự động Build + Test + Package + Deploy:** `scripts/pipeline.py`, `.github/workflows/ci-deploy.yml`, và kiểm thử Worker `tests/worker-gateway.test.js` tích hợp trực tiếp vào `build.py`.
+
+## Điểm mới V12.2
+
+- **Theo dõi tài khoản & thiết bị đang đăng nhập theo thời gian thực (`Quản lý` & `Admin`):** hiển thị tổng số đang online ngay trên chip `☁️ Cloud`, khung trực tiếp trong cửa sổ Cloud (`#cloudLiveSessionsInline`), nút `🟢 Đang đăng nhập`, mục `🛠️ Tính năng → Bảo mật & quyền → Tài khoản đang đăng nhập`, và nhãn `🟢 Đang online` trong danh sách phân quyền Admin; ghi rõ vai trò, tên nhân viên đang mở ca trên máy quầy dùng chung, màn hình đang xem, trạng thái đồng bộ, dọn thiết bị offline và nút `⎋ Đăng xuất từ xa` cho Admin.
+- **Sửa triệt để lỗi màu nút ngày đang chọn trên điện thoại (`.day-pill.active` & `.cal-cell.active`):** giới hạn `:hover` trong `@media (hover: hover) and (pointer: fine)` và cố định độ ưu tiên màu nền `#1d4ed8` / chữ `#ffffff` cho trạng thái `:active`, `:focus`, `:hover` để không bao giờ bị nhòe trắng chữ trên nền nhạt khi chạm trên iPhone/mobile.
+
+## Điểm mới V12.1
+
+- **Đồng bộ Cloud, Reset tháng & Bảo mật (`M2` + Rules):** sửa `finishResetMonth` gọi đúng `isRegionManager()` và dọn từng nhánh con hợp lệ không đẩy 342 node rỗng; bảo toàn dữ liệu chưa đẩy của nhân viên trước khi đổi ca trên máy dùng chung (`C2`); xử lý hàng đợi `cloudInFlightKeys`, `child_removed` và chuẩn hóa `slotMergedAt` trên `daySlots` (`C3`/`C4`); giữ khóa `#cloudLoginGate` fail-closed tới khi kiểm tra xong `roles/$uid`; làm sạch toàn diện PII trong HTML xuất bản; lưu bền vững mốc reset tháng qua F5 (`P1E-c2`); chặn node `dayStaff` rỗng khi chỉ có `dayLog` và đồng bộ lại `cloudLastSyncedMap` sau khi hấp thụ `daySlots`.
+- **Nhập báo cáo & Hóa đơn 098 (`M1`):** chống `qty = NaN` và lọc ký tự điều khiển XML 1.0 khi xuất HĐ 098; lưu `sharedReportDraft` kể cả khi NV nạp file có 0 dòng cá nhân; xử lý nạp trùng `ck_dv` trong nạp gộp; mở rộng quét ngày 60 dòng + cảnh báo báo cáo nhiều ngày và sửa ReDoS `O(2^N)` `\t`; lọc chính xác mục anh em cấp 2; siết `matchStaffIndex` & ma trận gộp/chuyển cột Thẻ + kẹp giới hạn `MAX_MONEY_ABS`.
+- **UI/UX, Responsive & Nhập liệu (`M3`):** sửa tương phản icon FAB (`.is-warn`), tách vị trí `#lateSubmitChip`/`#mgrSessionChip`/`#btnHdrBack`/FAB không chồng đè trên mobile `320–414px` & desktop, cuộn ngang `.tabs-bar` từ `<=860px`, sửa tràn `#calcPreviewTip`/`#hniToast`/`.day-action-menu`, chống XSS qua `customDepositors[].id`, chuẩn hóa NFKC fullwidth & tiền tố tiền tệ (`đ50.000`, `50kđ`), chặn vòng lặp đệ quy `#inpYear`/`#calInpYear`, và đồng bộ kiểm thử E2E 292 kịch bản trên dữ liệu thực tế.
+
+## Điểm mới V12.0
+
+- **Vững chắc đồng bộ & bộ nhớ cục bộ:** hiện thực hóa marker `__EQ_DB__` qua `materializeCloudBaseForDirty` ngay khi `saveDB` ghi thay đổi, merge `cloudRemoteDayStaffCache` theo `isPartial` tránh mất slot khi kéo đơn lẻ, chống race listener `staffSlotSyncSeq`, chuẩn hóa `cardItems` & `slotMergedAt`, dọn `ckExcludes` thừa.
+- **Chuẩn hóa nghiệp vụ Import & Báo cáo:** phân tách Undo `scope: "meta"` không ghi đè ngày, sửa `normalizeCalcExpr`, `optimalSplit`/`splitDV` kẹp giới hạn, `parseNumberVN` và `buildHd098FromLines` lọc đúng nhóm DV + tránh `#DIV/0!`, xử lý `hasBankInFile: false` & giữ trạng thái CCQ đã áp dụng, bỏ biểu đồ cột phụ thừa và siết bảo mật/reset mắt mật khẩu đồng nhất.
+
+## Điểm mới V11.0
+
+- **Chặn dứt điểm cảnh báo giả «Số NV gửi sau khi khóa sổ» & tối ưu `localStorage`:** chỉ tài khoản Nhân viên thật mới gửi vào `lateSubmits` khi cột của họ thực sự có số liệu khác bản Cloud; lưu lịch sử chữ ký đã gửi (`hni23_late_submit_sent_v1`); nén khóa `cloudLastSyncedMap` bằng marker `__EQ_DB__` (giảm mạnh dung lượng tránh kẹt 5 MB trên `file://`) và tự dọn khi đầy; bổ sung nút **✓ Đã xử lý tất cả** và cho nội dung tự xuống dòng gọn trong modal.
+- **Đúng 9 mục luôn mở trên giao diện Nhân viên & mở khóa dòng Bank:** luôn mở sẵn `Bank`, `Cước`, `CMGS`, `Thu khác dịch vụ`, `Cước đóng trước`, `Giảm trừ tiền dịch vụ`, `Trả Góp Tài Chính`, `Thu khác ERP`, `Giảm trừ tiền ERP` (`STAFF_ALWAYS_OPEN_KEYS`); khóa gõ tay các dòng báo cáo/tự động (`ERP`, thẻ, `DV 098`, `SIM TT ONLINE`, `CK DV`); gỡ `bank` khỏi `REPORT_AUTO_KEYS`.
+- **Sửa triệt để đồng bộ xóa ghi chú nhân viên:** Quản lý xóa ghi chú (trên ô thẻ NV, nút **✕ Xóa** ngay tại «Tổng hợp ghi chú của nhân viên trong ca», phiếu in `#ssNoteInp`, hoặc khi chốt lại/chấp nhận hết chênh lệch) sẽ tự xóa sạch nhánh `dayStaff` cũ trên Cloud và không bao giờ bị gộp 3 chiều khôi phục ngược.
+- **Tối giản bảng kê mệnh giá:** bỏ nút gợi ý điền nhanh tổ hợp mệnh giá (`✨` / `autoSuggestStaffDenoms`) ở Mục II.

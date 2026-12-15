@@ -1,0 +1,17 @@
+{
+  "name": "hni23-lint",
+  "private": true,
+  "description": "ESLint cho mã nguồn Chốt Tiền HNI23: bắt biến/hàm chưa khai báo và lỗi logic hiển nhiên trên bundle sau khi build; kiểm tra kiểu JSDoc bằng TypeScript (typecheck.mjs); đo độ phủ unit test (coverage.mjs).",
+  "scripts": {
+    "lint": "node lint.mjs",
+    "typecheck": "node typecheck.mjs"
+  },
+  "devDependencies": {
+    "c8": "^12.0.0",
+    "eslint": "^10.16.0",
+    "espree": "^11.2.0",
+    "estraverse": "^5.3.0",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2"
+  }
+}

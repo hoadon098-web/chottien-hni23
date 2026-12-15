@@ -1,0 +1,406 @@
+import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
+import { applyCloudSecurityPayloadObj, persistCloudBaseMap } from "./03-conflict-backup.js";
+import { updateCloudStatusUI } from "./15-cloud-modal-ui.js";
+import { applyRemoteDayNode, detachStaffActiveSlotListeners, syncActiveStaffSlotFromCloud } from "./08-staff-active-slot.js";
+import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode, clearCloudProjWriteCache } from "./07-staff-projections.js";
+import { applyRemoteDayRemoval, handleRemoteMetaRemoved, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, applyRemoteMetaNode, scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
+import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnRef, cloudConnected, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncTimeStr, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDayStaffRef, cloudMonthDaysRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnRef, setCloudConnected, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDayStaffRef, setCloudMonthDaysRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, db } from "../state/core.js";
+import { getMonthKey, invalidatePerfCaches, persistDbToLocalStorage, safeStorageSet } from "../core/01-core-dialogs-state.js";
+import { getActiveStaffSelfEditIdx, isRealStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { retryCloudRoleFetchIfNeeded } from "../undo-auth-admin/05-admin-accounts-roles.js";
+import { hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
+import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
+import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
+import { pushDirtyChangesToCloud, scheduleCloudDirtySync } from "./11-push-dirty.js";
+import { renderCloudVersionBanner } from "./05-login-gate-signout.js";
+import { updateAuthButtons } from "../print-export-storage/05-file-password.js";
+import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+
+// Gắn các bộ nghe realtime của Firebase cho tháng đang xem.
+// Thứ tự: (A) bộ nghe kết nối/bảo mật/phiên bản/vòng thử lại (gắn 1 lần cho cả phiên),
+// (B) nếu đổi tháng/vai trò: gỡ bộ nghe tháng cũ, (C) gắn bộ nghe theo vai trò: NV hoặc Quản lý.
+export function attachCloudRealtimeListeners() {
+  if (!fbDb || !cloudUser) return;
+  const cfg = getSavedCloudConfig();
+  if (!cfg) return;
+  const storeId = getCloudStoreId(cfg);
+  const mk = getMonthKey();
+
+  // (A)
+  attachCloudSessionWatchers(storeId);
+
+  // Nghe đồng bộ CHI TIẾT TỪNG NHÁNH (Quản lý/Admin nghe months/$mk/{meta,days,dayStaff,dayShared}; Nhân viên nghe metaStaff, dayPublic, dayShared + daySlots/$mySlot)
+  if (!isValidMonthKey(mk)) return;
+  const isStaffRole = isRealStaffAccount();
+  if (cloudActiveListenMonth === mk && cloudActiveListenIsStaff === isStaffRole && cloudMonthMetaRef && cloudMonthDaysRef) {
+    if (isStaffRole && typeof syncActiveStaffSlotFromCloud === "function") {
+      const curSlot = getActiveStaffSelfEditIdx(mk);
+      if (curSlot !== cloudActiveListenStaffSlot || (curSlot >= 0 && (!cloudMonthDaySlotRef || !cloudActiveSlotHydratedOk))) {
+        syncActiveStaffSlotFromCloud(mk, curSlot, { force: true }).catch(() => {});
+      }
+    }
+    return;
+  }
+
+  // (B)
+  switchCloudListenMonth(mk, isStaffRole);
+
+  // (C)
+  if (isStaffRole) attachStaffMonthListeners(storeId, mk);
+  else attachManagerMonthListeners(storeId, mk);
+}
+
+// (A) Bộ nghe dùng chung cả phiên: lệch giờ máy chủ, trạng thái kết nối, cấu hình bảo mật, phiên bản Cloud, vòng thử lại đẩy.
+// Mỗi bộ chỉ gắn 1 lần (kiểm tra ref đã có).
+export function attachCloudSessionWatchers(storeId) {
+  // 0. V5.3+: Theo dõi liên tục độ lệch đồng hồ máy so với máy chủ Firebase (giờ Xác nhận chốt tiền & gộp 3 chiều dùng giờ chuẩn máy chủ)
+  if (!cloudServerTimeOffsetRef) {
+    try {
+      setCloudServerTimeOffsetRef(fbDb.ref(".info/serverTimeOffset"));
+      cloudServerTimeOffsetRef.on("value", sn => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); });
+    } catch {}
+  }
+  // 1. Theo dõi trạng thái kết nối mạng thật với Firebase (.info/connected)
+  if (!cloudConnRef) {
+    setCloudConnRef(fbDb.ref(".info/connected"));
+    cloudConnRef.on("value", snap => {
+      const wasOff = !cloudConnected;
+      setCloudConnected(!!snap.val());
+      if (!cloudConnected) {
+        setCloudActiveSlotHydratedOk(false);
+        setCloudStaffSlotNeedsHydration(true);
+        cloudHydratedFlushPending.clear();
+      }
+      if (cloudConnected && !cloudLastSyncTimeStr) {
+        setCloudLastSyncTimeStr(new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }));
+      }
+      updateCloudStatusUI();
+      if (cloudConnected && wasOff) {
+        if (managerPreviewStaffMode) {
+          setPreviewDeferredCloudPull(true);
+          return;
+        }
+        setCloudRetryBackoffMs(12000);
+        setCloudNextRetryAt(0);
+        setCloudPermissionBlocked(false);
+        retryCloudRoleFetchIfNeeded();
+        if (isRealStaffAccount() && typeof syncActiveStaffSlotFromCloud === "function") {
+          const connMk = getMonthKey();
+          const curSlot = getActiveStaffSelfEditIdx(connMk);
+          if (curSlot >= 0 && (!cloudMonthDaySlotRef || !cloudActiveSlotHydratedOk || curSlot !== cloudActiveListenStaffSlot)) {
+            syncActiveStaffSlotFromCloud(connMk, curSlot, { force: true }).catch(() => {});
+          }
+        }
+        if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0 || readPendingResetMonths().length > 0) {
+          pushDirtyChangesToCloud(false);
+        }
+      }
+    });
+  }
+
+  // 2. Nghe đồng bộ cấu hình bảo mật (2 lớp mật khẩu)
+  const makeSecListener = (secKey) => snap => {
+    const val = snap.val();
+    if (!val || typeof val.payload !== "string") return;
+    if (val.clientId === CLOUD_CLIENT_ID) return;
+    if (val.payload === cloudLastSyncedMap[secKey]) return;
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    try {
+      const parsed = JSON.parse(val.payload);
+      setCloudApplyingRemote(true);
+      applyCloudSecurityPayloadObj(parsed, secKey);
+      cloudLastSyncedMap[secKey] = val.payload;
+      persistCloudBaseMap();
+      scheduleSafeRemoteUIRefresh();
+      setCloudLastSyncTimeStr(new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }));
+      updateAuthButtons();
+      updateCloudStatusUI();
+    } catch {} finally {
+      setCloudApplyingRemote(false);
+    }
+  };
+  if (!cloudSecurityRef && !isRealStaffAccount()) {
+    // NV quầy KHÔNG được đọc nút security (chứa mã băm mật khẩu) theo Rules V5.3
+    setCloudSecurityRef(fbDb.ref(`stores/${storeId}/security`));
+    cloudSecurityRef.on("value", makeSecListener("security"), () => {});
+  }
+  if (!cloudSecurityPublicRef) {
+    setCloudSecurityPublicRef(fbDb.ref(`stores/${storeId}/securityPublic`));
+    cloudSecurityPublicRef.on("value", makeSecListener("securityPublic"), () => {});
+  }
+
+  // 2b. Nghe phiên bản mới nhất trên Cloud (tự cảnh báo khi máy khác đã nâng cấp lên bản mới hơn)
+  if (!cloudVersionRef) {
+    setCloudVersionRef(fbDb.ref(`stores/${storeId}/appVersion`));
+    cloudVersionRef.on("value", snap => {
+      const val = snap.val();
+      if (val && val.version) {
+        setCloudRemoteVersionNotice(String(val.version));
+        renderCloudVersionBanner();
+      }
+    }, () => {});
+  }
+
+  // 2c. Vòng thử lại thông minh có giãn cách (12s -> 24s -> 48s -> tối đa 60s), tự dừng nếu bị chặn quyền Rules
+  if (!cloudRetryInterval) {
+    setCloudRetryInterval(setInterval(() => {
+      if (cloudPermissionBlocked || managerPreviewStaffMode || !cloudConnected || !navigator.onLine || cloudPushInFlight) return;
+      if (Date.now() < cloudNextRetryAt) return;
+      if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0 || readPendingResetMonths().length > 0) {
+        setCloudPushNeedsRetry(false);
+        pushDirtyChangesToCloud(true);
+      }
+    }, 6000));
+  }
+}
+
+// (B) Đổi tháng/vai trò đang nghe: đẩy nốt thay đổi của tháng cũ, gỡ toàn bộ bộ nghe tháng cũ, ghi nhận tháng mới.
+export function switchCloudListenMonth(mk, isStaffRole) {
+  if (cloudActiveListenMonth && cloudActiveListenMonth !== mk && !managerPreviewStaffMode && (cloudPendingDirtyKeys.size > 0 || cloudSyncTimer)) {
+    if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); setCloudSyncTimer(null); }
+    pushDirtyChangesToCloud(true);
+  }
+  if (cloudMonthMetaRef) { try { cloudMonthMetaRef.off(); } catch {} setCloudMonthMetaRef(null); }
+  if (cloudMonthDaysRef) { try { cloudMonthDaysRef.off(); } catch {} setCloudMonthDaysRef(null); }
+  if (cloudMonthDayStaffRef) { try { cloudMonthDayStaffRef.off(); } catch {} setCloudMonthDayStaffRef(null); }
+  if (cloudMonthDaySharedRef) { try { cloudMonthDaySharedRef.off(); } catch {} setCloudMonthDaySharedRef(null); }
+  if (typeof detachStaffActiveSlotListeners === "function") detachStaffActiveSlotListeners();
+  setCloudActiveListenMonth(mk);
+  setCloudActiveListenIsStaff(isStaffRole);
+}
+
+// Sau khi áp 1 nhánh từ Cloud vào máy: lưu bộ nhớ máy, cập nhật giao diện; nếu cần đẩy ngược (gộp có thay đổi của máy này) thì xếp lịch đẩy.
+export function commitCloudRemotePatch(changed, needsPushBack, labelTxt, dirtyPushKey) {
+  if (changed) {
+    invalidatePerfCaches();
+    persistDbToLocalStorage();
+    safeStorageSet(SNAPSHOT_TS_KEY, String(Date.now()));
+    persistCloudBaseMap();
+    setCloudLastSyncTimeStr(new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }));
+    syncLocalDiskOnly();
+    updateCloudStatusUI();
+    scheduleSafeRemoteUIRefresh();
+    if (labelTxt) showQuickToast(`☁️ Cập nhật trực tiếp ${labelTxt} lúc ${cloudLastSyncTimeStr}`);
+  }
+  if (needsPushBack) {
+    if (dirtyPushKey) cloudPendingDirtyKeys.add(dirtyPushKey);
+    scheduleCloudDirtySync();
+  }
+}
+
+// Nhánh dayShared/$dk bị xóa trên Cloud: bỏ bản đệm; nếu ngày đó đang được đẩy thì xếp hàng xử lý sau khi đẩy xong.
+export function handleCloudDaySharedRemoved(mk, snap) {
+  const dk = snap.key;
+  if (!isValidDayKey(dk)) return;
+  if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+  if (cloudInFlightKeys.has(`${mk}/day/${dk}`)) {
+    cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`] = { kind: "daySharedRemoved", mk, dk };
+    return;
+  }
+  if (cloudRemoteDaySharedCache[mk]) delete cloudRemoteDaySharedCache[mk][String(dk)];
+  delete cloudLastSharedSyncedMap[`${mk}/dayShared/${dk}`];
+}
+
+// (C) Nhân viên: nghe metaStaff, dayPublic, dayShared của tháng + nhánh daySlots/$cột của chính mình.
+export function attachStaffMonthListeners(storeId, mk) {
+  setCloudMonthMetaRef(fbDb.ref(`stores/${storeId}/months/${mk}/metaStaff`));
+  cloudMonthMetaRef.on("value", snap => {
+    const val = snap.val();
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    if (!val) {
+      if (handleRemoteMetaRemoved(mk)) commitCloudRemotePatch(true, false, `Xóa Tháng ${mk}`, null);
+      return;
+    }
+    if (val.clientId === CLOUD_CLIENT_ID) return;
+    let res = { changed: false, needsPushBack: false };
+    setCloudApplyingRemote(true);
+    try { res = applyRemoteMetaStaffNode(mk, val); }
+    finally { setCloudApplyingRemote(false); }
+    commitCloudRemotePatch(res.changed, false, `nhân sự Tháng ${mk}`, null);
+  });
+
+  const handleDayPubSnap = (snap) => {
+    const dk = snap.key;
+    const val = snap.val();
+    if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const dKey = `${mk}/day/${dk}`;
+    if (cloudInFlightKeys.has(dKey)) {
+      cloudQueuedRemoteNodes[dKey] = { kind: "dayPublic", mk, dk, val };
+      return;
+    }
+    let res = { changed: false, needsPushBack: false };
+    setCloudApplyingRemote(true);
+    try { res = applyRemoteDayPublicNode(mk, dk, val); }
+    finally { setCloudApplyingRemote(false); }
+    commitCloudRemotePatch(res.changed, !!res.needsPushBack, `Ngày ${dk}/${mk.slice(5)}`, dKey);
+  };
+  const handleDayPubRemoved = (snap) => {
+    const dk = snap.key;
+    if (!isValidDayKey(dk)) return;
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const dKey = `${mk}/day/${dk}`;
+    if (cloudInFlightKeys.has(dKey)) {
+      cloudQueuedRemoteNodes[dKey] = { kind: "dayPubRemoved", mk, dk };
+      return;
+    }
+    if (applyRemoteDayRemoval(mk, dk)) {
+      commitCloudRemotePatch(true, false, `Xóa Ngày ${dk}/${mk.slice(5)}`, null);
+    }
+  };
+  setCloudMonthDaysRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayPublic`));
+  cloudMonthDaysRef.on("child_added", handleDayPubSnap);
+  cloudMonthDaysRef.on("child_changed", handleDayPubSnap);
+  cloudMonthDaysRef.on("child_removed", handleDayPubRemoved);
+
+  const handleStaffSharedSnap = (snap) => {
+    const dk = snap.key;
+    const val = snap.val();
+    if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const dKey = `${mk}/day/${dk}`;
+    if (cloudInFlightKeys.has(dKey)) {
+      cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`] = { kind: "dayShared", mk, dk, val };
+      return;
+    }
+    let res = { changed: false, needsPushBack: false };
+    setCloudApplyingRemote(true);
+    try { res = applyRemoteDaySharedNode(mk, dk, val); }
+    finally { setCloudApplyingRemote(false); }
+    commitCloudRemotePatch(res.changed, !!res.needsPushBack, res.changed ? `Báo cáo Ngày ${dk}/${mk.slice(5)}` : "", dKey);
+  };
+  setCloudMonthDaySharedRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayShared`));
+  cloudMonthDaySharedRef.on("child_added", handleStaffSharedSnap);
+  cloudMonthDaySharedRef.on("child_changed", handleStaffSharedSnap);
+  cloudMonthDaySharedRef.on("child_removed", snap => handleCloudDaySharedRemoved(mk, snap));
+
+  const activeSlot = getActiveStaffSelfEditIdx(mk);
+  if (activeSlot >= 0 && typeof syncActiveStaffSlotFromCloud === "function") {
+    syncActiveStaffSlotFromCloud(mk, activeSlot, { attachOnly: !cloudStaffSlotNeedsHydration }).catch(() => {});
+  }
+}
+
+// (C) Quản lý/Admin: nghe meta, days, dayStaff, dayShared của tháng.
+export function attachManagerMonthListeners(storeId, mk) {
+  setCloudMonthMetaRef(fbDb.ref(`stores/${storeId}/months/${mk}/meta`));
+  cloudMonthMetaRef.on("value", snap => {
+    const val = snap.val();
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const mKey = `${mk}/meta`;
+    if (!val) {
+      if (cloudInFlightKeys.has(mKey)) {
+        cloudQueuedRemoteNodes[mKey] = { kind: "metaRemoved", mk };
+        return;
+      }
+      if (handleRemoteMetaRemoved(mk)) commitCloudRemotePatch(true, false, `Xóa Tháng ${mk}`, null);
+      return;
+    }
+    if (val.clientId === CLOUD_CLIENT_ID) return;
+    if (cloudInFlightKeys.has(mKey)) {
+      cloudQueuedRemoteNodes[mKey] = { kind: "meta", mk, val };
+      return;
+    }
+    let res = { changed: false, needsPushBack: false };
+    setCloudApplyingRemote(true);
+    try { res = applyRemoteMetaNode(mk, val); }
+    finally { setCloudApplyingRemote(false); }
+    commitCloudRemotePatch(res.changed, res.needsPushBack, `cấu hình Tháng ${mk}`, mKey);
+  });
+
+  const handleDayChildSnap = (snap) => {
+    const dk = snap.key;
+    const val = snap.val();
+    if (!dk || !val || val.clientId === CLOUD_CLIENT_ID) return;
+    clearCloudProjWriteCache(mk, dk); // máy khác vừa sửa ngày này -> lần đẩy sau ghi đủ bản chiếu
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const dKey = `${mk}/day/${dk}`;
+    if (cloudInFlightKeys.has(dKey)) {
+      cloudQueuedRemoteNodes[dKey] = { kind: "day", mk, dk, val };
+      return;
+    }
+    let res = { changed: false, needsPushBack: false };
+    setCloudApplyingRemote(true);
+    try { res = applyRemoteDayNode(mk, dk, val); }
+    finally { setCloudApplyingRemote(false); }
+    commitCloudRemotePatch(res.changed, res.needsPushBack, `Ngày ${dk}/${mk.slice(5)}`, dKey);
+  };
+
+  const handleDayChildRemoved = (snap) => {
+    const dk = snap.key;
+    if (!isValidDayKey(dk)) return;
+    clearCloudProjWriteCache(mk, dk);
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const dKey = `${mk}/day/${dk}`;
+    if (cloudInFlightKeys.has(dKey)) {
+      cloudQueuedRemoteNodes[dKey] = { kind: "dayRemoved", mk, dk };
+      return;
+    }
+    if (applyRemoteDayRemoval(mk, dk)) {
+      commitCloudRemotePatch(true, false, `Xóa Ngày ${dk}/${mk.slice(5)}`, null);
+    }
+  };
+
+  setCloudMonthDaysRef(fbDb.ref(`stores/${storeId}/months/${mk}/days`));
+  cloudMonthDaysRef.on("child_added", handleDayChildSnap);
+  cloudMonthDaysRef.on("child_changed", handleDayChildSnap);
+  cloudMonthDaysRef.on("child_removed", handleDayChildRemoved);
+
+  const handleDayStaffSnap = (snap) => {
+    const dk = snap.key;
+    const slotMap = snap.val();
+    if (!isValidDayKey(dk) || !slotMap || typeof slotMap !== "object") return;
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const dKey = `${mk}/day/${dk}`;
+    if (cloudInFlightKeys.has(dKey)) {
+      cloudQueuedRemoteNodes[`${mk}/dayStaff/${dk}`] = { kind: "dayStaff", mk, dk, val: slotMap };
+      return;
+    }
+    // M2-C3/C4: Quản lý vừa XÓA TRẮNG ngày này và lệnh xóa chưa kịp đẩy lên Cloud -> không gộp nhánh NV vào ngày đã xóa
+    // (lượt đẩy sắp tới sẽ xóa cả dayStaff/${dk}).
+    if (cloudForceOverwriteKeys.has(dKey) && !hasSingleDayMeaningfulData(db?.[mk]?.days?.[dk])) return;
+    let res = { changed: false, needsPushBack: false };
+    setCloudApplyingRemote(true);
+    try { res = applyRemoteDayStaffGroup(mk, dk, slotMap); }
+    finally { setCloudApplyingRemote(false); }
+    commitCloudRemotePatch(res.changed, res.needsPushBack, res.changed ? `NV Ngày ${dk}/${mk.slice(5)}` : "", dKey);
+  };
+  const handleDayStaffRemoved = (snap) => {
+    const dk = snap.key;
+    if (!isValidDayKey(dk)) return;
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    if (cloudInFlightKeys.has(`${mk}/day/${dk}`)) {
+      cloudQueuedRemoteNodes[`${mk}/dayStaff/${dk}`] = { kind: "dayStaffRemoved", mk, dk };
+      return;
+    }
+    if (cloudRemoteDayStaffCache[mk]) delete cloudRemoteDayStaffCache[mk][String(dk)];
+    for (let s = 0; s <= 8; s++) delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`];
+  };
+  setCloudMonthDayStaffRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff`));
+  cloudMonthDayStaffRef.on("child_added", handleDayStaffSnap);
+  cloudMonthDayStaffRef.on("child_changed", handleDayStaffSnap);
+  cloudMonthDayStaffRef.on("child_removed", handleDayStaffRemoved);
+
+  const handleDaySharedSnap = (snap) => {
+    const dk = snap.key;
+    const val = snap.val();
+    if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
+    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
+    const dKey = `${mk}/day/${dk}`;
+    if (cloudInFlightKeys.has(dKey)) {
+      cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`] = { kind: "dayShared", mk, dk, val };
+      return;
+    }
+    let res = { changed: false, needsPushBack: false };
+    setCloudApplyingRemote(true);
+    try { res = applyRemoteDaySharedNode(mk, dk, val); }
+    finally { setCloudApplyingRemote(false); }
+    commitCloudRemotePatch(res.changed, res.needsPushBack, res.changed ? `Báo cáo Ngày ${dk}/${mk.slice(5)}` : "", dKey);
+  };
+  setCloudMonthDaySharedRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayShared`));
+  cloudMonthDaySharedRef.on("child_added", handleDaySharedSnap);
+  cloudMonthDaySharedRef.on("child_changed", handleDaySharedSnap);
+  cloudMonthDaySharedRef.on("child_removed", snap => handleCloudDaySharedRemoved(mk, snap));
+}

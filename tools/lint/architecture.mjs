@@ -1,0 +1,290 @@
+// V16.1: KIỂM TRA RANH GIỚI KIẾN TRÚC (chạy trong CI cùng ESLint: node architecture.mjs).
+// Từ V18.0 toàn bộ app là module ES trong src/js/modules/ (điểm vào main.js); không còn code cũ chung phạm vi toàn cục
+// và không còn cầu nối gắn hàm lên globalThis. Script này giữ các ranh giới:
+//   A. Module thuần (src/js/modules/pure/) chỉ import module thuần khác và không chạy lệnh nào lúc nạp
+//      (ESLint no-undef trong lint.mjs chặn thêm việc dùng biến toàn cục / document / localStorage).
+//   B. Hằng số cấu hình viết HOA (BM_ROWS, CARD_RULES, ...) không bị sửa ở đâu cả (lõi thuần dựa vào điều này).
+//   C. Mọi biến trạng thái nằm trong kho module (src/js/modules/state/<nhóm>.js), chỉ đổi qua hàm setX.
+//      Hàm setX của nhóm G chỉ được gọi trong nhóm G, trừ các hàm có trong PUBLIC_STATE_SETTERS (cửa công khai).
+//   G. Không module nào dùng globalThis (V18.0: hết cầu nối). Phần ngoài khối module (nút bấm HTML, công cụ tờ rơi,
+//      E2E) chỉ gọi app qua window.HNI — modules/app-api.js phải khớp đúng các tên HNI.x đang được dùng
+//      (sinh lại bằng: node tools/lint/gen-app-api.mjs). Chỉ main.js được gắn window.HNI.
+//   D. Không hàm nào dài quá 200 dòng (kể cả callback, hàm không tên). architecture-baseline.json để trống và chỉ dùng
+//      khi buộc phải tạm chấp nhận 1 hàm dài (không được dài thêm).
+//   H. (V18.4) Chèn chuỗi HTML vào trang chỉ qua setHtml / appendHtml (modules/core/safe-html.js — có bộ lọc): cấm gán
+//      .innerHTML / .outerHTML, insertAdjacentHTML, document.write ở mọi file JS khác (kể cả công cụ tờ rơi src/toroi/host.js).
+//   I. (V18.4) Module không gắn / đọc biến riêng của app trên window: chỉ dùng API có sẵn của trình duyệt (window.matchMedia,
+//      window.addEventListener, ...) và vài tên ngoài khối module trong WINDOW_APP_ALLOW (Firebase SDK, cờ đổi cửa hàng của
+//      00-store-switch-guard.js). Dữ liệu dùng chung giữa module → kho trạng thái (luật C); công cụ tờ rơi → core/toroi-bridge.js.
+//   E. (V18.4) Không file JS nào trong src/js dài quá 900 dòng — file dài quá thì tách theo nhóm việc.
+// Cập nhật danh sách D sau khi CHỦ ĐỘNG rút ngắn hàm: node architecture.mjs --update-baseline
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import * as espree from "espree";
+import estraverse from "estraverse";
+import { spawnSync } from "node:child_process";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const JS = path.join(ROOT, "src/js");
+const BASELINE_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "architecture-baseline.json");
+const MODULES_DIR = path.join(JS, "modules");
+const PURE_DIR = path.join(MODULES_DIR, "pure");
+const STATE_DIR = path.join(MODULES_DIR, "state");
+// Kho trạng thái của từng nhóm: file trong modules/state -> thư mục module tính năng sở hữu nó.
+const STATE_MODULE_GROUP = {
+  "core.js": "core", "render.js": "render-views", "undo-auth-admin.js": "undo-auth-admin",
+  "data-mutations.js": "data-mutations", "reports-import.js": "reports-import",
+  "print-export-storage.js": "print-export-storage", "cloud-sync.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
+};
+// Hàm set được nhóm khác gọi (cửa công khai, có từ V16.3). Thêm vào đây = cố ý mở cho nhóm khác đổi biến đó.
+const PUBLIC_STATE_SETTERS = new Set([
+  "setDb", "setCurrentMonth", "setCurrentYear", "setCurrentTab", "setUploadContext", "setShowZeroPaymentRows",
+  "setUndoHistoryStack", "setStaffSlipAfterPrint", "setStaffSlipOnClose", "setRedoHistoryStack", "setCloudServerRole", "setCloudServerRoleChecked", "setCloudStaffPinnedSlot",
+  "setCloudStaffPinnedSlotKnown", "setCloudAccountLocked", "setCloudRoleFetchFailed", "setAuditLogCachedRows",
+  "setManagerPreviewStaffMode", "setPreviewSavedRealDbJson", "setPreviewSavedUndoStack", "setPreviewSavedRedoStack",
+  "setPreviewSavedNav", "setPreviewDeferredCloudPull", "setManagerActAsStaffSlot", "setMonthSettingsUnlocked",
+  "setPendingFocusFid", "setDeferRenderForBtn", "setMonthSearchCorpusCache", "setStaffConfigUnlocked", "setFolderSyncTimer"
+]);
+const MAX_FN_LINES = 200;
+const MUTATING_METHODS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"]);
+const isUpperConst = (name) => /^[A-Z][A-Z0-9_]*$/.test(name);
+
+// ---- Module ES (src/js/modules/**) ----
+const listJs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? listJs(path.join(dir, e.name)) : (e.name.endsWith(".js") ? [path.join(dir, e.name)] : []));
+const modules = listJs(MODULES_DIR).map(abs => ({
+  abs,
+  rel: path.relative(JS, abs).split(path.sep).join("/"),
+  ast: espree.parse(fs.readFileSync(abs, "utf8"), { ecmaVersion: 2023, sourceType: "module", loc: true, range: true })
+}));
+const exportsOf = (ast) => ast.body.filter(st => st.type === "ExportNamedDeclaration" && st.declaration).flatMap(st => {
+  const d = st.declaration;
+  return d.type === "VariableDeclaration" ? d.declarations.map(x => ({ name: x.id.name, kind: d.kind, node: x })) : [{ name: d.id.name, kind: "fn", node: d }];
+});
+
+// ---- Hằng số export từ module (luật B) ----
+const decls = new Map(); // name -> { rel, kind, node }
+for (const m of modules) {
+  for (const e of exportsOf(m.ast)) if (e.kind === "const") decls.set(e.name, { rel: m.rel, kind: "const", node: e.node });
+}
+const errors = [];
+
+// ---- Tập tên được khai báo cục bộ trong 1 hàm (tham số, biến, hàm con) — để không nhầm với biến toàn cục cùng tên ----
+function localNames(fnNode) {
+  const out = new Set();
+  const addPattern = (p) => {
+    if (!p) return;
+    if (p.type === "Identifier") out.add(p.name);
+    else if (p.type === "ObjectPattern") p.properties.forEach(pr => addPattern(pr.type === "RestElement" ? pr.argument : pr.value));
+    else if (p.type === "ArrayPattern") p.elements.forEach(addPattern);
+    else if (p.type === "AssignmentPattern") addPattern(p.left);
+    else if (p.type === "RestElement") addPattern(p.argument);
+  };
+  estraverse.traverse(fnNode, {
+    enter(n) {
+      if (n.type === "FunctionDeclaration" || n.type === "FunctionExpression" || n.type === "ArrowFunctionExpression") {
+        if (n !== fnNode && n.id) out.add(n.id.name);
+        n.params.forEach(addPattern);
+      } else if (n.type === "VariableDeclarator") addPattern(n.id);
+      else if (n.type === "CatchClause") addPattern(n.param);
+      else if (n.type === "ClassDeclaration" && n.id) out.add(n.id.name);
+    }
+  });
+  return out;
+}
+
+// ---- A. Module thuần chỉ import module thuần, không chạy lệnh lúc nạp ----
+const pureModules = modules.filter(m => m.abs.startsWith(PURE_DIR + path.sep));
+for (const m of pureModules) {
+  for (const st of m.ast.body) {
+    if (st.type === "ImportDeclaration") {
+      const target = path.resolve(path.dirname(m.abs), st.source.value);
+      if (!st.source.value.startsWith("./") || path.dirname(target) !== PURE_DIR || !fs.existsSync(target)) {
+        errors.push(`[A] ${m.rel}:${st.loc.start.line} module thuần chỉ được import module thuần cùng thư mục (gặp "${st.source.value}")`);
+      }
+    } else if (st.type === "ExpressionStatement" || st.type === "IfStatement" || st.type === "ForStatement" || st.type === "ForOfStatement" || st.type === "ForInStatement" || st.type === "WhileStatement" || st.type === "TryStatement" || st.type === "BlockStatement") {
+      errors.push(`[A] ${m.rel}:${st.loc.start.line} module thuần không được chạy lệnh khi nạp (chỉ khai báo hàm/hằng số)`);
+    } else if (st.type === "ExportDefaultDeclaration" || st.type === "ExportAllDeclaration") {
+      errors.push(`[A] ${m.rel}:${st.loc.start.line} dùng export có tên (export function / export const), không dùng export default / export *`);
+    }
+  }
+}
+
+// ---- B. Hằng số viết HOA không bị sửa ----
+for (const { rel, ast } of modules) {
+  estraverse.traverse(ast, {
+    enter(n) {
+      const rootName = (e) => { while (e && e.type === "MemberExpression") e = e.object; return e && e.type === "Identifier" ? e.name : null; };
+      let target = null;
+      if (n.type === "AssignmentExpression" && n.left.type === "MemberExpression") target = rootName(n.left);
+      else if (n.type === "UpdateExpression" && n.argument.type === "MemberExpression") target = rootName(n.argument);
+      else if (n.type === "UnaryExpression" && n.operator === "delete" && n.argument.type === "MemberExpression") target = rootName(n.argument);
+      else if (n.type === "CallExpression" && n.callee.type === "MemberExpression" && !n.callee.computed
+        && n.callee.property.type === "Identifier" && MUTATING_METHODS.has(n.callee.property.name)
+        && n.callee.object.type === "Identifier") target = n.callee.object.name;
+      if (target && isUpperConst(target) && decls.has(target) && decls.get(target).kind === "const") {
+        errors.push(`[B] ${rel}:${n.loc.start.line} sửa hằng số cấu hình ${target} — hằng số viết HOA phải giữ nguyên (lõi đồng bộ dựa vào điều này)`);
+      }
+    }
+  });
+}
+
+// ---- C. Biến trạng thái: chỉ nằm trong kho module, chỉ nhóm sở hữu gọi hàm set (trừ cửa công khai) ----
+const setterGroup = new Map(); // setX -> nhóm sở hữu
+let stateVarCount = 0;
+for (const m of modules.filter(x => path.dirname(x.abs) === STATE_DIR)) {
+  const group = STATE_MODULE_GROUP[path.basename(m.abs)];
+  if (!group) { errors.push(`[C] ${m.rel}: kho trạng thái chưa gắn nhóm trong STATE_MODULE_GROUP`); continue; }
+  for (const e of exportsOf(m.ast)) {
+    if (e.kind === "fn") setterGroup.set(e.name, group);
+    else if (e.kind === "let") stateVarCount++;
+    else errors.push(`[C] ${m.rel}: kho trạng thái chỉ chứa export let + hàm set (gặp ${e.kind} ${e.name})`);
+  }
+}
+for (const sname of PUBLIC_STATE_SETTERS) if (!setterGroup.has(sname)) errors.push(`[C] PUBLIC_STATE_SETTERS có ${sname} nhưng kho trạng thái không có hàm này`);
+const topDir = (m) => { const parts = path.relative(MODULES_DIR, m.abs).split(path.sep); return parts.length > 1 ? parts[0] : null; };
+const featureModules = modules.filter(m => topDir(m) && !["pure", "state"].includes(topDir(m)))
+  .map(m => ({ rel: m.rel, ast: m.ast, group: topDir(m) }));
+for (const { rel, ast, group } of featureModules) {
+  const myGroup = group;
+  const fnStack = [];
+  estraverse.traverse(ast, {
+    enter(n) {
+      if (n.type === "FunctionDeclaration" || n.type === "FunctionExpression" || n.type === "ArrowFunctionExpression") fnStack.push(localNames(n));
+      if (n.type !== "CallExpression" || n.callee.type !== "Identifier") return;
+      const name = n.callee.name, owner = setterGroup.get(name);
+      if (owner && owner !== myGroup && !PUBLIC_STATE_SETTERS.has(name) && !fnStack.some(x => x.has(name))) {
+        errors.push(`[C] ${rel}:${n.loc.start.line} gọi ${name}() đổi biến của nhóm ${owner} — hãy gọi hàm của nhóm đó, hoặc (nếu cố ý) thêm vào PUBLIC_STATE_SETTERS`);
+      }
+    },
+    leave(n) {
+      if (n.type === "FunctionDeclaration" || n.type === "FunctionExpression" || n.type === "ArrowFunctionExpression") fnStack.pop();
+    }
+  });
+}
+
+// ---- G. Không globalThis trong module; window.HNI chỉ gắn ở main.js; app-api.js khớp tên HNI.x đang dùng ----
+for (const m of modules) {
+  estraverse.traverse(m.ast, {
+    enter(n) {
+      if (n.type === "Identifier" && n.name === "globalThis") errors.push(`[G] ${m.rel}:${n.loc.start.line} dùng globalThis — V18.0 không còn cầu nối: import thẳng từ module (script ngoài dùng window.HNI)`);
+      if (n.type === "AssignmentExpression" && n.left.type === "MemberExpression" && !n.left.computed && n.left.property.name === "HNI"
+        && path.basename(m.abs) !== "main.js") errors.push(`[G] ${m.rel}:${n.loc.start.line} chỉ main.js được gắn window.HNI`);
+    }
+  });
+}
+for (const f of fs.readdirSync(JS)) {
+  if (!["app-version.js", "00-store-switch-guard.js", "09-ui-polish.js", "README.md", "modules"].includes(f)) errors.push(`[G] src/js/${f}: code app phải là module trong src/js/modules/ (V18.0 không còn file ghép chung phạm vi toàn cục)`);
+}
+const genCheck = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "gen-app-api.mjs"), "--check"], { encoding: "utf8" });
+if (genCheck.status !== 0) errors.push(`[G] ${(genCheck.stderr || genCheck.stdout).trim()}`);
+const hniCount = (genCheck.stdout.match(/\((\d+) tên\)/) || [])[1] || "?";
+
+// ---- I. Không biến riêng của app trên window ----
+const WINDOW_BROWSER_API = new Set([
+  "addEventListener", "removeEventListener", "dispatchEvent", "matchMedia", "print", "crypto", "navigator", "location", "history",
+  "scrollX", "scrollY", "scrollTo", "scrollBy", "innerWidth", "innerHeight", "outerWidth", "outerHeight", "devicePixelRatio",
+  "getSelection", "getComputedStyle", "visualViewport", "screen", "open", "close", "focus", "opener", "parent", "top", "self",
+  "origin", "isSecureContext", "localStorage", "sessionStorage", "indexedDB", "caches", "performance", "fetch",
+  "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame",
+  "requestIdleCallback", "showDirectoryPicker", "showSaveFilePicker", "showOpenFilePicker", "BroadcastChannel", "Notification"
+]);
+// Tên ngoài khối module, có chủ đích: Firebase SDK (script gstatic), window.HNI (main.js gắn — luật G), cờ đổi cửa hàng do
+// src/js/00-store-switch-guard.js đặt TRƯỚC khi khối module chạy.
+const WINDOW_APP_ALLOW = new Set(["firebase", "HNI", "__hni23StoreSwitched", "__hni23StoreSwitching", "__hni23StoreSwitchError", "__hni23BlockCloud", "__hni23NoAutoLock"]); // V19.0: E2E tắt tự khóa sổ 23h (đặt từ add_init_script)
+let windowRefCount = 0;
+for (const m of modules) {
+  estraverse.traverse(m.ast, {
+    enter(n, parent) {
+      if (n.type !== "MemberExpression" || n.object.type !== "Identifier" || n.object.name !== "window") return;
+      if (n.computed) { errors.push(`[I] ${m.rel}:${n.loc.start.line} window[...] — không đọc/ghi tên động trên window`); return; }
+      const name = n.property.name;
+      const isWrite = parent && ((parent.type === "AssignmentExpression" && parent.left === n) || (parent.type === "UpdateExpression" && parent.argument === n)
+        || (parent.type === "UnaryExpression" && parent.operator === "delete" && parent.argument === n));
+      if (WINDOW_BROWSER_API.has(name)) {
+        if (isWrite) errors.push(`[I] ${m.rel}:${n.loc.start.line} ghi đè window.${name} của trình duyệt`);
+        return;
+      }
+      if (!WINDOW_APP_ALLOW.has(name)) {
+        errors.push(`[I] ${m.rel}:${n.loc.start.line} window.${name} — biến riêng của app không đặt trên window: dùng kho trạng thái (src/js/modules/state) hoặc import thẳng`);
+        return;
+      }
+      windowRefCount++;
+      if (isWrite && !(name === "HNI" && path.basename(m.abs) === "main.js")) {
+        errors.push(`[I] ${m.rel}:${n.loc.start.line} gán window.${name} — chỉ script ngoài khối module được đặt tên này`);
+      }
+    }
+  });
+}
+
+// ---- H. Chèn HTML chỉ qua core/safe-html.js ----
+const SAFE_HTML_REL = "modules/core/safe-html.js";
+// Ngoại lệ có chủ đích: 09-ui-polish.js gắn biểu tượng SVG từ bảng hằng P viết sẵn trong chính file (không có dữ liệu ngoài).
+const HTML_SINK_ALLOW = new Set(["09-ui-polish.js:P"]);
+const htmlSinkTargets = [
+  ...modules.map(m => ({ rel: m.rel, ast: m.ast })),
+  ...[["toroi/host.js", path.join(ROOT, "src/toroi/host.js")], ["09-ui-polish.js", path.join(JS, "09-ui-polish.js")], ["00-store-switch-guard.js", path.join(JS, "00-store-switch-guard.js")]]
+    .map(([rel, abs]) => ({ rel, ast: espree.parse(fs.readFileSync(abs, "utf8"), { ecmaVersion: 2023, sourceType: "script", loc: true, range: true }) }))
+];
+for (const { rel, ast } of htmlSinkTargets) {
+  if (rel === SAFE_HTML_REL) continue;
+  estraverse.traverse(ast, {
+    enter(n) {
+      let what = null;
+      if (n.type === "AssignmentExpression" && n.left.type === "MemberExpression" && !n.left.computed && ["innerHTML", "outerHTML"].includes(n.left.property.name)) {
+        const r = n.right;
+        const key = r.type === "MemberExpression" && r.object.type === "Identifier" ? `${rel}:${r.object.name}` : "";
+        if (!HTML_SINK_ALLOW.has(key)) what = `gán .${n.left.property.name}`;
+      } else if (n.type === "CallExpression" && n.callee.type === "MemberExpression" && !n.callee.computed) {
+        const p = n.callee.property.name;
+        if (p === "insertAdjacentHTML") what = "insertAdjacentHTML";
+        else if ((p === "write" || p === "writeln") && n.callee.object.type === "Identifier" && n.callee.object.name === "document") what = `document.${p}`;
+      }
+      if (what) errors.push(`[H] ${rel}:${n.loc.start.line} ${what} — dùng setHtml(el, html) / appendHtml(el, html) từ ${SAFE_HTML_REL} (có bộ lọc HTML)`);
+    }
+  });
+}
+
+// ---- E. Độ dài file ----
+const MAX_FILE_LINES = 900; // V18.4: hạ từ 1.000 sau khi tách 3 file sát mức
+for (const t of htmlSinkTargets) {
+  const lines = t.ast.loc.end.line;
+  if (lines > MAX_FILE_LINES) errors.push(`[E] ${t.rel} dài ${lines} dòng (> ${MAX_FILE_LINES}) — hãy tách theo nhóm việc sang file mới cùng thư mục`);
+}
+
+// ---- D. Độ dài hàm ----
+const lengths = {};
+for (const { rel, ast } of modules) {
+  estraverse.traverse(ast, {
+    enter(n, parent) {
+      let name = null;
+      if (n.type === "FunctionDeclaration") name = n.id.name;
+      else if ((n.type === "FunctionExpression" || n.type === "ArrowFunctionExpression") && parent && parent.type === "VariableDeclarator" && parent.id.type === "Identifier") name = parent.id.name;
+      else if (n.type === "FunctionExpression" && n.id) name = n.id.name; // VD (async function init() {...})()
+      else if (n.type === "FunctionExpression" || n.type === "ArrowFunctionExpression") name = `(hàm không tên, dòng ${n.loc.start.line})`; // callback / IIFE
+      if (!name) return;
+      const lines = n.loc.end.line - n.loc.start.line + 1;
+      if (lines > MAX_FN_LINES) lengths[`${rel}#${name}`] = Math.max(lines, lengths[`${rel}#${name}`] || 0);
+    }
+  });
+}
+if (process.argv.includes("--update-baseline")) {
+  const sorted = Object.fromEntries(Object.entries(lengths).sort((a, b) => b[1] - a[1]));
+  fs.writeFileSync(BASELINE_PATH, JSON.stringify({ _comment: `Hàm cũ dài hơn ${MAX_FN_LINES} dòng (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.`, functions: sorted }, null, 2) + "\n");
+  console.log(`Đã ghi ${Object.keys(sorted).length} hàm vào ${path.relative(ROOT, BASELINE_PATH)}`);
+} else {
+  const base = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8")).functions : {};
+  for (const [k, v] of Object.entries(lengths)) {
+    if (!(k in base)) errors.push(`[D] ${k} dài ${v} dòng (> ${MAX_FN_LINES}) — hãy tách thành các hàm nhỏ`);
+    else if (v > base[k]) errors.push(`[D] ${k} dài ${v} dòng, vượt mức cũ ${base[k]} — không được làm hàm dài thêm, hãy tách phần mới ra hàm riêng`);
+  }
+  const shrunk = Object.entries(base).filter(([k, v]) => !(k in lengths) || lengths[k] < v);
+  if (shrunk.length) console.log(`ℹ️ ${shrunk.length} hàm đã ngắn lại so với architecture-baseline.json — chạy "node architecture.mjs --update-baseline" để khóa mức mới.`);
+}
+
+if (errors.length) {
+  console.error(errors.join("\n"));
+  console.error(`\nKiểm tra kiến trúc: ${errors.length} lỗi.`);
+  process.exit(1);
+}
+console.log(`Kiểm tra kiến trúc: đạt (${pureModules.length} module thuần, ${featureModules.length} module tính năng, ${stateVarCount} biến trạng thái trong kho, ${windowRefCount} chỗ dùng tên ngoài khối module trên window, ${hniCount} tên trong window.HNI, ${Object.keys(lengths).length} hàm > ${MAX_FN_LINES} dòng đang bị khóa mức).`);

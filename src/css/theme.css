@@ -1,0 +1,410 @@
+    /* ==================== GIAO DIỆN TỐI GIẢN, HIỆN ĐẠI (chỉ đổi CSS màn hình — không đổi chức năng, không ảnh hưởng bản in) ==================== */
+    @media screen {
+      :root {
+        --ui-bg: #f5f7fb;
+        --ui-surface: #ffffff;
+        --ui-surface-2: #f8fafc;
+        --ui-line: #e4e9f0;
+        --ui-line-strong: #d3dbe6;
+        --ui-text: #0f172a;
+        --ui-text-2: #334155;
+        --ui-muted: #5b6b80;
+        --ui-primary: #1d4ed8;
+        --ui-primary-600: #1e40af;
+        --ui-primary-soft: #eef4ff;
+        --ui-radius-lg: 16px;
+        --ui-radius: 12px;
+        --ui-radius-sm: 9px;
+        --ui-shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+        --ui-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -12px rgba(15, 23, 42, .12);
+        --ui-shadow-lg: 0 24px 60px -18px rgba(15, 23, 42, .35);
+        --ui-ring: 0 0 0 3px rgba(29, 78, 216, .22);
+        --ui-ease: cubic-bezier(.2, .7, .2, 1);
+        --bg: var(--ui-bg);
+        --border: var(--ui-line-strong);
+        --muted: var(--ui-muted);
+      }
+      html body { background: var(--ui-bg) !important; color: var(--ui-text); -webkit-font-smoothing: antialiased; }
+
+      /* ---------- Thanh trên cùng: nền trắng, gọn, nút cùng một kiểu ---------- */
+      html body header.nav-header {
+        background: rgba(255, 255, 255, .92);
+        -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px);
+        border-bottom: 1px solid var(--ui-line);
+        box-shadow: 0 1px 0 rgba(15, 23, 42, .02), 0 6px 18px -14px rgba(15, 23, 42, .25) !important;
+        min-height: 64px;
+      }
+      html body header.nav-header .vs-brand-badge {
+        border: 1px solid var(--ui-line); box-shadow: none; background: #fff; border-radius: 12px;
+      }
+      html body header.nav-header .nav-date-pill {
+        background: var(--ui-surface-2); border: 1px solid var(--ui-line); border-radius: 12px;
+      }
+      html body header.nav-header .nav-date-pill label { color: var(--ui-muted); font-weight: 600; }
+      html body header.nav-header .nav-date-pill select,
+      html body header.nav-header .nav-date-pill input[type="number"] {
+        background: #fff; border: 1px solid var(--ui-line-strong); color: var(--ui-text);
+      }
+      html body header.nav-header .nav-date-pill .btn-sm { border-radius: 8px; border: 1px solid var(--ui-line-strong); }
+      html body header.nav-header .nav-tool-btn {
+        background: #fff; color: var(--ui-text-2); border: 1px solid var(--ui-line-strong);
+        box-shadow: var(--ui-shadow-sm) !important; border-radius: 11px !important; font-weight: 600 !important;
+      }
+      html body header.nav-header .nav-tool-btn:hover { background: var(--ui-surface-2); border-color: #b9c4d3; color: var(--ui-text); }
+      html body header.nav-header .btn-summary-compact.is-open,
+      html body header.nav-header .btn-feature-menu.is-active-tab {
+        background: var(--ui-primary-soft); color: var(--ui-primary-600); border-color: #b7cbf5; box-shadow: none !important;
+      }
+      html body header.nav-header .btn-actas-switch { color: #c2410c; }
+      html body header.nav-header .btn-actas-switch:hover { background: #fff7ed; border-color: #fdba74; }
+      html body header.nav-header #btnHdrBack { background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; }
+      html body header.nav-header #btnLockNow { background: var(--ui-text); color: #fff; border-color: var(--ui-text); }
+      /* Nút Cloud giữ màu trạng thái (xanh lá / vàng / xanh dương) */
+      html body header.nav-header #btnCloudSync.btn-cloud-idle { color: var(--ui-primary-600); }
+      html body header.nav-header #btnCloudSync.btn-cloud-live { background: #ecfdf3; color: #166534; border-color: #86efac; box-shadow: none !important; }
+      html body header.nav-header #btnCloudSync.btn-cloud-warn { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
+
+      /* ---------- Thanh 31 ngày ---------- */
+      html body .sticky-day-dock { position: sticky; top: 0; z-index: 50; background: #ffffff; border-bottom: 1px solid var(--ui-line); box-shadow: 0 4px 12px -4px rgba(15, 23, 42, .12); }
+      html body .tabs-bar { position: static; background: #ffffff; border-bottom: 0; box-shadow: none; }
+      @media print { .sticky-day-dock { display: none !important; } }
+      html body .tabs-bar .day-pill {
+        -webkit-appearance: none; appearance: none;
+        background-color: #ffffff; background: #ffffff;
+        border: 1px solid var(--ui-line) !important; border-radius: 12px; box-shadow: none;
+        color: var(--ui-text-2);
+      }
+      html body .tabs-bar .day-pill .dp-num { color: inherit; }
+      html body .tabs-bar .day-pill .dp-dow { color: var(--ui-muted); font-weight: 600; }
+      @media (hover: hover) and (pointer: fine) {
+        html body .tabs-bar .day-pill:not(.active):not(:disabled):hover {
+          border-color: #b7cbf5 !important; background-color: var(--ui-primary-soft); background: var(--ui-primary-soft); transform: translateY(-1px);
+        }
+      }
+      html body .tabs-bar .day-pill.off-day { background-color: #fffbeb; background: #fffbeb; border-color: #fde68a !important; }
+      html body .tabs-bar .day-pill.off-day .dp-dow { color: #b45309; }
+      html body .tabs-bar .day-pill.active,
+      html body .tabs-bar .day-pill.active:hover,
+      html body .tabs-bar .day-pill.active:focus,
+      html body .tabs-bar .day-pill.active:focus-visible,
+      html body .tabs-bar .day-pill.active:active {
+        background-color: #1d4ed8; background: var(--ui-primary);
+        border-color: #1d4ed8 !important; color: #ffffff;
+        box-shadow: 0 6px 16px -6px rgba(29, 78, 216, .55);
+      }
+      html body .tabs-bar .day-pill.active .dp-num,
+      html body .tabs-bar .day-pill.active:hover .dp-num,
+      html body .tabs-bar .day-pill.active .dp-dow,
+      html body .tabs-bar .day-pill.active:hover .dp-dow { color: #ffffff; }
+
+      /* ---------- Thẻ (card) & tiêu đề mục ---------- */
+      html body main#app .card {
+        background: var(--ui-surface); border: 1px solid var(--ui-line);
+        border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow);
+      }
+      html body main#app .card-title { color: var(--ui-text); font-weight: 700; letter-spacing: -.005em; border-bottom-color: var(--ui-line); }
+      html body main#app .upload-bar {
+        background: var(--ui-surface); border: 1px solid var(--ui-line); border-left: 4px solid var(--ui-primary);
+        border-radius: var(--ui-radius-lg); box-shadow: var(--ui-shadow);
+      }
+      html body main#app .day-inline-dropzone { border-radius: 12px; transition: background-color .18s var(--ui-ease), border-color .18s var(--ui-ease); }
+
+      /* ---------- Ô số tổng (KPI) ---------- */
+      html body main#app .day-kpi-box {
+        background: var(--ui-surface); border: 1px solid var(--ui-line); border-left-width: 4px;
+        border-radius: 14px; box-shadow: var(--ui-shadow);
+        transition: transform .18s var(--ui-ease), box-shadow .18s var(--ui-ease);
+      }
+      html body main#app .day-kpi-box:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 14px 28px -14px rgba(15,23,42,.22); }
+      html body main#app .day-kpi-box .k-lbl { color: var(--ui-muted); font-weight: 600; font-size: 12.5px; letter-spacing: .01em; }
+      html body main#app .day-kpi-box .k-val { font-size: clamp(18px, 1.7vw, 23px); font-weight: 800; letter-spacing: -.01em; }
+      html body main#app .day-kpi-box.kpi-ok { background: #f3fbf6; border-color: #bbf0cf; border-left-color: #16a34a; }
+      html body main#app .day-kpi-box.kpi-err { background: #fff6f6; border-color: #fbd0d0; border-left-color: #dc2626; }
+      html body main#app .day-checklist-bar { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 14px; box-shadow: var(--ui-shadow-sm); }
+      html body main#app .chk-pill { border-radius: 999px; font-weight: 600; transition: filter .15s, transform .15s var(--ui-ease); }
+      html body main#app .chk-pill:hover { filter: brightness(.97); }
+
+      /* ---------- Bảng ---------- */
+      html body main#app table th, html body .modal table th {
+        background: var(--ui-surface-2) !important; color: var(--ui-text-2); font-weight: 700 !important;
+        border-color: var(--ui-line);
+      }
+      html body main#app table td, html body .modal table td { border-color: var(--ui-line) !important; }
+      html body main#app table tbody tr { transition: background-color .12s; }
+      html body main#app #sec1-table tbody tr:hover > td:not(.row-total) { background-color: #fafcff; }
+      html body main#app .sec1-scroll, html body .modal div[style*="overflow"] { border-radius: 12px; }
+
+      /* ---------- Ô nhập ---------- */
+      html body main#app input[type="text"], html body main#app input[type="number"], html body main#app select, html body main#app textarea,
+      html body .modal input[type="text"], html body .modal input[type="number"], html body .modal input[type="email"], html body .modal input[type="password"], html body .modal select, html body .modal textarea {
+        border-color: var(--ui-line-strong) !important; border-radius: 9px !important;
+        transition: border-color .15s var(--ui-ease), box-shadow .15s var(--ui-ease), background-color .15s;
+      }
+      html body main#app input:hover:not(:disabled):not(:focus), html body main#app textarea:hover:not(:disabled):not(:focus), html body main#app select:hover:not(:disabled):not(:focus) { border-color: #a9b6c8 !important; }
+      html body main#app input:focus, html body main#app select:focus, html body main#app textarea:focus,
+      html body .modal input:focus, html body .modal select:focus, html body .modal textarea:focus {
+        border-color: var(--ui-primary) !important; box-shadow: var(--ui-ring); outline: none;
+      }
+      html body main#app input:disabled, html body main#app textarea:disabled { background: #f3f5f8; color: #64748b !important; }
+
+      /* ---------- Nút chung ---------- */
+      html body button { transition: background-color .16s var(--ui-ease), border-color .16s var(--ui-ease), color .16s, box-shadow .16s var(--ui-ease), transform .16s var(--ui-ease); }
+      html body main#app .btn-white, html body .modal .btn-white { border: 1px solid var(--ui-line-strong) !important; border-radius: 10px; color: var(--ui-text-2); }
+      html body main#app .btn-white:hover:not(:disabled), html body .modal .btn-white:hover:not(:disabled) { background: var(--ui-surface-2); border-color: #a9b6c8 !important; }
+      html body main#app .btn-sm, html body .modal .btn-sm { border-radius: 9px; }
+      html body button:not(:disabled):active { transform: none; filter: brightness(.94); }
+      html body button:focus-visible, html body a:focus-visible, html body [tabindex]:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+      html body button:disabled { cursor: not-allowed; }
+
+      /* kéo ngang Bảng I trên điện thoại — dòng nhóm "Bán máy (ERP)", "Dịch vụ (DV 098)" và nút "+ Khoản khác"
+         luôn ghim mép trái như cột tên (ô gộp cột rộng hơn màn hình nên ghim chữ bên trong, không ghim cả ô) */
+      html body #sec1-table tr.row-sec-bm > td[colspan], html body #sec1-table tr.row-sec-dv > td[colspan],
+      html body #sec1-table tr.row-other-toggle > td[colspan] { position: static; left: auto; }
+      html body #sec1-table .sec-sticky-lbl { position: sticky; left: 10px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100vw - 72px); }
+      html body #sec1-table tr.row-other-toggle .btn-other-rows { position: sticky; left: 8px; max-width: min(100%, calc(100vw - 64px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      /* popup vừa khung ở mọi cỡ màn & mức zoom — bảng rộng trong popup cuộn ngang bên trong, không bị cắt cột */
+      html body #handoverPrintSheet { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+      html body #monthBackupModal .mbk-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+      html body #monthBackupModal .mbk-table th, html body #monthBackupModal .mbk-table td { white-space: nowrap; }
+      html body .modal-backdrop.open > .modal { max-width: calc(100vw - 16px) !important; max-height: calc(100dvh - 16px); }
+      /* ---------- Phần NV (mục II) ---------- */
+      html body main#app .staff-denom-card { border-radius: 16px; box-shadow: var(--ui-shadow-sm); }
+
+      /* ---------- Hộp thoại ---------- */
+      html body .modal-backdrop { background: rgba(15, 23, 42, .42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+      html body .modal-backdrop > .modal { border-radius: 20px; border: 1px solid rgba(255,255,255,.6); box-shadow: var(--ui-shadow-lg); animation: v64ModalIn .22s var(--ui-ease) both; }
+      @keyframes v64ModalIn { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+      html body .nav-dropdown-menu { border-radius: 16px; border: 1px solid var(--ui-line); box-shadow: var(--ui-shadow-lg); animation: v64DropIn .16s var(--ui-ease) both; }
+      @keyframes v64DropIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+      html body .nav-dd-item { border-radius: 10px; }
+      html body .nav-dd-item:hover { background: var(--ui-primary-soft); }
+
+      /* ---------- Chữ phụ xám đủ tương phản (≥4.5:1) ---------- */
+      html body main#app [style*="color:#94a3b8"], html body main#app [style*="color: #94a3b8"],
+      html body .modal [style*="color:#94a3b8"], html body .modal [style*="color: #94a3b8"] { color: #64748b; }
+
+      /* ---------- Điện thoại: thanh trên gọn (logo + tháng 1 hàng, các nút 2 cột) ---------- */
+      @media (max-width: 640px) {
+        html body header.nav-header {
+          grid-template-columns: auto minmax(0, 1fr) !important; grid-template-areas: "logo date" "actions actions";
+          justify-items: stretch; padding: 8px 10px; gap: 8px; min-height: 0;
+        }
+        html body header.nav-header .nav-center-logo { justify-self: start; }
+        html body header.nav-header .nav-left-cluster { justify-self: end; flex-wrap: nowrap; gap: 6px; }
+        html body header.nav-header .vs-brand-badge { padding: 4px 8px; gap: 6px; }
+        html body header.nav-header .vs-brand-logo-img { height: 22px; }
+        html body header.nav-header .nav-date-pill { min-height: 44px; height: 44px; padding: 0 5px; gap: 4px; }
+        html body header.nav-header .nav-date-pill label {
+          position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+        }
+        html body header.nav-header .nav-date-pill select, html body header.nav-header .nav-date-pill input[type="number"] { height: 36px; }
+        html body header.nav-header .nav-date-pill .btn-sm { height: 36px; min-width: 40px; padding: 0 8px !important; }
+        html body header.nav-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; }
+        html body header.nav-header .nav-left-cluster #btnHdrBack { position: fixed; left: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 165; height: 44px; box-shadow: var(--ui-shadow-lg) !important; }
+        html body header.nav-header .nav-date-pill #selMonth { width: 58px !important; padding: 0 2px; }
+        html body header.nav-header .nav-date-pill #inpYear { width: 64px !important; padding: 0 2px; }
+        html body header.nav-header .vs-brand-text { padding-left: 6px !important; }
+        html body header.nav-header .nav-right-cluster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-content: stretch; gap: 6px; }
+        html body header.nav-header .nav-right-cluster > * { min-width: 0; }
+        html body header.nav-header .nav-right-cluster .nav-tool-btn { min-width: 0; max-width: 100%; height: auto; min-height: 42px; padding: 4px 8px; font-size: 12.5px; white-space: normal; line-height: 1.15; text-align: center; }
+        html body header.nav-header #btnCloudSync { padding: 4px 8px; }
+        html body header.nav-header #btnCloudSync .cloud-chip-txt { min-width: 0; max-width: 100%; overflow: hidden; }
+        html body header.nav-header #btnCloudSync .cloud-chip-txt b,
+        html body header.nav-header #btnCloudSync .cloud-chip-txt small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        html body main#app .card, html body main#app .upload-bar { border-radius: 14px; }
+        /* số hàng trăm triệu / hàng tỷ vẫn hiện đủ — chữ tự nhỏ lại, "đ" được xuống dòng nếu chật */
+        html body main#app .day-kpi-box .k-val { font-size: clamp(12px, 3.9vw, 19px); white-space: normal; overflow-wrap: normal; word-break: keep-all; letter-spacing: -.015em; }
+        /* ô nhập Bảng I đủ rộng cho 9–10 chữ số (VD 987.654.321) — bảng vẫn vuốt ngang được */
+        html body #sec1-table input.calc-input { min-width: 132px; padding-left: 6px; padding-right: 6px; letter-spacing: -.01em; }
+        html body #sec1-table td.row-total { min-width: 112px; }
+      }
+      @media (max-width: 374px) {
+        html body header.nav-header,
+        html body.has-back-btn header.nav-header { grid-template-columns: 1fr !important; grid-template-areas: "logo" "date" "actions"; justify-items: center; }
+        html body header.nav-header .nav-center-logo,
+        html body header.nav-header .nav-left-cluster,
+        html body.has-back-btn header.nav-header .nav-left-cluster { justify-self: center; }
+      }
+    }
+    @media screen and (prefers-reduced-motion: reduce) {
+      html body *, html body *::before, html body *::after { animation-duration: .01ms; animation-iteration-count: 1; transition-duration: .01ms; }
+    }
+  
+    /* ===== Thanh tiến độ — nút Cần duyệt, tô sáng chỗ cần làm ===== */
+    .chk-bar-actions { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .chk-todo-btn { border-radius: 999px; padding: 5px 12px; font-weight: 800; font-size: 12px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #334155; white-space: nowrap; }
+    .chk-todo-btn.has-todo { background: #fff7ed; border-color: #fb923c; color: #c2410c; }
+    .chk-todo-btn.has-todo b { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: #c2410c; color: #fff; font-size: 12px; line-height: 17px; text-align: center; }
+    .chk-todo-btn.is-clear { color: #166534; border-color: #86efac; background: #f0fdf4; }
+    /* chuông rung khi có việc mới cần duyệt */
+    .todo-bell { display: inline-block; transform-origin: 50% 10%; }
+    .todo-bell.ringing { animation: v671BellRing 2.4s ease-in-out infinite; }
+    .chk-todo-btn.has-todo:has(.todo-bell.ringing) { box-shadow: 0 0 0 3px rgba(234,88,12,.18); }
+    @keyframes v671BellRing {
+      0%, 46%, 100% { transform: rotate(0); }
+      4% { transform: rotate(22deg); } 10% { transform: rotate(-20deg); } 16% { transform: rotate(16deg); }
+      22% { transform: rotate(-12deg); } 28% { transform: rotate(8deg); } 34% { transform: rotate(-4deg); } 40% { transform: rotate(2deg); }
+    }
+    @media (prefers-reduced-motion: reduce) { .todo-bell.ringing { animation: none; } }
+    @keyframes v67Flash { 0% { box-shadow: 0 0 0 0 rgba(37,99,235,.55); } 60% { box-shadow: 0 0 0 8px rgba(37,99,235,0); } 100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); } }
+    .v67-flash { animation: v67Flash 0.9s ease-out 2; outline: 2px solid #2563eb; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .v67-flash { animation: none; } }
+    .modal.v67-modal { max-width: 600px; width: calc(100vw - 16px); }
+    .v67-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .v67-item { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+    .v67-item.lv-err { border-color: #fca5a5; background: #fef2f2; }
+    .v67-item.lv-warn { border-color: #fcd34d; background: #fffbeb; }
+    .v67-item .v67-ico { font-size: 18px; line-height: 22px; }
+    .v67-item .v67-txt { flex: 1 1 240px; min-width: 200px; font-size: 13px; color: #1e293b; }
+    .v67-item .v67-txt small { display: block; color: #64748b; font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+    .v67-item .v67-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: 0 1 auto; max-width: 100%; margin-left: auto; }
+    .v67-empty { padding: 18px; text-align: center; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; font-weight: 700; }
+    .v67-warnbox { padding: 9px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-size: 12.5px; }
+    .v67-warnbox ul { margin: 4px 0 0 18px; padding: 0; }
+    @media (max-width: 640px) { .chk-bar-actions { margin-left: 0; width: 100%; } .chk-todo-btn { flex: 1 1 0; } .v67-item { flex-wrap: wrap; } .v67-item .v67-acts { width: 100%; } }
+
+    /* ===================================================================================
+       GIAO DIỆN GỌN — ƯU TIÊN NHÌN ĐƯỢC NHIỀU SỐ LIỆU NHẤT TRÊN 1 MÀN HÌNH
+       Thang chữ co giãn (clamp) theo bề rộng màn hình; thu nhỏ padding / khoảng trống / chiều cao dòng.
+       =================================================================================== */
+    :root {
+      --ui-kpi: clamp(16px, 0.42vw + 12.2px, 19.5px); /* số tổng: 1024≈16.5 • 1366≈18 • 1920≈19.5 */
+      --ui-num: clamp(12.5px, 0.16vw + 10.8px, 13.8px); /* số trong bảng */
+      --ui-title: clamp(13.5px, 0.2vw + 11.3px, 15px); /* tiêu đề mục */
+    }
+    @media screen and (min-width: 641px) {
+      /* Thanh trên cùng & dải ngày */
+      html body header.nav-header { padding-top: 6px; padding-bottom: 6px; }
+      html body header.nav-header .nav-tool-btn { min-height: 34px; height: 34px; padding-top: 0; padding-bottom: 0; }
+      html body header.nav-header .nav-date-pill { min-height: 36px; padding-top: 2px; padding-bottom: 2px; }
+      html body header.nav-header .nav-date-pill select, html body header.nav-header .nav-date-pill input[type="number"], html body header.nav-header .nav-date-pill .btn-sm { height: 30px; }
+      html body .tabs-bar { padding-top: 4px; padding-bottom: 4px; }
+      html body main#app { padding-top: 8px; }
+
+      /* Thanh nạp báo cáo */
+      html body main#app .upload-bar { padding: 5px 10px; margin-bottom: 8px; gap: 6px; }
+      html body main#app .upload-bar .day-inline-dropzone { min-height: 30px; padding: 3px 12px; }
+      /* Chế độ Nhân viên: bớt to (trước đây phóng to cho dễ bấm) */
+      html body main#app .upload-bar.is-staff-big { padding: 6px 10px; gap: 8px; }
+      html body main#app .upload-bar.is-staff-big > .btn-blue.btn-sm,
+      html body main#app .upload-bar.is-staff-big .day-action-dd-wrap > .btn-white.btn-sm { font-size: 13px; padding: 6px 12px; min-height: 34px; }
+      html body main#app .upload-bar.is-staff-big .day-inline-dropzone { min-height: 36px; font-size: 13.5px; flex: 1 1 390px; }
+      html body main#app .upload-bar.is-staff-big .day-inline-dropzone span:first-child { font-size: 17px; }
+      html body main#app .upload-bar.is-staff-big .day-toolbar-date { font-size: 13px; }
+      html body main#app .shared-pull-btn { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+
+      /* Ô số tổng (KPI) */
+      html body main#app .day-kpi-strip { gap: 6px; margin-bottom: 8px; }
+      html body main#app .day-kpi-box { padding: 6px 12px; border-radius: 12px; }
+      html body main#app .day-kpi-box .k-lbl { font-size: 12px; line-height: 1.3; }
+      html body main#app .day-kpi-box .k-val { font-size: var(--ui-kpi); line-height: 1.2; margin-top: 1px; letter-spacing: 0; }
+      html body main#app .day-kpi-strip.is-compact .day-kpi-box .k-val { font-size: 15px !important; }
+      html body main#app .day-checklist-bar { padding: 4px 8px; margin-bottom: 8px; gap: 5px; }
+      html body main#app .chk-pill { padding: 3px 9px; }
+      html body main#app .chk-todo-btn { padding: 3px 10px; }
+
+      /* Thẻ (card) & tiêu đề mục */
+      html body main#app .card { padding: 10px 12px; margin-bottom: 8px; }
+      html body main#app .card-title { font-size: var(--ui-title); padding-bottom: 6px; margin-bottom: 8px; }
+      html body main#app .sec45-grid { gap: 8px; margin-bottom: 8px; }
+      html body main#app .sec45-left { gap: 8px; }
+
+      /* Bảng I và các bảng số: dòng thấp hơn, chữ số vừa mắt */
+      html body main#app table td { padding-top: 3px; padding-bottom: 3px; }
+      html body main#app #sec1-table td { padding: 3px 7px; font-size: var(--ui-num) !important; }
+      html body main#app #sec1-table th { padding: 5px 6px; font-size: 13px; }
+      html body main#app #sec1-table input.calc-input { font-size: var(--ui-num); padding: 2px 6px; min-height: 0; height: 26px; }
+      html body main#app #sec1-table.staff-single input.calc-input { font-size: 14px; height: 28px; padding: 2px 8px; }
+      html body main#app #sec1-table tr.row-sec-bm td, html body main#app #sec1-table tr.row-sec-dv td, html body main#app #sec1-table tr.row-group-summary td { padding-top: 4px; padding-bottom: 4px; }
+
+      /* Mục II: thẻ bảng kê từng NV — đầu thẻ 2 hàng đều nhau, không còn chữ đè / bị cắt */
+      html body main#app #sec2-card .staff-grid { gap: 8px; }
+      html body main#app .staff-denom-card .staff-card-banner { flex-wrap: wrap; padding: 5px 8px; row-gap: 3px; }
+      html body main#app .staff-denom-card .staff-id-left { flex: 1 1 100%; min-width: 0; }
+      html body main#app .staff-denom-card .staff-name-stack { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+      html body main#app .staff-denom-card .staff-main-name { font-size: 14px; }
+      html body main#app .staff-denom-card .staff-due { white-space: nowrap; margin-top: 0; }
+      html body main#app .staff-denom-card .staff-sub-meta { margin-top: 0; max-width: 100%; }
+      html body main#app .staff-denom-card .staff-amt-right { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 5px; margin-left: 0; }
+      html body main#app .staff-denom-card .staff-amt-right > div { min-height: 0; }
+      html body main#app .staff-denom-card table td, html body main#app .staff-denom-card table th { padding-top: 2px; padding-bottom: 2px; }
+      html body main#app .staff-denom-card input.qty-input { height: 22px; padding-top: 0; padding-bottom: 0; }
+      html body main#app .staff-denom-card textarea { min-height: 34px !important; height: 34px; }
+      html body main#app .staff-denom-card .staff-card-note-box { padding-top: 4px !important; padding-bottom: 6px !important; }
+
+      /* Mục III–V */
+      html body main#app #sec3-card table td, html body main#app #sec4-card table td { padding-top: 2px; padding-bottom: 2px; }
+      html body main#app .depositor-bar { padding: 5px 10px; margin-bottom: 8px; }
+      html body main#app #print-zone input.qty-input { height: 22px; }
+      html body main#app #print-zone table td { padding-top: 2px; padding-bottom: 2px; }
+      html body main#app .status-banner { padding: 6px 12px; }
+      html body main#app #sec4-card textarea { min-height: 56px; }
+
+      /* Hộp thoại: gọn hơn, bảng trong hộp thoại dòng thấp */
+      html body .modal { padding: 14px 16px; }
+      html body .modal table td { padding-top: 3px; padding-bottom: 3px; }
+      html body .modal-backdrop.open > .modal.v67-modal { max-width: min(640px, calc(100vw - 16px)) !important; }
+    }
+    @media screen and (min-width: 861px) {
+      html body .tabs-bar .day-pill { min-height: 32px; height: 32px; padding-top: 0; padding-bottom: 0; line-height: 1.05; }
+    }
+    /* Laptop nhỏ (1024–1440): thêm chút gọn cho tiêu đề Bảng I và ô nhập */
+    @media screen and (min-width: 641px) and (max-width: 1440px) {
+      html body main#app #sec1-table th { font-size: 12.5px; }
+      html body main#app .card-title .btn-sm, html body main#app .card-title button { font-size: 12px; }
+    }
+    /* Màn hẹp 641–1200: ô số Bảng I đủ rộng cho 9–10 chữ số (không bị cắt), bảng tự vuốt ngang khi chật */
+    @media screen and (min-width: 641px) and (max-width: 1200px) {
+      html body main#app #sec1-table:not(.staff-single) input.calc-input { min-width: 90px; padding-left: 4px; padding-right: 4px; letter-spacing: -.01em; }
+      html body main#app #sec1-table td { padding-left: 4px; padding-right: 4px; }
+    }
+    /* Điện thoại: chữ ô nhập giữ 16px (iPhone không tự phóng to), chỉ bớt khoảng trống */
+    @media screen and (max-width: 640px) {
+      html body main#app .card { padding: 9px 9px; margin-bottom: 8px; }
+      html body main#app .card-title { font-size: 14px; padding-bottom: 6px; margin-bottom: 8px; }
+      html body main#app .upload-bar { padding: 7px 8px; margin-bottom: 8px; gap: 6px; position: relative; }
+      html body main#app .upload-bar .day-action-dd-wrap { position: static; }
+      html body main#app .upload-bar .day-action-menu { left: 8px; right: auto; min-width: 0; width: min(360px, calc(100% - 16px)); max-width: calc(100vw - 24px); box-sizing: border-box; }
+      html body main#app .upload-bar .day-action-menu.align-right { left: auto; right: 8px; }
+      html body main#app .upload-bar .day-dd-btn > div { min-width: 0; }
+      html body.acting-as-staff #featureDropdownMenu { left: 0 !important; right: auto !important; }
+      html body main#app .upload-bar.is-staff-big .day-inline-dropzone { min-height: 44px; font-size: 14px; flex: 1 1 100%; }
+      html body main#app .upload-bar.is-staff-big > .btn-blue.btn-sm,
+      html body main#app .upload-bar.is-staff-big .day-action-dd-wrap > .btn-white.btn-sm { font-size: 14px; padding: 8px 12px; min-height: 40px; }
+      html body main#app .day-kpi-strip { gap: 6px; margin-bottom: 8px; }
+      html body main#app .day-kpi-box { padding: 6px 9px; }
+      html body main#app .day-kpi-box .k-lbl { font-size: 12px !important; line-height: 1.25; }
+      html body main#app .day-kpi-box .k-val { font-size: clamp(13px, 4.1vw, 17px) !important; line-height: 1.2; }
+      html body main#app .day-checklist-bar { padding: 5px 7px; margin-bottom: 8px; }
+      html body main#app .day-checklist-bar { gap: 4px; }
+      html body main#app .chk-pill { font-size: 12px; padding: 3px 8px; }
+      html body main#app #sec1-table td { padding: 3px 5px; }
+      html body main#app #sec1-table th { padding: 5px 5px; font-size: 12.5px; }
+      html body main#app #sec1-table input.calc-input { padding: 2px 6px; }
+      html body main#app .staff-denom-card .staff-card-banner { flex-wrap: wrap; padding: 6px 8px; }
+      html body main#app .staff-denom-card .staff-id-left { flex: 1 1 100%; }
+      html body main#app .staff-denom-card .staff-amt-right { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 5px; }
+      html body main#app .staff-denom-card table td { padding-top: 2px; padding-bottom: 2px; }
+      html body .act-as-banner { padding: 6px 10px !important; font-size: 12px !important; line-height: 1.35 !important; }
+      html body .act-as-banner button { min-height: 32px !important; padding: 4px 10px !important; }
+    }
+
+    /* ---------- V18.4: cỡ bấm tối thiểu trên máy tính (chuột) ----------
+       Giao diện vẫn gọn để thấy nhiều số liệu, nhưng nút không thấp hơn 32px cho dễ bấm trúng. */
+    @media screen and (min-width: 641px) and (pointer: fine) {
+      html body main#app .btn-sm, html body .modal .btn-sm { min-height: 32px; }
+      html body main#app .chk-pill, html body main#app .chk-todo-btn, html body main#app .btn-toggle-group,
+      html body main#app .btn-other-rows, html body main#app .hd098-empty, html body main#app .hd098-btn-group button,
+      html body main#app .ckdv-ro-badge { min-height: 32px; }
+      html body main#app input.qty-input { min-height: 24px; }
+      html body main#app .upload-bar .day-inline-dropzone { min-height: 32px; }
+      html body header.nav-header .nav-date-pill select, html body header.nav-header .nav-date-pill input[type="number"],
+      html body header.nav-header .nav-date-pill .btn-sm { height: 32px; }
+      html body header.nav-header .nav-date-pill { min-height: 38px; }
+      html body .pw-eye-btn { min-width: 32px; min-height: 32px; }
+    }
+
+    /* ---------- V18.4: người dùng bật "Giảm chuyển động" trong máy → tắt mọi hiệu ứng động ---------- */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }

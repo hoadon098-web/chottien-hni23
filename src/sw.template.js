@@ -1,0 +1,76 @@
+// Service Worker Chot Tien HNI23 @@APP_VERSION@@ — tu dong tao, khong can sua
+const CACHE = "hni23-@@APP_VERSION@@";
+// Font chữ để trong cache RIÊNG, không xóa khi lên bản mới (font không đổi giữa các bản).
+// Nếu sau này đổi src/css/fonts.css thì nâng số ở tên cache này.
+const FONT_CACHE = "hni-fonts-1";
+const FONT_URL = "./hni-fonts.css";
+const SHELL = ["./", "./toroi.b64", "./html2canvas.min.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+self.addEventListener("install", e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u =>
+    fetch(u, { cache: "no-store" }).then(r => { if (r && r.ok && !r.redirected) return c.put(u, r); }).catch(() => {})
+  ))));
+  e.waitUntil(caches.open(FONT_CACHE).then(c => c.match(FONT_URL).then(hit => hit || fetch(FONT_URL).then(r => { if (r && r.ok && !r.redirected) return c.put(FONT_URL, r); }).catch(() => {}))));
+});
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k.indexOf("hni23-") === 0 && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+function isAppPage(u) {
+  const scopePath = new URL(self.registration.scope).pathname;
+  return u.pathname === scopePath || u.pathname === scopePath + "index.html";
+}
+self.addEventListener("fetch", e => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const u = new URL(req.url);
+  // Firebase SDK (đường dẫn có số phiên bản cố định): lưu lại để mở được khi mất mạng
+  if (u.hostname === "www.gstatic.com" && u.pathname.indexOf("/firebasejs/") >= 0) {
+    e.respondWith(caches.open(CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res && (res.ok || res.type === "opaque")) c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
+  if (u.origin !== self.location.origin) return;
+  if (req.mode === "navigate") {
+    // Trang chính: luôn lấy từ mạng; lưu 1 bản duy nhất dưới khóa "./" để dùng khi mất mạng hoặc lỗi 5xx
+    e.respondWith(fetch(req).then(res => {
+      if (res && res.ok && !res.redirected && res.type === "basic" && isAppPage(u)) {
+        const cp = res.clone();
+        e.waitUntil(caches.open(CACHE).then(c => c.put("./", cp)).catch(() => {}));
+        return res;
+      }
+      if (res && res.status >= 500) {
+        return caches.open(CACHE).then(c => c.match("./")).then(hit => hit || res);
+      }
+      return res;
+    }).catch(() => caches.open(CACHE).then(c => c.match("./")).then(hit => hit || Response.error())));
+    return;
+  }
+  if (u.searchParams.has("vcheck") || isAppPage(u)) return; // kiểm tra bản mới (?vcheck=...): đi thẳng ra mạng, không lưu
+  // Font chữ (hni-fonts.css) không đổi giữa các bản: lấy từ cache trước, chưa có mới tải mạng.
+  if (u.pathname.endsWith("/hni-fonts.css")) {
+    e.respondWith(caches.open(FONT_CACHE).then(c => c.match(FONT_URL).then(hit => hit || fetch(req).then(res => {
+      if (res && res.ok && !res.redirected) { const cp = res.clone(); e.waitUntil(c.put(FONT_URL, cp).catch(() => {})); }
+      return res;
+    }))));
+    return;
+  }
+  // Biểu tượng, manifest, toroi.b64, html2canvas.min.js: lấy từ mạng, bỏ qua ?v= khi lưu cache để tránh phình cache, lỗi mạng/5xx dùng bản đã lưu
+  const cacheUrl = new URL(req.url);
+  cacheUrl.searchParams.delete("v");
+  const cacheKey = cacheUrl.href;
+  e.respondWith(fetch(req).then(res => {
+    if (res && res.ok && !res.redirected) {
+      const cp = res.clone();
+      e.waitUntil(caches.open(CACHE).then(c => c.put(cacheKey, cp)).catch(() => {}));
+      return res;
+    }
+    if (res && res.status >= 500) {
+      return caches.open(CACHE).then(c => c.match(cacheKey).then(hit => hit || c.match(req, { ignoreSearch: true }))).then(hit => hit || res);
+    }
+    return res;
+  }).catch(() => caches.open(CACHE).then(c => c.match(cacheKey).then(hit => hit || c.match(req, { ignoreSearch: true }))).then(hit => hit || Response.error())));
+});

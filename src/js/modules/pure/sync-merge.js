@@ -1,0 +1,736 @@
+// Lõi đồng bộ thuần (tách từ sync-core.js, V18.4): GỘP 3 CHIỀU (bản gốc chung / bản máy này / bản Cloud) cho
+// dữ liệu ngày, thông tin tháng, lát dùng chung và lát theo ô NV; so sánh khác biệt.
+import { BM_ROWS, DAY_LOG_MAX, DV_ROWS, SHARED_REPORT_TYPES } from "./app-constants.js";
+import { buildDayWithSingleSlotSlice, extractDayForCloud, extractMonthMetaForCloud, extractStaffSlotSlice, normalizeSharedDaySlice, normalizeStaffSlotOwnedFields, sanitizeSharedReports, toSlotSet } from "./sync-core.js";
+import { buildStaffErpHashes } from "./erp-hash.js";
+import { clampMoneyInt, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList } from "./data-sanitize.js";
+
+// Gộp 3 chiều theo từng ô (BASE vs LOCAL vs REMOTE) + CÁCH LY CHẶT CHẼ QUYỀN NHÂN VIÊN THEO ĐÚNG SLOT ĐÃ XÁC NHẬN
+export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, allowedStaffIdx) {
+  const base = extractDayForCloud(baseRaw);
+  const local = extractDayForCloud(localRaw);
+  const remote = extractDayForCloud(remoteRaw);
+  const merged = JSON.parse(JSON.stringify(remote));
+  let anyLocalDiffApplied = false;
+  let valsOrDenomsTouched = false;
+
+  // Fail-closed: nếu là tài khoản Nhân viên quầy mà chưa xác nhận Mã NV ERP hợp lệ -> tuyệt đối KHÔNG ghi thay đổi nào!
+  const hasStrictStaffSlot = !!staffWriteOnly;
+  // allowedStaffIdx có thể là 1 slot hoặc danh sách slot (các NV đã nhập trên máy dùng chung nhưng chưa kịp đồng bộ)
+  const mySlots = !hasStrictStaffSlot ? [] : (Array.isArray(allowedStaffIdx) ? allowedStaffIdx : [allowedStaffIdx])
+    .map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 8);
+  const mySlot = mySlots.length ? mySlots[0] : -1;
+  if (hasStrictStaffSlot && mySlot < 0) {
+    return { merged, anyLocalDiffApplied: false };
+  }
+  const isMySlot = (x) => mySlots.includes(Number(x));
+  const canWriteSlot = (s) => (!hasStrictStaffSlot || isMySlot(s));
+  // Máy Quản lý khác đã chốt/duyệt ô NV này MUỘN HƠN bản trên máy này (slotMergedAt mới hơn)
+  // -> các trường "quyết định" của ô (xác nhận/duyệt lệch, ghi chú NV, khoản CK/thẻ NV xin nhận) lấy theo Cloud,
+  // không để bản cũ (chép từ nhánh NV trước đó) đè mất dấu duyệt của máy kia.
+  const remoteSlotDecidedNewer = (s) => {
+    if (hasStrictStaffSlot) return false;
+    const ks = String(s);
+    const rT = Number(remote.slotMergedAt?.[ks]) || 0;
+    return rT > (Number(local.slotMergedAt?.[ks]) || 0) && rT > (Number(base.slotMergedAt?.[ks]) || 0);
+  };
+  const confirmStamp = (cf) => (cf && typeof cf === "object") ? Math.max(Number(cf.ts) || 0, Number(cf.apTs) || 0) : 0;
+
+  // Ngữ cảnh dùng chung cho các bước gộp bên dưới: đọc biến của lượt gộp này; 2 cờ anyLocalDiffApplied /
+  // valsOrDenomsTouched ghi ngược lại đúng biến cục bộ ở đây (mỗi bước chỉ tính trên base/local/remote, không chạm trạng thái app).
+  const mctx = {
+    base, local, remote, merged, hasStrictStaffSlot,
+    isMySlot, canWriteSlot, remoteSlotDecidedNewer, confirmStamp,
+    get anyLocalDiffApplied() { return anyLocalDiffApplied; }, set anyLocalDiffApplied(v) { anyLocalDiffApplied = v; },
+    get valsOrDenomsTouched() { return valsOrDenomsTouched; }, set valsOrDenomsTouched(v) { valsOrDenomsTouched = v; },
+  };
+
+  // 1–2b. Ô tiền, mệnh giá, ghi chú từng NV
+  mergeDayMoneyDenomsNotes(mctx);
+
+  // 3–4b. Công nợ chỉnh tay, phân ca, khoản CK/thẻ NV chọn, xác nhận chốt tiền
+  mergeDayDebtShiftCkConfirm(mctx);
+
+  // 5–6. Trường Quản trị, chia mệnh giá nộp MB
+  mergeDayAdminAndSplit(mctx);
+
+  // 7. Thẻ, báo cáo dùng chung, hóa đơn 098; rồi khoản CCQ BCCS
+  mergeDayCardsAndReports(mctx);
+  mergeDayBccsCcqItems(mctx);
+
+  // 7b–8. Tên NV tạm, lịch sử tính nhanh, nhật ký ngày
+  mergeDayOverridesCalcLogDayLog(mctx);
+
+  merged.slotMergedAt = merged.slotMergedAt || {};
+  for (let s = 0; s <= 8; s++) {
+    const ks = String(s);
+    const mTs = Math.max(Number(local.slotMergedAt?.[ks]) || 0, Number(remote.slotMergedAt?.[ks]) || 0);
+    if (mTs > 0) merged.slotMergedAt[ks] = mTs;
+  }
+  merged.sharedMergedAt = Math.max(Number(local.sharedMergedAt) || 0, Number(remote.sharedMergedAt) || 0);
+
+  return { merged, anyLocalDiffApplied };
+}
+
+// Bước 1–2b của mergeDayThreeWay: ô tiền [hạng mục][NV], mệnh giá từng NV, ghi chú riêng từng NV.
+// Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+export function mergeDayMoneyDenomsNotes(mctx) {
+  // 1. Gộp từng ô tiền theo [Hạng mục][Nhân viên]
+  [...BM_ROWS, ...DV_ROWS].forEach(r => {
+    const k = r.key;
+    for (let s = 0; s < 9; s++) {
+      if (!mctx.canWriteSlot(s)) continue;
+      if (mctx.local.vals[k][s] !== mctx.base.vals[k][s]) {
+        mctx.merged.vals[k][s] = mctx.local.vals[k][s];
+        mctx.anyLocalDiffApplied = true;
+        mctx.valsOrDenomsTouched = true;
+      }
+    }
+  });
+
+  // 2. Gộp từng ô mệnh giá theo [Nhân viên][Mệnh giá]
+  for (let s = 0; s < 9; s++) {
+    if (!mctx.canWriteSlot(s)) continue;
+    for (let dIdx = 0; dIdx < 9; dIdx++) {
+      if (mctx.local.staffDenoms[s][dIdx] !== mctx.base.staffDenoms[s][dIdx]) {
+        mctx.merged.staffDenoms[s][dIdx] = mctx.local.staffDenoms[s][dIdx];
+        mctx.anyLocalDiffApplied = true;
+        mctx.valsOrDenomsTouched = true;
+      }
+    }
+  }
+
+  // 2b. Gộp Ghi chú riêng từng nhân viên theo từng slot [0..8]
+  for (let s = 0; s < 9; s++) {
+    if (!mctx.canWriteSlot(s)) continue;
+    const ks = String(s);
+    const localSlotTs = Number(mctx.local.slotMergedAt?.[ks]) || 0;
+    const remoteSlotTs = Number(mctx.remote.slotMergedAt?.[ks]) || 0;
+    const baseSlotTs = Number(mctx.base.slotMergedAt?.[ks]) || 0;
+    if (mctx.local.staffNotes[s] !== mctx.base.staffNotes[s] && mctx.remoteSlotDecidedNewer(s)) {
+      mctx.merged.staffNotes[s] = mctx.remote.staffNotes[s];
+    } else if (mctx.local.staffNotes[s] !== mctx.base.staffNotes[s]) {
+      if (!String(mctx.local.staffNotes[s] || "").trim()) {
+        mctx.merged.staffNotes[s] = "";
+      } else if (mctx.remote.staffNotes[s] !== mctx.base.staffNotes[s] && mctx.remote.staffNotes[s] !== mctx.local.staffNotes[s]) {
+        const lT = String(mctx.local.staffNotes[s] || "").trim();
+        const rT = String(mctx.remote.staffNotes[s] || "").trim();
+        if (!rT) mctx.merged.staffNotes[s] = mctx.local.staffNotes[s];
+        else if (rT.includes(lT)) mctx.merged.staffNotes[s] = mctx.remote.staffNotes[s];
+        else if (lT.includes(rT)) mctx.merged.staffNotes[s] = mctx.local.staffNotes[s];
+        else mctx.merged.staffNotes[s] = rT + "\n" + lT;
+      } else {
+        mctx.merged.staffNotes[s] = mctx.local.staffNotes[s];
+      }
+      mctx.anyLocalDiffApplied = true;
+    } else if (!mctx.hasStrictStaffSlot && localSlotTs > remoteSlotTs && localSlotTs > baseSlotTs && mctx.local.staffNotes[s] !== mctx.remote.staffNotes[s]) {
+      mctx.merged.staffNotes[s] = mctx.local.staffNotes[s];
+      mctx.anyLocalDiffApplied = true;
+    }
+  }
+}
+
+// Bước 3–4b: công nợ N-1/N-2 chỉnh tay (QL), phân ca & bàn giao, khoản CK DV/thẻ NV chọn, xác nhận chốt tiền từng NV.
+// Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+export function mergeDayDebtShiftCkConfirm(mctx) {
+  // 3. Gộp từng ô công nợ N-1 / N-2 chỉnh tay (CHỈ Quản lý)
+  if (!mctx.hasStrictStaffSlot) {
+    ["n1_erp", "n1_dv", "n2_erp", "n2_dv"].forEach(fk => {
+      if (mctx.local.debtOverride[fk] !== mctx.base.debtOverride[fk]) {
+        mctx.merged.debtOverride[fk] = mctx.local.debtOverride[fk];
+        mctx.anyLocalDiffApplied = true;
+      }
+    });
+  }
+
+  // 4. Gộp phân ca từng nhân viên (NV chỉ được đổi ca của chính mình) & giờ bàn giao ca (chỉ Quản lý)
+  for (let s = 0; s < 9; s++) {
+    if (!mctx.canWriteSlot(s)) continue;
+    if (mctx.local.staffShifts[s] !== mctx.base.staffShifts[s]) {
+      mctx.merged.staffShifts[s] = mctx.local.staffShifts[s];
+      mctx.anyLocalDiffApplied = true;
+    }
+  }
+  // 4a. V5.3.3: Gộp danh sách khoản CK DV tự chọn theo từng NV (mỗi người chỉ ghi slot của mình -> chọn cùng lúc không đè nhau)
+  for (let s = 0; s < 9; s++) {
+    if (!mctx.canWriteSlot(s)) continue;
+    if (JSON.stringify(mctx.local.ckClaims[s]) !== JSON.stringify(mctx.base.ckClaims[s])) {
+      if (mctx.remoteSlotDecidedNewer(s)) continue;
+      mctx.merged.ckClaims[s] = mctx.local.ckClaims[s].slice();
+      mctx.anyLocalDiffApplied = true;
+    }
+  }
+  // 4a'. V5.6.1: Gộp yêu cầu nhận khoản thẻ lên hộ theo từng NV (mỗi NV chỉ ghi slot của mình)
+  for (let s = 0; s < 9; s++) {
+    if (!mctx.canWriteSlot(s)) continue;
+    if (JSON.stringify(mctx.local.cardClaims[s]) !== JSON.stringify(mctx.base.cardClaims[s])) {
+      if (mctx.remoteSlotDecidedNewer(s)) continue;
+      mctx.merged.cardClaims[s] = mctx.local.cardClaims[s].map(x => ({ ...x }));
+      mctx.anyLocalDiffApplied = true;
+    }
+  }
+  // 4b. V5.3: Gộp xác nhận chốt tiền từng NV (NV chỉ ghi được xác nhận của chính mình)
+  for (let s = 0; s < 9; s++) {
+    if (!mctx.canWriteSlot(s)) continue;
+    if (JSON.stringify(mctx.local.staffConfirms[s]) !== JSON.stringify(mctx.base.staffConfirms[s])) {
+      // cả máy này và Cloud cùng đổi xác nhận của NV -> giữ bản có mốc (xác nhận / duyệt) mới hơn; bằng nhau giữ Cloud.
+      // VD: máy này chỉ có xác nhận gốc của NV, máy QL khác đã bấm "Duyệt lệch" / "Chấp nhận số mới" -> giữ bản đã duyệt.
+      if (mctx.remoteSlotDecidedNewer(s)) continue;
+      if (!mctx.hasStrictStaffSlot && JSON.stringify(mctx.remote.staffConfirms[s]) !== JSON.stringify(mctx.base.staffConfirms[s])) {
+        const lSt = mctx.confirmStamp(mctx.local.staffConfirms[s]);
+        const rSt = mctx.confirmStamp(mctx.remote.staffConfirms[s]);
+        if (rSt >= lSt) continue;
+      }
+      mctx.merged.staffConfirms[s] = mctx.local.staffConfirms[s] ? { ...mctx.local.staffConfirms[s] } : null;
+      mctx.anyLocalDiffApplied = true;
+    }
+  }
+  if (!mctx.hasStrictStaffSlot) {
+    ["ca1", "ca2"].forEach(tk => {
+      if (mctx.local.shiftTimes[tk] !== mctx.base.shiftTimes[tk]) {
+        mctx.merged.shiftTimes[tk] = mctx.local.shiftTimes[tk];
+        mctx.anyLocalDiffApplied = true;
+      }
+    });
+  }
+}
+
+// Bước 5–6: trường Quản trị (chỉ QL) và chia mệnh giá nộp MB.
+// Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+export function mergeDayAdminAndSplit(mctx) {
+  // 5. Gộp các trường Quản trị (CHỈ Quản lý)
+  if (!mctx.hasStrictStaffSlot) {
+    ["nopN1_ERP", "nopN1_DV", "satSubmit", "debtMerge", "locked", "autoLocked"].forEach(f => {
+      if ((mctx.local[f] ?? "") !== (mctx.base[f] ?? "")) {
+        mctx.merged[f] = mctx.local[f];
+        mctx.anyLocalDiffApplied = true;
+      }
+    });
+    if (JSON.stringify(mctx.local.mgrReceipt || null) !== JSON.stringify(mctx.base.mgrReceipt || null)) {
+      mctx.merged.mgrReceipt = mctx.local.mgrReceipt ? { ...mctx.local.mgrReceipt } : null;
+      mctx.anyLocalDiffApplied = true;
+    }
+    if (mctx.local.note !== mctx.base.note) {
+      const lTrim = String(mctx.local.note || "").trim();
+      const rTrim = String(mctx.remote.note || "").trim();
+      if (!lTrim) {
+        mctx.merged.note = "";
+      } else if (mctx.remote.note !== mctx.base.note && mctx.remote.note !== mctx.local.note) {
+        if (!rTrim) mctx.merged.note = mctx.local.note;
+        else if (rTrim.includes(lTrim)) mctx.merged.note = mctx.remote.note;
+        else if (lTrim.includes(rTrim)) mctx.merged.note = mctx.local.note;
+        else mctx.merged.note = rTrim + "\n" + lTrim;
+      } else {
+        mctx.merged.note = mctx.local.note;
+      }
+      mctx.anyLocalDiffApplied = true;
+    }
+  }
+
+  // 6. Gộp chia mệnh giá nộp MB (NV chỉ tự reset split về auto khi sửa số liệu/mệnh giá của chính mình)
+  if (mctx.hasStrictStaffSlot) {
+    if (mctx.valsOrDenomsTouched) {
+      mctx.merged.splitBM = null;
+      mctx.merged.splitDV = null;
+    }
+  } else {
+    if (JSON.stringify(mctx.local.splitBM) !== JSON.stringify(mctx.base.splitBM)) {
+      mctx.merged.splitBM = mctx.local.splitBM ? [...mctx.local.splitBM] : (mctx.valsOrDenomsTouched ? null : mctx.remote.splitBM);
+      mctx.anyLocalDiffApplied = true;
+    } else if (mctx.valsOrDenomsTouched && mctx.local.splitBM === null && mctx.remote.splitBM !== null) {
+      mctx.merged.splitBM = null;
+    }
+    if (JSON.stringify(mctx.local.splitDV) !== JSON.stringify(mctx.base.splitDV)) {
+      mctx.merged.splitDV = mctx.local.splitDV ? [...mctx.local.splitDV] : (mctx.valsOrDenomsTouched ? null : mctx.remote.splitDV);
+      mctx.anyLocalDiffApplied = true;
+    } else if (mctx.valsOrDenomsTouched && mctx.local.splitDV === null && mctx.remote.splitDV !== null) {
+      mctx.merged.splitDV = null;
+    }
+  }
+}
+
+// Bước 7: chi tiết thẻ theo NV, kho thẻ dùng chung, báo cáo CK DV & báo cáo dùng chung, hóa đơn 098.
+// Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+export function mergeDayCardsAndReports(mctx) {
+  // 7. Gộp danh sách chi tiết thẻ THEO TỪNG NHÂN VIÊN [0..8] (NV chỉ được cập nhật đúng slot của mình!)
+  if (JSON.stringify(mctx.local.cardItems) !== JSON.stringify(mctx.base.cardItems)) {
+    const groupByStaff = (arr) => {
+      /** @type {any[][]} */
+      const map = Array.from({ length: 9 }, () => []);
+      (Array.isArray(arr) ? arr : []).forEach(it => {
+        if (!it || typeof it !== "object") return;
+        const si = Number(it.staffIdx);
+        if (si >= 0 && si <= 8) map[si].push(it);
+      });
+      return map;
+    };
+    const bCards = groupByStaff(mctx.base.cardItems);
+    const lCards = groupByStaff(mctx.local.cardItems);
+    const rCards = groupByStaff(mctx.remote.cardItems);
+    const modifiedSlots = new Set();
+    for (let s = 0; s < 9; s++) {
+      if (mctx.canWriteSlot(s) && JSON.stringify(lCards[s]) !== JSON.stringify(bCards[s])) {
+        modifiedSlots.add(s);
+        mctx.anyLocalDiffApplied = true;
+      }
+    }
+    const seenModCardIds = new Set();
+    for (const s of modifiedSlots) {
+      lCards[s].forEach(it => {
+        const cid = it && it.id ? String(it.id).trim() : "";
+        if (cid) seenModCardIds.add(cid);
+      });
+    }
+    const mergedCards = [];
+    const emittedCardIds = new Set();
+    for (let s = 0; s < 9; s++) {
+      const isMod = modifiedSlots.has(s);
+      const list = isMod ? lCards[s] : rCards[s];
+      list.forEach(it => {
+        if (!it || typeof it !== "object") return;
+        const cid = it.id ? String(it.id).trim() : "";
+        if (cid) {
+          if (emittedCardIds.has(cid)) return;
+          if (!isMod && seenModCardIds.has(cid)) return;
+          emittedCardIds.add(cid);
+        }
+        mergedCards.push(it);
+      });
+    }
+    mctx.merged.cardItems = mergedCards;
+  }
+
+  // 7b. V5.7.3: Danh sách khoản thẻ dùng chung — gộp theo mã (ai nạp cũng được bổ sung; chỉ QL được xoá)
+  if (JSON.stringify(mctx.local.cardPool) !== JSON.stringify(mctx.base.cardPool)) {
+    const baseIds = new Set(mctx.base.cardPool.map(x => x.id));
+    const localIds = new Set(mctx.local.cardPool.map(x => x.id));
+    const removed = mctx.hasStrictStaffSlot ? new Set() : new Set([...baseIds].filter(id => !localIds.has(id)));
+    const out = mctx.remote.cardPool.filter(x => !removed.has(x.id));
+    const outIds = new Set(out.map(x => x.id));
+    mctx.local.cardPool.forEach(x => { if (!baseIds.has(x.id) && !outIds.has(x.id)) { out.push(x); outIds.add(x.id); } });
+    mctx.merged.cardPool = sanitizeCardPool(out);
+    mctx.anyLocalDiffApplied = true;
+  }
+
+  if (JSON.stringify(mctx.local.ckDvReport) !== JSON.stringify(mctx.base.ckDvReport)) {
+    // NV được nạp file CK DV (file chung của cửa hàng) — chỉ ghi khi Cloud chưa có hoặc file của NV mới hơn
+    const lUp = Number(mctx.local.ckDvReport?.uploadedAt) || 0, rUp = Number(mctx.remote.ckDvReport?.uploadedAt) || 0;
+    if (!mctx.hasStrictStaffSlot || (mctx.local.ckDvReport && (!mctx.remote.ckDvReport || lUp > rUp))) {
+      mctx.merged.ckDvReport = mctx.local.ckDvReport;
+      mctx.anyLocalDiffApplied = true;
+    }
+  }
+
+  // Báo cáo dùng chung — mỗi loại giữ bản NẠP SAU CÙNG (NV cũng được ghi)
+  {
+    const ls = mctx.local.sharedReports || {}, bs = mctx.base.sharedReports || {}, rs = mctx.remote.sharedReports || {};
+    if (JSON.stringify(ls) !== JSON.stringify(bs)) {
+      const out = { ...rs };
+      let changed = false;
+      SHARED_REPORT_TYPES.forEach(t => {
+        const l = ls[t];
+        if (l && JSON.stringify(l) !== JSON.stringify(bs[t]) && (!rs[t] || (Number(l.uploadedAt) || 0) > (Number(rs[t].uploadedAt) || 0))) { out[t] = l; changed = true; }
+      });
+      if (changed) { mctx.merged.sharedReports = sanitizeSharedReports(out); mctx.anyLocalDiffApplied = true; }
+    }
+  }
+
+  // Hóa đơn 098 (chỉ QL lập khi nạp BCCS2) — NV không ghi đè
+  if (!mctx.hasStrictStaffSlot && JSON.stringify(mctx.local.hd098) !== JSON.stringify(mctx.base.hd098)) {
+    mctx.merged.hd098 = mctx.local.hd098;
+    mctx.anyLocalDiffApplied = true;
+  }
+}
+
+// Bước 7 (CCQ): gộp danh sách khoản CCQ BCCS theo mã, kèm điều chỉnh dv098 khi khoản được gán/bỏ gán NV.
+// Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+export function mergeDayBccsCcqItems(mctx) {
+  const localCcqChanged = JSON.stringify(mctx.local.bccsCcqItems) !== JSON.stringify(mctx.base.bccsCcqItems);
+  const remoteCcqChanged = JSON.stringify(mctx.remote.bccsCcqItems) !== JSON.stringify(mctx.base.bccsCcqItems);
+  if (localCcqChanged || remoteCcqChanged) {
+    const baseById = new Map((mctx.base.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+    const localById = new Map((mctx.local.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+    const remoteById = new Map((mctx.remote.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+    if (mctx.hasStrictStaffSlot) {
+      if (localCcqChanged) {
+        const outCcq = (mctx.remote.bccsCcqItems || []).map(rIt => {
+          const lIt = rIt && rIt.id ? localById.get(rIt.id) : null;
+          const bIt = rIt && rIt.id ? baseById.get(rIt.id) : null;
+          if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) {
+            if (JSON.stringify(lIt) === JSON.stringify(rIt)
+                || (lIt.status === "applied" && rIt.status === "applied" && rIt.assignedStaffIdx === lIt.assignedStaffIdx)) {
+              return rIt;
+            }
+            const rApplied = rIt.status === "applied" && rIt.assignedStaffIdx >= 0;
+            const selfUnapplyOk = rApplied && lIt.status !== "applied"
+              && mctx.isMySlot(rIt.assignedStaffIdx)
+              && !!(bIt && bIt.status === "applied" && bIt.assignedStaffIdx === rIt.assignedStaffIdx);
+            const ownedByOther = rApplied && rIt.assignedStaffIdx !== lIt.assignedStaffIdx && !selfUnapplyOk;
+            const decidedSkipped = (rIt.status === "skipped");
+            const bSlotBad = !!(bIt && bIt.status === "applied" && bIt.assignedStaffIdx >= 0 && !mctx.isMySlot(bIt.assignedStaffIdx));
+            if (!ownedByOther && !decidedSkipped && !bSlotBad && (lIt.status !== "applied" || mctx.isMySlot(lIt.assignedStaffIdx))) {
+              mctx.anyLocalDiffApplied = true;
+              return JSON.parse(JSON.stringify(lIt));
+            }
+            if (lIt.status === "applied" && mctx.isMySlot(lIt.assignedStaffIdx) && (!bIt || bIt.status !== "applied" || bIt.assignedStaffIdx !== lIt.assignedStaffIdx)
+                && mctx.local.vals.dv098[lIt.assignedStaffIdx] !== mctx.base.vals.dv098[lIt.assignedStaffIdx]) {
+              mctx.merged.vals.dv098[lIt.assignedStaffIdx] = clampMoneyInt((Number(mctx.merged.vals.dv098[lIt.assignedStaffIdx]) || 0) - clampMoneyInt(lIt.amount));
+              mctx.merged.splitBM = null; mctx.merged.splitDV = null;
+            }
+          }
+          return rIt;
+        });
+        (mctx.local.bccsCcqItems || []).forEach(lIt => {
+          if (lIt && lIt.id && !remoteById.has(lIt.id) && !baseById.has(lIt.id)) {
+            if (lIt.status !== "applied" || mctx.isMySlot(lIt.assignedStaffIdx)) {
+              outCcq.push(JSON.parse(JSON.stringify(lIt)));
+              mctx.anyLocalDiffApplied = true;
+            }
+          }
+        });
+        mctx.merged.bccsCcqItems = outCcq;
+      }
+      const mById = new Map((mctx.merged.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+      (mctx.base.bccsCcqItems || []).forEach(bIt => {
+        if (!bIt || !bIt.id) return;
+        const lIt = localById.get(bIt.id);
+        const mIt = mById.get(bIt.id);
+        if (bIt.status === "applied" && mctx.isMySlot(bIt.assignedStaffIdx)
+            && lIt && lIt.status === "applied" && lIt.assignedStaffIdx === bIt.assignedStaffIdx
+            && (!mIt || mIt.status !== "applied" || mIt.assignedStaffIdx !== bIt.assignedStaffIdx)
+            && mctx.local.vals.dv098[bIt.assignedStaffIdx] !== mctx.base.vals.dv098[bIt.assignedStaffIdx]) {
+          mctx.merged.vals.dv098[bIt.assignedStaffIdx] = clampMoneyInt((Number(mctx.merged.vals.dv098[bIt.assignedStaffIdx]) || 0) - clampMoneyInt(bIt.amount));
+          mctx.merged.splitBM = null; mctx.merged.splitDV = null;
+        }
+      });
+    } else {
+      if (localCcqChanged) {
+        const localIds = new Set((mctx.local.bccsCcqItems || []).filter(x => x && x.id).map(x => x.id));
+        const sameIdSet = localIds.size > 0 && localIds.size === remoteById.size && [...localIds].every(id => remoteById.has(id));
+        if (sameIdSet) {
+          mctx.merged.bccsCcqItems = (mctx.remote.bccsCcqItems || []).map(rIt => {
+            const lIt = rIt && rIt.id ? localById.get(rIt.id) : null;
+            const bIt = rIt && rIt.id ? baseById.get(rIt.id) : null;
+            if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) return JSON.parse(JSON.stringify(lIt));
+            return rIt;
+          });
+        } else {
+          mctx.merged.bccsCcqItems = mctx.local.bccsCcqItems;
+        }
+        mctx.anyLocalDiffApplied = true;
+      }
+      const mById = new Map((mctx.merged.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+      (mctx.remote.bccsCcqItems || []).forEach(rIt => {
+        if (!rIt || !rIt.id || rIt.status !== "applied" || !(rIt.assignedStaffIdx >= 0 && rIt.assignedStaffIdx <= 8)) return;
+        const ro = rIt.assignedStaffIdx;
+        const bIt = baseById.get(rIt.id);
+        const mIt = mById.get(rIt.id);
+        if ((!bIt || bIt.status !== "applied" || bIt.assignedStaffIdx !== ro) && (!mIt || mIt.status !== "applied" || mIt.assignedStaffIdx !== ro)
+            && mctx.local.vals.dv098[ro] === mctx.base.vals.dv098[ro]) {
+          mctx.merged.vals.dv098[ro] = clampMoneyInt((Number(mctx.merged.vals.dv098[ro]) || 0) - clampMoneyInt(rIt.amount));
+          mctx.merged.splitBM = null; mctx.merged.splitDV = null;
+        }
+      });
+      (mctx.base.bccsCcqItems || []).forEach(bIt => {
+        if (!bIt || !bIt.id || bIt.status !== "applied" || !(bIt.assignedStaffIdx >= 0 && bIt.assignedStaffIdx <= 8)) return;
+        const bo = bIt.assignedStaffIdx;
+        const lIt = localById.get(bIt.id);
+        const mIt = mById.get(bIt.id);
+        if (lIt && lIt.status === "applied" && lIt.assignedStaffIdx === bo
+            && (!mIt || mIt.status !== "applied" || mIt.assignedStaffIdx !== bo)
+            && mctx.local.vals.dv098[bo] !== mctx.base.vals.dv098[bo]) {
+          mctx.merged.vals.dv098[bo] = clampMoneyInt((Number(mctx.merged.vals.dv098[bo]) || 0) - clampMoneyInt(bIt.amount));
+          mctx.merged.splitBM = null; mctx.merged.splitDV = null;
+        }
+      });
+    }
+  }
+}
+
+// Bước 7b–8: tên NV tạm trong ngày (QL), lịch sử tính nhanh, nhật ký thao tác ngày.
+// Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+export function mergeDayOverridesCalcLogDayLog(mctx) {
+  // 7b. Gộp tên nhân viên tạm trong ngày (CHỈ Quản lý mới được ghi dayStaffOverrides lên Cloud)
+  if (!mctx.hasStrictStaffSlot) {
+    const allOvKeys = new Set([...Object.keys(mctx.base.dayStaffOverrides || {}), ...Object.keys(mctx.local.dayStaffOverrides || {})]);
+    allOvKeys.forEach(sk => {
+      if (JSON.stringify(mctx.local.dayStaffOverrides[sk]) !== JSON.stringify(mctx.base.dayStaffOverrides[sk])) {
+        if (!mctx.merged.dayStaffOverrides || typeof mctx.merged.dayStaffOverrides !== "object") mctx.merged.dayStaffOverrides = {};
+        if (!mctx.local.dayStaffOverrides[sk]) delete mctx.merged.dayStaffOverrides[sk];
+        else mctx.merged.dayStaffOverrides[sk] = JSON.parse(JSON.stringify(mctx.local.dayStaffOverrides[sk]));
+        mctx.anyLocalDiffApplied = true;
+      }
+    });
+  }
+
+  // 7c. Gộp lịch sử tính nhanh (NV chỉ được ghi khóa calcLog thuộc cột của chính mình)
+  const allLogKeys = new Set([...Object.keys(mctx.base.calcLog || {}), ...Object.keys(mctx.local.calcLog || {})]);
+  allLogKeys.forEach(lk => {
+    if (mctx.hasStrictStaffSlot) {
+      const mLk = String(lk).match(/-([0-8])$/);
+      if (!mLk || !mctx.isMySlot(mLk[1])) return;
+    }
+    if (JSON.stringify(mctx.local.calcLog[lk]) !== JSON.stringify(mctx.base.calcLog[lk])) {
+      if (mctx.local.calcLog[lk] === undefined) delete mctx.merged.calcLog[lk];
+      else mctx.merged.calcLog[lk] = Array.isArray(mctx.local.calcLog[lk]) ? mctx.local.calcLog[lk].slice(-8) : mctx.local.calcLog[lk];
+      mctx.anyLocalDiffApplied = true;
+    }
+  });
+
+  // 8. Gộp Nhật ký thao tác ngày (hợp nhất & loại trùng chặt theo giây + người dùng + nội dung, giữ 25 dòng mới nhất)
+  const combinedLogs = [...(mctx.remote.dayLog || []), ...(mctx.local.dayLog || [])];
+  if (combinedLogs.length) {
+    const seen = new Set();
+    const deduped = [];
+    combinedLogs.forEach(item => {
+      if (!item || !item.msg) return;
+      const tsSec = Math.floor((Number(item.ts) || 0) / 1000);
+      const sig = `${tsSec}|${item.who || ""}|${item.msg}`;
+      if (!seen.has(sig)) {
+        seen.add(sig);
+        deduped.push(item);
+      }
+    });
+    deduped.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+    mctx.merged.dayLog = deduped.slice(-DAY_LOG_MAX);
+    if (JSON.stringify(mctx.merged.dayLog) !== JSON.stringify(mctx.remote.dayLog || [])) {
+      mctx.anyLocalDiffApplied = true;
+    }
+  } else {
+    mctx.merged.dayLog = [];
+  }
+}
+
+export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
+  const base = extractMonthMetaForCloud(baseRaw || {});
+  const local = extractMonthMetaForCloud(localRaw || {});
+  const remote = extractMonthMetaForCloud(remoteRaw || {});
+  const merged = JSON.parse(JSON.stringify(remote));
+
+  ["defaultSatSubmit", "depositorKey", "prevERP", "prevDV", "mergeFrom", "mergeTo"].forEach(f => {
+    if (local[f] !== base[f]) merged[f] = local[f];
+  });
+  ["holidays", "mergeSplitBM", "mergeSplitDV", "bankDeps"].forEach(f => {
+    if (JSON.stringify(local[f]) !== JSON.stringify(base[f])) merged[f] = local[f];
+  });
+  merged.staffReviewedAt = Math.max(Number(local.staffReviewedAt) || 0, Number(remote.staffReviewedAt) || 0);
+  merged.backedUpAt = Math.max(Number(local.backedUpAt) || 0, Number(remote.backedUpAt) || 0);
+  merged.prunedAt = Math.max(Number(local.prunedAt) || 0, Number(remote.prunedAt) || 0);
+  // Gộp từng ô nhân sự (Tên / Mã ERP / User BCCS2 + erpHashes) theo từng nhân viên
+  if (Array.isArray(merged.staff) && Array.isArray(local.staff) && Array.isArray(base.staff)) {
+    for (let i = 0; i < 9; i++) {
+      if (!merged.staff[i]) merged.staff[i] = { name: "", erpCode: "", bccs: "" };
+      ["name", "fullName", "erpCode", "bccs"].forEach(sf => {
+        if ((local.staff[i]?.[sf] || "") !== (base.staff[i]?.[sf] || "")) {
+          const nextVal = local.staff[i]?.[sf] || "";
+          if (sf === "fullName" && !nextVal) delete merged.staff[i].fullName;
+          else merged.staff[i][sf] = nextVal;
+        }
+      });
+      const localClearedErp = !String(local?.staff?.[i]?.erpCode || "").trim()
+        && !!(String(base?.staff?.[i]?.erpCode || remote?.staff?.[i]?.erpCode || "").trim());
+      const mergedErpCode = String(merged.staff[i].erpCode || "").trim();
+      const baseExistingHashes = (localClearedErp && !mergedErpCode)
+        ? null
+        : (merged.staff[i].erpCode !== (remote.staff[i]?.erpCode || "")
+            ? local.staff[i]?.erpHashes
+            : (remote.staff[i]?.erpHashes || local.staff[i]?.erpHashes));
+      const hashes = (typeof buildStaffErpHashes === "function")
+        ? buildStaffErpHashes(merged.staff[i].erpCode || "", baseExistingHashes)
+        : (baseExistingHashes || []);
+      if (hashes.length) merged.staff[i].erpHashes = hashes;
+      else delete merged.staff[i].erpHashes;
+    }
+  }
+  return merged;
+}
+
+export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, isStaffMode, allowedSlotsOpt) {
+  const base = normalizeSharedDaySlice(baseSliceRaw || {});
+  const local = normalizeSharedDaySlice(localSliceRaw || {});
+  const remote = normalizeSharedDaySlice(remoteSliceRaw || {});
+  const merged = JSON.parse(JSON.stringify(remote));
+  let anyChanged = false;
+  const rejectedCcqClaims = [];
+  const allowedSet = (allowedSlotsOpt !== undefined && allowedSlotsOpt !== null) ? toSlotSet(allowedSlotsOpt) : null;
+
+  if (JSON.stringify(local.ckDvReport) !== JSON.stringify(base.ckDvReport)) {
+    const lUp = Number(local.ckDvReport?.uploadedAt) || 0, rUp = Number(remote.ckDvReport?.uploadedAt) || 0;
+    if (!isStaffMode || (local.ckDvReport && (!remote.ckDvReport || lUp > rUp))) {
+      merged.ckDvReport = local.ckDvReport;
+      anyChanged = true;
+    }
+  }
+  {
+    const ls = local.sharedReports || {}, bs = base.sharedReports || {}, rs = remote.sharedReports || {};
+    if (JSON.stringify(ls) !== JSON.stringify(bs)) {
+      const out = { ...rs };
+      let changed = false;
+      SHARED_REPORT_TYPES.forEach(t => {
+        const l = ls[t];
+        if (l && JSON.stringify(l) !== JSON.stringify(bs[t]) && (!rs[t] || (Number(l.uploadedAt) || 0) > (Number(rs[t].uploadedAt) || 0))) {
+          out[t] = l;
+          changed = true;
+        }
+      });
+      if (changed) { merged.sharedReports = sanitizeSharedReports(out); anyChanged = true; }
+    }
+  }
+  if (JSON.stringify(local.cardPool) !== JSON.stringify(base.cardPool)) {
+    const baseIds = new Set((base.cardPool || []).map(x => x.id));
+    const localIds = new Set((local.cardPool || []).map(x => x.id));
+    const removed = isStaffMode ? new Set() : new Set([...baseIds].filter(id => !localIds.has(id)));
+    const out = (remote.cardPool || []).filter(x => !removed.has(x.id));
+    const outIds = new Set(out.map(x => x.id));
+    (local.cardPool || []).forEach(x => { if (!baseIds.has(x.id) && !outIds.has(x.id)) { out.push(x); outIds.add(x.id); } });
+    merged.cardPool = sanitizeCardPool(out);
+    anyChanged = true;
+  }
+  if (JSON.stringify(local.bccsCcqItems) !== JSON.stringify(base.bccsCcqItems)) {
+    const baseById = new Map((base.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+    const remoteById = new Map((remote.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+    const outCcq = (remote.bccsCcqItems || []).map(rIt => {
+      const lIt = (local.bccsCcqItems || []).find(x => x && x.id === rIt.id);
+      const bIt = baseById.get(rIt.id);
+      if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) {
+        if (isStaffMode) {
+          if (JSON.stringify(lIt) === JSON.stringify(rIt)
+              || (lIt.status === "applied" && rIt.status === "applied" && rIt.assignedStaffIdx === lIt.assignedStaffIdx)) {
+            return rIt;
+          }
+          const rApplied = rIt.status === "applied" && rIt.assignedStaffIdx >= 0;
+          const selfUnapplyOk = rApplied && lIt.status !== "applied"
+            && (!allowedSet || allowedSet.has(rIt.assignedStaffIdx))
+            && !!(bIt && bIt.status === "applied" && bIt.assignedStaffIdx === rIt.assignedStaffIdx);
+          const ownedByOther = rApplied && rIt.assignedStaffIdx !== lIt.assignedStaffIdx && !selfUnapplyOk;
+          const decidedSkipped = rIt.status === "skipped";
+          const slotBad = !!(allowedSet && ((lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) || (bIt && bIt.status === "applied" && bIt.assignedStaffIdx >= 0 && !allowedSet.has(bIt.assignedStaffIdx))));
+          if (ownedByOther || decidedSkipped || slotBad) {
+            if (lIt.status === "applied" && lIt.assignedStaffIdx >= 0 && (!allowedSet || allowedSet.has(lIt.assignedStaffIdx)) && (!bIt || bIt.status !== "applied" || bIt.assignedStaffIdx !== lIt.assignedStaffIdx)) {
+              rejectedCcqClaims.push({ id: rIt.id, amount: clampMoneyInt(lIt.amount), slot: lIt.assignedStaffIdx, winnerSlot: rIt.assignedStaffIdx });
+            }
+            return rIt;
+          }
+        }
+        anyChanged = true;
+        return JSON.parse(JSON.stringify(lIt));
+      }
+      return rIt;
+    });
+    (local.bccsCcqItems || []).forEach(lIt => {
+      if (lIt && lIt.id && !remoteById.has(lIt.id) && !baseById.has(lIt.id)) {
+        if (isStaffMode && allowedSet && lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) {
+          return;
+        }
+        outCcq.push(JSON.parse(JSON.stringify(lIt)));
+        anyChanged = true;
+      }
+    });
+    merged.bccsCcqItems = outCcq;
+  }
+  return { merged: normalizeSharedDaySlice(merged), anyChanged, rejectedCcqClaims };
+}
+
+export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, slot, dayCcqItemsOpt) {
+  const s = Number(slot);
+  const bSlice = (baseSliceRaw && typeof baseSliceRaw === "object") ? baseSliceRaw : {};
+  const lSlice = (localSliceRaw && typeof localSliceRaw === "object") ? localSliceRaw : {};
+  const rSlice = (remoteSliceRaw && typeof remoteSliceRaw === "object") ? remoteSliceRaw : {};
+  const bDay = buildDayWithSingleSlotSlice(s, bSlice);
+  const lDay = buildDayWithSingleSlotSlice(s, lSlice);
+  const rDay = buildDayWithSingleSlotSlice(s, rSlice);
+  const mergedDay = mergeDayThreeWay(bDay, lDay, rDay, true, [s]).merged;
+
+  const bCkSet = new Set(bDay.ckClaims[s] || []);
+  const outCk = [...(lDay.ckClaims[s] || [])];
+  (rDay.ckClaims[s] || []).forEach(id => {
+    if (!bCkSet.has(id) && !outCk.includes(id)) outCk.push(id);
+  });
+  mergedDay.ckClaims[s] = sanitizeCkClaimList(outCk);
+
+  const bCardClaimIds = new Set((bDay.cardClaims[s] || []).map(x => x && x.id).filter(Boolean));
+  const lCardClaimIds = new Set((lDay.cardClaims[s] || []).map(x => x && x.id).filter(Boolean));
+  const outCardClaims = [...(lDay.cardClaims[s] || [])];
+  (rDay.cardClaims[s] || []).forEach(x => {
+    if (x && x.id && !bCardClaimIds.has(x.id) && !lCardClaimIds.has(x.id)) {
+      outCardClaims.push({ ...x });
+      lCardClaimIds.add(x.id);
+    }
+  });
+  mergedDay.cardClaims[s] = sanitizeCardClaimList(outCardClaims, s);
+
+  const bCardIds = new Set((bDay.cardItems || []).map(x => x && x.id).filter(Boolean));
+  const lCardIds = new Set((lDay.cardItems || []).map(x => x && x.id).filter(Boolean));
+  const outCardItems = [...(lDay.cardItems || [])];
+  (rDay.cardItems || []).forEach(x => {
+    if (x && x.id && !bCardIds.has(x.id) && !lCardIds.has(x.id)) {
+      outCardItems.push({ ...x });
+      lCardIds.add(x.id);
+    }
+  });
+  mergedDay.cardItems = outCardItems;
+
+  const rCcqIds = new Set((Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []).map(c => c && c.id ? String(c.id) : "").filter(Boolean));
+  const ccqMap = new Map();
+  [...(Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []), ...(Array.isArray(lSlice.ccqApplied) ? lSlice.ccqApplied : [])].forEach(c => {
+    if (!c || !c.id) return;
+    const amt = clampMoneyInt(c.amount);
+    if (amt !== 0) ccqMap.set(String(c.id), { id: String(c.id), amount: amt });
+  });
+  if (Array.isArray(dayCcqItemsOpt) && dayCcqItemsOpt.length) {
+    const dayMap = new Map(dayCcqItemsOpt.filter(x => x && x.id).map(x => [x.id, x]));
+    Array.from(ccqMap.keys()).forEach(id => {
+      const it = dayMap.get(id);
+      if (it && ((it.status === "applied" && it.assignedStaffIdx !== s) || it.status === "skipped")) {
+        const cObj = ccqMap.get(id);
+        if (cObj && rCcqIds.has(id) && lDay.vals.dv098[s] === bDay.vals.dv098[s]) {
+          mergedDay.vals.dv098[s] = clampMoneyInt((Number(mergedDay.vals.dv098[s]) || 0) - clampMoneyInt(cObj.amount));
+        }
+        ccqMap.delete(id);
+      }
+    });
+  }
+  const outSlice = extractStaffSlotSlice(mergedDay, s);
+  if (!outSlice) return null; // ô NV không hợp lệ
+  if (ccqMap.size > 0) outSlice.ccqApplied = Array.from(ccqMap.values());
+  return outSlice;
+}
+
+export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
+  const arr = (Array.isArray(slots) ? slots : [slots]).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 8);
+  if (!arr.length || !localDay || !remoteDay) return false;
+  for (const s of arr) {
+    const ls = extractStaffSlotSlice(localDay, s);
+    const rs = extractStaffSlotSlice(remoteDay, s);
+    if (!ls) continue;
+    const hasLocalSlotData = Object.keys(ls.vals || {}).length > 0
+      || (Array.isArray(ls.staffDenoms) && ls.staffDenoms.some(x => (Number(x) || 0) !== 0))
+      || !!(ls.staffConfirm && ls.staffConfirm.ts)
+      || String(ls.staffNote || "").trim() !== ""
+      || (Array.isArray(ls.ckClaims) && ls.ckClaims.length > 0)
+      || (Array.isArray(ls.cardClaims) && ls.cardClaims.length > 0)
+      || (Array.isArray(ls.cardItems) && ls.cardItems.length > 0);
+    // so theo các trường NV sở hữu (bỏ nhật ký ngày dayLog — QL khóa sổ / duyệt sẽ thêm dòng nhật ký,
+    // trước đây làm mọi ngày đã khóa bị báo nhầm "số gửi sau khóa sổ" dù NV không đổi gì, VD "kê nộp 0 đ").
+    if (hasLocalSlotData && JSON.stringify(normalizeStaffSlotOwnedFields(ls, s)) !== JSON.stringify(normalizeStaffSlotOwnedFields(rs || {}, s))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function hasManagerBusinessDayDiff(aRaw, bRaw) {
+  const strip = (obj) => {
+    /** @type {Partial<HniDay>} */
+    const c = extractDayForCloud(obj);
+    delete c.locked;
+    delete c.autoLocked;
+    delete c.mgrReceipt;
+    delete c.slotMergedAt;
+    delete c.sharedMergedAt;
+    delete c.sharedReports;
+    delete c.dayLog;
+    return JSON.stringify(c);
+  };
+  return strip(aRaw) !== strip(bRaw);
+}

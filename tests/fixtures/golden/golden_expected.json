@@ -1,0 +1,550 @@
+{
+  "store": {
+    "storeId": "HNI23",
+    "erpStoreCode": "330135",
+    "bccsUnitCode": "2200240005",
+    "address": "HNI23 - HNI , P, 282 Minh khai, Tổ dân phố 20, Phường Tương Mai, Thành phố Hà Nội",
+    "staff": [
+      {
+        "slot": 0,
+        "name": "Toán",
+        "fullName": "Lê Ngọc Toán",
+        "erpCode": "700102",
+        "erpCodeSource": "real_upload_card_xlsx",
+        "bccs": "2200240005 | TOANLN4_HNI_PTST_DLXNK - Lê Ngọc Toán"
+      },
+      {
+        "slot": 1,
+        "name": "Dũng",
+        "fullName": "Chu Việt Dũng",
+        "erpCode": "700104",
+        "erpCodeSource": "real_upload_card_xlsx",
+        "bccs": "2200240005 | DUNGCV6_HNI_NVBH_DLXNK - Chu Việt Dũng"
+      },
+      {
+        "slot": 2,
+        "name": "Trang",
+        "fullName": "Nguyễn Thu Trang",
+        "erpCode": "700101",
+        "erpCodeSource": "real_upload_card_xlsx",
+        "bccs": "2200240005 | TRANGNV903_HNI_NVBH_DLXNK - Nguyễn Thu Trang"
+      },
+      {
+        "slot": 3,
+        "name": "Đức Anh",
+        "fullName": "Nguyễn Đức Anh",
+        "erpCode": "700103",
+        "erpCodeSource": "real_upload_card_xlsx",
+        "bccs": "2200240005 | ANHNV901_HNI_NVBH_DLXNK - Nguyễn Đức Anh"
+      },
+      {
+        "slot": 4,
+        "name": "Phương",
+        "fullName": "Đinh Thanh Phương",
+        "erpCode": "849901",
+        "erpCodeSource": "synthetic_non_colliding_code (0 card tx in uploaded Báo_cáo_thanh_toán_thẻ.xlsx)",
+        "bccs": "2200240005 | PHUONGNV02_HNI_NVBH_DLXNK - Đinh Thanh Phương"
+      }
+    ],
+    "depositorPresets": {
+      "toan": {
+        "fullNameVN": "LÊ NGỌC TOÁN",
+        "signName": "Lê Ngọc Toán"
+      },
+      "thang": {
+        "fullNameVN": "PHẠM VĂN THẮNG",
+        "signName": "Phạm Văn Thắng"
+      }
+    },
+    "mbAccounts": {
+      "bm": {
+        "receiver": "CÔNG TY TNHH MTV TỔNG CÔNG TY TM VÀ XNK VIETTEL",
+        "account": "VACXNKVT2HNI23",
+        "bank": "NH TMCP Quân Đội CN Hoàng Quốc Việt"
+      },
+      "dv": {
+        "receiver": "TTKD THIET BI SO - CN CT TNHH MTV TCT TM VA XNK VIETTEL",
+        "account": "8151185191557",
+        "bank": "Ngân hàng TMCP Quân Đội CN Hoàng Quốc Việt"
+      }
+    }
+  },
+  "day1": {
+    "date": "01/12/2026",
+    "monthKey": "2026-12",
+    "day": 1,
+    "inputs": {
+      "erp": [
+        5430000,
+        175650000,
+        256970000,
+        3970000,
+        17765000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "mb_qr_code": [
+        3430000,
+        169040000,
+        235580000,
+        1970000,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "payoo": [
+        0,
+        1610000,
+        1390000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "vnpay": [
+        0,
+        0,
+        10000000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dv098": [
+        285000,
+        250000,
+        265000,
+        555000,
+        320000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bank": [
+        0,
+        10000000,
+        0,
+        0,
+        4110000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "ck_dv": [
+        500000,
+        1190000,
+        0,
+        0,
+        890000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "staffDenoms": [
+        [
+          3,
+          1,
+          0,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          28,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          1,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          42,
+          1,
+          0,
+          2,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "reportSummaries": {
+      "ckDvTotal": 3764000,
+      "ckDvValidCount": 14,
+      "ckDvExcludedTotal": 4789000,
+      "ckDvExcludedRef": "TT26553551237204",
+      "ckDvDebitTotal": 8000000,
+      "ckDvE23Total": 8553000,
+      "cardTotal": 423020000,
+      "cardTxCount": 27,
+      "cardByRule": {
+        "mb_qr_code": 410020000,
+        "payoo": 3000000,
+        "vnpay": 10000000
+      },
+      "cardByStaff": {
+        "0": 3430000,
+        "1": 170650000,
+        "2": 246970000,
+        "3": 1970000,
+        "4": 0
+      },
+      "bccsDv098": 1675000,
+      "bccsBankPlus": 14110000,
+      "bccsGrandTotal": 15785000,
+      "erpProductTotal": 459785000,
+      "erpProductItemCount": 21,
+      "erpProductQtyOut": 4255051,
+      "erpProductQtyRet": 3,
+      "estimatedBmCash": 36765000
+    },
+    "calcDay": {
+      "bmCash": [
+        2000000,
+        5000000,
+        10000000,
+        2000000,
+        17765000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dvCash": [
+        -215000,
+        9060000,
+        265000,
+        555000,
+        3540000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "staffChot": [
+        1785000,
+        14060000,
+        10265000,
+        2555000,
+        21305000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "staffNop": [
+        1785000,
+        14060000,
+        10265000,
+        2555000,
+        21305000,
+        0,
+        0,
+        0,
+        0
+      ],
+      "staffDiff": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tongBM": 36765000,
+      "tongDV": 13205000,
+      "tongChot": 49970000,
+      "tongNopNV": 49970000,
+      "tongDiffNV": 0,
+      "totalDenoms": [
+        98,
+        3,
+        0,
+        6,
+        1,
+        3,
+        4,
+        0,
+        0
+      ],
+      "splitBM": [
+        73,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      "splitDV": [
+        25,
+        2,
+        0,
+        5,
+        1,
+        2,
+        3,
+        0,
+        0
+      ],
+      "sumSplitBM": 36765000,
+      "sumSplitDV": 13205000,
+      "diffSplitBM": 0,
+      "diffSplitDV": 0,
+      "wordsBM_ngan": "Ba mươi sáu triệu bảy trăm sáu mươi lăm ngàn đồng chẵn",
+      "wordsDV_ngan": "Mười ba triệu hai trăm linh năm ngàn đồng chẵn"
+    },
+    "hd098": {
+      "fileName": "LAP_HD_098_01.12.2026.xlsx",
+      "total": 1675000,
+      "headers": [
+        "Tên Sản phẩm",
+        "Đơn vị tính",
+        "Số lượng",
+        "Đơn giá chưa VAT",
+        "Thành tiền chưa VAT",
+        "Thuế suất",
+        "Tiền thuế",
+        "Thành tiền có VAT"
+      ],
+      "rows": [
+        {
+          "code": "DS_DD",
+          "name": "Khách hàng yêu cầu do mất, hỏng sim",
+          "qty": 21,
+          "amt": 210000
+        },
+        {
+          "code": "GSCD_BCCS2",
+          "name": "GSCD- Giữ sim chuyển đổi thuê bao TS sang TT",
+          "qty": 1,
+          "amt": 25000
+        },
+        {
+          "code": "HMXNK_TT",
+          "name": "Hòa mạng gói cước trả trước cho Kênh XNK",
+          "qty": 8,
+          "amt": 600000
+        },
+        {
+          "code": "TNCM_TT",
+          "name": "Phí hòa mạng",
+          "qty": 2,
+          "amt": 150000
+        },
+        {
+          "code": "YCCN_TT",
+          "name": "Chuyển nhượng TB trả trước thu phí",
+          "qty": 1,
+          "amt": 25000
+        },
+        {
+          "code": "ESIM_TRASNA",
+          "name": "ESIM_TRASNA",
+          "qty": 11,
+          "amt": 165000
+        },
+        {
+          "code": "SIMT_Multi_4G",
+          "name": "Sim trắng multi 4G",
+          "qty": 20,
+          "amt": 500000
+        }
+      ]
+    },
+    "handoverXls": {
+      "fileName": "So_Ban_Giao_CuoiNgay_HNI23_2026-12-01.xls",
+      "worksheetName": "Ban_Giao_Ca",
+      "totalBM": 36550000,
+      "totalDV": 13420000,
+      "totalCombined": 49970000,
+      "blankHandwriteRows": 2
+    },
+    "staffSlipXls_Phuong": {
+      "fileNamePrefix": "Phieu_Chot_Tien_PHUONG_2026-12-01.xls",
+      "worksheetName": "Phieu_NV",
+      "totalNop": 21305000,
+      "totalBills": 46,
+      "words_nghin": "Hai mươi mốt triệu ba trăm linh năm nghìn đồng chẵn./."
+    },
+    "monthXls": {
+      "fileName": "Chot_Tien_HNI23_2026-12.xls",
+      "sheetCount": 32,
+      "firstSheet": "KIEM_TRA_NHANH"
+    }
+  },
+  "image_png_merge": {
+    "rangeLabel": "05/12-06/12/2026",
+    "depositor": "PHẠM VĂN THẮNG",
+    "mergeFrom": 5,
+    "mergeTo": 6,
+    "targetBM": 73940000,
+    "targetDV": 53965482,
+    "availDenoms": [
+      204,
+      102,
+      42,
+      18,
+      13,
+      9,
+      6,
+      6,
+      14
+    ],
+    "availTotal": 127906000,
+    "splitBM": [
+      147,
+      2,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0
+    ],
+    "splitDV": [
+      57,
+      100,
+      42,
+      18,
+      11,
+      9,
+      6,
+      6,
+      14
+    ],
+    "sumSplitBM": 73940000,
+    "sumSplitDV": 53966000,
+    "wordsBM_ngan": "Bảy mươi ba triệu chín trăm bốn mươi ngàn đồng chẵn",
+    "wordsDV_ngan": "Năm mươi ba triệu chín trăm sáu mươi sáu ngàn đồng chẵn"
+  },
+  "image_2_png_day6_phuong": {
+    "date": "06/12/2026",
+    "day": 6,
+    "staffSlot": 4,
+    "staffName": "Phương",
+    "erp": 1739000,
+    "mb_qr_code": 499000,
+    "dv098": 14720000,
+    "bmCash": 1240000,
+    "dvCash": 14720000,
+    "staffChot": 15960000,
+    "staffDenoms": [
+      31,
+      1,
+      1,
+      1,
+      4,
+      2,
+      2,
+      0,
+      0
+    ],
+    "staffNop": 15960000,
+    "staffDiff": 0,
+    "confirmTime": "15:47",
+    "rollingDebtExample": {
+      "day5SatSubmit": "Không",
+      "day5BM": 30000000,
+      "day5DV": 5000000,
+      "day6IsOff": true,
+      "day6_n1_erp": 30000000,
+      "day6_n1_dv": 5000000,
+      "day6_totalDebtERP": 31240000,
+      "day6_totalDebtDV": 19720000,
+      "day7_n1_erp": 0,
+      "day7_n1_dv": 0
+    }
+  }
+}

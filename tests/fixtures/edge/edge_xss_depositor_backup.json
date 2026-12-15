@@ -1,0 +1,340 @@
+{
+  "__hni23_snapshot": true,
+  "version": "V12.0",
+  "savedAt": 1796551200000,
+  "customDepositors": [
+    {
+      "id": "dep1');window.__xssFired=1;//",
+      "name": "NGUOI NOP XSS MOT",
+      "fullNameVN": "NGƯỜI NỘP XSS MỘT",
+      "signName": "Người Nộp XSS Một",
+      "idNo": "001090000091",
+      "issuedDate": "10/10/2024",
+      "issuedBy": "Bộ Công An",
+      "placeVN": "Cục trưởng Cục cảnh sát QLHC về TTXH",
+      "phone": "0980000091",
+      "address": "HNI23 282 MINH KHAI",
+      "fullAddressVN": "HNI23 - HNI, 282 Minh khai, Tổ dân phố 20, P. Tương Mai, Hà Nội"
+    },
+    {
+      "id": "dep_<img src=x onerror=window.__xssFired=1>",
+      "name": "NGUOI NOP XSS HAI",
+      "fullNameVN": "NGƯỜI NỘP <script>window.__xssFired=1</script>",
+      "signName": "Người Nộp XSS Hai",
+      "idNo": "001090000092",
+      "issuedDate": "11/10/2024",
+      "issuedBy": "Bộ Công An",
+      "placeVN": "Cục trưởng Cục cảnh sát QLHC về TTXH",
+      "phone": "0980000092",
+      "address": "HNI23 282 MINH KHAI",
+      "fullAddressVN": "HNI23 - HNI, 282 Minh khai, Tổ dân phố 20, P. Tương Mai, Hà Nội"
+    },
+    {
+      "id": "custom_trang",
+      "name": "NGUYEN THU TRANG",
+      "fullNameVN": "NGUYỄN THU TRANG",
+      "signName": "Nguyễn Thu Trang",
+      "idNo": "001090000093",
+      "issuedDate": "12/10/2024",
+      "issuedBy": "Bộ Công An",
+      "placeVN": "Cục trưởng Cục cảnh sát QLHC về TTXH",
+      "phone": "0980000093",
+      "address": "HNI23 282 MINH KHAI",
+      "fullAddressVN": "HNI23 - HNI, 282 Minh khai, Tổ dân phố 20, P. Tương Mai, Hà Nội"
+    }
+  ],
+  "db": {
+    "2026-12": {
+      "staff": [
+        {
+          "name": "Toán",
+          "erpCode": "700102",
+          "bccs": "2200240005 | TOANLN4_HNI_PTST_DLXNK - Lê Ngọc Toán"
+        },
+        {
+          "name": "Dũng",
+          "erpCode": "700104",
+          "bccs": "2200240005 | DUNGCV6_HNI_NVBH_DLXNK - Chu Việt Dũng"
+        },
+        {
+          "name": "Trang",
+          "erpCode": "700101",
+          "bccs": "2200240005 | TRANGNV903_HNI_NVBH_DLXNK - Nguyễn Thu Trang"
+        },
+        {
+          "name": "Đức Anh",
+          "erpCode": "700103",
+          "bccs": "2200240005 | ANHNV901_HNI_NVBH_DLXNK - Nguyễn Đức Anh"
+        },
+        {
+          "name": "Phương",
+          "erpCode": "849901",
+          "bccs": "2200240005 | PHUONGNV02_HNI_NVBH_DLXNK - Đinh Thanh Phương"
+        },
+        {
+          "name": "NV6",
+          "erpCode": "",
+          "bccs": ""
+        },
+        {
+          "name": "NV7",
+          "erpCode": "",
+          "bccs": ""
+        },
+        {
+          "name": "NV8",
+          "erpCode": "",
+          "bccs": ""
+        },
+        {
+          "name": "NV9",
+          "erpCode": "",
+          "bccs": ""
+        }
+      ],
+      "defaultSatSubmit": "Có",
+      "depositorKey": "toan",
+      "prevERP": 0,
+      "prevDV": 0,
+      "holidays": [],
+      "mergeFrom": 1,
+      "mergeTo": 1,
+      "days": {
+        "1": {
+          "locked": false,
+          "isOff": false,
+          "satSubmit": "Có",
+          "note": "Ca ngày 01/12/2026 • <img src=x onerror=window.__xssFired=1>",
+          "vals": {
+            "erp": [
+              5430000,
+              175650000,
+              256970000,
+              3970000,
+              17765000,
+              0,
+              0,
+              0,
+              0
+            ],
+            "mb_qr_code": [
+              3430000,
+              169040000,
+              235580000,
+              1970000,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "payoo": [
+              0,
+              1610000,
+              1390000,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "vnpay": [
+              0,
+              0,
+              10000000,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "dv098": [
+              285000,
+              250000,
+              265000,
+              555000,
+              320000,
+              0,
+              0,
+              0,
+              0
+            ],
+            "bank": [
+              0,
+              10000000,
+              0,
+              0,
+              4110000,
+              0,
+              0,
+              0,
+              0
+            ],
+            "ck_dv": [
+              500000,
+              1190000,
+              0,
+              0,
+              890000,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "staffDenoms": [
+            [
+              3,
+              1,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              28,
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              20,
+              1,
+              0,
+              1,
+              0,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              5,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              42,
+              1,
+              0,
+              2,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "splitBM": [
+            73,
+            1,
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "splitDV": [
+            25,
+            2,
+            0,
+            5,
+            1,
+            2,
+            3,
+            0,
+            0
+          ],
+          "staffNotes": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "hd098": {
+            "fileName": "<script>window.__xssFired=1</script>.xlsx",
+            "period": "01/12/2026",
+            "total": 1675000,
+            "rows": [
+              {
+                "code": "DS_DD",
+                "name": "Khách hàng yêu cầu do mất, hỏng sim",
+                "qty": 21,
+                "price": 10000,
+                "amt": 210000,
+                "cat": "Làm dịch vụ tại CHTT"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

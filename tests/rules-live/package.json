@@ -1,0 +1,13 @@
+{
+  "name": "hni23-rules-live-check",
+  "private": true,
+  "type": "module",
+  "description": "Kiểm tra trên Firebase THẬT bằng cửa hàng thử riêng + tài khoản thử tạm (tự dọn sạch): Rules NV hôm nay/hôm qua (live-check) và đồng bộ nhiều máy cùng ghi (sync-check).",
+  "scripts": {
+    "check": "node live-check.mjs",
+    "sync": "node sync-check.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "14.6.0"
+  }
+}

@@ -1,0 +1,102 @@
+// API của app cho phần nằm ngoài khối module.
+// main.js gắn đối tượng này lên window.HNI. Từ V18.1 nút bấm không dùng nó nữa (xem core/ui-actions.js); chỉ còn 2 nơi:
+//   1. Công cụ tờ rơi src/toroi/host.js (script riêng).
+//   2. Kiểm thử E2E (page.evaluate) — tests/e2e/*.py.
+// File do tools/lint/gen-app-api.mjs sinh ra; CI (architecture.mjs) báo lỗi khi thiếu/thừa tên. Đừng sửa tay.
+// Biến trạng thái được đọc/ghi qua getter/setter (ghi đi qua hàm setX của kho trạng thái).
+import { pushDirtyChangesToCloud } from "./cloud-sync/11-push-dirty.js";
+import { closeCloudSyncModal, openCloudSyncModal } from "./cloud-sync/15-cloud-modal-ui.js";
+import { buildCompactDbForStorage, flushPendingIdbWrites, getMonthKey, safeStorageSet, saveDB } from "./core/01-core-dialogs-state.js";
+import { calcDay, ensureMonth } from "./core/02-month-day-calc.js";
+import { setHtml } from "./core/safe-html.js";
+import { registerToroi } from "./core/toroi-bridge.js";
+import { uiConfirm, uiPrompt } from "./core/ui-dialogs.js";
+import { getDebtMergeCarriedMap, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
+import { escXml, showQuickToast } from "./print-export-storage/03-export-excel-json.js";
+import { openImportJsonModal, openMonthBackupModal } from "./print-export-storage/04-month-backup-storage.js";
+import { resetIdleTimer } from "./print-export-storage/05-file-password.js";
+import { markLocalUpdatedAndSync } from "./print-export-storage/07-folder-sync-portable.js";
+import { getDayStaffName } from "./pure/day-staff.js";
+import { autoSplit } from "./pure/deposit-split.js";
+import { openCalendarNavModal, renderApp, renderTabs, toggleAllOtherRows } from "./render-views/02-render-views.js";
+import { openSummaryPopup } from "./render-views/07-summary-settings-views.js";
+import { closeBankReconcileModal, openBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile.js";
+import { computeCardReconcileForCurrentMonth, openCardReconcileModal } from "./reports-import/14-card-report-reconcile.js";
+import { cloudInFlightKeys, cloudPushInFlight, cloudUser, fbDb, setCloudInFlightKeys, setCloudPushInFlight, setCloudUser, setFbDb } from "./state/cloud-sync.js";
+import { calcDayRenderCache, clientErrCount, clientErrQueue, db, dbDataRevision, setCalcDayRenderCache, setClientErrCount, setClientErrQueue, setDb, setDbDataRevision } from "./state/core.js";
+import { setShowAllOtherRows, showAllOtherRows } from "./state/render.js";
+import { bankRecPendingFiles, cardRecData, setBankRecPendingFiles, setCardRecData } from "./state/reports-import.js";
+import { lateSubmitSent, setLateSubmitSent } from "./state/undo-auth-admin.js";
+import { openClientErrorLog, sendLateSubmitToCloud } from "./undo-auth-admin/04-late-submits-audit-backup.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "./undo-auth-admin/06-staff-code-unlock.js";
+import { blockIfStaffCloudAccount } from "./undo-auth-admin/07-act-as-staff.js";
+import { getMgrTodoItems, mgrTodoApproveDiff } from "./undo-auth-admin/08-manager-shortcuts-approvals.js";
+
+export const HNI = Object.freeze({
+  autoSplit,
+  get bankRecPendingFiles() { return bankRecPendingFiles; },
+  set bankRecPendingFiles(v) { setBankRecPendingFiles(v); },
+  blockIfStaffCloudAccount,
+  buildCompactDbForStorage,
+  calcDay,
+  get calcDayRenderCache() { return calcDayRenderCache; },
+  set calcDayRenderCache(v) { setCalcDayRenderCache(v); },
+  get cardRecData() { return cardRecData; },
+  set cardRecData(v) { setCardRecData(v); },
+  get clientErrCount() { return clientErrCount; },
+  set clientErrCount(v) { setClientErrCount(v); },
+  get clientErrQueue() { return clientErrQueue; },
+  set clientErrQueue(v) { setClientErrQueue(v); },
+  closeBankReconcileModal,
+  closeCloudSyncModal,
+  get cloudInFlightKeys() { return cloudInFlightKeys; },
+  set cloudInFlightKeys(v) { setCloudInFlightKeys(v); },
+  get cloudPushInFlight() { return cloudPushInFlight; },
+  set cloudPushInFlight(v) { setCloudPushInFlight(v); },
+  get cloudUser() { return cloudUser; },
+  set cloudUser(v) { setCloudUser(v); },
+  computeCardReconcileForCurrentMonth,
+  get db() { return db; },
+  set db(v) { setDb(v); },
+  get dbDataRevision() { return dbDataRevision; },
+  set dbDataRevision(v) { setDbDataRevision(v); },
+  ensureMonth,
+  escXml,
+  get fbDb() { return fbDb; },
+  set fbDb(v) { setFbDb(v); },
+  flushPendingIdbWrites,
+  getDayStaffName,
+  getDebtMergeCarriedMap,
+  getMgrTodoItems,
+  getMonthKey,
+  isRealStaffAccount,
+  isStaffCloudAccount,
+  get lateSubmitSent() { return lateSubmitSent; },
+  set lateSubmitSent(v) { setLateSubmitSent(v); },
+  markLocalUpdatedAndSync,
+  mgrTodoApproveDiff,
+  openBankReconcileModal,
+  openCalendarNavModal,
+  openCardReconcileModal,
+  openClientErrorLog,
+  openCloudSyncModal,
+  openImportJsonModal,
+  openMonthBackupModal,
+  openSummaryPopup,
+  pushDirtyChangesToCloud,
+  registerToroi,
+  renderApp,
+  renderTabs,
+  resetIdleTimer,
+  safeStorageSet,
+  saveDB,
+  sendLateSubmitToCloud,
+  setHtml,
+  get showAllOtherRows() { return showAllOtherRows; },
+  set showAllOtherRows(v) { setShowAllOtherRows(v); },
+  showQuickToast,
+  toggleAllOtherRows,
+  uiConfirm,
+  uiPrompt,
+  updSplit,
+});

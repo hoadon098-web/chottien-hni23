@@ -1,0 +1,26 @@
+name = "hni23-gateway"
+main = "hni23-gateway.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "chot-tien-hni23"
+FIREBASE_DB_URL = "https://chot-tien-hni23-default-rtdb.asia-southeast1.firebasedatabase.app"
+DEFAULT_STORE_ID = "HNI23"
+# Chỉ trang app chính thức được gọi Gateway từ trình duyệt. Thêm tên miền khác (cách nhau dấu phẩy) nếu cần.
+ALLOWED_ORIGINS = "https://chottien.hni23.workers.dev,https://hni23.netlify.app"
+EOD_CRON_HOUR_VN = "22"
+EOD_CRON_MINUTE_VN = "30"
+
+[triggers]
+# Chạy định kỳ mỗi 15 phút để tự kiểm tra giờ chốt cuối ngày UTC+7 (Việt Nam)
+crons = ["*/15 * * * *"]
+
+# Cài các Secret nhạy cảm bằng lệnh `npx wrangler secret put ...` (KHÔNG ghi trực tiếp vào file này):
+#   wrangler secret put FIREBASE_CLIENT_EMAIL
+#   wrangler secret put FIREBASE_PRIVATE_KEY
+#   wrangler secret put TELEGRAM_BOT_TOKEN
+#   wrangler secret put TELEGRAM_CHAT_ID
+#   wrangler secret put ZALO_BOT_TOKEN
+#   wrangler secret put ZALO_CHAT_ID
+#   wrangler secret put ZALO_WEBHOOK_URL
+#   wrangler secret put ZALO_WEBHOOK_SECRET

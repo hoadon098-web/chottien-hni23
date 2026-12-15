@@ -1,0 +1,72 @@
+// ==================== V7.5: ADMIN — CHUYỂN CỬA HÀNG (tách riêng số liệu từng cửa hàng trên máy) ====================
+// Chạy TRƯỚC khi app đọc localStorage: cất toàn bộ số liệu của cửa hàng cũ vào ngăn riêng, lấy số liệu cửa hàng mới ra.
+// Không bao giờ để số liệu cửa hàng này lẫn sang Cloud của cửa hàng khác.
+(function () {
+  var PEND = "hni23_store_switch_pending_v1";
+  var STASH = "hni23_store_stash_v1::";
+  var GLOBAL_KEYS = {
+    "hni23_firebase_cloud_cfg_v1": 1, "hni23_store_switch_pending_v1": 1, "hni23_region_stores_v1": 1,
+    "hni23_sec_collapse_v1": 1, "hni23_auto_update_guard": 1, "hni23_toroi_state_v1": 1,
+    "hni23_cloud_shared_machine_v1": 1, "hni23_pw_rate_limit_v1": 1, "hni23_late_submit_sent_v1": 1
+  };
+  window.__HNI23_STORE_SWITCH_KEYS = { PEND: PEND, STASH: STASH, GLOBAL_KEYS: GLOBAL_KEYS };
+  function isStoreKey(k) { return typeof k === "string" && k.indexOf("hni") === 0 && !Object.prototype.hasOwnProperty.call(GLOBAL_KEYS, k) && k.indexOf(STASH) !== 0; }
+  // Tab khác vừa chuyển cửa hàng -> tab này ngừng ghi bộ nhớ ngay rồi tải lại (tránh ghi số liệu cửa hàng cũ đè lên cửa hàng mới)
+  window.addEventListener("storage", function (e) {
+    if (!e || e.key !== PEND || !e.newValue || window.__hni23StoreSwitching) return;
+    window.__hni23StoreSwitching = true;
+    try {
+      Storage.prototype.setItem = function () {};
+      Storage.prototype.removeItem = function () {};
+    } catch (er) {}
+    try {
+      var d = document.createElement("div");
+      d.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.88);color:#fff;display:flex;align-items:center;justify-content:center;font:700 18px system-ui;text-align:center;padding:20px";
+      d.textContent = "🔁 Đã chuyển cửa hàng ở cửa sổ khác — đang tải lại...";
+      document.body.appendChild(d);
+    } catch (er) {}
+    setTimeout(function () { location.reload(); }, 1200);
+  });
+  var p = null;
+  try { p = JSON.parse(localStorage.getItem(PEND) || "null"); } catch (e) { p = null; }
+  if (!p || typeof p.from !== "string" || typeof p.to !== "string" || !p.from || !p.to || p.from === p.to) {
+    try { localStorage.removeItem(PEND); } catch (e) {}
+    // V8.0: chỉ còn HNI23 — máy đang giữ số liệu cửa hàng khác (bản V7.5 đã chuyển cửa hàng) thì tự trả về HNI23
+    var homeStash = null;
+    try { homeStash = localStorage.getItem(STASH + "HNI23"); } catch (e) {}
+    if (!homeStash) return;
+    p = { from: "KHAC_" + Date.now(), to: "HNI23", backHome: true };
+  }
+  var keys = [];
+  for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (isStoreKey(k)) keys.push(k); }
+  var data = {};
+  keys.forEach(function (k) {
+    var val = localStorage.getItem(k);
+    if (val !== null) data[k] = val;
+  });
+  try {
+    localStorage.setItem(STASH + p.from, JSON.stringify({ savedAt: Date.now(), data: data }));
+  } catch (err) {
+    // Bộ nhớ trình duyệt đầy -> KHÔNG chuyển, trả lại cấu hình cũ, giữ nguyên số liệu
+    if (p.backHome) window.__hni23BlockCloud = true; // không đưa số liệu cửa hàng khác lên Cloud HNI23
+    if (!p.backHome) try {
+      if (p.prevCfgRaw === null || p.prevCfgRaw === undefined) localStorage.removeItem("hni23_firebase_cloud_cfg_v1");
+      else if (typeof p.prevCfgRaw === "string") localStorage.setItem("hni23_firebase_cloud_cfg_v1", p.prevCfgRaw);
+      localStorage.removeItem(PEND);
+    } catch (e2) {}
+    window.__hni23StoreSwitchError = "Bộ nhớ trình duyệt đầy nên CHƯA chuyển được sang " + p.to + ". Số liệu " + p.from + " giữ nguyên. Hãy tải Sao lưu rồi xóa bớt dữ liệu cũ.";
+    return;
+  }
+  keys.forEach(function (k) { localStorage.removeItem(k); });
+  var incoming = null;
+  try { incoming = JSON.parse(localStorage.getItem(STASH + p.to) || "null"); } catch (e) { incoming = null; }
+  if (incoming && !Array.isArray(incoming) && incoming.data && typeof incoming.data === "object" && !Array.isArray(incoming.data)) {
+    Object.keys(incoming.data).forEach(function (k) {
+      if (!isStoreKey(k) || typeof incoming.data[k] !== "string") return;
+      try { localStorage.setItem(k, incoming.data[k]); } catch (e) {}
+    });
+  }
+  try { localStorage.removeItem(STASH + p.to); } catch (e) {}
+  try { localStorage.removeItem(PEND); } catch (e) {}
+  window.__hni23StoreSwitched = { from: p.from, to: p.to, restored: !!(incoming && incoming.data) };
+})();

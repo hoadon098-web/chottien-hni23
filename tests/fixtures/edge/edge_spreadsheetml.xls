@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Worksheet ss:Name="ERP">
+  <Table>
+   <Row><Cell><Data ss:Type="String">BÁO CÁO DOANH SỐ BÁN HÀNG THEO NHÂN VIÊN</Data></Cell></Row>
+   <Row><Cell><Data ss:Type="String">Từ ngày</Data></Cell><Cell><Data ss:Type="String">: 05/12/2026 00:00</Data></Cell></Row>
+   <Row><Cell><Data ss:Type="String">Đến ngày</Data></Cell><Cell><Data ss:Type="String">: 05/12/2026 23:59</Data></Cell></Row>
+   <Row>
+    <Cell><Data ss:Type="String">STT</Data></Cell>
+    <Cell><Data ss:Type="String">MÃ NHÂN VIÊN</Data></Cell>
+    <Cell><Data ss:Type="String">HỌ TÊN NHÂN VIÊN</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="String">DOANH SỐ BÁN</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="Number">1</Data></Cell>
+    <Cell><Data ss:Type="String">700101</Data></Cell>
+    <Cell><Data ss:Type="String">Nguyễn Thu Trang</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">4200000</Data></Cell>
+   </Row>
+   <Row>
+    <Cell ss:Index="3"><Data ss:Type="String">Tổng cộng</Data></Cell>
+    <Cell ss:Index="6"><Data ss:Type="Number">4200000</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>

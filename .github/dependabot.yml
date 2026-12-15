@@ -1,0 +1,42 @@
+# Tự mở PR khi công cụ build/test có bản mới (mỗi tuần, gộp chung để ít PR).
+# Firebase SDK mà app nạp từ gstatic do workflow weekly-checks.yml theo dõi riêng (cần sửa cả app lẫn test).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Ho_Chi_Minh
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directories:
+      - "/tools/lint"
+      - "/tools/minify"
+      - "/tests/e2e"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Ho_Chi_Minh
+    groups:
+      build-tools:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: "/tests/rules"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Ho_Chi_Minh
+    ignore:
+      # Alias này phải khớp FIREBASE_SDK_VER của app, nâng cùng lúc với app (xem weekly-checks.yml).
+      - dependency-name: "firebase-web-sdk"
+    groups:
+      rules-test:
+        patterns: ["*"]

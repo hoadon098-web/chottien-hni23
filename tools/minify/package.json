@@ -1,0 +1,8 @@
+{
+  "name": "hni23-minify",
+  "private": true,
+  "description": "Thu gọn (chỉ bỏ khoảng trắng & chú thích, giữ nguyên tên hàm/biến) các <script> nội tuyến khi build bản phát hành: python3 build.py --minify.",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
