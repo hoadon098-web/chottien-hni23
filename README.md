@@ -13,7 +13,7 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, 4 biểu tượng `.png`)
   - `src/firebase.rules.json` — Quy tắc bảo mật chuẩn cho Firebase Realtime Database (tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
-- `worker/` — **Cloudflare Worker Gateway (`V19.2`)** (`hni23-gateway.js`, `wrangler.toml`) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), và Cron Trigger tự tổng kết cuối ngày theo giờ Việt Nam (`UTC+7`).
+- `worker/` — **Cloudflare Worker Gateway (`V19.3`)** (`hni23-gateway.js`, `wrangler.toml`) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), và Cron Trigger tự tổng kết cuối ngày theo giờ Việt Nam (`UTC+7`).
 - `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 5 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Pages / Cloudflare Worker / Netlify.
 - `tests/*.test.js` — Bộ kiểm thử đơn vị Node (`core`, `m1-reports-import`, `m2-cloud-security`, `m3-ui-state`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
 - `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **9 file PWA** (từ V18.2 font chữ nằm riêng ở `hni-fonts.css`) (`--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 5 bộ Node unit test.
@@ -30,14 +30,14 @@ node --test tests/*.test.js
 
 Bản phát hành (CI dùng) được **thu gọn JS** bằng esbuild: chỉ bỏ khoảng trắng & chú thích, giữ nguyên tên hàm/biến, nên trang nhẹ hơn khoảng 10% (gzip ~636 KB → ~572 KB) mà hành vi không đổi. Cần cài 1 lần `cd tools/minify && npm ci`, rồi `python3 build.py --minify` (hoặc `scripts/pipeline.py --minify`). Khi cần gỡ lỗi theo số dòng, build không có `--minify`.
 
-Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V19.2/`), gồm:
+Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V19.3/`), gồm:
 `index.html`, `toroi.b64`, `sw.js`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.
 
 Có thể mở trực tiếp `web_<APP_VERSION>/index.html` trên máy (qua `file://`) hoặc kéo thả cả thư mục lên Cloudflare Pages / Netlify Drop / hosting HTTPS.
 
 ## Thứ tự triển khai bản mới không gián đoạn
 
-1. Đưa thư mục `web_<APP_VERSION>/` (VD `web_V19.2/`) lên web/hosting (hoặc chạy pipeline tự động `.github/workflows/ci-deploy.yml`).
+1. Đưa thư mục `web_<APP_VERSION>/` (VD `web_V19.3/`) lên web/hosting (hoặc chạy pipeline tự động `.github/workflows/ci-deploy.yml`).
 2. Rules Firebase được **deploy tự động** bởi job `deploy-firebase` trong `.github/workflows/ci-deploy.yml` mỗi khi push lên `master` có thay đổi `src/firebase.rules.json` / `firebase.json` (cần secret `FIREBASE_SERVICE_ACCOUNT`, xem mục *Tự động deploy Firebase* bên dưới). Cách thủ công: vào **Firebase Console → Realtime Database → Rules**, bấm nút **📋 Copy Rules Firebase** trong app (hoặc copy từ `firebase.rules.json`) rồi dán đè & **Publish** (bổ sung nhánh `notifySecrets`, `notifyQueue`, `notifySent` và `mustChangePw`).
 3. *(Tùy chọn khuyến nghị)* Deploy `worker/hni23-gateway.js` lên Cloudflare Workers theo hướng dẫn `worker/README.md`, sau đó dán URL Worker vào **Cài đặt & Phân quyền → ⚡ Cloud Gateway & Thông báo tự động** để bật tạo/đặt lại MK không cần Console và Cron báo cáo cuối ngày UTC+7.
 
@@ -68,6 +68,11 @@ Biến tùy chọn (GitHub Actions → Variables): `WEB_URL`, `GATEWAY_URL` (đ�
 - Sau deploy, job mở trang Netlify tới khi đúng số phiên bản mới (tối đa ~2 phút). Sai thì tự khôi phục bản Netlify trước đó (API `restore`) và báo lỗi.
 - Cần 2 secret GitHub: `NETLIFY_AUTH_TOKEN` (Netlify → User settings → Applications → Personal access tokens) và `NETLIFY_SITE_ID` (Netlify → Project configuration → Project ID). Thiếu secret thì job bỏ qua. Biến tùy chọn `NETLIFY_URL` (mặc định `https://hni23.netlify.app`).
 - Gateway cho phép thêm tên miền `https://hni23.netlify.app` (`ALLOWED_ORIGINS` trong `worker/wrangler.toml`). Đăng nhập Firebase trên tên miền Netlify cần thêm `hni23.netlify.app` vào **Firebase Console → Authentication → Settings → Authorized domains**.
+
+## Điểm mới V19.3
+
+- Chuyển sang repo public mới `chottien-hni23` (chạy GitHub Actions miễn phí); dữ liệu test đã thay bằng dữ liệu giả.
+- Sửa bài E2E T1-F18-04: bảng Bán máy và Dịch vụ đều có nút "Khoản khác", bài test bấm nút đầu.
 
 ## Điểm mới V19.2
 
