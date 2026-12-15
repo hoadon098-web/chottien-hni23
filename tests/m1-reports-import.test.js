@@ -686,6 +686,17 @@ function loadM1Sandbox() {
   sandbox.globalThis = sandbox;
 
   vm.createContext(sandbox);
+  // V19.3: ghim đồng hồ sandbox lúc 12:00 giờ VN (05:00 UTC) của ngày VN hôm nay, chạy tiếp theo thời gian thật.
+  // Trước đây unit test chạy theo giờ thật nên hỏng từ 23h tới 24h giờ VN (V19.0: NV tự khóa sổ ngày hôm nay lúc 23h).
+  vm.runInContext(`(() => {
+    const RealDate = Date, start = RealDate.now(), n = new RealDate(start + 7 * 3600000);
+    const base = RealDate.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 5, 0, 0);
+    class PinnedDate extends RealDate {
+      constructor(...a) { if (a.length === 0) super(base + (RealDate.now() - start)); else super(...a); }
+      static now() { return base + (RealDate.now() - start); }
+    }
+    globalThis.Date = PinnedDate;
+  })()`, sandbox);
   vm.runInContext(combined, sandbox, { filename: "hni23-m1-bundle.js" });
 
   sandbox.__saveDBCalls = [];
@@ -2094,7 +2105,7 @@ test("19. Month-wide Search (buildMonthSearchCorpus, parseSearchAmountToken, doe
   d.calcLog["erp-1"] = [{ time: "10:00", expr: "10tr+2,5tr", result: 12500000 }];
   d.cardItems = [{ id: "c_ms_1", key: "vnpay", staffIdx: 2, amount: 1500000, detail: "03/12/2026 | MP99 | HNI23 | Trang | Nguyễn Thị Lan | FT26999 | VNPay" }];
   d.ckDvReport = {
-    total: 500000, count: 1, fileName: "ck.xlsx", uploadedAt: Date.now(),
+    total: 500000, count: 1, fileName: "ck.xlsx", uploadedAt: sb.Date.now(),
     items: [{ date: "03/12/2026", counterAcc: "123", ref: "FT26335001", desc: "CK Khách Lan", amount: 500000 }],
     excludedItems: [{ date: "03/12/2026", counterAcc: "", ref: "TT260001", desc: "Quầy", amount: 2500000, reason: "TT" }],
     excludedTotal: 2500000
@@ -2558,7 +2569,7 @@ test("30. buildMonthSearchCorpus cacheKey isolates Manager vs Staff/Preview/ActA
     { id: "c2", key: "vnpay", staffIdx: 2, amount: 2000000, detail: "Colleague card" }
   ];
   d.ckDvReport = {
-    total: 500000, count: 1, fileName: "ck.xlsx", uploadedAt: Date.now(),
+    total: 500000, count: 1, fileName: "ck.xlsx", uploadedAt: sb.Date.now(),
     items: [{ date: "03/12/2026", counterAcc: "1", ref: "FT1", desc: "CK secret", amount: 500000 }],
     excludedItems: [], excludedTotal: 0
   };
@@ -3996,7 +4007,7 @@ test("48. mergeCardPoolInto & Staff 0-row Card upload persistence: saveDB, pullM
   dB.cardPool = [{ id: newId, key: "payoo", owner: 1, ownerName: "Toán", amount: 300000, detail: newDetail }];
   dB.cardItems = [{ id: legacyId, key: "payoo", staffIdx: 1, amount: 300000, detail: "Old" }];
   dB.cardClaims[0] = [{ id: legacyId, from: 1, ts: 1000 }];
-  dB.sharedReports.card = { text: singleCardTsv, fileName: "card_shared.tsv", uploadedAt: Date.now(), by: "Toán" };
+  dB.sharedReports.card = { text: singleCardTsv, fileName: "card_shared.tsv", uploadedAt: sb.Date.now(), by: "Toán" };
   vm.runInContext(`cloudUser = { uid: "u0", email: "phuong@hni23.vn" }; cloudServerRole = "staff"; cloudStaffPinnedSlot = 0;`, sb);
 
   await sb.pullMySharedReports(td, ["card"]);
