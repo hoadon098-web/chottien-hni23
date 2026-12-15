@@ -1011,10 +1011,10 @@ test("V11.0 Manager note deletion persists across 3-way merge, slot overlay clea
 });
 
 test("V11.0 STAFF_ALWAYS_OPEN_KEYS keeps exact 9 staff rows open and blocks direct manual edits on restricted rows", async () => {
-  // V19.3: ghim đồng hồ sandbox lúc 12:00 giờ VN của ngày UTC hôm nay — trước đây bài này hỏng từ 23h tới 24h giờ VN
+  // V19.3: ghim đồng hồ sandbox lúc 12:00 giờ VN của ngày VN hôm nay — trước đây bài này hỏng từ 23h tới 24h giờ VN
   // (V19.0: NV tự khóa sổ ngày hôm nay lúc 23h).
   vm.runInContext(`(() => {
-    const RealDate = Date, start = RealDate.now(), n = new RealDate(start);
+    const RealDate = Date, start = RealDate.now(), n = new RealDate(start + 7 * 3600000);
     const base = RealDate.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 5, 0, 0);
     class PinnedDate extends RealDate {
       constructor(...a) { if (a.length === 0) super(base + (RealDate.now() - start)); else super(...a); }
@@ -1024,7 +1024,8 @@ test("V11.0 STAFF_ALWAYS_OPEN_KEYS keeps exact 9 staff rows open and blocks dire
     globalThis.Date = PinnedDate;
   })()`, sb);
   try {
-  const now = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate(), 5));
+  const vnD = new Date(Date.now() + 7 * 3600000);
+  const now = new Date(Date.UTC(vnD.getUTCFullYear(), vnD.getUTCMonth(), vnD.getUTCDate(), 5));
   const y = now.getFullYear();
   const mo = now.getMonth() + 1;
   const dToday = now.getDate();
