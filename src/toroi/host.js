@@ -54,7 +54,7 @@ function loadToRoiViaScriptTag() {
     sc.onload = () => {
       try { sc.remove(); } catch {}
       const val = unwrapToRoiB64(window.__HNI_TOROI_B64);
-      if (!val) reject(new Error("File toroi.b64 đang TRỐNG hoặc sai định dạng — kiểm tra đã để đủ 8 file cùng thư mục."));
+      if (!val) reject(new Error("File toroi.b64 đang TRỐNG hoặc sai định dạng — kiểm tra đã để đủ 13 file cùng thư mục."));
       else resolve(val);
     };
     sc.onerror = () => {

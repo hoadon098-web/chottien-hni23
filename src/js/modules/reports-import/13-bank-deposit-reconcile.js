@@ -1,6 +1,6 @@
 import { BANK_DEP_MAX_ITEMS } from "../pure/app-constants.js";
 import { bankRecPendingFiles, setBankRecPendingFiles } from "../state/reports-import.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { getInheritedTemplateForNewMonth, getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -9,8 +9,9 @@ import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { safeRenderApp } from "../data-mutations/04-data-mutations.js";
 import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { fmt, fmtSigned, vnDateParts } from "../pure/format-vn.js";
 import { hasOwn, sanitizeBankDeps } from "../pure/data-sanitize.js";
 import { isCrmDepositAcc, parseCkDvBankReport, stripAccentsVN } from "../pure/report-text.js";
 import { readReportFileToText } from "./03-smart-import.js";
@@ -148,15 +149,37 @@ export function getNextMonthHolidaySet(year, month) {
 }
 export function getNextBankDepositDay(dayNum, metaFn, year, month, nextHolidaysOpt) {
   const dim = new Date(year, month, 0).getDate();
+  const nY = month === 12 ? year + 1 : year;
+  const nM = month === 12 ? 1 : month + 1;
+  const nextMk = `${nY}-${String(nM).padStart(2, "0")}`;
+  const nm = (typeof db === "object" && db && hasOwn(db, nextMk)) ? db[nextMk] : null;
   let nextHol = nextHolidaysOpt || null;
+  /** @type {string | null} */
+  let inheritedSat = null;
   for (let k = dayNum + 1; k <= dayNum + 10; k++) {
     if (k <= dim) {
       const mt = metaFn(k);
       if (mt && mt.valid && !mt.isOff) return k;
     } else {
+      const nd = k - dim;
       const dow = new Date(year, month - 1, k).getDay();
       if (!nextHol) nextHol = getNextMonthHolidaySet(year, month);
-      if (dow !== 0 && !nextHol.has(k - dim)) return k;
+      let isSatOff = false;
+      if (dow === 6) {
+        let satChoice;
+        if (nm && typeof nm === "object") {
+          const dayRec = (nm.days && hasOwn(nm.days, String(nd))) ? nm.days[nd] : null;
+          satChoice = (dayRec && dayRec.satSubmit) ? dayRec.satSubmit : (nm.defaultSatSubmit || "Có");
+        } else {
+          // Tháng sau chưa tạo: dùng đúng cấu hình thứ 7 mà tháng mới sẽ kế thừa (như getDayMeta khi tháng được mở).
+          if (inheritedSat === null) {
+            try { inheritedSat = getInheritedTemplateForNewMonth(nextMk).defaultSatSubmit || "Có"; } catch { inheritedSat = "Có"; }
+          }
+          satChoice = inheritedSat;
+        }
+        isSatOff = satChoice !== "Có";
+      }
+      if (dow !== 0 && !isSatOff && !nextHol.has(nd)) return k;
     }
   }
   return dayNum + 1;
@@ -197,8 +220,10 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     const ss = slips.filter(s => s.acc === acc).sort((a, b) => a.day - b.day).map(s => ({ ...s, st: "", deps: [], groupDays: null, crmAmt: 0 }));
     const pool = tt.filter(x => x.a === acc).sort((a, b) => (a.abs - b.abs) || String(a.t).localeCompare(String(b.t)));
     const inWin = (s, x) => x.abs > s.day && x.abs <= Math.max(s.exp, s.day + 1) + BANK_DEP_WINDOW_DAYS - 1;
-    // CRM nộp trong khoảng (giấy nộp trước, ngày nộp của phiếu này] — chỉ TK Dịch vụ
-    const crmFor = (s, prevDay) => crm.filter(x => x.a === acc && x.abs > prevDay && x.abs <= s.day);
+    // CRM nộp trong khoảng (giấy nộp trước, ngày nộp của phiếu này]; giấy nộp CUỐI tháng còn được tính CRM đầu tháng sau
+    // (n: true) tới ngày nộp dự kiến của nó (vì không còn giấy nộp nào khác trong tháng nhận các khoản này).
+    const crmFor = (s, prevDay, isLast) => crm.filter(x => x.a === acc && !x.used && x.abs > prevDay
+      && (x.abs <= s.day || (isLast && x.n && x.abs <= s.exp)));
     // B1: khớp đúng số tiền, ưu tiên đúng ngày nộp dự kiến
     ss.forEach(s => {
       const cands = pool.filter(x => !x.used && inWin(s, x) && x.amt === s.amt);
@@ -224,19 +249,17 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
         }
       }
     }
-    // B3: TK Dịch vụ — tiền nộp quầy + CRM trong ngày = giấy nộp
-    if (acc === "dv") {
-      ss.forEach((s, i) => {
-        if (s.st) return;
-        const prevDay = i > 0 ? ss[i - 1].day : 0;
-        const cr = crmFor(s, prevDay);
-        const crSum = cr.reduce((a, x) => a + x.amt, 0);
-        if (!crSum) return;
-        if (crSum === s.amt) { cr.forEach(x => { x.used = true; }); s.st = "ok_crm"; s.deps = cr.slice(); s.crmAmt = crSum; return; }
-        const cand = pool.find(x => !x.used && inWin(s, x) && x.amt + crSum === s.amt);
-        if (cand) { cand.used = true; cr.forEach(x => { x.used = true; }); s.st = "ok_crm"; s.deps = [cand, ...cr]; s.crmAmt = crSum; }
-      });
-    }
+    // B3: tiền nộp quầy + CRM trong ngày = giấy nộp (cả TK Dịch vụ lẫn TK Bán máy đều có thể nộp qua máy CRM)
+    ss.forEach((s, i) => {
+      if (s.st) return;
+      const prevDay = i > 0 ? ss[i - 1].day : 0;
+      const cr = crmFor(s, prevDay, i === ss.length - 1);
+      const crSum = cr.reduce((a, x) => a + x.amt, 0);
+      if (!crSum) return;
+      if (crSum === s.amt) { cr.forEach(x => { x.used = true; }); s.st = "ok_crm"; s.deps = cr.slice(); s.crmAmt = crSum; return; }
+      const cand = pool.find(x => !x.used && inWin(s, x) && x.amt + crSum === s.amt);
+      if (cand) { cand.used = true; cr.forEach(x => { x.used = true; }); s.st = "ok_crm"; s.deps = [cand, ...cr]; s.crmAmt = crSum; }
+    });
     // B4: còn lệch — lấy khoản nộp đúng ngày nộp dự kiến (trước ngày của giấy nộp kế tiếp) để báo chênh lệch
     ss.forEach((s, i) => {
       if (s.st) return;
@@ -258,10 +281,10 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
       rows.push({ ...s, got, diff: (s.st === "diff") ? (got - s.amt) : 0, deps: s.deps.map(x => ({ d: x.d, n: !!x.n, t: x.t, ref: x.ref, amt: x.amt, crm: !!x.crm })) });
     });
   });
-  // CRM chưa gắn vào giấy nộp nào -> liệt kê riêng theo ngày (không tính là lỗi)
+  // CRM chưa gắn vào giấy nộp nào -> liệt kê riêng theo tài khoản & ngày (không tính là lỗi)
   const crmByDay = {};
   crm.forEach(x => {
-    const k = x.n ? `n${x.d}` : String(x.d);
+    const k = `${x.a}|${x.n ? `n${x.d}` : String(x.d)}`;
     if (!crmByDay[k]) crmByDay[k] = { d: x.d, n: !!x.n, acc: x.a, total: 0, items: [], used: true };
     crmByDay[k].total += x.amt; crmByDay[k].items.push({ t: x.t, ref: x.ref, amt: x.amt, used: x.used });
     if (!x.used) crmByDay[k].used = false;
@@ -286,12 +309,12 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
 
 export function computeBankReconcileForCurrentMonth() {
   const m = ensureMonth();
-  const dim = new Date(currentYear, currentMonth, 0).getDate();
+  const dim = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   const slips = buildBankDepositSlips(calcDay, getDayMeta, currentYear, currentMonth);
-  const now = new Date();
+  const vn = vnDateParts(getCloudNowMs());
   let todayAbs = 0;
-  if (now.getFullYear() === currentYear && now.getMonth() + 1 === currentMonth) todayAbs = now.getDate();
-  else if (new Date(currentYear, currentMonth - 1, 1) < now) todayAbs = dim + 31;
+  if (vn.year === currentYear && vn.month === currentMonth) todayAbs = vn.day;
+  else if (currentYear < vn.year || (currentYear === vn.year && currentMonth < vn.month)) todayAbs = dim + 31;
   return reconcileBankDeposits(slips, m.bankDeps, { daysInMonth: dim, todayAbs });
 }
 
@@ -334,6 +357,8 @@ export function openBankReconcileModal() {
   if (blockIfStaffCloudAccount("Đối chiếu tiền nộp ngân hàng")) return;
   flushActiveInputBeforeAction();
   const el = ensureBankReconcileModalEl();
+  el.dataset.targetMk = getMonthKey();
+  el.dataset.openSeq = String((parseInt(el.dataset.openSeq || "0", 10) || 0) + 1);
   const dim = new Date(currentYear, currentMonth, 0).getDate();
   bankRecFilter.from = 1; bankRecFilter.to = dim;
   renderBankReconcileBody();
@@ -341,7 +366,7 @@ export function openBankReconcileModal() {
 }
 export function closeBankReconcileModal() {
   const el = document.getElementById("bankReconcileModal");
-  if (el) el.classList.remove("open");
+  if (el) { el.classList.remove("open"); el.dataset.targetMk = ""; }
   setBankRecPendingFiles([]);
 }
 
@@ -395,9 +420,10 @@ export function renderBankReconcileBody() {
   const t = rec.totals;
   const totCard = (acc) => {
     const x = t[acc];
-    const d = x.tt + (acc === "dv" ? x.crm : 0) - x.slip;
+    const d = x.tt + x.crm - x.slip;
+    const showCrm = acc === "dv" || x.crm !== 0;
     return `<div class="summary-kpi-item"><div class="sk-lbl">TK ${bankAccLabel(acc)}</div>
-      <div style="font-size:12.5px; line-height:1.6;">Giấy nộp: <strong>${fmt(x.slip)}</strong> đ<br>Nộp tại quầy: <strong>${fmt(x.tt)}</strong> đ${acc === "dv" ? `<br>Nộp CRM: <strong>${fmt(x.crm)}</strong> đ` : ""}<br>
+      <div style="font-size:12.5px; line-height:1.6;">Giấy nộp: <strong>${fmt(x.slip)}</strong> đ<br>Nộp tại quầy: <strong>${fmt(x.tt)}</strong> đ${showCrm ? `<br>Nộp CRM: <strong>${fmt(x.crm)}</strong> đ` : ""}<br>
       <span style="color:${d === 0 ? "#15803d" : "#b45309"};">Chênh (tiền vào − giấy nộp): <strong>${fmtSigned(d)}</strong> đ</span></div></div>`;
   };
   const c = rec.counts;
@@ -454,10 +480,16 @@ export function renderBankReconcileBody() {
       </tbody>
     </table></div>` : "";
 
-  const crmList = Object.values(rec.crmByDay).filter(x => !x.n && x.d >= lo && x.d <= hi).sort((a, b) => a.d - b.d);
-  const crmHtml = crmList.length ? `
-    <div style="margin-top:12px;"><div style="font-weight:700; color:#0f766e;">🏧 Nộp tiền qua máy CRM (TK ${bankAccLabel(crmList[0].acc)})</div>
-      <ul style="margin:4px 0 0 18px; font-size:13px;">${crmList.map(x => `<li>Ngày <strong>${x.d}</strong>: ${fmt(x.total)} đ${x.items.length > 1 ? ` (${x.items.map(i => fmt(i.amt)).join(" + ")})` : ""}${x.used ? " — đã tính vào giấy nộp" : ""}</li>`).join("")}</ul></div>` : "";
+  const dimRec = new Date(currentYear, currentMonth, 0).getDate();
+  const crmList = Object.values(rec.crmByDay)
+    .filter(x => (f.acc === "all" || x.acc === f.acc) && (x.n ? hi >= dimRec : (x.d >= lo && x.d <= hi)))
+    .sort((a, b) => ((a.n ? dimRec + a.d : a.d) - (b.n ? dimRec + b.d : b.d)) || a.acc.localeCompare(b.acc));
+  const crmAccs = ["dv", "bm"].filter(acc => crmList.some(x => x.acc === acc));
+  const crmHtml = crmAccs.map(acc => {
+    const items = crmList.filter(x => x.acc === acc);
+    return `<div style="margin-top:12px;"><div style="font-weight:700; color:#0f766e;">🏧 Nộp tiền qua máy CRM (TK ${bankAccLabel(acc)})</div>
+      <ul style="margin:4px 0 0 18px; font-size:13px;">${items.map(x => `<li>Ngày <strong>${x.n ? bankDepDateLabel({ d: x.d, n: true }) : x.d}</strong>: ${fmt(x.total)} đ${x.items.length > 1 ? ` (${x.items.map(i => fmt(i.amt)).join(" + ")})` : ""}${x.used ? " — đã tính vào giấy nộp" : ""}</li>`).join("")}</ul></div>`;
+  }).join("");
   const um = rec.unmatched.filter(x => (f.acc === "all" || x.a === f.acc));
   const umHtml = um.length ? `
     <div style="margin-top:12px; padding:8px; border:1px solid #fcd34d; background:#fffbeb; border-radius:8px;">
@@ -484,25 +516,40 @@ export async function handleBankReconcileFiles(fileList) {
   if (blockIfStaffCloudAccount("Nạp sao kê đối chiếu tiền nộp ngân hàng")) return;
   const files = Array.from(fileList || []).filter(Boolean);
   if (!files.length) return;
+  const modalEl = document.getElementById("bankReconcileModal");
+  const wasOpen = !!(modalEl && modalEl.classList.contains("open"));
+  const targetMk = (modalEl && modalEl.dataset.targetMk) || getMonthKey();
+  const openSeq = (modalEl && modalEl.dataset.openSeq) || "";
+  if (getMonthKey() !== targetMk) { closeBankReconcileModal(); return; }
+  const isStale = () => getMonthKey() !== targetMk || (wasOpen && (!modalEl || !modalEl.classList.contains("open") || modalEl.dataset.openSeq !== openSeq));
   const errs = [];
   for (const file of files) {
+    if (isStale()) { if (getMonthKey() !== targetMk) closeBankReconcileModal(); return; }
     try {
       const text = await readReportFileToText(file);
+      if (isStale()) { if (getMonthKey() !== targetMk) closeBankReconcileModal(); return; }
       const lines = text.split(/\r\n?|\n/).filter(l => l.trim());
       const res = parseBankDepositStatement(lines, file.name || "file");
       if (!res.ok) { errs.push(`${file.name}: ${res.error}`); continue; }
       if (!res.deposits.length) { errs.push(`${file.name}: không có khoản nộp tiền tại quầy / CRM nào.`); continue; }
       bankRecPendingFiles.push(res);
     } catch (e) {
+      if (isStale()) { if (getMonthKey() !== targetMk) closeBankReconcileModal(); return; }
       errs.push(`${file.name}: ${e && e.message ? e.message : e}`);
     }
   }
+  if (isStale()) { if (getMonthKey() !== targetMk) closeBankReconcileModal(); return; }
   renderBankReconcileBody();
   if (errs.length) uiAlert("Một số file không đọc được:\n\n" + errs.join("\n"));
 }
 
 export function saveBankRecPendingFiles() {
   if (blockIfStaffCloudAccount("Lưu sao kê đối chiếu tiền nộp ngân hàng")) return;
+  const modalEl = document.getElementById("bankReconcileModal");
+  if (modalEl && modalEl.dataset.targetMk && getMonthKey() !== modalEl.dataset.targetMk) {
+    closeBankReconcileModal();
+    return;
+  }
   if (!bankRecPendingFiles.length) return;
   const m = ensureMonth();
   const res = mergeBankDepsForMonth(m.bankDeps, bankRecPendingFiles, currentYear, currentMonth);

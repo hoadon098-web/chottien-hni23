@@ -10,20 +10,19 @@ import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } f
 import { autoSignOutPersonalStaffAfterPrint } from "../cloud-sync/05-login-gate-signout.js";
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
-import { closeBccsCcqModal } from "../reports-import/07-bccs-ccq.js";
+import { closeChunkModal, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
 import { closeDayActionMenus, closeFeatureMenu, escXml, xmlCell } from "./03-export-excel-json.js";
-import { closeHandoverModal, getStaffFullDisplayName } from "./02-handover.js";
+import { closeHandoverModal } from "./02-handover.js";
+import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
 import { extractBccsUserInfo, isBccsPipeHeaderStr, isReportSummaryRow, normalizeStr, parseNumberVN, stripAccentsVN } from "../pure/report-text.js";
-import { findCkItemById } from "../reports-import/12-ckdv-claims.js";
+import { findCkItemById, getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
 import { fmt, numberToVietnameseWords } from "../pure/format-vn.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { getPendingCardAdjByStaff } from "../reports-import/11-card-claims.js";
 import { hniRequestPrint } from "./09-mobile-print.js";
 import { isDayLocked, safeRenderApp } from "../data-mutations/04-data-mutations.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { matchStaffIndex } from "../reports-import/05-staff-matching.js";
 import { writeTextToSyncedFolder } from "./08-auto-update.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
@@ -129,6 +128,13 @@ export function openStaffSlipModal(dayNum, staffIdx) {
 
   renderStaffSlipPreview();
   document.getElementById("staffSlipModal").classList.add("open");
+  if (d && d.sharedReports && d.sharedReports.bccs && d.sharedReports.bccs.text && !getChunkFnSync("reports", "matchStaffIndex")) {
+    ensureChunkLoaded("reports").then(() => {
+      if (activeStaffSlipCtx && activeStaffSlipCtx.dayNum === dayNum && activeStaffSlipCtx.staffIdx === staffIdx) {
+        renderStaffSlipPreview();
+      }
+    }).catch(() => {});
+  }
 }
 
 export function closeStaffSlipModal() {
@@ -165,7 +171,8 @@ export function getStaffSlipBccsLines(m, d, dayNum, staffIdx) {
       if ((isPipeHdr || /^\d+\s*\|/.test(hdText)) && !extractBccsUserInfo(hdText)) {
         cur = -1;
       } else {
-        try { cur = matchStaffIndex(hdText, m, dayNum); } catch (e) { cur = -1; }
+        const matchFn = getChunkFnSync("reports", "matchStaffIndex");
+        try { cur = matchFn ? matchFn(hdText, m, dayNum) : -1; } catch (e) { cur = -1; }
         if (typeof cur !== "number") cur = -1;
       }
       continue;
@@ -516,8 +523,7 @@ export function printStaffSlipSheet() {
   if (sumb && sumb.classList.contains("open")) closeSummaryPopup();
   const hom = document.getElementById("handoverModal");
   if (hom && hom.classList.contains("open")) closeHandoverModal();
-  const ccqm = document.getElementById("bccsCcqModal");
-  if (ccqm && ccqm.classList.contains("open")) closeBccsCcqModal();
+  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
 
   renderStaffSlipPreview();
   let styleEl = document.getElementById("dynamic-print-page-style");

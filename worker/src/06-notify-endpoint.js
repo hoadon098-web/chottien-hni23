@@ -1,26 +1,47 @@
 // POST /api/notify: gửi thông báo từ app, chống gửi trùng, giới hạn NV.
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
 import { getNowMs, jsonResponse, sanitizeSafeKey } from "./01-config-http.js";
-import { rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
+import { rtdbRequest, rtdbRequestWithMeta, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 import { dispatchToChannels, getEffectiveChannelConfig } from "./04-notify-channels.js";
 
 const STAFF_NOTIFY_WINDOW_MS = 3600000;
 const STAFF_NOTIFY_MAX_PER_WINDOW = 30;
+const MAX_RATE_CAS_ATTEMPTS = 35;
+const NOTIFY_PENDING_TTL_MS = 60000;
+const MAX_DEDUPE_CAS_ATTEMPTS = 6;
 
 // Giới hạn số thông báo mỗi Nhân viên gửi qua Worker trong 1 giờ (chống spam nhóm Telegram / Zalo).
 // Bộ đếm lưu ở stores/$storeId/notifyRate/$uid; Rules không mở nhánh này cho trình duyệt nên chỉ Worker đọc/ghi được.
+/**
+ * @param {WorkerEnv} env
+ * @param {any} auth
+ * @param {WorkerDeps} [deps]
+ */
 async function checkStaffNotifyRate(env, auth, deps) {
   const nowMs = getNowMs(deps);
   const ratePath = `stores/${auth.storeId}/notifyRate/${auth.uid}`;
-  const prev = await rtdbRequest(env, auth.accessToken, ratePath, null, deps).catch(() => null);
-  const windowStart = Number(prev && prev.windowStart) || 0;
-  const count = Number(prev && prev.count) || 0;
-  const inWindow = windowStart > 0 && nowMs - windowStart < STAFF_NOTIFY_WINDOW_MS;
-  if (inWindow && count >= STAFF_NOTIFY_MAX_PER_WINDOW) return true;
-  const next = inWindow ? { windowStart, count: count + 1 } : { windowStart: nowMs, count: 1 };
-  await rtdbRequest(env, auth.accessToken, ratePath, { method: "PUT", body: next }, deps).catch(() => {});
-  return false;
+  for (let attempt = 0; attempt < MAX_RATE_CAS_ATTEMPTS; attempt++) {
+    const meta = await rtdbRequestWithMeta(env, auth.accessToken, ratePath, { etag: true }, deps);
+    const prev = meta.data;
+    const windowStart = Number(prev && prev.windowStart) || 0;
+    const count = Number(prev && prev.count) || 0;
+    const inWindow = windowStart > 0 && nowMs - windowStart < STAFF_NOTIFY_WINDOW_MS;
+    if (inWindow && count >= STAFF_NOTIFY_MAX_PER_WINDOW) return true;
+    const next = inWindow ? { windowStart, count: count + 1 } : { windowStart: nowMs, count: 1 };
+    try {
+      await rtdbRequestWithMeta(env, auth.accessToken, ratePath, {
+        method: "PUT",
+        body: next,
+        ...(meta.etag ? { ifMatch: meta.etag, etag: true } : {})
+      }, deps);
+      return false;
+    } catch (e) {
+      if (e && (e.status === 412 || e.code === "RTDB_ETAG_MISMATCH")) continue;
+      throw e;
+    }
+  }
+  return true;
 }
 
 // V15.5: khóa chống trùng do Worker tự dùng (Cron tổng kết, nhắc ca 1, báo cáo tuần, R2).
@@ -36,6 +57,11 @@ export function isReservedNotifyDedupeKey(key, isStaffCaller) {
   return !!isStaffCaller && STAFF_RESERVED_NOTIFY_KEY_PREFIXES.some(p => k.startsWith(p));
 }
 
+/**
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @param {WorkerDeps} [deps]
+ */
 export async function handleNotify(request, env, deps) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
@@ -60,51 +86,121 @@ export async function handleNotify(request, env, deps) {
       message: "Khóa chống trùng này dành riêng cho báo cáo tự động của hệ thống."
     }, 400, request, env);
   }
+
+  const dedupePath = dedupeKey ? `stores/${auth.storeId}/notifySent/${dedupeKey}` : "";
+  const nowMs = getNowMs(deps);
+  let claimed = false;
+  let claimEtag = "";
+
   if (dedupeKey && !allowForce) {
-    const prev = await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
-    if (prev && prev.ok) {
+    for (let attempt = 0; attempt < MAX_DEDUPE_CAS_ATTEMPTS; attempt++) {
+      const meta = await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, { etag: true }, deps);
+      const prev = meta.data;
+      if (prev && prev.ok) {
+        return jsonResponse({
+          ok: true,
+          deduped: true,
+          dedupeKey,
+          sentAt: prev.sentAt || null,
+          channels: prev.channels || []
+        }, 200, request, env);
+      }
+      if (prev && prev.pending === true) {
+        const pendingAt = Number(prev.pendingAt) || 0;
+        if (pendingAt > 0 && nowMs - pendingAt < NOTIFY_PENDING_TTL_MS) {
+          return jsonResponse({
+            ok: true,
+            deduped: true,
+            pending: true,
+            dedupeKey,
+            sentAt: null,
+            channels: []
+          }, 200, request, env);
+        }
+      }
+      const claimToken = crypto.randomUUID();
+      const claimBody = {
+        ok: false,
+        pending: true,
+        pendingAt: nowMs,
+        claimToken,
+        eventType: String(body.eventType || "custom"),
+        by: auth.email || auth.uid
+      };
+      try {
+        const putRes = await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
+          method: "PUT",
+          body: claimBody,
+          ...(meta.etag ? { ifMatch: meta.etag, etag: true } : {})
+        }, deps);
+        claimed = true;
+        claimEtag = putRes.etag || "";
+        break;
+      } catch (e) {
+        if (e && (e.status === 412 || e.code === "RTDB_ETAG_MISMATCH")) continue;
+        throw e;
+      }
+    }
+    if (!claimed) {
       return jsonResponse({
         ok: true,
         deduped: true,
+        pending: true,
         dedupeKey,
-        sentAt: prev.sentAt || null,
-        channels: prev.channels || []
+        sentAt: null,
+        channels: []
       }, 200, request, env);
     }
   }
 
-  if (isStaffCaller) {
-    const limited = await checkStaffNotifyRate(env, auth, deps);
-    if (limited) {
-      return jsonResponse({
-        ok: false,
-        error: "RATE_LIMITED",
-        message: `Bạn đã gửi quá ${STAFF_NOTIFY_MAX_PER_WINDOW} thông báo trong 1 giờ. Vui lòng thử lại sau.`
-      }, 429, request, env);
+  const releasePendingClaim = async () => {
+    if (!claimed) return;
+    await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
+      method: "DELETE",
+      ...(claimEtag ? { ifMatch: claimEtag } : {})
+    }, deps).catch(() => {});
+  };
+
+  let results;
+  let nowIso;
+  try {
+    if (isStaffCaller) {
+      const limited = await checkStaffNotifyRate(env, auth, deps);
+      if (limited) {
+        await releasePendingClaim();
+        return jsonResponse({
+          ok: false,
+          error: "RATE_LIMITED",
+          message: `Bạn đã gửi quá ${STAFF_NOTIFY_MAX_PER_WINDOW} thông báo trong 1 giờ. Vui lòng thử lại sau.`
+        }, 429, request, env);
+      }
     }
+    const [rawSecPub, secCfg] = await Promise.all([
+      rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/securityPublic`, null, deps).catch(() => null),
+      rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySecrets`, null, deps).catch(() => null)
+    ]);
+    const secPub = unwrapRtdbPayload(rawSecPub);
+    const pubCfg = (secPub && secPub.gatewayCfg) || (rawSecPub && rawSecPub.gatewayCfg) || null;
+
+    const channelCfg = getEffectiveChannelConfig(env, pubCfg, secCfg);
+    nowIso = new Date(getNowMs(deps)).toISOString();
+    results = await dispatchToChannels(channelCfg, {
+      storeId: auth.storeId,
+      storeName: String(body.storeName || (pubCfg && pubCfg.storeName) || auth.storeId),
+      eventType: String(body.eventType || "custom"),
+      title: String(body.title || ""),
+      text,
+      channels: body.channels,
+      sentAt: nowIso,
+      extra: body.meta || null
+    }, deps);
+  } catch (e) {
+    await releasePendingClaim();
+    throw e;
   }
 
-  const [rawSecPub, secCfg] = await Promise.all([
-    rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/securityPublic`, null, deps).catch(() => null),
-    rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySecrets`, null, deps).catch(() => null)
-  ]);
-  const secPub = unwrapRtdbPayload(rawSecPub);
-  const pubCfg = (secPub && secPub.gatewayCfg) || (rawSecPub && rawSecPub.gatewayCfg) || null;
-
-  const channelCfg = getEffectiveChannelConfig(env, pubCfg, secCfg);
-  const nowIso = new Date(getNowMs(deps)).toISOString();
-  const results = await dispatchToChannels(channelCfg, {
-    storeId: auth.storeId,
-    storeName: String(body.storeName || (pubCfg && pubCfg.storeName) || auth.storeId),
-    eventType: String(body.eventType || "custom"),
-    title: String(body.title || ""),
-    text,
-    channels: body.channels,
-    sentAt: nowIso,
-    extra: body.meta || null
-  }, deps);
-
   if (!results.length) {
+    await releasePendingClaim();
     return jsonResponse({
       ok: false,
       error: "NO_NOTIFY_CHANNELS",
@@ -114,8 +210,9 @@ export async function handleNotify(request, env, deps) {
 
   const anyOk = results.some(r => r.ok);
   if (dedupeKey && anyOk) {
-    await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySent/${dedupeKey}`, {
+    await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
       method: "PUT",
+      ...(claimed && claimEtag ? { ifMatch: claimEtag } : {}),
       body: {
         ok: true,
         eventType: String(body.eventType || "custom"),
@@ -124,6 +221,8 @@ export async function handleNotify(request, env, deps) {
         channels: results
       }
     }, deps).catch(() => {});
+  } else if (claimed) {
+    await releasePendingClaim();
   }
 
   return jsonResponse({

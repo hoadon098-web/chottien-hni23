@@ -44,8 +44,16 @@ export const DATE_DETECT_SINGLE_RE = new RegExp(`${DATE_DETECT_BOUNDARY_LB}ng[à
 
 export const DATE_DETECT_COL_A_RE = /^\s*["']?(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})(?=$|[\s"'T,;:_])/;
 
+/** @typedef {{ day: number, month: number, year: number }} DMY */
+
+/**
+ * Tự động dò ngày/tháng/năm của báo cáo từ nội dung hoặc tên file.
+ * @param {any} lines
+ * @param {unknown} [fileName]
+ * @returns {{ day: number, month: number, year: number, source: string, isRange: boolean, fromDate?: DMY, toDate?: DMY } | null}
+ */
 export function detectReportDateFromText(lines, fileName) {
-  const isValidDMY = (d, m, y) => {
+  const isValidDMY = (/** @type {number} */ d, /** @type {number} */ m, /** @type {number} */ y) => {
     if (y < 2020 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return false;
     const dt = new Date(y, m - 1, d);
     return dt.getFullYear() === y && (dt.getMonth() + 1) === m && dt.getDate() === d;
@@ -53,7 +61,7 @@ export function detectReportDateFromText(lines, fileName) {
   const allLines = Array.isArray(lines) ? lines : [];
   const topLines = allLines.slice(0, 80);
   const printHeaderRe = DATE_DETECT_PRINT_HEADER_RE;
-  const maskChungTu = (str) => String(str || "")
+  const maskChungTu = (/** @type {unknown} */ str) => String(str || "")
     .replace(DATE_DETECT_MASK_CHUNGTU_RE1, " chung_tu ")
     .replace(DATE_DETECT_MASK_CHUNGTU_RE2, " chung_tu ");
   const reOneLineRange = DATE_DETECT_ONE_LINE_RANGE_RE;
@@ -107,8 +115,9 @@ export function detectReportDateFromText(lines, fileName) {
     }
     return { ...fromDate, source: "nội dung báo cáo", isRange: false };
   }
-  if (fromDate || toDate) {
-    return { ...(fromDate || toDate), source: "nội dung báo cáo", isRange: false };
+  const one = fromDate || toDate;
+  if (one) {
+    return { ...one, source: "nội dung báo cáo", isRange: false };
   }
   if (singleDate) {
     return { ...singleDate, source: "nội dung báo cáo", isRange: false };
@@ -133,7 +142,7 @@ export function detectReportDateFromText(lines, fileName) {
     }
   }
   if (firstTx) {
-    if (minTx && minTxKey !== maxTxKey) {
+    if (minTx && maxTx && minTxKey !== maxTxKey) {
       return { day: minTx.day, month: minTx.month, year: minTx.year, source: "dòng giao dịch", isRange: true, fromDate: minTx, toDate: maxTx };
     }
     return { ...firstTx, source: "dòng giao dịch", isRange: false };

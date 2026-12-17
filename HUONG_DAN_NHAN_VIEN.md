@@ -2,7 +2,7 @@
 
 > Bản đầy đủ: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) mục II. Trang này chỉ gồm các bước làm hằng ngày.
 
-**Nhân viên chỉ sửa được số của HÔM NAY và HÔM QUA.** Ngày cũ hơn chỉ xem. Ngày Quản lý đã khóa sổ thì không sửa được.
+**Nhân viên chỉ sửa được số của HÔM NAY, trước 23h (giờ Việt Nam).** Từ 23h ngày hôm nay tự khóa sửa; ngày cũ hơn (kể cả hôm qua) chỉ xem; ngày Quản lý đã khóa sổ không sửa được.
 
 ## 6 bước cuối ca
 

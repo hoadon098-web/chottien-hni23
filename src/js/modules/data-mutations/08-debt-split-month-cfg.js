@@ -286,7 +286,7 @@ export function getDebtMergeCarriedMap(calcFn) {
   for (let i = 1; i <= 31; i++) {
     const c = fn(i);
     if (!c || !c.meta || !c.meta.valid || !c.debtMerged) continue;
-    (c.debtChainDays || []).forEach(pd => { if (pd !== i) out[pd] = i; });
+    (c.debtChainAll || c.debtChainDays || []).forEach(pd => { if (pd !== i) out[pd] = i; });
   }
   return out;
 }

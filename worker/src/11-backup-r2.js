@@ -9,15 +9,34 @@ import { loadStoreNotifyCfg } from "./10-telegram-bot.js";
 // ==================== Sao lưu hằng đêm lên Cloudflare R2 ====================
 // Chạy trong Cron 15 phút/lần; chỉ làm việc trong giờ BACKUP_HOUR_VN (mặc định 03:00–03:59 giờ VN)
 // và mỗi cửa hàng chỉ 1 bản/ngày (đã có file thì bỏ qua). Giữ BACKUP_KEEP_DAYS ngày gần nhất.
+export const BACKUP_EXCLUDED_TOP_KEYS = new Set(["backups", "backupIndex", "aliasRate"]);
+
+export function backupDateKeyFor(vn) {
+  return `${vn.year}-${String(vn.month).padStart(2, "0")}-${String(vn.day).padStart(2, "0")}`;
+}
+
 export function backupKeyFor(storeId, vn) {
-  return `${BACKUP_PREFIX}/${storeId}/${vn.year}-${String(vn.month).padStart(2, "0")}-${String(vn.day).padStart(2, "0")}.json.gz`;
+  return `${BACKUP_PREFIX}/${storeId}/${backupDateKeyFor(vn)}.json.gz`;
+}
+
+export function backupPrefixFor(storeId, vn) {
+  return `${BACKUP_PREFIX}/${storeId}/${backupDateKeyFor(vn)}`;
+}
+
+export function backupManifestKeyFor(storeId, vn) {
+  return `${backupPrefixFor(storeId, vn)}/manifest.json.gz`;
+}
+
+export function backupMonthKeyFor(storeId, vn, mk) {
+  return `${backupPrefixFor(storeId, vn)}/months/${mk}.json.gz`;
 }
 
 export function backupKeysToPrune(keys, storeId, vn, keepDays) {
   const keep = Math.max(1, Number(keepDays) || DEFAULT_BACKUP_KEEP_DAYS);
   const todayUtc = Date.UTC(vn.year, vn.month - 1, vn.day);
-  const re = new RegExp(`^${BACKUP_PREFIX}/${storeId}/(\\d{4})-(\\d{2})-(\\d{2})\\.json\\.gz$`);
-  return keys.filter(k => {
+  const escStore = String(storeId || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`^${BACKUP_PREFIX}/${escStore}/(\\d{4})-(\\d{2})-(\\d{2})(?:\\.json\\.gz|/(?:manifest\\.json\\.gz|months/[^/]+\\.json\\.gz))$`);
+  return (Array.isArray(keys) ? keys : []).filter(k => {
     const m = re.exec(k);
     if (!m) return false;
     const ageDays = Math.round((todayUtc - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400000);
@@ -29,12 +48,34 @@ export function backupKeysToPrune(keys, storeId, vn, keepDays) {
 // Báo 1 lần/tháng cho mỗi mức (mặc định 80% và 100% của BACKUP_QUOTA_GB = 10).
 const DEFAULT_BACKUP_QUOTA_GB = 10;
 const BACKUP_WARN_LEVELS = [80, 100];
+const MAX_R2_LIST_PAGES = 10000;
 
+/**
+ * @param {R2Bucket} bucket
+ * @param {string} [prefix]
+ */
+async function listAllBucketKeys(bucket, prefix) {
+  const keys = [];
+  let cursor;
+  for (let page = 0; page < MAX_R2_LIST_PAGES; page++) {
+    const opts = prefix ? { prefix, limit: 1000 } : { limit: 1000 };
+    if (cursor) opts.cursor = cursor;
+    const res = await bucket.list(opts);
+    for (const o of (res && res.objects) || []) {
+      if (o && o.key) keys.push(o.key);
+    }
+    if (!res || !res.truncated || !res.cursor) break;
+    cursor = res.cursor;
+  }
+  return keys;
+}
+
+/** @param {R2Bucket} bucket */
 export async function sumBucketBytes(bucket) {
   let total = 0;
   let count = 0;
   let cursor;
-  for (let page = 0; page < 1000; page++) {
+  for (let page = 0; page < MAX_R2_LIST_PAGES; page++) {
     const res = await bucket.list(cursor ? { cursor, limit: 1000 } : { limit: 1000 });
     for (const o of (res && res.objects) || []) {
       total += Number(o.size) || 0;
@@ -72,6 +113,9 @@ export function buildQuotaWarnText({ storeName, bytes, count, quotaGb, pct, leve
   ].join("\n");
 }
 
+/**
+ * @param {{ env: WorkerEnv, bucket: R2Bucket, accessToken: string, storeIds: string[], vn: any, nowMs: number, deps?: WorkerDeps }} opts
+ */
 async function checkBackupQuota({ env, bucket, accessToken, storeIds, vn, nowMs, deps }) {
   const quotaGb = Number(env && env.BACKUP_QUOTA_GB) || DEFAULT_BACKUP_QUOTA_GB;
   const { bytes, count } = await sumBucketBytes(bucket);
@@ -117,37 +161,159 @@ async function gunzipToText(bytes) {
 async function readR2Bytes(obj) {
   if (!obj) return null;
   if (typeof obj.arrayBuffer === "function") return new Uint8Array(await obj.arrayBuffer());
-  if (obj.v) return obj.v instanceof Uint8Array ? obj.v : new Uint8Array(obj.v);
+  if (obj.v) return obj.v instanceof Uint8Array ? Uint8Array.from(obj.v) : new Uint8Array(obj.v);
   return null;
 }
-// V14.2: DIỄN TẬP KHÔI PHỤC — mỗi tháng (ngày 1, sau khi sao lưu) Worker tải lại bản sao lưu mới nhất từ R2,
-// giải nén, đọc từng ngày như lúc khôi phục thật và so với dữ liệu đang chạy; báo kết quả qua Telegram/Zalo.
-export async function verifyBackupRestorable({ bucket, key, storeId, live }) {
-  const out = { storeId, key, ok: false, months: 0, days: 0, badDays: 0, missingMonths: [], error: "" };
+
+function validateMonthDays(monthObj, out) {
+  const days = monthObj && monthObj.days;
+  const keys = Array.isArray(days) ? days.map((x, i) => (x ? i : null)).filter(x => x !== null) : Object.keys(days || {});
+  for (const dk of keys) {
+    const node = Array.isArray(days) ? days[dk] : days[dk];
+    if (!node) continue;
+    out.days++;
+    if (node.payload !== undefined) {
+      try { JSON.parse(node.payload); } catch { out.badDays++; }
+    }
+  }
+}
+
+// V14.2 / V19.5: DIỄN TẬP KHÔI PHỤC — hỗ trợ cả bản cũ (<date>.json.gz) và bản chia theo tháng (<date>/manifest.json.gz + months/*.json.gz),
+// nhận cả dạng tham số object ({ bucket, key, prefix, dateKey, storeId, live }) lẫn dạng vị trí (bucket, prefix, dateKey, opts).
+/**
+ * @overload
+ * @param {{ bucket?: R2Bucket, key?: string, prefix?: string, dateKey?: string, storeId?: string, live?: any }} opts
+ * @returns {Promise<any>}
+ */
+/**
+ * @overload
+ * @param {R2Bucket} bucket
+ * @param {string} [prefixArg]
+ * @param {string} [dateKeyArg]
+ * @param {{ key?: string, storeId?: string, live?: any }} [optsArg]
+ * @returns {Promise<any>}
+ */
+/**
+ * @param {any} arg1
+ * @param {string} [prefixArg]
+ * @param {string} [dateKeyArg]
+ * @param {{ key?: string, storeId?: string, live?: any }} [optsArg]
+ */
+export async function verifyBackupRestorable(arg1, prefixArg, dateKeyArg, optsArg) {
+  let bucket;
+  let key;
+  let prefix;
+  let dateKey;
+  let storeId;
+  let live;
+  if (arg1 && typeof arg1 === "object" && Object.prototype.hasOwnProperty.call(arg1, "bucket")) {
+    ({ bucket, key, prefix, dateKey, storeId, live } = arg1);
+  } else {
+    bucket = arg1;
+    prefix = prefixArg;
+    dateKey = dateKeyArg;
+    const o = (optsArg && typeof optsArg === "object") ? optsArg : {};
+    key = o.key;
+    storeId = o.storeId;
+    live = o.live;
+  }
+
+  const cleanPrefix = String(prefix || "").replace(/\/+$/, "");
+  const cleanDate = String(dateKey || "").replace(/^\/+/, "");
+  if (!storeId && cleanPrefix.startsWith(`${BACKUP_PREFIX}/`)) {
+    storeId = cleanPrefix.slice(BACKUP_PREFIX.length + 1).split("/")[0] || "";
+  }
+
+  const out = { storeId: storeId || "", key: key || "", ok: false, months: 0, days: 0, badDays: 0, missingMonths: [], error: "" };
   try {
-    const obj = typeof bucket.get === "function" ? await bucket.get(key) : null;
+    if (!bucket || typeof bucket.get !== "function") {
+      out.error = "Không đọc được file trên R2";
+      return out;
+    }
+
+    let obj = null;
+    if (key) {
+      obj = await bucket.get(key);
+    } else if (cleanPrefix && cleanDate) {
+      const manifestKey = `${cleanPrefix}/${cleanDate}/manifest.json.gz`;
+      const legacyKey = `${cleanPrefix}/${cleanDate}.json.gz`;
+      obj = await bucket.get(manifestKey);
+      if (obj) {
+        key = manifestKey;
+      } else {
+        key = legacyKey;
+        obj = await bucket.get(legacyKey);
+      }
+      out.key = key;
+    }
+
     const bytes = await readR2Bytes(obj);
     if (!bytes || !bytes.length) { out.error = "Không đọc được file trên R2"; return out; }
     const json = JSON.parse(await gunzipToText(bytes));
-    if (!json || json.__hni23_backup !== true || json.storeId !== storeId || !json.data || typeof json.data !== "object") {
+    const expectedStoreId = storeId || (typeof json?.storeId === "string" ? json.storeId : "");
+    if (!json || json.__hni23_backup !== true || !expectedStoreId || json.storeId !== expectedStoreId || !json.data || typeof json.data !== "object") {
       out.error = "File không đúng định dạng sao lưu HNI23"; return out;
     }
-    const months = (json.data.months && typeof json.data.months === "object") ? json.data.months : {};
-    out.months = Object.keys(months).length;
-    for (const mk of Object.keys(months)) {
-      const days = months[mk] && months[mk].days;
-      const keys = Array.isArray(days) ? days.map((x, i) => (x ? i : null)).filter(x => x !== null) : Object.keys(days || {});
-      for (const dk of keys) {
-        const node = Array.isArray(days) ? days[dk] : days[dk];
-        if (!node) continue;
-        out.days++;
-        if (node.payload !== undefined) {
-          try { JSON.parse(node.payload); } catch { out.badDays++; }
-        }
-      }
-    }
+    if (!out.storeId) out.storeId = expectedStoreId;
+
+    const isSplit = json.format === "split-v2" || Array.isArray(json.months) || String(key).endsWith("/manifest.json.gz");
     const liveMonths = live && live.months && typeof live.months === "object" ? Object.keys(live.months) : [];
-    out.missingMonths = liveMonths.filter(mk => !hasOwnKey(months, mk));
+
+    if (isSplit) {
+      const entries = Array.isArray(json.months) ? json.months : [];
+      const manifestDir = (cleanPrefix && cleanDate)
+        ? `${cleanPrefix}/${cleanDate}`
+        : (String(key || "").endsWith("/manifest.json.gz") ? String(key).slice(0, -"/manifest.json.gz".length) : "");
+      const verifiedMonths = new Set();
+      for (const entry of entries) {
+        const mk = entry && typeof entry === "object" ? String(entry.monthKey || "") : String(entry || "");
+        const validMk = Boolean(mk && !mk.includes("/") && mk !== "." && mk !== "..");
+        const mKey = (entry && typeof entry === "object" && entry.key)
+          ? String(entry.key)
+          : (manifestDir && validMk ? `${manifestDir}/months/${mk}.json.gz` : "");
+        if (!validMk || !mKey) {
+          out.error = "Manifest sao lưu thiếu thông tin tháng";
+          return out;
+        }
+        const mObj = await bucket.get(mKey);
+        const mBytes = await readR2Bytes(mObj);
+        if (!mBytes || !mBytes.length) {
+          out.error = `Thiếu file tháng ${mk} trên R2`;
+          return out;
+        }
+        const mJson = JSON.parse(await gunzipToText(mBytes));
+        let monthData;
+        if (mJson && mJson.__hni23_backup_month === true) {
+          if (mJson.storeId !== expectedStoreId || mJson.monthKey !== mk || !mJson.data || typeof mJson.data !== "object") {
+            out.error = `File tháng ${mk} không đúng định dạng sao lưu HNI23`;
+            return out;
+          }
+          monthData = mJson.data;
+        } else if (mJson && typeof mJson === "object" && !Array.isArray(mJson)) {
+          if ((mJson.storeId !== undefined && expectedStoreId && mJson.storeId !== expectedStoreId)
+            || (mJson.monthKey !== undefined && mJson.monthKey !== mk)) {
+            out.error = `File tháng ${mk} không đúng định dạng sao lưu HNI23`;
+            return out;
+          }
+          monthData = mJson;
+        } else {
+          out.error = `File tháng ${mk} không đọc được`;
+          return out;
+        }
+        out.months++;
+        verifiedMonths.add(mk);
+        validateMonthDays(monthData, out);
+      }
+      out.missingMonths = liveMonths.filter(mk => !verifiedMonths.has(mk));
+    } else {
+      const months = (json.data.months && typeof json.data.months === "object") ? json.data.months : {};
+      out.months = Object.keys(months).length;
+      for (const mk of Object.keys(months)) {
+        validateMonthDays(months[mk], out);
+      }
+      out.missingMonths = liveMonths.filter(mk => !hasOwnKey(months, mk));
+    }
+
     if (!out.months) out.error = "Bản sao lưu không có tháng nào";
     else if (out.badDays) out.error = `${out.badDays} ngày không đọc được`;
     else if (out.missingMonths.length) out.error = `Thiếu tháng ${out.missingMonths.join(", ")} so với dữ liệu đang chạy`;
@@ -170,12 +336,19 @@ export function buildBackupDrillText(storeName, vn, r) {
     `Lỗi: ${r.error}`,
     "Bản sao lưu có thể không dùng được khi cần. Hãy kiểm tra R2 / Worker sớm."].join("\n");
 }
+/**
+ * @param {{ env: WorkerEnv, bucket: R2Bucket, accessToken: string, storeId: string, key: string, live: any, vn: any, nowMs: number, deps?: WorkerDeps }} opts
+ */
 async function runBackupDrillForStore({ env, bucket, accessToken, storeId, key, live, vn, nowMs, deps }) {
   const dedupeKey = `r2_drill_${vn.year}_${vn.month}`;
   const sent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
   if (sent && sent.ok) return { storeId, skipped: "DRILL_DONE" };
   const r = await verifyBackupRestorable({ bucket, key, storeId, live });
-  const rawSecPub = await rtdbRequest(env, accessToken, `stores/${storeId}/securityPublic`, null, deps).catch(() => null);
+  let secPubReadFailed = false;
+  const rawSecPub = await rtdbRequest(env, accessToken, `stores/${storeId}/securityPublic`, null, deps).catch(() => {
+    secPubReadFailed = true;
+    return null;
+  });
   const secPub = unwrapRtdbPayload(rawSecPub);
   const pubCfg = (secPub && secPub.gatewayCfg) || (rawSecPub && rawSecPub.gatewayCfg) || {};
   let channels = [];
@@ -186,13 +359,22 @@ async function runBackupDrillForStore({ env, bucket, accessToken, storeId, key, 
       storeId, storeName, eventType: "r2_drill", title: "Kiểm tra khôi phục sao lưu", text: buildBackupDrillText(storeName, vn, r), sentAt: new Date(nowMs).toISOString()
     }, deps);
   }
-  await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
-    method: "PUT",
-    body: { ok: true, eventType: "r2_drill", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), drillOk: r.ok, months: r.months, days: r.days, error: r.error || "", channels: channels.map(c => ({ channel: c.channel, ok: c.ok })) }
-  }, deps).catch(() => {});
+  // Đọc securityPublic lỗi tạm thời -> chưa biết có bật thông báo hay không: KHÔNG đóng dấu notifySent để lượt Cron sau thử lại.
+  const notifyOk = !secPubReadFailed && (!pubCfg.notifyEnabled || channels.some(c => c.ok));
+  if (notifyOk) {
+    await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
+      method: "PUT",
+      body: { ok: true, eventType: "r2_drill", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), drillOk: r.ok, months: r.months, days: r.days, error: r.error || "", channels: channels.map(c => ({ channel: c.channel, ok: c.ok })) }
+    }, deps).catch(() => {});
+  }
   return { storeId, drill: true, ...r };
 }
 
+/**
+ * @param {ScheduledEvent | null} event
+ * @param {WorkerEnv} [env]
+ * @param {WorkerDeps} [deps]
+ */
 export async function runScheduledBackup(event, env, deps) {
   const bucket = env && env.BACKUP_BUCKET;
   if (!bucket || typeof bucket.put !== "function") return { ok: false, skipped: "NO_BUCKET" };
@@ -208,51 +390,129 @@ export async function runScheduledBackup(event, env, deps) {
   const storeIds = await discoverCronStoreIds(env, accessToken, deps);
   const keepDays = parseFiniteIntOpt(env && env.BACKUP_KEEP_DAYS) ?? DEFAULT_BACKUP_KEEP_DAYS;
   const done = [];
+  const dateKey = backupDateKeyFor(vn);
+  const nowIso = new Date(nowMs).toISOString();
+
   for (const storeId of storeIds) {
-    const key = backupKeyFor(storeId, vn);
+    const manifestKey = backupManifestKeyFor(storeId, vn);
+    const legacyKey = backupKeyFor(storeId, vn);
     try {
-      if (await bucket.head(key)) {
-        done.push({ storeId, skipped: "ALREADY_BACKED_UP", key });
+      const hasManifest = Boolean(await bucket.head(manifestKey));
+      const hasLegacy = !hasManifest && Boolean(await bucket.head(legacyKey));
+      if (hasManifest || hasLegacy) {
+        const existingKey = hasManifest ? manifestKey : legacyKey;
+        done.push({ storeId, skipped: "ALREADY_BACKED_UP", key: existingKey });
         if (vn.day === 1) {
           try {
             const live = await rtdbRequest(env, accessToken, `stores/${storeId}`, { shallow: true }, deps).catch(() => null);
             const liveMonths = await rtdbRequest(env, accessToken, `stores/${storeId}/months`, { shallow: true }, deps).catch(() => null);
-            const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key, live: live ? { months: liveMonths || {} } : null, vn, nowMs, deps });
+            const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key: existingKey, live: live ? { months: liveMonths || {} } : null, vn, nowMs, deps });
             if (!drill.skipped) done.push(drill);
           } catch {}
         }
         continue;
       }
-      const data = await rtdbRequest(env, accessToken, `stores/${storeId}`, null, deps);
-      if (!data || typeof data !== "object") {
+
+      const topShallow = await rtdbRequest(env, accessToken, `stores/${storeId}`, { shallow: true }, deps);
+      if (!topShallow || typeof topShallow !== "object") {
         done.push({ storeId, skipped: "EMPTY_STORE" });
         continue;
       }
-      const json = JSON.stringify({
+      const topKeys = Object.keys(topShallow).filter(Boolean);
+      const excludedKeys = topKeys.filter(k => BACKUP_EXCLUDED_TOP_KEYS.has(k));
+      const fetchKeys = topKeys.filter(k => !BACKUP_EXCLUDED_TOP_KEYS.has(k));
+      if (!fetchKeys.length) {
+        done.push({ storeId, skipped: "EMPTY_STORE" });
+        continue;
+      }
+
+      // Đọc & nén tuần tự từng tháng (giữ RAM tối đa 1 tháng mỗi lúc, tránh vượt trần 128 MB của Worker).
+      const monthEntries = [];
+      let monthKeys = [];
+      let totalRawBytes = 0;
+      let totalGzBytes = 0;
+
+      if (fetchKeys.includes("months")) {
+        const monthsShallow = await rtdbRequest(env, accessToken, `stores/${storeId}/months`, { shallow: true }, deps);
+        monthKeys = (monthsShallow && typeof monthsShallow === "object")
+          ? Object.keys(monthsShallow).filter(mk => mk && !mk.includes("/") && mk !== "." && mk !== "..").sort()
+          : [];
+        for (const mk of monthKeys) {
+          const monthVal = await rtdbRequest(env, accessToken, `stores/${storeId}/months/${encodeURIComponent(mk)}`, null, deps);
+          if (monthVal === null || monthVal === undefined) continue;
+          const mKey = backupMonthKeyFor(storeId, vn, mk);
+          const mJson = JSON.stringify({
+            __hni23_backup_month: true,
+            storeId,
+            path: `stores/${storeId}/months/${mk}`,
+            monthKey: mk,
+            createdAt: nowIso,
+            data: monthVal
+          });
+          const mGz = await gzipText(mJson);
+          await bucket.put(mKey, mGz, {
+            httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
+            customMetadata: { storeId, monthKey: mk, rawBytes: String(mJson.length) }
+          });
+          totalRawBytes += mJson.length;
+          totalGzBytes += mGz.length;
+          monthEntries.push({ monthKey: mk, key: mKey, rawBytes: mJson.length, gzBytes: mGz.length });
+        }
+      }
+
+      const nonMonthData = {};
+      for (const k of fetchKeys) {
+        if (k === "months") continue;
+        const val = await rtdbRequest(env, accessToken, `stores/${storeId}/${encodeURIComponent(k)}`, null, deps);
+        if (val !== null && val !== undefined) nonMonthData[k] = val;
+      }
+
+      // Ghi manifest SAU CÙNG làm dấu hoàn tất nguyên tử cho bản sao lưu ngày.
+      const manifestJson = JSON.stringify({
         __hni23_backup: true,
+        format: "split-v2",
         storeId,
         path: `stores/${storeId}`,
-        createdAt: new Date(nowMs).toISOString(),
-        data
+        dateKey,
+        createdAt: nowIso,
+        excludedKeys,
+        months: monthEntries,
+        data: nonMonthData
       });
-      const gz = await gzipText(json);
-      await bucket.put(key, gz, {
+      const manifestGz = await gzipText(manifestJson);
+      await bucket.put(manifestKey, manifestGz, {
         httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
-        customMetadata: { storeId, rawBytes: String(json.length) }
+        customMetadata: { storeId, format: "split-v2", rawBytes: String(manifestJson.length) }
       });
-      const listed = await bucket.list({ prefix: `${BACKUP_PREFIX}/${storeId}/`, limit: 1000 });
-      const prune = backupKeysToPrune((listed.objects || []).map(o => o.key), storeId, vn, keepDays);
-      if (prune.length) await bucket.delete(prune);
-      done.push({ storeId, ok: true, key, rawBytes: json.length, gzBytes: gz.length, pruned: prune.length });
+      totalRawBytes += manifestJson.length;
+      totalGzBytes += manifestGz.length;
+
+      const allKeys = await listAllBucketKeys(bucket, `${BACKUP_PREFIX}/${storeId}/`);
+      const prune = backupKeysToPrune(allKeys, storeId, vn, keepDays);
+      for (let i = 0; i < prune.length; i += 1000) {
+        await bucket.delete(prune.slice(i, i + 1000));
+      }
+      done.push({
+        storeId,
+        ok: true,
+        key: manifestKey,
+        format: "split-v2",
+        months: monthEntries.length,
+        rawBytes: totalRawBytes,
+        gzBytes: totalGzBytes,
+        pruned: prune.length
+      });
+
       // V14.2: ngày 1 hằng tháng: đọc lại chính bản vừa lưu như khi khôi phục thật.
       if (vn.day === 1) {
         try {
-          const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key, live: data, vn, nowMs, deps });
+          const liveObj = monthKeys.length ? { months: Object.fromEntries(monthKeys.map(mk => [mk, true])) } : null;
+          const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key: manifestKey, live: liveObj, vn, nowMs, deps });
           if (!drill.skipped) done.push(drill);
         } catch {}
       }
     } catch (e) {
-      done.push({ storeId, ok: false, key, error: e.message || String(e) });
+      done.push({ storeId, ok: false, key: manifestKey, error: e.message || String(e) });
     }
   }
   let quota = null;

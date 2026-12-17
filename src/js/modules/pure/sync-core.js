@@ -8,9 +8,12 @@
 
 import { BM_ROWS, DAY_LOG_MAX, DEFAULT_STAFF, DV_ROWS, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TOTAL_CAP, SHARED_REPORT_TYPES, VALID_ALL_ROW_KEYS_SET, VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
-import { clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, dedupeCsvTokens, sanitizeBankDeps, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeHd098Obj, sanitizeMgrReceipt, sanitizeStaffConfirm } from "./data-sanitize.js";
+import { ckDvItemToken, clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, dedupeCsvTokens, parseCkDvPTx, sanitizeBankDeps, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeCkDvReportObj, sanitizeHd098Obj, sanitizeMgrReceipt, sanitizeStaffConfirm, serializeCkDvPTx } from "./data-sanitize.js";
+import { reconcileOverlaySlotCkClaims } from "./ckdv-merge.js";
 
+/** @param {any} raw @returns {Record<string, { text: string, fileName: string, uploadedAt: number, by: string }>} */
 export function sanitizeSharedReports(raw) {
+  /** @type {Record<string, { text: string, fileName: string, uploadedAt: number, by: string }>} */
   const out = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   let total = 0;
@@ -32,42 +35,23 @@ export function sanitizeSharedReports(raw) {
   return out;
 }
 
-export function sanitizeCkDvReportObj(raw) {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const total = clampMoneyInt(raw.total);
-  const sanitizeTx = (it, includeReason) => {
-    if (!it || typeof it !== "object") return null;
-    /** @type {HniBankTxn} */
-    const obj = {
-      date: cleanTextCap(it.date || "", 40),
-      counterAcc: cleanTextCap(it.counterAcc || "", 60),
-      ref: cleanTextCap(it.ref || "", 60),
-      desc: cleanTextCap(it.desc || "", 260),
-      amount: clampMoneyInt(it.amount)
-    };
-    if (includeReason) {
-      obj.reason = cleanTextCap(it.reason || "", 200);
-      if (it.crm) obj.crm = true;
-      if (it.manualExcluded) obj.manualExcluded = true;
-      if (it.excludedBy) obj.excludedBy = cleanTextCap(it.excludedBy || "", 60);
-      if (Number.isFinite(Number(it.excludedAt)) && Number(it.excludedAt) > 0) {
-        obj.excludedAt = Math.round(Number(it.excludedAt));
-      }
-    }
-    return obj;
-  };
-  const items = Array.isArray(raw.items) ? raw.items.map(x => sanitizeTx(x, false)).filter(Boolean).slice(0, 600) : [];
-  const excludedItems = Array.isArray(raw.excludedItems) ? raw.excludedItems.map(x => sanitizeTx(x, true)).filter(Boolean).slice(0, 200) : [];
-  return {
-    total,
-    count: Math.max(0, parseInt(raw.count, 10) || items.length),
-    fileName: cleanTextCap(raw.fileName || "", 140),
-    uploadedAt: Number.isFinite(Number(raw.uploadedAt)) ? Math.round(Number(raw.uploadedAt)) : 0,
-    items,
-    excludedItems,
-    excludedTotal: clampMoneyInt(raw.excludedTotal),
-    pruned: !!raw.pruned
-  };
+/** @param {any} rawItems @returns {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
+function sanitizeDayCardItems(rawItems) {
+  const seen = new Set();
+  /** @type {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
+  const out = [];
+  if (!Array.isArray(rawItems)) return out;
+  rawItems.forEach((/** @type {any} */ it) => {
+    if (!it || typeof it !== "object") return;
+    const k = String(it.key || "");
+    const si = Number(it.staffIdx);
+    if (!VALID_CARD_KEYS_SET.has(k) || !Number.isInteger(si) || si < 0 || si > 8) return;
+    const id = cleanIdStr(it.id, 64);
+    if (id && seen.has(id)) return;
+    if (id) seen.add(id);
+    out.push({ id, key: k, staffIdx: si, amount: clampMoneyInt(it.amount), detail: cleanTextCap(it.detail || "", 220) });
+  });
+  return out;
 }
 
 /** Bản ngày gọn để gửi lên Cloud (bỏ phần chỉ có trên máy). @param {any} dayObj @returns {HniDay} */
@@ -77,37 +61,18 @@ export function extractDayForCloud(dayObj) {
     delete empty.undoSnapshot;
     return empty;
   }
-  const sanitizeDebtVal = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) ? clampMoneyInt(v) : null;
+  const sanitizeDebtVal = (/** @type {unknown} */ v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) ? clampMoneyInt(v) : null;
   const rawSat = String(dayObj.satSubmit || "");
   const cleanSat = (rawSat === "Có" || rawSat === "Không") ? rawSat : "";
 
-  // Chuẩn hóa & chống trùng lặp cardItems
-  const seenCardIds = new Set();
-  const cleanCardItems = [];
-  if (Array.isArray(dayObj.cardItems)) {
-    dayObj.cardItems.forEach(it => {
-      if (!it || typeof it !== "object") return;
-      const k = String(it.key || "");
-      const si = Number(it.staffIdx);
-      if (!VALID_CARD_KEYS_SET.has(k) || !Number.isInteger(si) || si < 0 || si > 8) return;
-      const id = cleanIdStr(it.id, 64);
-      if (id && seenCardIds.has(id)) return;
-      if (id) seenCardIds.add(id);
-      cleanCardItems.push({
-        id,
-        key: k,
-        staffIdx: si,
-        amount: clampMoneyInt(it.amount),
-        detail: cleanTextCap(it.detail || "", 220)
-      });
-    });
-  }
+  const cleanCardItems = sanitizeDayCardItems(dayObj.cardItems);
 
   // Chuẩn hóa & chống trùng lặp bccsCcqItems
   const seenCcqIds = new Set();
+  /** @type {{ id: string, label: string, amount: number, hintStaffIdx: number, assignedStaffIdx: number, status: string, applied: boolean }[]} */
   const cleanCcqItems = [];
   if (Array.isArray(dayObj.bccsCcqItems)) {
-    dayObj.bccsCcqItems.forEach(it => {
+    dayObj.bccsCcqItems.forEach((/** @type {any} */ it) => {
       if (!it || typeof it !== "object") return;
       const amt = clampMoneyInt(it.amount);
       if (amt === 0) return;
@@ -131,9 +96,10 @@ export function extractDayForCloud(dayObj) {
 
   // Chuẩn hóa & chống trùng lặp dayLog (tối đa DAY_LOG_MAX dòng)
   const seenDayLog = new Set();
+  /** @type {{ ts: number, time: string, who: string, msg: string }[]} */
   const cleanDayLog = [];
   if (Array.isArray(dayObj.dayLog)) {
-    dayObj.dayLog.forEach(item => {
+    dayObj.dayLog.forEach((/** @type {any} */ item) => {
       if (!item || typeof item !== "object" || !item.msg) return;
       const ts = Number.isFinite(Number(item.ts)) ? Math.round(Number(item.ts)) : 0;
       const who = cleanTextCap(item.who || "", 60);
@@ -147,13 +113,14 @@ export function extractDayForCloud(dayObj) {
   }
 
   // Tách bỏ undoSnapshot (chỉ dùng nội bộ từng máy) + chuẩn hóa toàn bộ trường dữ liệu
+  /** @type {HniDay} */
   const clean = {
-    vals: {},
+    vals: /** @type {Record<string, number[]>} */ ({}),
     staffDenoms: Array.from({ length: 9 }, (_, s) =>
       Array.from({ length: 9 }, (_, k) => clampDenomQty(dayObj.staffDenoms?.[s]?.[k]))
     ),
-    splitBM: (Array.isArray(dayObj.splitBM) && dayObj.splitBM.length === 9) ? dayObj.splitBM.map(x => clampDenomQty(x)) : null,
-    splitDV: (Array.isArray(dayObj.splitDV) && dayObj.splitDV.length === 9) ? dayObj.splitDV.map(x => clampDenomQty(x)) : null,
+    splitBM: (Array.isArray(dayObj.splitBM) && dayObj.splitBM.length === 9) ? dayObj.splitBM.map((/** @type {unknown} */ x) => clampDenomQty(x)) : null,
+    splitDV: (Array.isArray(dayObj.splitDV) && dayObj.splitDV.length === 9) ? dayObj.splitDV.map((/** @type {unknown} */ x) => clampDenomQty(x)) : null,
     nopN1_ERP: clampMoneyInt(dayObj.nopN1_ERP),
     nopN1_DV: clampMoneyInt(dayObj.nopN1_DV),
     debtOverride: {
@@ -189,13 +156,13 @@ export function extractDayForCloud(dayObj) {
         });
         if (mergedRep) {
           const seenExcl = new Set();
-          mergedRep.excludedItems = mergedRep.excludedItems.filter(it => {
+          mergedRep.excludedItems = mergedRep.excludedItems.filter((/** @type {HniBankTxn} */ it) => {
             const sig = `${it.date || ""}|${it.counterAcc || ""}|${it.ref || ""}|${it.desc || ""}|${it.amount || 0}`;
             if (seenExcl.has(sig)) return false;
             seenExcl.add(sig);
             return true;
           });
-          mergedRep.excludedTotal = mergedRep.excludedItems.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+          mergedRep.excludedTotal = mergedRep.excludedItems.reduce((/** @type {number} */ a, /** @type {HniBankTxn} */ b) => a + (Number(b.amount) || 0), 0);
           return mergedRep;
         }
       }
@@ -205,6 +172,7 @@ export function extractDayForCloud(dayObj) {
     hd098: sanitizeHd098Obj(dayObj.hd098),
     bccsCcqItems: cleanCcqItems,
     dayStaffOverrides: (() => {
+      /** @type {Record<string, HniStaff>} */
       const out = {};
       if (dayObj.dayStaffOverrides && typeof dayObj.dayStaffOverrides === "object" && !Array.isArray(dayObj.dayStaffOverrides)) {
         Object.keys(dayObj.dayStaffOverrides).forEach(sk => {
@@ -231,13 +199,14 @@ export function extractDayForCloud(dayObj) {
       return out;
     })(),
     calcLog: (() => {
+      /** @type {Record<string, { time: string, expr: string, result: number }[]>} */
       const out = {};
       if (dayObj.calcLog && typeof dayObj.calcLog === "object" && !Array.isArray(dayObj.calcLog)) {
         Object.keys(dayObj.calcLog).forEach(lk => {
           const mLk = String(lk).match(/^([a-z0-9_]+)-([0-8])$/);
           if (!mLk || !VALID_ALL_ROW_KEYS_SET.has(mLk[1])) return;
           if (Array.isArray(dayObj.calcLog[lk]) && dayObj.calcLog[lk].length) {
-            out[lk] = dayObj.calcLog[lk].slice(-8).map(e => ({
+            out[lk] = dayObj.calcLog[lk].slice(-8).map((/** @type {any} */ e) => ({
               time: cleanTextCap(e?.time || "", 20),
               expr: cleanTextCap(e?.expr || "", 80),
               result: clampMoneyInt(e?.result)
@@ -249,6 +218,7 @@ export function extractDayForCloud(dayObj) {
     })(),
     dayLog: cleanDayLog.slice(-DAY_LOG_MAX),
     slotMergedAt: (() => {
+      /** @type {Record<string, number>} */
       const out = {};
       if (dayObj.slotMergedAt && typeof dayObj.slotMergedAt === "object" && !Array.isArray(dayObj.slotMergedAt)) {
         for (let s = 0; s <= 8; s++) {
@@ -266,10 +236,11 @@ export function extractDayForCloud(dayObj) {
   return clean;
 }
 
+/** @param {any} m @returns {{ defaultSatSubmit: string, depositorKey: string, prevERP: number, prevDV: number, holidays: number[], staff: HniStaff[], mergeFrom: number, mergeTo: number, mergeSplitBM: number[] | null, mergeSplitDV: number[] | null, staffReviewedAt: number, backedUpAt: number, prunedAt: number, bankDeps: ReturnType<typeof sanitizeBankDeps>, [k: string]: any }} */
 export function extractMonthMetaForCloud(m) {
   const srcM = (m && typeof m === "object") ? m : {};
   const hols = Array.isArray(srcM.holidays)
-    ? Array.from(new Set(srcM.holidays.map(x => parseInt(x, 10)).filter(n => n >= 1 && n <= 31))).sort((a, b) => a - b)
+    ? Array.from(new Set(srcM.holidays.map((/** @type {any} */ x) => parseInt(x, 10)).filter((/** @type {number} */ n) => n >= 1 && n <= 31))).sort((a, b) => a - b)
     : [];
   const staff = Array.from({ length: 9 }, (_, idx) => {
     const rawSt = (Array.isArray(srcM.staff) && srcM.staff[idx] && typeof srcM.staff[idx] === "object")
@@ -301,8 +272,8 @@ export function extractMonthMetaForCloud(m) {
     staff,
     mergeFrom: mFrom,
     mergeTo: mTo,
-    mergeSplitBM: (Array.isArray(srcM.mergeSplitBM) && srcM.mergeSplitBM.length === 9) ? srcM.mergeSplitBM.map(x => clampDenomQty(x)) : null,
-    mergeSplitDV: (Array.isArray(srcM.mergeSplitDV) && srcM.mergeSplitDV.length === 9) ? srcM.mergeSplitDV.map(x => clampDenomQty(x)) : null,
+    mergeSplitBM: (Array.isArray(srcM.mergeSplitBM) && srcM.mergeSplitBM.length === 9) ? srcM.mergeSplitBM.map((/** @type {unknown} */ x) => clampDenomQty(x)) : null,
+    mergeSplitDV: (Array.isArray(srcM.mergeSplitDV) && srcM.mergeSplitDV.length === 9) ? srcM.mergeSplitDV.map((/** @type {unknown} */ x) => clampDenomQty(x)) : null,
     staffReviewedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.staffReviewedAt) || 0))), // QL đã xác nhận nhân sự đầu tháng
     backedUpAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.backedUpAt) || 0))), // đã tải sao lưu tháng này (đồng bộ Cloud -> mọi máy, mọi phiên bản)
     prunedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.prunedAt) || 0))), // đã nén gọn báo cáo thô tháng cũ
@@ -310,6 +281,7 @@ export function extractMonthMetaForCloud(m) {
   };
 }
 
+/** @param {any} mRaw @returns {{ defaultSatSubmit: string, holidays: number[], staff: HniStaff[] }} */
 export function extractMonthMetaStaffForCloud(mRaw) {
   const meta = extractMonthMetaForCloud(mRaw);
   const srcStaff = (mRaw && Array.isArray(mRaw.staff)) ? mRaw.staff : [];
@@ -334,8 +306,10 @@ export function extractMonthMetaStaffForCloud(mRaw) {
   };
 }
 
+/** @param {any} dayRaw @returns {Record<string, any>} */
 export function extractDayPublicForCloud(dayRaw) {
   const d = extractDayForCloud(dayRaw);
+  /** @type {Record<string, HniStaff>} */
   const ovOut = {};
   if (d.dayStaffOverrides && typeof d.dayStaffOverrides === "object") {
     Object.keys(d.dayStaffOverrides).forEach(sk => {
@@ -372,17 +346,21 @@ export function extractDayPublicForCloud(dayRaw) {
   };
 }
 
+/** @param {string} mk @returns {Record<string, null>} */
 export function buildMonthClearUpdates(mk) {
+  /** @type {Record<string, null>} */
   const up = {};
   ["meta", "metaStaff", "dayPublic", "daySlots", "dayStaff", "dayShared"].forEach(b => { up[`months/${mk}/${b}`] = null; });
   for (let dk = 1; dk <= 31; dk++) up[`months/${mk}/days/${dk}`] = null;
   return up;
 }
 
+/** @param {any} v @returns {Set<number>} */
 export function toSlotSet(v) {
   return new Set((v instanceof Set ? Array.from(v) : (Array.isArray(v) ? v : [v])).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 8));
 }
 
+/** @param {any} dayRaw @param {number | string} slot @returns {Record<string, any> | null} */
 export function extractStaffSlotSlice(dayRaw, slot) {
   const s = Number(slot);
   if (!Number.isInteger(s) || s < 0 || s > 8) return null;
@@ -393,6 +371,7 @@ export function extractStaffSlotSlice(dayRaw, slot) {
     const v = clampMoneyInt(d.vals?.[r.key]?.[s]);
     if (v !== 0) vals[r.key] = v;
   });
+  /** @type {Record<string, any>} */
   const calcLog = {};
   const reSlot = new RegExp(`-${s}$`);
   Object.keys(d.calcLog || {}).forEach(lk => {
@@ -417,6 +396,7 @@ export function extractStaffSlotSlice(dayRaw, slot) {
   };
 }
 
+/** @param {number | string} slot @param {any} sliceRaw @returns {HniDay} */
 export function buildDayWithSingleSlotSlice(slot, sliceRaw) {
   const s = Number(slot);
   const d = extractDayForCloud(createEmptyDay());
@@ -425,37 +405,36 @@ export function buildDayWithSingleSlotSlice(slot, sliceRaw) {
   return ov.day;
 }
 
+/** @param {any} dayRaw @param {number | string} slot @param {any} slotNode @returns {{ day: HniDay, applied: boolean, updatedAt: number, ccqAdjusted: boolean, ckAdjusted: boolean }} */
 export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
   const s = Number(slot);
   const day = extractDayForCloud(dayRaw);
   if (!Number.isInteger(s) || s < 0 || s > 8 || !slotNode || typeof slotNode.payload !== "string") {
-    return { day, applied: false, updatedAt: 0, ccqAdjusted: false };
+    return { day, applied: false, updatedAt: 0, ccqAdjusted: false, ckAdjusted: false };
   }
-  if (day.locked) return { day, applied: false, updatedAt: 0, ccqAdjusted: false };
+  if (day.locked) return { day, applied: false, updatedAt: 0, ccqAdjusted: false, ckAdjusted: false };
   const nodeTs = Math.max(1, Math.round(Number(slotNode.updatedAt) || 0));
   const mergedTs = Math.max(0, Math.round(Number(day.slotMergedAt?.[String(s)]) || 0));
-  if (nodeTs <= mergedTs) return { day, applied: false, updatedAt: nodeTs, ccqAdjusted: false };
+  if (nodeTs <= mergedTs) return { day, applied: false, updatedAt: nodeTs, ccqAdjusted: false, ckAdjusted: false };
   let parsed;
-  try { parsed = JSON.parse(slotNode.payload); } catch { return { day, applied: false, updatedAt: 0, ccqAdjusted: false }; }
-  if (!parsed || typeof parsed !== "object") return { day, applied: false, updatedAt: 0, ccqAdjusted: false };
+  try { parsed = JSON.parse(slotNode.payload); } catch { return { day, applied: false, updatedAt: 0, ccqAdjusted: false, ckAdjusted: false }; }
+  if (!parsed || typeof parsed !== "object") return { day, applied: false, updatedAt: 0, ccqAdjusted: false, ckAdjusted: false };
 
   const beforeStr = JSON.stringify(day);
   let valsOrDenomsChanged = false;
   let ccqAdjusted = false;
+  /** @type {Record<string, number>} */
+  const prevSlotVals = {};
   [...BM_ROWS, ...DV_ROWS].forEach(r => {
-    const nv = clampMoneyInt(parsed.vals?.[r.key]);
-    if (day.vals[r.key][s] !== nv) {
-      day.vals[r.key][s] = nv;
-      valsOrDenomsChanged = true;
-    }
+    prevSlotVals[r.key] = day.vals[r.key][s];
+    day.vals[r.key][s] = clampMoneyInt(parsed.vals?.[r.key]);
   });
   if (Array.isArray(parsed.ccqApplied) && parsed.ccqApplied.length) {
     const ccqMap = new Map((day.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-    parsed.ccqApplied.forEach(c => {
+    parsed.ccqApplied.forEach((/** @type {any} */ c) => {
       const it = c && c.id ? ccqMap.get(c.id) : null;
       if (it && ((it.status === "applied" && it.assignedStaffIdx !== s) || it.status === "skipped")) {
         day.vals.dv098[s] = clampMoneyInt((Number(day.vals.dv098[s]) || 0) - clampMoneyInt(c.amount));
-        valsOrDenomsChanged = true;
         ccqAdjusted = true;
       }
     });
@@ -471,31 +450,25 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
   day.staffShifts[s] = parsed.staffShift === "ca1" ? "ca1" : "ca2";
   day.staffConfirms[s] = sanitizeStaffConfirm(parsed.staffConfirm);
   day.ckClaims[s] = sanitizeCkClaimList(parsed.ckClaims);
+  const ckAdjusted = reconcileOverlaySlotCkClaims(day, s);
+  if (ckAdjusted) valsOrDenomsChanged = true;
   const nextCardClaims = sanitizeCardClaimList(parsed.cardClaims, s);
   if (JSON.stringify(day.cardClaims[s] || []) !== JSON.stringify(nextCardClaims)) {
     valsOrDenomsChanged = true;
   }
   day.cardClaims[s] = nextCardClaims;
+
+  const otherCards = (day.cardItems || []).filter(it => Number(it.staffIdx) !== s);
+  const otherCardIds = new Set(otherCards.map(it => it && it.id ? String(it.id).trim() : "").filter(Boolean));
+  const incomingCards = reconcileIncomingSlotCards(parsed.cardItems, otherCardIds, s, day.vals);
+  day.cardItems = otherCards.concat(incomingCards);
+  if ([...BM_ROWS, ...DV_ROWS].some(r => day.vals[r.key][s] !== prevSlotVals[r.key])) {
+    valsOrDenomsChanged = true;
+  }
   if (valsOrDenomsChanged) {
     day.splitBM = null;
     day.splitDV = null;
   }
-
-  const otherCards = (day.cardItems || []).filter(it => Number(it.staffIdx) !== s);
-  const incomingCards = [];
-  if (Array.isArray(parsed.cardItems)) {
-    const seen = new Set();
-    parsed.cardItems.forEach(it => {
-      if (!it || typeof it !== "object") return;
-      const k = String(it.key || "");
-      if (!VALID_CARD_KEYS_SET.has(k)) return;
-      const id = cleanIdStr(it.id, 64);
-      if (id && seen.has(id)) return;
-      if (id) seen.add(id);
-      incomingCards.push({ id, key: k, staffIdx: s, amount: clampMoneyInt(it.amount), detail: cleanTextCap(it.detail || "", 220) });
-    });
-  }
-  day.cardItems = otherCards.concat(incomingCards);
 
   const reSlot = new RegExp(`-${s}$`);
   Object.keys(day.calcLog || {}).forEach(lk => { if (reSlot.test(lk)) delete day.calcLog[lk]; });
@@ -504,7 +477,7 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
       const mLk = String(lk).match(/^([a-z0-9_]+)-([0-8])$/);
       if (!mLk || Number(mLk[2]) !== s || !VALID_ALL_ROW_KEYS_SET.has(mLk[1])) return;
       if (Array.isArray(parsed.calcLog[lk]) && parsed.calcLog[lk].length) {
-        day.calcLog[lk] = parsed.calcLog[lk].slice(-8).map(e => ({
+        day.calcLog[lk] = parsed.calcLog[lk].slice(-8).map((/** @type {any} */ e) => ({
           time: cleanTextCap(e?.time || "", 20),
           expr: cleanTextCap(e?.expr || "", 80),
           result: clampMoneyInt(e?.result)
@@ -515,6 +488,7 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
 
   if (Array.isArray(parsed.dayLog) && parsed.dayLog.length) {
     const seenLog = new Set();
+    /** @type {any[]} */
     const allLogs = [];
     [...(day.dayLog || []), ...parsed.dayLog].forEach(it => {
       if (!it || !it.msg) return;
@@ -531,9 +505,10 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
   }
   if (!day.slotMergedAt) day.slotMergedAt = {};
   day.slotMergedAt[String(s)] = nodeTs;
-  return { day, applied: JSON.stringify(day) !== beforeStr || nodeTs > mergedTs, updatedAt: nodeTs, ccqAdjusted };
+  return { day, applied: JSON.stringify(day) !== beforeStr || nodeTs > mergedTs, updatedAt: nodeTs, ccqAdjusted, ckAdjusted };
 }
 
+/** @param {any} dayRaw @returns {{ ckDvReport: any, sharedReports: Record<string, any>, cardPool: any[], bccsCcqItems: any[] }} */
 export function extractSharedDaySlice(dayRaw) {
   const d = extractDayForCloud(dayRaw);
   return {
@@ -544,6 +519,7 @@ export function extractSharedDaySlice(dayRaw) {
   };
 }
 
+/** @param {any} raw @returns {{ ckDvReport: any, sharedReports: Record<string, any>, cardPool: any[], bccsCcqItems: any[] }} */
 export function normalizeSharedDaySlice(raw) {
   const d = extractDayForCloud({
     ckDvReport: raw?.ckDvReport,
@@ -554,11 +530,12 @@ export function normalizeSharedDaySlice(raw) {
   return extractSharedDaySlice(d);
 }
 
+/** @param {any} dayObj @param {number | string} s @returns {boolean} */
 export function hasStaffSlotContent(dayObj, s) {
   const sl = extractStaffSlotSlice(dayObj, s);
   if (!sl) return false;
   return Object.keys(sl.vals || {}).length > 0
-    || (Array.isArray(sl.staffDenoms) && sl.staffDenoms.some(x => (Number(x) || 0) !== 0))
+    || (Array.isArray(sl.staffDenoms) && sl.staffDenoms.some((/** @type {unknown} */ x) => (Number(x) || 0) !== 0))
     || !!(sl.staffConfirm && sl.staffConfirm.ts)
     || String(sl.staffNote || "").trim() !== ""
     || (Array.isArray(sl.ckClaims) && sl.ckClaims.length > 0)
@@ -566,6 +543,7 @@ export function hasStaffSlotContent(dayObj, s) {
     || (Array.isArray(sl.cardItems) && sl.cardItems.length > 0);
 }
 
+/** @param {any} rawSlice @param {number | string} slot @returns {Record<string, any> | null} */
 export function normalizeStaffSlotOwnedFields(rawSlice, slot) {
   const s = Number(slot);
   /** @type {Record<string, any> | null} */
@@ -573,18 +551,20 @@ export function normalizeStaffSlotOwnedFields(rawSlice, slot) {
   if (!norm) return null; // ô NV không hợp lệ
   if (Array.isArray(rawSlice?.ccqApplied) && rawSlice.ccqApplied.length) {
     const ccq = rawSlice.ccqApplied
-      .filter(c => c && c.id && clampMoneyInt(c.amount) !== 0)
-      .map(c => ({ id: String(c.id), amount: clampMoneyInt(c.amount) }));
+      .filter((/** @type {any} */ c) => c && c.id && clampMoneyInt(c.amount) !== 0)
+      .map((/** @type {any} */ c) => ({ id: String(c.id), amount: clampMoneyInt(c.amount) }));
     if (ccq.length) norm.ccqApplied = ccq;
   }
   delete norm.dayLog;
   return norm;
 }
 
+/** @param {any} a @param {any} b @param {number | string} slot @returns {boolean} */
 export function isSameStaffSlotOwnedFields(a, b, slot) {
   return JSON.stringify(normalizeStaffSlotOwnedFields(a, slot)) === JSON.stringify(normalizeStaffSlotOwnedFields(b, slot));
 }
 
+/** @param {any} dayRaw @param {any} allowedSlot @returns {HniDay} */
 export function scrubDayForStaffRole(dayRaw, allowedSlot) {
   const keepSet = toSlotSet(allowedSlot);
   const d = extractDayForCloud(dayRaw);
@@ -616,6 +596,7 @@ export function scrubDayForStaffRole(dayRaw, allowedSlot) {
   return d;
 }
 
+/** @param {any} pubRaw @param {any} slotRaw @param {number | string} allowedSlot @returns {HniDay} */
 export function buildDayFromPublicAndSlotProjection(pubRaw, slotRaw, allowedSlot) {
   const d = extractDayForCloud(createEmptyDay());
   const pub = (pubRaw && typeof pubRaw === "object") ? pubRaw : {};
@@ -649,7 +630,8 @@ export function buildDayFromPublicAndSlotProjection(pubRaw, slotRaw, allowedSlot
     if (Array.isArray(slotRaw.cardClaims)) d.cardClaims[s] = sanitizeCardClaimList(slotRaw.cardClaims, s);
     if (Object.prototype.hasOwnProperty.call(slotRaw, "cardItems") && Array.isArray(slotRaw.cardItems)) {
       const others = d.cardItems.filter(it => Number(it.staffIdx) !== s);
-      const mine = extractDayForCloud({ cardItems: slotRaw.cardItems }).cardItems.filter(it => Number(it.staffIdx) === s);
+      const otherIds = new Set(others.map(it => it && it.id ? String(it.id).trim() : "").filter(Boolean));
+      const mine = reconcileIncomingSlotCards(slotRaw.cardItems, otherIds, s, d.vals);
       d.cardItems = others.concat(mine);
     }
     if (slotRaw.calcLog && typeof slotRaw.calcLog === "object") {
@@ -662,4 +644,109 @@ export function buildDayFromPublicAndSlotProjection(pubRaw, slotRaw, allowedSlot
     }
   }
   return extractDayForCloud(d);
+}
+
+/** @param {any} dayRaw @returns {{ day: any, savedBytes: number }} */
+export function stripDayHeavyDetails(dayRaw) {
+  if (!dayRaw || typeof dayRaw !== "object") return { day: dayRaw, savedBytes: 0 };
+  const strippedHeavy = dayHasUnprunedHeavyDetails(dayRaw);
+  const beforeLen = JSON.stringify(dayRaw).length;
+  const out = JSON.parse(JSON.stringify(dayRaw));
+  out.sharedReports = {};
+  if (out.ckDvReport && typeof out.ckDvReport === "object") {
+    const prevTokens = out.ckDvReport.pTx ? parseCkDvPTx(out.ckDvReport.pTx) : [];
+    const itemTokens = (Array.isArray(out.ckDvReport.items) ? out.ckDvReport.items : []).map(ckDvItemToken);
+    const pTx = serializeCkDvPTx([...prevTokens, ...itemTokens]);
+    const repId = cleanIdStr(out.ckDvReport.repId, 24);
+    const keptManualExcl = Array.isArray(out.ckDvReport.excludedItems)
+      ? out.ckDvReport.excludedItems.filter((/** @type {any} */ x) => x && x.manualExcluded === true)
+      : [];
+    const keptExclTotal = keptManualExcl.reduce((/** @type {number} */ sum, /** @type {any} */ it) => sum + clampMoneyInt(it?.amount), 0);
+    out.ckDvReport = {
+      total: Number(out.ckDvReport.total) || 0,
+      count: Math.max(0, parseInt(out.ckDvReport.count, 10) || (Array.isArray(out.ckDvReport.items) ? out.ckDvReport.items.length : 0)),
+      fileName: String(out.ckDvReport.fileName || ""),
+      uploadedAt: Number(out.ckDvReport.uploadedAt) || 0,
+      items: [],
+      excludedItems: keptManualExcl,
+      excludedTotal: keptExclTotal,
+      pruned: true,
+      ...(repId ? { repId } : {}),
+      ...(pTx ? { pTx } : {})
+    };
+  }
+  out.cardPool = [];
+  out.hd098 = null;
+  out.calcLog = {};
+  out.dayLog = [];
+  const afterLen = JSON.stringify(out).length;
+  return { day: out, savedBytes: Math.max(strippedHeavy ? 1 : 0, beforeLen - afterLen) };
+}
+
+/** @param {any} d @returns {boolean} */
+export function dayHasUnprunedHeavyDetails(d) {
+  if (!d || typeof d !== "object") return false;
+  if (d.sharedReports && Object.keys(d.sharedReports).length > 0) return true;
+  if (d.ckDvReport && typeof d.ckDvReport === "object") {
+    if (Array.isArray(d.ckDvReport.items) && d.ckDvReport.items.length > 0) return true;
+    if (Array.isArray(d.ckDvReport.excludedItems) && d.ckDvReport.excludedItems.some((/** @type {any} */ x) => x && x.manualExcluded !== true)) return true;
+  }
+  if (Array.isArray(d.cardPool) && d.cardPool.length > 0) return true;
+  if (d.hd098) return true;
+  if (d.calcLog && Object.keys(d.calcLog).length > 0) return true;
+  if (Array.isArray(d.dayLog) && d.dayLog.length > 0) return true;
+  return false;
+}
+
+/** @param {any} dayObj @param {number} prunedAtMs @returns {boolean} */
+export function hasPostPruneReportDetails(dayObj, prunedAtMs) {
+  const pMs = Number(prunedAtMs) || 0;
+  if (!(pMs > 0) || !dayObj || typeof dayObj !== "object") return false;
+  const ck = dayObj.ckDvReport;
+  if (ck && typeof ck === "object" && Number(ck.uploadedAt) > pMs
+      && (!ck.pruned || dayHasUnprunedHeavyDetails({ ckDvReport: ck }))) {
+    return true;
+  }
+  if (dayObj.hd098 && typeof dayObj.hd098 === "object" && Number(dayObj.hd098.uploadedAt) > pMs) return true;
+  if (dayObj.sharedReports && typeof dayObj.sharedReports === "object"
+      && Object.values(dayObj.sharedReports).some((/** @type {any} */ sr) => Number(sr?.uploadedAt) > pMs)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * @param {any[]} rawCards
+ * @param {Set<string>} otherCardIds
+ * @param {number} slot
+ * @param {Record<string, number[]>} valsMap
+ * @returns {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]}
+ */
+export function reconcileIncomingSlotCards(rawCards, otherCardIds, slot, valsMap) {
+  /** @type {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
+  const kept = [];
+  const seen = new Set();
+  /** @type {Record<string, { drop: number, keptSum: number, hasNeg: boolean }>} */
+  const stats = {};
+  (Array.isArray(rawCards) ? rawCards : []).forEach((/** @type {any} */ it) => {
+    if (!it || typeof it !== "object") return;
+    const k = String(it.key || "");
+    if (!VALID_CARD_KEYS_SET.has(k)) return;
+    const id = cleanIdStr(it.id, 64);
+    if (id && seen.has(id)) return;
+    if (id) seen.add(id);
+    const amt = clampMoneyInt(it.amount);
+    if (!stats[k]) stats[k] = { drop: 0, keptSum: 0, hasNeg: false };
+    if (amt < 0) stats[k].hasNeg = true;
+    if (id && otherCardIds.has(id)) { stats[k].drop += amt; return; }
+    stats[k].keptSum += amt;
+    kept.push({ id, key: k, staffIdx: slot, amount: amt, detail: cleanTextCap(it.detail || "", 220) });
+  });
+  Object.keys(stats).forEach(k => {
+    const st = stats[k];
+    if (st.drop === 0 || !Array.isArray(valsMap?.[k])) return;
+    const curV = Number(valsMap[k][slot]) || 0;
+    if (!(curV === 0 && !st.hasNeg && st.keptSum === 0)) valsMap[k][slot] = clampMoneyInt(curV - st.drop);
+  });
+  return kept;
 }

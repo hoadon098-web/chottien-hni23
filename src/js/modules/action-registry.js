@@ -5,7 +5,7 @@ import { exportCloudConflictBackups } from "./cloud-sync/03-conflict-backup.js";
 import { clearFirebaseConfig, downloadCloudProfileTemplate, exportCloudProfileFile, handleCloudProfileFileInput, saveFirebaseConfigFromUI } from "./cloud-sync/04-cloud-profile-file.js";
 import { dismissCloudVersionBanner, signInFirebaseCloud, signOutFirebaseCloud, submitCloudGateLogin } from "./cloud-sync/05-login-gate-signout.js";
 import { manualCloudPullAll, manualCloudPushAll } from "./cloud-sync/10-pull-auth.js";
-import { applyConflictCell, closeConflictCenter, dismissConflictRecord, openConflictCenter, switchConflictCenterTab, undoHistoryEntry } from "./cloud-sync/12-conflict-history.js";
+import { applyConflictCell, closeConflictCenter, dismissConflictRecord, openConflictCenter, switchConflictCenterTab, undoHistoryEntry } from "./cloud-sync/12b-conflict-history-ui.js";
 import { closeCloudActionPwModal, closeCloudSyncModal, copyFirebaseRules, lockCloudSetupPanelNow, openCloudSyncModal, submitCloudActionPw, switchCloudModalTab, unlockCloudSetupPanel } from "./cloud-sync/15-cloud-modal-ui.js";
 import { runManualDataDedupeAndCleanup } from "./core/02-month-day-calc.js";
 import { closeDepositorManagerModal, deleteCustomDepositor, editCustomDepositor, openDepositorManagerModal, resetDepositorForm, saveCustomDepositorFromForm, toggleSecCollapse, updDepositor } from "./core/03-depositors-mb-slip.js";
@@ -15,14 +15,17 @@ import { appendStaffNotesToManagerNote, clearStaffDenoms, updStaffDenom, updStaf
 import { closeClearDataModal, executeClearDataAction, onClearStaffDayChange, onClearStaffScopeChange, openClearDataModal, renderClearDataPreview, switchClearDataTab } from "./data-mutations/07-clear-data.js";
 import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, fillNopN1FromPrevDay, requestEditAutoDebt, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
 import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLatestStaffSwap, updStaffCfg } from "./data-mutations/09-staff-slots.js";
+import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
 import { closeStaffSlipModal, exportStaffSlipExcel, onStaffSlipManagerChange, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal, printStaffSlipSheet, renderStaffSlipPreview } from "./print-export-storage/01-staff-slip-print.js";
 import { closeHandoverModal, exportHandoverExcel, onHandoverManagerChange, onHandoverTimeInput, openHandoverModal, printHandoverSheet, renderHandoverPreview, setAllHandoverStaffShift, setHandoverShiftMode, setHandoverStaffShift } from "./print-export-storage/02-handover.js";
-import { closeDayActionMenus, closeFeatureMenu, exportExcelOffline, exportJSON, toggleDayActionMenu, toggleFeatureGroup, toggleFeatureMenu } from "./print-export-storage/03-export-excel-json.js";
-import { closeImportJsonModal, closeMonthBackupModal, closeResetMonthPwModal, confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, downloadMonthBackup, importJSON, openImportJsonModal, openMonthBackupModal, pruneAllOldMonthsUI, pruneSingleOldMonthUI, resetCurrentMonth, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner, submitResetMonthPw } from "./print-export-storage/04-month-backup-storage.js";
+import { closeDayActionMenus, closeFeatureMenu, toggleDayActionMenu, toggleFeatureGroup, toggleFeatureMenu } from "./print-export-storage/03-export-excel-json.js";
+import { exportExcelOffline, exportJSON } from "./print-export-storage/03b-export-excel-json-actions.js";
+import { closeImportJsonModal, closeMonthBackupModal, closeResetMonthPwModal, downloadMonthBackup, importJSON, openImportJsonModal, openMonthBackupModal, pruneAllOldMonthsUI, pruneSingleOldMonthUI, resetCurrentMonth, submitResetMonthPw } from "./print-export-storage/04-month-backup-storage.js";
 import { closePwModal, lockAppNowAnimated, openPwModal, removePassword, savePasswordSettings, submitUnlock, syncPwDailyUI } from "./print-export-storage/05-file-password.js";
 import { closeStaffPwModal, closeStaffUnlockModal, lockStaffConfig, openStaffPwModal, openStaffUnlockModal, removeStaffPassword, saveStaffPassword, submitStaffUnlock } from "./print-export-storage/06-staff-password.js";
 import { forgetRememberedHandle, reconnectRememberedHandle } from "./print-export-storage/07-folder-sync-portable.js";
-import { connectSyncFolder, disconnectSyncFolder, printSlips, reloadToUpdateNow } from "./print-export-storage/08-auto-update.js";
+import { connectSyncFolder, disconnectSyncFolder, reloadToUpdateNow } from "./print-export-storage/08-auto-update.js";
+import { printSlips } from "./print-export-storage/08b-portable-export-slips.js";
 import { exportWebNetlifyHTML, installHniApp } from "./pwa-boot/08-pwa-boot.js";
 import { closeCalendarNavModal, goBackTab, jumpToToday, onCalMonthYearChange, openCalendarNavModal, selectCalendarDay, shiftCalMonth, switchTab, toggleAllOtherRows, toggleAllPaymentGroups, toggleAllStaffCols, togglePaymentGroup, toggleZeroPaymentRows } from "./render-views/02-render-views.js";
 import { closeMgrReceiptModal, commitMgrReceiptFromModal, confirmStaffCashClose, openMgrReceiptModal, unlockMyStaffConfirmToEdit } from "./render-views/03-confirm-receipt-fab.js";
@@ -33,19 +36,22 @@ import { handleReportFile, handleSmartMultiFileInput, pullMySharedReports, trigg
 import { applyManagerReconcileSelection, closeExtraStaffModal, closeManagerReconcileModal, confirmExtraStaffImport, toggleAllManagerReconcileDiffs, undoDayImport, updateManagerReconcileBtnLabel } from "./reports-import/06-import-commit.js";
 import { applyBccsCcqSelection, closeBccsCcqModal, onBccsCcqChkToggle, openBccsCcqModal } from "./reports-import/07-bccs-ccq.js";
 import { processUploadedReport } from "./reports-import/08-report-parsers.js";
-import { applyMonthSearchQuickPreset, clearMonthSearchInput, closeCardDetailModal, closeMonthSearchModal, debouncedRenderCardDetailModal, debouncedRenderCardPickModal, debouncedRenderCkDvDetailModal, jumpToMonthSearchResult, loadMoreMonthSearchResults, onMonthSearchInput, openCardDetailModal, openMonthSearchModal, reassignCardItem, renderMonthSearchResults, setMonthSearchCategory } from "./reports-import/10-month-search-card-detail.js";
+import { applyMonthSearchQuickPreset, clearMonthSearchInput, closeMonthSearchModal, jumpToMonthSearchResult, loadMoreMonthSearchResults, onMonthSearchInput, openMonthSearchModal, renderMonthSearchResults, setMonthSearchCategory } from "./reports-import/10-month-search-card-detail.js";
+import { closeCardDetailModal, debouncedRenderCardDetailModal, debouncedRenderCardPickModal, debouncedRenderCkDvDetailModal, openCardDetailModal, reassignCardItem } from "./reports-import/10b-card-detail-modal.js";
 import { closeCardPickModal, closeCkDvDetailModal, managerDecideCardClaim, openCardPickModal, openCkDvDetailModal, reuploadCkDvFromModal, setCardPickOnlyPending, toggleMyCardClaim } from "./reports-import/11-card-claims.js";
 import { managerAssignCk, managerDedupeCkDv, managerEditExcludedCkNote, managerExcludeCkItem, managerRemoveCkClaim, managerRestoreExcludedCkItem, toggleMyCkClaim } from "./reports-import/12-ckdv-claims.js";
 import { clearBankDepsForMonth, clearBankRecPendingFiles, closeBankReconcileModal, handleBankReconcileFiles, openBankReconcileModal, saveBankRecPendingFiles, setBankRecFilter, setBankRecPendingAccount } from "./reports-import/13-bank-deposit-reconcile.js";
 import { clearCardRecData, closeCardReconcileModal, handleCardReconcileFiles, openCardReconcileModal, setCardRecFilter } from "./reports-import/14-card-report-reconcile.js";
-import { closeCloudChangePwModal, lockManagerSessionFromChip, openCloudChangePwModal, regionIssueTempCode, regionKickSessions, regionToggleLock, submitCloudChangePw, submitForceChangePw, toggleCloudChangePwVisibility } from "./undo-auth-admin/02-roles-login-session.js";
-import { cleanupOfflineDeviceRecords, openActiveSessionsModal, refreshActiveSessionsFromCloud, regionKickFromSessionsModal } from "./undo-auth-admin/03-device-presence.js";
-import { clearClientErrorLog, downloadLateSubmit, exportFilteredAuditLogCsv, openClientErrorLog, openCloudAuditLog, openCloudBackupList, openLateSubmitModal, renderAuditLogTable, resetAuditLogFilters, resolveAllLateSubmits, resolveLateSubmit, restoreCloudBackup, triggerManualCloudBackupNow } from "./undo-auth-admin/04-late-submits-audit-backup.js";
-import { copyCloudUidToClipboard, loadRegionRolesList, regionChangeRole, regionChangeStaffSlot, regionCreateAccountFromUI, regionGrantRoleFromUI, regionRevokeRole, toggleRrNewStaffSlotUI } from "./undo-auth-admin/05-admin-accounts-roles.js";
+import { lockManagerSessionFromChip, submitForceChangePw } from "./undo-auth-admin/02-roles-login-session.js";
+import { closeCloudChangePwModal, openCloudChangePwModal, regionIssueTempCode, regionKickSessions, regionToggleLock, submitCloudChangePw, toggleCloudChangePwVisibility } from "./undo-auth-admin/02b-admin-temp-code.js";
+import { cleanupOfflineDeviceRecords, openActiveSessionsModal, refreshActiveSessionsFromCloud, regionKickFromSessionsModal } from "./undo-auth-admin/03b-active-sessions-modal.js";
+import { clearClientErrorLog, downloadLateSubmit, exportFilteredAuditLogCsv, openClientErrorLog, openCloudAuditLog, openCloudBackupList, openLateSubmitModal, renderAuditLogTable, resetAuditLogFilters, resolveAllLateSubmits, resolveLateSubmit, restoreCloudBackup, triggerManualCloudBackupNow } from "./undo-auth-admin/04b-audit-backup-modals.js";
+import { copyCloudUidToClipboard } from "./undo-auth-admin/05-admin-accounts-roles.js";
+import { loadRegionRolesList, regionChangeRole, regionChangeStaffSlot, regionCreateAccountFromUI, regionGrantRoleFromUI, regionRevokeRole, toggleRrNewStaffSlotUI } from "./undo-auth-admin/05b-admin-roles-ui.js";
 import { closeStaffErpUnlockModal, endStaffSession, handleStaffIdentityAltAction, openStaffErpUnlockModal, submitStaffErpUnlock } from "./undo-auth-admin/06-staff-code-unlock.js";
 import { closeDayLogModal, enterActAsStaff, exitActAsStaff, fillCurrentEmailAsManager, handleManagerSessionBtnClick, openActAsStaffPicker, openDayLogModal, resetManagerStaffPreviewSandbox, saveManagerEmailsFromUI, toggleManagerStaffPreview, toggleReportRowsLock } from "./undo-auth-admin/07-act-as-staff.js";
 import { closeMgrTodoModal, goChecklistStep, mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff, mgrTodoOpenReceipt, openMgrTodoModal } from "./undo-auth-admin/08-manager-shortcuts-approvals.js";
-import { closeRegionDirectResetPwModal, enableTelegramLookupFromUI, fillRandomResetPw, openRegionDirectResetPwModal, saveGatewayAndNotifyConfigFromUI, sendManualEndOfDayNotification, sendTestNotificationFromUI, submitRegionDirectResetPw, testCloudGatewayFromUI } from "./undo-auth-admin/09-gateway-notify.js";
+import { closeRegionDirectResetPwModal, enableTelegramLookupFromUI, fillRandomResetPw, openRegionDirectResetPwModal, saveGatewayAndNotifyConfigFromUI, sendManualEndOfDayNotification, sendTestNotificationFromUI, submitRegionDirectResetPw, testCloudGatewayFromUI } from "./undo-auth-admin/09b-gateway-notify-ui.js";
 
 export const ACTIONS = Object.freeze({
   appendStaffNotesToManagerNote,

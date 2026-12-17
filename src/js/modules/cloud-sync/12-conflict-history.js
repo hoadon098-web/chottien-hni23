@@ -8,28 +8,23 @@
 import { CLOUD_CLIENT_ID, CLOUD_CONFLICT_SEEN_KEY, CLOUD_CONFLICT_STORAGE_KEY } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { describeDayCell, diffDayCells, findDayCellConflicts, formatDayCellValue, packDayCells, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
-import { getDayStaffName } from "../pure/day-staff.js";
-import { getCloudServerTimestamp } from "./01-cloud-config-core.js";
+import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
+import { getCloudNowMs, getCloudServerTimestamp, readPendingResetMonths } from "./01-cloud-config-core.js";
 import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { getCloudConflictBackups } from "./03-conflict-backup.js";
-import { cloudConflictRemoteList, cloudConnected, cloudPendingSinceTs, cloudStaleWarnedTs, cloudUser, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, currentTab, db } from "../state/core.js";
+import { vnDateParts } from "../pure/format-vn.js";
+import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, cloudUser, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys } from "../state/core.js";
 import { cloudServerRole, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getMonthKey, safeStorageSet, saveDB } from "../core/01-core-dialogs-state.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { getMonthKey, safeStorageSet } from "../core/01-core-dialogs-state.js";
+import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { safeRenderApp } from "../data-mutations/04-data-mutations.js";
-import { setHtml } from "../core/safe-html.js";
 
 export const CONFLICT_LOCAL_KEEP = 30;
 export const HISTORY_KEEP_PER_DAY = 40;
+export const HISTORY_CONFLICT_KEEP_MONTHS = 6;
 export const PENDING_STALE_MS = 5 * 60 * 1000;
-const MODAL_ID = "conflictCenterModal";
-let historyView = { mk: "", dk: "", rows: [], loading: false, err: "" };
-let centerTab = "conflicts";
 
 const storeIdNow = () => { try { return getCloudStoreId(getSavedCloudConfig()) || ""; } catch { return ""; } };
 const canUseCloud = () => !!(fbDb && cloudUser && !managerPreviewStaffMode);
@@ -39,15 +34,9 @@ export function newConflictRecordId() {
 }
 const vnTime = (ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
 const dayLabel = (mk, dk) => `${dk}/${String(mk || "").slice(5)}`;
-function staffNamesFor(mk, dk) {
-  const m = db?.[mk];
-  const out = [];
-  for (let s = 0; s < 9; s++) { try { out.push(getDayStaffName(m, Number(dk), s) || `NV${s + 1}`); } catch { out.push(`NV${s + 1}`); } }
-  return out;
-}
 
 // ---------- Bản ghi trên máy ----------
-function writeLocalConflictList(list) {
+export function writeLocalConflictList(list) {
   while (list.length > CONFLICT_LOCAL_KEEP) list.shift();
   safeStorageSet(CLOUD_CONFLICT_STORAGE_KEY, JSON.stringify(list));
 }
@@ -204,24 +193,26 @@ export function noteStaffSlotCommitted(item, baseObj, s) {
   try { appendDayHistoryEntry(item.mk, item.dk, diffDayCells(baseObj, item.localObj, [s]), `nv${s + 1}`); } catch (e) { console.warn(e); }
 }
 
-export async function loadDayHistory(mk, dk) {
-  historyView = { mk, dk: String(dk), rows: [], loading: true, err: "" };
-  renderConflictCenter();
-  try {
-    const snap = await fbDb.ref(`stores/${storeIdNow()}/history/${mk}/${dk}`).limitToLast(HISTORY_KEEP_PER_DAY).once("value");
-    const val = snap.val() || {};
-    historyView.rows = Object.entries(val).map(([id, n]) => ({ id, ts: Number(n?.at) || 0, who: String(n?.by || ""), kind: String(n?.kind || ""), changes: unpackDayCells(n?.changes) }))
-      .sort((a, b) => b.ts - a.ts);
-  } catch (err) {
-    historyView.err = String(err && err.message ? err.message : err);
-  }
-  historyView.loading = false;
-  renderConflictCenter();
-}
-
 // ---------- Cảnh báo dữ liệu chờ gửi ----------
 export function pendingCloudCount() {
-  return cloudPendingDirtyKeys.has("__ALL__") ? 1 : cloudPendingDirtyKeys.size;
+  const keys = new Set();
+  let hasAll = false;
+  cloudPendingDirtyKeys.forEach(k => {
+    if (k === "__ALL__") hasAll = true;
+    else if (k) keys.add(k);
+  });
+  if (typeof cloudInFlightKeys !== "undefined" && cloudInFlightKeys) {
+    cloudInFlightKeys.forEach(k => { if (k && k !== "__ALL__") keys.add(k); });
+  }
+  if (typeof cloudForceOverwriteKeys !== "undefined" && cloudForceOverwriteKeys) {
+    cloudForceOverwriteKeys.forEach(k => { if (k && k !== "__ALL__") keys.add(k); });
+  }
+  if (typeof readPendingResetMonths === "function") {
+    try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch {}
+  }
+  if (keys.size > 0) return keys.size;
+  if (hasAll || cloudPushInFlight || cloudPushNeedsRetry) return 1;
+  return 0;
 }
 // Gọi mỗi lần cập nhật thanh trạng thái Cloud: trả về số phút đã chờ nếu quá 5 phút (0 nếu chưa quá).
 export function trackPendingAge(nowOpt) {
@@ -248,196 +239,115 @@ export function schedulePendingRecheck(fn) {
   if (pendingTimer.id || !pendingCloudCount()) return;
   pendingTimer.id = setTimeout(() => { pendingTimer.id = 0; try { fn(); } catch (e) { console.warn(e); } }, 30000);
 }
-// Quản lý vừa đăng nhập: tải 1 lần các bản xung đột trên Cloud để huy hiệu ⚠️ đếm đúng cả bản từ máy khác.
-const loadedFor = { uid: "" };
+export function computeRetentionCutoffMonthKey(nowMsOpt, keepMonthsOpt) {
+  const keep = Math.max(1, Math.round(Number(keepMonthsOpt) || HISTORY_CONFLICT_KEEP_MONTHS));
+  const vn = vnDateParts(Number(nowMsOpt) || getCloudNowMs());
+  let y = vn.year;
+  let m = vn.month - (keep - 1);
+  while (m < 1) { m += 12; y--; }
+  return `${y}-${String(m).padStart(2, "0")}`;
+}
+async function listStoreBranchMonthKeys(storeId, branch) {
+  if (!canUseCloud() || !isManagerLike()) return [];
+  const cfg = getSavedCloudConfig();
+  if (cfg && cfg.databaseURL && cloudUser && typeof cloudUser.getIdToken === "function") {
+    try {
+      const token = await cloudUser.getIdToken();
+      if (token) {
+        const url = new URL(cfg.databaseURL);
+        url.pathname = url.pathname.replace(/\/+$/, "") + `/stores/${encodeURIComponent(storeId)}/${branch}.json`;
+        url.searchParams.set("shallow", "true");
+        url.searchParams.set("auth", token);
+        const res = await fetch(url.toString(), { cache: "no-store" });
+        if (res.ok) {
+          const val = await res.json();
+          if (val && typeof val === "object") return Object.keys(val).filter(isValidMonthKey).sort();
+          return [];
+        }
+      }
+    } catch {}
+  }
+  try {
+    const snap = await fbDb.ref(`stores/${storeId}/${branch}`).once("value");
+    const val = snap && snap.val ? snap.val() : null;
+    return (val && typeof val === "object") ? Object.keys(val).filter(isValidMonthKey).sort() : [];
+  } catch { return []; }
+}
+async function deleteBranchAgedMonthLeaves(storeId, branch, agedMonths, cutoffMsOpt) {
+  if (!agedMonths.length) return 0;
+  const cutoffMs = Number(cutoffMsOpt) || 0;
+  let removed = 0;
+  const rootRef = fbDb.ref(`stores/${storeId}/${branch}`);
+  for (const mk of agedMonths) {
+    try {
+      const snap = await rootRef.child(mk).once("value");
+      const val = snap && snap.val ? snap.val() : null;
+      if (!val || typeof val !== "object") continue;
+      const upd = {};
+      if (branch === "conflicts") {
+        Object.keys(val).forEach(id => {
+          const rec = val[id];
+          if (id && !(cutoffMs > 0 && Number(rec && rec.at) > cutoffMs)) upd[`${mk}/${id}`] = null;
+        });
+      } else {
+        Object.keys(val).forEach(dk => {
+          const dayNode = val[dk];
+          if (dayNode && typeof dayNode === "object") {
+            Object.keys(dayNode).forEach(id => {
+              const rec = dayNode[id];
+              if (id && !(cutoffMs > 0 && Number(rec && rec.at) > cutoffMs)) upd[`${mk}/${dk}/${id}`] = null;
+            });
+          }
+        });
+      }
+      const keys = Object.keys(upd);
+      for (let i = 0; i < keys.length; i += 200) {
+        const chunk = {};
+        keys.slice(i, i + 200).forEach(k => { chunk[k] = null; });
+        await rootRef.update(chunk);
+      }
+      removed += keys.length;
+    } catch (err) { console.warn(`Không dọn được ${branch}/${mk}:`, err); }
+  }
+  return removed;
+}
+export async function pruneAgedCloudHistoryAndConflicts(storeIdOpt, optsOpt) {
+  if (!canUseCloud() || !isManagerLike()) return { conflictsRemoved: 0, historyRemoved: 0 };
+  const sid = String(storeIdOpt || storeIdNow() || "").trim();
+  if (!sid) return { conflictsRemoved: 0, historyRemoved: 0 };
+  const nowMs = (optsOpt && Number(optsOpt.nowMs) > 0) ? Number(optsOpt.nowMs) : getCloudNowMs();
+  const keepMonths = Math.max(1, Math.round(Number(optsOpt && optsOpt.keepMonths) || HISTORY_CONFLICT_KEEP_MONTHS));
+  const cutoffMk = computeRetentionCutoffMonthKey(nowMs, keepMonths);
+  const cutoffMs = nowMs - keepMonths * 30 * 86400 * 1000;
+  const [cfMonths, histMonths] = await Promise.all([
+    listStoreBranchMonthKeys(sid, "conflicts"),
+    listStoreBranchMonthKeys(sid, "history")
+  ]);
+  const [conflictsRemoved, historyRemoved] = await Promise.all([
+    deleteBranchAgedMonthLeaves(sid, "conflicts", cfMonths.filter(mk => mk < cutoffMk), cutoffMs),
+    deleteBranchAgedMonthLeaves(sid, "history", histMonths.filter(mk => mk < cutoffMk), cutoffMs)
+  ]);
+  return { conflictsRemoved, historyRemoved };
+}
+
+// Quản lý vừa đăng nhập: tải 1 lần các bản xung đột trên Cloud để huy hiệu ⚠️ đếm đúng cả bản từ máy khác,
+// đồng thời dọn các tháng quá hạn lưu trữ (> 6 tháng) trên Cloud.
+const loadedFor = { uid: "", timer: 0 };
+export function resetConflictLoaderState() {
+  loadedFor.uid = "";
+  if (loadedFor.timer) {
+    clearTimeout(loadedFor.timer);
+    loadedFor.timer = 0;
+  }
+}
 export function ensureConflictRecordsLoaded() {
   if (!canUseCloud() || !(cloudServerRole === "manager" || cloudServerRole === "region") || !cloudUser.uid || loadedFor.uid === cloudUser.uid) return;
   loadedFor.uid = cloudUser.uid;
-  setTimeout(() => { loadCloudConflictRecords().catch(() => {}); }, 4000);
-}
-
-// ---------- Màn hình "⚠️ Xung đột & lịch sử sửa" ----------
-function ensureCenterModal() {
-  let el = document.getElementById(MODAL_ID);
-  if (el) return el;
-  el = document.createElement("div");
-  el.className = "modal-backdrop no-print";
-  el.id = MODAL_ID;
-  el.setAttribute("data-act-click", "@self closeConflictCenter()");
-  setHtml(el, `<div class="modal conflict-center" role="dialog" aria-modal="true" aria-labelledby="conflictCenterTitle">
-    <div class="conflict-center-head">
-      <h3 id="conflictCenterTitle">⚠️ Xung đột &amp; lịch sử sửa</h3>
-      <span class="conflict-center-actions">
-        <button type="button" class="btn-white btn-sm" data-act-click="exportCloudConflictBackups()" title="Tải các bản trên máy này về file .json">⬇ Tải file</button>
-        <button type="button" class="btn-white btn-sm" data-act-click="closeConflictCenter()">✕ Đóng</button>
-      </span>
-    </div>
-    <div class="conflict-tabs" role="tablist">
-      <button type="button" role="tab" data-tab="conflicts" data-act-click="switchConflictCenterTab('conflicts')">Xung đột</button>
-      <button type="button" role="tab" data-tab="history" data-act-click="switchConflictCenterTab('history')">Lịch sử sửa ngày đang xem</button>
-    </div>
-    <div id="conflictCenterBody" class="conflict-center-body"></div>
-  </div>`);
-  document.body.appendChild(el);
-  return el;
-}
-
-// Đã xem: lấy mốc lớn nhất (giờ máy hoặc giờ Cloud của bản ghi mới nhất) vì giờ máy và giờ Cloud có thể lệch nhau.
-function markAllConflictsSeen() {
-  const maxTs = getAllConflictRecords().reduce((mx, r) => Math.max(mx, Number(r.ts) || 0), 0);
-  safeStorageSet(CLOUD_CONFLICT_SEEN_KEY, String(Math.max(Date.now(), maxTs)));
-  updateConflictBadge();
-}
-
-export async function openConflictCenter(tabOpt) {
-  if (!isManagerLike()) { showQuickToast("Chỉ Quản lý xem được màn hình xung đột."); return; }
-  centerTab = tabOpt === "history" ? "history" : "conflicts";
-  const el = ensureCenterModal();
-  el.classList.add("open");
-  markAllConflictsSeen();
-  renderConflictCenter();
-  if (centerTab === "history") await openHistoryForCurrentDay();
-  else { await loadCloudConflictRecords(); markAllConflictsSeen(); renderConflictCenter(); }
-  updateConflictBadge();
-}
-export function closeConflictCenter() {
-  const el = document.getElementById(MODAL_ID);
-  if (el) el.classList.remove("open");
-}
-export async function switchConflictCenterTab(tab) {
-  centerTab = tab === "history" ? "history" : "conflicts";
-  renderConflictCenter();
-  if (centerTab === "history") await openHistoryForCurrentDay();
-}
-function currentDayKey() {
-  const m = /^day-(\d+)$/.exec(String(currentTab || ""));
-  return m ? m[1] : "";
-}
-async function openHistoryForCurrentDay() {
-  const dk = currentDayKey();
-  if (!dk) { historyView = { mk: getMonthKey(), dk: "", rows: [], loading: false, err: "Hãy mở 1 ngày trong bảng trước." }; renderConflictCenter(); return; }
-  if (!canUseCloud()) { historyView = { mk: getMonthKey(), dk, rows: [], loading: false, err: "Cần đăng nhập Cloud để xem lịch sử sửa." }; renderConflictCenter(); return; }
-  await loadDayHistory(getMonthKey(), dk);
-}
-
-function liveDay(mk, dk) { return db?.[mk]?.days?.[dk] || null; }
-// Các ô cần hiện cho 1 bản ghi: xung đột thì lấy sẵn; bản cất thì so với số hiện tại.
-export function conflictRowsFor(rec) {
-  const cur = extractDayForCloud(liveDay(rec.mk, rec.dk) || {});
-  if (rec.kind === "conflict") return (rec.cells || []).map(c => ({ c, now: readDayCell(cur, c), a: c.mine, b: c.cloud }));
-  if (!rec.day) return [];
-  return diffDayCells(cur, rec.day).filter(c => c.t !== "lock").slice(0, 80).map(c => ({ c, now: c.from, a: c.to, b: null }));
-}
-
-function renderRecord(rec, idx) {
-  const names = staffNamesFor(rec.mk, rec.dk);
-  const rows = conflictRowsFor(rec);
-  const locked = !!liveDay(rec.mk, rec.dk)?.locked;
-  const who = rec.who ? escXml(displayLoginName(rec.who)) : "máy này";
-  const labelA = rec.kind === "conflict" ? `Số máy ${who}` : "Bản đã cất";
-  const labelB = "Số máy khác (Cloud)";
-  const opt = (ri, side, label, c, val, cur) => {
-    const isCur = val === cur;
-    const act = isCur ? `<span class="cf-cur">✓ đang dùng</span>`
-      : (locked ? "" : `<button type="button" class="btn-white btn-sm" data-act-click="applyConflictCell(${idx}, ${ri}, '${side}')">Dùng số này</button>`);
-    return `<div class="cf-opt${isCur ? " is-cur" : ""}"><small>${label}</small><b>${escXml(formatDayCellValue(c, val))}</b>${act}</div>`;
-  };
-  const body = rows.length ? rows.map((r, ri) => `<div class="cf-row">
-      <div class="cf-row-label"><b>${escXml(describeDayCell(r.c, names))}</b><span>Hiện tại: <b>${escXml(formatDayCellValue(r.c, r.now))}</b></span></div>
-      <div class="cf-opts">${opt(ri, "a", labelA, r.c, r.a, r.now)}${rec.kind === "conflict" ? opt(ri, "b", labelB, r.c, r.b, r.now) : ""}</div>
-    </div>`).join("") : `<p class="cf-empty">Không còn ô nào khác với số hiện tại.</p>`;
-  return `<article class="cf-card cf-${rec.kind}">
-    <div class="cf-head"><span><b>Ngày ${escXml(dayLabel(rec.mk, rec.dk))}</b> · ${escXml(rec.time || vnTime(rec.ts))} · ${who}${rec.onCloud ? " · ☁️" : ""}</span>
-      <button type="button" class="btn-white btn-sm cf-del" data-act-click="dismissConflictRecord(${idx})">Xong, ẩn</button></div>
-    <p class="cf-reason">${escXml(rec.reason || "")}</p>
-    ${locked ? `<p class="cf-locked">🔒 Ngày đã khóa sổ — mở khóa trước nếu cần đổi số.</p>` : ""}
-    ${body}
-  </article>`;
-}
-
-function renderHistory() {
-  const h = historyView;
-  if (h.loading) return `<p class="cf-empty">Đang tải lịch sử sửa…</p>`;
-  if (h.err) return `<p class="cf-empty">${escXml(h.err)}</p>`;
-  if (!h.rows.length) return `<p class="cf-empty">Ngày ${escXml(dayLabel(h.mk, h.dk))} chưa có lịch sử sửa trên Cloud (lịch sử có từ V18.3).</p>`;
-  const names = staffNamesFor(h.mk, h.dk);
-  const locked = !!liveDay(h.mk, h.dk)?.locked;
-  return `<p class="cf-sub">Ngày ${escXml(dayLabel(h.mk, h.dk))} · ${h.rows.length} lần sửa gần nhất (giữ tối đa ${HISTORY_KEEP_PER_DAY}).</p>` + h.rows.map((r, i) => `<article class="cf-card cf-hist">
-    <div class="cf-head"><span><b>${escXml(vnTime(r.ts))}</b> · ${escXml(displayLoginName(r.who))} · ${escXml(r.kind.startsWith("nv") ? "NV gửi cột " + r.kind.slice(2) : "Quản lý")}</span>
-      ${locked ? "" : `<button type="button" class="btn-white btn-sm cf-del" data-act-click="undoHistoryEntry(${i})">↩ Hoàn tác</button>`}</div>
-    <ul>${r.changes.map(c => `<li>${escXml(describeDayCell(c, names))}: ${escXml(formatDayCellValue(c, c.from))} → <b>${escXml(formatDayCellValue(c, c.to))}</b></li>`).join("")}</ul>
-  </article>`).join("");
-}
-
-export function renderConflictCenter() {
-  const el = document.getElementById(MODAL_ID);
-  const body = document.getElementById("conflictCenterBody");
-  if (!el || !body) return;
-  el.querySelectorAll(".conflict-tabs [data-tab]").forEach(b => {
-    const on = b.getAttribute("data-tab") === centerTab;
-    b.classList.toggle("is-active", on);
-    b.setAttribute("aria-selected", on ? "true" : "false");
-  });
-  if (centerTab === "history") { setHtml(body, renderHistory()); return; }
-  const list = getAllConflictRecords();
-  setHtml(body, list.length
-    ? `<p class="cf-sub">Bấm "Dùng số này" để chọn số đúng cho từng ô; số mới tự gửi lên Cloud.</p>` + list.map((r, i) => renderRecord(r, i)).join("")
-    : `<p class="cf-empty">✅ Chưa có xung đột nào.</p>`);
-}
-
-function setDayCellAndSave(mk, dk, c, value, why) {
-  const day = liveDay(mk, dk);
-  if (!day) { showQuickToast("Ngày này không còn trên máy."); return false; }
-  if (day.locked) { showQuickToast("🔒 Ngày đã khóa sổ — mở khóa trước nếu cần đổi số."); return false; }
-  if (!writeDayCell(day, c, value)) return false;
-  saveDB(`${mk}/day/${dk}`);
-  safeRenderApp();
-  try { auditLog(why, `Ngày ${dk}/${mk} • ${describeDayCell(c, staffNamesFor(mk, dk))} = ${formatDayCellValue(c, value)}`); } catch {}
-  return true;
-}
-
-export function applyConflictCell(idx, rowIdx, side) {
-  const rec = getAllConflictRecords()[Number(idx)];
-  if (!rec) return;
-  const row = conflictRowsFor(rec)[Number(rowIdx)];
-  if (!row) return;
-  const v = side === "b" ? row.b : row.a;
-  if (v === null || v === undefined) return;
-  if (setDayCellAndSave(rec.mk, rec.dk, row.c, v, "Chọn số khi xung đột")) showQuickToast(`✅ Đã đổi ${describeDayCell(row.c, staffNamesFor(rec.mk, rec.dk))} thành ${formatDayCellValue(row.c, v)}`);
-  renderConflictCenter();
-}
-
-export async function dismissConflictRecord(idx) {
-  const rec = getAllConflictRecords()[Number(idx)];
-  if (!rec) return;
-  const local = getCloudConflictBackups().filter(r => (r.id || `${r.mk}_${r.dk}_${r.ts}`) !== (rec.id || `${rec.mk}_${rec.dk}_${rec.ts}`));
-  writeLocalConflictList(local);
-  if (rec.onCloud && canUseCloud() && rec.id) {
-    try { await fbDb.ref(`stores/${storeIdNow()}/conflicts/${rec.mk}/${rec.id}`).remove(); } catch (err) { console.warn(err); }
-  }
-  setCloudConflictRemoteList((cloudConflictRemoteList || []).filter(r => r.id !== rec.id));
-  updateConflictBadge();
-  renderConflictCenter();
-}
-
-export function undoHistoryEntry(i) {
-  const h = historyView;
-  const r = h.rows[Number(i)];
-  if (!r) return;
-  const day = liveDay(h.mk, h.dk);
-  if (!day || day.locked) { showQuickToast("🔒 Ngày đã khóa sổ hoặc không còn trên máy — không hoàn tác được."); return; }
-  const cur = extractDayForCloud(day);
-  let done = 0, skipped = 0;
-  for (const c of r.changes) {
-    if (c.t === "lock") { skipped++; continue; }
-    if (readDayCell(cur, c) !== c.to) { skipped++; continue; }
-    if (writeDayCell(day, c, c.from)) done++;
-  }
-  if (!done) { showQuickToast("Không có ô nào hoàn tác được (các ô đã bị sửa tiếp sau lần này)."); return; }
-  saveDB(`${h.mk}/day/${h.dk}`);
-  safeRenderApp();
-  try { auditLog("Hoàn tác lần sửa", `Ngày ${h.dk}/${h.mk} • ${done} ô • lần sửa lúc ${vnTime(r.ts)}`); } catch {}
-  showQuickToast(`↩ Đã hoàn tác ${done} ô${skipped ? ` (bỏ qua ${skipped} ô đã bị sửa tiếp)` : ""}.`);
-  setTimeout(() => { loadDayHistory(h.mk, h.dk); }, 1500);
+  if (loadedFor.timer) clearTimeout(loadedFor.timer);
+  loadedFor.timer = setTimeout(() => {
+    loadedFor.timer = 0;
+    loadCloudConflictRecords().catch(() => {});
+    pruneAgedCloudHistoryAndConflicts(storeIdNow()).catch(() => {});
+  }, 1500);
 }
 

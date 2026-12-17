@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V13.2` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V19.5` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ kèm theo ghi chú ở **Mục VII**.
 
@@ -11,7 +11,7 @@
 ```mermaid
 flowchart LR
   A["1. Đăng nhập Cloud & Xác nhận ca"] --> B["2. Nạp file báo cáo (ERP, Thẻ, BCCS2, CK DV)"]
-  B --> C["3. NV kiểm 9 dòng mở, nhận CK DV / Thẻ / CCQ"]
+  B --> C["3. NV kiểm 10 dòng mở, nhận CK DV / Thẻ / CCQ"]
   C --> D["4. NV đếm tiền mặt Mục II & ghi chú lệch"]
   D --> E["5. NV bấm Xác nhận chốt -> Tự nhắn Quản lý & In phiếu"]
   E --> F["6. Quản lý nhận tiền, đối soát & duyệt lệch"]
@@ -26,9 +26,9 @@ flowchart LR
 
 | Vai trò | Loại tài khoản | Quyền thao tác chính | Giới hạn & Bảo vệ |
 |---|---|---|---|
-| **Nhân viên quầy** (`staff`) | **🌐 Máy chung (mọi cột)** hoặc **📌 Cá nhân — STT 1..9** | Xem & nhập **đúng cột của mình** trong ngày **Hôm nay** và **Hôm qua** (khi chưa khóa sổ); nạp file Excel báo cáo; tích nhận `CK DV`, yêu cầu `Lên hộ` thẻ, tích `CCQ`; nhập **Mục II (Bảng kê mệnh giá)**; xác nhận chốt tiền (hệ thống tự gửi thông báo ca qua Telegram/Zalo cho nhóm Quản lý) & in phiếu bàn giao cá nhân. | Không thấy/sửa cột đồng nghiệp; không xem thẻ cấu hình Gateway & bí mật Telegram/Zalo (`notifySecrets`); không sửa tay dòng báo cáo (`ERP`, `Thẻ / QR`, `DV 098`, `CK DV`); các ngày khác chỉ xem; không xem Mục III–V, Kiểm tra 31N, Tổng tháng, Nộp gộp, Xóa tháng. |
-| **Quản lý cửa hàng** (`manager`) | Tài khoản Quản lý | Toàn bộ chức năng nghiệp vụ: cài đặt Nhân sự & Đầu tháng; nạp/đối soát báo cáo; bật/tắt khóa `Dòng BC`; duyệt `Lên hộ`, `Trùng CK DV`, **`Số NV gửi sau khi khóa sổ`**; nhận tiền, sửa công nợ N-1/N-2; chia mệnh giá MB, Nộp gộp, In Biên bản bàn giao ca; dùng **`🛡️ Kiểm tra sổ` (Pre-Lock Guard)**, bật/tắt & gửi báo cáo **`📤 Báo cáo`** Telegram/Zalo nhóm Quản lý; **Chuyển sang NV** hoặc **Xem thử NV**; Khóa/Mở ngày; Tìm kiếm `Ctrl + K`; Xuất Excel/JSON & Tạo tờ rơi. | Không tự cấp/thu quyền hay đặt lại mật khẩu tài khoản trong `#regionRolesCard`, không tải bộ 9 file Web PWA, không chạy **Xóa dữ liệu tháng** hoặc khôi phục **Sao lưu Cloud 7 ngày** (các thao tác này thuộc quyền Admin). |
-| **Admin** (`region`) | Quản trị hệ thống | Có **toàn bộ quyền Quản lý** cộng thêm: gắn **⚡ Cloud Gateway Worker** để tạo tài khoản mới & **🔑 Đặt lại MK** trực tiếp không cần mở Firebase Console; phân quyền `Quản lý` / `Nhân viên`; cấp **Mã tạm**, xem **Nhật ký thao tác Cloud**, khôi phục **Sao lưu Cloud 7 ngày**, **Xóa dữ liệu tháng**, xuất file Cấu hình Cloud, xuất bộ 9 file Web PWA & copy Firebase Rules. | Tài khoản cấp cao nhất; quyền `region` chỉ gán trực tiếp trên Firebase Console. |
+| **Nhân viên quầy** (`staff`) | **🌐 Máy chung (mọi cột)** hoặc **📌 Cá nhân — STT 1..9** | Xem & nhập **đúng cột của mình** chỉ trong ngày **Hôm nay, trước 23:00 (giờ Việt Nam)** (khi chưa khóa sổ; từ 23:00 tự khóa sửa và Firebase Rules chặn ghi); nạp file Excel báo cáo; tích nhận `CK DV`, yêu cầu `Lên hộ` thẻ, tích `CCQ`; nhập **Mục II (Bảng kê mệnh giá)**; xác nhận chốt tiền (hệ thống tự gửi thông báo ca qua Telegram/Zalo cho nhóm Quản lý) & in phiếu bàn giao cá nhân. | Không thấy/sửa cột đồng nghiệp; không xem thẻ cấu hình Gateway & bí mật Telegram/Zalo (`notifySecrets`); không sửa tay dòng báo cáo (`ERP`, `Thẻ / QR`, `DV 098`, `CK DV`); tài khoản NV chưa được Admin gắn cột thì chưa nhập được số; các ngày khác (kể cả Hôm qua) và sau 23:00 chỉ xem; không xem Mục III–V, Kiểm tra 31N, Tổng tháng, Nộp gộp, Xóa tháng. |
+| **Quản lý cửa hàng** (`manager`) | Tài khoản Quản lý | Toàn bộ chức năng nghiệp vụ: cài đặt Nhân sự & Đầu tháng; nạp/đối soát báo cáo; bật/tắt khóa `Dòng BC`; duyệt `Lên hộ`, `Trùng CK DV`, **`Số NV gửi sau khi khóa sổ`**; nhận tiền, sửa công nợ N-1/N-2; chia mệnh giá MB, Nộp gộp, In Biên bản bàn giao ca; dùng **`🛡️ Kiểm tra sổ` (Pre-Lock Guard)**, bật/tắt & gửi báo cáo **`📤 Báo cáo`** Telegram/Zalo nhóm Quản lý; **Chuyển sang NV** hoặc **Xem thử NV**; Khóa/Mở ngày; Tìm kiếm `Ctrl + K`; Xuất Excel/JSON & Tạo tờ rơi. | Không tự cấp/thu quyền hay đặt lại mật khẩu tài khoản trong `#regionRolesCard`, không tải bộ 13 file Web PWA, không chạy **Xóa dữ liệu tháng** hoặc khôi phục **Sao lưu Cloud 7 ngày** (các thao tác này thuộc quyền Admin). |
+| **Admin** (`region`) | Quản trị hệ thống | Có **toàn bộ quyền Quản lý** cộng thêm: gắn **⚡ Cloud Gateway Worker** để tạo tài khoản mới & **🔑 Đặt lại MK** trực tiếp không cần mở Firebase Console; phân quyền `Quản lý` / `Nhân viên`; cấp **Mã tạm**, xem **Nhật ký thao tác Cloud**, khôi phục **Sao lưu Cloud 7 ngày**, **Xóa dữ liệu tháng**, xuất file Cấu hình Cloud, xuất bộ 13 file Web PWA & copy Firebase Rules. | Tài khoản cấp cao nhất; quyền `region` chỉ gán trực tiếp trên Firebase Console. |
 
 ### 2. Quy tắc đăng nhập, lưu trữ IndexedDB & an toàn phiên làm việc
 
@@ -49,10 +49,10 @@ Thực hiện tuần tự **6 bước** vào cuối ca làm việc:
 ### Bước 1: Đăng nhập & Xác nhận Mã nhân viên ERP
 1. Mở ứng dụng trên web hoặc app đã cài. Nếu có sẵn **File Cấu Hình Cloud (`.json`)**, bấm hoặc kéo thả vào khung nạp nhanh; nếu không, nhập **Tên đăng nhập / Email** và **Mật khẩu**.
 2. Khi hộp thoại **Xác nhận Mã nhân viên** hiện ra, nhập đúng **Mã nhân viên ERP (6 số)** của bạn rồi bấm **`✓ Xác nhận mã nhân viên`**.
-3. Hệ thống tự chuyển về ngày **Hôm nay**. Bạn có thể chuyển sang **Hôm qua** (nếu chưa bị Quản lý khóa sổ) bằng thanh ngày phía trên; các ngày khác chỉ ở chế độ xem.
+3. Hệ thống tự chuyển về ngày **Hôm nay**. Bạn chỉ sửa được số liệu của ngày **Hôm nay, trước 23:00 (giờ Việt Nam)** (khi chưa bị Quản lý khóa sổ). Từ **23:00**, ngày hôm nay tự khóa sửa; **Hôm qua**, các ngày khác và ngày tương lai chỉ ở chế độ xem (nếu cần sửa sau giờ khóa hãy báo Quản lý).
 
 ### Bước 2: Lấy số liệu từ Báo cáo chung hoặc tự nạp file Excel
-- **Nếu Quản lý hoặc đồng nghiệp cùng ca vừa nạp báo cáo (trong vòng 15 phút):** Hệ thống tự kéo số của bạn khi vừa xác nhận mã, hoặc hiện nút **`Lấy số mới từ Báo cáo chung`** ngay đầu trang — bấm vào để cập nhật cột của mình.
+- **Nếu Quản lý hoặc đồng nghiệp cùng ca vừa nạp báo cáo (trong vòng 15 phút):** Hệ thống tự kéo số của bạn khi vừa xác nhận mã, hoặc hiện nút **`⬇ Lấy dữ liệu chốt của tôi`** ngay đầu trang — bấm vào để cập nhật cột của mình.
 - **Nếu chưa có báo cáo mới (hoặc đã quá 15 phút):** Kéo thả file Excel (`.xlsx`, `.xls`, `.csv`) vào thanh nạp file của ngày (`ERP`, `Thẻ / QR`, `BCCS2`, `CK DV`) hoặc bấm chọn file nhiều loại cùng lúc.
   - Lưu ý: Nhân viên chỉ được **nạp file**, không dán bảng thô để sửa tay. File bạn nạp cũng tự chia sẻ thành **Báo cáo chung** cho đồng nghiệp cùng ca kéo số (chỉ chia sẻ dữ liệu báo cáo hợp lệ, không lộ số cá nhân của bạn).
 
@@ -87,7 +87,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - Bấm nút nổi **`✅ Xác nhận đã chốt tiền`** ở dưới màn hình (trên điện thoại nút luôn ghi rõ chữ, chạm 1 lần là mở hộp xác nhận) (hoặc nút **`✅ Xác nhận chốt`** trên thanh trạng thái nhân viên).
 - Sau khi xác nhận, cột của bạn được **tạm khóa** để tránh chạm tay sửa nhầm.
 - Nếu phát hiện nhập nhầm (và Quản lý **chưa khóa sổ ngày**): bấm **`✏️ Mở sửa lại`** để chỉnh lại rồi bấm xác nhận lại.
-- Nếu ngày đã bị Quản lý **khóa sổ trước đó**, dữ liệu bạn xác nhận muộn sẽ được đẩy vào mục **`Số NV gửi sau khi khóa sổ`** để Quản lý kiểm tra và duyệt cộng vào sổ ngày.
+- Nếu ngày đã bị Quản lý **khóa sổ** hoặc đã quá **23:00 giờ Việt Nam** (Cloud từ chối ghi), dữ liệu bạn xác nhận muộn nhưng chưa kịp đẩy lên sẽ được chuyển vào mục **`Số NV gửi sau khi khóa sổ`** để Quản lý kiểm tra và duyệt cộng vào sổ ngày.
 
 ### Bước 6: In phiếu cá nhân & Kết thúc phiên
 1. Ngay sau khi xác nhận chốt, hộp thoại **In phiếu bàn giao tiền?** sẽ hiện ra. Bấm **`🖨 Có, in phiếu`** (hoặc dùng nút **`🖨 In phiếu`** trên thanh trạng thái).
@@ -191,7 +191,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 4. **Giám sát, Khôi phục & Pipeline CI/CD:**
    - **`📜 Nhật ký thao tác`**, **`🗂 Sao lưu Cloud 7 ngày`**, **`Xóa dữ liệu tháng`**.
    - **`Tải bộ file đưa lên Web (web + app)`** & **`📋 Copy Rules Firebase`** (bao gồm các nhánh mới `notifySecrets`, `notifyQueue`, `notifySent`).
-   - **Tự động Build + Test + Deploy:** Kỹ thuật viên/Admin có thể chạy `python3 scripts/pipeline.py --e2e-smoke --package` tại local hoặc dùng GitHub Actions (`.github/workflows/ci-deploy.yml`) để tự kiểm tra Unit Test + Playwright E2E, đóng gói và deploy lên Cloudflare Pages / Worker / Netlify.
+   - **Tự động Build + Test + Deploy:** Kỹ thuật viên/Admin có thể chạy `python3 scripts/pipeline.py --e2e-smoke --package` tại local hoặc dùng GitHub Actions (`.github/workflows/ci-deploy.yml`) để tự kiểm tra Unit Test + Playwright E2E, đóng gói và deploy lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 
 ---
 
@@ -237,15 +237,20 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
    - Ngày không nộp (Chủ nhật, lễ, Thứ 7 chọn "Không nộp") cộng dồn công nợ N-1 / N-2. Khi có công nợ, **Mục V tự gộp**: cộng tờ tiền của các ngày chưa nộp với tiền trong ngày và chia theo **Tổng công nợ** ERP / DV 098 ở Mục IV; giấy nộp ghi khoảng ngày (VD `05/12-06/12/2026`). Ngày đã được gộp hiện dòng "đã gộp vào giấy nộp Ngày …", không cần in phiếu riêng; tổng tiền nộp tháng không bị cộng 2 lần.
    - Muốn phiếu chỉ chia tiền của riêng ngày đó: bấm **`✂️ Chỉ nộp tiền trong ngày`** ở Mục IV; bấm **`🔗 Gộp công nợ vào giấy nộp`** để gộp lại. Ngày đã khóa sổ từ trước giữ nguyên cách chia cũ.
    - Mục **Nộp gộp nhiều ngày** vẫn dùng được như cũ để gộp khoảng ngày tùy chọn.
-10. **Bấm In trên điện thoại mà không thấy gì?** *(V14.3)*
-   - Trình duyệt nhúng trong **Zalo / Facebook / Messenger** và app iPhone đã **Thêm vào Màn hình chính** không cho in. App sẽ báo và có nút **Mở bằng Chrome** (Android) / **Mở bằng Safari** (iPhone): bấm để mở trang ở trình duyệt thật, đăng nhập rồi bấm In lại.
-   - Trong Chrome / Safari, điện thoại hiện hộp thoại in của máy: chọn máy in (hoặc **Lưu dạng PDF** để gửi đi in).
+10. **Bấm In trên điện thoại (iPhone đã cài app / mở trong Zalo) hoạt động thế nào?** *(cập nhật V19.1)*
+   - Từ `V19.1`, khi mở app trên **iPhone đã Thêm vào Màn hình chính** hoặc trong trình duyệt nhúng (**Zalo / Facebook / Messenger**), bấm In sẽ **tự tạo file PDF đúng mẫu** ngay trên máy (bằng thư viện `html2canvas`) rồi mở bảng **Chia sẻ** của điện thoại: chọn **In** (máy in AirPrint cùng Wi-Fi), gửi Zalo hoặc lưu Tệp.
+   - Trên trình duyệt di động thường (Chrome / Safari), máy hiện hộp thoại in (hoặc **Lưu dạng PDF**); nếu hộp thoại in không mở được sau ~2 giây, app hiện nút **Tạo PDF để in** (hoặc **Mở bằng Chrome / Safari**).
 ---
 
 ## VII. Nhật ký cập nhật Hướng dẫn sử dụng theo phiên bản
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V19.5` | 12/2026 | Đồng bộ tài liệu hướng dẫn (`HUONG_DAN_SU_DUNG.md`, `HUONG_DAN_NHAN_VIEN.md`, `README.md`, `worker/README.md`): chuẩn hóa quy tắc NV chỉ sửa hôm nay trước **23:00** giờ VN, bộ **13 file Web PWA** (`10` file nền + `3` gói JS tải lười vẫn chạy offline `file://`), **10 dòng mở**, in PDF trên điện thoại từ `V19.1`, tách lịch sử bản cũ sang `CHANGELOG.md`, thêm hướng dẫn bootstrap & bảo mật Firebase HTTP Referrer / App Check / tra cứu mã đăng nhập qua Gateway. |
+| `V19.4` | 12/2026 | Không đổi cách dùng (sửa unit test hỏng trong khung 23h–24h giờ VN). |
+| `V19.3` | 12/2026 | Không đổi cách dùng (chuyển sang repo public `chottien-hni23`, làm sạch dữ liệu mẫu). |
+| `V19.2` | 12/2026 | Không đổi cách dùng (tối ưu quy trình kiểm thử CI trên PR & lịch hằng tuần). |
+| `V19.1` | 12/2026 | Giao diện điện thoại gọn hơn (thanh trên 2 dòng, tiến độ 3 cột, số Bảng I cùng cỡ 16px; mục *Trả góp tài chính / Thu khác ERP / Giảm trừ tiền ERP* ở màn Quản lý gom vào nút `＋ Khoản khác` khi bằng 0); **in ngay bằng PDF + bảng Chia sẻ** trong app đã cài trên iPhone và trình duyệt nhúng (Zalo / Facebook). |
 | `V19.0` | 12/2026 | Tài khoản Nhân viên chỉ sửa được số **hôm nay, trước 23h** (giờ Việt Nam). Từ 23h ngày tự khóa sửa với NV (Firebase chặn), cần sửa thì nhờ Quản lý. Máy Quản lý cũng **tự khóa sổ** ngày đã quá 23h (hôm nay và tối đa 3 ngày trước); Quản lý vẫn **mở khóa** được như khóa tay, ngày đã mở lại thì không tự khóa lần nữa. Kèm sửa báo nhầm "Số NV gửi sau khi khóa sổ" khi NV không sửa gì. |
 | `V18.3` | 12/2026 | Nút ⚠️ báo xung đột đồng bộ (chọn số đúng ngay trên màn hình), "Lịch sử sửa ngày đang xem" có hoàn tác, chip Cloud báo "Chưa gửi được" khi kẹt lâu, đăng xuất khi còn dữ liệu chưa gửi phải xác nhận. |
 | `V18.2` | 12/2026 | Giao diện điện thoại gọn hơn: thanh trên 2 hàng, thông báo ở trên cùng (chạm để tắt), nút to hơn; Nhân viên thấy Bảng kê tiền nộp trước, nút xác nhận chạm 1 lần; Quản lý: tiến độ 1 hàng vuốt ngang, nút thao tác ngày xếp lưới. Cách làm không đổi. |
@@ -272,7 +277,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 | `V14.5` | 12/2026 | Sửa lỗi kỹ thuật khi Admin chạy đưa bản lên Netlify. Cách dùng không đổi. |
 | `V14.4` | 12/2026 | App có thêm địa chỉ dự phòng trên Netlify: **https://hni23.netlify.app**, cập nhật khi Admin duyệt (có thể chậm hơn trang chính). Cách dùng không đổi. |
 | `V14.3` | 12/2026 | **Nút In trên điện thoại:** nếu mở web trong Zalo / Facebook hoặc app iPhone đã thêm vào Màn hình chính (những chỗ này không cho in), bấm In sẽ hiện hướng dẫn và nút **Mở bằng Chrome / Safari** để in. Mục **Dịch vụ (DV 098)** của Quản lý: Chuyển mạng giữ số, Sim đã thanh toán, Giảm trừ tiền dịch vụ, Thu khác dịch vụ gom vào nút **＋ Khoản khác**; dòng nào nhân viên có số thì tự hiện. |
-| `V14.2` | 12/2026 | Mục Dịch vụ (DV 098) xếp lại thứ tự: DV 098, Bank, Cước, Cước đóng trước, Chuyển mạng giữ số, Sim đã thanh toán, Giảm trừ tiền dịch vụ, Thu khác dịch vụ, Chuyển khoản dịch vụ. `CMGS` đổi tên thành **Chuyển mạng giữ số**. `SIM TT ONLINE` đổi tên thành **Sim đã thanh toán** và nhân viên được tự sửa dòng này. **Đổi người cùng STT giữa tháng:** sửa tên ở bảng Nhân sự, chọn **Người mới vào thay** và nhập ngày bắt đầu (ngày trước giữ tên người cũ) hoặc **Chỉ sửa tên** (sửa chính tả). Gán người mới phát sinh: không cho 2 người vào cùng 1 cột, hỏi lại khi gán vào cột đã có số. Mục Thông báo có ô **🚨 Báo ngay khi NV chốt lệch từ … đ** (mặc định 200.000 đ) và **📅 Báo cáo tuần** sáng thứ Hai. Cài đặt & Phân quyền có nút **🐞 Lỗi trên các máy**. Giờ xác nhận / Ca 1-Ca 2 theo giờ Việt Nam. Nhân sự có nút **👥 Đổi người / Lịch sử** từng STT. Mục V tự **gộp công nợ N-1/N-2** (T7, CN, lễ) vào chia mệnh giá & giấy nộp, có nút **✂️ Chỉ nộp tiền trong ngày**. |
+| `V14.2` | 12/2026 | Mục Dịch vụ (DV 098) xếp lại thứ tự: DV 098, Bank, Cước, Cước đóng trước, Chuyển mạng giữ số, Sim đã thanh toán, Giảm trừ tiền dịch vụ, Thu khác dịch vụ, Chuyển khoản dịch vụ. `CMGS` đổi tên thành **Chuyển mạng giữ số**. `SIM TT ONLINE` đổi tên thành **Sim đã thanh toán** và nhân viên được tự sửa dòng này. **Đổi người cùng STT giữa tháng:** sửa tên ở bảng Nhân sự, chọn **Người mới vào thay** và nhập ngày bắt đầu (ngày trước giữ tên người cũ) hoặc **Chỉ sửa tên** (sửa chính tả). Gán người mới phát sinh: không cho 2 người vào cùng 1 cột, hỏi lại khi gán vào cột đã có số. Mục Thông báo có ô **🚨 Báo ngay khi NV chốt lệch từ … đ** (mặc định 200.000 đ) và **📅 Báo cáo tuần** sáng thứ Hai. Cấu hình & Phân quyền có nút **🐞 Lỗi trên các máy**. Giờ xác nhận / Ca 1-Ca 2 theo giờ Việt Nam. Nhân sự có nút **👥 Đổi người / Lịch sử** từng STT. Mục V tự **gộp công nợ N-1/N-2** (T7, CN, lễ) vào chia mệnh giá & giấy nộp, có nút **✂️ Chỉ nộp tiền trong ngày**. |
 | `V14.1` | 12/2026 | Bấm **Đã xử lý** số NV gửi sau khóa sổ hoặc **Duyệt lệch / Chấp nhận số mới / QL xác nhận thay** trên 1 máy là các máy Quản lý khác cập nhật theo, không hiện lại. Hết báo nhầm các ngày đã khóa "kê nộp 0 đ". |
 | `V14.0` | 12/2026 | Gõ số vào ô rồi bấm ra ngoài không còn bị kéo con trỏ về ô cũ (hết "nảy", không đè số). Trên điện thoại bảng không nhảy khi chạm ô. Telegram: báo cáo 22:30 gửi lỗi sẽ được **gửi bù** từ 07:00 sáng hôm sau; tin dài được chia nhiều tin. Mục Thông báo có ô mới **Chỉ cho tra cứu trong chat riêng với bot** (nhóm chỉ nhận thông báo); bật xong bấm 💾 Lưu cấu hình rồi bấm lại 🤖 Bật lệnh tra cứu Telegram. |
 | `V13.5` | 12/2026 | Nút 🚨 Giải trình chênh lệch hiện biểu tượng cảnh báo đồng bộ (sửa lỗi kiểm thử đêm). |

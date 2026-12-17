@@ -34,14 +34,17 @@ const rep = spawnSync(C8, [
   "report", "--temp-directory", path.join(dir, "raw"), "--report-dir", path.join(dir, "report"),
   "--reporter", "html", "--reporter", "json-summary", "--reporter", "text-summary",
   "--allowExternal", "--exclude-after-remap", "--exclude", "**/tests/**", "--exclude", "**/tools/**", "--exclude", "**/test-entry.js",
-  "--exclude", "**/worker/**", "--exclude", "**/node_modules/**"
+  "--exclude", "**/worker/hni23-gateway.js", "--exclude", "**/node_modules/**"
 ], { cwd: ROOT, encoding: "utf8" });
 if (rep.status !== 0) { console.error(rep.stdout, rep.stderr); process.exit(1); }
 
 const sum = JSON.parse(fs.readFileSync(path.join(dir, "report", "coverage-summary.json"), "utf8"));
 const files = Object.keys(sum).filter((k) => k !== "total");
-const offTree = files.filter((f) => !f.split(path.sep).join("/").includes("/src/js/modules/"));
-if (offTree.length) console.log(`ℹ️ ${offTree.length} file ngoài src/js/modules lẫn vào báo cáo: ${offTree.slice(0, 3).join(", ")}`);
+const offTree = files.filter((f) => {
+  const p = f.split(path.sep).join("/");
+  return !p.includes("/src/js/modules/") && !p.includes("/worker/src/");
+});
+if (offTree.length) console.log(`ℹ️ ${offTree.length} file ngoài src/js/modules & worker/src lẫn vào báo cáo: ${offTree.slice(0, 3).join(", ")}`);
 const cur = { lines: sum.total.lines.pct, branches: sum.total.branches.pct, functions: sum.total.functions.pct };
 console.log(`Độ phủ unit test (${files.length} file module): dòng ${cur.lines}% • nhánh ${cur.branches}% • hàm ${cur.functions}%`);
 console.log(`Báo cáo chi tiết: ${path.join(dir, "report", "index.html")}`);

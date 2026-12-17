@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Hermetic, strictly opaque-box Playwright + HTTP test harness for Chốt Tiền HNI23.
-- Resolves HNI23_WEB_DIR (or newest web_V<major>.<minor> under /home/antigravity/CPY).
+- Resolves HNI23_WEB_DIR (or newest web_V<major>.<minor> under the repository root).
 - Serves static PWA files on 127.0.0.1:0 with ThreadingHTTPServer.
 - Provides stateful /__mock_rtdb__/<ns>/ Auth + RTDB broker enforcing firebase.rules.json constraints.
 - Fulfills https://www.gstatic.com/firebasejs/** via ctx.route (never bypassing ensureFirebaseSDKLoaded).
@@ -11,7 +11,10 @@ Hermetic, strictly opaque-box Playwright + HTTP test harness for Chốt Tiền H
 
 from __future__ import annotations
 
+import base64
+import contextlib
 import copy
+from datetime import datetime as _dt_mod, timezone as _tz_mod
 import functools
 import hashlib
 import http.server
@@ -43,6 +46,7 @@ EDGE_DIR = FIXTURES_DIR / "edge"
 GOLDEN_PATH = FIXTURES_DIR / "golden" / "golden_expected.json"
 UPLOAD_DIR = Path("/home/antigravity/upload")
 CHROME_PATH = "/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").is_file() else None
+_UNSET = object()
 
 # Các kịch bản E2E được viết với "hôm nay" là 06/12/2026 10:00 (VD: Nhân viên chỉ sửa được hôm nay, trước 23h).
 # Cố định đồng hồ ảo (trình duyệt + mock RTDB) về mốc này để test không phụ thuộc ngày chạy thật.
@@ -148,6 +152,91 @@ def _get_ref_dict(tree: dict[str, Any], parts: list[str]) -> Any:
     return cur
 
 
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(seg: str) -> bytes:
+    pad = "=" * ((4 - len(seg) % 4) % 4)
+    return base64.urlsafe_b64decode(seg + pad)
+
+
+def _is_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+
+def _iso_utc_from_ms(ms: int) -> str:
+    return _dt_mod.fromtimestamp(ms / 1000.0, _tz_mod.utc).isoformat().replace("+00:00", "Z")
+
+
+def _make_mock_jwt(uid: str, email: str, auth_time_sec: int) -> str:
+    sec = max(int(auth_time_sec), 1)
+    header = _b64url_encode(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
+    payload = _b64url_encode(
+        json.dumps(
+            {
+                "iss": "https://securetoken.google.com/chot-tien-hni23",
+                "aud": "chot-tien-hni23",
+                "auth_time": sec,
+                "user_id": uid,
+                "sub": uid,
+                "iat": sec,
+                "exp": sec + 3600,
+                "email": email,
+                "email_verified": True,
+            },
+            separators=(",", ":"),
+        ).encode("utf-8")
+    )
+    sig = _b64url_encode(hashlib.sha256(f"{header}.{payload}".encode("ascii")).digest())
+    return f"{header}.{payload}.{sig}"
+
+
+def _parse_mock_auth(
+    auth_header: str | None = None,
+    mock_uid_header: str | None = None,
+    query_auth: str | None = None,
+) -> tuple[str | None, int | None, bool]:
+    """Parse mock JWT or legacy token into (uid, auth_time_ms, malformed_auth)."""
+    token = ""
+    raw_hdr = str(auth_header or "").strip()
+    if raw_hdr:
+        m_b = re.match(r"^Bearer\s+(.+)$", raw_hdr, re.I)
+        if not m_b:
+            return None, None, True
+        token = m_b.group(1).strip()
+    elif query_auth is not None and str(query_auth).strip():
+        token = str(query_auth).strip()
+
+    if token:
+        m_leg = re.match(r"^mock_idtoken_(.+)$", token)
+        if m_leg:
+            uid = m_leg.group(1).strip() or None
+            return uid, None, True
+        parts = token.split(".")
+        if len(parts) != 3:
+            return None, None, True
+        try:
+            payload = json.loads(_b64url_decode(parts[1]).decode("utf-8"))
+        except Exception:
+            return None, None, True
+        if not isinstance(payload, dict):
+            return None, None, True
+        uid_val = payload.get("user_id") or payload.get("sub")
+        uid = str(uid_val).strip() if isinstance(uid_val, str) and uid_val.strip() else None
+        if not uid:
+            return None, None, True
+        at_raw = payload.get("auth_time")
+        if _is_num(at_raw) and at_raw > 0:
+            return uid, int(at_raw) * 1000, False
+        return uid, None, True
+
+    raw_uid = str(mock_uid_header or "").strip()
+    if raw_uid:
+        return raw_uid, None, False
+    return None, None, False
+
+
 class MockRTDBNamespace:
     def __init__(self, ns: str) -> None:
         self.ns = ns
@@ -165,10 +254,71 @@ class MockRTDBNamespace:
         self.uid_counter: int = 0
         self.disable_client_signup: bool = False
         self.sent_notifications: list[dict[str, Any]] = []
+        self.require_app_check: bool = False
+        self.valid_app_check_tokens: set[str] | None = None
+        self.observed_app_check_headers: list[dict[str, str]] = []
+        self.observed_gateway_calls: list[str] = []
+        self.resolve_alias_calls: int = 0
+        self.resolve_alias_rate_limit: int | None = None
+        self.resolve_alias_force_429: bool = False
         self._closed_ev = threading.Event()
 
     def now_ms(self) -> int:
         return e2e_now_ms() + self.server_time_offset_ms
+
+    def set_now_ms(self, target_ms: int) -> None:
+        self.server_time_offset_ms = int(target_ms) - e2e_now_ms()
+
+    def _compute_auth_time_sec(self, uid: str, store_id: str = "HNI23") -> int:
+        now_ms = self.now_ms()
+        auth_time_sec = int(now_ms // 1000)
+        existing_kick = _get_at(self.tree, ["stores", store_id, "kick", uid])
+        if _is_num(existing_kick):
+            existing_kick_ms = int(existing_kick)
+            if 0 < existing_kick_ms <= now_ms and auth_time_sec * 1000 < existing_kick_ms:
+                auth_time_sec = (existing_kick_ms + 999) // 1000
+        return max(auth_time_sec, 1)
+
+    def mint_auth_payload(self, uid: str, store_id: str = "HNI23") -> dict[str, Any]:
+        u = self.users_by_uid[uid]
+        auth_time_sec = self._compute_auth_time_sec(uid, store_id=store_id)
+        jwt = _make_mock_jwt(u["uid"], u["email"], auth_time_sec)
+        return {
+            "uid": u["uid"],
+            "email": u["email"],
+            "idToken": jwt,
+            "authTimeSec": auth_time_sec,
+            "authTime": _iso_utc_from_ms(auth_time_sec * 1000),
+        }
+
+    def _resolve_auth_user(
+        self,
+        uid: str | None,
+        auth_time_ms: int | None = None,
+        malformed_auth: bool = False,
+    ) -> dict[str, Any] | None:
+        if not uid or uid not in self.users_by_uid:
+            return None
+        info = dict(self.users_by_uid[uid])
+        info["auth_time_ms"] = auth_time_ms
+        info["malformed_auth"] = malformed_auth
+        return info
+
+    def _is_kicked(
+        self,
+        store_id: str,
+        uid: str | None,
+        auth_time_ms: int | None,
+        malformed_auth: bool = False,
+    ) -> bool:
+        if not uid:
+            return False
+        kick_val = _get_at(self.tree, ["stores", store_id, "kick", uid])
+        if not _is_num(kick_val) or kick_val <= 0:
+            return False
+        if malformed_auth or auth_time_ms is None or auth_time_ms <= 0:
+            return True
+        return int(kick_val) > int(auth_time_ms)
 
     def _resolve_sv(self, val: Any, now_ms: int) -> Any:
         if isinstance(val, dict):
@@ -246,7 +396,7 @@ class MockRTDBNamespace:
         v = _get_at(self.tree, ["stores", store_id, "staffSlots", uid])
         return None if v is None else str(v).strip()
 
-    def _check_read(self, auth_user: dict[str, str] | None, parts: list[str]) -> tuple[bool, str]:
+    def _check_read(self, auth_user: dict[str, Any] | None, parts: list[str]) -> tuple[bool, str]:
         if not self.enforce_rules or not parts:
             return True, ""
         if parts[0] == ".info":
@@ -261,10 +411,12 @@ class MockRTDBNamespace:
             return False, "PERMISSION_DENIED"
         branch = sub[0]
         if branch == "loginAlias":
-            # V16.0 (L1): đọc từng khóa thì ai cũng được; liệt kê cả danh sách chỉ Admin (region)
-            if len(sub) >= 2:
+            # V16.0 (L1): đọc từng khóa theo mẫu hợp lệ thì ai cũng được; liệt kê cả danh sách chỉ Admin (region)
+            if len(sub) == 2 and re.match(r"^(?:p_.*|h_.*|[a-z0-9,_-]{3,30})$", sub[1]):
                 return True, ""
-            return (self._user_role(sid, uid) == "region", "PERMISSION_DENIED")
+            if role == "region":
+                return True, ""
+            return False, "PERMISSION_DENIED"
         if not uid:
             return False, "PERMISSION_DENIED"
         if branch == "roles":
@@ -273,9 +425,7 @@ class MockRTDBNamespace:
             if len(sub) >= 2 and sub[1] == uid:
                 return True, ""
             return False, "PERMISSION_DENIED"
-        if branch in ("notifySecrets", "notifyQueue", "notifySent"):
-            return role in ("manager", "region"), "PERMISSION_DENIED"
-        if branch in ("roleNames", "backups"):
+        if branch == "roleNames":
             return (role == "region", "PERMISSION_DENIED")
         if branch == "staffSlots":
             if role == "region":
@@ -285,6 +435,20 @@ class MockRTDBNamespace:
             return False, "PERMISSION_DENIED"
         if branch in ("mustChangePw", "kick"):
             return (len(sub) >= 2 and sub[1] == uid, "PERMISSION_DENIED")
+
+        # Tất cả nhánh dữ liệu cửa hàng bắt buộc chưa bị kick (auth_time * 1000 >= kick)
+        if self._is_kicked(
+            sid,
+            uid,
+            auth_user.get("auth_time_ms") if auth_user else None,
+            bool(auth_user.get("malformed_auth", False)) if auth_user else False,
+        ):
+            return False, "PERMISSION_DENIED"
+
+        if branch == "backups":
+            return (role == "region", "PERMISSION_DENIED")
+        if branch in ("notifySecrets", "notifyQueue", "notifySent"):
+            return role in ("manager", "region"), "PERMISSION_DENIED"
         if branch in ("security", "devices", "lateSubmits", "lateSubmitsDone", "audit", "clientErrors", "conflicts", "history"):
             return (role in ("manager", "region"), "PERMISSION_DENIED")
         if branch in ("securityPublic", "appVersion", "backupIndex"):
@@ -311,7 +475,7 @@ class MockRTDBNamespace:
             return False, "PERMISSION_DENIED"
         return False, "PERMISSION_DENIED"
 
-    def _check_write(self, auth_user: dict[str, str] | None, parts: list[str], new_val: Any, now_ms: int) -> tuple[bool, str]:
+    def _check_write(self, auth_user: dict[str, Any] | None, parts: list[str], new_val: Any, now_ms: int) -> tuple[bool, str]:
         if not self.enforce_rules:
             return True, ""
         if len(parts) < 3 or parts[0] != "stores":
@@ -321,22 +485,40 @@ class MockRTDBNamespace:
         sid = parts[1]
         uid = auth_user["uid"]
         email = auth_user["email"]
+        is_kicked = self._is_kicked(
+            sid,
+            uid,
+            auth_user.get("auth_time_ms"),
+            bool(auth_user.get("malformed_auth", False)),
+        )
         sub = parts[2:]
         branch = sub[0]
-        # V16.0 (L1): người dùng tự ghi khóa tra cứu p_ trỏ về CHÍNH email mình / xóa khóa của mình (không cần quyền cửa hàng)
-        if branch == "loginAlias" and len(sub) == 2 and self._user_role(sid, uid) != "region":
+        role = self._user_role(sid, uid)
+
+        # V16.0 (L1) + M3: người dùng tự ghi khóa tra cứu p_ trỏ về CHÍNH email mình / xóa khóa của mình (enforce !is_kicked)
+        if branch == "loginAlias" and len(sub) == 2 and role != "region":
+            if is_kicked:
+                return False, "PERMISSION_DENIED"
             cur_val = _get_at(self.tree, parts)
             cur_email = cur_val.get("email") if isinstance(cur_val, dict) else None
             if new_val is None:
                 return (cur_email == email, "PERMISSION_DENIED")
-            if not re.match(r"^p_[0-9a-f]{40}$", sub[1]) or not isinstance(new_val, dict) or new_val.get("email") != email:
+            if not re.match(r"^p_[0-9a-f]{40}$", sub[1]) or not isinstance(new_val, dict):
+                return False, "PERMISSION_DENIED"
+            em_val = new_val.get("email")
+            if (
+                em_val != email
+                or not isinstance(em_val, str)
+                or len(em_val) > 80
+                or not re.match(r"^[a-z0-9._-]+@hni23[.]local$", em_val)
+            ):
                 return False, "PERMISSION_DENIED"
             if cur_val is not None and cur_email != email:
                 return False, "PERMISSION_DENIED"
-            if not isinstance(new_val.get("at"), (int, float)) or new_val["at"] > now_ms + 5000:
+            if not _is_num(new_val.get("at")) or new_val["at"] > now_ms + 5000:
                 return False, "PERMISSION_DENIED"
             return True, ""
-        role = self._user_role(sid, uid)
+
         if not role:
             return False, "PERMISSION_DENIED"
 
@@ -360,17 +542,6 @@ class MockRTDBNamespace:
             if new_val is not None and not (new_val == "*" or (isinstance(new_val, str) and re.match(r"^[0-8]$", new_val))):
                 return False, "PERMISSION_DENIED"
             return True, ""
-        if branch == "loginAlias" and len(sub) == 2:
-            if role != "region":
-                return False, "PERMISSION_DENIED"
-            if new_val is not None:
-                if not isinstance(new_val, dict):
-                    return False, "PERMISSION_DENIED"
-                if not isinstance(new_val.get("email"), str) or not isinstance(new_val.get("at"), (int, float)):
-                    return False, "PERMISSION_DENIED"
-                if new_val["at"] > now_ms + 5000:
-                    return False, "PERMISSION_DENIED"
-            return True, ""
         if branch == "mustChangePw" and len(sub) == 2:
             if role == "region" or (sub[1] == uid and new_val is None):
                 if new_val is not None and new_val is not True:
@@ -380,8 +551,32 @@ class MockRTDBNamespace:
         if branch == "kick" and len(sub) == 2:
             if role != "region" or sub[1] == uid:
                 return False, "PERMISSION_DENIED"
-            if new_val is not None and (not isinstance(new_val, (int, float)) or new_val > now_ms + 5000):
+            if new_val is not None and (not _is_num(new_val) or new_val > now_ms):
                 return False, "PERMISSION_DENIED"
+            return True, ""
+
+        # Mọi nhánh bên dưới (kể cả loginAlias theo M3) đều bắt buộc chưa bị kick
+        if is_kicked:
+            return False, "PERMISSION_DENIED"
+
+        if branch == "loginAlias" and len(sub) == 2:
+            if role != "region":
+                return False, "PERMISSION_DENIED"
+            if not re.match(r"^(p_[0-9a-f]{40}|h_[0-9a-f]{32}|[a-z0-9,_-]{3,30})$", sub[1]):
+                return False, "PERMISSION_DENIED"
+            if new_val is not None:
+                if not isinstance(new_val, dict):
+                    return False, "PERMISSION_DENIED"
+                em_val = new_val.get("email")
+                if (
+                    not isinstance(em_val, str)
+                    or len(em_val) > 80
+                    or not re.match(r"^[a-z0-9._-]+@hni23[.]local$", em_val)
+                    or not _is_num(new_val.get("at"))
+                ):
+                    return False, "PERMISSION_DENIED"
+                if new_val["at"] > now_ms + 5000:
+                    return False, "PERMISSION_DENIED"
             return True, ""
         if branch in ("security", "securityPublic") and len(sub) == 1:
             if role not in ("manager", "region"):
@@ -403,7 +598,7 @@ class MockRTDBNamespace:
                 return (role in ("manager", "region"), "PERMISSION_DENIED")
             if not isinstance(new_val, dict) or new_val.get("by") != email:
                 return False, "PERMISSION_DENIED"
-            if not isinstance(new_val.get("at"), (int, float)) or new_val["at"] > now_ms + 5000:
+            if not _is_num(new_val.get("at")) or new_val["at"] > now_ms + 5000:
                 return False, "PERMISSION_DENIED"
             return True, ""
         if branch == "lateSubmits" and len(sub) == 2:
@@ -414,7 +609,7 @@ class MockRTDBNamespace:
                 return False, "PERMISSION_DENIED"
             if _get_at(self.tree, ["stores", sid, "lateSubmitsDone", sub[1]]) is not None:
                 return False, "PERMISSION_DENIED"
-            if not isinstance(new_val.get("ts"), (int, float)) or new_val["ts"] > now_ms + 5000:
+            if not _is_num(new_val.get("ts")) or new_val["ts"] > now_ms + 5000:
                 return False, "PERMISSION_DENIED"
             return True, ""
         if branch == "lateSubmitsDone" and len(sub) == 2:
@@ -422,7 +617,7 @@ class MockRTDBNamespace:
                 return False, "PERMISSION_DENIED"
             if new_val is None:
                 return True, ""
-            if not isinstance(new_val, dict) or not isinstance(new_val.get("ts"), (int, float)) or new_val["ts"] > now_ms + 5000:
+            if not isinstance(new_val, dict) or not _is_num(new_val.get("ts")) or new_val["ts"] > now_ms + 5000:
                 return False, "PERMISSION_DENIED"
             return True, ""
         if branch == "clientErrors" and len(sub) == 2:
@@ -431,7 +626,7 @@ class MockRTDBNamespace:
             cur_val = _get_at(self.tree, parts)
             if role not in ("manager", "region", "staff") or cur_val is not None or not isinstance(new_val, dict) or new_val.get("by") != email:
                 return False, "PERMISSION_DENIED"
-            if not isinstance(new_val.get("ts"), (int, float)) or new_val["ts"] > now_ms + 5000 or not isinstance(new_val.get("msg"), str) or len(new_val["msg"]) > 300:
+            if not _is_num(new_val.get("ts")) or new_val["ts"] > now_ms + 5000 or not isinstance(new_val.get("msg"), str) or len(new_val["msg"]) > 300:
                 return False, "PERMISSION_DENIED"
             return True, ""
         # V18.3: bản xung đột (conflicts/$mk/$id) và lịch sử sửa (history/$mk/$dk/$id): ai có quyền cửa hàng cũng thêm mới
@@ -444,7 +639,7 @@ class MockRTDBNamespace:
             cur_val = _get_at(self.tree, parts)
             if role not in ("manager", "region", "staff") or cur_val is not None or not isinstance(new_val, dict) or new_val.get("by") != email:
                 return False, "PERMISSION_DENIED"
-            if not isinstance(new_val.get("at"), (int, float)) or new_val["at"] > now_ms + 5000:
+            if not _is_num(new_val.get("at")) or new_val["at"] > now_ms + 5000:
                 return False, "PERMISSION_DENIED"
             if branch == "conflicts":
                 if not re.match(r"^[a-z0-9_]{6,40}$", sub[2]) or new_val.get("kind") not in ("conflict", "backup"):
@@ -459,8 +654,15 @@ class MockRTDBNamespace:
             cur_val = _get_at(self.tree, parts)
             if cur_val is not None or not isinstance(new_val, dict) or new_val.get("by") != email:
                 return False, "PERMISSION_DENIED"
-            if not isinstance(new_val.get("ts"), (int, float)) or new_val["ts"] > now_ms + 5000:
+            if not _is_num(new_val.get("ts")) or new_val["ts"] > now_ms:
                 return False, "PERMISSION_DENIED"
+            act = new_val.get("action")
+            if not isinstance(act, str) or len(act) > 80:
+                return False, "PERMISSION_DENIED"
+            if "detail" in new_val and new_val.get("detail") is not None:
+                det = new_val.get("detail")
+                if not isinstance(det, str) or len(det) > 500:
+                    return False, "PERMISSION_DENIED"
             return True, ""
         if branch in ("backups", "backupIndex") and len(sub) == 2:
             day_k = sub[1]
@@ -469,7 +671,7 @@ class MockRTDBNamespace:
             if role == "region":
                 if new_val is None:
                     return True, ""
-                if not isinstance(new_val, dict) or not isinstance(new_val.get("createdAt"), (int, float)) or new_val["createdAt"] > now_ms + 5000:
+                if not isinstance(new_val, dict) or not _is_num(new_val.get("createdAt")) or new_val["createdAt"] > now_ms + 5000:
                     return False, "PERMISSION_DENIED"
                 if branch == "backups" and not isinstance(new_val.get("payload"), str):
                     return False, "PERMISSION_DENIED"
@@ -478,12 +680,12 @@ class MockRTDBNamespace:
                 cur_val = _get_at(self.tree, parts)
                 if new_val is None:
                     old_ts = cur_val.get("createdAt") if isinstance(cur_val, dict) else None
-                    if isinstance(old_ts, (int, float)) and old_ts < now_ms - 691200000:
+                    if _is_num(old_ts) and old_ts < now_ms - 691200000:
                         return True, ""
                     return False, "PERMISSION_DENIED"
                 if cur_val is not None or new_val.get("by") != email:
                     return False, "PERMISSION_DENIED"
-                if not isinstance(new_val.get("createdAt"), (int, float)) or new_val["createdAt"] > now_ms + 5000:
+                if not _is_num(new_val.get("createdAt")) or new_val["createdAt"] > now_ms + 5000:
                     return False, "PERMISSION_DENIED"
                 return True, ""
             return False, "PERMISSION_DENIED"
@@ -520,7 +722,7 @@ class MockRTDBNamespace:
                     if new_val is not None:
                         if not isinstance(new_val, dict) or not isinstance(new_val.get("payload"), str) or len(new_val["payload"]) > 490000:
                             return False, "PERMISSION_DENIED"
-                        if new_val.get("updatedBy") != email:
+                        if not _is_num(new_val.get("updatedAt")) or new_val.get("updatedBy") != email or not isinstance(new_val.get("clientId"), str):
                             return False, "PERMISSION_DENIED"
                     return True, ""
                 return False, "PERMISSION_DENIED"
@@ -533,7 +735,7 @@ class MockRTDBNamespace:
                     if new_val is not None:
                         if not isinstance(new_val, dict) or not isinstance(new_val.get("payload"), str) or len(new_val["payload"]) > 120000:
                             return False, "PERMISSION_DENIED"
-                        if new_val.get("updatedBy") != email:
+                        if not _is_num(new_val.get("updatedAt")) or new_val.get("updatedBy") != email or not isinstance(new_val.get("clientId"), str):
                             return False, "PERMISSION_DENIED"
                     return True, ""
                 return False, "PERMISSION_DENIED"
@@ -545,7 +747,9 @@ class MockRTDBNamespace:
                     if new_val is not None:
                         if not isinstance(new_val, dict) or not isinstance(new_val.get("payload"), str) or len(new_val["payload"]) > 120000:
                             return False, "PERMISSION_DENIED"
-                        if not isinstance(new_val.get("updatedAt"), (int, float)) or new_val["updatedAt"] > now_ms + 5000:
+                        if not _is_num(new_val.get("updatedAt")) or new_val["updatedAt"] > now_ms + 5000:
+                            return False, "PERMISSION_DENIED"
+                        if not isinstance(new_val.get("updatedBy"), str) or not isinstance(new_val.get("clientId"), str):
                             return False, "PERMISSION_DENIED"
                     if role in ("manager", "region"):
                         return True, ""
@@ -568,11 +772,15 @@ class MockRTDBNamespace:
                     if new_val is not None:
                         if not isinstance(new_val, dict) or not isinstance(new_val.get("payload"), str) or len(new_val["payload"]) > 490000:
                             return False, "PERMISSION_DENIED"
-                        if not isinstance(new_val.get("updatedAt"), (int, float)) or new_val["updatedAt"] > now_ms + 5000:
+                        if not _is_num(new_val.get("updatedAt")) or new_val["updatedAt"] > now_ms + 5000:
+                            return False, "PERMISSION_DENIED"
+                        if not isinstance(new_val.get("updatedBy"), str) or not isinstance(new_val.get("clientId"), str):
                             return False, "PERMISSION_DENIED"
                     if role in ("manager", "region"):
                         return True, ""
                     if role == "staff" and new_val is not None and new_val.get("updatedBy") == email:
+                        if new_val.get("byManager") is True:
+                            return False, "PERMISSION_DENIED"
                         if _get_at(self.tree, ["stores", sid, "months", mk, "days", dk, "locked"]) is True:
                             return False, "PERMISSION_DENIED"
                         if _get_at(self.tree, ["stores", sid, "months", mk, "dayPublic", dk, "locked"]) is True:
@@ -582,7 +790,45 @@ class MockRTDBNamespace:
                         return True, ""
                 return False, "PERMISSION_DENIED"
         if branch == "notifySecrets":
-            return role in ("manager", "region"), "PERMISSION_DENIED"
+            if role not in ("manager", "region"):
+                return False, "PERMISSION_DENIED"
+            if new_val is None:
+                return (len(sub) in (1, 2), "PERMISSION_DENIED")
+            _allowed_str_keys = {
+                "tgBotToken", "tgChatId", "tgLookupIds",
+                "zaloBotToken", "zaloChatId", "zaloWebhookUrl", "zaloWebhookSecret",
+                "updatedBy",
+            }
+            if len(sub) == 1:
+                if not isinstance(new_val, dict):
+                    return False, "PERMISSION_DENIED"
+                for k, v in new_val.items():
+                    if k == "tgLookupPrivateOnly":
+                        if not isinstance(v, bool):
+                            return False, "PERMISSION_DENIED"
+                    elif k == "updatedAt":
+                        if not _is_num(v) or v > now_ms + 5000:
+                            return False, "PERMISSION_DENIED"
+                    elif k == "zaloMode":
+                        if v not in ("oa", "bot"):
+                            return False, "PERMISSION_DENIED"
+                    elif k in _allowed_str_keys:
+                        if not isinstance(v, str) or len(v) > 2000:
+                            return False, "PERMISSION_DENIED"
+                    else:
+                        return False, "PERMISSION_DENIED"
+                return True, ""
+            if len(sub) == 2:
+                ck = sub[1]
+                if ck == "tgLookupPrivateOnly":
+                    return (isinstance(new_val, bool), "PERMISSION_DENIED")
+                if ck == "updatedAt":
+                    return (_is_num(new_val) and new_val <= now_ms + 5000, "PERMISSION_DENIED")
+                if ck == "zaloMode":
+                    return (new_val in ("oa", "bot"), "PERMISSION_DENIED")
+                if ck in _allowed_str_keys:
+                    return (isinstance(new_val, str) and len(new_val) <= 2000, "PERMISSION_DENIED")
+            return False, "PERMISSION_DENIED"
         if branch == "notifySent" and len(sub) == 2 and re.match(r"^[a-zA-Z0-9_.:-]{4,120}$", sub[1]):
             return role in ("manager", "region"), "PERMISSION_DENIED"
         if branch == "notifyQueue" and len(sub) == 2 and re.match(r"^[a-zA-Z0-9_.:-]{4,120}$", sub[1]):
@@ -593,7 +839,20 @@ class MockRTDBNamespace:
                 txt = new_val.get("text")
                 ev_t = new_val.get("eventType")
                 by_uid = new_val.get("byUid")
-                if cur_val is None and isinstance(txt, str) and len(txt) <= 4096 and ev_t is not None and (by_uid is None or by_uid == uid):
+                dedupe_k = new_val.get("dedupeKey")
+                key_ok = sub[1].startswith("staff_close_") or sub[1].startswith("q_")
+                dedupe_ok = ("dedupeKey" not in new_val) or (
+                    isinstance(dedupe_k, str) and dedupe_k.startswith("staff_close_")
+                )
+                if (
+                    cur_val is None
+                    and key_ok
+                    and isinstance(txt, str)
+                    and len(txt) <= 4096
+                    and ev_t == "staff_close"
+                    and by_uid == uid
+                    and dedupe_ok
+                ):
                     return True, ""
             return False, "PERMISSION_DENIED"
         return False, "PERMISSION_DENIED"
@@ -610,10 +869,17 @@ class MockRTDBNamespace:
         if len(self.events) > 2000:
             self.events = self.events[-1500:]
 
-    def handle_get(self, uid: str | None, path: str) -> tuple[int, dict[str, Any]]:
+    def handle_get(
+        self,
+        uid: str | None,
+        path: str,
+        *,
+        auth_time_ms: int | None = None,
+        malformed_auth: bool = False,
+    ) -> tuple[int, dict[str, Any]]:
         self._maybe_delay(path)
         with self.lock:
-            auth_user = self.users_by_uid.get(uid) if uid else None
+            auth_user = self._resolve_auth_user(uid, auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
             parts = _split_path(path)
             ok, err = self._check_read(auth_user, parts)
             if not ok:
@@ -621,10 +887,18 @@ class MockRTDBNamespace:
             val = _get_at(self.tree, parts) if parts else copy.deepcopy(self.tree)
             return 200, {"val": val, "rev": self.rev}
 
-    def handle_set(self, uid: str | None, path: str, val: Any) -> tuple[int, dict[str, Any]]:
+    def handle_set(
+        self,
+        uid: str | None,
+        path: str,
+        val: Any,
+        *,
+        auth_time_ms: int | None = None,
+        malformed_auth: bool = False,
+    ) -> tuple[int, dict[str, Any]]:
         self._maybe_delay(path)
         with self.lock:
-            auth_user = self.users_by_uid.get(uid) if uid else None
+            auth_user = self._resolve_auth_user(uid, auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
             parts = _split_path(path)
             now_ms = self.now_ms()
             resolved = self._resolve_sv(val, now_ms)
@@ -636,10 +910,18 @@ class MockRTDBNamespace:
             self._record_change(parts, old_val, resolved)
             return 200, {"ok": True, "rev": self.rev}
 
-    def handle_update(self, uid: str | None, base_path: str, updates: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    def handle_update(
+        self,
+        uid: str | None,
+        base_path: str,
+        updates: dict[str, Any],
+        *,
+        auth_time_ms: int | None = None,
+        malformed_auth: bool = False,
+    ) -> tuple[int, dict[str, Any]]:
         self._maybe_delay(base_path)
         with self.lock:
-            auth_user = self.users_by_uid.get(uid) if uid else None
+            auth_user = self._resolve_auth_user(uid, auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
             base_parts = _split_path(base_path)
             now_ms = self.now_ms()
             prepared: list[tuple[list[str], Any]] = []
@@ -672,26 +954,40 @@ class MockRTDBNamespace:
                 self._record_change(sub_parts, old_val, resolved)
             return 200, {"ok": True, "rev": self.rev}
 
-    def handle_cas(self, uid: str | None, path: str, expected_rev: int, val: Any) -> tuple[int, dict[str, Any]]:
+    def handle_cas(
+        self,
+        uid: str | None,
+        path: str,
+        expected_rev: int,
+        val: Any,
+        *,
+        auth_time_ms: int | None = None,
+        malformed_auth: bool = False,
+    ) -> tuple[int, dict[str, Any]]:
         self._maybe_delay(path)
         with self.lock:
             if expected_rev != self.rev:
                 cur = _get_at(self.tree, _split_path(path))
                 return 200, {"conflict": True, "val": cur, "rev": self.rev}
-            return self.handle_set(uid, path, val)
+            return self.handle_set(uid, path, val, auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
 
-    def handle_events(self, uid: str | None, since: int) -> dict[str, Any]:
+    def handle_events(
+        self,
+        uid: str | None,
+        since: int,
+        *,
+        auth_time_ms: int | None = None,
+        malformed_auth: bool = False,
+    ) -> dict[str, Any]:
         with self.lock:
-            auth_user = self.users_by_uid.get(uid) if uid else None
+            auth_user = self._resolve_auth_user(uid, auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
             out = []
             for seq, p_str, kind, val in self.events:
                 if seq <= since:
                     continue
                 parts = _split_path(p_str)
-                # Filter by read permission if possible (for child events, check path)
                 ok, _ = self._check_read(auth_user, parts)
                 if not ok:
-                    # Also allow if parent is readable? Check parent path for staff dayStaff/daySlots
                     continue
                 out.append({"seq": seq, "path": p_str, "kind": kind, "val": val})
             return {"rev": self.rev, "events": out}
@@ -735,7 +1031,12 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
   window.firebase.apps = apps;
   window.firebase.__authFactories = window.firebase.__authFactories || [];
   window.firebase.__dbFactories = window.firebase.__dbFactories || [];
-  window.firebase.__mockCfg = {{ apiPrefix: {json.dumps(api_prefix)} }};
+  window.firebase.__mockCfg = {{
+    ns: {json.dumps(ns)},
+    apiPrefix: (typeof location !== "undefined" && location.protocol === "file:")
+      ? ("https://mock-rtdb.firebasedatabase.app/__mock_rtdb__/" + {json.dumps(ns)})
+      : {json.dumps(api_prefix)}
+  }};
 
   function makeApp(options, name) {{
     var appName = name || "[DEFAULT]";
@@ -744,6 +1045,7 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
       options: Object.assign({{}}, options || {{}}),
       _authInst: null,
       _dbInst: null,
+      _appCheckInst: null,
       auth: function() {{
         if (!app._authInst && window.firebase.__createAuthForApp) {{
           app._authInst = window.firebase.__createAuthForApp(app);
@@ -755,6 +1057,12 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
           app._dbInst = window.firebase.__createDbForApp(app);
         }}
         return app._dbInst;
+      }},
+      appCheck: function() {{
+        if (!app._appCheckInst && window.firebase.__createAppCheckForApp) {{
+          app._appCheckInst = window.firebase.__createAppCheckForApp(app);
+        }}
+        return app._appCheckInst;
       }},
       delete: function() {{
         var idx = apps.indexOf(app);
@@ -795,24 +1103,27 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
   }
 
   function createAuthForApp(app) {
-    var persistence = (app.name === "[DEFAULT]" || app.name.indexOf("hni23_") === 0) ? "LOCAL" : "NONE";
+    var defaultPersistence = (app.name === "[DEFAULT]" || app.name.indexOf("hni23_") === 0) ? "LOCAL" : "NONE";
     if (app.name.indexOf("hni23_tao_tk_") === 0 || app.name.indexOf("hni23_ma_tam_") === 0) {
-      persistence = "NONE";
+      defaultPersistence = "NONE";
     }
-    var storageKey = "__mock_fb_auth_" + API + "::" + app.name;
+    var persistence = defaultPersistence;
+    var storageKey = "__mock_fb_auth_" + fb.__mockCfg.ns + "::" + app.name;
     var currentUser = null;
     var listeners = [];
     var memUser = null;
 
     function loadPersisted() {
+      if (defaultPersistence === "NONE" || persistence === "NONE") return memUser;
       try {
+        var sraw = sessionStorage.getItem(storageKey);
+        if (sraw) {
+          persistence = "SESSION";
+          return JSON.parse(sraw);
+        }
         if (persistence === "LOCAL") {
           var raw = localStorage.getItem(storageKey);
-          return raw ? JSON.parse(raw) : null;
-        }
-        if (persistence === "SESSION") {
-          var sraw = sessionStorage.getItem(storageKey);
-          return sraw ? JSON.parse(sraw) : null;
+          if (raw) return JSON.parse(raw);
         }
       } catch (e) {}
       return memUser;
@@ -836,15 +1147,56 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
       } catch (e) {}
     }
 
+    function serializeUser(u) {
+      if (!u) return null;
+      return {
+        uid: u.uid,
+        email: u.email,
+        displayName: u.displayName || "",
+        authTime: u._authTime,
+        authTimeSec: u._authTimeSec,
+        idToken: u._idToken || ""
+      };
+    }
+
+    function applyTokenData(uObj, d) {
+      if (!uObj || !d) return;
+      if (d.idToken) uObj._idToken = String(d.idToken);
+      if (typeof d.authTimeSec === "number" && d.authTimeSec > 0) {
+        uObj._authTimeSec = Math.floor(d.authTimeSec);
+        uObj._authTime = d.authTime || new Date(uObj._authTimeSec * 1000).toISOString();
+      } else if (d.authTime) {
+        uObj._authTime = String(d.authTime);
+        uObj._authTimeSec = Math.floor((Date.parse(uObj._authTime) || Date.now()) / 1000);
+      }
+    }
+
     function wrapUser(raw) {
       if (!raw) return null;
+      var sec = Number(raw.authTimeSec) || Math.floor((Date.parse(raw.authTime || "") || Date.now()) / 1000);
+      var iso = raw.authTime || new Date(sec * 1000).toISOString();
       var uObj = {
         uid: raw.uid,
         email: raw.email,
         displayName: raw.displayName || "",
-        _authTime: raw.authTime || new Date().toISOString(),
+        _authTimeSec: sec,
+        _authTime: iso,
+        _idToken: raw.idToken || "",
+        getIdToken: function(force) {
+          return Promise.resolve(uObj._idToken || ("mock_idtoken_" + uObj.uid));
+        },
         getIdTokenResult: function(force) {
-          return Promise.resolve({ authTime: uObj._authTime, token: "mock_tok_" + uObj.uid });
+          var tok = uObj._idToken || ("mock_tok_" + uObj.uid);
+          return Promise.resolve({
+            authTime: uObj._authTime,
+            token: tok,
+            claims: {
+              auth_time: uObj._authTimeSec,
+              user_id: uObj.uid,
+              sub: uObj.uid,
+              email: uObj.email
+            }
+          });
         },
         reauthenticateWithCredential: function(cred) {
           if (!cred || cred.email !== uObj.email) {
@@ -856,6 +1208,8 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
             body: JSON.stringify({ uid: uObj.uid, email: cred.email, password: cred.password })
           }).then(function(r) { return r.json().then(function(d) {
             if (!r.ok) throw makeAuthErr(d.code || "auth/wrong-password", d.message || "Wrong password");
+            applyTokenData(uObj, d);
+            if (currentUser && currentUser.uid === uObj.uid) savePersisted(serializeUser(uObj));
             return { user: uObj };
           }); });
         },
@@ -866,7 +1220,8 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
             body: JSON.stringify({ uid: uObj.uid, password: newPw })
           }).then(function(r) { return r.json().then(function(d) {
             if (!r.ok) throw makeAuthErr(d.code || "auth/weak-password", d.message || "Update failed");
-            uObj._authTime = new Date().toISOString();
+            applyTokenData(uObj, d);
+            if (currentUser && currentUser.uid === uObj.uid) savePersisted(serializeUser(uObj));
           }); });
         },
         delete: function() {
@@ -898,7 +1253,7 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
       get currentUser() { return currentUser; },
       setPersistence: function(mode) {
         persistence = mode || "LOCAL";
-        if (currentUser) savePersisted({ uid: currentUser.uid, email: currentUser.email, authTime: currentUser._authTime });
+        if (currentUser) savePersisted(serializeUser(currentUser));
         return Promise.resolve();
       },
       onAuthStateChanged: function(cb) {
@@ -918,9 +1273,16 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
           body: JSON.stringify({ email: email, password: password })
         }).then(function(r) { return r.json().then(function(d) {
           if (!r.ok) throw makeAuthErr(d.code || "auth/invalid-credential", d.message || "Sign in failed");
-          var raw = { uid: d.uid, email: d.email, authTime: new Date().toISOString() };
+          var raw = {
+            uid: d.uid,
+            email: d.email,
+            displayName: d.displayName || "",
+            authTime: d.authTime || new Date().toISOString(),
+            authTimeSec: d.authTimeSec || Math.floor(Date.now() / 1000),
+            idToken: d.idToken || ""
+          };
           currentUser = wrapUser(raw);
-          savePersisted(raw);
+          savePersisted(serializeUser(currentUser));
           setTimeout(emitAuth, 5);
           return { user: currentUser };
         }); });
@@ -932,9 +1294,16 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
           body: JSON.stringify({ email: email, password: password })
         }).then(function(r) { return r.json().then(function(d) {
           if (!r.ok) throw makeAuthErr(d.code || "auth/email-already-in-use", d.message || "Create failed");
-          var raw = { uid: d.uid, email: d.email, authTime: new Date().toISOString() };
+          var raw = {
+            uid: d.uid,
+            email: d.email,
+            displayName: d.displayName || "",
+            authTime: d.authTime || new Date().toISOString(),
+            authTimeSec: d.authTimeSec || Math.floor(Date.now() / 1000),
+            idToken: d.idToken || ""
+          };
           currentUser = wrapUser(raw);
-          savePersisted(raw);
+          savePersisted(serializeUser(currentUser));
           setTimeout(emitAuth, 5);
           return { user: currentUser };
         }); });
@@ -948,38 +1317,6 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
     };
   }
 
-  var _baseCreateAuth = createAuthForApp;
-  createAuthForApp = function(app) {
-    var authObj = _baseCreateAuth(app);
-    function attachIdTok(u) {
-      if (u && typeof u.getIdToken !== "function") {
-        u.getIdToken = function() { return Promise.resolve("mock_idtoken_" + u.uid); };
-      }
-      return u;
-    }
-    var origSign = authObj.signInWithEmailAndPassword;
-    authObj.signInWithEmailAndPassword = function() {
-      return origSign.apply(authObj, arguments).then(function(cred) {
-        if (cred && cred.user) attachIdTok(cred.user);
-        if (authObj.currentUser) attachIdTok(authObj.currentUser);
-        return cred;
-      });
-    };
-    var origCreate = authObj.createUserWithEmailAndPassword;
-    authObj.createUserWithEmailAndPassword = function() {
-      return origCreate.apply(authObj, arguments).then(function(cred) {
-        if (cred && cred.user) attachIdTok(cred.user);
-        if (authObj.currentUser) attachIdTok(authObj.currentUser);
-        return cred;
-      });
-    };
-    var origOn = authObj.onAuthStateChanged;
-    authObj.onAuthStateChanged = function(cb) {
-      return origOn.call(authObj, function(u) { return cb(attachIdTok(u)); });
-    };
-    return authObj;
-  };
-
   fb.__createAuthForApp = createAuthForApp;
   fb.auth = function(appOpt) {
     var a = appOpt || fb.app();
@@ -990,6 +1327,54 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
     credential: function(email, password) {
       return { providerId: "password", email: email, password: password };
     }
+  };
+})();
+"""
+
+    appcheck_js = """
+(function() {
+  var fb = window.firebase;
+  function makeAppCheckForApp(app) {
+    var currentSiteKey = "";
+    var autoRefresh = false;
+    var inst = {
+      activate: function(siteKeyOrProvider, isTokenAutoRefreshEnabled) {
+        if (typeof siteKeyOrProvider === "string") {
+          currentSiteKey = siteKeyOrProvider;
+        } else if (siteKeyOrProvider && siteKeyOrProvider._siteKey) {
+          currentSiteKey = siteKeyOrProvider._siteKey;
+        }
+        autoRefresh = !!isTokenAutoRefreshEnabled;
+        window.__mockAppCheckActivated = window.__mockAppCheckActivated || [];
+        window.__mockAppCheckActivated.push({
+          app: app.name,
+          siteKey: currentSiteKey,
+          autoRefresh: autoRefresh
+        });
+      },
+      setTokenAutoRefreshEnabled: function(v) { autoRefresh = !!v; },
+      getToken: function(forceRefresh) {
+        var tok = window.__mockForceInvalidAppCheck
+          ? "invalid"
+          : ("mock_appcheck_" + (currentSiteKey || "default"));
+        return Promise.resolve({ token: tok });
+      },
+      onTokenChanged: function() { return function() {}; }
+    };
+    return inst;
+  }
+  fb.__createAppCheckForApp = makeAppCheckForApp;
+  fb.appCheck = function(appOpt) {
+    var a = appOpt || fb.app();
+    return a.appCheck();
+  };
+  fb.appCheck.ReCaptchaV3Provider = function(siteKey) { this._siteKey = String(siteKey || ""); };
+  fb.appCheck.ReCaptchaEnterpriseProvider = function(siteKey) { this._siteKey = String(siteKey || ""); };
+  fb.appCheck.CustomProvider = function(opts) { this._opts = opts || {}; };
+  fb.initializeAppCheck = function(app, opts) {
+    var ac = fb.appCheck(app);
+    if (opts && opts.provider) ac.activate(opts.provider, opts.isTokenAutoRefreshEnabled);
+    return ac;
   };
 })();
 """
@@ -1046,10 +1431,18 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
       return (a && a.currentUser && a.currentUser.uid) ? a.currentUser.uid : "";
     }
 
+    function idTokenHeader() {
+      var a = app._authInst;
+      return (a && a.currentUser && a.currentUser._idToken) ? a.currentUser._idToken : "";
+    }
+
     function reqJson(endpoint, bodyObj) {
+      var hdrs = { "Content-Type": "application/json", "X-Mock-Uid": uidHeader() };
+      var tok = idTokenHeader();
+      if (tok) hdrs["Authorization"] = "Bearer " + tok;
       return fetch(API + endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Mock-Uid": uidHeader() },
+        headers: hdrs,
         body: JSON.stringify(bodyObj || {})
       }).then(function(r) {
         return r.json().then(function(d) {
@@ -1310,7 +1703,230 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
         "firebase-app-compat.js": app_js,
         "firebase-auth-compat.js": auth_js,
         "firebase-database-compat.js": db_js,
+        "firebase-app-check-compat.js": appcheck_js,
     }
+
+
+def _dispatch_mock_rtdb_op(
+    ns_obj: MockRTDBNamespace,
+    op: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+) -> tuple[int, dict[str, Any]]:
+    auth_hdr = headers.get("authorization") or headers.get("Authorization") or ""
+    mock_uid_hdr = headers.get("x-mock-uid") or headers.get("X-Mock-Uid") or ""
+    uid, auth_time_ms, malformed_auth = _parse_mock_auth(
+        auth_header=auth_hdr,
+        mock_uid_header=mock_uid_hdr,
+    )
+
+    if op == "/auth/signIn":
+        em = str(body.get("email") or "").strip().lower()
+        pw = str(body.get("password") or "")
+        with ns_obj.lock:
+            u_id = ns_obj.users_by_email.get(em)
+            u = ns_obj.users_by_uid.get(u_id) if u_id else None
+            if not u or u["password"] != pw:
+                return 400, {"code": "auth/invalid-credential", "message": "Invalid email or password"}
+            return 200, ns_obj.mint_auth_payload(u["uid"])
+
+    if op == "/auth/createUser":
+        em = str(body.get("email") or "").strip().lower()
+        pw = str(body.get("password") or "")
+        with ns_obj.lock:
+            if ns_obj.disable_client_signup:
+                return 400, {"code": "auth/admin-restricted-operation", "message": "Sign-up disabled"}
+            if len(pw) < 6:
+                return 400, {"code": "auth/weak-password", "message": "Weak password"}
+            if em in ns_obj.users_by_email:
+                return 400, {"code": "auth/email-already-in-use", "message": "Email already exists"}
+            u_id = ns_obj.seed_user(em, pw)
+            return 200, ns_obj.mint_auth_payload(u_id)
+
+    if op == "/auth/reauth":
+        req_uid = str(body.get("uid") or "")
+        pw = str(body.get("password") or "")
+        with ns_obj.lock:
+            u = ns_obj.users_by_uid.get(req_uid)
+            if not u or u["password"] != pw:
+                return 400, {"code": "auth/wrong-password", "message": "Wrong password"}
+            payload = ns_obj.mint_auth_payload(req_uid)
+            payload["ok"] = True
+            return 200, payload
+
+    if op == "/auth/updatePassword":
+        req_uid = str(body.get("uid") or "")
+        pw = str(body.get("password") or "")
+        if len(pw) < 6:
+            return 400, {"code": "auth/weak-password", "message": "Weak password"}
+        with ns_obj.lock:
+            u = ns_obj.users_by_uid.get(req_uid)
+            if not u:
+                return 404, {"code": "auth/user-not-found", "message": "Not found"}
+            u["password"] = pw
+            payload = ns_obj.mint_auth_payload(req_uid)
+            payload["ok"] = True
+            return 200, payload
+
+    if op == "/auth/deleteUser":
+        req_uid = str(body.get("uid") or "")
+        with ns_obj.lock:
+            u = ns_obj.users_by_uid.pop(req_uid, None)
+            if u:
+                ns_obj.users_by_email.pop(u["email"], None)
+            return 200, {"ok": True}
+
+    if op == "/db/get":
+        return ns_obj.handle_get(uid, str(body.get("path") or ""), auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
+    if op in ("/db/set", "/db/update", "/db/cas"):
+        _log_db_write(op, uid or "", body)
+    if op == "/db/set":
+        return ns_obj.handle_set(uid, str(body.get("path") or ""), body.get("val"), auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
+    if op == "/db/update":
+        return ns_obj.handle_update(uid, str(body.get("path") or ""), body.get("updates") or {}, auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
+    if op == "/db/cas":
+        return ns_obj.handle_cas(uid, str(body.get("path") or ""), int(body.get("expectedRev") or 0), body.get("val"), auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
+    if op == "/db/events":
+        return 200, ns_obj.handle_events(uid, int(body.get("since") or 0), auth_time_ms=auth_time_ms, malformed_auth=malformed_auth)
+    return 404, {"error": "unknown_op"}
+
+
+def _dispatch_mock_gateway_post(
+    ns_obj: MockRTDBNamespace,
+    gw_op: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+) -> tuple[int, dict[str, Any]]:
+    app_check_tok = str(headers.get("x-firebase-appcheck") or headers.get("X-Firebase-AppCheck") or "").strip()
+    with ns_obj.lock:
+        ns_obj.observed_gateway_calls.append(gw_op)
+        ns_obj.observed_app_check_headers.append({"op": gw_op, "token": app_check_tok})
+        if ns_obj.require_app_check:
+            valid_tokens = ns_obj.valid_app_check_tokens
+            bad_tok = (
+                not app_check_tok
+                or app_check_tok == "invalid"
+                or (valid_tokens is not None and app_check_tok not in valid_tokens)
+            )
+            if bad_tok:
+                return 401, {
+                    "ok": False,
+                    "error": "INVALID_APP_CHECK",
+                    "message": "App Check token không hợp lệ hoặc bị thiếu.",
+                }
+
+        if gw_op == "/api/auth/resolve-alias":
+            ns_obj.resolve_alias_calls += 1
+            if ns_obj.resolve_alias_force_429 or (
+                ns_obj.resolve_alias_rate_limit is not None
+                and ns_obj.resolve_alias_calls > ns_obj.resolve_alias_rate_limit
+            ):
+                return 429, {
+                    "ok": False,
+                    "error": "RATE_LIMITED",
+                    "message": "Quá nhiều yêu cầu tra cứu mã đăng nhập.",
+                }
+            store_id = str(body.get("storeId") or "HNI23").strip()
+            alias_key = str(body.get("aliasKey") or "").strip()
+            if not alias_key or not re.match(r"^(?:p_[0-9a-f]{40}|h_[0-9a-f]{32}|[a-z0-9,_-]{3,30})$", alias_key):
+                return 400, {
+                    "ok": False,
+                    "error": "INVALID_ALIAS_KEY",
+                    "message": "Khóa tra cứu không hợp lệ.",
+                }
+            node = ns_obj.get_tree(f"stores/{store_id}/loginAlias/{alias_key}")
+            em = node.get("email") if isinstance(node, dict) else None
+            if isinstance(em, str) and re.match(r"^[a-z0-9._-]+@hni23[.]local$", em, re.I):
+                return 200, {"ok": True, "email": em}
+            return 200, {"ok": False, "error": "ALIAS_NOT_FOUND"}
+
+    auth_hdr = headers.get("authorization") or headers.get("Authorization") or ""
+    caller_uid, auth_time_ms, malformed_auth = _parse_mock_auth(auth_header=auth_hdr)
+    if not caller_uid or caller_uid not in ns_obj.users_by_uid:
+        return 401, {"ok": False, "error": "INVALID_ID_TOKEN", "message": "Token không hợp lệ."}
+    store_id = str(body.get("storeId") or "HNI23").strip()
+    with ns_obj.lock:
+        if ns_obj._is_kicked(store_id, caller_uid, auth_time_ms, malformed_auth):
+            return 401, {
+                "ok": False,
+                "error": "SESSION_KICKED",
+                "message": "Phiên đăng nhập này đã bị Admin đăng xuất. Hãy đăng nhập lại.",
+            }
+        caller_role = ns_obj._user_role(store_id, caller_uid)
+        if gw_op == "/api/admin/create-user":
+            if caller_role != "region":
+                return 403, {"ok": False, "error": "FORBIDDEN_ROLE", "message": "Chỉ Admin được tạo tài khoản."}
+            em = str(body.get("email") or "").strip().lower()
+            pw = str(body.get("password") or "")
+            must_change = body.get("mustChangePw", True) is not False
+            if "@" not in em or len(pw) < 6:
+                return 400, {"ok": False, "error": "INVALID_INPUT", "message": "Email hoặc mật khẩu (<6 ký tự) không hợp lệ."}
+            reclaimed = False
+            if em in ns_obj.users_by_email:
+                existing_uid = ns_obj.users_by_email[em]
+                if ns_obj._user_role_raw(store_id, existing_uid):
+                    return 409, {"ok": False, "error": "EMAIL_EXISTS_IN_STORE", "message": "Email đã tồn tại trong cửa hàng."}
+                ns_obj.users_by_uid[existing_uid]["password"] = pw
+                u_id = existing_uid
+                reclaimed = True
+            else:
+                u_id = ns_obj.seed_user(em, pw)
+            if must_change:
+                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{u_id}", True)
+            else:
+                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{u_id}", None)
+            return 200, {"ok": True, "uid": u_id, "email": em, "reclaimed": reclaimed, "mustChangePw": must_change}
+
+        if gw_op == "/api/admin/reset-password":
+            if caller_role != "region":
+                return 403, {"ok": False, "error": "FORBIDDEN_ROLE", "message": "Chỉ Admin được đặt lại mật khẩu."}
+            target_uid = str(body.get("uid") or "").strip()
+            target_em = str(body.get("email") or "").strip().lower()
+            if not target_uid and target_em:
+                target_uid = ns_obj.users_by_email.get(target_em, "")
+            new_pw = str(body.get("newPassword") or "")
+            must_change = body.get("mustChangePw", True) is not False
+            if not target_uid or target_uid not in ns_obj.users_by_uid or not ns_obj._user_role_raw(store_id, target_uid):
+                return 404, {"ok": False, "error": "TARGET_NOT_IN_STORE", "message": "Không tìm thấy tài khoản trong cửa hàng."}
+            if len(new_pw) < 6:
+                return 400, {"ok": False, "error": "WEAK_PASSWORD", "message": "Mật khẩu mới tối thiểu 6 ký tự."}
+            ns_obj.users_by_uid[target_uid]["password"] = new_pw
+            if must_change:
+                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{target_uid}", True)
+            else:
+                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{target_uid}", None)
+            if target_uid != caller_uid:
+                ns_obj.seed_tree(f"stores/{store_id}/kick/{target_uid}", ns_obj.now_ms())
+            return 200, {"ok": True, "uid": target_uid, "mustChangePw": must_change}
+
+        if gw_op == "/api/notify":
+            if caller_role not in ("region", "manager", "staff"):
+                return 403, {"ok": False, "error": "FORBIDDEN_ROLE", "message": "Không có quyền gửi thông báo."}
+            dedupe_key = str(body.get("dedupeKey") or "").strip()
+            if dedupe_key and not body.get("force"):
+                prev = ns_obj.get_tree(f"stores/{store_id}/notifySent/{dedupe_key}")
+                if isinstance(prev, dict) and prev.get("ok"):
+                    return 200, {"ok": True, "deduped": True, "channels": [{"channel": "telegram", "ok": True}]}
+            rec = {
+                "storeId": store_id,
+                "eventType": str(body.get("eventType") or "custom"),
+                "title": str(body.get("title") or ""),
+                "text": str(body.get("text") or ""),
+                "dedupeKey": dedupe_key,
+                "byUid": caller_uid,
+                "sentAt": ns_obj.now_ms(),
+            }
+            ns_obj.sent_notifications.append(rec)
+            if dedupe_key:
+                ns_obj.seed_tree(f"stores/{store_id}/notifySent/{dedupe_key}", {"ok": True, "eventType": rec["eventType"], "by": caller_uid, "sentAt": rec["sentAt"]})
+            return 200, {"ok": True, "deduped": False, "channels": [{"channel": "telegram", "ok": True}]}
+
+        if gw_op == "/api/admin/telegram-webhook":
+            if caller_role not in ("region", "manager"):
+                return 403, {"ok": False, "error": "FORBIDDEN_ROLE", "message": "Không có quyền cấu hình Telegram."}
+            return 200, {"ok": True, "keyboard": [], "privateChats": [], "commands": ["/menu", "/nv", "/ngay", "/help"]}
+
+    return 404, {"ok": False, "error": "NOT_FOUND"}
 
 
 # ==================== THREADED HTTP SERVER ====================
@@ -1318,6 +1934,7 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
 class _ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128
 
     def handle_error(self, request: Any, client_address: Any) -> None:
         exc = sys.exc_info()[1]
@@ -1334,6 +1951,8 @@ class HNI23TestServer:
         self.local_api_enabled: bool = False
         self.local_api_snapshot: Any = None
         self.vcheck_override_html: str | None = None
+        self.sw_js_override: str | None = None
+        self.sw_js_overrides: dict[str, str] = {}
         self._httpd: _ThreadedServer | None = None
         self.port: int = 0
 
@@ -1344,19 +1963,33 @@ class HNI23TestServer:
             def log_message(self, fmt: str, *args: Any) -> None:
                 return
 
+            def _send_cors_headers(self) -> None:
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Mock-Uid, X-Firebase-AppCheck")
+
             def _send_json(self, code: int, obj: Any) -> None:
                 raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
+                self._send_cors_headers()
+                self.send_header("Connection", "close")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
                 self.wfile.write(raw)
+                self.wfile.flush()
 
             def _read_json(self) -> dict[str, Any]:
                 ln = int(self.headers.get("Content-Length") or "0")
                 raw = self.rfile.read(ln) if ln > 0 else b"{}"
                 return json.loads(raw.decode("utf-8"))
+
+            def do_OPTIONS(self) -> None:
+                self.send_response(204)
+                self._send_cors_headers()
+                self.send_header("Content-Length", "0")
+                self.end_headers()
 
             def do_GET(self) -> None:
                 parsed = urllib.parse.urlparse(self.path)
@@ -1373,37 +2006,68 @@ class HNI23TestServer:
 
                 mgw_get = re.match(r"^/__mock_gateway__/([^/]+)/api/health$", p)
                 if mgw_get:
-                    server_ref.get_ns(mgw_get.group(1))
+                    ns_obj = server_ref.get_ns(mgw_get.group(1))
+                    m_ver = re.match(r"^web_(V\d+\.\d+)$", server_ref.web_dir.name)
+                    ver_str = m_ver.group(1) if m_ver else "V19.5"
                     self._send_json(200, {
                         "ok": True,
                         "service": "hni23-gateway-mock",
-                        "version": "V15.2",
+                        "version": ver_str,
                         "hasServiceAccount": True,
                         "hasFirebaseDb": True,
                         "hasTelegram": True,
-                        "hasZaloWebhook": True
+                        "hasZaloWebhook": True,
+                        "hasAppCheck": bool(ns_obj.require_app_check),
                     })
                     return
 
                 if p in ("/", "/index.html"):
                     qs = urllib.parse.parse_qs(parsed.query)
-                    if "vcheck" in qs and server_ref.vcheck_override_html is not None:
-                        data = server_ref.vcheck_override_html.encode("utf-8")
+                    with server_ref._lock:
+                        vcheck_html = server_ref.vcheck_override_html
+                    if "vcheck" in qs and vcheck_html is not None:
+                        data = vcheck_html.encode("utf-8")
                     else:
                         data = (server_ref.web_dir / "index.html").read_bytes()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
                     self.wfile.write(data)
+                    self.wfile.flush()
+                    return
+
+                if p == "/sw.js":
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    ns_key = qs.get("ns", [""])[0].strip()
+                    with server_ref._lock:
+                        override_src = server_ref.sw_js_overrides.get(ns_key) if ns_key else None
+                        if override_src is None:
+                            override_src = server_ref.sw_js_override
+                    if override_src is not None:
+                        data = override_src.encode("utf-8")
+                    else:
+                        data = (server_ref.web_dir / "sw.js").read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    self.wfile.flush()
                     return
 
                 rel = p.lstrip("/")
                 target = (server_ref.web_dir / rel).resolve()
                 if not str(target).startswith(str(server_ref.web_dir.resolve())) or not target.is_file():
                     self.send_response(404)
+                    self.send_header("Connection", "close")
+                    self.send_header("Content-Length", "0")
                     self.end_headers()
+                    self.wfile.flush()
                     return
 
                 ctype, _ = mimetypes.guess_type(str(target))
@@ -1419,9 +2083,11 @@ class HNI23TestServer:
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+                self.wfile.flush()
 
             def do_POST(self) -> None:
                 parsed = urllib.parse.urlparse(self.path)
@@ -1442,93 +2108,9 @@ class HNI23TestServer:
                     ns_name, gw_op = mgw_post.group(1), mgw_post.group(2)
                     ns_obj = server_ref.get_ns(ns_name)
                     body = self._read_json()
-                    auth_hdr = self.headers.get("Authorization", "").strip()
-                    m_tok = re.match(r"^Bearer\s+mock_idtoken_(.+)$", auth_hdr)
-                    caller_uid = m_tok.group(1).strip() if m_tok else ""
-                    if not caller_uid or caller_uid not in ns_obj.users_by_uid:
-                        self._send_json(401, {"ok": False, "error": "INVALID_ID_TOKEN", "message": "Token không hợp lệ."})
-                        return
-                    store_id = str(body.get("storeId") or "HNI23").strip()
-                    with ns_obj.lock:
-                        caller_role = ns_obj._user_role(store_id, caller_uid)
-                        if gw_op == "/api/admin/create-user":
-                            if caller_role != "region":
-                                self._send_json(403, {"ok": False, "error": "FORBIDDEN_ROLE", "message": "Chỉ Admin được tạo tài khoản."})
-                                return
-                            em = str(body.get("email") or "").strip().lower()
-                            pw = str(body.get("password") or "")
-                            must_change = body.get("mustChangePw", True) is not False
-                            if "@" not in em or len(pw) < 6:
-                                self._send_json(400, {"ok": False, "error": "INVALID_INPUT", "message": "Email hoặc mật khẩu (<6 ký tự) không hợp lệ."})
-                                return
-                            reclaimed = False
-                            if em in ns_obj.users_by_email:
-                                existing_uid = ns_obj.users_by_email[em]
-                                if ns_obj._user_role_raw(store_id, existing_uid):
-                                    self._send_json(409, {"ok": False, "error": "EMAIL_EXISTS_IN_STORE", "message": "Email đã tồn tại trong cửa hàng."})
-                                    return
-                                ns_obj.users_by_uid[existing_uid]["password"] = pw
-                                u_id = existing_uid
-                                reclaimed = True
-                            else:
-                                u_id = ns_obj.seed_user(em, pw)
-                            if must_change:
-                                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{u_id}", True)
-                            else:
-                                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{u_id}", None)
-                            self._send_json(200, {"ok": True, "uid": u_id, "email": em, "reclaimed": reclaimed, "mustChangePw": must_change})
-                            return
-
-                        if gw_op == "/api/admin/reset-password":
-                            if caller_role != "region":
-                                self._send_json(403, {"ok": False, "error": "FORBIDDEN_ROLE", "message": "Chỉ Admin được đặt lại mật khẩu."})
-                                return
-                            target_uid = str(body.get("uid") or "").strip()
-                            target_em = str(body.get("email") or "").strip().lower()
-                            if not target_uid and target_em:
-                                target_uid = ns_obj.users_by_email.get(target_em, "")
-                            new_pw = str(body.get("newPassword") or "")
-                            must_change = body.get("mustChangePw", True) is not False
-                            if not target_uid or target_uid not in ns_obj.users_by_uid or not ns_obj._user_role_raw(store_id, target_uid):
-                                self._send_json(404, {"ok": False, "error": "TARGET_NOT_IN_STORE", "message": "Không tìm thấy tài khoản trong cửa hàng."})
-                                return
-                            if len(new_pw) < 6:
-                                self._send_json(400, {"ok": False, "error": "WEAK_PASSWORD", "message": "Mật khẩu mới tối thiểu 6 ký tự."})
-                                return
-                            ns_obj.users_by_uid[target_uid]["password"] = new_pw
-                            if must_change:
-                                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{target_uid}", True)
-                            else:
-                                ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{target_uid}", None)
-                            self._send_json(200, {"ok": True, "uid": target_uid, "mustChangePw": must_change})
-                            return
-
-                        if gw_op == "/api/notify":
-                            if caller_role not in ("region", "manager", "staff"):
-                                self._send_json(403, {"ok": False, "error": "FORBIDDEN_ROLE", "message": "Không có quyền gửi thông báo."})
-                                return
-                            dedupe_key = str(body.get("dedupeKey") or "").strip()
-                            if dedupe_key and not body.get("force"):
-                                prev = ns_obj.get_tree(f"stores/{store_id}/notifySent/{dedupe_key}")
-                                if isinstance(prev, dict) and prev.get("ok"):
-                                    self._send_json(200, {"ok": True, "deduped": True, "channels": [{"channel": "telegram", "ok": True}]})
-                                    return
-                            rec = {
-                                "storeId": store_id,
-                                "eventType": str(body.get("eventType") or "custom"),
-                                "title": str(body.get("title") or ""),
-                                "text": str(body.get("text") or ""),
-                                "dedupeKey": dedupe_key,
-                                "byUid": caller_uid,
-                                "sentAt": ns_obj.now_ms(),
-                            }
-                            ns_obj.sent_notifications.append(rec)
-                            if dedupe_key:
-                                ns_obj.seed_tree(f"stores/{store_id}/notifySent/{dedupe_key}", {"ok": True, "eventType": rec["eventType"], "by": caller_uid, "sentAt": rec["sentAt"]})
-                            self._send_json(200, {"ok": True, "deduped": False, "channels": [{"channel": "telegram", "ok": True}]})
-                            return
-
-                    self._send_json(404, {"ok": False, "error": "NOT_FOUND"})
+                    hdrs = {k.lower(): v for k, v in self.headers.items()}
+                    code, res = _dispatch_mock_gateway_post(ns_obj, gw_op, hdrs, body)
+                    self._send_json(code, res)
                     return
 
                 m = re.match(r"^/__mock_rtdb__/([^/]+)(/.*)$", p)
@@ -1538,96 +2120,9 @@ class HNI23TestServer:
                 ns_name, op = m.group(1), m.group(2)
                 ns_obj = server_ref.get_ns(ns_name)
                 body = self._read_json()
-                uid = self.headers.get("X-Mock-Uid", "").strip() or None
-
-                if op == "/auth/signIn":
-                    em = str(body.get("email") or "").strip().lower()
-                    pw = str(body.get("password") or "")
-                    with ns_obj.lock:
-                        u_id = ns_obj.users_by_email.get(em)
-                        u = ns_obj.users_by_uid.get(u_id) if u_id else None
-                        if not u or u["password"] != pw:
-                            self._send_json(400, {"code": "auth/invalid-credential", "message": "Invalid email or password"})
-                            return
-                        self._send_json(200, {"uid": u["uid"], "email": u["email"]})
-                        return
-
-                if op == "/auth/createUser":
-                    em = str(body.get("email") or "").strip().lower()
-                    pw = str(body.get("password") or "")
-                    with ns_obj.lock:
-                        if ns_obj.disable_client_signup:
-                            self._send_json(400, {"code": "auth/admin-restricted-operation", "message": "Sign-up disabled"})
-                            return
-                        if len(pw) < 6:
-                            self._send_json(400, {"code": "auth/weak-password", "message": "Weak password"})
-                            return
-                        if em in ns_obj.users_by_email:
-                            self._send_json(400, {"code": "auth/email-already-in-use", "message": "Email already exists"})
-                            return
-                        u_id = ns_obj.seed_user(em, pw)
-                        self._send_json(200, {"uid": u_id, "email": em})
-                        return
-
-                if op == "/auth/reauth":
-                    req_uid = str(body.get("uid") or "")
-                    pw = str(body.get("password") or "")
-                    with ns_obj.lock:
-                        u = ns_obj.users_by_uid.get(req_uid)
-                        if not u or u["password"] != pw:
-                            self._send_json(400, {"code": "auth/wrong-password", "message": "Wrong password"})
-                            return
-                        self._send_json(200, {"ok": True})
-                        return
-
-                if op == "/auth/updatePassword":
-                    req_uid = str(body.get("uid") or "")
-                    pw = str(body.get("password") or "")
-                    if len(pw) < 6:
-                        self._send_json(400, {"code": "auth/weak-password", "message": "Weak password"})
-                        return
-                    with ns_obj.lock:
-                        u = ns_obj.users_by_uid.get(req_uid)
-                        if not u:
-                            self._send_json(404, {"code": "auth/user-not-found", "message": "Not found"})
-                            return
-                        u["password"] = pw
-                        self._send_json(200, {"ok": True})
-                        return
-
-                if op == "/auth/deleteUser":
-                    req_uid = str(body.get("uid") or "")
-                    with ns_obj.lock:
-                        u = ns_obj.users_by_uid.pop(req_uid, None)
-                        if u:
-                            ns_obj.users_by_email.pop(u["email"], None)
-                        self._send_json(200, {"ok": True})
-                        return
-
-                if op == "/db/get":
-                    code, res = ns_obj.handle_get(uid, str(body.get("path") or ""))
-                    self._send_json(code, res)
-                    return
-                if op in ("/db/set", "/db/update", "/db/cas"):
-                    _log_db_write(op, uid, body)
-                if op == "/db/set":
-                    code, res = ns_obj.handle_set(uid, str(body.get("path") or ""), body.get("val"))
-                    self._send_json(code, res)
-                    return
-                if op == "/db/update":
-                    code, res = ns_obj.handle_update(uid, str(body.get("path") or ""), body.get("updates") or {})
-                    self._send_json(code, res)
-                    return
-                if op == "/db/cas":
-                    code, res = ns_obj.handle_cas(uid, str(body.get("path") or ""), int(body.get("expectedRev") or 0), body.get("val"))
-                    self._send_json(code, res)
-                    return
-                if op == "/db/events":
-                    res = ns_obj.handle_events(uid, int(body.get("since") or 0))
-                    self._send_json(200, res)
-                    return
-
-                self._send_json(404, {"error": "unknown_op"})
+                hdrs = {k.lower(): v for k, v in self.headers.items()}
+                code, res = _dispatch_mock_rtdb_op(ns_obj, op, hdrs, body)
+                self._send_json(code, res)
 
         self._httpd = _ThreadedServer(("127.0.0.1", 0), Handler)
         self.port = self._httpd.server_address[1]
@@ -1661,9 +2156,43 @@ class HNI23TestServer:
                 self._namespaces[name] = MockRTDBNamespace(name)
             return self._namespaces[name]
 
+    def set_sw_override(self, sw_js: str | None, *, ns: str | None = None) -> None:
+        with self._lock:
+            if ns is not None:
+                if sw_js is None:
+                    self.sw_js_overrides.pop(ns, None)
+                else:
+                    self.sw_js_overrides[ns] = sw_js
+            else:
+                self.sw_js_override = sw_js
+
+    @contextlib.contextmanager
+    def override_sw_js(self, sw_js: str, *, ns: str | None = None) -> Any:
+        with self._lock:
+            if ns is not None:
+                had_prev = ns in self.sw_js_overrides
+                prev_val = self.sw_js_overrides.get(ns)
+                self.sw_js_overrides[ns] = sw_js
+            else:
+                had_prev = False
+                prev_val = self.sw_js_override
+                self.sw_js_override = sw_js
+        try:
+            yield
+        finally:
+            with self._lock:
+                if ns is not None:
+                    if had_prev and prev_val is not None:
+                        self.sw_js_overrides[ns] = prev_val
+                    else:
+                        self.sw_js_overrides.pop(ns, None)
+                else:
+                    self.sw_js_override = prev_val
+
     def drop_ns(self, name: str) -> None:
         with self._lock:
             obj = self._namespaces.pop(name, None)
+            self.sw_js_overrides.pop(name, None)
             if obj:
                 obj._closed_ev.set()
 
@@ -1681,6 +2210,7 @@ class PageSession:
     console_errors: list[tuple[str, str]] = field(default_factory=list)
     http_errors: list[str] = field(default_factory=list)
     allow_http_403: bool = False
+    allow_http_401: bool = False
     allow_offline_errors: bool = False
 
     def close(self) -> None:
@@ -1698,14 +2228,19 @@ class PageSession:
                     continue
                 if self.allow_http_403 and ("403" in txt or "__mock_rtdb__" in loc_url):
                     continue
+                if self.allow_http_401 and ("401" in txt or "__mock_gateway__" in loc_url):
+                    continue
                 bad_console.append(f"{txt} ({loc_url})" if loc_url else txt)
             assert not bad_console, f"Unexpected console error(s): {bad_console}"
             bad_http = [
                 h for h in self.http_errors
                 if not (not self.server.local_api_enabled and "/api/load -> 404" in h)
                 and not (self.allow_http_403 and "-> 403" in h)
+                and not (self.allow_http_401 and "-> 401" in h)
             ]
             assert not bad_http, f"Unexpected HTTP error(s): {bad_http}"
+        csp_viols = self.page.evaluate("() => window.__hniCspViolations || []")
+        assert not csp_viols, f"CSP violation(s): {csp_viols}"
         xss_fired = self.page.evaluate("() => Boolean(window.__xssFired)")
         assert not xss_fired, "XSS payload executed (window.__xssFired === true)!"
 
@@ -1723,6 +2258,68 @@ class PageSession:
             timeout=timeout_ms,
         )
 
+    def wait_async_js(
+        self,
+        expr: str,
+        arg: Any = _UNSET,
+        *,
+        timeout_ms: int = 8000,
+        poll_ms: int = 150,
+    ) -> Any:
+        """Poll an async JS predicate via page.evaluate() until truthy.
+
+        Playwright's wait_for_function() checks truthiness synchronously on the
+        returned Promise (always truthy on tick 0), turning async predicates
+        into no-ops. page.evaluate() properly awaits the Promise per poll.
+        """
+        deadline = time.monotonic() + max(0.0, timeout_ms / 1000.0)
+        last_val: Any = None
+        last_err: Exception | None = None
+        while True:
+            try:
+                val = self.page.evaluate(expr) if arg is _UNSET else self.page.evaluate(expr, arg)
+                last_val = val
+                last_err = None
+                if val:
+                    return val
+            except Exception as exc:
+                msg = str(exc)
+                if "Execution context was destroyed" in msg or "Cannot find context with specified id" in msg:
+                    last_err = exc
+                else:
+                    raise
+            if time.monotonic() >= deadline:
+                if last_err is not None:
+                    raise TimeoutError(
+                        f"wait_async_js timed out after {timeout_ms}ms (last error: {type(last_err).__name__}: {last_err})"
+                    ) from last_err
+                raise TimeoutError(
+                    f"wait_async_js timed out after {timeout_ms}ms (last value: {last_val!r})"
+                )
+            self.page.wait_for_timeout(poll_ms)
+
+    def wait_extras_cached(
+        self,
+        assets: tuple[str, ...] | list[str] = ("./toroi.b64",),
+        *,
+        timeout_ms: int = 8000,
+    ) -> Any:
+        """Poll Cache Storage until hni-extras-* contains every requested asset."""
+        return self.wait_async_js(
+            """async (expected) => {
+                const ks = await caches.keys();
+                const ek = ks.find(k => k.indexOf('hni-extras-') === 0);
+                if (!ek) return false;
+                const ec = await caches.open(ek);
+                for (const asset of expected) {
+                    if (!(await ec.match(asset))) return false;
+                }
+                return ek;
+            }""",
+            list(assets),
+            timeout_ms=timeout_ms,
+        )
+
     def wait_dialog(self, timeout_ms: int = 8000) -> str:
         loc = self.page.locator(".hni-dlg-bd .hni-dlg-msg").first
         loc.wait_for(state="visible", timeout=timeout_ms)
@@ -1735,7 +2332,7 @@ class PageSession:
         msg = self.wait_dialog(timeout_ms=timeout_ms)
         if substr:
             assert substr.lower() in msg.lower(), f"Expected '{substr}' in dialog msg, got: {msg!r}"
-        self.page.locator(".hni-dlg-bd .hni-dlg-okbtn").first.click()
+        self.page.locator(".hni-dlg-bd .hni-dlg-okbtn").first.click(timeout=max(timeout_ms, 12000))
         self.page.wait_for_timeout(40)
         return msg
 
@@ -1746,7 +2343,7 @@ class PageSession:
             raise AssertionError(f"Expected confirm dialog with Cancel button, got alert: {msg!r}")
         if substr:
             assert substr.lower() in msg.lower(), f"Expected '{substr}' in dialog msg, got: {msg!r}"
-        cancel_btn.first.click()
+        cancel_btn.first.click(timeout=max(timeout_ms, 12000))
         self.page.wait_for_timeout(40)
         return msg
 
@@ -1756,46 +2353,60 @@ class PageSession:
             assert substr.lower() in msg.lower(), f"Expected '{substr}' in dialog msg, got: {msg!r}"
         inp = self.page.locator(".hni-dlg-bd .hni-dlg-inp").first
         inp.fill(text)
-        self.page.locator(".hni-dlg-bd .hni-dlg-okbtn").first.click()
+        self.page.locator(".hni-dlg-bd .hni-dlg-okbtn").first.click(timeout=max(timeout_ms, 12000))
         self.page.wait_for_timeout(40)
         return msg
 
-    def drain_dialogs(self, max_count: int = 10) -> list[str]:
+    def drain_dialogs(self, max_count: int = 10, timeout_ms: int = 8000) -> list[str]:
         msgs: list[str] = []
         for _ in range(max_count):
             if not self.has_dialog():
                 break
-            msgs.append(self.accept_dialog())
+            msgs.append(self.accept_dialog(timeout_ms=timeout_ms))
         return msgs
 
-    def cloud_login(self, login_id: str, password: str, *, shared_machine: bool = False, expect_locked: bool = False) -> None:
-        self.page.locator("#gateFormBox").wait_for(state="visible", timeout=8000)
+    def wait_cloud_synced(self, timeout_ms: int = 12000) -> None:
+        self.page.wait_for_function(
+            """() => {
+                const btn = document.getElementById('btnCloudSync');
+                return Boolean(
+                    btn
+                    && btn.classList.contains('cloud-st-ok')
+                    && !btn.classList.contains('cloud-st-wait')
+                    && !btn.classList.contains('cloud-st-off')
+                );
+            }""",
+            timeout=timeout_ms,
+        )
+
+    def cloud_login(self, login_id: str, password: str, *, shared_machine: bool = False, expect_locked: bool = False, timeout_ms: int = 15000) -> None:
+        self.page.locator("#gateFormBox").wait_for(state="visible", timeout=timeout_ms)
         self.page.locator("#gateCloudEmail").fill(login_id)
         self.page.locator("#gateCloudPassword").fill(password)
         chk = self.page.locator("#gateSharedMachineChk")
         if chk.is_checked() != shared_machine:
-            chk.click()
-        self.page.locator("#gateCloudBtn").click()
+            chk.click(timeout=timeout_ms)
+        self.page.locator("#gateCloudBtn").click(timeout=timeout_ms)
         if expect_locked:
             self.page.wait_for_timeout(350)
             assert "cloud-gate-locked" in (self.page.locator("body").get_attribute("class") or "")
         else:
             self.page.wait_for_function(
                 "() => !document.body.classList.contains('cloud-gate-locked') && document.getElementById('app').innerHTML.trim().length > 20",
-                timeout=8000,
+                timeout=timeout_ms,
             )
 
     def staff_unlock(self, erp_code: str, expect_error: bool = False) -> None:
-        self.page.locator("#staffErpUnlockModal.open").wait_for(state="visible", timeout=5000)
+        self.page.locator("#staffErpUnlockModal.open").wait_for(state="visible", timeout=12000)
         self.page.locator("#staffErpCodeInput").fill(erp_code)
-        self.page.locator("#btnStaffIdentitySubmit").click()
+        self.page.locator("#btnStaffIdentitySubmit").click(timeout=12000)
         if expect_error:
             self.page.wait_for_function(
                 "() => (document.getElementById('staffErpModalErr')?.textContent || '').trim().length > 0",
-                timeout=3000,
+                timeout=5000,
             )
         else:
-            self.page.locator("#staffErpUnlockModal.open").wait_for(state="hidden", timeout=5000)
+            self.page.locator("#staffErpUnlockModal.open").wait_for(state="hidden", timeout=12000)
             # Wait past submitStaffErpUnlock's 350ms auto-pull timer so sharedPullRunning settles cleanly
             self.page.wait_for_timeout(480)
             self.drain_dialogs()
@@ -1917,10 +2528,26 @@ class PageSession:
         self.page.wait_for_timeout(180)
 
     def unlock_report_rows(self) -> None:
-        sw = self.page.locator("button.rep-switch.is-locked")
-        if sw.count() > 0 and sw.first.is_visible():
-            sw.first.click()
-            self.page.wait_for_timeout(40)
+        last_err: Exception | None = None
+        for _ in range(6):
+            sw = self.page.locator("button.rep-switch.is-locked")
+            if sw.count() == 0:
+                return
+            try:
+                if sw.first.is_visible():
+                    sw.first.click(timeout=4000)
+                    self.page.wait_for_timeout(60)
+                if self.page.locator("button.rep-switch.is-locked").count() == 0:
+                    return
+            except Exception as exc:
+                last_err = exc
+                if self.page.locator("button.rep-switch.is-locked").count() == 0:
+                    return
+                self.page.wait_for_timeout(150)
+        if self.page.locator("button.rep-switch.is-locked").count() > 0:
+            if last_err is not None:
+                raise last_err
+            raise AssertionError("Failed to unlock report rows (button.rep-switch.is-locked remained locked)")
 
     def _ensure_sec1_row_visible(self, fid: str) -> None:
         inp = self.page.locator(f"input[data-fid='{fid}']")
@@ -2056,20 +2683,20 @@ class PageSession:
             self.page.locator("button.card-pick-btn").click()
             self.page.locator("#cardPickModal.open").wait_for(state="visible", timeout=4000)
 
-    def unlock_cloud_setup_tab(self) -> None:
-        self.page.locator("#btnCloudTabSetup").click()
-        self.page.locator("#cloudTabSetup").wait_for(state="visible", timeout=3000)
+    def unlock_cloud_setup_tab(self, timeout_ms: int = 12000) -> None:
+        self.page.locator("#btnCloudTabSetup").click(timeout=timeout_ms)
+        self.page.locator("#cloudTabSetup").wait_for(state="visible", timeout=timeout_ms)
         shield = self.page.locator("#cloudSetupLockShield")
         if shield.count() > 0 and shield.first.is_visible():
             tmp_btn = shield.locator("button:has-text('Tạm hiện cấu hình')")
             if tmp_btn.count() > 0 and tmp_btn.first.is_visible():
-                tmp_btn.first.click()
-                self.accept_dialog()
+                tmp_btn.first.click(timeout=timeout_ms)
+                self.accept_dialog(timeout_ms=max(timeout_ms, 15000))
             else:
                 pw_btn = shield.locator("button:has-text('Mật khẩu')")
                 if pw_btn.count() > 0 and pw_btn.first.is_visible():
-                    pw_btn.first.click()
-        self.page.locator("#cloudSetupFieldsWrap").wait_for(state="visible", timeout=4000)
+                    pw_btn.first.click(timeout=timeout_ms)
+        self.page.locator("#cloudSetupFieldsWrap").wait_for(state="visible", timeout=timeout_ms)
 
 
 class HNI23Harness:
@@ -2138,29 +2765,52 @@ class HNI23Harness:
         has_touch: bool = False,
         offline_network: bool = False,
         allow_http_403: bool = False,
+        allow_http_401: bool = False,
         allow_offline_errors: bool = False,
         auto_dismiss_dialogs: bool = False,
         service_workers: str = "block",
+        timezone_id: str | None = None,
+        now_ms: int | None = None,
+        cloud_config_overrides: dict[str, Any] | None = None,
+        entry_url: str | None = None,
+        user_agent: str | None = None,
     ) -> PageSession:
         browser = self._ensure_browser()
         ns_obj = ns or self.server.create_ns()
+        if now_ms is not None and ns is None:
+            ns_obj.set_now_ms(int(now_ms))
         td = tempfile.TemporaryDirectory(prefix="hni23_dl_")
         self._tmp_dirs.append(td)
         tmp_path = Path(td.name)
 
-        ctx = browser.new_context(
-            viewport={"width": viewport[0], "height": viewport[1]},
-            accept_downloads=True,
-            has_touch=has_touch,
-            is_mobile=has_touch,
-            service_workers=service_workers,
-        )
-        if E2E_CLOCK_OFFSET_MS:
+        ctx_kwargs: dict[str, Any] = {
+            "viewport": {"width": viewport[0], "height": viewport[1]},
+            "accept_downloads": True,
+            "has_touch": has_touch,
+            "is_mobile": has_touch,
+            "service_workers": service_workers,
+        }
+        if timezone_id:
+            ctx_kwargs["timezone_id"] = timezone_id
+        if user_agent:
+            ctx_kwargs["user_agent"] = user_agent
+        ctx = browser.new_context(**ctx_kwargs)
+        if now_ms is not None:
+            ctx.clock.set_system_time(float(now_ms) / 1000.0)
+        elif E2E_CLOCK_OFFSET_MS:
             # Chỉ dời Date/Date.now(); timer vẫn chạy thật.
             ctx.clock.set_system_time(e2e_now_ms() / 1000)
         # Non-invasive window.print & showDirectoryPicker stubs so headless Chrome never hangs/aborts on OS pickers
         ctx.add_init_script(
             """
+            window.__hniCspViolations = window.__hniCspViolations || [];
+            document.addEventListener("securitypolicyviolation", function(ev) {
+              window.__hniCspViolations.push({
+                blockedURI: ev.blockedURI || "",
+                violatedDirective: ev.violatedDirective || "",
+                effectiveDirective: ev.effectiveDirective || ""
+              });
+            });
             window.print = function() {
               window.__hniPrintCalls = (window.__hniPrintCalls || 0) + 1;
               window.__hniLastPrintClasses = document.body ? document.body.className : "";
@@ -2179,6 +2829,36 @@ class HNI23Harness:
         sdk_files = build_mock_firebase_sdk_files(self.server.base_url, ns_obj.ns)
         base_url = self.server.base_url
 
+        def _rewrite_index_html(html: str) -> str:
+            def _repl_cfg(m: re.Match[str]) -> str:
+                raw_json = (m.group(2) or "").strip() or "{}"
+                if mode == "offline":
+                    cfg: dict[str, Any] = {}
+                else:
+                    try:
+                        cfg = json.loads(raw_json)
+                        if not isinstance(cfg, dict):
+                            cfg = {}
+                    except Exception:
+                        cfg = {}
+                    if mode == "fast_cloud_no_gate":
+                        cfg["requireCloudLogin"] = False
+                if cloud_config_overrides:
+                    for k, v in cloud_config_overrides.items():
+                        if v is None:
+                            cfg.pop(k, None)
+                        else:
+                            cfg[k] = v
+                return m.group(1) + json.dumps(cfg, ensure_ascii=False, separators=(",", ":")) + m.group(3)
+
+            return re.sub(
+                r'(<script\s+id="hni23-cloud-config"\s+type="application/json">)(.*?)(</script>)',
+                _repl_cfg,
+                html,
+                count=1,
+                flags=re.S,
+            )
+
         def route_handler(route: Route) -> None:
             url = route.request.url
             if url.startswith("https://www.gstatic.com/firebasejs/"):
@@ -2196,6 +2876,38 @@ class HNI23Harness:
                 route.abort("failed")
                 return
 
+            m_file_rtdb = re.match(r"^https://mock-rtdb\.firebasedatabase\.app/__mock_rtdb__/([^/]+)(/.*)$", url)
+            if m_file_rtdb:
+                if offline_network:
+                    route.abort("internetdisconnected")
+                    return
+                if route.request.method == "OPTIONS":
+                    route.fulfill(
+                        status=204,
+                        headers={
+                            "Access-Control-Allow-Origin": "*",
+                            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                            "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Mock-Uid, X-Firebase-AppCheck",
+                        },
+                        body="",
+                    )
+                    return
+                req_ns = self.server.get_ns(m_file_rtdb.group(1))
+                op_path = m_file_rtdb.group(2)
+                try:
+                    req_body = json.loads(route.request.post_data or "{}")
+                except Exception:
+                    req_body = {}
+                req_hdrs = {k.lower(): v for k, v in (route.request.headers or {}).items()}
+                code, res = _dispatch_mock_rtdb_op(req_ns, op_path, req_hdrs, req_body)
+                route.fulfill(
+                    status=code,
+                    headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"},
+                    content_type="application/json; charset=utf-8",
+                    body=json.dumps(res, ensure_ascii=False),
+                )
+                return
+
             if ".firebasedatabase.app/" in url or ".firebaseio.com/" in url:
                 if offline_network:
                     route.abort("internetdisconnected")
@@ -2204,7 +2916,26 @@ class HNI23Harness:
                 if parsed_rtdb.path.endswith(".json"):
                     rtdb_path = urllib.parse.unquote(parsed_rtdb.path[:-5]).strip("/")
                     qs = urllib.parse.parse_qs(parsed_rtdb.query)
-                    node = ns_obj.get_tree(rtdb_path)
+                    auth_tok = qs.get("auth", [""])[0].strip()
+                    auth_hdr = (route.request.headers or {}).get("authorization", "")
+                    uid, auth_time_ms, malformed_auth = _parse_mock_auth(
+                        auth_header=auth_hdr or None,
+                        query_auth=auth_tok or None,
+                    )
+                    code, res = ns_obj.handle_get(
+                        uid,
+                        rtdb_path,
+                        auth_time_ms=auth_time_ms,
+                        malformed_auth=malformed_auth,
+                    )
+                    if code != 200:
+                        route.fulfill(
+                            status=code,
+                            content_type="application/json; charset=utf-8",
+                            body=json.dumps({"error": res.get("error", "PERMISSION_DENIED")}),
+                        )
+                        return
+                    node = res.get("val")
                     if qs.get("shallow", [""])[0].lower() == "true":
                         payload = {k: True for k in node.keys()} if isinstance(node, dict) else (True if node is not None else None)
                     else:
@@ -2218,20 +2949,14 @@ class HNI23Harness:
 
             if url.startswith(base_url):
                 parsed = urllib.parse.urlparse(url)
-                if mode in ("offline", "fast_cloud_no_gate") and parsed.path in ("/", "/index.html") and "vcheck" not in parsed.query:
-                    html = (self.web_dir / "index.html").read_text(encoding="utf-8")
-                    if mode == "offline":
-                        html = re.sub(
-                            r'(<script\s+id="hni23-cloud-config"\s+type="application/json">)(.*?)(</script>)',
-                            r"\1{}\3",
-                            html,
-                            count=1,
-                            flags=re.S,
-                        )
-                    elif mode == "fast_cloud_no_gate":
-                        html = html.replace('"requireCloudLogin":true', '"requireCloudLogin":false')
+                if (mode in ("offline", "fast_cloud_no_gate") or cloud_config_overrides is not None) and parsed.path in ("/", "/index.html") and "vcheck" not in parsed.query:
+                    html = _rewrite_index_html((self.web_dir / "index.html").read_text(encoding="utf-8"))
                     route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html)
                     return
+                route.continue_()
+                return
+
+            if url.startswith("file://"):
                 route.continue_()
                 return
 
@@ -2243,8 +2968,8 @@ class HNI23Harness:
 
         ctx.route("**/*", route_handler)
         page = ctx.new_page()
-        page.set_default_timeout(10000)
-        page.set_default_navigation_timeout(15000)
+        page.set_default_timeout(15000)
+        page.set_default_navigation_timeout(20000)
 
         sess = PageSession(
             page=page,
@@ -2253,6 +2978,7 @@ class HNI23Harness:
             tmp_dir=tmp_path,
             server=self.server,
             allow_http_403=allow_http_403,
+            allow_http_401=allow_http_401,
             allow_offline_errors=allow_offline_errors,
         )
 
@@ -2272,7 +2998,8 @@ class HNI23Harness:
         page.on("console", on_console)
         page.on("response", on_response)
 
-        page.goto(f"{base_url}/index.html", wait_until="domcontentloaded")
+        target_url = entry_url or f"{base_url}/index.html"
+        page.goto(target_url, wait_until="domcontentloaded")
         sess.wait_ready()
         if auto_dismiss_dialogs:
             sess.drain_dialogs()

@@ -4,10 +4,19 @@ import { getNowMs, isValidEmail, jsonResponse, MIN_PASSWORD_LEN } from "./01-con
 import { extractRoleString, idkitRequest, rtdbRequest } from "./02-google-auth-rtdb.js";
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {string} action
+ * @param {string} detail
+ * @param {string} actorEmail
+ * @param {WorkerDeps} [deps]
+ */
 export async function appendAuditLogServer(env, accessToken, storeId, action, detail, actorEmail, deps) {
   try {
     const nowMs = getNowMs(deps);
-    const id = `${nowMs}_${Math.random().toString(36).slice(2, 8)}`;
+    const id = `${nowMs}_${crypto.randomUUID().slice(0, 8)}`;
     await rtdbRequest(env, accessToken, `stores/${storeId}/audit/${id}`, {
       method: "PUT",
       body: {
@@ -22,6 +31,11 @@ export async function appendAuditLogServer(env, accessToken, storeId, action, de
   } catch {}
 }
 
+/**
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @param {WorkerDeps} [deps]
+ */
 export async function handleCreateUser(request, env, deps) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
@@ -139,6 +153,11 @@ export async function handleCreateUser(request, env, deps) {
   }, 200, request, env);
 }
 
+/**
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @param {WorkerDeps} [deps]
+ */
 export async function handleResetPassword(request, env, deps) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {

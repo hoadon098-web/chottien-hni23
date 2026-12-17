@@ -1,15 +1,42 @@
 // Lõi đồng bộ thuần (tách từ sync-core.js, V18.4): GỘP 3 CHIỀU (bản gốc chung / bản máy này / bản Cloud) cho
 // dữ liệu ngày, thông tin tháng, lát dùng chung và lát theo ô NV; so sánh khác biệt.
 import { BM_ROWS, DAY_LOG_MAX, DV_ROWS, SHARED_REPORT_TYPES } from "./app-constants.js";
-import { buildDayWithSingleSlotSlice, extractDayForCloud, extractMonthMetaForCloud, extractStaffSlotSlice, normalizeSharedDaySlice, normalizeStaffSlotOwnedFields, sanitizeSharedReports, toSlotSet } from "./sync-core.js";
+import { buildDayWithSingleSlotSlice, extractDayForCloud, extractMonthMetaForCloud, extractStaffSlotSlice, normalizeSharedDaySlice, sanitizeSharedReports, toSlotSet } from "./sync-core.js";
+import { mergeCkDvReportForManager } from "./ckdv-merge.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
-import { clampMoneyInt, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList } from "./data-sanitize.js";
+import { clampMoneyInt, sanitizeCardClaimList, sanitizeCardPool } from "./data-sanitize.js";
+import { mergeClaimSetThreeWay, mergeDayCardItemsAndValsThreeWay, reconcileCkClaimsAndValsThreeWay } from "./sync-conflicts.js";
+
+/**
+ * @typedef {Object} MergeDayContext
+ * @property {HniDay} base
+ * @property {HniDay} local
+ * @property {HniDay} remote
+ * @property {HniDay} merged
+ * @property {boolean} hasStrictStaffSlot
+ * @property {(x: unknown) => boolean} isMySlot
+ * @property {(s: number) => boolean} canWriteSlot
+ * @property {(s: number) => boolean} remoteSlotDecidedNewer
+ * @property {(cf: any) => number} confirmStamp
+ * @property {boolean} anyLocalDiffApplied
+ * @property {boolean} valsOrDenomsTouched
+ */
 
 // Gộp 3 chiều theo từng ô (BASE vs LOCAL vs REMOTE) + CÁCH LY CHẶT CHẼ QUYỀN NHÂN VIÊN THEO ĐÚNG SLOT ĐÃ XÁC NHẬN
+/**
+ * @param {any} baseRaw
+ * @param {any} localRaw
+ * @param {any} remoteRaw
+ * @param {boolean} [staffWriteOnly]
+ * @param {any} [allowedStaffIdx]
+ * @returns {{ merged: HniDay, anyLocalDiffApplied: boolean }}
+ */
 export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, allowedStaffIdx) {
   const base = extractDayForCloud(baseRaw);
   const local = extractDayForCloud(localRaw);
+  /** @type {HniDay} */
   const remote = extractDayForCloud(remoteRaw);
+  /** @type {HniDay} */
   const merged = JSON.parse(JSON.stringify(remote));
   let anyLocalDiffApplied = false;
   let valsOrDenomsTouched = false;
@@ -23,21 +50,22 @@ export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, a
   if (hasStrictStaffSlot && mySlot < 0) {
     return { merged, anyLocalDiffApplied: false };
   }
-  const isMySlot = (x) => mySlots.includes(Number(x));
-  const canWriteSlot = (s) => (!hasStrictStaffSlot || isMySlot(s));
+  const isMySlot = (/** @type {unknown} */ x) => mySlots.includes(Number(x));
+  const canWriteSlot = (/** @type {number} */ s) => (!hasStrictStaffSlot || isMySlot(s));
   // Máy Quản lý khác đã chốt/duyệt ô NV này MUỘN HƠN bản trên máy này (slotMergedAt mới hơn)
   // -> các trường "quyết định" của ô (xác nhận/duyệt lệch, ghi chú NV, khoản CK/thẻ NV xin nhận) lấy theo Cloud,
   // không để bản cũ (chép từ nhánh NV trước đó) đè mất dấu duyệt của máy kia.
-  const remoteSlotDecidedNewer = (s) => {
+  const remoteSlotDecidedNewer = (/** @type {number} */ s) => {
     if (hasStrictStaffSlot) return false;
     const ks = String(s);
     const rT = Number(remote.slotMergedAt?.[ks]) || 0;
     return rT > (Number(local.slotMergedAt?.[ks]) || 0) && rT > (Number(base.slotMergedAt?.[ks]) || 0);
   };
-  const confirmStamp = (cf) => (cf && typeof cf === "object") ? Math.max(Number(cf.ts) || 0, Number(cf.apTs) || 0) : 0;
+  const confirmStamp = (/** @type {any} */ cf) => (cf && typeof cf === "object") ? Math.max(Number(cf.ts) || 0, Number(cf.apTs) || 0) : 0;
 
   // Ngữ cảnh dùng chung cho các bước gộp bên dưới: đọc biến của lượt gộp này; 2 cờ anyLocalDiffApplied /
   // valsOrDenomsTouched ghi ngược lại đúng biến cục bộ ở đây (mỗi bước chỉ tính trên base/local/remote, không chạm trạng thái app).
+  /** @type {MergeDayContext} */
   const mctx = {
     base, local, remote, merged, hasStrictStaffSlot,
     isMySlot, canWriteSlot, remoteSlotDecidedNewer, confirmStamp,
@@ -54,9 +82,10 @@ export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, a
   // 5–6. Trường Quản trị, chia mệnh giá nộp MB
   mergeDayAdminAndSplit(mctx);
 
-  // 7. Thẻ, báo cáo dùng chung, hóa đơn 098; rồi khoản CCQ BCCS
+  // 7. Thẻ, báo cáo dùng chung, hóa đơn 098; rồi khoản CCQ BCCS & đối chiếu khoản CK DV + ô ck_dv
   mergeDayCardsAndReports(mctx);
   mergeDayBccsCcqItems(mctx);
+  reconcileCkClaimsAndValsThreeWay(mctx);
 
   // 7b–8. Tên NV tạm, lịch sử tính nhanh, nhật ký ngày
   mergeDayOverridesCalcLogDayLog(mctx);
@@ -74,6 +103,7 @@ export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, a
 
 // Bước 1–2b của mergeDayThreeWay: ô tiền [hạng mục][NV], mệnh giá từng NV, ghi chú riêng từng NV.
 // Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+/** @param {MergeDayContext} mctx @returns {void} */
 export function mergeDayMoneyDenomsNotes(mctx) {
   // 1. Gộp từng ô tiền theo [Hạng mục][Nhân viên]
   [...BM_ROWS, ...DV_ROWS].forEach(r => {
@@ -132,6 +162,7 @@ export function mergeDayMoneyDenomsNotes(mctx) {
 
 // Bước 3–4b: công nợ N-1/N-2 chỉnh tay (QL), phân ca & bàn giao, khoản CK DV/thẻ NV chọn, xác nhận chốt tiền từng NV.
 // Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+/** @param {MergeDayContext} mctx @returns {void} */
 export function mergeDayDebtShiftCkConfirm(mctx) {
   // 3. Gộp từng ô công nợ N-1 / N-2 chỉnh tay (CHỈ Quản lý)
   if (!mctx.hasStrictStaffSlot) {
@@ -151,22 +182,29 @@ export function mergeDayDebtShiftCkConfirm(mctx) {
       mctx.anyLocalDiffApplied = true;
     }
   }
-  // 4a. V5.3.3: Gộp danh sách khoản CK DV tự chọn theo từng NV (mỗi người chỉ ghi slot của mình -> chọn cùng lúc không đè nhau)
-  for (let s = 0; s < 9; s++) {
-    if (!mctx.canWriteSlot(s)) continue;
-    if (JSON.stringify(mctx.local.ckClaims[s]) !== JSON.stringify(mctx.base.ckClaims[s])) {
-      if (mctx.remoteSlotDecidedNewer(s)) continue;
-      mctx.merged.ckClaims[s] = mctx.local.ckClaims[s].slice();
-      mctx.anyLocalDiffApplied = true;
-    }
-  }
-  // 4a'. V5.6.1: Gộp yêu cầu nhận khoản thẻ lên hộ theo từng NV (mỗi NV chỉ ghi slot của mình)
+  // 4a'. V5.6.1: Gộp yêu cầu nhận khoản thẻ lên hộ theo từng NV (gộp tập hợp 3 chiều: không hồi sinh khoản đã từ chối/duyệt)
   for (let s = 0; s < 9; s++) {
     if (!mctx.canWriteSlot(s)) continue;
     if (JSON.stringify(mctx.local.cardClaims[s]) !== JSON.stringify(mctx.base.cardClaims[s])) {
-      if (mctx.remoteSlotDecidedNewer(s)) continue;
-      mctx.merged.cardClaims[s] = mctx.local.cardClaims[s].map(x => ({ ...x }));
-      mctx.anyLocalDiffApplied = true;
+      let lCardRaw = Array.isArray(mctx.local.cardClaims[s]) ? mctx.local.cardClaims[s] : [];
+      const lCardTs = Number(mctx.local.slotMergedAt?.[String(s)]) || 0;
+      if (!mctx.hasStrictStaffSlot && mctx.remoteSlotDecidedNewer(s) && lCardTs > 0) {
+        const bCardIds = new Set((Array.isArray(mctx.base.cardClaims[s]) ? mctx.base.cardClaims[s] : []).map((/** @type {any} */ x) => String(x?.id || "")).filter(Boolean));
+        const rCardIds = new Set((Array.isArray(mctx.remote.cardClaims[s]) ? mctx.remote.cardClaims[s] : []).map((/** @type {any} */ x) => String(x?.id || "")).filter(Boolean));
+        lCardRaw = lCardRaw.filter((/** @type {any} */ x) => {
+          const id = String(x?.id || "");
+          if (!id || bCardIds.has(id) || rCardIds.has(id)) return true;
+          const cTs = Number(x?.ts) || 0;
+          return !(cTs > 0 && cTs <= lCardTs);
+        });
+      }
+      const nextCardCk = sanitizeCardClaimList(mergeClaimSetThreeWay(
+        mctx.base.cardClaims[s], lCardRaw, mctx.remote.cardClaims[s],
+        (/** @type {any} */ x) => (x && typeof x === "object") ? (String(x.id || "") || JSON.stringify(x)) : "",
+        (/** @type {any} */ x) => ({ ...x })
+      ), s);
+      mctx.merged.cardClaims[s] = nextCardCk;
+      if (JSON.stringify(nextCardCk) !== JSON.stringify(mctx.remote.cardClaims[s])) mctx.anyLocalDiffApplied = true;
     }
   }
   // 4b. V5.3: Gộp xác nhận chốt tiền từng NV (NV chỉ ghi được xác nhận của chính mình)
@@ -181,7 +219,8 @@ export function mergeDayDebtShiftCkConfirm(mctx) {
         const rSt = mctx.confirmStamp(mctx.remote.staffConfirms[s]);
         if (rSt >= lSt) continue;
       }
-      mctx.merged.staffConfirms[s] = mctx.local.staffConfirms[s] ? { ...mctx.local.staffConfirms[s] } : null;
+      const lCf = mctx.local.staffConfirms[s];
+      mctx.merged.staffConfirms[s] = lCf ? { ...lCf } : null;
       mctx.anyLocalDiffApplied = true;
     }
   }
@@ -197,6 +236,7 @@ export function mergeDayDebtShiftCkConfirm(mctx) {
 
 // Bước 5–6: trường Quản trị (chỉ QL) và chia mệnh giá nộp MB.
 // Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+/** @param {MergeDayContext} mctx @returns {void} */
 export function mergeDayAdminAndSplit(mctx) {
   // 5. Gộp các trường Quản trị (CHỈ Quản lý)
   if (!mctx.hasStrictStaffSlot) {
@@ -249,79 +289,76 @@ export function mergeDayAdminAndSplit(mctx) {
   }
 }
 
+/**
+ * @param {any[]} basePool
+ * @param {any[]} localPool
+ * @param {any[]} remotePool
+ * @param {boolean} isStaffMode
+ * @param {any[] | null} mergedCardItemsOpt
+ * @returns {any[]}
+ */
+export function mergeCardPoolThreeWay(basePool, localPool, remotePool, isStaffMode, mergedCardItemsOpt) {
+  const baseArr = Array.isArray(basePool) ? basePool : [];
+  const localArr = Array.isArray(localPool) ? localPool : [];
+  const remoteArr = Array.isArray(remotePool) ? remotePool : [];
+  const baseById = new Map(baseArr.map((/** @type {any} */ x) => [x.id, x]));
+  const localById = new Map(localArr.map((/** @type {any} */ x) => [x.id, x]));
+  const removed = isStaffMode ? new Set() : new Set([...baseById.keys()].filter(id => !localById.has(id)));
+  const cardOwnerById = Array.isArray(mergedCardItemsOpt)
+    ? new Map(mergedCardItemsOpt.filter((/** @type {any} */ c) => c && c.id && Number(c.staffIdx) >= 0).map((/** @type {any} */ c) => [c.id, Number(c.staffIdx)]))
+    : null;
+  const out = remoteArr.filter((/** @type {any} */ x) => !removed.has(x.id)).map((/** @type {any} */ rIt) => {
+    const lIt = localById.get(rIt.id);
+    if (!lIt || JSON.stringify(lIt) === JSON.stringify(rIt)) return rIt;
+    const bIt = baseById.get(rIt.id);
+    const lCh = !bIt || JSON.stringify(lIt) !== JSON.stringify(bIt);
+    const rCh = !bIt || JSON.stringify(rIt) !== JSON.stringify(bIt);
+    if (lCh && !rCh) return (isStaffMode && rIt.owner >= 0 && lIt.owner !== rIt.owner) ? rIt : lIt;
+    if (!lCh && rCh) return rIt;
+    if (cardOwnerById && cardOwnerById.has(rIt.id)) {
+      const mOwn = cardOwnerById.get(rIt.id);
+      if (lIt.owner === mOwn && rIt.owner !== mOwn) return lIt;
+      if (rIt.owner === mOwn && lIt.owner !== mOwn) return rIt;
+    }
+    if (rIt.owner < 0 && lIt.owner >= 0) return lIt;
+    return rIt;
+  });
+  const outIds = new Set(out.map((/** @type {any} */ x) => x.id));
+  localArr.forEach((/** @type {any} */ x) => { if (!baseById.has(x.id) && !outIds.has(x.id)) { out.push(x); outIds.add(x.id); } });
+  return sanitizeCardPool(out);
+}
+
 // Bước 7: chi tiết thẻ theo NV, kho thẻ dùng chung, báo cáo CK DV & báo cáo dùng chung, hóa đơn 098.
 // Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+/** @param {MergeDayContext} mctx @returns {void} */
 export function mergeDayCardsAndReports(mctx) {
-  // 7. Gộp danh sách chi tiết thẻ THEO TỪNG NHÂN VIÊN [0..8] (NV chỉ được cập nhật đúng slot của mình!)
-  if (JSON.stringify(mctx.local.cardItems) !== JSON.stringify(mctx.base.cardItems)) {
-    const groupByStaff = (arr) => {
-      /** @type {any[][]} */
-      const map = Array.from({ length: 9 }, () => []);
-      (Array.isArray(arr) ? arr : []).forEach(it => {
-        if (!it || typeof it !== "object") return;
-        const si = Number(it.staffIdx);
-        if (si >= 0 && si <= 8) map[si].push(it);
-      });
-      return map;
-    };
-    const bCards = groupByStaff(mctx.base.cardItems);
-    const lCards = groupByStaff(mctx.local.cardItems);
-    const rCards = groupByStaff(mctx.remote.cardItems);
-    const modifiedSlots = new Set();
-    for (let s = 0; s < 9; s++) {
-      if (mctx.canWriteSlot(s) && JSON.stringify(lCards[s]) !== JSON.stringify(bCards[s])) {
-        modifiedSlots.add(s);
-        mctx.anyLocalDiffApplied = true;
-      }
-    }
-    const seenModCardIds = new Set();
-    for (const s of modifiedSlots) {
-      lCards[s].forEach(it => {
-        const cid = it && it.id ? String(it.id).trim() : "";
-        if (cid) seenModCardIds.add(cid);
-      });
-    }
-    const mergedCards = [];
-    const emittedCardIds = new Set();
-    for (let s = 0; s < 9; s++) {
-      const isMod = modifiedSlots.has(s);
-      const list = isMod ? lCards[s] : rCards[s];
-      list.forEach(it => {
-        if (!it || typeof it !== "object") return;
-        const cid = it.id ? String(it.id).trim() : "";
-        if (cid) {
-          if (emittedCardIds.has(cid)) return;
-          if (!isMod && seenModCardIds.has(cid)) return;
-          emittedCardIds.add(cid);
-        }
-        mergedCards.push(it);
-      });
-    }
-    mctx.merged.cardItems = mergedCards;
+  // 7. Gộp danh sách chi tiết thẻ THEO TỪNG MÃ GIAO DỊCH (3 chiều) & đồng bộ tổng ô thẻ theo phần không thuộc thẻ + tổng thẻ sau gộp
+  if (mergeDayCardItemsAndValsThreeWay(mctx.base, mctx.local, mctx.remote, mctx.merged, mctx.canWriteSlot, mctx.hasStrictStaffSlot)) {
+    mctx.anyLocalDiffApplied = true;
   }
 
-  // 7b. V5.7.3: Danh sách khoản thẻ dùng chung — gộp theo mã (ai nạp cũng được bổ sung; chỉ QL được xoá)
+  // 7b. V5.7.3: Danh sách khoản thẻ dùng chung — gộp 3 chiều theo mã (giữ chủ sở hữu khi QL gán lại / duyệt)
   if (JSON.stringify(mctx.local.cardPool) !== JSON.stringify(mctx.base.cardPool)) {
-    const baseIds = new Set(mctx.base.cardPool.map(x => x.id));
-    const localIds = new Set(mctx.local.cardPool.map(x => x.id));
-    const removed = mctx.hasStrictStaffSlot ? new Set() : new Set([...baseIds].filter(id => !localIds.has(id)));
-    const out = mctx.remote.cardPool.filter(x => !removed.has(x.id));
-    const outIds = new Set(out.map(x => x.id));
-    mctx.local.cardPool.forEach(x => { if (!baseIds.has(x.id) && !outIds.has(x.id)) { out.push(x); outIds.add(x.id); } });
-    mctx.merged.cardPool = sanitizeCardPool(out);
+    mctx.merged.cardPool = mergeCardPoolThreeWay(mctx.base.cardPool, mctx.local.cardPool, mctx.remote.cardPool, mctx.hasStrictStaffSlot, mctx.merged.cardItems);
     mctx.anyLocalDiffApplied = true;
   }
 
   if (JSON.stringify(mctx.local.ckDvReport) !== JSON.stringify(mctx.base.ckDvReport)) {
     // NV được nạp file CK DV (file chung của cửa hàng) — chỉ ghi khi Cloud chưa có hoặc file của NV mới hơn
     const lUp = Number(mctx.local.ckDvReport?.uploadedAt) || 0, rUp = Number(mctx.remote.ckDvReport?.uploadedAt) || 0;
-    if (!mctx.hasStrictStaffSlot || (mctx.local.ckDvReport && (!mctx.remote.ckDvReport || lUp > rUp))) {
-      mctx.merged.ckDvReport = mctx.local.ckDvReport;
-      mctx.anyLocalDiffApplied = true;
+    if (mctx.hasStrictStaffSlot) {
+      if (mctx.local.ckDvReport && (!mctx.remote.ckDvReport || lUp > rUp)) {
+        mctx.merged.ckDvReport = mctx.local.ckDvReport;
+        mctx.anyLocalDiffApplied = true;
+      }
+    } else {
+      const ckRes = mergeCkDvReportForManager(mctx.base.ckDvReport, mctx.local.ckDvReport, mctx.remote.ckDvReport);
+      mctx.merged.ckDvReport = ckRes.ckDvReport;
+      if (ckRes.anyLocalDiffApplied) mctx.anyLocalDiffApplied = true;
     }
   }
 
-  // Báo cáo dùng chung — mỗi loại giữ bản NẠP SAU CÙNG (NV cũng được ghi)
+  // Báo cáo dùng chung — mỗi loại giữ bản NẠP SAU CÙNG (NV cũng được ghi; chỉ QL được xóa/nén)
   {
     const ls = mctx.local.sharedReports || {}, bs = mctx.base.sharedReports || {}, rs = mctx.remote.sharedReports || {};
     if (JSON.stringify(ls) !== JSON.stringify(bs)) {
@@ -329,7 +366,12 @@ export function mergeDayCardsAndReports(mctx) {
       let changed = false;
       SHARED_REPORT_TYPES.forEach(t => {
         const l = ls[t];
-        if (l && JSON.stringify(l) !== JSON.stringify(bs[t]) && (!rs[t] || (Number(l.uploadedAt) || 0) > (Number(rs[t].uploadedAt) || 0))) { out[t] = l; changed = true; }
+        if (l && JSON.stringify(l) !== JSON.stringify(bs[t]) && (!rs[t] || (Number(l.uploadedAt) || 0) > (Number(rs[t].uploadedAt) || 0))) {
+          out[t] = l;
+          changed = true;
+        } else if (!mctx.hasStrictStaffSlot && !l && bs[t] && (!rs[t] || (Number(rs[t].uploadedAt) || 0) <= (Number(bs[t].uploadedAt) || 0))) {
+          if (out[t]) { delete out[t]; changed = true; }
+        }
       });
       if (changed) { mctx.merged.sharedReports = sanitizeSharedReports(out); mctx.anyLocalDiffApplied = true; }
     }
@@ -344,16 +386,17 @@ export function mergeDayCardsAndReports(mctx) {
 
 // Bước 7 (CCQ): gộp danh sách khoản CCQ BCCS theo mã, kèm điều chỉnh dv098 khi khoản được gán/bỏ gán NV.
 // Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+/** @param {MergeDayContext} mctx @returns {void} */
 export function mergeDayBccsCcqItems(mctx) {
   const localCcqChanged = JSON.stringify(mctx.local.bccsCcqItems) !== JSON.stringify(mctx.base.bccsCcqItems);
   const remoteCcqChanged = JSON.stringify(mctx.remote.bccsCcqItems) !== JSON.stringify(mctx.base.bccsCcqItems);
   if (localCcqChanged || remoteCcqChanged) {
-    const baseById = new Map((mctx.base.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-    const localById = new Map((mctx.local.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-    const remoteById = new Map((mctx.remote.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
+    const baseById = new Map((mctx.base.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
+    const localById = new Map((mctx.local.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
+    const remoteById = new Map((mctx.remote.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
     if (mctx.hasStrictStaffSlot) {
       if (localCcqChanged) {
-        const outCcq = (mctx.remote.bccsCcqItems || []).map(rIt => {
+        const outCcq = (mctx.remote.bccsCcqItems || []).map((/** @type {any} */ rIt) => {
           const lIt = rIt && rIt.id ? localById.get(rIt.id) : null;
           const bIt = rIt && rIt.id ? baseById.get(rIt.id) : null;
           if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) {
@@ -380,7 +423,7 @@ export function mergeDayBccsCcqItems(mctx) {
           }
           return rIt;
         });
-        (mctx.local.bccsCcqItems || []).forEach(lIt => {
+        (mctx.local.bccsCcqItems || []).forEach((/** @type {any} */ lIt) => {
           if (lIt && lIt.id && !remoteById.has(lIt.id) && !baseById.has(lIt.id)) {
             if (lIt.status !== "applied" || mctx.isMySlot(lIt.assignedStaffIdx)) {
               outCcq.push(JSON.parse(JSON.stringify(lIt)));
@@ -390,8 +433,8 @@ export function mergeDayBccsCcqItems(mctx) {
         });
         mctx.merged.bccsCcqItems = outCcq;
       }
-      const mById = new Map((mctx.merged.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-      (mctx.base.bccsCcqItems || []).forEach(bIt => {
+      const mById = new Map((mctx.merged.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
+      (mctx.base.bccsCcqItems || []).forEach((/** @type {any} */ bIt) => {
         if (!bIt || !bIt.id) return;
         const lIt = localById.get(bIt.id);
         const mIt = mById.get(bIt.id);
@@ -405,10 +448,10 @@ export function mergeDayBccsCcqItems(mctx) {
       });
     } else {
       if (localCcqChanged) {
-        const localIds = new Set((mctx.local.bccsCcqItems || []).filter(x => x && x.id).map(x => x.id));
+        const localIds = new Set((mctx.local.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => x.id));
         const sameIdSet = localIds.size > 0 && localIds.size === remoteById.size && [...localIds].every(id => remoteById.has(id));
         if (sameIdSet) {
-          mctx.merged.bccsCcqItems = (mctx.remote.bccsCcqItems || []).map(rIt => {
+          mctx.merged.bccsCcqItems = (mctx.remote.bccsCcqItems || []).map((/** @type {any} */ rIt) => {
             const lIt = rIt && rIt.id ? localById.get(rIt.id) : null;
             const bIt = rIt && rIt.id ? baseById.get(rIt.id) : null;
             if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) return JSON.parse(JSON.stringify(lIt));
@@ -419,8 +462,8 @@ export function mergeDayBccsCcqItems(mctx) {
         }
         mctx.anyLocalDiffApplied = true;
       }
-      const mById = new Map((mctx.merged.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-      (mctx.remote.bccsCcqItems || []).forEach(rIt => {
+      const mById = new Map((mctx.merged.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
+      (mctx.remote.bccsCcqItems || []).forEach((/** @type {any} */ rIt) => {
         if (!rIt || !rIt.id || rIt.status !== "applied" || !(rIt.assignedStaffIdx >= 0 && rIt.assignedStaffIdx <= 8)) return;
         const ro = rIt.assignedStaffIdx;
         const bIt = baseById.get(rIt.id);
@@ -431,7 +474,7 @@ export function mergeDayBccsCcqItems(mctx) {
           mctx.merged.splitBM = null; mctx.merged.splitDV = null;
         }
       });
-      (mctx.base.bccsCcqItems || []).forEach(bIt => {
+      (mctx.base.bccsCcqItems || []).forEach((/** @type {any} */ bIt) => {
         if (!bIt || !bIt.id || bIt.status !== "applied" || !(bIt.assignedStaffIdx >= 0 && bIt.assignedStaffIdx <= 8)) return;
         const bo = bIt.assignedStaffIdx;
         const lIt = localById.get(bIt.id);
@@ -449,6 +492,7 @@ export function mergeDayBccsCcqItems(mctx) {
 
 // Bước 7b–8: tên NV tạm trong ngày (QL), lịch sử tính nhanh, nhật ký thao tác ngày.
 // Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+/** @param {MergeDayContext} mctx @returns {void} */
 export function mergeDayOverridesCalcLogDayLog(mctx) {
   // 7b. Gộp tên nhân viên tạm trong ngày (CHỈ Quản lý mới được ghi dayStaffOverrides lên Cloud)
   if (!mctx.hasStrictStaffSlot) {
@@ -478,14 +522,21 @@ export function mergeDayOverridesCalcLogDayLog(mctx) {
   });
 
   // 8. Gộp Nhật ký thao tác ngày (hợp nhất & loại trùng chặt theo giây + người dùng + nội dung, giữ 25 dòng mới nhất)
-  const combinedLogs = [...(mctx.remote.dayLog || []), ...(mctx.local.dayLog || [])];
+  const logSig = (/** @type {any} */ item) => `${Math.floor((Number(item.ts) || 0) / 1000)}|${item.who || ""}|${item.msg}`;
+  const baseLogs = mctx.base.dayLog || [];
+  const localLogs = mctx.local.dayLog || [];
+  const remoteLogs = mctx.remote.dayLog || [];
+  const prunedAllLogsLocally = !mctx.hasStrictStaffSlot && localLogs.length === 0 && baseLogs.length > 0;
+  const prunedSigs = prunedAllLogsLocally ? new Set(baseLogs.filter((/** @type {any} */ x) => x && x.msg).map(logSig)) : null;
+  const keptRemoteLogs = prunedSigs ? remoteLogs.filter((/** @type {any} */ x) => !x || !x.msg || !prunedSigs.has(logSig(x))) : remoteLogs;
+  const combinedLogs = [...keptRemoteLogs, ...localLogs];
   if (combinedLogs.length) {
     const seen = new Set();
+    /** @type {any[]} */
     const deduped = [];
     combinedLogs.forEach(item => {
       if (!item || !item.msg) return;
-      const tsSec = Math.floor((Number(item.ts) || 0) / 1000);
-      const sig = `${tsSec}|${item.who || ""}|${item.msg}`;
+      const sig = logSig(item);
       if (!seen.has(sig)) {
         seen.add(sig);
         deduped.push(item);
@@ -493,18 +544,21 @@ export function mergeDayOverridesCalcLogDayLog(mctx) {
     });
     deduped.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
     mctx.merged.dayLog = deduped.slice(-DAY_LOG_MAX);
-    if (JSON.stringify(mctx.merged.dayLog) !== JSON.stringify(mctx.remote.dayLog || [])) {
+    if (JSON.stringify(mctx.merged.dayLog) !== JSON.stringify(remoteLogs)) {
       mctx.anyLocalDiffApplied = true;
     }
   } else {
     mctx.merged.dayLog = [];
+    if (remoteLogs.length) mctx.anyLocalDiffApplied = true;
   }
 }
 
+/** @param {any} baseRaw @param {any} localRaw @param {any} remoteRaw @returns {Record<string, any>} */
 export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
   const base = extractMonthMetaForCloud(baseRaw || {});
   const local = extractMonthMetaForCloud(localRaw || {});
   const remote = extractMonthMetaForCloud(remoteRaw || {});
+  /** @type {Record<string, any>} */
   const merged = JSON.parse(JSON.stringify(remote));
 
   ["defaultSatSubmit", "depositorKey", "prevERP", "prevDV", "mergeFrom", "mergeTo"].forEach(f => {
@@ -520,11 +574,14 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
   if (Array.isArray(merged.staff) && Array.isArray(local.staff) && Array.isArray(base.staff)) {
     for (let i = 0; i < 9; i++) {
       if (!merged.staff[i]) merged.staff[i] = { name: "", erpCode: "", bccs: "" };
+      const lSt = /** @type {Record<string, any> | undefined} */ (local.staff[i]);
+      const bSt = /** @type {Record<string, any> | undefined} */ (base.staff[i]);
+      const mSt = /** @type {Record<string, any>} */ (merged.staff[i]);
       ["name", "fullName", "erpCode", "bccs"].forEach(sf => {
-        if ((local.staff[i]?.[sf] || "") !== (base.staff[i]?.[sf] || "")) {
-          const nextVal = local.staff[i]?.[sf] || "";
-          if (sf === "fullName" && !nextVal) delete merged.staff[i].fullName;
-          else merged.staff[i][sf] = nextVal;
+        if ((lSt?.[sf] || "") !== (bSt?.[sf] || "")) {
+          const nextVal = lSt?.[sf] || "";
+          if (sf === "fullName" && !nextVal) delete mSt.fullName;
+          else mSt[sf] = nextVal;
         }
       });
       const localClearedErp = !String(local?.staff?.[i]?.erpCode || "").trim()
@@ -545,12 +602,21 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
   return merged;
 }
 
+/**
+ * @param {any} baseSliceRaw
+ * @param {any} localSliceRaw
+ * @param {any} remoteSliceRaw
+ * @param {boolean} [isStaffMode]
+ * @param {any} [allowedSlotsOpt]
+ * @returns {{ merged: { ckDvReport: any, sharedReports: Record<string, any>, cardPool: any[], bccsCcqItems: any[] }, anyChanged: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }}
+ */
 export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, isStaffMode, allowedSlotsOpt) {
   const base = normalizeSharedDaySlice(baseSliceRaw || {});
   const local = normalizeSharedDaySlice(localSliceRaw || {});
   const remote = normalizeSharedDaySlice(remoteSliceRaw || {});
   const merged = JSON.parse(JSON.stringify(remote));
   let anyChanged = false;
+  /** @type {{ id: string, amount: number, slot: number, winnerSlot: number }[]} */
   const rejectedCcqClaims = [];
   const allowedSet = (allowedSlotsOpt !== undefined && allowedSlotsOpt !== null) ? toSlotSet(allowedSlotsOpt) : null;
 
@@ -571,26 +637,22 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
         if (l && JSON.stringify(l) !== JSON.stringify(bs[t]) && (!rs[t] || (Number(l.uploadedAt) || 0) > (Number(rs[t].uploadedAt) || 0))) {
           out[t] = l;
           changed = true;
+        } else if (!isStaffMode && !l && bs[t] && (!rs[t] || (Number(rs[t].uploadedAt) || 0) <= (Number(bs[t].uploadedAt) || 0))) {
+          if (out[t]) { delete out[t]; changed = true; }
         }
       });
       if (changed) { merged.sharedReports = sanitizeSharedReports(out); anyChanged = true; }
     }
   }
   if (JSON.stringify(local.cardPool) !== JSON.stringify(base.cardPool)) {
-    const baseIds = new Set((base.cardPool || []).map(x => x.id));
-    const localIds = new Set((local.cardPool || []).map(x => x.id));
-    const removed = isStaffMode ? new Set() : new Set([...baseIds].filter(id => !localIds.has(id)));
-    const out = (remote.cardPool || []).filter(x => !removed.has(x.id));
-    const outIds = new Set(out.map(x => x.id));
-    (local.cardPool || []).forEach(x => { if (!baseIds.has(x.id) && !outIds.has(x.id)) { out.push(x); outIds.add(x.id); } });
-    merged.cardPool = sanitizeCardPool(out);
+    merged.cardPool = mergeCardPoolThreeWay(base.cardPool, local.cardPool, remote.cardPool, !!isStaffMode, null);
     anyChanged = true;
   }
   if (JSON.stringify(local.bccsCcqItems) !== JSON.stringify(base.bccsCcqItems)) {
-    const baseById = new Map((base.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-    const remoteById = new Map((remote.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-    const outCcq = (remote.bccsCcqItems || []).map(rIt => {
-      const lIt = (local.bccsCcqItems || []).find(x => x && x.id === rIt.id);
+    const baseById = new Map((base.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
+    const remoteById = new Map((remote.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
+    const outCcq = (remote.bccsCcqItems || []).map((/** @type {any} */ rIt) => {
+      const lIt = (local.bccsCcqItems || []).find((/** @type {any} */ x) => x && x.id === rIt.id);
       const bIt = baseById.get(rIt.id);
       if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) {
         if (isStaffMode) {
@@ -617,7 +679,7 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
       }
       return rIt;
     });
-    (local.bccsCcqItems || []).forEach(lIt => {
+    (local.bccsCcqItems || []).forEach((/** @type {any} */ lIt) => {
       if (lIt && lIt.id && !remoteById.has(lIt.id) && !baseById.has(lIt.id)) {
         if (isStaffMode && allowedSet && lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) {
           return;
@@ -631,7 +693,16 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   return { merged: normalizeSharedDaySlice(merged), anyChanged, rejectedCcqClaims };
 }
 
-export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, slot, dayCcqItemsOpt) {
+/**
+ * @param {any} baseSliceRaw
+ * @param {any} localSliceRaw
+ * @param {any} remoteSliceRaw
+ * @param {number | string} slot
+ * @param {any[]} [dayCcqItemsOpt]
+ * @param {any} [dayCkDvOpt]
+ * @returns {Record<string, any> | null}
+ */
+export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, slot, dayCcqItemsOpt, dayCkDvOpt) {
   const s = Number(slot);
   const bSlice = (baseSliceRaw && typeof baseSliceRaw === "object") ? baseSliceRaw : {};
   const lSlice = (localSliceRaw && typeof localSliceRaw === "object") ? localSliceRaw : {};
@@ -639,38 +710,21 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   const bDay = buildDayWithSingleSlotSlice(s, bSlice);
   const lDay = buildDayWithSingleSlotSlice(s, lSlice);
   const rDay = buildDayWithSingleSlotSlice(s, rSlice);
+  if (dayCkDvOpt && typeof dayCkDvOpt === "object") {
+    const cloneCk = (/** @type {any} */ ck) => (ck && typeof ck === "object") ? JSON.parse(JSON.stringify(ck)) : null;
+    if ("base" in dayCkDvOpt || "local" in dayCkDvOpt || "remote" in dayCkDvOpt) {
+      bDay.ckDvReport = cloneCk(dayCkDvOpt.base);
+      lDay.ckDvReport = cloneCk(dayCkDvOpt.local);
+      rDay.ckDvReport = cloneCk(dayCkDvOpt.remote);
+    } else {
+      bDay.ckDvReport = cloneCk(dayCkDvOpt);
+      lDay.ckDvReport = cloneCk(dayCkDvOpt);
+      rDay.ckDvReport = cloneCk(dayCkDvOpt);
+    }
+  }
   const mergedDay = mergeDayThreeWay(bDay, lDay, rDay, true, [s]).merged;
 
-  const bCkSet = new Set(bDay.ckClaims[s] || []);
-  const outCk = [...(lDay.ckClaims[s] || [])];
-  (rDay.ckClaims[s] || []).forEach(id => {
-    if (!bCkSet.has(id) && !outCk.includes(id)) outCk.push(id);
-  });
-  mergedDay.ckClaims[s] = sanitizeCkClaimList(outCk);
-
-  const bCardClaimIds = new Set((bDay.cardClaims[s] || []).map(x => x && x.id).filter(Boolean));
-  const lCardClaimIds = new Set((lDay.cardClaims[s] || []).map(x => x && x.id).filter(Boolean));
-  const outCardClaims = [...(lDay.cardClaims[s] || [])];
-  (rDay.cardClaims[s] || []).forEach(x => {
-    if (x && x.id && !bCardClaimIds.has(x.id) && !lCardClaimIds.has(x.id)) {
-      outCardClaims.push({ ...x });
-      lCardClaimIds.add(x.id);
-    }
-  });
-  mergedDay.cardClaims[s] = sanitizeCardClaimList(outCardClaims, s);
-
-  const bCardIds = new Set((bDay.cardItems || []).map(x => x && x.id).filter(Boolean));
-  const lCardIds = new Set((lDay.cardItems || []).map(x => x && x.id).filter(Boolean));
-  const outCardItems = [...(lDay.cardItems || [])];
-  (rDay.cardItems || []).forEach(x => {
-    if (x && x.id && !bCardIds.has(x.id) && !lCardIds.has(x.id)) {
-      outCardItems.push({ ...x });
-      lCardIds.add(x.id);
-    }
-  });
-  mergedDay.cardItems = outCardItems;
-
-  const rCcqIds = new Set((Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []).map(c => c && c.id ? String(c.id) : "").filter(Boolean));
+  const rCcqIds = new Set((Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []).map((/** @type {any} */ c) => c && c.id ? String(c.id) : "").filter(Boolean));
   const ccqMap = new Map();
   [...(Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []), ...(Array.isArray(lSlice.ccqApplied) ? lSlice.ccqApplied : [])].forEach(c => {
     if (!c || !c.id) return;
@@ -694,43 +748,4 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   if (!outSlice) return null; // ô NV không hợp lệ
   if (ccqMap.size > 0) outSlice.ccqApplied = Array.from(ccqMap.values());
   return outSlice;
-}
-
-export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
-  const arr = (Array.isArray(slots) ? slots : [slots]).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 8);
-  if (!arr.length || !localDay || !remoteDay) return false;
-  for (const s of arr) {
-    const ls = extractStaffSlotSlice(localDay, s);
-    const rs = extractStaffSlotSlice(remoteDay, s);
-    if (!ls) continue;
-    const hasLocalSlotData = Object.keys(ls.vals || {}).length > 0
-      || (Array.isArray(ls.staffDenoms) && ls.staffDenoms.some(x => (Number(x) || 0) !== 0))
-      || !!(ls.staffConfirm && ls.staffConfirm.ts)
-      || String(ls.staffNote || "").trim() !== ""
-      || (Array.isArray(ls.ckClaims) && ls.ckClaims.length > 0)
-      || (Array.isArray(ls.cardClaims) && ls.cardClaims.length > 0)
-      || (Array.isArray(ls.cardItems) && ls.cardItems.length > 0);
-    // so theo các trường NV sở hữu (bỏ nhật ký ngày dayLog — QL khóa sổ / duyệt sẽ thêm dòng nhật ký,
-    // trước đây làm mọi ngày đã khóa bị báo nhầm "số gửi sau khóa sổ" dù NV không đổi gì, VD "kê nộp 0 đ").
-    if (hasLocalSlotData && JSON.stringify(normalizeStaffSlotOwnedFields(ls, s)) !== JSON.stringify(normalizeStaffSlotOwnedFields(rs || {}, s))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function hasManagerBusinessDayDiff(aRaw, bRaw) {
-  const strip = (obj) => {
-    /** @type {Partial<HniDay>} */
-    const c = extractDayForCloud(obj);
-    delete c.locked;
-    delete c.autoLocked;
-    delete c.mgrReceipt;
-    delete c.slotMergedAt;
-    delete c.sharedMergedAt;
-    delete c.sharedReports;
-    delete c.dayLog;
-    return JSON.stringify(c);
-  };
-  return strip(aRaw) !== strip(bRaw);
 }

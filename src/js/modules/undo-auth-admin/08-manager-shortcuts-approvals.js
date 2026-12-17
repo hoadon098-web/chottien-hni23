@@ -1,6 +1,7 @@
 import { addDayActivityLog, blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 import { auditLog } from "./04-late-submits-audit-backup.js";
-import { buildCkItemIdMap, countCkDvTxDuplicates, getCkClaimantsMap } from "../reports-import/12-ckdv-claims.js";
+import { countCkDvTxDuplicates, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
+import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { isSecCollapsed, toggleSecCollapse } from "../core/03-depositors-mb-slip.js";
@@ -15,7 +16,7 @@ import { freezeAutoDebtMerge } from "../data-mutations/08-debt-split-month-cfg.j
 import { getDayStaffName } from "../pure/day-staff.js";
 import { renderApp, switchTab } from "../render-views/02-render-views.js";
 import { confirmManagerReceipt, getMgrReceiptSig, getMgrReceiptStatus, getStaffConfirmSig, renderMgrReceiptModal } from "../render-views/03-confirm-receipt-fab.js";
-import { getPendingCardClaimState, managerDecideCardClaim, openCkDvDetailModal } from "../reports-import/11-card-claims.js";
+import { managerDecideCardClaim, openCkDvDetailModal } from "../reports-import/11-card-claims.js";
 import { maybeTriggerAutoEodOnLock } from "./09-gateway-notify.js";
 import { mgrTodoDay, setMgrTodoDay } from "../state/undo-auth-admin.js";
 import { openUploadModal } from "../reports-import/01-upload-parse-files.js";
@@ -221,11 +222,13 @@ export function mgrTodoAfter(dayNum, msg) {
 }
 export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
   const g = mgrTodoGuard(dayNum); if (!g) return;
+  const targetMk = getMonthKey();
   const st = getMgrReceiptStatus(dayNum);
   const list0 = st.list.filter(x => x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x) && (slot < 0 || x.s === slot));
   if (!list0.length) return;
   const lines = list0.map(x => `• ${x.name}: ${fmtSigned(x.diff)}đ — ${x.cf && x.cf.reason ? "Lý do: " + x.cf.reason : "(chưa ghi lý do)"}`).join("\n");
   if (!noAsk && !(await uiConfirm(`DUYỆT CHÊNH LỆCH TIỀN MẶT — Ngày ${dayNum}/${currentMonth}\n\n${lines}\n\nQuản lý chấp nhận các khoản lệch này? (ghi vào nhật ký ngày)`))) return;
+  if (getMonthKey() !== targetMk) return;
   const g2 = mgrTodoGuard(dayNum); if (!g2) return;
   const d = g2.d;
   const c = calcDay(dayNum);
@@ -239,7 +242,7 @@ export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
     base.apTs = now.getTime(); base.apBy = who; base.apSig = sig;
     base.diff = x.diff; // luôn ghi số lệch ĐANG duyệt (trước đây giữ số lệch cũ nếu NV đã sửa số sau khi xác nhận)
     d.staffConfirms[x.s] = base;
-    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(getMonthKey(), dayNum, x.s);
+    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
     addDayActivityLog(dayNum, `✓ QL duyệt lệch ${fmtSigned(x.diff)}đ của ${x.name} lúc ${time}${x.cf && x.cf.reason ? " (Lý do NV: " + x.cf.reason + ")" : ""}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã duyệt lệch tiền cho ${list.map(x => x.name).join(", ")}`);
@@ -247,10 +250,12 @@ export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
 export async function mgrTodoConfirmForStaff(dayNum, slot, noAsk) {
   if (slot === undefined || slot === null) slot = -1;
   const g = mgrTodoGuard(dayNum); if (!g) return;
+  const targetMk = getMonthKey();
   const list0 = getMgrReceiptStatus(dayNum).list.filter(x => !x.confirmed && (slot < 0 || x.s === slot));
   if (!list0.length) return;
   const lines = list0.map(x => `• ${x.name}: phải nộp ${fmt(x.chot)}đ • đã kê ${fmt(x.nop)}đ${x.diff ? " • lệch " + fmtSigned(x.diff) + "đ" : ""}`).join("\n");
   if (!noAsk && !(await uiConfirm(`QUẢN LÝ XÁC NHẬN CHỐT TIỀN THAY ${list0.length} NV — Ngày ${dayNum}/${currentMonth}\n\n${lines}\n\nDùng khi NV quên bấm xác nhận. NV đang lệch vẫn cần [Duyệt lệch] riêng.`))) return;
+  if (getMonthKey() !== targetMk) return;
   const g2 = mgrTodoGuard(dayNum); if (!g2) return;
   const d = g2.d;
   const c = calcDay(dayNum);
@@ -260,7 +265,7 @@ export async function mgrTodoConfirmForStaff(dayNum, slot, noAsk) {
   const { now, time, who } = mgrNowStamp();
   list.forEach(x => {
     d.staffConfirms[x.s] = { ts: now.getTime(), time, who, sig: getStaffConfirmSig(c, x.s), byMgr: true, ...(x.diff ? { diff: x.diff } : {}) };
-    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(getMonthKey(), dayNum, x.s);
+    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
     addDayActivityLog(dayNum, `✓ QL xác nhận chốt tiền thay ${x.name} lúc ${time}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã xác nhận thay ${list.length} NV`);
@@ -268,9 +273,11 @@ export async function mgrTodoConfirmForStaff(dayNum, slot, noAsk) {
 export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
   if (slot === undefined || slot === null) slot = -1;
   const g = mgrTodoGuard(dayNum); if (!g) return;
+  const targetMk = getMonthKey();
   const list0 = getMgrReceiptStatus(dayNum).list.filter(x => x.changed && (slot < 0 || x.s === slot));
   if (!list0.length) return;
   if (!noAsk && !(await uiConfirm(`Chấp nhận số mới của ${list0.map(x => x.name).join(", ")} (NV đã sửa số sau khi xác nhận)?`))) return;
+  if (getMonthKey() !== targetMk) return;
   const g2 = mgrTodoGuard(dayNum); if (!g2) return;
   const d = g2.d;
   const c = calcDay(dayNum);
@@ -294,13 +301,14 @@ export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
       }
     }
     d.staffConfirms[x.s] = cf;
-    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(getMonthKey(), dayNum, x.s);
+    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
     addDayActivityLog(dayNum, `✓ QL chấp nhận số mới của ${x.name} (sửa sau XN ${x.cf.time}) lúc ${time}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã chấp nhận số mới của ${list.length} NV`);
 }
 export async function mgrTodoApproveAllCards(dayNum, noAsk) {
   if (blockIfStaffCloudAccount("Duyệt khoản thẻ lên hộ")) return;
+  const targetMk = getMonthKey();
   const m = ensureMonth(); const d = m.days[dayNum];
   if (!d || isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi duyệt."); return; }
   const pend = getPendingCardClaimState(d);
@@ -309,9 +317,11 @@ export async function mgrTodoApproveAllCards(dayNum, noAsk) {
   const total = todo.reduce((a, x) => a + (Math.round(Number(x.item.amount) || 0)), 0);
   const lines = todo.map(x => `• ${fmt(Math.round(Number(x.item.amount) || 0))}đ → ${getDayStaffName(m, dayNum, x.slot)}`).join("\n");
   if (!noAsk && !(await uiConfirm(`Duyệt ${todo.length} khoản thẻ (${fmt(total)}đ)?\n\n${lines}\n\nSố tiền tự chuyển sang NV xin nhận, trừ khỏi NV đang giữ.`))) return;
+  if (getMonthKey() !== targetMk) return;
   if (isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi duyệt."); return; }
   let doneCount = 0;
   for (const x of todo) {
+    if (getMonthKey() !== targetMk) break;
     const curD = ensureMonth().days[dayNum];
     if (!curD || isDayLocked(dayNum)) break;
     const curClaims = (getPendingCardClaimState(curD).byId || {})[x.id] || [];
@@ -321,6 +331,7 @@ export async function mgrTodoApproveAllCards(dayNum, noAsk) {
       doneCount++;
     } catch (e) { console.warn(e); }
   }
+  if (getMonthKey() !== targetMk) return;
   if (!doneCount) {
     renderMgrTodoModal();
     showQuickToast("ℹ️ Yêu cầu thẻ vừa thay đổi hoặc bị trùng — vui lòng kiểm tra lại.");

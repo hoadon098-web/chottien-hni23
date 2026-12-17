@@ -198,6 +198,27 @@ describe("Phân quyền (roles) & tài khoản", () => {
     await seed(`${S}/loginAlias/${P2}`, { email: "nv.khac.t1@hni23.local", at: Date.now() });
     await assertFails(t.ref(`${S}/loginAlias/${P2}`).set({ email: me.email, at: Date.now() }));
     await assertFails(db(null).ref(`${S}/loginAlias/${P1}`).set({ email: me.email, at: Date.now() }));
+    // Không xóa được khóa chưa tồn tại (data.exists() guard)
+    const H_NONE = "h_" + "e".repeat(32);
+    await assertFails(t.ref(`${S}/loginAlias/${H_NONE}`).remove());
+  });
+
+  it("loginAlias: người dùng đã bị kick (cả Region lẫn temp) không thể ghi hoặc xóa loginAlias", async () => {
+    const P_KICK = "p_" + "f".repeat(40);
+    const H_KICK = "h_" + "f".repeat(32);
+    await seed(`${S}/loginAlias/${H_KICK}`, { email: USERS.temp.email, at: Date.now() });
+    const oldAuthTimeSec = Math.floor(Date.now() / 1000) - 60;
+    const kickTs = Date.now() - 1000;
+    await seed(`${S}/kick/${USERS.region.uid}`, kickTs);
+    await seed(`${S}/kick/${USERS.temp.uid}`, kickTs);
+
+    const kickedRegion = testEnv.authenticatedContext(USERS.region.uid, { email: USERS.region.email, auth_time: oldAuthTimeSec }).database();
+    const kickedTemp = testEnv.authenticatedContext(USERS.temp.uid, { email: USERS.temp.email, auth_time: oldAuthTimeSec }).database();
+
+    await assertFails(kickedRegion.ref(`${S}/loginAlias/linh_kicked`).set({ email: "nv.linh@hni23.local", at: Date.now() }));
+    await assertFails(kickedRegion.ref(`${S}/loginAlias/${H_KICK}`).remove());
+    await assertFails(kickedTemp.ref(`${S}/loginAlias/${P_KICK}`).set({ email: USERS.temp.email, at: Date.now() }));
+    await assertFails(kickedTemp.ref(`${S}/loginAlias/${H_KICK}`).remove());
   });
 });
 
@@ -494,12 +515,33 @@ describe("Cấu hình bảo mật, thiết bị, nhật ký, sao lưu", () => {
 });
 
 describe("Thông báo Telegram/Zalo (notifySecrets / notifyQueue / notifySent)", () => {
-  it("notifySecrets: Staff không đọc/ghi được token bot", async () => {
+  it("notifySecrets: Staff không đọc/ghi được; Manager/Region chỉ ghi đúng schema 11 trường hợp lệ", async () => {
     await seed(`${S}/notifySecrets`, { tgBotToken: "111:AAA" });
     await assertFails(db("staff2").ref(`${S}/notifySecrets`).once("value"));
     await assertFails(db("staff2").ref(`${S}/notifySecrets/tgBotToken`).set("evil"));
     await assertSucceeds(db("manager").ref(`${S}/notifySecrets`).once("value"));
     await assertSucceeds(db("manager").ref(`${S}/notifySecrets/tgChatId`).set("-100"));
+    await assertSucceeds(db("manager").ref(`${S}/notifySecrets`).set({
+      tgBotToken: "111:AAA",
+      tgChatId: "-100",
+      tgLookupIds: "12345",
+      tgLookupPrivateOnly: true,
+      zaloMode: "bot",
+      zaloBotToken: "z_tok",
+      zaloChatId: "z_id",
+      zaloWebhookUrl: "https://example.test/hook",
+      zaloWebhookSecret: "sec",
+      updatedAt: Date.now(),
+      updatedBy: USERS.manager.email
+    }));
+    await assertFails(db("manager").ref(`${S}/notifySecrets`).set("not-an-object"));
+    await assertFails(db("manager").ref(`${S}/notifySecrets/evilKey`).set("hack"));
+    await assertFails(db("region").ref(`${S}/notifySecrets`).set({ tgBotToken: "111:AAA", evilKey: "hack" }));
+    await assertFails(db("manager").ref(`${S}/notifySecrets/tgBotToken`).set("x".repeat(2001)));
+    await assertFails(db("manager").ref(`${S}/notifySecrets/zaloMode`).set("sms"));
+    await assertFails(db("manager").ref(`${S}/notifySecrets/tgLookupPrivateOnly`).set("true"));
+    await assertFails(db("manager").ref(`${S}/notifySecrets/updatedAt`).set(Date.now() + 60000));
+    await assertSucceeds(db("manager").ref(`${S}/notifySecrets`).remove());
   });
 
   it("notifyQueue: Staff thêm mục mới hợp lệ; không ghi đè, không mạo danh byUid, không quá 4096 ký tự, không đọc hàng đợi", async () => {

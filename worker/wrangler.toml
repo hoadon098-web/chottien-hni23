@@ -1,6 +1,15 @@
 name = "hni23-gateway"
 main = "hni23-gateway.js"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-12-07"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[placement]
+mode = "smart"
 
 [vars]
 FIREBASE_PROJECT_ID = "chot-tien-hni23"

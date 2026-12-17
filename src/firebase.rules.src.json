@@ -1,0 +1,272 @@
+{
+  "$defs": {
+    "roleOf": "root.child('stores').child($storeId).child('roles').child(auth.uid).val()",
+    "isRegion": "{{roleOf}} === 'region'",
+    "isManager": "{{roleOf}} === 'manager'",
+    "isStaff": "{{roleOf}} === 'staff'",
+    "isMgrOrRegion": "({{isManager}} || {{isRegion}})",
+    "isAnyRole": "({{isManager}} || {{isRegion}} || {{isStaff}})",
+    "notKicked": "!(root.child('stores').child($storeId).child('kick').child(auth.uid).exists() && root.child('stores').child($storeId).child('kick').child(auth.uid).val() > auth.token.auth_time * 1000)",
+    "authed": "auth != null && {{notKicked}}",
+    "authRegion": "{{authed}} && {{isRegion}}",
+    "authMgrOrRegion": "{{authed}} && {{isMgrOrRegion}}",
+    "authAnyRole": "{{authed}} && {{isAnyRole}}",
+    "staffSlotMatch": "(root.child('stores').child($storeId).child('staffSlots').child(auth.uid).val() === '*' || root.child('stores').child($storeId).child('staffSlots').child(auth.uid).val() === $slot)",
+    "validMk": "$mk.matches(/^[0-9]{4}-(0[1-9]|1[0-2])$/)",
+    "validDk": "$dk.matches(/^([1-9]|[12][0-9]|3[01])$/)",
+    "safeNotifyKey": "$k.matches(/^[a-zA-Z0-9_.:-]{4,120}$/)",
+    "stdPayload100k": "newData.hasChildren(['payload','updatedAt','updatedBy','clientId']) && newData.child('payload').isString() && newData.child('payload').val().length <= 100000 && newData.child('updatedBy').val() === auth.token.email",
+    "projNodeValidate(maxLen)": "$dk.matches(/^([1-9]|[12][0-9]|3[01])$/) && (!newData.exists() || (newData.hasChildren(['payload','updatedAt','updatedBy','clientId']) && newData.child('payload').isString() && newData.child('payload').val().length <= {{maxLen}} && newData.child('updatedAt').isNumber() && newData.child('updatedBy').isString() && newData.child('clientId').isString()))",
+    "projNodeWrite": "{{authMgrOrRegion}} && (!newData.exists() || newData.child('updatedBy').val() === auth.token.email)",
+    "dayNotLocked": "root.child('stores').child($storeId).child('months').child($mk).child('days').child($dk).child('locked').val() !== true && root.child('stores').child($storeId).child('months').child($mk).child('dayPublic').child($dk).child('locked').val() !== true",
+    "vnTodayBefore23h": "((((((now + 25200000) - (now + 25200000) % 86400000) / 86400000) - (($mk.beginsWith('2025-') ? 20089 : $mk.beginsWith('2026-') ? 20454 : $mk.beginsWith('2027-') ? 20819 : $mk.beginsWith('2028-') ? 21184 : $mk.beginsWith('2029-') ? 21550 : $mk.beginsWith('2030-') ? 21915 : $mk.beginsWith('2031-') ? 22280 : $mk.beginsWith('2032-') ? 22645 : $mk.beginsWith('2033-') ? 23011 : $mk.beginsWith('2034-') ? 23376 : $mk.beginsWith('2035-') ? 23741 : $mk.beginsWith('2036-') ? 24106 : $mk.beginsWith('2037-') ? 24472 : $mk.beginsWith('2038-') ? 24837 : $mk.beginsWith('2039-') ? 25202 : $mk.beginsWith('2040-') ? 25567 : $mk.beginsWith('2041-') ? 25933 : $mk.beginsWith('2042-') ? 26298 : $mk.beginsWith('2043-') ? 26663 : $mk.beginsWith('2044-') ? 27028 : $mk.beginsWith('2045-') ? 27394 : -1000000) + ($mk.endsWith('-01') ? 0 : $mk.endsWith('-02') ? 31 : $mk.endsWith('-03') ? 59 : $mk.endsWith('-04') ? 90 : $mk.endsWith('-05') ? 120 : $mk.endsWith('-06') ? 151 : $mk.endsWith('-07') ? 181 : $mk.endsWith('-08') ? 212 : $mk.endsWith('-09') ? 243 : $mk.endsWith('-10') ? 273 : $mk.endsWith('-11') ? 304 : $mk.endsWith('-12') ? 334 : -1000000) + (($mk.beginsWith('2028-') || $mk.beginsWith('2032-') || $mk.beginsWith('2036-') || $mk.beginsWith('2040-') || $mk.beginsWith('2044-')) && !$mk.endsWith('-01') && !$mk.endsWith('-02') ? 1 : 0)) + 1) + '') === $dk && (now + 25200000) % 86400000 < 82800000)",
+    "backupWriteRule": "({{authRegion}}) || ({{authMgrOrRegion}} && ((!data.exists() && newData.child('by').val() === auth.token.email) || (!newData.exists() && data.child('createdAt').val() < now - 691200000)))",
+    "appendOnlyAnyRoleWrite": "({{authAnyRole}} && !data.exists() && newData.exists() && newData.child('by').val() === auth.token.email) || ({{authMgrOrRegion}} && !newData.exists())",
+    "notifySecretStr": "newData.isString() && newData.val().length <= 2000"
+  },
+  "rules": {
+    "stores": {
+      "$storeId": {
+        "roles": {
+          ".read": "auth != null && {{isRegion}}",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && {{isRegion}} && $uid !== auth.uid && data.val() !== 'region' && (!newData.exists() || newData.val() === 'manager' || newData.val() === 'staff' || newData.val() === 'off:manager' || newData.val() === 'off:staff')"
+          }
+        },
+        "roleNames": {
+          ".read": "auth != null && {{isRegion}}",
+          "$uid": {
+            ".write": "auth != null && {{isRegion}} && $uid !== auth.uid",
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          }
+        },
+        "staffSlots": {
+          ".read": "auth != null && {{isRegion}}",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || {{isManager}} || {{isRegion}})",
+            ".write": "auth != null && {{isRegion}} && (!newData.exists() || newData.val() === '*' || (newData.isString() && newData.val().matches(/^[0-8]$/)))"
+          }
+        },
+        "loginAlias": {
+          ".read": "auth != null && {{isRegion}}",
+          "$alias": {
+            ".read": "$alias.beginsWith('p_') || $alias.beginsWith('h_') || $alias.matches(/^[a-z0-9,_-]{3,30}$/)",
+            ".write": "{{authed}} && ({{isRegion}} || ($alias.matches(/^p_[0-9a-f]{40}$/) && newData.exists() && newData.child('email').val() === auth.token.email && (!data.exists() || data.child('email').val() === auth.token.email)) || (!newData.exists() && data.exists() && data.child('email').val() === auth.token.email))",
+            ".validate": "$alias.matches(/^(p_[0-9a-f]{40}|h_[0-9a-f]{32}|[a-z0-9,_-]{3,30})$/) && newData.hasChildren(['email','at']) && newData.child('email').isString() && newData.child('email').val().length <= 80 && newData.child('email').val().matches(/^[a-z0-9._-]+@hni23[.]local$/) && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000"
+          }
+        },
+        "mustChangePw": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "(auth != null && {{isRegion}}) || (auth != null && auth.uid === $uid && !newData.exists())",
+            ".validate": "newData.val() === true"
+          }
+        },
+        "kick": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && {{isRegion}} && $uid !== auth.uid",
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          }
+        },
+        "security": {
+          ".read": "{{authMgrOrRegion}}",
+          ".write": "{{authMgrOrRegion}} && {{stdPayload100k}}"
+        },
+        "securityPublic": {
+          ".read": "{{authAnyRole}}",
+          ".write": "{{authMgrOrRegion}} && {{stdPayload100k}}"
+        },
+        "appVersion": {
+          ".read": "{{authAnyRole}}",
+          ".write": "{{authMgrOrRegion}} && newData.hasChildren(['version','updatedAt']) && newData.child('version').isString() && newData.child('version').val().length <= 20"
+        },
+        "months": {
+          ".read": "{{authMgrOrRegion}}",
+          "$mk": {
+            ".validate": "{{validMk}}",
+            "meta": {
+              ".write": "{{authMgrOrRegion}} && (!newData.exists() || ({{stdPayload100k}}))"
+            },
+            "metaStaff": {
+              ".read": "{{authAnyRole}}",
+              ".write": "{{authMgrOrRegion}} && (!newData.exists() || ({{stdPayload100k}}))"
+            },
+            "days": {
+              "$dk": {
+                ".validate": "{{validDk}}",
+                ".write": "{{authMgrOrRegion}} && (!newData.exists() || (newData.hasChildren(['payload','updatedAt','updatedBy','clientId']) && newData.child('payload').isString() && newData.child('payload').val().length <= 500000 && newData.child('updatedBy').val() === auth.token.email && newData.child('locked').isBoolean() && newData.child('byStaff').val() !== true))"
+              }
+            },
+            "dayPublic": {
+              ".read": "{{authAnyRole}}",
+              ".write": "{{authMgrOrRegion}} && !newData.exists()",
+              "$dk": {
+                ".validate": "{{projNodeValidate(490000)}}",
+                ".write": "{{projNodeWrite}}"
+              }
+            },
+            "daySlots": {
+              ".write": "{{authMgrOrRegion}} && !newData.exists()",
+              "$slot": {
+                ".validate": "$slot.matches(/^[0-8]$/)",
+                ".read": "{{authed}} && ({{isManager}} || {{isRegion}} || ({{isStaff}} && {{staffSlotMatch}}))",
+                ".write": "{{authMgrOrRegion}} && !newData.exists()",
+                "$dk": {
+                  ".validate": "{{projNodeValidate(120000)}}",
+                  ".write": "{{projNodeWrite}}"
+                }
+              }
+            },
+            "dayStaff": {
+              ".write": "{{authMgrOrRegion}} && !newData.exists()",
+              "$dk": {
+                ".validate": "{{validDk}}",
+                ".write": "{{authMgrOrRegion}} && !newData.exists()",
+                "$slot": {
+                  ".read": "{{authed}} && ({{isManager}} || {{isRegion}} || ({{isStaff}} && {{staffSlotMatch}}))",
+                  ".validate": "$slot.matches(/^[0-8]$/) && (!newData.exists() || (newData.hasChildren(['payload','updatedAt','updatedBy','clientId']) && newData.child('payload').isString() && newData.child('payload').val().length <= 120000 && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() <= now + 5000 && newData.child('updatedBy').isString() && newData.child('clientId').isString()))",
+                  ".write": "({{authMgrOrRegion}}) || ({{authed}} && {{isStaff}} && newData.exists() && {{vnTodayBefore23h}} && newData.child('updatedBy').val() === auth.token.email && {{dayNotLocked}} && {{staffSlotMatch}})"
+                }
+              }
+            },
+            "dayShared": {
+              ".read": "{{authAnyRole}}",
+              ".write": "{{authMgrOrRegion}} && !newData.exists()",
+              "$dk": {
+                ".validate": "{{validDk}} && (!newData.exists() || (newData.hasChildren(['payload','updatedAt','updatedBy','clientId']) && newData.child('payload').isString() && newData.child('payload').val().length <= 490000 && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() <= now + 5000 && newData.child('updatedBy').isString() && newData.child('clientId').isString()))",
+                ".write": "({{authMgrOrRegion}}) || ({{authed}} && {{isStaff}} && newData.exists() && {{vnTodayBefore23h}} && newData.child('updatedBy').val() === auth.token.email && {{dayNotLocked}} && newData.child('byManager').val() !== true)"
+              }
+            }
+          }
+        },
+        "devices": {
+          ".read": "{{authMgrOrRegion}}",
+          "$did": {
+            ".write": "({{authAnyRole}} && newData.exists() && newData.child('by').val() === auth.token.email) || ({{authMgrOrRegion}} && !newData.exists())",
+            ".validate": "newData.hasChildren(['by','at']) && newData.child('by').isString() && newData.child('by').val().length <= 120 && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000"
+          }
+        },
+        "lateSubmits": {
+          ".read": "{{authMgrOrRegion}}",
+          "$k": {
+            ".write": "({{authAnyRole}} && !data.exists() && !root.child('stores').child($storeId).child('lateSubmitsDone').child($k).exists() && newData.child('by').val() === auth.token.email) || ({{authMgrOrRegion}} && !newData.exists())",
+            ".validate": "newData.hasChildren(['ts','by','mk','dk','payload']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 5000 && newData.child('payload').isString() && newData.child('payload').val().length <= 500000 && (!newData.child('reason').exists() || (newData.child('reason').isString() && newData.child('reason').val().length <= 200))"
+          }
+        },
+        "lateSubmitsDone": {
+          ".read": "{{authMgrOrRegion}}",
+          "$k": {
+            ".write": "{{authed}} && {{safeNotifyKey}} && {{isMgrOrRegion}}",
+            ".validate": "newData.hasChildren(['ts']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 5000 && (!newData.child('by').exists() || (newData.child('by').isString() && newData.child('by').val().length <= 120))"
+          }
+        },
+        "audit": {
+          ".read": "{{authMgrOrRegion}}",
+          "$k": {
+            ".write": "{{authAnyRole}} && !data.exists() && newData.child('by').val() === auth.token.email",
+            ".validate": "newData.hasChildren(['ts','by','action']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now && newData.child('action').isString() && newData.child('action').val().length <= 80 && (!newData.child('detail').exists() || (newData.child('detail').isString() && newData.child('detail').val().length <= 500))"
+          }
+        },
+        "clientErrors": {
+          ".read": "{{authMgrOrRegion}}",
+          "$k": {
+            ".write": "({{authAnyRole}} && !data.exists() && newData.child('by').val() === auth.token.email) || ({{authMgrOrRegion}} && !newData.exists())",
+            ".validate": "newData.hasChildren(['ts','by','msg']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 5000 && newData.child('msg').isString() && newData.child('msg').val().length <= 300 && (!newData.child('where').exists() || (newData.child('where').isString() && newData.child('where').val().length <= 200)) && (!newData.child('stack').exists() || (newData.child('stack').isString() && newData.child('stack').val().length <= 1200)) && (!newData.child('ua').exists() || (newData.child('ua').isString() && newData.child('ua').val().length <= 160)) && (!newData.child('ver').exists() || (newData.child('ver').isString() && newData.child('ver').val().length <= 20)) && (!newData.child('role').exists() || (newData.child('role').isString() && newData.child('role').val().length <= 20))"
+          }
+        },
+        "backups": {
+          ".read": "{{authRegion}}",
+          "$day": {
+            ".write": "{{backupWriteRule}}",
+            ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren(['payload','createdAt','by']) && newData.child('payload').isString() && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 5000"
+          }
+        },
+        "backupIndex": {
+          ".read": "{{authMgrOrRegion}}",
+          "$day": {
+            ".write": "{{backupWriteRule}}",
+            ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren(['createdAt','by']) && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 5000"
+          }
+        },
+        "notifySecrets": {
+          ".read": "{{authMgrOrRegion}}",
+          ".write": "{{authMgrOrRegion}}",
+          ".validate": "newData.hasChildren()",
+          "tgBotToken": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "tgChatId": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "tgLookupIds": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "tgLookupPrivateOnly": {
+            ".validate": "newData.isBoolean()"
+          },
+          "zaloMode": {
+            ".validate": "newData.isString() && (newData.val() === 'oa' || newData.val() === 'bot')"
+          },
+          "zaloBotToken": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "zaloChatId": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "zaloWebhookUrl": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "zaloWebhookSecret": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 5000"
+          },
+          "updatedBy": {
+            ".validate": "{{notifySecretStr}}"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "notifyQueue": {
+          ".read": "{{authMgrOrRegion}}",
+          "$k": {
+            ".write": "({{authMgrOrRegion}}) || ({{authed}} && {{isStaff}} && {{safeNotifyKey}} && !data.exists() && newData.exists() && newData.hasChildren(['text','eventType']) && newData.child('text').isString() && newData.child('text').val().length <= 4096 && newData.child('byUid').val() === auth.uid && newData.child('eventType').val() === 'staff_close' && ($k.beginsWith('staff_close_') || $k.beginsWith('q_')) && (!newData.child('dedupeKey').exists() || (newData.child('dedupeKey').isString() && newData.child('dedupeKey').val().beginsWith('staff_close_'))))"
+          }
+        },
+        "notifySent": {
+          ".read": "{{authMgrOrRegion}}",
+          "$k": {
+            ".write": "{{authed}} && {{safeNotifyKey}} && {{isMgrOrRegion}}"
+          }
+        },
+        "conflicts": {
+          ".read": "{{authMgrOrRegion}}",
+          "$mk": {
+            ".validate": "{{validMk}}",
+            "$id": {
+              ".write": "{{appendOnlyAnyRoleWrite}}",
+              ".validate": "$id.matches(/^[a-z0-9_]{6,40}$/) && newData.hasChildren(['at','by','dk','reason','kind']) && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000 && newData.child('dk').isString() && newData.child('dk').val().matches(/^([1-9]|[12][0-9]|3[01])$/) && newData.child('reason').isString() && newData.child('reason').val().length <= 300 && (newData.child('kind').val() === 'conflict' || newData.child('kind').val() === 'backup') && (!newData.child('cells').exists() || (newData.child('cells').isString() && newData.child('cells').val().length <= 20000)) && (!newData.child('day').exists() || (newData.child('day').isString() && newData.child('day').val().length <= 490000)) && (!newData.child('clientId').exists() || (newData.child('clientId').isString() && newData.child('clientId').val().length <= 80))"
+            }
+          }
+        },
+        "history": {
+          ".read": "{{authMgrOrRegion}}",
+          "$mk": {
+            ".validate": "{{validMk}}",
+            "$dk": {
+              ".validate": "{{validDk}}",
+              "$id": {
+                ".write": "{{appendOnlyAnyRoleWrite}}",
+                ".validate": "newData.hasChildren(['at','by','kind','changes']) && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000 && newData.child('kind').isString() && newData.child('kind').val().matches(/^(ql|nv[1-9])$/) && newData.child('changes').isString() && newData.child('changes').val().length <= 20000 && (!newData.child('n').exists() || newData.child('n').isNumber()) && (!newData.child('clientId').exists() || (newData.child('clientId').isString() && newData.child('clientId').val().length <= 80))"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

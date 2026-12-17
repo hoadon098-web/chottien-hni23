@@ -1,15 +1,15 @@
 // Tổng hợp tháng, cài đặt Nhân viên/tháng, hỏi lại nhân sự khi sang tháng mới.
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { BM_ROWS, CARD_RULES, DV_ROWS } from "../pure/app-constants.js";
+import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { DIFF_WARN_THRESHOLD, STAFF_REVIEW_SNOOZE_KEY } from "../pure/app-keys.js";
-import { hasOwn } from "../pure/data-sanitize.js";
-import { fmt } from "../pure/format-vn.js";
+import { autoSplit } from "../pure/deposit-split.js";
+import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
 import { renderApp, renderTabs } from "./02-render-views.js";
 import { cloudUser } from "../state/cloud-sync.js";
@@ -27,11 +27,10 @@ export function renderDiffWarnBar(c, dayHas) {
   const over = c.tongDiffNV > 0;
   return `<div class="diff-warn-bar no-print" role="alert">⚠️ <strong>Cảnh báo chênh lệch:</strong> tiền NV nộp ${over ? "THỪA" : "THIẾU"} <strong>${fmt(Math.abs(c.tongDiffNV))} đ</strong> so với số phải nộp theo ERP + DV (${fmt(c.tongChot)} đ) — vượt ngưỡng ${fmt(DIFF_WARN_THRESHOLD)} đ. Kiểm tra lại báo cáo ERP / BCCS2 và bảng kê tiền.</div>`;
 }
-export function summaryDaysInMonth() { return new Date(currentYear, currentMonth, 0).getDate(); }
+export function summaryDaysInMonth() { return new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate(); }
 export function summaryVnToday() {
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const g = t => Number(p.find(x => x.type === t).value);
-  return { year: g("year"), month: g("month"), day: g("day") };
+  const vn = vnDateParts(getCloudNowMs());
+  return { year: vn.year, month: vn.month, day: vn.day };
 }
 export function getSummaryDefaultRange() {
   const dim = summaryDaysInMonth();
@@ -119,23 +118,57 @@ export function renderSummaryViewCore(rangeOpt) {
   const range = rangeOpt || { from: 1, to: 31 };
   const m = ensureMonth();
   let sumBM = 0, sumDV = 0, sumNop = 0, sumNopBM = 0, sumNopDV = 0;
-  const debtCarriedMap = (typeof getDebtMergeCarriedMap === "function") ? getDebtMergeCarriedMap() : {};
+  const dayCalcs = {};
+  for (let i = range.from; i <= range.to; i++) dayCalcs[i] = calcDay(i);
   const catSums = {};
   [...BM_ROWS, ...DV_ROWS].forEach(r => { catSums[r.key] = 0; });
 
   for (let i = range.from; i <= range.to; i++) {
-    const c = calcDay(i);
+    const c = dayCalcs[i];
     if (!c.meta.valid) continue;
     sumBM += c.tongBM;
     sumDV += c.tongDV;
     sumNop += c.tongNopNV;
     // tiền nộp thực tế tách theo bảng chia mệnh giá nộp Bán máy / Dịch vụ của từng ngày
     // ngày đã gộp vào giấy nộp của ngày sau (công nợ N-1) không cộng lần 2.
-    // chỉ bỏ khi ngày gộp vào (ngày sau) cũng nằm trong khoảng đang xem.
-    const carriedTo = hasOwn(debtCarriedMap, String(i)) ? Number(debtCarriedMap[i]) : 0;
-    if (!(carriedTo >= range.from && carriedTo <= range.to)) {
-      sumNopBM += c.sumSplitBM || 0;
-      sumNopDV += c.sumSplitDV || 0;
+    // kiểm tra mọi ngày sau trong khoảng đang xem để tránh cộng lặp khi chuỗi gộp kết thúc ngoài khoảng.
+    let isCarriedInRange = false;
+    for (let j = i + 1; j <= range.to; j++) {
+      const cj = dayCalcs[j];
+      if (cj && cj.meta.valid && cj.debtMerged && Array.isArray(cj.debtChainAll) && cj.debtChainAll.includes(i)) {
+        isCarriedInRange = true;
+        break;
+      }
+    }
+    if (!isCarriedInRange) {
+      if (c.debtMerged && Array.isArray(c.debtChainAll) && c.debtChainAll.some(pd => pd < range.from)) {
+        const inRangeDays = c.debtChainAll.filter(pd => pd >= range.from && pd <= range.to && dayCalcs[pd]?.meta?.valid);
+        const inDenoms = Array(9).fill(0);
+        let inTargetBM = 0;
+        inRangeDays.forEach(pd => {
+          const pc = dayCalcs[pd];
+          inTargetBM += pc.tongBM || 0;
+          for (let k = 0; k < 9; k++) inDenoms[k] += (Number(pc.totalDenoms?.[k]) || 0);
+        });
+        const inCashSum = inDenoms.reduce((s, cnt, k) => s + cnt * DENOMS[k], 0);
+        const inSplitBM = autoSplit(inDenoms, inTargetBM);
+        let inBM = inSplitBM.reduce((s, cnt, k) => s + cnt * DENOMS[k], 0);
+        let inDV = inCashSum - inBM;
+        const poolSum = (Array.isArray(c.splitPool) ? c.splitPool : []).reduce((s, cnt, k) => s + (Number(cnt) || 0) * DENOMS[k], 0);
+        const remCash = poolSum - (c.sumSplitBM || 0) - (c.sumSplitDV || 0);
+        if (remCash > 0) {
+          const assignedTarget = Math.max(0, inCashSum - Math.min(remCash, inCashSum));
+          inBM = Math.min(inBM, assignedTarget);
+          inDV = Math.max(0, assignedTarget - inBM);
+        } else if (remCash < 0) {
+          inDV -= remCash;
+        }
+        sumNopBM += inBM;
+        sumNopDV += inDV;
+      } else {
+        sumNopBM += c.sumSplitBM || 0;
+        sumNopDV += c.sumSplitDV || 0;
+      }
     }
     const d = m.days[i];
     [...BM_ROWS, ...DV_ROWS].forEach(r => {
@@ -440,8 +473,7 @@ export function getPrevMonthWithStaff(mk) {
   return keys.length ? keys[keys.length - 1] : null;
 }
 export function realNowMonthKey() {
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit" }).formatToParts(new Date());
-  return `${p.find(x => x.type === "year").value}-${p.find(x => x.type === "month").value}`;
+  return vnDateParts(getCloudNowMs()).mk;
 }
 export function staffSig(st) { return st ? `${normalizeStr(st.name || "")}|${String(st.erpCode || "").trim()}|${String(st.bccs || "").trim()}` : ""; }
 export function needMonthStaffReview() {

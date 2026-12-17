@@ -59,6 +59,8 @@ export const CRON_DV_ROW_SIGNS = {
   cuoc_truoc: 1
 };
 
+const CRON_ALL_ROW_KEYS = [...Object.keys(CRON_BM_ROW_SIGNS), ...Object.keys(CRON_DV_ROW_SIGNS)];
+
 // V13.2: 1 dòng ghi chú gộp cho mỗi NV (ghi chú NV + lý do lệch, không lặp), kèm số lệch để khỏi phải dò ngược lên.
 function staffNoteParts(cf, noteStr) {
   // App ghi lý do lệch đã duyệt vào ghi chú NV dạng "📝 Lý do lệch -5.000đ: ..." -> tách ra để không lặp số/emoji.
@@ -160,7 +162,7 @@ export function buildCronEodReportText(opts) {
     lines.push("");
     lines.push("👥 Chi tiết nhân viên:");
     staffSummary.forEach(l => lines.push(l));
-  } else if (!confirms.length) {
+  } else if (!confirms.some(c => c && c.ts)) {
     lines.push("👥 Chưa có dữ liệu chốt tiền của nhân viên trong ngày.");
   }
 
@@ -181,6 +183,28 @@ export function parseFiniteIntOpt(v) {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
+// Slot i trong days/<dk> đã có dữ liệu Quản lý nhập/gộp chưa (số, tờ tiền, ghi chú, xác nhận, claim)?
+/**
+ * @param {any} dayObj
+ * @param {number} i
+ */
+function cronSlotHasManagerData(dayObj, i) {
+  const vals = dayObj && dayObj.vals && typeof dayObj.vals === "object" ? dayObj.vals : {};
+  for (const k of Object.keys(vals)) {
+    if (Array.isArray(vals[k]) && (Number(vals[k][i]) || 0) !== 0) return true;
+  }
+  const denoms = Array.isArray(dayObj.staffDenoms) ? dayObj.staffDenoms[i] : null;
+  if (Array.isArray(denoms) && denoms.some(q => (Number(q) || 0) !== 0)) return true;
+  if (Array.isArray(dayObj.staffNotes) && String(dayObj.staffNotes[i] || "").trim()) return true;
+  if (Array.isArray(dayObj.staffConfirms) && dayObj.staffConfirms[i]) return true;
+  for (const ck of ["ckClaims", "cardClaims"]) {
+    const list = Array.isArray(dayObj[ck]) ? dayObj[ck][i] : null;
+    if (Array.isArray(list) && list.length) return true;
+  }
+  if (Array.isArray(dayObj.cardItems) && dayObj.cardItems.some(it => it && (typeof it.staffIdx === "number" || (typeof it.staffIdx === "string" && it.staffIdx.trim() !== "")) && Number(it.staffIdx) === i)) return true;
+  return false;
+}
+
 // Gộp số NV tự nhập (dayStaff) vào ngày chưa khóa, giống cách app Quản lý gộp.
 export function mergeCronDay(rawDay, rawDayStaff) {
   const unwrappedDay = unwrapRtdbPayload(rawDay);
@@ -199,16 +223,24 @@ export function mergeCronDay(rawDay, rawDayStaff) {
       if (!slotObj || typeof slotObj !== "object") continue;
       const slotMergedAt = Number(dayObj.slotMergedAt && dayObj.slotMergedAt[String(i)]) || 0;
       const slotUpdatedAt = Number(slotNode.updatedAt) || 0;
-      const hasExistingCf = !!(dayObj.staffConfirms[i] && dayObj.staffConfirms[i].ts);
-      if (slotUpdatedAt >= Math.max(dayUpdatedAt, slotMergedAt) || !hasExistingCf) {
+      // slotMergedAt[i] = 0 nghĩa là Quản lý chưa từng gộp/xóa slot này (xóa luôn đóng dấu slotMergedAt > 0):
+      // slot còn trống trên days/<dk> thì áp dayStaff như app Quản lý; slot đã có số Quản lý thì chỉ áp khi dayStaff mới hơn ngày.
+      const shouldApply = slotMergedAt > 0
+        ? slotUpdatedAt > slotMergedAt
+        : (dayUpdatedAt === 0 || slotUpdatedAt >= dayUpdatedAt || !cronSlotHasManagerData(dayObj, i));
+      if (shouldApply) {
         if (Array.isArray(slotObj.staffDenoms)) dayObj.staffDenoms[i] = slotObj.staffDenoms;
         if (typeof slotObj.staffNote === "string") dayObj.staffNotes[i] = slotObj.staffNote;
         if (slotObj.staffShift === "ca1" || slotObj.staffShift === "ca2") {
           if (!Array.isArray(dayObj.staffShifts)) dayObj.staffShifts = Array(9).fill("ca2");
           dayObj.staffShifts[i] = slotObj.staffShift;
         }
-        if (slotObj.staffConfirm && typeof slotObj.staffConfirm === "object") dayObj.staffConfirms[i] = slotObj.staffConfirm;
+        if (slotObj.staffConfirm === null) dayObj.staffConfirms[i] = null;
+        else if (slotObj.staffConfirm && typeof slotObj.staffConfirm === "object") dayObj.staffConfirms[i] = slotObj.staffConfirm;
         if (slotObj.vals && typeof slotObj.vals === "object") {
+          for (const k of CRON_ALL_ROW_KEYS) {
+            if (Array.isArray(dayObj.vals[k])) dayObj.vals[k][i] = 0;
+          }
           Object.keys(slotObj.vals).forEach(k => {
             if (!Array.isArray(dayObj.vals[k])) dayObj.vals[k] = Array(9).fill(0);
             dayObj.vals[k][i] = Number(slotObj.vals[k]) || 0;
@@ -220,6 +252,14 @@ export function mergeCronDay(rawDay, rawDayStaff) {
   return dayObj;
 }
 
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {string} mk
+ * @param {number} day
+ * @param {WorkerDeps} [deps]
+ */
 export async function loadCronDayData(env, accessToken, storeId, mk, day, deps) {
   // V14.2: ghi nhận lỗi đọc Firebase (khác với "chưa có dữ liệu") để Cron KHÔNG gửi báo cáo rỗng "0 đ" khi mạng chập chờn.
   const readErrors = [];
@@ -243,6 +283,11 @@ export async function loadCronDayData(env, accessToken, storeId, mk, day, deps) 
   return { dayObj, monthStaff, secCfg, readError: readErrors.length ? readErrors.join("; ") : "", dataReadError: dataReadErrors > 0 };
 }
 
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {WorkerDeps} [deps]
+ */
 export async function discoverCronStoreIds(env, accessToken, deps) {
   let storeIds = String((env && env.CRON_EOD_STORE_IDS) || "")
     .split(",")
@@ -298,6 +343,11 @@ export function hhmm(h, m) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+/**
+ * @param {ScheduledEvent | null} event
+ * @param {WorkerEnv} env
+ * @param {WorkerDeps} [deps]
+ */
 export async function runScheduledEod(event, env, deps) {
   const hasSA = Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY && getDbBaseUrl(env));
   if (!hasSA) return { ok: false, skipped: "NO_SERVICE_ACCOUNT" };
@@ -325,6 +375,9 @@ export async function runScheduledEod(event, env, deps) {
   return { ok: true, mk, day: vn.day, processed };
 }
 
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, vn: any, mk: string, dateStr: string, nowMs: number, deps?: WorkerDeps, processed: any[] }} opts
+ */
 async function runScheduledEodForStore({ env, accessToken, storeId, vn, mk, dateStr, nowMs, deps, processed }) {
   {
     const rawSecPub = await rtdbRequest(env, accessToken, `stores/${storeId}/securityPublic`, null, deps).catch(() => null);
@@ -377,6 +430,14 @@ async function runScheduledEodForStore({ env, accessToken, storeId, vn, mk, date
 const CATCHUP_FROM_MIN_VN = 7 * 60;
 export const CATCHUP_MAX_ATTEMPTS = 8;
 function cronEodKey(vn) { return `cron_eod_${vn.year}_${vn.month}_d${vn.day}`; }
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {any} vn
+ * @param {number} nowMs
+ * @param {WorkerDeps} [deps]
+ */
 async function markCronEodPending(env, accessToken, storeId, vn, nowMs, deps) {
   const key = cronEodKey(vn);
   const sent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${key}`, null, deps).catch(() => null);
@@ -387,6 +448,15 @@ async function markCronEodPending(env, accessToken, storeId, vn, nowMs, deps) {
     method: "PUT", body: { pending: true, markedAt: new Date(nowMs).toISOString() }
   }, deps).catch(() => {});
 }
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {string} key
+ * @param {number} nowMs
+ * @param {any} [extra]
+ * @param {WorkerDeps} [deps]
+ */
 export async function markCronEodFailed(env, accessToken, storeId, key, nowMs, extra, deps) {
   const path = `stores/${storeId}/notifyFailed/${key}`;
   const cur = await rtdbRequest(env, accessToken, path, null, deps).catch(() => null);
@@ -401,6 +471,9 @@ export async function markCronEodFailed(env, accessToken, storeId, key, nowMs, e
     }
   }, deps).catch(() => {});
 }
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, pubCfg: any, vn: any, nowMs: number, deps?: WorkerDeps, catchUp?: boolean }} opts
+ */
 async function runCronEodForStore({ env, accessToken, storeId, pubCfg, vn, nowMs, deps, catchUp }) {
   const dedupeKey = cronEodKey(vn);
   const failPath = `stores/${storeId}/notifyFailed/${dedupeKey}`;

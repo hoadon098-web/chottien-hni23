@@ -1,18 +1,18 @@
 // Xóa dữ liệu 1 ngày hoặc 1 Nhân viên (hộp thoại, xem trước, thực hiện).
-import { markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs, markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
 import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { isDayLocked } from "./04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "./08-debt-split-month-cfg.js";
-import { getStaffFullDisplayName } from "../print-export-storage/02-handover.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS, UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
 import { createEmptyDay, hasOwn, safeDayForMeaningfulCheck } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay, parseStrictIntIndex } from "../pure/day-staff.js";
-import { fmt } from "../pure/format-vn.js";
+import { fmt, vnClockDay } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
 import { hasStaffDayData, renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
@@ -96,13 +96,13 @@ export function doesStaffHaveAnyDayDataFull(dayNum, sIdx) {
 }
 
 export function getDefaultDayNumForClearModal(optDay) {
-  const maxD = new Date(currentYear, currentMonth, 0).getDate();
+  const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   if (typeof optDay === "number" && optDay >= 1 && optDay <= maxD) return optDay;
   if (currentTab && currentTab.startsWith("day-")) {
     const parsed = Number(currentTab.replace("day-", ""));
     if (parsed >= 1 && parsed <= maxD) return parsed;
   }
-  return Math.max(1, Math.min(maxD, new Date().getDate()));
+  return Math.max(1, Math.min(maxD, vnClockDay(getCloudNowMs())));
 }
 
 export function populateClearDataDropdowns(selectedDay, selectedStaffIdx) {

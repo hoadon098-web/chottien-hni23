@@ -11,95 +11,37 @@ import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { clearMgrTouchedStaffOverlays } from "./01-upload-parse-files.js";
+import { clearMgrTouchedStaffOverlays, countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
+import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { cloudUser } from "../state/cloud-sync.js";
 import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { isConfiguredSlot, isCrmDepositAcc, stripAccentsVN } from "../pure/report-text.js";
-import { sanitizeCkClaimList } from "../pure/data-sanitize.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 
 // ==================== NV TÍCH CHỌN KHOẢN CK DV CỦA MÌNH ====================
-export function ckItemBaseId(it) {
-  const str = `${it.date || ""}|${it.counterAcc || ""}|${it.ref || ""}|${Math.round(Number(it.amount) || 0)}|${it.desc || ""}`;
-  let h1 = 0x811c9dc5, h2 = 5381;
-  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = ((h2 * 33) ^ c) >>> 0; }
-  return (h1.toString(36) + h2.toString(36)).slice(0, 14);
-}
-// Khóa nhận diện CÙNG MỘT giao dịch ngân hàng. Có Mã bút toán (FT.../TT...) thì dùng Mã bút toán + số tiền
-// (cùng mã = cùng giao dịch, dù cột TK đối ứng ghi tên người nộp hay số TK, ngày giờ khác định dạng...).
-// Không có mã bút toán thì giữ cách cũ (so toàn bộ ngày + TK đối ứng + mô tả + số tiền).
-export function ckItemTxKey(it) {
-  const ref = String((it && it.ref) || "").trim().toUpperCase().replace(/\s+/g, "");
-  const amt = Math.round(Number(it && it.amount) || 0);
-  if (ref.length >= 6) return `R|${ref}|${amt}`;
-  return `B|${ckItemBaseId(it || {})}`;
-}
-export function ckUniqByRef(arr) {
-  const seen = new Set();
-  return (arr || []).filter(it => { const k = ckItemTxKey(it); if (!k.startsWith("R|")) return true; if (seen.has(k)) return false; seen.add(k); return true; });
-}
-export function countCkDvTxDuplicates(items) {
-  const seen = new Set(); let n = 0;
-  (items || []).forEach(it => { const k = ckItemTxKey(it); if (!k.startsWith("R|")) return; if (seen.has(k)) n++; else seen.add(k); });
-  return n;
-}
-// Gỡ khoản trùng mã giao dịch trong báo cáo CK DV đã lưu. Giữ dòng nạp trước; khoản NV đã chọn ở dòng trùng
-// được chuyển sang dòng giữ lại; nếu 1 NV đã chọn cả 2 dòng thì ô CK DV của NV đó tự trừ đi phần thừa.
-export function dedupeCkDvReportItems(d) {
-  const res = { removed: 0, removedAmt: 0, claimFix: 0, changedSlots: [] };
-  const rep = d && d.ckDvReport;
-  if (!rep || !Array.isArray(rep.items)) return res;
-  const oldItems = rep.items;
-  const oldIdMap = buildCkItemIdMap(oldItems);
-  const keeperByKey = {}; const kept = []; const twinOf = new Map();
-  oldItems.forEach(it => {
-    const k = ckItemTxKey(it);
-    if (k.startsWith("R|") && keeperByKey[k]) { twinOf.set(it, keeperByKey[k]); res.removed++; res.removedAmt += Math.round(Number(it.amount) || 0); }
-    else { if (k.startsWith("R|")) keeperByKey[k] = it; kept.push(it); }
-  });
-  if (Array.isArray(rep.excludedItems)) {
-    const ex2 = ckUniqByRef(rep.excludedItems);
-    if (ex2.length !== rep.excludedItems.length) { res.removed += rep.excludedItems.length - ex2.length; rep.excludedItems = ex2; rep.excludedTotal = ex2.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0); }
+function getCkDvActionTargetMk() {
+  const el = document.getElementById("ckDvDetailModal");
+  if (el && el.classList && el.classList.contains("open") && el.dataset && el.dataset.targetMk) {
+    return el.dataset.targetMk;
   }
-  if (kept.length === oldItems.length) return res;
-  const newIdMap = buildCkItemIdMap(kept);
-  const idRemap = {}; const amtById = {};
-  oldItems.forEach(it => { const keeper = twinOf.get(it) || it; idRemap[oldIdMap.get(it)] = newIdMap.get(keeper); });
-  kept.forEach(it => { amtById[newIdMap.get(it)] = Math.round(Number(it.amount) || 0); });
-  if (Array.isArray(d.ckClaims)) {
-    for (let s = 0; s < d.ckClaims.length; s++) {
-      const arr = d.ckClaims[s];
-      if (!Array.isArray(arr) || !arr.length) continue;
-      const out = []; let dropAmt = 0;
-      arr.forEach(id => {
-        const nid = Object.prototype.hasOwnProperty.call(idRemap, id) ? idRemap[id] : id;
-        if (out.includes(nid)) { dropAmt += amtById[nid] || 0; res.claimFix++; }
-        else out.push(nid);
-      });
-      d.ckClaims[s] = out;
-      if (dropAmt && d.vals && Array.isArray(d.vals.ck_dv)) {
-        d.vals.ck_dv[s] = Math.max(0, Math.round(Number(d.vals.ck_dv[s]) || 0) - dropAmt);
-        res.changedSlots.push(s);
-      }
-    }
-  }
-  rep.items = kept;
-  rep.count = kept.length;
-  rep.total = kept.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
-  return res;
+  return "";
 }
 export async function managerDedupeCkDv(dayNum) {
   if (blockIfStaffCloudAccount("Gỡ khoản CK DV trùng mã giao dịch")) return;
+  const modalMk = getCkDvActionTargetMk();
+  const targetMk = modalMk || getMonthKey();
+  if (modalMk && getMonthKey() !== modalMk) return;
   let m = ensureMonth(); let d = m.days[dayNum];
   if (!d || !d.ckDvReport) return;
   if (isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi sửa."); return; }
   const n = countCkDvTxDuplicates(d.ckDvReport.items);
   if (!n) { showQuickToast("✅ Báo cáo CK DV không có khoản trùng mã giao dịch"); return; }
   if (!(await uiConfirm(`Gỡ ${n} dòng trùng mã giao dịch (bút toán) trong Báo cáo CK DV ngày ${dayNum}?\n\nMỗi mã bút toán chỉ giữ 1 dòng. Khoản NV đã chọn ở dòng trùng sẽ chuyển sang dòng giữ lại.`))) return;
+  if (getMonthKey() !== targetMk) return;
   m = ensureMonth(); d = m.days[dayNum];
   if (!d || !d.ckDvReport) { renderCkDvDetailModal(); return; }
   if (isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi sửa."); return; }
@@ -108,10 +50,10 @@ export async function managerDedupeCkDv(dayNum) {
   pushUndoState(`Gỡ ${nNow} khoản CK DV trùng mã (Ngày ${dayNum})`, null, dayNum);
   const r = dedupeCkDvReportItems(d);
   d.splitBM = null; d.splitDV = null;
-  if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
-  if (r.changedSlots && r.changedSlots.length) clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, r.changedSlots);
+  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  if (r.changedSlots && r.changedSlots.length) clearMgrTouchedStaffOverlays(targetMk, dayNum, r.changedSlots);
   addDayActivityLog(dayNum, `🏦 Gỡ ${r.removed} khoản CK DV trùng mã giao dịch (−${fmt(r.removedAmt)}đ) → BC ${fmt(d.ckDvReport.total)}đ`);
-  saveDB(`${getMonthKey()}/day/${dayNum}`);
+  saveDB(mergeInv ? [`${targetMk}/day/${dayNum}`, `${targetMk}/meta`] : `${targetMk}/day/${dayNum}`);
   renderApp();
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã gỡ ${r.removed} khoản trùng — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
@@ -131,6 +73,9 @@ export async function managerAssignCk(dayNum, id, el) {
   const slot = Number(raw);
   if (isNaN(slot)) return;
   if (blockIfStaffCloudAccount("Gán khoản CK DV cho nhân viên")) return;
+  const modalMk = getCkDvActionTargetMk();
+  const targetMk = modalMk || getMonthKey();
+  if (modalMk && getMonthKey() !== modalMk) return;
   let m = ensureMonth(); let d = m.days[dayNum];
   if (!d || slot < 0 || slot > 8) return;
   if (isDayLocked(dayNum)) { uiAlert("🔒 Ngày đã khóa sổ — mở khóa trước khi gán khoản."); return; }
@@ -144,6 +89,7 @@ export async function managerAssignCk(dayNum, id, el) {
   if (others.length) {
     const names = others.map(s => getDayStaffName(m, dayNum, s)).join(", ");
     if (!(await uiConfirm(`Khoản ${fmt(amt)} đ đang thuộc ${names}.\nChuyển khoản này sang ${name}?\n\nÔ CK DV của ${names} tự trừ ${fmt(amt)} đ, của ${name} tự cộng ${fmt(amt)} đ.`))) return;
+    if (getMonthKey() !== targetMk) return;
     m = ensureMonth(); d = m.days[dayNum];
     if (!d || isDayLocked(dayNum)) { uiAlert("🔒 Ngày đã khóa sổ — mở khóa trước khi gán khoản."); return; }
     it = findCkItemById(d, id);
@@ -163,44 +109,21 @@ export async function managerAssignCk(dayNum, id, el) {
   d.ckClaims[slot].push(id);
   d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) + amt);
   d.splitBM = null; d.splitDV = null;
-  if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
-  clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [...others, slot]);
+  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mkNow = getMonthKey();
+  clearMgrTouchedStaffOverlays(mkNow, dayNum, [...others, slot]);
   addDayActivityLog(dayNum, `🏦 QL gán khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""})${others.length ? " từ " + others.map(s => getDayStaffName(m, dayNum, s)).join(", ") : ""} → ${name}`);
-  saveDB(`${getMonthKey()}/day/${dayNum}`);
+  saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   renderApp();
   renderCkDvDetailModal();
 }
-export function buildCkItemIdMap(items) {
-  const map = new Map(); const seen = new Map();
-  (items || []).forEach(it => {
-    const b = ckItemBaseId(it);
-    const cnt = (seen.get(b) || 0) + 1;
-    seen.set(b, cnt);
-    map.set(it, cnt > 1 ? `${b}#${cnt}` : b);
-  });
-  return map;
-}
-export function getCkClaimantsMap(d) {
-  const out = {};
-  for (let s = 0; s < 9; s++) {
-    const arr = Array.isArray(d?.ckClaims?.[s]) ? d.ckClaims[s] : [];
-    arr.forEach(id => { (out[id] = out[id] || []).push(s); });
-  }
-  return out;
-}
-export function findCkItemById(d, id) {
-  const items = Array.isArray(d?.ckDvReport?.items) ? d.ckDvReport.items : [];
-  const map = buildCkItemIdMap(items);
-  return items.find(it => map.get(it) === id) || null;
-}
-export function ensureCkClaimsArr(d) {
-  if (!Array.isArray(d.ckClaims) || d.ckClaims.length !== 9) d.ckClaims = Array.from({ length: 9 }, (_, s) => sanitizeCkClaimList(d.ckClaims?.[s]));
-  for (let s = 0; s < 9; s++) if (!Array.isArray(d.ckClaims[s])) d.ckClaims[s] = [];
-}
 export async function toggleMyCkClaim(dayNum, id, el) {
-  let m = ensureMonth(); let d = m.days[dayNum];
-  const slot = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);
+  const modalMk = getCkDvActionTargetMk();
+  const targetMk = modalMk || getMonthKey();
   const revert = () => { if (el) el.checked = !el.checked; };
+  if (modalMk && getMonthKey() !== modalMk) { revert(); return; }
+  let m = ensureMonth(); let d = m.days[dayNum];
+  const slot = getActiveStaffSelfEditIdx(targetMk, dayNum);
   if (!d) { revert(); return; }
   const blk = getStaffEditBlockReason(dayNum);
   if (blk) {
@@ -221,6 +144,7 @@ export async function toggleMyCkClaim(dayNum, id, el) {
     if (others.length) {
       const names = others.map(s => { const st = getEffectiveStaffForDay(m, dayNum, s); return st.name; }).join(", ");
       if (!(await uiConfirm(`⚠️ Nhân viên ${names} đã xác nhận khoản này là của họ:\n${fmt(amt)} đ • ${it.date || ""} • ${it.desc || ""}\n\nBạn có muốn thay đổi (nhận khoản này là của bạn) không?\nKhoản sẽ bị đánh dấu TRÙNG để Quản lý quyết định cuối cùng.`))) { revert(); return; }
+      if (getMonthKey() !== targetMk) { revert(); return; }
       m = ensureMonth(); d = m.days[dayNum];
       if (!d) { revert(); return; }
       const postBlk = getStaffEditBlockReason(dayNum);
@@ -245,14 +169,18 @@ export async function toggleMyCkClaim(dayNum, id, el) {
   if (!Array.isArray(d.vals.ck_dv)) d.vals.ck_dv = Array(9).fill(0);
   d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) + (mine ? -amt : amt));
   d.splitBM = null; d.splitDV = null;
-  if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
+  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
   addDayActivityLog(dayNum, `🏦 ${name} ${mine ? "bỏ chọn" : "chọn"} khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""}) → CK DV = ${fmt(d.vals.ck_dv[slot])}đ`);
-  saveDB(`${getMonthKey()}/day/${dayNum}`);
+  const mkNow = getMonthKey();
+  saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   renderApp();
   renderCkDvDetailModal();
 }
 export async function managerRemoveCkClaim(dayNum, slot, id) {
   if (blockIfStaffCloudAccount("Bỏ khoản CK DV khỏi nhân viên")) return;
+  const modalMk = getCkDvActionTargetMk();
+  const targetMk = modalMk || getMonthKey();
+  if (modalMk && getMonthKey() !== modalMk) return;
   let m = ensureMonth(); let d = m.days[dayNum];
   if (!d || isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi sửa."); return; }
   ensureCkClaimsArr(d);
@@ -260,6 +188,7 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   let amt = it ? Math.round(Number(it.amount) || 0) : 0;
   let name = getDayStaffName(m, dayNum, slot);
   if (!(await uiConfirm(`Bỏ khoản ${fmt(amt)} đ khỏi ${name}?\nÔ CK DV của ${name} sẽ tự trừ ${fmt(amt)} đ.`))) return;
+  if (getMonthKey() !== targetMk) return;
   m = ensureMonth(); d = m.days[dayNum];
   if (!d || isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi sửa."); return; }
   ensureCkClaimsArr(d);
@@ -271,10 +200,11 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   d.ckClaims[slot] = d.ckClaims[slot].filter(x => x !== id);
   if (Array.isArray(d.vals.ck_dv)) d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) - amt);
   d.splitBM = null; d.splitDV = null;
-  if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
-  clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]);
+  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mkNow = getMonthKey();
+  clearMgrTouchedStaffOverlays(mkNow, dayNum, [slot]);
   addDayActivityLog(dayNum, `🏦 QL bỏ khoản CK DV ${fmt(amt)}đ khỏi ${name}`);
-  saveDB(`${getMonthKey()}/day/${dayNum}`);
+  saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   renderApp();
   renderCkDvDetailModal();
 }
@@ -300,12 +230,16 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
     if (it === target) return;
     idRemap[oldIdMap.get(it)] = newIdMap.get(it);
   });
+  const remappedSlots = [];
   if (Array.isArray(d.ckClaims)) {
     for (let s = 0; s < d.ckClaims.length; s++) {
       if (!Array.isArray(d.ckClaims[s]) || !d.ckClaims[s].length) continue;
-      d.ckClaims[s] = d.ckClaims[s]
+      const prev = d.ckClaims[s];
+      const next = prev
         .filter(cid => cid !== id)
         .map(cid => (Object.prototype.hasOwnProperty.call(idRemap, cid) ? idRemap[cid] : cid));
+      if (JSON.stringify(next) !== JSON.stringify(prev)) remappedSlots.push(s);
+      d.ckClaims[s] = next;
     }
   }
 
@@ -323,11 +257,16 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
   };
   rep.excludedItems.push(exclEntry);
   rep.items = kept;
-  rep.count = kept.length;
-  rep.total = kept.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
+  if (rep.pruned) {
+    rep.count = Math.max(0, (parseInt(rep.count, 10) || 0) - 1);
+    rep.total = Math.max(0, Math.round(Number(rep.total) || 0) - exclEntry.amount);
+  } else {
+    rep.count = kept.length;
+    rep.total = kept.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
+  }
   rep.excludedTotal = rep.excludedItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
   rep.uploadedAt = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
-  return { ok: true, item: exclEntry, total: rep.total, count: rep.count };
+  return { ok: true, item: exclEntry, total: rep.total, count: rep.count, remappedSlots };
 }
 
 export function restoreExcludedCkDvItemToDay(d, exclIdx) {
@@ -361,8 +300,13 @@ export function restoreExcludedCkDvItemToDay(d, exclIdx) {
 
   rep.excludedItems.splice(idx, 1);
   rep.items = newItems;
-  rep.count = newItems.length;
-  rep.total = newItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
+  if (rep.pruned) {
+    rep.count = Math.max(0, parseInt(rep.count, 10) || 0) + 1;
+    rep.total = Math.max(0, Math.round(Number(rep.total) || 0) + restored.amount);
+  } else {
+    rep.count = newItems.length;
+    rep.total = newItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
+  }
   rep.excludedTotal = rep.excludedItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
   rep.uploadedAt = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
   return { ok: true, item: restored, total: rep.total, count: rep.count };
@@ -370,6 +314,9 @@ export function restoreExcludedCkDvItemToDay(d, exclIdx) {
 
 export async function managerExcludeCkItem(dayNum, id) {
   if (blockIfStaffCloudAccount("Loại trừ khoản CK DV khỏi danh sách")) return;
+  const modalMk = getCkDvActionTargetMk();
+  const targetMk = modalMk || getMonthKey();
+  if (modalMk && getMonthKey() !== modalMk) return;
   let m = ensureMonth(); let d = m.days[dayNum];
   if (!d || !d.ckDvReport) return;
   if (isDayLocked(dayNum)) { uiAlert("🔒 Ngày đã khóa sổ — mở khóa trước khi loại trừ khoản."); return; }
@@ -386,7 +333,7 @@ export async function managerExcludeCkItem(dayNum, id) {
     `Nhập GHI CHÚ / LÝ DO (bắt buộc — VD: Chuyển nhầm TK, khách chuyển dư...):`,
     ""
   );
-  if (note === null) return;
+  if (note === null || getMonthKey() !== targetMk) return;
   if (!String(note).trim()) {
     uiAlert("⚠️ Vui lòng nhập ghi chú / lý do trước khi bỏ khoản khỏi danh sách!");
     return;
@@ -406,6 +353,9 @@ export async function managerExcludeCkItem(dayNum, id) {
   pushUndoState(`QL bỏ khoản CK DV ${fmt(amt)}đ (${String(note).trim().slice(0, 40)})`, null, dayNum);
   const res = excludeCkDvItemFromDay(d, id, note, byName);
   if (!res.ok) return;
+  if (res.remappedSlots && res.remappedSlots.length && !isStaffCloudAccount()) {
+    clearMgrTouchedStaffOverlays(targetMk, dayNum, res.remappedSlots);
+  }
   addDayActivityLog(dayNum, `🚫 QL bỏ khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""}) — Ghi chú: ${res.item.reason} → BC ${fmt(d.ckDvReport.total)}đ`);
   try { auditLog("Loại trừ khoản CK DV", `Ngày ${dayNum}/${getMonthKey()} • ${fmt(amt)}đ • ${it.ref || it.date || ""} • Lý do: ${res.item.reason}`); } catch {}
   saveDB(`${getMonthKey()}/day/${dayNum}`);
@@ -416,6 +366,9 @@ export async function managerExcludeCkItem(dayNum, id) {
 
 export async function managerEditExcludedCkNote(dayNum, exclIdx) {
   if (blockIfStaffCloudAccount("Sửa ghi chú khoản CK DV đã loại trừ")) return;
+  const modalMk = getCkDvActionTargetMk();
+  const targetMk = modalMk || getMonthKey();
+  if (modalMk && getMonthKey() !== modalMk) return;
   let m = ensureMonth(); let d = m.days[dayNum];
   let rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.excludedItems)) return;
@@ -424,7 +377,7 @@ export async function managerEditExcludedCkNote(dayNum, exclIdx) {
   if (!it || !it.manualExcluded) return;
   const origSig = `${Math.round(Number(it.amount) || 0)}|${it.ref || ""}|${it.date || ""}|${it.desc || ""}`;
   const nextNote = await uiPrompt(`Sửa ghi chú cho khoản đã bỏ (${fmt(it.amount)} đ — ${it.ref || it.date || ""}):`, it.reason || "");
-  if (nextNote === null) return;
+  if (nextNote === null || getMonthKey() !== targetMk) return;
   const cleanNextNote = String(nextNote).trim().slice(0, 200);
   if (!cleanNextNote) { uiAlert("⚠️ Ghi chú không được để trống!"); return; }
   m = ensureMonth(); d = m.days[dayNum];
@@ -446,6 +399,9 @@ export async function managerEditExcludedCkNote(dayNum, exclIdx) {
 
 export async function managerRestoreExcludedCkItem(dayNum, exclIdx) {
   if (blockIfStaffCloudAccount("Khôi phục khoản CK DV vào danh sách")) return;
+  const modalMk = getCkDvActionTargetMk();
+  const targetMk = modalMk || getMonthKey();
+  if (modalMk && getMonthKey() !== modalMk) return;
   let m = ensureMonth(); let d = m.days[dayNum];
   let rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.excludedItems)) return;
@@ -454,6 +410,7 @@ export async function managerRestoreExcludedCkItem(dayNum, exclIdx) {
   if (!it || !it.manualExcluded) return;
   const origSig = `${Math.round(Number(it.amount) || 0)}|${it.ref || ""}|${it.date || ""}|${it.desc || ""}`;
   if (!(await uiConfirm(`Đưa khoản ${fmt(it.amount)} đ (${it.ref || it.date || ""}) QUAY LẠI danh sách Báo cáo CK DV?\nTổng Ghi có CK DV sẽ cộng thêm ${fmt(it.amount)} đ.`))) return;
+  if (getMonthKey() !== targetMk) return;
   m = ensureMonth(); d = m.days[dayNum];
   rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.excludedItems)) { renderCkDvDetailModal(); return; }

@@ -5,7 +5,8 @@ import { buildStaffErpHashes } from "../pure/erp-hash.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { clampImportMoneyInt, isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
 import { compareRankTuples } from "../pure/report-staff-names.js";
-import { clearMgrTouchedStaffOverlays, closeUploadModal } from "./01-upload-parse-files.js";
+import { clearMgrTouchedStaffOverlays, markSharedReportPulled } from "./00-reports-core-helpers.js";
+import { closeUploadModal } from "./01-upload-parse-files.js";
 import { dedupeCsvTokens, dedupeDayDataSilent } from "../pure/data-sanitize.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { expandPaymentGroups, setShowZeroPaymentRows } from "../state/render.js";
@@ -17,7 +18,6 @@ import { hasFullManagerPrivilege, isStaffCloudAccount } from "../undo-auth-admin
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { managerPreviewStaffMode, undoHistoryStack } from "../state/undo-auth-admin.js";
-import { markSharedReportPulled } from "./03-smart-import.js";
 import { matchCcqPairs, matchCcqPairsDetailed } from "./06-import-commit.js";
 import { mergeCardPoolInto } from "./11-card-claims.js";
 import { openBccsCcqModal } from "./07-bccs-ccq.js";
@@ -31,6 +31,10 @@ import { staffConfigUnlocked } from "../state/print-export-storage.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 
 export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames, targetSlotsFilter, reconcileMeta) {
+  if (payload && payload.targetMk && getMonthKey() !== payload.targetMk) {
+    setLastUploadCommitOutcome("cancelled");
+    return;
+  }
   const m = ensureMonth();
   const { day, type, knownSums, fileReportedTotal } = payload;
   const d = m.days[day];
@@ -123,7 +127,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
 
   d.splitBM = null;
   d.splitDV = null;
-  if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(day);
+  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(day) : false;
   if (!isStaffMode) clearMgrTouchedStaffOverlays(getMonthKey(), day, appliedSlotIndices);
   const tempTag = replacedTempLog.length ? ` • Đổi cột ngày ${day}: ${replacedTempLog.join(", ")}` : "";
   const scopeLogTag = isStaffMode
@@ -132,7 +136,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   addDayActivityLog(day, `⬆️ Nạp ${typeNames[type] || type} (${totalImportedRows} dòng)${tempTag}${scopeLogTag}`);
   dedupeDayDataSilent(d);
   setLastUploadCommitOutcome("committed");
-  saveDB(willModifyMeta ? [`${getMonthKey()}/meta`, `${getMonthKey()}/day/${day}`] : `${getMonthKey()}/day/${day}`);
+  saveDB((willModifyMeta || mergeInv) ? [`${getMonthKey()}/meta`, `${getMonthKey()}/day/${day}`] : `${getMonthKey()}/day/${day}`);
   renderApp();
 
   const testPrefix = managerPreviewStaffMode ? "[🔬 CHẾ ĐỘ TEST SANDBOX — CHỈ CHẠY THỬ, KHÔNG LƯU MÁY / KHÔNG ĐẨY CLOUD]\n\n" : "";

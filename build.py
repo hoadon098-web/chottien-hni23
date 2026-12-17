@@ -52,6 +52,20 @@ ASSET_FILES = [
     "toroi.b64",
     "html2canvas.min.js",  # V19.1: in PDF trên điện thoại, chỉ tải khi cần (src/js/modules/print-export-storage/10-print-pdf.js)
 ]
+EXTRAS_FILES = ("toroi.b64", "html2canvas.min.js")
+CHUNK_FILES = ("chunk-reports.js", "chunk-export.js", "chunk-admin.js")
+CHUNKS_SHELL_STR = ', "./chunk-reports.js", "./chunk-export.js", "./chunk-admin.js"'
+
+
+def compute_extras_version():
+    h = hashlib.sha256()
+    for name in EXTRAS_FILES:
+        h.update(name.encode("utf-8"))
+        h.update(b"\0")
+        with open(os.path.join(SRC, "assets", name), "rb") as f:
+            h.update(f.read())
+        h.update(b"\0")
+    return h.hexdigest()[:12]
 
 
 def read_css(name):
@@ -69,7 +83,7 @@ def read_text(rel_path):
 
 
 def next_app_version(ver_str):
-    m = re.match(r"^V(\d+)\.([0-5])$", str(ver_str or "").strip())
+    m = re.match(r"^V(\d+)\.([0-5])$", str(ver_str or "").strip(), re.ASCII)
     if not m:
         raise RuntimeError(
             f"APP_VERSION khong hop le ({ver_str!r}). Quy tac phien ban: V10.0..V10.5 -> V11.0 (chi gom 2 phan V<chinh>.<0..5>)."
@@ -83,11 +97,11 @@ def next_app_version(ver_str):
 
 def detect_app_version():
     core_js = read_text(APP_VERSION_JS)
-    m = re.search(r'const\s+APP_VERSION\s*=\s*"(V[\d.]+)"', core_js)
+    m = re.search(r'const\s+APP_VERSION\s*=\s*"(V[\d.]+)"', core_js, re.ASCII)
     if not m:
         raise RuntimeError("Khong tim thay const APP_VERSION trong src/js/app-version.js")
     ver = m.group(1)
-    if not re.match(r"^V\d+\.[0-5]$", ver):
+    if not re.match(r"^V\d+\.[0-5]$", ver, re.ASCII):
         raise RuntimeError(
             f"APP_VERSION={ver!r} sai dinh dang! Phai theo quy tac V10.0, V10.1 ... V10.5 -> V11.0 (V<major>.<0..5>)."
         )
@@ -105,6 +119,7 @@ def bump_app_version_in_source():
         rf'\g<1>{new_ver}\g<2>',
         content,
         count=1,
+        flags=re.ASCII,
     )
     if cnt != 1:
         raise RuntimeError("Khong the cap nhat const APP_VERSION trong src/js/app-version.js")
@@ -159,6 +174,28 @@ def bundle_es_modules():
     return res.stdout.rstrip("\n")
 
 
+def bundle_es_modules_chunks():
+    """Tach cac module ES thanh phan loi (core) + 3 chunk tai luoi (chunk-reports.js, chunk-export.js, chunk-admin.js)."""
+    node_bin = shutil.which("node")
+    if node_bin is None:
+        raise RuntimeError("Build can Node.js de gom module ES (khong tim thay lenh node)")
+    if not os.path.isdir(os.path.join(MINIFY_DIR, "node_modules", "esbuild")):
+        raise RuntimeError("Build can esbuild de gom module ES: chay 'cd tools/minify && npm ci' truoc")
+    res = subprocess.run(
+        [node_bin, os.path.join(MINIFY_DIR, "bundle-modules.mjs"), "--chunks-json"],
+        cwd=MINIFY_DIR,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if res.returncode != 0 or not res.stdout.strip():
+        raise RuntimeError(f"Tach chunk ES module that bai:\n{res.stderr}")
+    data = json.loads(res.stdout)
+    if not data.get("core") or not isinstance(data.get("chunks"), dict):
+        raise RuntimeError("bundle-modules.mjs --chunks-json tra ve du lieu khong hop le")
+    return data
+
+
 def bundle_worker_gateway(node_bin, worker_js):
     """V18.3: gom worker/src/*.js -> worker/hni23-gateway.js (file deploy). Trên CI: file đã commit phải khớp bản gom mới."""
     if not os.path.isdir(os.path.join(MINIFY_DIR, "node_modules", "esbuild")):
@@ -196,14 +233,18 @@ def compact_css_for_bundle(css_txt):
 # Không dùng 'unsafe-inline' / 'unsafe-eval' cho script: chuỗi HTML lỡ chứa <script> / onclick=... cũng không chạy.
 CSP_MARKER = "<!-- @@CSP@@ -->"
 CSP_SCRIPT_HOSTS = [
-    "https://www.gstatic.com",  # Firebase JS SDK
+    "https://www.gstatic.com",  # Firebase JS SDK & reCAPTCHA
+    "https://www.google.com/recaptcha/",  # Firebase App Check reCAPTCHA v3
+    "https://www.recaptcha.net/recaptcha/",  # reCAPTCHA fallback domain
     "https://*.firebasedatabase.app",  # Realtime Database (kiểu long-polling nạp bằng thẻ <script>)
     "https://*.firebaseio.com",
     "https://apis.google.com",  # Firebase Auth nạp sẵn trên điện thoại / Safari
-    "blob:",  # pdf.js trong công cụ tờ rơi: worker đọc PDF tự importScripts từ blob (chỉ code đã chạy mới tạo được blob)
+    "blob:",  # pdf.js trong công cụ tờ rơi + chunk fallback trên file://
 ]
 CSP_CONNECT_HOSTS = [
-    "https://*.googleapis.com",  # Firebase Auth (identitytoolkit, securetoken)
+    "https://*.googleapis.com",  # Firebase Auth & App Check (identitytoolkit, securetoken, firebaseappcheck)
+    "https://www.google.com/recaptcha/",
+    "https://www.recaptcha.net/recaptcha/",
     "https://*.firebasedatabase.app",
     "wss://*.firebasedatabase.app",
     "https://*.firebaseio.com",
@@ -261,7 +302,7 @@ def build_csp(script_hashes):
         "img-src 'self' data: blob:",
         "font-src 'self' data:",
         "connect-src 'self' " + " ".join(CSP_CONNECT_HOSTS),
-        "frame-src 'self' https://*.firebaseapp.com",
+        "frame-src 'self' https://*.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/",
         "worker-src 'self' blob:",
         "manifest-src 'self'",
         "object-src 'none'",
@@ -308,10 +349,15 @@ def assemble_html(app_version, minify=False):
     cfg_json = json.dumps(cfg_obj, ensure_ascii=False, separators=(",", ":"))
 
     guard_js = read_text("js/00-store-switch-guard.js").strip("\n")
-    sw_tpl_raw = read_text("sw.template.js")
+    sw_tpl_raw = (
+        read_text("sw.template.js")
+        .replace("@@EXTRAS_VERSION@@", compute_extras_version())
+        .replace("@@CHUNKS_SHELL@@", CHUNKS_SHELL_STR)
+    )
     sw_tpl_json = json.dumps(sw_tpl_raw, ensure_ascii=False)
-    # APP_VERSION (script thuong) dung truoc, roi khoi module ES gom bang esbuild.
-    main_js = "\n".join([read_text(APP_VERSION_JS).rstrip("\n"), bundle_es_modules()])
+    # APP_VERSION (script thuong) dung truoc, roi khoi module ES loi gom bang esbuild.
+    chunks_bundle = bundle_es_modules_chunks()
+    main_js = "\n".join([read_text(APP_VERSION_JS).rstrip("\n"), chunks_bundle["core"]])
     sw_marker = '"@@SW_TEMPLATE_JSON@@"'
     if main_js.count(sw_marker) != 1:
         raise RuntimeError("Thieu (hoac thua) chuoi giu cho \"@@SW_TEMPLATE_JSON@@\" trong src/js/modules/boot/boot.js")
@@ -322,14 +368,27 @@ def assemble_html(app_version, minify=False):
     toroi_html = read_text("toroi/overlay.html").strip("\n")
     toroi_js = read_text("toroi/host.js").strip("\n")
 
+    chunk_names = list(CHUNK_FILES)
+    chunk_codes = [chunks_bundle["chunks"][fn] for fn in chunk_names]
+
     if minify:
-        guard_js, main_js, polish_js, toroi_js = minify_js_snippets([guard_js, main_js, polish_js, toroi_js])
+        minified = minify_js_snippets([guard_js, main_js, polish_js, toroi_js, *chunk_codes])
+        guard_js, main_js, polish_js, toroi_js = minified[:4]
+        chunk_codes = minified[4:]
+
+    chunks_out = dict(zip(chunk_names, chunk_codes))
+    chunk_tags = []
+    for fn, code in chunks_out.items():
+        short = fn.removeprefix("chunk-").removesuffix(".js")
+        gz_b64 = base64.b64encode(gzip.compress(code.encode("utf-8"), mtime=0)).decode("ascii")
+        chunk_tags.append(f'<script id="hni23-chunk-{short}" type="application/octet-stream">{gz_b64}</script>')
 
     parts = [
         head_html.rstrip("\n"),
         body_html,
         f'<script id="hni23-embedded-data" type="application/json">{emb_json}</script>',
         f'<script id="hni23-cloud-config" type="application/json">{cfg_json}</script>',
+        *chunk_tags,
         f"<script>\n{guard_js}\n</script>",
         f"<script>{main_js}\n</script>",
         f"<script>\n{polish_js}\n</script>",
@@ -341,7 +400,7 @@ def assemble_html(app_version, minify=False):
         "",
         "</body></html>",
     ]
-    return "\ufeff" + inject_csp("\n".join(parts)), rules_formatted
+    return "\ufeff" + inject_csp("\n".join(parts)), rules_formatted, chunks_out
 
 
 def check_js_syntax(js_snippets):
@@ -417,7 +476,7 @@ def check_csp(html_txt):
     print(f"  ✓ CSP OK (script-src khong unsafe-inline, {script_src.count('sha256-')} ma bam)")
 
 
-def run_checks(out_dir, html_out, app_version):
+def run_checks(out_dir, html_out, app_version, chunks_out=None):
     # 1. Validate JSON outputs
     for rel in ["firebase.rules.json", "manifest.webmanifest"]:
         p = os.path.join(ROOT if rel == "firebase.rules.json" else out_dir, rel)
@@ -442,9 +501,10 @@ def run_checks(out_dir, html_out, app_version):
     assert len(toroi_txt) > 100_000 and 'window.__HNI_TOROI_B64="' in toroi_txt, "toroi.b64 khong hop le hoac qua nho"
     print(f"  ✓ toroi.b64 OK ({len(toroi_txt):,} bytes)")
 
-    # 3. Extract all JS blocks from built index.html + sw.js + toroi.b64 and run cross-platform JS syntax check
+    # 3. Extract all JS blocks from built index.html + sw.js + toroi.b64 + chunk-*.js and run cross-platform JS syntax check
     snippets = []
     idx = 0
+    core_script_bytes = 0
     for m in re.finditer(r"<script([^>]*)>([\s\S]*?)</script>", html_out):
         attrs, body = m.group(1), m.group(2)
         if 'type="application/json"' in attrs or 'type="application/octet-stream"' in attrs:
@@ -452,11 +512,41 @@ def run_checks(out_dir, html_out, app_version):
                 json.loads(body)
             continue
         idx += 1
+        b_len = len(body.encode("utf-8"))
+        if b_len > core_script_bytes:
+            core_script_bytes = b_len
         snippets.append((f"index.html script #{idx}", body))
     sw_txt = open(os.path.join(out_dir, "sw.js"), "r", encoding="utf-8").read()
     assert app_version in sw_txt, "sw.js khong chua APP_VERSION"
-    assert "./toroi.b64" in sw_txt, "sw.js thieu ./toroi.b64 trong SHELL"
+    assert "@@APP_VERSION@@" not in sw_txt and "@@EXTRAS_VERSION@@" not in sw_txt and "@@CHUNKS_SHELL@@" not in sw_txt, "sw.js con placeholder chua thay"
+    shell_m = re.search(r"const\s+SHELL\s*=\s*\[([^\]]*)\]", sw_txt)
+    assert shell_m, "sw.js thieu SHELL"
+    assert "toroi.b64" not in shell_m.group(1) and "html2canvas.min.js" not in shell_m.group(1), "SHELL khong duoc precache toroi.b64/html2canvas.min.js"
+    assert "hni-extras-" in sw_txt and "./toroi.b64" in sw_txt and "./html2canvas.min.js" in sw_txt, "sw.js thieu cache rieng cho toroi.b64/html2canvas.min.js"
     assert f"./{FONTS_CSS_OUT}" in sw_txt, f"sw.js thieu ./{FONTS_CSS_OUT} (cache font)"
+
+    total_chunk_bytes = 0
+    for fn in CHUNK_FILES:
+        cp = os.path.join(out_dir, fn)
+        assert os.path.isfile(cp) and os.path.getsize(cp) > 0, f"Thieu hoac rong chunk file: {cp}"
+        chunk_txt = open(cp, "r", encoding="utf-8").read().rstrip("\n")
+        if chunks_out is not None:
+            assert chunk_txt == chunks_out[fn], f"{fn} tren dia khong khop ket qua bundle"
+        assert f"./{fn}" in shell_m.group(1), f"sw.js SHELL thieu ./{fn}"
+        short = fn.removeprefix("chunk-").removesuffix(".js")
+        m_emb = re.search(rf'<script id="hni23-chunk-{re.escape(short)}" type="application/octet-stream">([^<]*)</script>', html_out)
+        assert m_emb, f"index.html thieu the nhung #hni23-chunk-{short}"
+        decoded_chunk = gzip.decompress(base64.b64decode(m_emb.group(1).strip())).decode("utf-8")
+        assert decoded_chunk == chunk_txt, f"#hni23-chunk-{short} gzip khong khop {fn}"
+        total_chunk_bytes += len(chunk_txt.encode("utf-8"))
+        snippets.append((fn, chunk_txt))
+
+    assert total_chunk_bytes > 400_000, f"Tong dung luong chunk qua nho ({total_chunk_bytes} bytes)"
+    assert core_script_bytes > 0 and total_chunk_bytes / (core_script_bytes + total_chunk_bytes) >= 0.25, (
+        f"Ty le tach code chua dat: core={core_script_bytes:,}, chunks={total_chunk_bytes:,}"
+    )
+    print(f"  ✓ Code splitting OK: core {core_script_bytes:,} bytes, 3 chunks {total_chunk_bytes:,} bytes (+gzip fallback)")
+
     fonts_txt = open(os.path.join(out_dir, FONTS_CSS_OUT), "r", encoding="utf-8").read()
     assert fonts_txt.count("@font-face") >= 8 and "font/woff2" in fonts_txt, f"{FONTS_CSS_OUT} khong hop le"
     snippets.append(("sw.js", sw_txt))
@@ -473,17 +563,11 @@ def run_checks(out_dir, html_out, app_version):
         print(f"  ℹ️ Nhac nho: Kiem tra & cap nhat HUONG_DAN_SU_DUNG.md neu ban {app_version} co thay doi cach dung!")
 
     # 4. Run Node unit test suites
-    test_names = [
-        "core.test.js",
-        "m1-reports-import.test.js",
-        "m2-cloud-security.test.js",
-        "m3-ui-state.test.js",
-        "worker-gateway.test.js",
-    ]
+    tests_dir = os.path.join(ROOT, "tests")
     suite_paths = [
-        os.path.join(ROOT, "tests", name)
-        for name in test_names
-        if os.path.isfile(os.path.join(ROOT, "tests", name))
+        os.path.join(tests_dir, name)
+        for name in sorted(os.listdir(tests_dir))
+        if name.endswith(".test.js") and os.path.isfile(os.path.join(tests_dir, name))
     ]
     node_bin = shutil.which("node")
     worker_js = os.path.join(ROOT, "worker", "hni23-gateway.js")
@@ -533,13 +617,37 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
     out_dir = os.path.abspath(out_arg) if out_arg else os.path.join(ROOT, f"web_{app_version}")
     os.makedirs(out_dir, exist_ok=True)
 
+    scripts_dir = os.path.join(ROOT, "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import gen_firebase_rules  # noqa: E402
+    if os.environ.get("CI"):
+        mismatches, _ = gen_firebase_rules.sync_firebase_rules(check=True, sync_root=sync_root_rules)
+        if mismatches:
+            raise RuntimeError(
+                "Firebase Rules chua khop src/firebase.rules.src.json ("
+                + ", ".join(mismatches)
+                + ") — chay 'python3 scripts/gen_firebase_rules.py' roi commit file nay"
+            )
+    else:
+        gen_firebase_rules.sync_firebase_rules(check=False, sync_root=sync_root_rules)
+
     # Luon build ban day du truoc: kiem tra + unit test chay tren ban nay (de doc, dung so dong).
     # --minify chi thu gon JS o buoc cuoi, sau khi moi kiem tra deu dat.
-    html_out, rules_formatted = assemble_html(app_version)
+    html_out, rules_formatted, chunks_out = assemble_html(app_version)
     with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8", newline="\n") as f:
         f.write(html_out)
+    for fn, code in chunks_out.items():
+        with open(os.path.join(out_dir, fn), "w", encoding="utf-8", newline="\n") as f:
+            f.write(code + "\n")
 
-    sw_out = read_text("sw.template.js").replace("@@APP_VERSION@@", app_version)
+    extras_version = compute_extras_version()
+    sw_out = (
+        read_text("sw.template.js")
+        .replace("@@APP_VERSION@@", app_version)
+        .replace("@@EXTRAS_VERSION@@", extras_version)
+        .replace("@@CHUNKS_SHELL@@", CHUNKS_SHELL_STR)
+    )
     with open(os.path.join(out_dir, "sw.js"), "w", encoding="utf-8", newline="\n") as f:
         f.write(sw_out)
 
@@ -553,22 +661,29 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
             f.write(rules_formatted + "\n")
 
     print(f"✅ Build thanh cong {app_version} -> {out_dir}")
-    print(f"   10 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG")
+    print(f"   13 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG + 3 chunk JS ({', '.join(CHUNK_FILES)})")
     if run_verify:
         print("🔍 Dang kiem tra tu dong...")
-        run_checks(out_dir, html_out, app_version)
+        run_checks(out_dir, html_out, app_version, chunks_out)
         print("✅ Tat ca kiem tra build deu DAT!")
     if minify:
-        min_html, _ = assemble_html(app_version, minify=True)
+        min_html, _, min_chunks = assemble_html(app_version, minify=True)
         if run_verify:
             snippets = [
                 (f"index.html (minify) script #{i + 1}", m.group(2))
                 for i, m in enumerate(re.finditer(r"<script([^>]*)>([\s\S]*?)</script>", min_html))
                 if 'type="application/' not in m.group(1)
-            ]
+            ] + [(f"{fn} (minify)", code) for fn, code in min_chunks.items()]
             check_js_syntax(snippets)
+            for fn, code in min_chunks.items():
+                short = fn.removeprefix("chunk-").removesuffix(".js")
+                m_emb = re.search(rf'<script id="hni23-chunk-{re.escape(short)}" type="application/octet-stream">([^<]*)</script>', min_html)
+                assert m_emb and gzip.decompress(base64.b64decode(m_emb.group(1).strip())).decode("utf-8") == code, f"Minified {fn} gzip mismatch"
         with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8", newline="\n") as f:
             f.write(min_html)
+        for fn, code in min_chunks.items():
+            with open(os.path.join(out_dir, fn), "w", encoding="utf-8", newline="\n") as f:
+                f.write(code + "\n")
         print(f"🗜️ Da thu gon JS: index.html {len(html_out.encode('utf-8')):,} -> {len(min_html.encode('utf-8')):,} bytes")
     return out_dir, app_version
 

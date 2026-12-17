@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unified E2E runner for Chốt Tiền HNI23 (Tier 1..4 = 292 checks + Tier 5 V12.3 workflows).
+Unified E2E runner for Chốt Tiền HNI23 (388 checks across 10 tiers: Tiers 1..9 + Tier 10 V19.5 Phases 1..3).
 Usage:
   python3 tests/e2e/run_e2e.py --tier all
   python3 tests/e2e/run_e2e.py --tier 1 --feature F14
@@ -34,6 +34,7 @@ import tier6_sync
 import tier7_staff
 import tier8_v15
 import tier9_mobile
+import tier10_v195
 
 CheckTuple = tuple[str, str, str, Callable[[HNI23Harness], None]]
 
@@ -49,8 +50,9 @@ def collect_checks(tier: str, feature: str | None, filt: str | None) -> list[tup
         7: tier7_staff.get_checks(),
         8: tier8_v15.get_checks(),
         9: tier9_mobile.get_checks(),
+        10: tier10_v195.get_checks(),
     }
-    selected_tiers = [1, 2, 3, 4, 5, 6, 7, 8, 9] if tier == "all" else [int(tier)]
+    selected_tiers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] if tier == "all" else [int(tier)]
     out: list[tuple[int, CheckTuple]] = []
     feat_re = re.compile(rf"\b{re.escape(feature.upper())}\b") if feature else None
     filt_low = filt.lower() if filt else ""
@@ -92,6 +94,7 @@ def _run_worker_chunk(web_dir_str: str, items: list[tuple[int, int, str]], prog_
         7: {c[0]: c for c in tier7_staff.get_checks()},
         8: {c[0]: c for c in tier8_v15.get_checks()},
         9: {c[0]: c for c in tier9_mobile.get_checks()},
+        10: {c[0]: c for c in tier10_v195.get_checks()},
     }
     out: list[dict] = []
     with HNI23Harness(web_dir=Path(web_dir_str)) as harness:
@@ -131,8 +134,8 @@ def _run_worker_chunk(web_dir_str: str, items: list[tuple[int, int, str]], prog_
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run Chốt Tiền HNI23 Playwright E2E suite")
-    parser.add_argument("--tier", choices=["1", "2", "3", "4", "5", "6", "7", "8", "9", "all"], default="all")
-    parser.add_argument("--feature", default=None, help="Filter by feature tag e.g. F1..F25")
+    parser.add_argument("--tier", choices=["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "all"], default="all")
+    parser.add_argument("--feature", default=None, help="Filter by feature tag e.g. F1..F36, SYNC, STAFF, V195")
     parser.add_argument("--filter", default=None, help="Case-insensitive substring filter on ID/description")
     parser.add_argument("--workers", type=int, default=1, help="Number of parallel worker browsers (default: 1)")
     parser.add_argument("--shard", default=None, help="Optional 1-based shard slice K/N (e.g. 1/3)")

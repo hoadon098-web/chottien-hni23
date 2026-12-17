@@ -5,13 +5,13 @@ import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/
 import { autoSplit } from "../pure/deposit-split.js";
 import { BM_ROWS, DEFAULT_STAFF, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, createEmptyDay, dedupeMonthDataSilent, hasOwn } from "../pure/data-sanitize.js";
-import { dedupeCkDvReportItems } from "../reports-import/12-ckdv-claims.js";
+import { clearMgrTouchedStaffOverlays, dedupeCkDvReportItems, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { fmt } from "../pure/format-vn.js";
 import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
 import { getInheritedTemplateForNewMonth, getMonthKey, saveDB } from "./01-core-dialogs-state.js";
-import { getPendingCardClaimState } from "../reports-import/11-card-claims.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
 import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
@@ -206,6 +206,7 @@ export function ensureMonth() {
 export function runManualDataDedupeAndCleanup() {
   if (blockIfStaffCloudAccount("Gỡ trùng lặp & dọn sạch dữ liệu tháng")) return;
   const m = ensureMonth();
+  const mk = getMonthKey();
   const stats = dedupeMonthDataSilent(m);
   // gỡ cả khoản CK DV trùng mã giao dịch (bỏ qua ngày đã khóa sổ)
   if (m.days && typeof m.days === "object") {
@@ -214,6 +215,12 @@ export function runManualDataDedupeAndCleanup() {
       if (!dd || !dd.ckDvReport || isDayLocked(i)) continue;
       const r = dedupeCkDvReportItems(dd);
       if (r.removed) { stats.totalFixed += r.removed; addDayActivityLog(i, `🏦 Gỡ ${r.removed} khoản CK DV trùng mã giao dịch (−${fmt(r.removedAmt)}đ)`); }
+      if (r.changedSlots && r.changedSlots.length) {
+        dd.splitBM = null;
+        dd.splitDV = null;
+        if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(m, i);
+        if (typeof clearMgrTouchedStaffOverlays === "function") clearMgrTouchedStaffOverlays(mk, i, r.changedSlots);
+      }
     }
   }
   if (stats.totalFixed > 0) {

@@ -38,6 +38,12 @@ function tgHelpText(storeName) {
   ].join("\n");
 }
 
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {WorkerDeps} [deps]
+ */
 export async function loadStoreNotifyCfg(env, accessToken, storeId, deps) {
   const [rawSecPub, secCfg] = await Promise.all([
     rtdbRequest(env, accessToken, `stores/${storeId}/securityPublic`, null, deps).catch(() => null),
@@ -51,16 +57,34 @@ export async function loadStoreNotifyCfg(env, accessToken, storeId, deps) {
 // V15.5: lệnh tra cứu Telegram — đọc Firebase lỗi thì báo rõ "chưa đọc được", không trả "0đ / chưa có số liệu" sai sự thật.
 export const TG_READ_FAIL_TEXT = "⚠️ Chưa đọc được số liệu từ Firebase (mạng hoặc máy chủ đang lỗi). Vui lòng thử lại sau ít phút.";
 class TgLookupReadError extends Error {}
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {string} mk
+ * @param {number} day
+ * @param {WorkerDeps} [deps]
+ */
 async function loadLookupDayData(env, accessToken, storeId, mk, day, deps) {
   const r = await loadCronDayData(env, accessToken, storeId, mk, day, deps);
   if (r.dataReadError) throw new TgLookupReadError(r.readError);
   return r;
 }
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {string} mk
+ * @param {WorkerDeps} [deps]
+ */
 async function loadLookupMonthData(env, accessToken, storeId, mk, deps) {
   const r = await loadMonthData(env, accessToken, storeId, mk, deps);
   if (r.readError) throw new TgLookupReadError(r.readError);
   return r;
 }
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, storeName: string, text: string, nowMs: number, deps?: WorkerDeps }} args
+ */
 export async function answerTelegramCommand(args) {
   try {
     return await answerTelegramCommandInner(args);
@@ -70,6 +94,9 @@ export async function answerTelegramCommand(args) {
   }
 }
 
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, storeName: string, text: string, nowMs: number, deps?: WorkerDeps }} opts
+ */
 async function answerTelegramCommandInner({ env, accessToken, storeId, storeName, text, nowMs, deps }) {
   const parsed = parseTelegramCommand(text);
   if (!parsed) return "";
@@ -153,6 +180,7 @@ async function tgSend(token, chatId, text, replyTo, deps, replyMarkup) {
   const parts = splitTelegramText(text);
   let ok = true;
   for (let i = 0; i < parts.length; i++) {
+    /** @type {Record<string, any>} */
     const body = { ...buildTelegramPayload(chatId, parts[i]) };
     if (replyTo && i === 0) body.reply_to_message_id = replyTo;
     if (replyMarkup && i === parts.length - 1) body.reply_markup = replyMarkup;
@@ -251,6 +279,9 @@ export function buildTgStaffPicker(dayObj, monthStaff, ym) {
 }
 
 // Trả về { edit?: {text, markup}, send?: {text, markup}, toast?: string } cho 1 lần bấm nút.
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, storeName: string, data: string, nowMs: number, deps?: WorkerDeps }} args
+ */
 export async function answerTelegramCallback(args) {
   try {
     return await answerTelegramCallbackInner(args);
@@ -260,6 +291,9 @@ export async function answerTelegramCallback(args) {
   }
 }
 
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, storeName: string, data: string, nowMs: number, deps?: WorkerDeps }} opts
+ */
 async function answerTelegramCallbackInner({ env, accessToken, storeId, storeName, data, nowMs, deps }) {
   const vn = getVietnamDateParts(nowMs);
   const today = { year: vn.year, month: vn.month, day: vn.day };
@@ -348,22 +382,41 @@ async function answerTelegramCallbackInner({ env, accessToken, storeId, storeNam
   return { toast: "Nút đã cũ, gõ /menu để mở lại bảng nút." };
 }
 
-function timingSafeEqualStr(a, b) {
+export async function timingSafeEqualStr(a, b) {
   const x = String(a || "");
   const y = String(b || "");
-  if (!x || x.length !== y.length) return false;
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
-  return diff === 0;
+  const enc = new TextEncoder();
+  const [hx, hy] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(x)),
+    crypto.subtle.digest("SHA-256", enc.encode(y))
+  ]);
+  let eq = false;
+  if (typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.timingSafeEqual === "function") {
+    eq = crypto.subtle.timingSafeEqual(hx, hy);
+  } else {
+    const bx = new Uint8Array(hx);
+    const by = new Uint8Array(hy);
+    let diff = 0;
+    for (let i = 0; i < bx.length; i++) diff |= bx[i] ^ by[i];
+    eq = diff === 0;
+  }
+  return eq && x.length > 0 && y.length > 0;
 }
 
+/**
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @param {WorkerDeps} [deps]
+ * @param {string} [rawStoreId]
+ */
 export async function handleTelegramWebhook(request, env, deps, rawStoreId) {
   const storeId = sanitizeStoreId(rawStoreId);
   if (!storeId) return new Response("bad store", { status: 404 });
   const accessToken = await getGoogleAccessToken(env, deps);
   const hook = await rtdbRequest(env, accessToken, `stores/${storeId}/notifyBotHook`, null, deps).catch(() => null);
   const given = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
-  if (!hook || !timingSafeEqualStr(given, hook.secret)) return new Response("forbidden", { status: 403 });
+  const expectedSecret = hook && typeof hook === "object" ? hook.secret : "";
+  if (!hook || !(await timingSafeEqualStr(given, expectedSecret))) return new Response("forbidden", { status: 403 });
 
   const update = await request.json().catch(() => null);
   const cbq = update && update.callback_query;
@@ -466,6 +519,11 @@ function randomHex(bytes) {
   return Array.from(a, b => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @param {WorkerDeps} [deps]
+ */
 export async function handleTelegramWebhookSetup(request, env, deps) {
   const body = await request.json().catch(() => ({}));
   const auth = await verifyGatewayCaller(request, env, body.storeId, ["region", "admin", "manager"], deps);
@@ -479,19 +537,41 @@ export async function handleTelegramWebhookSetup(request, env, deps) {
   }
   const secret = randomHex(24);
   const hookUrl = `${new URL(request.url).origin}${TG_WEBHOOK_PREFIX}${auth.storeId}`;
-  await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifyBotHook`, {
+  const hookPath = `stores/${auth.storeId}/notifyBotHook`;
+  let prevHook = null;
+  let hadPrevRead = false;
+  try {
+    prevHook = await rtdbRequest(env, auth.accessToken, hookPath, null, deps);
+    hadPrevRead = true;
+  } catch {}
+  const restorePrevHook = async () => {
+    if (!hadPrevRead) return;
+    if (prevHook && typeof prevHook === "object") {
+      await rtdbRequest(env, auth.accessToken, hookPath, { method: "PUT", body: prevHook }, deps).catch(() => {});
+    } else {
+      await rtdbRequest(env, auth.accessToken, hookPath, { method: "DELETE" }, deps).catch(() => {});
+    }
+  };
+  await rtdbRequest(env, auth.accessToken, hookPath, {
     method: "PUT",
     body: { secret, url: hookUrl, setAt: new Date(getNowMs(deps)).toISOString(), by: auth.email || auth.uid }
   }, deps);
   const fetchImpl = getFetch(deps);
   const tgBase = `https://api.telegram.org/bot${encodeURIComponent(channelCfg.tgBotToken)}`;
-  const res = await fetchImpl(`${tgBase}/setWebhook`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: hookUrl, secret_token: secret, allowed_updates: ["message", "edited_message", "callback_query"], drop_pending_updates: true })
-  });
+  let res;
+  try {
+    res = await fetchImpl(`${tgBase}/setWebhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: hookUrl, secret_token: secret, allowed_updates: ["message", "edited_message", "callback_query"], drop_pending_updates: true })
+    });
+  } catch (e) {
+    await restorePrevHook();
+    throw e;
+  }
   const j = await res.json().catch(() => ({}));
   if (!res.ok || j.ok === false) {
+    await restorePrevHook();
     return jsonResponse({ ok: false, error: "TELEGRAM_SET_WEBHOOK_FAILED", message: j.description || `Telegram HTTP ${res.status}` }, 502, request, env);
   }
   await fetchImpl(`${tgBase}/setMyCommands`, {

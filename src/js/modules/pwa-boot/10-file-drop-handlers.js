@@ -2,11 +2,9 @@
 
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui.js";
 import { processCloudProfileFileObject } from "../cloud-sync/04-cloud-profile-file.js";
+import { callChunkFn } from "../core/chunk-loader.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
-import { processJsonFileObject } from "../print-export-storage/04-month-backup-storage.js";
-import { openUploadModal, processReportFileObject } from "../reports-import/01-upload-parse-files.js";
-import { processSmartMultiFiles } from "../reports-import/03-smart-import.js";
 import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 
 // Khởi động (5–5b): kéo thả file báo cáo vào cửa sổ nạp, thanh Dữ liệu ngày và 4 nút nạp báo cáo.
@@ -56,7 +54,7 @@ export function installReportFileDropHandlers(appEl) {
       reportDragDepth = 0;
       reportDzEl.classList.remove("is-dragover");
       const file = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) processReportFileObject(file, false);
+      if (file) Promise.resolve(callChunkFn("reports", "processReportFileObject", file, false)).catch(err => console.warn(err));
     });
   }
 
@@ -103,8 +101,9 @@ export function installReportFileDropHandlers(appEl) {
         return;
       }
     }
-    if (dayNum && e.dataTransfer.files && e.dataTransfer.files.length) {
-      processSmartMultiFiles(dayNum, e.dataTransfer.files);
+    const files = (e.dataTransfer && e.dataTransfer.files) ? Array.from(e.dataTransfer.files).filter(Boolean) : [];
+    if (dayNum && files.length) {
+      Promise.resolve(callChunkFn("reports", "processSmartMultiFiles", dayNum, files)).catch(err => console.warn(err));
     }
   });
 
@@ -144,8 +143,10 @@ export function installReportFileDropHandlers(appEl) {
     }
     const file = e.dataTransfer.files && e.dataTransfer.files[0];
     if (!file) return;
-    openUploadModal(dayNum, type);
-    processReportFileObject(file, false);
+    Promise.resolve()
+      .then(() => callChunkFn("reports", "openUploadModal", dayNum, type))
+      .then(() => callChunkFn("reports", "processReportFileObject", file, false))
+      .catch(err => console.warn(err));
   });
 }
 
@@ -183,7 +184,7 @@ export function installJsonCloudGateDropHandlers() {
       jsonDragDepth = 0;
       jsonDzEl.classList.remove("is-dragover");
       const file = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) processJsonFileObject(file);
+      if (file) Promise.resolve(callChunkFn("export", "processJsonFileObject", file)).catch(err => console.warn(err));
     });
   }
 

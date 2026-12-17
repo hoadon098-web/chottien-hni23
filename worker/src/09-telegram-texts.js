@@ -70,6 +70,13 @@ export function parseMonthArg(arg, vn) {
   return { year, month };
 }
 
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} storeId
+ * @param {string} mk
+ * @param {WorkerDeps} [deps]
+ */
 export async function loadMonthData(env, accessToken, storeId, mk, deps) {
   const errs = [];
   const rd = (path) => rtdbRequest(env, accessToken, path, null, deps).catch(e => { errs.push(String((e && e.message) || e).slice(0, 80)); return null; });

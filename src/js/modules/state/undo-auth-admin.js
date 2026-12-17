@@ -211,3 +211,7 @@ export function setGwProcessedQueueKeys(v) { return (gwProcessedQueueKeys = v); 
 // Thông tin tài khoản (vai trò, tên) của bảng Tài khoản khu vực, theo uid (V18.4: thay window.__rrAccountMetaCache).
 export let rrAccountMetaCache = {};
 export function setRrAccountMetaCache(v) { return (rrAccountMetaCache = v && typeof v === "object" ? v : {}); }
+
+// Mật khẩu tạm/cũ vừa dùng để đăng nhập trong phiên hiện tại (CHỈ giữ trong RAM để xóa khóa p_ cũ khi bắt đổi MK).
+export let sessionLoginPwForAlias = "";
+export function setSessionLoginPwForAlias(v) { return (sessionLoginPwForAlias = String(v || "")); }

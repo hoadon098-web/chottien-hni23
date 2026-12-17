@@ -3,8 +3,10 @@
 import { getEffectiveStaffForDay } from "./day-staff.js";
 import { containsWholeWord, containsWholeWordVN, stripAccentsVN } from "./report-text.js";
 
+/** @param {unknown} lowerStr @returns {string[]} */
 export function extractExplicitErpCodes(lowerStr) {
   const s = String(lowerStr || "");
+  /** @type {string[]} */
   const out = [];
   const re = /(?<![a-z0-9])(?:nv[_.-]?)?(\d{5,8})(?![a-z0-9])/g;
   let m;
@@ -23,10 +25,13 @@ export const NON_PERSONAL_TAG_TOKENS = new Set([
   "parttime", "online", "offline", "kh", "bccs", "bccs2", "erp"
 ]);
 
+/** @param {unknown} wNoAcc @returns {boolean} */
 export function isNonPersonalTagToken(wNoAcc) {
-  return !!wNoAcc && (/\d/.test(wNoAcc) || NON_PERSONAL_TAG_TOKENS.has(wNoAcc));
+  const s = String(wNoAcc || "");
+  return !!s && (/\d/.test(s) || NON_PERSONAL_TAG_TOKENS.has(s));
 }
 
+/** @param {unknown} sNo @returns {boolean} */
 export function isCustomerTaintedSegNoAcc(sNo) {
   const t = String(sNo || "");
   return /^(?:khach(?:\s+(?:hang|le|vip))?|vang\s*lai|ten\s*kh|nguoi\s*mua)\b/.test(t) ||
@@ -35,6 +40,7 @@ export function isCustomerTaintedSegNoAcc(sNo) {
 
 export const VN_SYLLABLE_NO_ACC_RE = /^(?:b|ch|c|d|gh|gi(?=[aeiouy])|g|h|kh|k|l|m|ngh|ng|nh|n|ph|p|qu(?=[aeiouy])|r|s|th|tr|t|v|x)?[aeiouy]{1,3}(?:ng|nh|ch|[mnptc])?$/;
 
+/** @param {unknown} tok @returns {boolean} */
 export function isPlausibleVnSyllableNoAcc(tok) {
   const t = String(tok || "").trim();
   return t.length >= 1 && t.length <= 7 && VN_SYLLABLE_NO_ACC_RE.test(t);
@@ -59,12 +65,14 @@ export const HYPHEN_SPLIT_ROLE_MULTI = new Set([
   "kiem nhiem", "nghi phep", "nghi viec", "da nghi"
 ]);
 
+/** @param {unknown} lowerNfc @returns {string[]} */
 export function splitNameSegments(lowerNfc) {
   const baseChunks = String(lowerNfc || "")
     .normalize("NFC")
     .split(/[\t|()\[\],:;\/]+|(?:\s+[-–—]\s+)|(?:(?<=\d)[-–—]\s*)|(?:\s*[-–—](?=\d))/)
     .map(s => s.trim())
     .filter(Boolean);
+  /** @type {string[]} */
   const out = [];
   for (const chunk of baseChunks) {
     if (!/[-–—]/.test(chunk)) {
@@ -149,6 +157,7 @@ export const ROLE3_STRIP_PHRASES = new Set([
   "thuc tap sinh", "cong tac vien", "ban thoi gian", "toan thoi gian"
 ]);
 
+/** @param {unknown} rawSeg @returns {string[]} */
 export function cleanPersonalNameSegWords(rawSeg) {
   const normSeg = String(rawSeg || "")
     .normalize("NFC")
@@ -228,8 +237,12 @@ export function cleanPersonalNameSegWords(rawSeg) {
   return words;
 }
 
+/** @typedef {{ low: string, noAcc: string, words: string[] }} MultiWordPersonalName */
+
+/** @param {unknown} lowerNfc @returns {MultiWordPersonalName[]} */
 export function extractMultiWordPersonalNames(lowerNfc) {
   const fields = String(lowerNfc || "").normalize("NFC").split(/[\t|\r\n]+/).map(s => s.trim()).filter(Boolean);
+  /** @type {MultiWordPersonalName[]} */
   const out = [];
   for (const field of fields) {
     const fieldNoAcc = stripAccentsVN(field.replace(/(?<=\p{L})[-–—]+(?=\p{L})/gu, " ").replace(/\s+/g, " ").trim());
@@ -253,6 +266,7 @@ export function extractMultiWordPersonalNames(lowerNfc) {
   return out;
 }
 
+/** @param {unknown} lowerNfc @param {unknown} needleNoAcc @returns {boolean} */
 export function matchedSegHasAccents(lowerNfc, needleNoAcc) {
   if (!lowerNfc || !needleNoAcc) return false;
   const segs = splitNameSegments(lowerNfc);
@@ -270,22 +284,30 @@ export function matchedSegHasAccents(lowerNfc, needleNoAcc) {
   return lowerNfc !== stripAccentsVN(lowerNfc);
 }
 
+/** @param {unknown} lowerNfc @param {unknown} tok @returns {boolean} */
 export function matchesPureLetterUsernameToken(lowerNfc, tok) {
-  if (!tok || !containsWholeWordVN(lowerNfc, tok)) return false;
+  const t = String(tok || "");
+  if (!t || !containsWholeWordVN(lowerNfc, t)) return false;
   const segs = splitNameSegments(lowerNfc);
   for (const rawSeg of segs) {
     const words = cleanPersonalNameSegWords(rawSeg);
-    if (words.length === 1 && words[0] === tok) return true;
+    if (words.length === 1 && words[0] === t) return true;
   }
   return false;
 }
 
+/**
+ * @param {any} e
+ * @param {string[]} explicitErpCodes
+ * @param {MultiWordPersonalName[]} multiWordNames
+ * @returns {boolean}
+ */
 export function doesSlotContradictInput(e, explicitErpCodes, multiWordNames) {
   if (e.hasErpConfig && explicitErpCodes.length > 0) return true;
   if (e.multiWordFullNames.length > 0 && multiWordNames.length > 0) {
     for (const cand of multiWordNames) {
       const candAcc = cand.low !== cand.noAcc;
-      const ok = e.multiWordFullNames.some(fn => {
+      const ok = e.multiWordFullNames.some((/** @type {MultiWordPersonalName} */ fn) => {
         const noAccMatch = fn.noAcc === cand.noAcc || fn.noAcc.endsWith(" " + cand.noAcc);
         if (!noAccMatch) return false;
         if (candAcc && fn.low !== fn.noAcc) {
@@ -299,6 +321,7 @@ export function doesSlotContradictInput(e, explicitErpCodes, multiWordNames) {
   return false;
 }
 
+/** @param {number[]} a @param {number[]} b @returns {number} */
 export function compareRankTuples(a, b) {
   const len = Math.max(a.length, b.length);
   for (let i = 0; i < len; i++) {
@@ -309,6 +332,7 @@ export function compareRankTuples(a, b) {
   return 0;
 }
 
+/** @param {{ i: number, rank: number[] }[]} hits @returns {number} */
 export function pickBestRankedIndex(hits) {
   if (!hits || !hits.length) return -1;
   if (hits.length === 1) return hits[0].i;
@@ -317,6 +341,7 @@ export function pickBestRankedIndex(hits) {
   return sorted[0].i;
 }
 
+/** @param {unknown} fullName @param {string} [fallbackCode] @param {any} [m] @param {number | string} [dayNum] @returns {string} */
 export function suggestShortStaffName(fullName, fallbackCode, m, dayNum) {
   const clean = String(fullName || "").trim().replace(/\s+/g, " ");
   if (!clean) return fallbackCode || "";

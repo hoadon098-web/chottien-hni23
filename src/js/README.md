@@ -1,7 +1,7 @@
 # Cấu trúc mã nguồn app (src/js)
 
 Từ V18.0 toàn bộ app là **module ES** trong `modules/` (có `import`/`export`, ranh giới do ngôn ngữ chặn).
-`build.py` gom chúng bằng esbuild (`tools/minify/bundle-modules.mjs`, điểm vào `modules/main.js`) thành một khối script.
+`build.py` gom chúng bằng esbuild (`tools/minify/bundle-modules.mjs --chunks-json`, điểm vào `modules/main.js`) thành phần lõi nội tuyến và 3 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, kèm bản nén gzip nhúng trong HTML để chạy 100% offline qua `file://`).
 Ngoài thư mục `modules/` chỉ còn 3 script thường:
 
 - `app-version.js` — `const APP_VERSION = "..."` (build, release, CI và tính năng tự cập nhật dò dòng này). Module đọc
@@ -49,6 +49,7 @@ Các thư mục module:
 | `report-text.js` | Đọc chữ báo cáo: tách dòng, số kiểu VN, đọc báo cáo CK DV / ERP |
 | `report-date.js` | (V18.4, tách từ `report-text.js`) Nhận ngày của báo cáo từ nội dung hoặc tên file |
 | `report-staff-names.js` | (V18.4, tách từ `report-text.js`) Nhận tên / mã NV trong báo cáo, gợi ý tên ngắn |
+| `sync-conflicts.js` | (V18.4) So sánh, đóng gói và giải nén xung đột từng ô dữ liệu ngày |
 | `sync-core.js` | Lõi đồng bộ: chuẩn hóa, tách/ghép lát NV |
 | `sync-merge.js` | (V18.4) Gộp 3 chiều, so sánh khác biệt |
 | `html-safety.js` | (V18.4) Luật lọc chuỗi HTML (thẻ / thuộc tính nguy hiểm) cho `core/safe-html.js` |
@@ -67,24 +68,24 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 - **I.** (V18.4) Module không đặt / đọc biến riêng của app trên `window` (chỉ API trình duyệt + vài tên ngoài khối module
   có chủ đích: Firebase SDK, `window.HNI`, cờ đổi cửa hàng của `00-store-switch-guard.js`). ESLint `no-alert` chặn `alert()`.
 
-Kiểm tra kiểu (`tools/lint/typecheck.mjs`, V18.4): TypeScript đọc JSDoc trong code JS (không có file `.ts`, không đổi cách
-build) — toàn app, module thuần thêm `strictNullChecks`, và các module thuần trong `TYPED_FILES` thêm `noImplicitAny`.
-Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts`.
-Độ phủ unit test (`tools/lint/coverage.mjs`, V18.4): CI đo bằng c8, mức tối thiểu ở `tools/lint/coverage-baseline.json`.
+Kiểm tra kiểu (`tools/lint/typecheck.mjs`, V18.4 / V19.5): TypeScript đọc JSDoc trong code JS (không có file `.ts`, không đổi cách
+build) — toàn app, module thuần thêm `strictNullChecks`, cả 15 module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
+Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts` và `tools/lint/types/worker.d.ts`.
+Độ phủ unit test (`tools/lint/coverage.mjs`, V18.4 / V19.5): CI đo bằng c8 cho cả code app và `worker/src/`, mức tối thiểu ở `tools/lint/coverage-baseline.json`.
 
 ## Kho trạng thái theo nhóm sở hữu
 
-Tổng cộng 235 biến (gồm cả các Set/Map đệm dùng chung), nằm trong `modules/state/`. Đọc thì nhóm nào cũng được; **đổi** chỉ bằng `setX` của nhóm sở hữu.
+Tổng cộng 238 biến (gồm cả các Set/Map đệm dùng chung), nằm trong `modules/state/`. Đọc thì nhóm nào cũng được; **đổi** chỉ bằng `setX` của nhóm sở hữu.
 
 | Nhóm (kho) | Số biến | Nội dung |
 |---|---|---|
 | `modules/core` (`state/core.js`) | 19 | Dữ liệu app (`db`), tháng/ngày đang xem, hộp thoại chung |
 | `modules/render-views` (`state/render.js`) | 14 | Trạng thái hiển thị (ẩn/hiện cột, nhóm dòng) |
-| `modules/undo-auth-admin` (`state/undo-auth-admin.js`) | 61 | Hoàn tác, đăng nhập & vai trò, phiên NV, chế độ xem thử / làm thay NV |
+| `modules/undo-auth-admin` (`state/undo-auth-admin.js`) | 62 | Hoàn tác, đăng nhập & vai trò, phiên NV, chế độ xem thử / làm thay NV |
 | `modules/data-mutations` (`state/data-mutations.js`) | 4 | Ô đang nhập, hoãn vẽ lại |
 | `modules/reports-import` (`state/reports-import.js`) | 29 | Nạp báo cáo, đối chiếu, tìm kiếm tháng |
 | `modules/print-export-storage` (`state/print-export-storage.js`) | 28 | In, xuất file, mật khẩu cấu hình, đồng bộ thư mục, tự cập nhật |
-| `modules/cloud-sync` (`state/cloud-sync.js`) | 77 | Đồng bộ Firebase (xem `modules/cloud-sync/README.md`) |
+| `modules/cloud-sync` (`state/cloud-sync.js`) | 79 | Đồng bộ Firebase (xem `modules/cloud-sync/README.md`) |
 | `modules/pwa-boot` (`state/pwa-boot.js`) | 3 | Khởi động app |
 
 Danh sách đầy đủ: các dòng `export let` trong từng file kho. CI báo lỗi `[C]` khi nhóm khác gọi `setX` không phải cửa công khai.

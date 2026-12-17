@@ -68,7 +68,7 @@ const HNI_SW_TEMPLATE = "@@SW_TEMPLATE_JSON@@";
 
 // Service Worker: mẫu đọc từ sw.template.js, build.py chèn vào hằng HNI_SW_TEMPLATE (DRY — không lặp lại 2 nơi).
 export function buildWebServiceWorkerJs() {
-  return String(HNI_SW_TEMPLATE || "").replace(/@@APP_VERSION@@/g, getAppVersion());
+  return String(HNI_SW_TEMPLATE || "").replace(/@@APP_VERSION@@/g, getAppVersion()).replace(/@@EXTRAS_VERSION@@/g, "1");
 }
 
 // Khởi động app: nạp dữ liệu IndexedDB, kiểm tra đăng nhập Cloud, vẽ giao diện.

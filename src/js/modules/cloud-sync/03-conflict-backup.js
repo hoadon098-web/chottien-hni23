@@ -2,8 +2,8 @@ import { getActiveLocalStoreScopeId, idbDeleteRecord, idbSetRecord, safeStorageS
 import { closeDepositorManagerModal, getCustomDepositors, saveCustomDepositors } from "../core/03-depositors-mb-slip.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { closeChunkModal } from "../core/chunk-loader.js";
 import { closeClearDataModal } from "../data-mutations/07-clear-data.js";
-import { closeImportJsonModal } from "../print-export-storage/04-month-backup-storage.js";
 import { closePwModal, invalidateAuthConfigCache } from "../print-export-storage/05-file-password.js";
 import { closeStaffPwModal } from "../print-export-storage/06-staff-password.js";
 import { downloadBlobFile, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
@@ -11,7 +11,7 @@ import { AUTH_STORAGE_KEY, CLOUD_BASE_EQ_DB_MARKER, CLOUD_BASE_MAP_PREFIX, CLOUD
 import { createEmptyDay, hasOwn, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { appRenderedOnce, cloudBaseMapLoadedOnce, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudLastSyncedMap, cloudPersistedEqDbKeys, cloudUser, fbActiveConfigKey, fbApp, fbAuthUnsubscribe, fbDb, setCloudApplyingRemote, setCloudBaseMapLoadedOnce, setCloudLastSyncedMap, setFbActiveConfigKey, setFbApp, setFbAuth, setFbAuthUnsubscribe, setFbDb } from "../state/cloud-sync.js";
+import { appRenderedOnce, cloudAppCheckActivatedKey, cloudBaseMapLoadedOnce, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudLastSyncedMap, cloudPersistedEqDbKeys, cloudUser, fbActiveConfigKey, fbApp, fbAuthUnsubscribe, fbDb, setCloudAppCheckActivatedKey, setCloudApplyingRemote, setCloudBaseMapLoadedOnce, setCloudLastSyncedMap, setFbActiveConfigKey, setFbApp, setFbAuth, setFbAuthUnsubscribe, setFbDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
@@ -19,7 +19,7 @@ import { ensureStaffIdentityVerifiedOnView, isRealStaffAccount, isStaffCloudAcco
 import { applyCloudRoleBodyClass, lockManagerSessionNow, setReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
 import { applyGatewayPublicConfigFromCloud } from "../undo-auth-admin/09-gateway-notify.js";
 import { addPendingDirtyMetaMonth, buildInheritedMetaBaselineForMonth, getRecentlyResetMetaBase, hasMonthCustomMeta, readPendingResetMetaBaselines } from "./01-cloud-config-core.js";
-import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, ensureFirebaseSDKLoaded, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
+import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, ensureFirebaseSDKLoaded, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { pushDirtyChangesToCloud } from "./11-push-dirty.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
@@ -167,7 +167,7 @@ export function applyCloudSecurityPayloadObj(sec, secKey) {
     closeStaffPwModal();
     closeDepositorManagerModal();
     closeClearDataModal();
-    closeImportJsonModal();
+    closeChunkModal("export", "closeImportJsonModal", "importJsonModal");
     if (appRenderedOnce) ensureStaffIdentityVerifiedOnView();
   }
 }
@@ -277,11 +277,13 @@ export function materializeCloudBaseForDirty(dirtyHint) {
   trackDirtyMetaOnSave(dirtyHint);
   if (!cloudBaseMapLoadedOnce) loadPersistedCloudBaseMap();
   if (!cloudPersistedEqDbKeys.size) return false;
-  const h = String(dirtyHint || "").trim();
-  const hitAll = !h || h === "__ALL__";
+  const hints = (Array.isArray(dirtyHint) ? dirtyHint : [dirtyHint])
+    .map(x => String(x || "").trim())
+    .filter(Boolean);
+  const hitAll = hints.length === 0 || hints.some(h => h === "all" || h === "__ALL__");
   let needsRewrite = false;
   for (const k of cloudPersistedEqDbKeys) {
-    if (hitAll || k === h || k.startsWith(h + "/")) {
+    if (hitAll || hints.some(h => k === h || k.startsWith(h + "/"))) {
       needsRewrite = true;
       break;
     }
@@ -404,12 +406,13 @@ export function seedCloudFingerprintsFromLocal() {
   persistCloudBaseMap();
 }
 
-export async function initFirebaseInstance(cfg) {
-  await ensureFirebaseSDKLoaded();
+export async function initFirebaseInstance(cfg, opts) {
+  const skipAc = !!(opts && opts.skipAppCheck);
+  await ensureFirebaseSDKLoaded(cfg, { withAppCheck: !skipAc });
   // Admin chuyển cửa hàng vẫn giữ phiên đăng nhập (tên app Firebase theo cửa hàng đăng nhập ban đầu)
   const authSid = (cfg && cfg.authStoreId) ? String(cfg.authStoreId).trim().replace(/[^a-zA-Z0-9_-]/g, "") : "";
   const appName = "hni23_" + (cfg.projectId || "default") + "_" + (authSid || getCloudStoreId(cfg));
-  const cfgKey = `${cfg.apiKey}|${cfg.databaseURL}|${cfg.authDomain || ""}|${cfg.projectId || ""}|${getCloudStoreId(cfg)}`;
+  const cfgKey = `${cfg.apiKey}|${cfg.databaseURL}|${cfg.authDomain || ""}|${cfg.projectId || ""}|${getCloudStoreId(cfg)}|${String(cfg.appCheckSiteKey || "").trim()}`;
   const existing = (window.firebase.apps || []).find(a => a.name === appName);
   if (existing && fbActiveConfigKey && fbActiveConfigKey !== cfgKey) {
     detachCloudListeners();
@@ -419,6 +422,7 @@ export async function initFirebaseInstance(cfg) {
     }
     try { await existing.delete(); } catch {}
     setFbApp(null);
+    setCloudAppCheckActivatedKey("");
   } else {
     setFbApp(existing || null);
   }
@@ -432,6 +436,12 @@ export async function initFirebaseInstance(cfg) {
       messagingSenderId: cfg.messagingSenderId || "",
       appId: cfg.appId || ""
     }, appName));
+    setCloudAppCheckActivatedKey("");
+  }
+  const siteKey = String((cfg && cfg.appCheckSiteKey) || "").trim();
+  const acKey = `${appName}|${siteKey}`;
+  if (!skipAc && siteKey && cloudAppCheckActivatedKey !== acKey) {
+    if (await activateAppCheckOnInstance(cfg)) setCloudAppCheckActivatedKey(acKey);
   }
   setFbActiveConfigKey(cfgKey);
   setFbAuth(fbApp.auth());

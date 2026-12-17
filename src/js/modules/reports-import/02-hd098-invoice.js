@@ -1,4 +1,5 @@
 import { HD098_STYLES_XML } from "./01-upload-parse-files.js";
+import { buildHd098FromLines, canStoreHd098, getHd098Store, hd098DayTag, stripXmlControlChars } from "./00-reports-core-helpers.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
@@ -6,10 +7,9 @@ import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js"
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
-import { currentMonth, currentYear, db } from "../state/core.js";
+import { currentMonth, currentYear } from "../state/core.js";
 import { fmt } from "../pure/format-vn.js";
 import { hd098ModalDay, hd098State, setHd098ModalDay, setHd098State } from "../state/reports-import.js";
-import { isBccsPipeHeaderStr, isReportSummaryRow, parseNumberVN, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { sanitizeHd098Obj } from "../pure/data-sanitize.js";
@@ -17,295 +17,7 @@ import { renderApp } from "../render-views/02-render-views.js";
 import { setHtml } from "../core/safe-html.js";
 
 // ==================== LẬP HÓA ĐƠN 098 TỪ BÁO CÁO BCCS2 (XUẤT EXCEL .xlsx THEO MẪU) ====================
-// Quy tắc (khớp file mẫu LẬP HĐ 098 của QL):
-//  • Lấy mọi dòng mặt hàng (có Mã hàng) có Tiền có VAT ≠ 0 thuộc "CTV/ĐL làm dịch vụ" của TẤT CẢ nhân viên (bỏ BankPlus thu hộ).
-//  • Các mục TRÙNG TÊN (cột "Mặt hàng") gộp thành 1 dòng: cộng Số lượng & Tiền có VAT.
-//  • "Phí phục vụ" & "Nạp tiền": Số lượng luôn = 1.
-//  • Thứ tự: theo nhóm hàng (Làm dịch vụ tại CHTT → Mặt hàng no-serial → Sim trắng...), trong nhóm xếp A→Z theo Mã hàng.
-//  • Cột Excel: Tên SP | Cái | SL | =E/C | =H/1.1 | 10 | =E/10 | Tiền có VAT.
-export const HD098_QTY1_NAMES = ["phi phuc vu", "nap tien"];
-
-export const stripXmlControlChars = (s) => String(s ?? "")
-  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
-
-export function buildHd098FromLines(lines) {
-  const norm = s => stripAccentsVN(stripXmlControlChars(s)).replace(/\s+/g, " ").trim();
-  const rowsArr = (lines || []).map(l => splitReportLine(l));
-  let hIdx = -1, col = null;
-  for (let i = 0; i < Math.min(rowsArr.length, 80); i++) {
-    const n = rowsArr[i].map(norm);
-    const iCode = n.indexOf("ma hang"), iName = n.indexOf("mat hang"), iAmt = n.indexOf("tien co vat");
-    if (iCode >= 0 && iName >= 0 && iAmt >= 0) {
-      hIdx = i;
-      col = { code: iCode, name: iName, qty: n.indexOf("so luong"), price: n.indexOf("don gia"), amt: iAmt };
-      break;
-    }
-  }
-  if (hIdx < 0) throw new Error("Không thấy dòng tiêu đề (Mã hàng / Mặt hàng / Tiền có VAT). Hãy nạp đúng file BÁO CÁO DOANH THU THEO LOẠI HÀNG (BCCS2).");
-  if (col.qty < 0) throw new Error("Không thấy cột \"Số lượng\" trong báo cáo.");
-
-  let period = "";
-  let fromD = "", toD = "";
-  for (let i = 0; i < hIdx; i++) {
-    const r = rowsArr[i];
-    for (let c = 0; c < r.length; c++) {
-      const t = norm(r[c]);
-      const nextVal = () => { for (let k = c + 1; k < r.length; k++) if (stripXmlControlChars(r[k]).trim()) return stripXmlControlChars(r[k]).trim(); return ""; };
-      if (t.startsWith("tu ngay")) fromD = nextVal();
-      if (t.startsWith("den ngay")) toD = nextVal();
-    }
-  }
-  if (fromD || toD) period = (fromD && toD && fromD !== toD) ? `${fromD} - ${toD}` : (toD || fromD);
-
-  const cleanHdrNorm = s => norm(s).replace(/[:\-–—.,;\s]+$/g, "").trim();
-
-  let hasDvParent = false;
-  for (let i = hIdx + 1; i < rowsArr.length; i++) {
-    const r = rowsArr[i];
-    if (stripXmlControlChars(r[col.code]).trim()) continue;
-    if (cleanHdrNorm(r[0]) === "ctv/dl lam dich vu") { hasDvParent = true; break; }
-  }
-
-  const isKnownSiblingLevel2 = (tClean) => {
-    if (!tClean || tClean === "ctv/dl lam dich vu") return false;
-    if (tClean.includes("bankplus")) return true;
-    if (tClean.includes("ngoai 098")) return true;
-    if (tClean.includes("chuyen chu quyen") && tClean.includes("khong cap sim")) return true;
-    if (tClean.includes("thiet bi vien thong") || tClean.includes("thiet bi dau cuoi")) return true;
-    const hasPfx = (p) => tClean === p || tClean.startsWith(p + " ") || tClean.startsWith(p + "(") || tClean.startsWith(p + "-") || tClean.startsWith(p + "/");
-    if (tClean.startsWith("ban phu kien")) return true;
-    const siblingServiceDomains = [
-      "sme", "cntt", "cong nghe thong tin", "vas", "cloud", "giai phap", "doanh nghiep",
-      "truyen hinh", "co dinh", "internet", "ftth", "camera",
-      "tai chinh", "bao hiem", "gia tri gia tang", "chu ky so",
-      "hoa don dien tu", "iot", "thu cuoc", "thu ho"
-    ];
-    for (const dom of siblingServiceDomains) {
-      if (hasPfx(`dich vu ${dom}`) || hasPfx(`san pham dich vu ${dom}`)) return true;
-    }
-    const siblingStandaloneLabels = [
-      "san pham sme", "san pham cntt", "giai phap cntt", "san pham vas",
-      "san pham cloud", "cloud", "chu ky so", "hoa don dien tu",
-      "thu cuoc", "giao dich thu cuoc", "ban hang tai chtt", "ban thiet bi",
-      "thiet bi", "laptop", "may tinh bang", "ban hang", "kinh doanh thiet bi",
-      "phu kien", "dien thoai", "may tinh", "nhom ngoai", "nhom khac",
-      "xuat ban", "giao dich dai ly", "giai phap so", "san pham giai phap",
-      "giai phap doanh nghiep", "truyen hinh so", "truyen hinh", "san pham truyen hinh",
-      "san pham camera", "internet", "ftth", "camera", "bao hiem"
-    ];
-    for (const lbl of siblingStandaloneLabels) {
-      if (hasPfx(lbl)) return true;
-    }
-    return false;
-  };
-  const isStaffBlockBoundaryRow = (r, first, tClean) => {
-    if (!r) return true;
-    if (first.includes("|") || isBccsPipeHeaderStr(first)) return true;
-    if (tClean === "tong cong" || tClean === "grand total" || tClean === "total") return true;
-    if (tClean === "ctv/dl lam dich vu") return true;
-    if (isKnownSiblingLevel2(tClean)) return true;
-    if (isReportSummaryRow(r, first)) return true;
-    return false;
-  };
-
-  const groups = new Map();
-  const catOrder = [];
-  let curCat = "", parent = "";
-  let totalReport = null, dvTotal = 0, dvHasSubtotal = false, dvAllHaveSubtotal = true;
-  let staffTargetAmt = null;
-  let dvTargetAmt = null, dvSeenAmt = 0, dvSeenItems = 0, dvSubcatHasNumAmt = null;
-  const resetDvBlock = () => {
-    parent = ""; curCat = "";
-    dvTargetAmt = null; dvSeenAmt = 0; dvSeenItems = 0; dvSubcatHasNumAmt = null;
-  };
-  const evalTargetReturn = (hdrIdx, nextIsSubCat, targetAmt) => {
-    // Tìm cuối block nhân viên hiện tại (gặp user khác / tổng cộng / nhóm L2 cùng cấp đã biết)
-    let blockEnd = rowsArr.length;
-    for (let k = hdrIdx + 1; k < rowsArr.length; k++) {
-      const rk = rowsArr[k];
-      const kCode = stripXmlControlChars(rk[col.code]).trim();
-      if (kCode) continue;
-      const kFirst = stripXmlControlChars(rk[0]).trim();
-      const kNorm = cleanHdrNorm(kFirst);
-      if (!kNorm) continue;
-      if (isStaffBlockBoundaryRow(rk, kFirst, kNorm)) {
-        blockEnd = k;
-        break;
-      }
-    }
-    // Thu thập các dòng hàng trực tiếp dưới R (cho tới nhóm !code tiếp theo hoặc blockEnd)
-    const itemsUnderR = [];
-    let itemsSumUnderR = 0;
-    for (let k = hdrIdx + 1; k < blockEnd; k++) {
-      const rk = rowsArr[k];
-      const kCode = stripXmlControlChars(rk[col.code]).trim();
-      if (!kCode) {
-        if (stripXmlControlChars(rk[0]).trim()) break;
-        continue;
-      }
-      const rawKAmt = parseNumberVN(rk[col.amt]);
-      const kAmt = Number.isFinite(rawKAmt) ? rawKAmt : 0;
-      itemsUnderR.push(kAmt);
-      itemsSumUnderR += kAmt;
-    }
-    // Kiểm tra nếu đi tiếp đến hết nhóm hoặc các nhóm sau trong block có bù trừ về đúng targetAmt không
-    let canReturnToTarget = false;
-    let running = dvSeenAmt;
-    let grpItems = 0;
-    for (let k = hdrIdx + 1; k <= blockEnd; k++) {
-      if (k === blockEnd) {
-        if (grpItems > 0 && Math.round(running) === Math.round(targetAmt)) canReturnToTarget = true;
-        break;
-      }
-      const rk = rowsArr[k];
-      const kCode = stripXmlControlChars(rk[col.code]).trim();
-      if (!kCode) {
-        if (stripXmlControlChars(rk[0]).trim()) {
-          if (grpItems > 0 && Math.round(running) === Math.round(targetAmt)) {
-            canReturnToTarget = true;
-            break;
-          }
-          grpItems = 0;
-        }
-        continue;
-      }
-      const rawKAmt = parseNumberVN(rk[col.amt]);
-      running += Number.isFinite(rawKAmt) ? rawKAmt : 0;
-      grpItems++;
-    }
-    return nextIsSubCat ? !canReturnToTarget : (itemsUnderR.length > 0 && Math.round(itemsSumUnderR) !== 0 && !canReturnToTarget);
-  };
-  // Trạng thái dò dòng mặt hàng: biến đếm/tổng ghi ngược về các biến bên trên (các hàm phụ phía trên cũng dùng chung).
-  const hx = {
-    catOrder, cleanHdrNorm, col, evalTargetReturn, groups, hIdx, hasDvParent, isKnownSiblingLevel2,
-    isStaffBlockBoundaryRow, norm, resetDvBlock, rowsArr,
-    get curCat() { return curCat; }, set curCat(v) { curCat = v; },
-    get dvAllHaveSubtotal() { return dvAllHaveSubtotal; }, set dvAllHaveSubtotal(v) { dvAllHaveSubtotal = v; },
-    get dvHasSubtotal() { return dvHasSubtotal; }, set dvHasSubtotal(v) { dvHasSubtotal = v; },
-    get dvSeenAmt() { return dvSeenAmt; }, set dvSeenAmt(v) { dvSeenAmt = v; },
-    get dvSeenItems() { return dvSeenItems; }, set dvSeenItems(v) { dvSeenItems = v; },
-    get dvSubcatHasNumAmt() { return dvSubcatHasNumAmt; }, set dvSubcatHasNumAmt(v) { dvSubcatHasNumAmt = v; },
-    get dvTargetAmt() { return dvTargetAmt; }, set dvTargetAmt(v) { dvTargetAmt = v; },
-    get dvTotal() { return dvTotal; }, set dvTotal(v) { dvTotal = v; },
-    get parent() { return parent; }, set parent(v) { parent = v; },
-    get staffTargetAmt() { return staffTargetAmt; }, set staffTargetAmt(v) { staffTargetAmt = v; },
-    get totalReport() { return totalReport; }, set totalReport(v) { totalReport = v; },
-  };
-  scanHd098ItemRows(hx);
-  const rows = Array.from(groups.values()).filter(g => Number.isFinite(g.amt) && Math.round(g.amt) !== 0);
-  rows.sort((a, b) => {
-    const ca = catOrder.indexOf(a.cat), cb = catOrder.indexOf(b.cat);
-    if (ca !== cb) return ca - cb;
-    const xa = a.code.toUpperCase(), xb = b.code.toUpperCase();
-    if (xa !== xb) return xa < xb ? -1 : 1;
-    return 0;
-  });
-  // Quy tắc QL: "Phí phục vụ" & "Nạp tiền" luôn để Số lượng = 1 (BCCS ghi SL = số tiền, đơn giá 1đ)
-  rows.forEach(g => {
-    const safeQty = Number.isFinite(g.qty) ? g.qty : 0;
-    const safeAmt = Number.isFinite(g.amt) ? g.amt : 0;
-    g.qty = Math.round(safeQty * 100) / 100; g.amt = Math.round(safeAmt);
-    if (HD098_QTY1_NAMES.includes(norm(g.name)) || g.price === 1) { g.qtyGoc = g.qty; g.qty = 1; }
-  });
-  if (hasDvParent) totalReport = (dvHasSubtotal && dvAllHaveSubtotal) ? Math.round(dvTotal) : null;
-  return { rows, period, totalReport };
-}
-
-// Duyệt các dòng sau tiêu đề: nhận nhóm hàng / mặt hàng, cộng số lượng // @@DOC scanHd098ItemRows tiền theo nhóm, theo dõi khối dịch vụ và dòng tổng.
-export function scanHd098ItemRows(hx) {
-  for (let i = hx.hIdx + 1; i < hx.rowsArr.length; i++) {
-    const r = hx.rowsArr[i];
-    const code = stripXmlControlChars(r[hx.col.code]).trim();
-    const first = stripXmlControlChars(r[0]).trim();
-    if (!code) {
-      const tClean = hx.cleanHdrNorm(first);
-      if (!tClean) continue;
-      if (tClean === "tong cong" || tClean === "grand total" || tClean === "total") {
-        const totV = parseNumberVN(r[hx.col.amt]);
-        if (Number.isFinite(totV)) hx.totalReport = totV;
-        hx.staffTargetAmt = null;
-        hx.resetDvBlock();
-        continue;
-      }
-      if (first.includes("|") || isBccsPipeHeaderStr(first)) {
-        const stV = parseNumberVN(stripXmlControlChars(r[hx.col.amt] || ""));
-        hx.staffTargetAmt = Number.isFinite(stV) ? stV : null;
-        hx.resetDvBlock();
-        continue; // dòng nhân viên
-      }
-      if (tClean === "ctv/dl lam dich vu") {
-        hx.parent = "dv"; hx.curCat = "";
-        const dvAmt = parseNumberVN(r[hx.col.amt]);
-        if (Number.isFinite(dvAmt)) { hx.dvTotal += dvAmt; hx.dvHasSubtotal = true; }
-        else { hx.dvAllHaveSubtotal = false; }
-        hx.dvTargetAmt = Number.isFinite(dvAmt) ? dvAmt : null;
-        hx.dvSeenAmt = 0; hx.dvSeenItems = 0; hx.dvSubcatHasNumAmt = null;
-        continue;
-      }
-      if (tClean.includes("bankplus")) {
-        hx.resetDvBlock();
-        hx.parent = "bank";
-        continue; // tiền BankPlus thu hộ — không lập HĐ 098
-      }
-      if (hx.isKnownSiblingLevel2(tClean) || isReportSummaryRow(r, first)) {
-        hx.resetDvBlock();
-        continue;
-      }
-      if (hx.parent === "dv") {
-        let nextR = null;
-        for (let j = i + 1; j < hx.rowsArr.length; j++) {
-          if (hx.rowsArr[j].some(x => stripXmlControlChars(x).trim())) { nextR = hx.rowsArr[j]; break; }
-        }
-        const nextCode = nextR ? stripXmlControlChars(nextR[hx.col.code]).trim() : "";
-        const nextFirst = nextR ? stripXmlControlChars(nextR[0]).trim() : "";
-        const nextNorm = nextR ? hx.cleanHdrNorm(nextFirst) : "";
-        const nextIsSubCat = !!nextR && !nextCode && !hx.isStaffBlockBoundaryRow(nextR, nextFirst, nextNorm);
-
-        const hdrRowAmt = parseNumberVN(stripXmlControlChars(r[hx.col.amt] || ""));
-        const hdrHasNum = Number.isFinite(hdrRowAmt);
-        if (hx.dvSeenItems === 0 && hx.dvSubcatHasNumAmt === null) {
-          hx.dvSubcatHasNumAmt = hdrHasNum;
-        }
-        if (hx.dvTargetAmt === null) {
-          if (hx.dvSeenItems > 0) {
-            if (hx.staffTargetAmt !== null && Math.round(hx.dvSeenAmt) === Math.round(hx.staffTargetAmt)) {
-              if (hx.evalTargetReturn(i, nextIsSubCat, hx.staffTargetAmt)) { hx.resetDvBlock(); continue; }
-            } else if (hx.dvSubcatHasNumAmt !== true && hdrHasNum && Math.round(hdrRowAmt) !== 0) {
-              hx.resetDvBlock();
-              continue;
-            }
-          }
-        } else if (Math.round(hx.dvSeenAmt) === Math.round(hx.dvTargetAmt)) {
-          if (hx.evalTargetReturn(i, nextIsSubCat, hx.dvTargetAmt)) { hx.resetDvBlock(); continue; }
-        }
-      }
-      if (hx.parent === "bank" || (hx.hasDvParent && hx.parent !== "dv")) continue;
-      hx.curCat = first;
-      if (!hx.catOrder.includes(hx.curCat)) hx.catOrder.push(hx.curCat);
-      continue;
-    }
-    if (hx.parent === "bank" || (hx.hasDvParent && hx.parent !== "dv")) continue;
-    const rawAmt = parseNumberVN(r[hx.col.amt]);
-    const rawQty = parseNumberVN(r[hx.col.qty]);
-    const rawPrice = hx.col.price >= 0 ? parseNumberVN(r[hx.col.price]) : 0;
-    const amt = Number.isFinite(rawAmt) ? rawAmt : 0;
-    const qty = Number.isFinite(rawQty) ? rawQty : 0;
-    const price = Number.isFinite(rawPrice) ? rawPrice : 0;
-    if (hx.parent === "dv") {
-      hx.dvSeenAmt += amt;
-      hx.dvSeenItems++;
-    }
-    if (amt === 0) continue;
-    const name = stripXmlControlChars(r[hx.col.name]).trim() || code;
-    const key = hx.norm(name); // các mục TRÙNG TÊN gộp thành 1 dòng
-    if (!hx.groups.has(key)) hx.groups.set(key, { code, name, price, qty: 0, amt: 0, cat: hx.curCat });
-    const g = hx.groups.get(key);
-    if (!g.price && price) g.price = price;
-    g.qty += qty;
-    g.amt += amt;
-  }
-}
-
+// Quy tắc đọc dòng nằm ở 00-reports-core-helpers.js (buildHd098FromLines) để Core / đồng bộ dùng trực tiếp.
 // ---------- Ghi file .xlsx thuần JS (ZIP không nén + CRC32), giữ nguyên định dạng của file mẫu ----------
 export const HD098_CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -391,16 +103,6 @@ export function buildHd098XlsxBlob(rows) {
   return hd098ZipStore(files);
 }
 
-export function getHd098Store(dayNum) {
-  const m = db && db[getMonthKey()];
-  const d = m && m.days && m.days[dayNum];
-  return (d && d.hd098 && Array.isArray(d.hd098.rows) && d.hd098.rows.length) ? d.hd098 : null;
-}
-
-export function canStoreHd098() {
-  return !isStaffCloudAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode);
-}
-
 // Gọi khi QL nạp báo cáo BCCS2 cho ngày: tự lập sẵn dữ liệu Hóa đơn 098 & lưu kèm ngày đó
 export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
   try {
@@ -417,23 +119,6 @@ export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
     console.warn("HĐ 098:", err && err.message);
     return null;
   }
-}
-
-export function hd098DayTag(dayNum) {
-  return `${String(dayNum).padStart(2, "0")}.${String(currentMonth).padStart(2, "0")}.${currentYear}`;
-}
-
-export function renderHd098Btn(dayNum) {
-  const h = getHd098Store(dayNum);
-  if (h) {
-    const sum = h.rows.reduce((s, g) => s + (Number(g.amt) || 0), 0);
-    const tip = `Tải file Excel Hóa đơn 098 ngày ${hd098DayTag(dayNum)} (${h.rows.length} dòng • ${fmt(sum)} đ) — lấy từ báo cáo BCCS2 đã nạp${h.fileName ? ": " + h.fileName : ""} • Phím tắt Alt + H`;
-    return `<span class="hd098-btn-group admin-only-ui">`
-      + `<button type="button" class="hd098-main hd098-blink" data-act-click="downloadHd098ForDay(${dayNum})" title="${escXml(tip)}"><span class="hd098-ico" aria-hidden="true">⬇</span> Tải HĐ 098</button>`
-      + `<button type="button" class="hd098-eye" data-act-click="openHd098Modal(${dayNum})" title="Xem trước ${h.rows.length} dòng Hóa đơn 098 (${fmt(sum)} đ) / nạp file BCCS2 khác" aria-label="Xem trước Hóa đơn 098">👁</button>`
-      + `</span>`;
-  }
-  return `<button type="button" class="hd098-empty admin-only-ui" data-act-click="openHd098Modal(${dayNum})" title="Chưa có dữ liệu Hóa đơn 098 — hãy nạp báo cáo BCCS2 của ngày này (hoặc bấm để chọn file BCCS2)">📄 HĐ 098 — chưa nạp</button>`;
 }
 
 export function downloadHd098Rows(rows, dayNum) {
@@ -458,9 +143,10 @@ export function downloadHd098ForDay(dayNum) {
 
 export function openHd098Modal(dayNum) {
   if (blockIfStaffCloudAccount("Xem / lập Hóa đơn 098")) return;
+  const targetMk = getMonthKey();
   setHd098ModalDay(Number(dayNum) || 1);
   const h = getHd098Store(hd098ModalDay);
-  setHd098State(h ? { rows: h.rows, fileName: h.fileName, period: h.period, totalReport: h.total } : { rows: [], fileName: "", period: "", totalReport: null });
+  setHd098State(h ? { rows: h.rows, fileName: h.fileName, period: h.period, totalReport: h.total, targetMk } : { rows: [], fileName: "", period: "", totalReport: null, targetMk });
   const ttlH = document.getElementById("hd098ModalTitle");
   if (ttlH) ttlH.textContent = `📄 Hóa đơn 098 — ngày ${hd098DayTag(hd098ModalDay)}`;
   const log = document.getElementById("hd098Log");
@@ -475,12 +161,36 @@ export function openHd098Modal(dayNum) {
   const ttl = document.getElementById("hd098DropTitle");
   if (ttl) ttl.textContent = h ? "Nạp file BCCS2 khác để lập lại (không bắt buộc)" : "Kéo thả file báo cáo BCCS2 (.xlsx) vào đây";
   renderHd098Preview();
-  document.getElementById("hd098Modal").classList.add("open");
+  const modalEl = document.getElementById("hd098Modal");
+  if (modalEl) {
+    modalEl.dataset.targetMk = targetMk;
+    modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
+    modalEl.classList.add("open");
+  }
 }
-export function closeHd098Modal() { document.getElementById("hd098Modal").classList.remove("open"); }
+export function closeHd098Modal() {
+  const modalEl = document.getElementById("hd098Modal");
+  if (modalEl) {
+    modalEl.classList.remove("open");
+    modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
+    modalEl.dataset.targetMk = "";
+  }
+  if (hd098State) hd098State.targetMk = "";
+}
 
 export async function processHd098File(file) {
   if (!file) return;
+  const modalEl = document.getElementById("hd098Modal");
+  const wasOpen = !!(modalEl && modalEl.classList.contains("open"));
+  const openSeq = (modalEl && modalEl.dataset && modalEl.dataset.openSeq) || "";
+  const targetMk = (hd098State && hd098State.targetMk) || (modalEl && modalEl.dataset.targetMk) || getMonthKey();
+  const targetDay = hd098ModalDay;
+  const isStale = () => {
+    const curEl = document.getElementById("hd098Modal");
+    return getMonthKey() !== targetMk || hd098ModalDay !== targetDay
+      || (wasOpen && (!curEl || !curEl.classList.contains("open") || (curEl.dataset && (curEl.dataset.openSeq || "") !== openSeq)));
+  };
+  if (getMonthKey() !== targetMk) { closeHd098Modal(); return; }
   const log = document.getElementById("hd098Log");
   const dz = document.getElementById("hd098DropZone");
   const ttl = document.getElementById("hd098DropTitle");
@@ -495,19 +205,23 @@ export async function processHd098File(file) {
   try {
     if (log) { log.style.color = "#1d4ed8"; log.textContent = `⏳ Đang đọc file [${file.name}]...`; }
     const text = await readReportFileToText(file);
+    if (isStale()) {
+      if (getMonthKey() !== targetMk) closeHd098Modal();
+      return;
+    }
     const lines = text.split(/\r?\n/).filter(l => l.trim());
     const res = buildHd098FromLines(lines);
-    setHd098State({ rows: res.rows, fileName: file.name, period: res.period, totalReport: res.totalReport });
+    setHd098State({ rows: res.rows, fileName: file.name, period: res.period, totalReport: res.totalReport, targetMk });
     if (dz) dz.classList.add("has-file");
     if (ttl) ttl.textContent = `Đã nhận file: ${file.name}`;
     const sum = res.rows.reduce((s, g) => s + g.amt, 0);
-    const locked = isDayLocked(hd098ModalDay);
+    const locked = isDayLocked(targetDay);
     let saved = false;
     if (res.rows.length && canStoreHd098() && !locked) {
-      saved = !!saveHd098ForDayFromLines(hd098ModalDay, lines, file.name);
+      saved = !!saveHd098ForDayFromLines(targetDay, lines, file.name);
       if (saved) renderApp();
     }
-    const savedTxt = saved ? ` • đã lưu vào ngày ${hd098ModalDay}` : (res.rows.length && canStoreHd098() && locked ? ` • 🔒 ngày ${hd098ModalDay} đang khóa (chỉ xem trước, chưa lưu)` : "");
+    const savedTxt = saved ? ` • đã lưu vào ngày ${targetDay}` : (res.rows.length && canStoreHd098() && locked ? ` • 🔒 ngày ${targetDay} đang khóa (chỉ xem trước, chưa lưu)` : "");
     if (!res.rows.length) {
       if (log) { log.style.color = "#b91c1c"; log.textContent = "⚠️ Báo cáo không có dòng nào có tiền (Tiền có VAT) để lập hóa đơn."; }
     } else if (res.totalReport != null && Math.round(res.totalReport) !== Math.round(sum)) {
@@ -517,6 +231,7 @@ export async function processHd098File(file) {
       log.textContent = `✅ ${res.rows.length} dòng hóa đơn • Tổng ${fmt(sum)} đ` + (res.totalReport != null ? " — khớp tổng DV 098 của báo cáo ✓" : "") + savedTxt;
     }
   } catch (err) {
+    if (isStale()) return;
     hd098State.rows = [];
     if (dz) dz.classList.remove("has-file");
     if (log) { log.style.color = "#b91c1c"; log.textContent = "✖ " + (err && err.message ? err.message : err); }

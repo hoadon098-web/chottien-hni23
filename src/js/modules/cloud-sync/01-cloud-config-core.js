@@ -1,16 +1,17 @@
-import { CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, CLOUD_CLIENT_ID, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, STAFF_PENDING_SLOTS_KEY } from "../pure/app-keys.js";
+import { CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, CLOUD_CLIENT_ID, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, STAFF_PENDING_SLOTS_KEY } from "../pure/app-keys.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { getInheritedTemplateForNewMonth, safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { clearStaffPendingSlots, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { recordCloudMonthSize } from "../print-export-storage/04-month-backup-storage.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRecentlyResetMetaBases, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudServerTimeOffsetMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudUser, setCloudApplyingRemote } from "../state/cloud-sync.js";
+import { recordCloudMonthSize } from "../print-export-storage/00-export-core-helpers.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRecentlyResetMetaBases, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSelfDeletedDayNodes, cloudServerTimeOffsetMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudUser, setCloudApplyingRemote } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { persistCloudBaseMap, saveCloudConflictBackup, setMetaPseudoBase } from "./03-conflict-backup.js";
 import { sha256Hex } from "../pure/password-hash.js";
+import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 
 // ==================== HỆ THỐNG ĐỒNG BỘ CLOUD REAL-TIME (FIREBASE RTDB + AUTH) ====================
 export function cloudCfgKeyStream(len) {
@@ -209,6 +210,24 @@ export function clearPendingMonthResetForCloud(mk) {
     }
   } catch {}
 }
+export function readPendingPruneMonths() {
+  try { const a = JSON.parse(localStorage.getItem(PENDING_MONTH_PRUNES_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
+}
+export function markMonthPrunePendingForCloud(mk) {
+  if (!isValidMonthKey(mk)) return;
+  const arr = readPendingPruneMonths();
+  if (!arr.includes(mk)) { arr.push(mk); safeStorageSet(PENDING_MONTH_PRUNES_KEY, JSON.stringify(arr)); }
+}
+export function clearPendingMonthPruneForCloud(mk) {
+  if (!isValidMonthKey(mk)) return;
+  const arr = readPendingPruneMonths().filter(x => x !== mk);
+  try { if (arr.length) localStorage.setItem(PENDING_MONTH_PRUNES_KEY, JSON.stringify(arr)); else localStorage.removeItem(PENDING_MONTH_PRUNES_KEY); } catch {}
+}
+export function isMonthPendingPruneOrPruned(mk) {
+  if (!isValidMonthKey(mk)) return false;
+  if (typeof db === "object" && db && db[mk] && Number(db[mk].prunedAt) > 0) return true;
+  return readPendingPruneMonths().includes(mk);
+}
 export function clearCloudDayCaches(mk, dk, opts) {
   const dStr = String(dk);
   if (!(opts && opts.keepDayBase)) delete cloudLastSyncedMap[`${mk}/day/${dStr}`];
@@ -240,6 +259,7 @@ export function clearCloudMonthStateLocal(mk) {
     Array.from(st).forEach(k => { if (k.startsWith(pfx)) st.delete(k); });
   });
   Array.from(cloudDeniedKeys.keys()).forEach(k => { if (k.startsWith(pfx)) cloudDeniedKeys.delete(k); });
+  Array.from(cloudSelfDeletedDayNodes.keys()).forEach(k => { if (k.startsWith(pfx)) cloudSelfDeletedDayNodes.delete(k); });
   Object.keys(cloudQueuedRemoteNodes).forEach(k => { if (cloudQueuedRemoteNodes[k]?.mk === mk) delete cloudQueuedRemoteNodes[k]; });
   try {
     const sp = readStaffPendingSlots();
@@ -248,8 +268,78 @@ export function clearCloudMonthStateLocal(mk) {
     if (chg) localStorage.setItem(STAFF_PENDING_SLOTS_KEY, JSON.stringify(sp));
   } catch {}
   try { clearPendingDirtyMetaMonth(mk); } catch {}
+  try { clearPendingMonthPruneForCloud(mk); } catch {}
   try { if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null); } catch {}
   try { if (typeof recordCloudMonthSize === "function") recordCloudMonthSize(mk, null); } catch {}
+}
+export function recordSelfDeletedDayNode(dKey, meta) {
+  if (!dKey || !meta || typeof meta !== "object") return null;
+  const now = Date.now();
+  const entry = {
+    clientId: String(meta.clientId || ""),
+    updatedAt: Number(meta.updatedAt) || 0,
+    payload: typeof meta.payload === "string" ? meta.payload : undefined,
+    allowPayloadMatch: !!meta.allowPayloadMatch,
+    at: now
+  };
+  const prev = cloudSelfDeletedDayNodes.get(dKey);
+  const list = Array.isArray(prev) ? prev.filter(x => x && (now - x.at <= 30000)) : [];
+  list.push(entry);
+  while (list.length > 4) list.shift();
+  cloudSelfDeletedDayNodes.set(dKey, list);
+  return entry;
+}
+export function removeSelfDeletedDayEntry(dKey, entry) {
+  if (!dKey || !entry) return;
+  const prev = cloudSelfDeletedDayNodes.get(dKey);
+  if (!Array.isArray(prev)) return;
+  const next = prev.filter(x => x !== entry);
+  if (next.length) cloudSelfDeletedDayNodes.set(dKey, next);
+  else cloudSelfDeletedDayNodes.delete(dKey);
+}
+export function clearAllowPayloadMatchSelfDeletes(dKey) {
+  if (!dKey) return;
+  const prev = cloudSelfDeletedDayNodes.get(dKey);
+  if (!Array.isArray(prev)) return;
+  const now = Date.now();
+  const next = prev.filter(x => x && !x.allowPayloadMatch && (now - x.at <= 30000));
+  if (next.length) cloudSelfDeletedDayNodes.set(dKey, next);
+  else cloudSelfDeletedDayNodes.delete(dKey);
+}
+export function isSelfDeletedDayEcho(dKey, val) {
+  const prev = cloudSelfDeletedDayNodes.get(dKey);
+  if (!Array.isArray(prev) || !prev.length) return false;
+  const now = Date.now();
+  const list = prev.filter(rec => rec && (now - rec.at <= 30000));
+  if (!list.length) {
+    cloudSelfDeletedDayNodes.delete(dKey);
+    return false;
+  }
+  if (!val || typeof val !== "object") {
+    if (list.length !== prev.length) cloudSelfDeletedDayNodes.set(dKey, list);
+    return false;
+  }
+  const idx = list.findIndex(rec => {
+    if (rec.allowPayloadMatch) {
+      return typeof rec.payload === "string" && val.payload === rec.payload;
+    }
+    const sameClient = String(val.clientId || "") === rec.clientId;
+    const sameTs = rec.updatedAt > 0
+      ? (Number(val.updatedAt) || 0) === rec.updatedAt
+      : true;
+    const samePayload = (typeof rec.payload === "string")
+      ? val.payload === rec.payload
+      : (rec.updatedAt > 0);
+    return sameClient && sameTs && samePayload;
+  });
+  if (idx >= 0) {
+    list.splice(idx, 1);
+    if (list.length) cloudSelfDeletedDayNodes.set(dKey, list);
+    else cloudSelfDeletedDayNodes.delete(dKey);
+    return true;
+  }
+  if (list.length !== prev.length) cloudSelfDeletedDayNodes.set(dKey, list);
+  return false;
 }
 export function applyRemoteDayRemoval(mk, dk, skipPersist) {
   const dKey = `${mk}/day/${dk}`;
@@ -300,6 +390,7 @@ export function handleRemoteMetaRemoved(mk, skipPersist) {
 }
 
 export function markDayForceOverwriteForCloud(mk, dk) {
+  if (!cloudUser || (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) return;
   const k = `${mk}/day/${dk}`;
   // Ngày đã nằm trong lệnh ghi đè "cứng" (khôi phục từ file) thì giữ nguyên lệnh cứng.
   if (!cloudForceOverwriteKeys.has(k)) cloudSoftForceKeys.add(k);
@@ -307,6 +398,7 @@ export function markDayForceOverwriteForCloud(mk, dk) {
 }
 // Ghi đè "cứng" cả tháng: chỉ dùng khi người dùng đã xác nhận KHÔI PHỤC từ file (được phép đè cả ngày đã khóa).
 export function markMonthForceOverwriteForCloud(mk) {
+  if (!cloudUser || (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) return;
   cloudForceOverwriteKeys.add(`${mk}/meta`);
   for (let i = 1; i <= 31; i++) {
     cloudForceOverwriteKeys.add(`${mk}/day/${i}`);

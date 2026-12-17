@@ -30,8 +30,13 @@ for (const f of files) {
 }
 
 // Hàm mà test gán lại → điểm thay hàm.
-const testSrc = fs.readdirSync(path.join(ROOT, "tests")).filter((f) => f.endsWith(".js"))
-  .map((f) => fs.readFileSync(path.join(ROOT, "tests", f), "utf8")).join("\n");
+const testFiles = [
+  ...fs.readdirSync(path.join(ROOT, "tests")).filter((f) => f.endsWith(".js")).map((f) => path.join(ROOT, "tests", f)),
+  ...fs.readdirSync(path.join(ROOT, "tests/helpers"))
+    .filter((f) => f.endsWith(".js") && f !== "bundle-test.mjs" && f !== "main-script.js")
+    .map((f) => path.join(ROOT, "tests/helpers", f))
+];
+const testSrc = testFiles.map((f) => fs.readFileSync(f, "utf8")).join("\n");
 const esc = (n) => n.replace(/\$/g, "\\$");
 const seams = [...exportsOf].filter(([n, k]) => k === "function"
   && new RegExp(`(?:^|[^\\w$.])${esc(n)}\\s*=(?![=>])|\\.${esc(n)}\\s*=(?![=>])`, "m").test(testSrc)).map(([n]) => n);
@@ -49,6 +54,12 @@ const seamPlugin = {
 };
 
 const rel = (f) => "./" + path.relative(MODS, f).split(path.sep).join("/");
+const chunkOf = (r) => {
+  if (r.startsWith("./reports-import/") && r !== "./reports-import/00-reports-core-helpers.js") return "reports";
+  if (/^\.\/print-export-storage\/(?:01-staff-slip-print|02-handover|03b-export-excel-json-actions|04-month-backup-storage|08b-portable-export-slips|09-mobile-print|10-print-pdf)\.js$/.test(r)) return "export";
+  if (r === "./cloud-sync/12b-conflict-history-ui.js" || /^\.\/undo-auth-admin\/(?:02b-admin-temp-code|03b-active-sessions-modal|04b-audit-backup-modals|05b-admin-roles-ui|09b-gateway-notify-ui)\.js$/.test(r)) return "admin";
+  return null;
+};
 const stateFiles = files.filter((f) => f.includes(`${path.sep}state${path.sep}`));
 const entry = [
   ...files.map((f, i) => `import * as m${i} from ${JSON.stringify(rel(f))};`),
@@ -66,6 +77,22 @@ const entry = [
   `    if (typeof set !== "function") throw new Error("Biến trạng thái " + k + " thiếu hàm " + setterName(k));`,
   `    Object.defineProperty(globalThis, k, { get: () => ns[k], set, enumerable: true, configurable: true });`,
   `  }`,
+  `}`,
+  `import { registerChunkExports as __registerChunkExports } from "./core/chunk-loader.js";`,
+  `const __SEAMS = new Set(${JSON.stringify(seams)});`,
+  `const __CHUNK_NS = {`,
+  `  reports: [${files.map((f, i) => (chunkOf(rel(f)) === "reports" ? `m${i}` : null)).filter(Boolean).join(", ")}],`,
+  `  export: [${files.map((f, i) => (chunkOf(rel(f)) === "export" ? `m${i}` : null)).filter(Boolean).join(", ")}],`,
+  `  admin: [${files.map((f, i) => (chunkOf(rel(f)) === "admin" ? `m${i}` : null)).filter(Boolean).join(", ")}]`,
+  `};`,
+  `for (const [__cname, __list] of Object.entries(__CHUNK_NS)) {`,
+  `  const __exp = {};`,
+  `  for (const __ns of __list) {`,
+  `    for (const __k of Object.keys(__ns)) {`,
+  `      __exp[__k] = (__SEAMS.has(__k) && typeof __ns[__k] === "function") ? ((...__a) => globalThis[__k](...__a)) : __ns[__k];`,
+  `    }`,
+  `  }`,
+  `  __registerChunkExports(__cname, __exp);`,
   `}`,
   `import { init as __bootInit, runLoadTimeSetup as __bootSetup } from "./boot/boot.js";`,
   `import { HNI as __HNI } from "./app-api.js";`,

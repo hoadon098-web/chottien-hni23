@@ -1,23 +1,23 @@
 // Hộp Đồng bộ Cloud: thanh trạng thái Cloud, khóa/mở phần cài đặt, mật khẩu cho thao tác Cloud, chuyển thẻ trong hộp (tách từ 03-conflict-backup.js, V18.4).
 
 import { getMonthKey, refreshStorageEngineBadge } from "../core/01-core-dialogs-state.js";
+import { callChunkFn } from "../core/chunk-loader.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
 import { fallbackCopyText } from "../data-mutations/08-debt-split-month-cfg.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
 import { getStaffAuthConfig, isStaffProtected, verifyStaffPasswordHash } from "../print-export-storage/06-staff-password.js";
-import { cloudConnected, cloudLastSyncTimeStr, cloudSetupManualHide, cloudSetupUnlocked, cloudUser, pendingCloudPwAllowSession, pendingCloudPwCallback, setCloudSetupManualHide, setCloudSetupUnlocked, setPendingCloudPwAllowSession, setPendingCloudPwCallback } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, db } from "../state/core.js";
+import { cloudConnected, cloudInFlightKeys, cloudLastSyncTimeStr, cloudPushInFlight, cloudPushNeedsRetry, cloudSetupManualHide, cloudSetupUnlocked, cloudUser, pendingCloudPwAllowSession, pendingCloudPwCallback, setCloudSetupManualHide, setCloudSetupUnlocked, setPendingCloudPwAllowSession, setPendingCloudPwCallback } from "../state/cloud-sync.js";
+import { db } from "../state/core.js";
 import { cloudServerRole, cloudServerRoleChecked, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { chkPrefGet, getManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { getActiveSessionsSummary, refreshActiveSessionsUI } from "../undo-auth-admin/03-device-presence.js";
-import { loadRegionRolesList } from "../undo-auth-admin/05-admin-accounts-roles.js";
 import { blockIfNotRegion, getActiveStaffSelfEditIdx, hasFullManagerPrivilege, isAuthenticatedCloudManager, isRegionManager, isStaffCloudAccount, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { applyCloudRoleBodyClass, blockIfStaffCloudAccount, grantManagerSession, isManagerActingAsStaff, isManagerSessionActive, lockManagerSessionNow, updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff.js";
 import { renderGatewayAndNotifyConfigUI } from "../undo-auth-admin/09-gateway-notify.js";
 import { getCloudStoreId, getSavedCloudConfig, syncCloudSharedMachineCheckboxes } from "./02-firebase-sdk-session.js";
-import { ensureConflictRecordsLoaded, schedulePendingRecheck, trackPendingAge } from "./12-conflict-history.js";
+import { ensureConflictRecordsLoaded, pendingCloudCount, schedulePendingRecheck, trackPendingAge } from "./12-conflict-history.js";
 
 export function setCloudModalMsg(text, isErr) {
   const el = document.getElementById("cloudModalMsg");
@@ -160,7 +160,7 @@ export function updateCloudStatusUI(modeText) {
   if (pwNote) {
     if (isStaffProtected()) {
       pwNote.style.color = "#166534";
-      setHtml(pwNote, "🔒 4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải index.html) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý). Xem thử NV &amp; Đăng xuất không cần mật khẩu.");
+      setHtml(pwNote, "🔒 4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải bộ file đưa lên Web) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý). Xem thử NV &amp; Đăng xuất không cần mật khẩu.");
     } else {
       pwNote.style.color = "#b45309";
       setHtml(pwNote, "💡 Chưa đặt Mật khẩu Nhân sự — hãy vào <strong>🛠️ Tính năng → 👥 Nhân sự</strong> đặt mật khẩu để tự động khóa 4 nút Cloud bên dưới.");
@@ -217,7 +217,8 @@ export function updateCloudStatusUI(modeText) {
     const isStaffRole = isStaffCloudAccount();
     // ô Cloud chỉ là TRẠNG THÁI (ai đang đăng nhập) — tách hẳn khỏi nút 🔄 chuyển vai trò để không nhầm
     const roleTag = getCloudRoleTagHtml();
-    const pendingCnt = cloudPendingDirtyKeys.has("__ALL__") ? 1 : cloudPendingDirtyKeys.size;
+    const pendingCnt = pendingCloudCount();
+    const sending = !!(cloudPushInFlight || cloudInFlightKeys.size > 0);
     const staleMin = managerPreviewStaffMode ? 0 : trackPendingAge();
     schedulePendingRecheck(() => updateCloudStatusUI());
     ensureConflictRecordsLoaded();
@@ -226,9 +227,9 @@ export function updateCloudStatusUI(modeText) {
         btn.className = "nav-tool-btn btn-cloud-warn";
         setHtml(btn, `🔬 Test NV (Tạm dừng Cloud)`);
       } else {
-        const st = !isOnlineNow ? "off" : (pendingCnt > 0 ? "wait" : "ok");
+        const st = !isOnlineNow ? "off" : ((pendingCnt > 0 || sending || cloudPushNeedsRetry) ? "wait" : "ok");
         btn.className = "nav-tool-btn btn-cloud-live cloud-st-" + st + (staleMin > 0 ? " cloud-st-stale" : "");
-        setHtml(btn, cloudChipHtml(st, pendingCnt, roleTag, false, storeId, staleMin));
+        setHtml(btn, cloudChipHtml(st, pendingCnt, roleTag, sending, storeId, staleMin));
       }
       btn.title = isOnlineNow
         ? `Đang đồng bộ thời gian thực [${storeId}]${cloudLastSyncTimeStr ? " • Lần cuối: " + cloudLastSyncTimeStr : ""}${pendingCnt > 0 ? " • Chờ gửi: " + pendingCnt : ""}`
@@ -331,6 +332,7 @@ export function populateCloudSetupInputsDOM() {
     const cleanForDisplay = { ...cfg };
     delete cleanForDisplay.storeId;
     delete cleanForDisplay.requireCloudLogin;
+    delete cleanForDisplay.appCheckDebugToken;
     if (cfgInp) cfgInp.value = JSON.stringify(cleanForDisplay, null, 2);
     if (urlInp) urlInp.value = cfg.databaseURL || "";
     if (sidInp) sidInp.value = getCloudStoreId(cfg);
@@ -461,7 +463,7 @@ export function lockCloudSetupPanelNow() {
 export function switchCloudModalTab(tabKey) {
   if (tabKey === "setup" && isStaffCloudAccount()) tabKey = "conn";
   if (tabKey === "setup" && cloudUser && cloudUser.email && !isRegionManager()) tabKey = "conn"; // chỉ Admin
-  if (tabKey === "setup" && isRegionManager()) setTimeout(() => { try { loadRegionRolesList(); } catch {} }, 0);
+  if (tabKey === "setup" && isRegionManager()) setTimeout(() => { Promise.resolve(callChunkFn("admin", "loadRegionRolesList")).catch(() => {}); }, 0);
   ["conn", "setup", "guide"].forEach(k => {
     const pane = document.getElementById("cloudTab" + k.charAt(0).toUpperCase() + k.slice(1));
     const btn = document.getElementById("btnCloudTab" + k.charAt(0).toUpperCase() + k.slice(1));

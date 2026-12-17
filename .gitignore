@@ -1,6 +1,9 @@
 web_V*/
+dist/
+node_modules/
 .DS_Store
 ._*
 __MACOSX/
 __pycache__/
 *.pyc
+.wrangler/

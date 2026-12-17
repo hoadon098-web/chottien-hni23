@@ -24,6 +24,7 @@ export const MIN_PASSWORD_LEN = 6;
 export const DENOMS = [500000, 200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000];
 export const tokenCache = new Map();
 
+/** @param {WorkerEnv} [env] */
 export function getProjectId(env) {
   return String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_FIREBASE_PROJECT_ID).trim();
 }
@@ -65,24 +66,42 @@ function normalizeOrigin(origin, allowedOriginsRaw) {
   return allowed[0] || "*";
 }
 
+/**
+ * @param {Request} request
+ * @param {WorkerEnv} [env]
+ */
 export function buildCorsHeaders(request, env) {
   const reqOrigin = request && request.headers ? request.headers.get("Origin") : "";
+  const rawAllowed = String((env && env.ALLOWED_ORIGINS) || "*").trim();
+  const isWildcard = !rawAllowed || rawAllowed === "*";
   const allowOrigin = normalizeOrigin(reqOrigin, env && env.ALLOWED_ORIGINS);
-  return {
+  const headers = {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Firebase-AppCheck",
     "Access-Control-Max-Age": "86400",
     "Cache-Control": "no-store"
   };
+  if (!isWildcard && allowOrigin !== "*") {
+    headers.Vary = "Origin";
+  }
+  return headers;
 }
 
-export function jsonResponse(data, status, request, env) {
+/**
+ * @param {any} data
+ * @param {number} [status]
+ * @param {Request} [request]
+ * @param {WorkerEnv} [env]
+ * @param {Record<string, string>} [extraHeaders]
+ */
+export function jsonResponse(data, status, request, env, extraHeaders) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      ...buildCorsHeaders(request, env)
+      ...buildCorsHeaders(request, env),
+      ...(extraHeaders || {})
     }
   });
 }

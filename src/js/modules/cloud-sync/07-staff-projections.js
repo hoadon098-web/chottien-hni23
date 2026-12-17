@@ -1,6 +1,7 @@
 import { CLOUD_CLIENT_ID, CLOUD_PROJ_CACHE_TTL_MS } from "../pure/app-keys.js";
 import { buildDayFromPublicAndSlotProjection, extractDayForCloud, extractDayPublicForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud, extractSharedDaySlice, extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-core.js";
-import { hasStaffSlotMeaningfulDiff, mergeDayThreeWay } from "../pure/sync-merge.js";
+import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { cloudLastSyncedMap, cloudProjWriteCache, cloudRemoteDayPublicCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
@@ -268,6 +269,8 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
     }
   }
   const anyCcqAdjusted = !!(ovRes.ccqAdjusted || slotCcqAdjusted);
+  const anyCkAdjusted = !!ovRes.ckAdjusted;
+  const anySlotAdjusted = anyCcqAdjusted || anyCkAdjusted;
   const remoteBaseStr = JSON.stringify(extractDayForCloud(scrubDayForStaffRole(remoteDay, keepSlot)));
   let finalDay;
   if (writerSlots.length > 0 && hasLocalChanges && localCleanStr !== remoteBaseStr) {
@@ -294,8 +297,8 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   finalDay.undoSnapshot = localUndo;
   ensureRemoteMonthContainer(mk).days[dk] = finalDay;
   const dKey = `${mk}/day/${dk}`;
-  const needsPushBack = !!(anyCcqAdjusted && !finalDay.locked && isRealStaffAccount() && writerSlots.length > 0);
-  if (!anyCcqAdjusted) {
+  const needsPushBack = !!(anySlotAdjusted && !finalDay.locked && isRealStaffAccount() && writerSlots.length > 0);
+  if (!anySlotAdjusted) {
     cloudLastSyncedMap[dKey] = remoteBaseStr;
   } else {
     cloudLastSyncedMap[dKey] = preAdjBaseStr;

@@ -1,17 +1,18 @@
-import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CLOUD_VERIFIED_UID_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, HNI_GATEWAY_PUBLIC_KEY, LOCAL_STORAGE_META_KEY, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, REPORT_LOCK_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
+import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CLOUD_VERIFIED_UID_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, HNI_GATEWAY_PUBLIC_KEY, LOCAL_STORAGE_META_KEY, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, REPORT_LOCK_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
 import { activeStaffSlipCtx, autoUpdateBlockedVer } from "../state/print-export-storage.js";
 import { getAppVersion, idbClearAllRecords, invalidatePerfCaches, safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { applyCloudRoleBodyClass, lockManagerSessionNow, renderActAsBanner } from "../undo-auth-admin/07-act-as-staff.js";
 import { ensureStaffIdentityVerifiedOnView, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount, lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { signInWithLoginId, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
+import { clearSessionLoginPwForAlias, signInWithLoginId, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
 import { stopActiveDevicesWatcher, stopDeviceStatusReporter } from "../undo-auth-admin/03-device-presence.js";
 import { stopLateSubmitWatcher } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { checkForNewVersionNow } from "../print-export-storage/08-auto-update.js";
 import { closeFeatureMenu, escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
-import { closeStaffSlipModal } from "../print-export-storage/01-staff-slip-print.js";
+import { closeChunkModal } from "../core/chunk-loader.js";
+import { resetConflictLoaderState } from "./12-conflict-history.js";
 import { getAuthConfig, invalidateAuthConfigCache, lockAppNow, resetIdleTimer, updateAuthButtons } from "../print-export-storage/05-file-password.js";
-import { renderMonthBackupBanner } from "../print-export-storage/04-month-backup-storage.js";
+import { renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
 import { applySafeFirebasePersistence, formatFirebaseAuthErrorVN, getCloudStoreId, getSavedCloudConfig, syncCloudSharedMachineCheckboxes } from "./02-firebase-sdk-session.js";
 import { pushDirtyChangesToCloud } from "./11-push-dirty.js";
 import { attachCloudAuthStateListener } from "./14-push-manager-day-boot.js";
@@ -354,6 +355,7 @@ export function clearWebBrowserCacheOnSignOut() {
   // Trên trang Web công khai (Netlify): xóa sạch toàn bộ cache dữ liệu, bảo mật & phân quyền khi đăng xuất
   // để người dùng kế tiếp trên cùng trình duyệt không thể xem lại dữ liệu hay dính quyền cũ!
   if (!shouldRequireCloudLoginGate()) return;
+  clearSessionLoginPwForAlias();
   setDb({});
   invalidatePerfCaches();
   invalidateAuthConfigCache();
@@ -391,7 +393,7 @@ export function clearWebBrowserCacheOnSignOut() {
       REPORT_LOCK_STORAGE_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY,
       "hni23_cloud_conflict_backups_v1", "hni23_meta_pseudo_base_v1", "hni23_staff_pending_slots_v1",
       "hni23_toroi_presets_v1", "hni23_cloud_usage_v1", "hni23_mgr_self_replock_v1",
-      PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, PENDING_DIRTY_META_MONTHS_KEY, CLOUD_VERIFIED_UID_KEY
+      PENDING_MONTH_RESETS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, PENDING_DIRTY_META_MONTHS_KEY, CLOUD_VERIFIED_UID_KEY
     ].forEach(k => localStorage.removeItem(k));
     Object.keys(localStorage).forEach(k => {
       if (k.indexOf("hni_todo_seen_") === 0 || k.indexOf("hni23_shared_pull_") === 0) {
@@ -442,6 +444,8 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
       }
     }
     setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
+    clearSessionLoginPwForAlias();
+    resetConflictLoaderState();
     clearStoredCloudVerifiedUid();
     detachCloudListeners();
     stopAccountWatchers();
@@ -528,7 +532,7 @@ export async function autoSignOutPersonalStaffAfterPrint(staffName) {
     if (askBd) askBd.classList.remove("open");
   } catch {}
   try {
-    if (typeof activeStaffSlipCtx !== "undefined" && activeStaffSlipCtx) closeStaffSlipModal();
+    if (typeof activeStaffSlipCtx !== "undefined" && activeStaffSlipCtx) closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal");
   } catch {}
   const label = staffName ? `${staffName} đã` : "Đã";
   return await signOutFirebaseCloud("", {

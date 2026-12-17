@@ -1,7 +1,7 @@
 import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
-import { addPendingDirtyMetaMonth, clearCloudDayCaches, clearCloudMonthStateLocal, getCloudNowMs, getCloudServerTimestamp, hasAnyCustomMetaOrDirtyStaff, hasMonthCustomMeta, readPendingDirtyMetaMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
-import { applyCloudSecurityPayloadObj, buildCloudDayNode, clearPersistedCloudBaseMap, loadPersistedCloudBaseMap, persistCloudBaseMap, seedCloudFingerprintsFromLocal, setMetaPseudoBase } from "./03-conflict-backup.js";
+import { addPendingDirtyMetaMonth, clearCloudDayCaches, clearCloudMonthStateLocal, clearPendingDirtyMetaMonth, deleteRecentlyResetMetaBase, getCloudNowMs, getCloudServerTimestamp, hasAnyCustomMetaOrDirtyStaff, hasMonthCustomMeta, readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { applyCloudSecurityPayloadObj, buildCloudDayNode, clearPersistedCloudBaseMap, getMetaPseudoBase, loadPersistedCloudBaseMap, persistCloudBaseMap, seedCloudFingerprintsFromLocal, setMetaPseudoBase } from "./03-conflict-backup.js";
 import { requireStaffPwForCloud, setCloudModalMsg, updateCloudStatusUI } from "./15-cloud-modal-ui.js";
 import { applyRemoteMonthObject } from "./08-staff-active-slot.js";
 import { getMonthKey, invalidatePerfCaches, persistDbToLocalStorage, safeStorageSet } from "../core/01-core-dialogs-state.js";
@@ -15,16 +15,17 @@ import { startActiveDevicesWatcher, startDeviceStatusReporter } from "../undo-au
 import { startNotifyQueueWatcher } from "../undo-auth-admin/09-gateway-notify.js";
 import { autoSwitchToRestoredMonthIfNeeded, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { buildFullSnapshot, downloadBlobFile, flushActiveInputBeforeAction, hasMeaningfulData, hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
-import { maybeAutoPruneOldMonthsOnBoot, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "../print-export-storage/04-month-backup-storage.js";
+import { maybeAutoPruneOldMonthsOnBoot, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
 import { backfillStaffProjectionsIfNeeded, scrubLegacyMonthsForStaff, syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
-import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, enforcePersonalStaffSessionPersistence, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
+import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, enforcePersonalStaffSessionPersistence, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { clearStoredCloudVerifiedUid, isCloudOfflineUidVerified, publishCloudVersionIfNewer, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate, signOutFirebaseCloud } from "./05-login-gate-signout.js";
 import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudManualSignInInProgress, cloudSoftForceKeys, cloudUser, fbAuth, fbDb, noRoleWarned, setCloudApplyingRemote, setCloudBootBranchesChecked, setCloudLastSyncedMap, setCloudLastSyncTimeStr, setCloudPermissionBlocked, setCloudReadDenied, setCloudServerTimeOffsetMs, setCloudStaffSlotNeedsHydration, setCloudUser, setNoRoleWarned } from "../state/cloud-sync.js";
+import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudManualSignInInProgress, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, cloudUser, fbAuth, fbDb, noRoleWarned, setCloudApplyingRemote, setCloudBootBranchesChecked, setCloudLastSyncedMap, setCloudLastSyncTimeStr, setCloudPermissionBlocked, setCloudReadDenied, setCloudServerTimeOffsetMs, setCloudStaffSlotNeedsHydration, setCloudUser, setNoRoleWarned } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear, db } from "../state/core.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { detachCloudListeners, stampManagerMergedTimestamps } from "./06-remote-apply.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
+import { vnDateParts } from "../pure/format-vn.js";
 import { scheduleCloudDirtySync } from "./11-push-dirty.js";
 import { updateAuthButtons } from "../print-export-storage/05-file-password.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
@@ -83,7 +84,11 @@ export async function pushAllLocalToCloud() {
       (Array.isArray(st.erpHashes) && st.erpHashes.length > 0)
     );
     const hasMetaReal = metaObj.defaultSatSubmit !== "Có" || metaObj.depositorKey !== "toan"
-      || metaObj.prevERP !== 0 || metaObj.prevDV !== 0 || metaObj.holidays.length > 0 || staffModified;
+      || metaObj.prevERP !== 0 || metaObj.prevDV !== 0 || metaObj.holidays.length > 0
+      || metaObj.staffReviewedAt > 0 || metaObj.backedUpAt > 0 || metaObj.prunedAt > 0
+      || !!metaObj.bankDeps || metaObj.mergeFrom !== 1 || metaObj.mergeTo !== 2
+      || !!metaObj.mergeSplitBM || !!metaObj.mergeSplitDV
+      || staffModified || hasMonthCustomMeta(mk, m);
     if (monthHasRealDays || hasMetaReal || mk === getMonthKey()) {
       updates[`months/${mk}/meta`] = { payload: metaStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
       projByMonth[mk].metaObj = metaObj;
@@ -101,6 +106,27 @@ export async function pushAllLocalToCloud() {
   }
 
   await fbDb.ref(`stores/${storeId}`).update(updates);
+  Object.keys(projByMonth).forEach(pmk => {
+    const pm = projByMonth[pmk];
+    const localDays = db?.[pmk]?.days;
+    if (pm && pm.days && localDays) {
+      Object.keys(pm.days).forEach(dk => {
+        const local = localDays[dk];
+        const pushed = pm.days[dk];
+        if (!local || typeof local !== "object" || !pushed) return;
+        local.slotMergedAt = { ...(pushed.slotMergedAt || {}) };
+        local.sharedMergedAt = pushed.sharedMergedAt;
+      });
+    }
+    if (pm && pm.metaObj) {
+      clearPendingDirtyMetaMonth(pmk);
+      deleteRecentlyResetMetaBase(pmk);
+      if (typeof getMetaPseudoBase === "function" && getMetaPseudoBase(pmk)) setMetaPseudoBase(pmk, null);
+    }
+    if (cloudRemoteDayStaffCache[pmk]) delete cloudRemoteDayStaffCache[pmk];
+    if (cloudRemoteDaySharedCache[pmk]) delete cloudRemoteDaySharedCache[pmk];
+  });
+  persistDbToLocalStorage();
   if (!isRealStaffAccount() && typeof syncStaffProjectionsForMonthDays === "function") {
     for (const pmk of Object.keys(projByMonth)) {
       const pm = projByMonth[pmk];
@@ -133,8 +159,9 @@ export async function readCloudStoreBranches(storeId, opts) {
       while (mo < 1) { mo += 12; y--; }
       mkSet.add(`${y}-${String(mo).padStart(2, "0")}`);
     }
-    const calNow = new Date(getCloudNowMs());
-    const calMk = `${calNow.getFullYear()}-${String(calNow.getMonth() + 1).padStart(2, "0")}`;
+    const nowMs = getCloudNowMs();
+    const vpToday = vnDateParts(nowMs);
+    const calMk = vpToday.mk;
     mkSet.add(calMk);
     if (isValidMonthKey(getMonthKey())) mkSet.add(getMonthKey());
 
@@ -161,9 +188,9 @@ export async function readCloudStoreBranches(storeId, opts) {
           const curOpenDay = (mk === getMonthKey() && currentTab && currentTab.startsWith("day-")) ? Number(currentTab.replace("day-", "")) : 0;
           if (curOpenDay >= 1 && curOpenDay <= 31) dks.add(String(curOpenDay));
           if (mk === calMk) {
-            dks.add(String(calNow.getDate()));
-            const yest = new Date(calNow.getTime() - 86400000);
-            if (`${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, "0")}` === mk) dks.add(String(yest.getDate()));
+            dks.add(String(vpToday.day));
+            const vpYest = vnDateParts(nowMs - 86400000);
+            if (vpYest.mk === mk) dks.add(String(vpYest.day));
           }
           for (const dk of dks) {
             if (dayPublic && dayPublic[dk] && dayPublic[dk].locked) continue;
@@ -233,6 +260,23 @@ export async function readCloudStoreBranches(storeId, opts) {
     }
     out.months = (await q.once("value")).val();
     out.minQueriedMk = startMk;
+    if (recentOnly) {
+      const extraMks = Array.from(new Set([
+        ...(typeof readPendingPruneMonths === "function" ? readPendingPruneMonths() : []),
+        ...(typeof readPendingResetMonths === "function" ? readPendingResetMonths() : [])
+      ])).filter(mk => isValidMonthKey(mk) && (!startMk || mk < startMk));
+      for (const emk of extraMks) {
+        try {
+          const ev = (await fbDb.ref(`stores/${storeId}/months/${emk}`).once("value")).val();
+          if (ev && typeof ev === "object") {
+            if (!out.months || typeof out.months !== "object") out.months = {};
+            out.months[emk] = ev;
+          }
+        } catch (ee) {
+          if (!isDenied(ee)) throw ee;
+        }
+      }
+    }
     if (out.months && typeof out.months === "object" && !isRealStaffAccount()) {
       try { Object.keys(out.months).forEach(mk => recordCloudMonthSize(mk, out.months[mk])); } catch {}
     }
@@ -271,7 +315,14 @@ export function applyCloudBranchesToLocal(branches) {
         if (pendingResetSet.has(mk)) return;
         const res = applyRemoteMonthObject(mk, branches.months[mk]);
         if (res.changed) anyApplied = true;
-        if (res.needsPushBack) anyNeedsPushBack = true;
+        if (res.needsPushBack) {
+          anyNeedsPushBack = true;
+          if (Array.isArray(res.pushBackKeys) && res.pushBackKeys.length) {
+            res.pushBackKeys.forEach(pk => cloudPendingDirtyKeys.add(pk));
+          } else {
+            cloudPendingDirtyKeys.add("__ALL__");
+          }
+        }
       });
     }
     if (!branches.monthsDenied && (Array.isArray(branches.queriedMonths) || typeof branches.minQueriedMk === "string")) {
@@ -321,7 +372,7 @@ export function applyCloudBranchesToLocal(branches) {
               if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null);
               if (hasLocalMetaEdit) {
                 addPendingDirtyMetaMonth(mk);
-              } else if (!hasMeaningfulData({ [mk]: db[mk] }) && !(db[mk] && !isRealStaffAccount() && readPendingDirtyMetaMonths().includes(mk))) {
+              } else if (!hasMeaningfulData({ [mk]: db[mk] }) && !(db[mk] && !isRealStaffAccount() && (readPendingDirtyMetaMonths().includes(mk) || readPendingPruneMonths().includes(mk)))) {
                 clearCloudMonthStateLocal(mk);
                 delete db[mk];
                 anyApplied = true;
@@ -388,6 +439,9 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
   setCloudBootBranchesChecked(false);
   const cfg = getSavedCloudConfig();
   const storeId = getCloudStoreId(cfg);
+  if (cfg && cfg.appCheckSiteKey) {
+    try { await activateAppCheckOnInstance(cfg); } catch {}
+  }
   if (Object.keys(cloudLastSyncedMap || {}).length === 0) {
     loadPersistedCloudBaseMap();
   }
@@ -464,13 +518,15 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
     }, 300);
   }
   const isStaffRole = isStaffCloudAccount();
+  const pendingPrunes = (!isStaffRole && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
+  const pendingResets = (!isStaffRole && typeof readPendingResetMonths === "function") ? readPendingResetMonths() : [];
   const localHasData = hasMeaningfulData(db) || (!isStaffRole && hasAnyCustomMetaOrDirtyStaff(db));
 
   // KHÔNG còn hỏi "OK = tải / Cancel = ĐẨY GHI ĐÈ Cloud" (bấm nhầm Cancel từng làm mất số liệu máy khác).
   // Luôn GỘP 3 chiều từng ô: số liệu Cloud mới + số liệu chưa đồng bộ trên máy này đều được giữ lại.
   applyCloudBranchesToLocal(branches);
   const localNeedsPushAfterMerge = hasMeaningfulData(db) || (!isStaffRole && hasAnyCustomMetaOrDirtyStaff(db));
-  if (!branches.anyCloudMonth && !localHasData && !localNeedsPushAfterMerge) {
+  if (!branches.anyCloudMonth && !localHasData && !localNeedsPushAfterMerge && !pendingPrunes.length && !pendingResets.length) {
     seedCloudFingerprintsFromLocal();
   }
   if (isStaffRole) {
@@ -489,7 +545,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
     setTimeout(() => { backfillStaffProjectionsIfNeeded(storeId).catch(() => {}); }, 1800);
   }
   setTimeout(() => { try { if (typeof maybeAutoPruneOldMonthsOnBoot === "function") maybeAutoPruneOldMonthsOnBoot(); } catch {} }, 15000);
-  if (localNeedsPushAfterMerge || readPendingResetMonths().length > 0) {
+  if (localNeedsPushAfterMerge || pendingResets.length > 0 || pendingPrunes.length > 0) {
     // Đẩy những ô còn khác bản gốc Cloud bằng Transaction gộp 3 chiều (NV quầy chỉ đẩy đúng cột của mình)
     cloudPendingDirtyKeys.add("__ALL__");
     scheduleCloudDirtySync();
@@ -508,7 +564,9 @@ export function manualCloudPushAll() {
     if (typed === null) return;
     if (String(typed).trim().toUpperCase() !== "GHI DE") { uiAlert("Đã hủy — chưa gõ đúng chữ GHI DE."); return; }
     try {
-      downloadBlobFile(JSON.stringify(buildFullSnapshot(), null, 2), `Truoc_Khi_Ghi_De_Cloud_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, "application/json;charset=utf-8");
+      const vp = vnDateParts(getCloudNowMs());
+      const stamp = `${vp.isoDate}-${String(vp.h).padStart(2, "0")}-${String(vp.m).padStart(2, "0")}-${String(vp.s).padStart(2, "0")}`;
+      downloadBlobFile(JSON.stringify(buildFullSnapshot(), null, 2), `Truoc_Khi_Ghi_De_Cloud_${stamp}.json`, "application/json;charset=utf-8");
     } catch {}
     try {
       setCloudModalMsg("⏳ Đang đẩy dữ liệu lên Cloud...", false);

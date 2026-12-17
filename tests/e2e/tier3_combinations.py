@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tier 3: Cross-Feature Pairwise & Multi-Feature Combination E2E Tests (28 checks).
+Tier 3: Cross-Feature Pairwise & Multi-Feature Combination E2E Tests (30 checks).
 Strictly opaque-box browser UI interactions via Playwright.
 """
 
@@ -24,6 +24,22 @@ from harness import (
 )
 
 CheckTuple = tuple[str, str, str, Callable[[HNI23Harness], None]]
+
+HNI_PWA_13_FILES = (
+    "index.html",
+    "sw.js",
+    "manifest.webmanifest",
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable-512.png",
+    "apple-touch-icon.png",
+    "toroi.b64",
+    "hni-fonts.css",
+    "html2canvas.min.js",
+    "chunk-reports.js",
+    "chunk-export.js",
+    "chunk-admin.js",
+)
 
 
 def _setup_day(h: HNI23Harness, day: int = 1, *, viewport: tuple[int, int] = (1366, 860), has_touch: bool = False) -> PageSession:
@@ -440,7 +456,7 @@ def t3_13(h: HNI23Harness) -> None:
         s.page.locator("#staffConfirmFab").click()
         s.accept_dialog()
         s.page.locator("#askPrintSlipModal.open #btnAskPrintYes").click()
-        s.page.locator("#staffSlipModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#staffSlipModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#ssShiftSel").select_option("ca1")
         s.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
         s.page.locator("#staffSlipModal button:has-text('In Phiếu Chốt Tiền')").click()
@@ -461,21 +477,35 @@ def t3_14(h: HNI23Harness) -> None:
         s.cloud_login("admin@hni23.vn", "Admin1234")
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Khôi phục dữ liệu')").click()
-        with s.page.expect_download(timeout=5000):
+        s.page.locator("#importJsonModal.open").wait_for(state="visible", timeout=10000)
+        with s.page.expect_download(timeout=15000):
             s.page.locator("#importJsonInput").set_input_files(str(EDGE_DIR / "edge_xss_depositor_backup.json"))
-            s.accept_dialog()
-        s.accept_dialog()
+            s.accept_dialog(timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
         s.page.locator("#print-zone button:has-text('Thêm / sửa')").click()
+        s.page.locator("#depositorManagerModal.open").wait_for(state="visible", timeout=8000)
         assert s.page.locator("#depositorListBox [data-dep-id]").count() >= 1
         s.page.locator("#depositorManagerModal button:has-text('Đóng')").first.click()
 
         downloads: list[str] = []
-        s.page.on("download", lambda dl: (dl.save_as(str(s.tmp_dir / dl.suggested_filename)), downloads.append(dl.suggested_filename)))
-        s.page.locator("#btnCloudSync").click()
-        s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
-        s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=25000)
-        s.accept_dialog()
-        s.page.wait_for_timeout(300)
+
+        def on_dl(dl):
+            dl.save_as(str(s.tmp_dir / dl.suggested_filename))
+            downloads.append(dl.suggested_filename)
+
+        s.page.on("download", on_dl)
+        try:
+            s.page.locator("#btnCloudSync").click()
+            s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
+            s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=40000)
+            s.accept_dialog()
+            s.page.wait_for_timeout(300)
+        finally:
+            try:
+                s.page.remove_listener("download", on_dl)
+            except Exception:
+                pass
+        assert len(downloads) == 13 and set(downloads) == set(HNI_PWA_13_FILES), downloads
         exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         assert '"db":{}' in exp_html or '"db": {}' in exp_html
         s.assert_no_runtime_errors()
@@ -496,16 +526,31 @@ def t3_15(h: HNI23Harness) -> None:
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
         staff.select_date(2026, 12, 6)
+        staff.wait_cloud_synced(timeout_ms=15000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.enter_sec1_cell(6, "cuoc", 4, "1000000")
         staff.enter_sec1_cell(6, "cuoc", 4, "2000000")
+        staff.wait_cloud_synced(timeout_ms=15000)
+        mgr.page.wait_for_function(
+            "() => (document.querySelector(\"input[data-fid='v-6-cuoc-4']\")?.value || '').includes('2.000.000')",
+            timeout=12000,
+        )
+
         mgr.enter_sec1_cell(6, "erp", 0, "8000000")
-        mgr.page.wait_for_timeout(700)
-        staff.page.wait_for_timeout(700)
+        mgr.page.locator("body").click(position={"x": 5, "y": 5})
+        mgr.wait_cloud_synced(timeout_ms=15000)
+        staff.page.wait_for_timeout(400)
+        staff.wait_cloud_synced(timeout_ms=15000)
 
         staff.page.locator("body").click(position={"x": 5, "y": 5})
         staff.page.keyboard.press("Control+z")
-        staff.page.wait_for_timeout(700)
+        staff.wait_cloud_synced(timeout_ms=15000)
+        mgr.page.wait_for_function(
+            "() => (document.querySelector(\"input[data-fid='v-6-cuoc-4']\")?.value || '').includes('1.000.000')",
+            timeout=15000,
+        )
+        mgr.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(staff.read_sec1_cell(6, "cuoc", 4)) == 1000000
         assert parse_money_vn(mgr.read_sec1_cell(6, "erp", 0)) == 8000000
         mgr.assert_no_runtime_errors()
@@ -534,7 +579,13 @@ def t3_16(h: HNI23Harness) -> None:
         s.enter_sec1_cell(6, "cuoc", 0, "2650000")
         s.context.set_offline(False)
         s.page.evaluate("() => window.dispatchEvent(new Event('online'))")
-        s.page.wait_for_timeout(1600)
+        for _ in range(100):
+            n4_now = ns.get_tree("stores/HNI23/months/2026-12/dayStaff/6/4")
+            n0_now = ns.get_tree("stores/HNI23/months/2026-12/dayStaff/6/0")
+            if n4_now is not None and n0_now is not None:
+                break
+            s.page.wait_for_timeout(150)
+        s.wait_cloud_synced(timeout_ms=15000)
         n4 = ns.get_tree("stores/HNI23/months/2026-12/dayStaff/6/4")
         n0 = ns.get_tree("stores/HNI23/months/2026-12/dayStaff/6/0")
         assert n4 and json.loads(n4["payload"])["vals"]["cuoc"] == 1550000, f"Lost offline Staff A edit: {n4}"
@@ -555,28 +606,60 @@ def t3_17(h: HNI23Harness) -> None:
         mgr.cloud_login("ql.toan@hni23.vn", "Manager123")
         mgr.select_date(2026, 12, 6)
         mgr.enter_sec1_cell(6, "erp", 0, "9000000")
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
         staff.select_date(2026, 12, 6)
-        ns.set_delay("dayStaff/6/", 0.8)
-        staff.enter_sec1_cell(6, "cuoc", 4, "1200000")
-        mgr.page.wait_for_timeout(450)
-        for _ in range(4):
-            try:
-                mgr.page.locator("button:has-text('Xóa ▾')").click(timeout=2500)
-                item = mgr.page.locator("#dayClearMenu button:has-text('Xóa toàn bộ')")
-                item.wait_for(state="visible", timeout=1500)
-                item.click(timeout=2000)
+        staff.wait_cloud_synced(timeout_ms=15000)
+        mgr.page.wait_for_timeout(300)
+        mgr.wait_cloud_synced(timeout_ms=15000)
+
+        # Open #clearDataModal cleanly before starting the delayed Staff push race
+        # so remote renderApp() cannot detach #dayClearMenu mid-click.
+        clear_modal = mgr.page.locator("#clearDataModal.open")
+        clear_menu = mgr.page.locator("#dayClearMenu")
+        last_open_err: Exception | None = None
+        for _ in range(5):
+            if clear_modal.is_visible():
                 break
-            except Exception:
+            try:
+                if not clear_menu.is_visible():
+                    mgr.page.locator("button:has-text('Xóa ▾')").click(timeout=4000)
+                    clear_menu.wait_for(state="visible", timeout=2000)
+                clear_menu.locator("button:has-text('Xóa toàn bộ')").click(timeout=3000)
+                clear_modal.wait_for(state="visible", timeout=3000)
+                break
+            except Exception as exc:
+                last_open_err = exc
                 mgr.page.wait_for_timeout(150)
-        mgr.page.locator("#btnConfirmClearData").wait_for(state="visible", timeout=4000)
-        mgr.page.locator("#btnConfirmClearData").click()
-        mgr.accept_dialog()
+        if not clear_modal.is_visible():
+            if last_open_err is not None:
+                raise last_open_err
+            raise AssertionError("#clearDataModal failed to open before concurrent delete race")
+        mgr.page.locator("#btnConfirmClearData").wait_for(state="visible", timeout=6000)
+        mgr.page.locator("#btnConfirmClearData").click(timeout=10000)
+        mgr.wait_dialog(timeout_ms=15000)
+
+        ns.set_delay("dayStaff/6/", 2.5)
+        staff.enter_sec1_cell(6, "cuoc", 4, "1200000")
+        mgr.page.wait_for_timeout(350)
+        mgr.accept_dialog(timeout_ms=15000)
+        for _ in range(160):
+            if mgr.ns.get_tree("stores/HNI23/months/2026-12/dayPublic/6") is None:
+                break
+            mgr.page.wait_for_timeout(50)
         ns.set_delay("dayStaff/6/", 0.0)
-        staff.page.wait_for_timeout(1200)
+        mgr.wait_cloud_synced(timeout_ms=15000)
+        staff.wait_cloud_synced(timeout_ms=15000)
+        for _ in range(100):
+            d6_now = mgr.ns.get_tree("stores/HNI23/months/2026-12/days/6")
+            dp6_now = mgr.ns.get_tree("stores/HNI23/months/2026-12/dayPublic/6")
+            if d6_now is None and dp6_now is None:
+                break
+            mgr.page.wait_for_timeout(100)
         mgr.page.wait_for_timeout(600)
+        staff.wait_cloud_synced(timeout_ms=15000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         day6 = mgr.ns.get_tree("stores/HNI23/months/2026-12/days/6")
         if day6 is not None:
             trail = [
@@ -585,6 +668,7 @@ def t3_17(h: HNI23Harness) -> None:
                 if "/2026-12/" in path and "/6" in path and "daySlots/" not in path
             ]
             raise AssertionError(f"Day 6 was recreated after Manager delete; event trail: {trail}")
+        assert parse_money_vn(mgr.read_sec1_cell(6, "erp", 0)) == 0
         mgr.assert_no_runtime_errors()
         staff.assert_no_runtime_errors()
     finally:
@@ -602,15 +686,15 @@ def t3_18(h: HNI23Harness) -> None:
         s.cloud_login("admin@hni23.vn", "Admin1234")
         s.select_date(2026, 12, 1)
         s.enter_sec1_cell(1, "erp", 0, "1000000")
-        s.page.wait_for_timeout(600)
+        s.wait_cloud_synced(timeout_ms=15000)
         s.open_feature_group("clean")
         s.page.locator("#ddGroup-clean button:has-text('Xóa dữ liệu tháng')").click()
         s.page.locator("#resetMonthPwInput").fill("Admin1234")
         s.page.locator("#resetMonthPwModal button:has-text('Xác nhận')").click()
-        with s.page.expect_download(timeout=5000):
-            s.fill_prompt_dialog("XOA")
-        s.accept_dialog()
-        s.page.wait_for_timeout(700)
+        with s.page.expect_download(timeout=15000):
+            s.fill_prompt_dialog("XOA", timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
+        s.wait_cloud_synced(timeout_ms=15000)
         m_tree = ns.get_tree("stores/HNI23/months/2026-12")
         assert not (m_tree and m_tree.get("days")), f"C1 fail: days still present {m_tree}"
         s.assert_no_runtime_errors()
@@ -637,19 +721,20 @@ def t3_19(h: HNI23Harness) -> None:
         staff.enter_sec1_cell(6, "cuoc", 4, "1900000")
         staff.enter_denom(6, 4, 0, 4)
         mgr.page.locator("button:has-text('Khóa ngày')").click()
-        mgr.page.wait_for_timeout(600)
+        mgr.page.locator("button:has-text('Đã khóa ngày')").wait_for(state="visible", timeout=6000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.context.set_offline(False)
         staff.page.evaluate("() => window.dispatchEvent(new Event('online'))")
         mgr.page.locator("#lateSubmitChip").wait_for(state="visible", timeout=8000)
         mgr.page.locator("#lateSubmitChip").click()
-        mgr.page.locator("#lateSubmitModal.open").wait_for(state="visible", timeout=4000)
+        mgr.page.locator("#lateSubmitModal.open").wait_for(state="visible", timeout=8000)
         assert "2.000.000" in mgr.page.locator("#lateSubmitModal").inner_text()
         dl_path, _ = mgr.capture_download(lambda: mgr.page.locator("#lateSubmitModal button:has-text('Tải')").first.click())
         assert "1900000" in dl_path.read_text(encoding="utf-8")
         mgr.page.locator("#lateSubmitModal button:has-text('Đã xử lý')").first.click()
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(300)
+        mgr.page.wait_for_function("() => !document.getElementById('lateSubmitChip')", timeout=6000)
         assert mgr.page.locator("#lateSubmitChip").count() == 0
         mgr.assert_no_runtime_errors()
         staff.assert_no_runtime_errors()
@@ -710,7 +795,7 @@ def t3_21(h: HNI23Harness) -> None:
         mgr.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click()
         # endStaffSession() automatically exits Act-As-Staff back to Manager view
         mgr.page.locator("#btnHeaderBackMgr").wait_for(state="hidden", timeout=4000)
-        mgr.page.wait_for_timeout(800)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(mgr.read_sec1_cell(6, "erp", 4)) == img2["erp"]
         d6 = ns.get_tree("stores/HNI23/months/2026-12/days/6")
         assert d6 and json.loads(d6["payload"])["vals"]["dv098"][4] == img2["dv098"]
@@ -723,45 +808,54 @@ def t3_21(h: HNI23Harness) -> None:
 def t3_22(h: HNI23Harness) -> None:
     # Admin issues temp code & kicks active Staff -> kicked tab signs out; temp login opens #forceChangePwModal
     ns = h.server.create_ns("t3_22")
-    uids = _seed_cloud_roles(ns)
-    admin = h.open_session(mode="cloud_gate", ns=ns)
-    staff = h.open_session(mode="cloud_gate", ns=ns)
+    _seed_cloud_roles(ns)
+    admin: PageSession | None = h.open_session(mode="cloud_gate", ns=ns)
+    staff: PageSession | None = h.open_session(mode="cloud_gate", ns=ns)
     try:
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
+        staff.wait_cloud_synced(timeout_ms=15000)
 
         admin.cloud_login("admin@hni23.vn", "Admin1234")
-        admin.page.locator("#btnCloudSync").click()
-        admin.unlock_cloud_setup_tab()
-        admin.page.wait_for_function("() => document.getElementById('regionRolesList')?.innerText.includes('nv.phuong')", timeout=4000)
+        admin.page.locator("#btnCloudSync").click(timeout=15000)
+        admin.unlock_cloud_setup_tab(timeout_ms=15000)
+        admin.page.wait_for_function("() => document.getElementById('regionRolesList')?.innerText.includes('nv.phuong')", timeout=15000)
         row = admin.page.locator("#regionRolesList tr:has-text('nv.phuong')")
-        row.locator("button:has-text('Mã tạm')").click()
-        admin.accept_dialog()
-        temp_msg = admin.accept_dialog()
+        row.locator("button:has-text('Mã tạm')").click(timeout=15000)
+        admin.accept_dialog(timeout_ms=15000)
+        temp_msg = admin.accept_dialog(timeout_ms=15000)
         m_code = re.search(r"\b([A-Z0-9]{8})\b", temp_msg)
         assert m_code, f"Temp code not found in msg: {temp_msg}"
         temp_code = m_code.group(1)
 
         # Kicked staff session auto-signs-out to #cloudLoginGate
-        staff.page.wait_for_function("() => document.body.classList.contains('cloud-gate-locked') || document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=6000)
-        staff.drain_dialogs()
+        staff.page.wait_for_function("() => document.body.classList.contains('cloud-gate-locked')", timeout=12000)
+        staff.drain_dialogs(timeout_ms=15000)
+        admin.assert_no_runtime_errors()
+        staff.close()
+        staff = None
+        admin.close()
+        admin = None
 
         # Login with username + temp_code -> #forceChangePwModal appears
         staff2 = h.open_session(mode="cloud_gate", ns=ns)
         try:
             staff2.cloud_login("nv.phuong", temp_code)
-            staff2.page.locator("#forceChangePwModal.open").wait_for(state="visible", timeout=5000)
+            staff2.page.locator("#forceChangePwModal.open").wait_for(state="visible", timeout=10000)
+            staff2.page.wait_for_function("() => !document.body.classList.contains('app-just-unlocked')", timeout=10000)
+            staff2.page.wait_for_timeout(280)
             staff2.page.locator("#fcpNew").fill("NewStaffPw99")
             staff2.page.locator("#fcpNew2").fill("NewStaffPw99")
-            staff2.page.locator("#forceChangePwModal button:has-text('Lưu')").click()
-            staff2.accept_dialog()
+            staff2.page.locator("#forceChangePwModal button:has-text('Lưu')").click(timeout=15000)
+            staff2.accept_dialog(timeout_ms=15000)
             staff2.assert_no_runtime_errors()
         finally:
             staff2.close()
-        admin.assert_no_runtime_errors()
     finally:
-        admin.close()
-        staff.close()
+        if admin is not None:
+            admin.close()
+        if staff is not None:
+            staff.close()
         h.server.drop_ns(ns.ns)
 
 
@@ -775,16 +869,19 @@ def t3_23(h: HNI23Harness) -> None:
         s.select_date(2026, 12, 1)
         s.enter_sec1_cell(1, "erp", 0, "2000000")
         s.lock_day()
-        s.page.wait_for_timeout(800)
-        s.page.locator("#btnCloudSync").click()
-        s.page.locator("#cloudConnectedActionsBox button:has-text('Nhật ký thao tác')").click()
-        s.page.locator("#auditLogModal.open").wait_for(state="visible", timeout=8000)
+        s.wait_cloud_synced(timeout_ms=15000)
+        s.page.locator("#btnCloudSync").click(timeout=15000)
+        s.page.locator("#cloudSyncModal.open").wait_for(state="visible", timeout=10000)
+        s.page.wait_for_timeout(260)
+        s.page.locator("#cloudConnectedActionsBox button:has-text('Nhật ký thao tác')").click(timeout=15000)
+        s.page.locator("#auditLogModal.open").wait_for(state="visible", timeout=12000)
+        s.page.wait_for_timeout(260)
         s.page.locator("#auditSearchInput").fill("Khóa")
         s.page.wait_for_timeout(120)
         assert "Khóa" in s.page.locator("#auditLogTableWrap").inner_text()
-        dl_path, fname = s.capture_download(lambda: s.page.locator("#auditLogModal button:has-text('CSV')").click())
+        dl_path, fname = s.capture_download(lambda: s.page.locator("#auditLogModal button:has-text('CSV')").click(timeout=15000), timeout_ms=15000)
         assert fname.endswith(".csv") and dl_path.read_text(encoding="utf-8-sig").strip()
-        s.page.locator("#auditLogModal button:has-text('Đóng')").first.click()
+        s.page.locator("#auditLogModal button:has-text('Đóng')").first.click(timeout=15000)
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -800,23 +897,30 @@ def t3_24(h: HNI23Harness) -> None:
         s.cloud_login("admin@hni23.vn", "Admin1234")
         s.select_date(2026, 12, 1)
         s.enter_sec1_cell(1, "erp", 0, "7654000")
-        s.page.wait_for_timeout(800)
-        s.page.locator("#btnCloudSync").click()
-        s.page.locator("#cloudConnectedActionsBox button:has-text('Sao lưu Cloud 7 ngày')").click()
-        s.page.locator("#cloudBackupModal.open").wait_for(state="visible", timeout=4000)
-        s.page.locator("#cloudBackupModal button:has-text('Sao lưu ngay bây giờ')").click()
-        s.page.locator("#cloudBackupModal table.rr-table").wait_for(state="visible", timeout=6000)
-        s.page.locator("#cloudBackupModal button:has-text('Đóng')").first.click()
-        s.page.locator("#cloudSyncModal button:has-text('Đóng')").first.click()
+        s.wait_cloud_synced(timeout_ms=15000)
+        s.page.locator("#btnCloudSync").click(timeout=15000)
+        s.page.locator("#cloudSyncModal.open").wait_for(state="visible", timeout=10000)
+        s.page.wait_for_timeout(260)
+        s.page.locator("#cloudConnectedActionsBox button:has-text('Sao lưu Cloud 7 ngày')").click(timeout=15000)
+        s.page.locator("#cloudBackupModal.open").wait_for(state="visible", timeout=10000)
+        s.page.wait_for_timeout(260)
+        s.page.locator("#cloudBackupModal button:has-text('Sao lưu ngay bây giờ')").click(timeout=15000)
+        s.page.locator("#cloudBackupModal table.rr-table").wait_for(state="visible", timeout=12000)
+        s.page.locator("#cloudBackupModal button:has-text('Đóng')").first.click(timeout=15000)
+        s.page.locator("#cloudSyncModal button:has-text('Đóng')").first.click(timeout=15000)
 
         s.enter_sec1_cell(1, "erp", 0, "100000")
-        s.page.wait_for_timeout(600)
-        s.page.locator("#btnCloudSync").click()
-        s.page.locator("#cloudConnectedActionsBox button:has-text('Sao lưu Cloud 7 ngày')").click()
-        s.page.locator("#cloudBackupModal button:has-text('Khôi phục')").first.click()
-        with s.page.expect_download(timeout=5000):
-            s.accept_dialog()
-        s.accept_dialog()
+        s.wait_cloud_synced(timeout_ms=15000)
+        s.page.locator("#btnCloudSync").click(timeout=15000)
+        s.page.locator("#cloudSyncModal.open").wait_for(state="visible", timeout=10000)
+        s.page.wait_for_timeout(260)
+        s.page.locator("#cloudConnectedActionsBox button:has-text('Sao lưu Cloud 7 ngày')").click(timeout=15000)
+        s.page.locator("#cloudBackupModal.open").wait_for(state="visible", timeout=10000)
+        s.page.wait_for_timeout(260)
+        s.page.locator("#cloudBackupModal button:has-text('Khôi phục')").first.click(timeout=15000)
+        with s.page.expect_download(timeout=15000):
+            s.accept_dialog(timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
         assert parse_money_vn(s.read_sec1_cell(1, "erp", 0)) == 7654000
         s.assert_no_runtime_errors()
     finally:
@@ -825,27 +929,47 @@ def t3_24(h: HNI23Harness) -> None:
 
 
 def t3_25(h: HNI23Harness) -> None:
-    # exportWebNetlifyHTML + toroi.b64 opens cleanly
+    # exportWebNetlifyHTML (13-file Web PWA bundle) + toroi.b64 opens cleanly
     ns = h.server.create_ns("t3_25")
     _seed_cloud_roles(ns)
     s = h.open_session(mode="cloud_gate", ns=ns)
     try:
         s.cloud_login("admin@hni23.vn", "Admin1234")
         downloads: list[str] = []
-        s.page.on("download", lambda dl: (dl.save_as(str(s.tmp_dir / dl.suggested_filename)), downloads.append(dl.suggested_filename)))
-        s.page.locator("#btnCloudSync").click()
-        s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
-        s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=25000)
-        s.accept_dialog()
-        s.page.locator("#cloudSyncModal button:has-text('Đóng')").first.click()
-        s.page.wait_for_timeout(300)
-        assert len(downloads) == 9, downloads  # V18.2: thêm hni-fonts.css
+
+        def on_dl(dl):
+            dl.save_as(str(s.tmp_dir / dl.suggested_filename))
+            downloads.append(dl.suggested_filename)
+
+        s.page.on("download", on_dl)
+        try:
+            s.page.locator("#btnCloudSync").click()
+            s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
+            s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=40000)
+            s.accept_dialog()
+            s.page.locator("#cloudSyncModal button:has-text('Đóng')").first.click()
+            s.page.wait_for_timeout(300)
+        finally:
+            try:
+                s.page.remove_listener("download", on_dl)
+            except Exception:
+                pass
+        assert len(downloads) == 13 and set(downloads) == set(HNI_PWA_13_FILES), (
+            f"Expected exact 13 HNI_PWA_FILES, got {len(downloads)}: {downloads}"
+        )
+        for asset in ("html2canvas.min.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"):
+            assert (s.tmp_dir / asset).stat().st_size > 0, f"Empty exported asset {asset}"
+        exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
+        assert ('"db":{}' in exp_html or '"db": {}' in exp_html) and '"requireCloudLogin":true' in exp_html
         assert "@font-face" in (s.tmp_dir / "hni-fonts.css").read_text(encoding="utf-8")
         assert "window.__HNI_TOROI_B64" in (s.tmp_dir / "toroi.b64").read_text(encoding="utf-8")
         s.page.locator("#btnFeatureMenu").click()
         s.page.locator("#ddItemToRoi").click()
-        s.page.frame_locator("#toRoiFrameHost iframe").locator("#drop").wait_for(state="visible", timeout=5000)
+        s.page.locator("#toRoiOverlay.open").wait_for(state="visible", timeout=10000)
+        s.page.wait_for_function("() => Boolean(document.querySelector('#toRoiFrameHost iframe'))", timeout=10000)
+        s.page.frame_locator("#toRoiFrameHost iframe").locator("#drop").wait_for(state="visible", timeout=15000)
         s.page.keyboard.press("Escape")
+        s.page.locator("#toRoiOverlay.open").wait_for(state="hidden", timeout=5000)
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -868,7 +992,8 @@ def t3_26(h: HNI23Harness) -> None:
         s.select_date(2026, 12, 1)
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Sao lưu theo tháng')").click()
-        with s.page.expect_download(timeout=5000):
+        s.page.locator("#monthBackupModal.open").wait_for(state="visible", timeout=8000)
+        with s.page.expect_download(timeout=15000):
             s.page.locator("#monthBackupModal tr:has-text('06/2026') button:has-text('Tải')").click()
         s.page.locator("#monthBackupModal tr:has-text('06/2026') button:has-text('Nén')").click()
         s.accept_dialog()
@@ -949,6 +1074,80 @@ def t3_28(h: HNI23Harness) -> None:
         h.server.drop_ns(ns.ns)
 
 
+def t3_29(h: HNI23Harness) -> None:
+    # F2+F3+F5+F6: Mixed-format batch (UTF-16LE CSV + SpreadsheetML XML + HTML-as-.xls) with VN numbers & auto-date detection
+    s = _setup_day(h, 5)
+    try:
+        html_bccs = (
+            "<html><body><table>"
+            "<tr><td>Từ ngày:</td><td>05/12/2026</td></tr>"
+            "<tr><th>TT</th><th>Mã hàng</th><th>Mặt hàng</th><th>Số lượng</th><th>Đơn giá</th><th>Tiền có VAT</th></tr>"
+            "<tr><td>2200240005 | PHUONGNV02_HNI_NVBH_DLXNK - Đinh Thanh Phương</td><td></td><td></td><td>1</td><td></td><td>500.000đ</td></tr>"
+            "<tr><td>CTV/ĐL làm dịch vụ</td><td></td><td></td><td>1</td><td></td><td>500.000đ</td></tr>"
+            "<tr><td>1</td><td>DS_DD</td><td>Đổi SIM</td><td>1</td><td>500.000đ</td><td>500.000đ</td></tr>"
+            "<tr><td>BankPlus thu tiền KH tại quầy</td><td></td><td></td><td>1</td><td></td><td>1.250.000 VNĐ</td></tr>"
+            "</table></body></html>"
+        ).encode("utf-8")
+        bccs_path = s.tmp_dir / "bccs2_20261205.xls"
+        bccs_path.write_bytes(html_bccs)
+        s.upload_smart_files([
+            EDGE_DIR / "edge_csv_utf16le.csv",
+            EDGE_DIR / "edge_spreadsheetml.xls",
+            bccs_path,
+        ])
+        s.close_batch_summary_modal()
+        assert parse_money_vn(s.read_sec1_cell(5, "payoo", 2)) == 1390000
+        assert parse_money_vn(s.read_sec1_cell(5, "erp", 2)) == 4200000
+        assert parse_money_vn(s.read_sec1_cell(5, "dv098", 4)) == 500000
+        assert parse_money_vn(s.read_sec1_cell(5, "bank", 4)) == 1250000
+        s.assert_no_runtime_errors()
+    finally:
+        s.close()
+
+
+def t3_30(h: HNI23Harness) -> None:
+    # F10+F13: Product summary ERP reconciliation combined with BCCS2 BankPlus + CCQ assignment
+    s = _setup_day(h, 1)
+    try:
+        bccs_ccq_d1 = make_in_memory_xlsx([
+            (1, {"A": "Từ ngày:", "B": "01/12/2026"}),
+            (2, {"A": "TT", "B": "Mã hàng", "C": "Mặt hàng", "G": "Số lượng", "H": "Đơn giá", "K": "Tiền có VAT"}),
+            (3, {"A": "2200240005 | PHUONGNV02_HNI_NVBH_DLXNK - Đinh Thanh Phương", "G": 1, "K": 145000}),
+            (4, {"A": "CTV/ĐL làm dịch vụ", "G": 1, "K": 100000}),
+            (5, {"A": "1", "B": "DS_DD", "C": "Đổi SIM", "G": 1, "H": 100000, "K": 100000}),
+            (6, {"A": "BankPlus thu tiền KH tại quầy", "G": 1, "K": 250000}),
+            (7, {"A": "Chuyển chủ quyền không cấp SIM", "G": 1, "K": 45000}),
+        ], filename="bccs_ccq_20261201.xlsx")
+        bccs_ccq_path = s.tmp_dir / bccs_ccq_d1["name"]
+        bccs_ccq_path.write_bytes(bccs_ccq_d1["buffer"])
+        s.upload_smart_files([
+            BASELINE_DIR / "baseline_erp_per_staff_20261201.xlsx",
+            BASELINE_DIR / "baseline_card_20261201.xlsx",
+            BASELINE_DIR / "baseline_erp_product_summary_20261201.xlsx",
+            bccs_ccq_path,
+        ])
+        s.page.locator("#bccsCcqModal.open").wait_for(state="visible", timeout=8000)
+        s.page.locator("#bccsCcqTbody input[type='checkbox']").first.check()
+        s.page.locator("#bccsCcqTbody select").first.select_option("4")
+        s.page.locator("#btnApplyBccsCcq").click()
+        s.page.locator("#bccsCcqModal.open").wait_for(state="hidden", timeout=4000)
+        s.page.locator("#importBatchSummaryModal.open").wait_for(state="visible", timeout=10000)
+        dets = s.page.locator("#importBatchSummaryModal .ibs-det")
+        for i in range(dets.count()):
+            if dets.nth(i).get_attribute("open") is None:
+                dets.nth(i).locator("summary").click()
+        ibs_txt = s.page.locator("#importBatchSummaryModal").inner_text()
+        assert "459.785.000" in ibs_txt and "36.765.000" in ibs_txt, ibs_txt
+        s.close_batch_summary_modal()
+        assert parse_money_vn(s.read_sec1_cell(1, "dv098", 4)) == 145000
+        assert parse_money_vn(s.read_sec1_cell(1, "bank", 4)) == 250000
+        kpi = s.read_kpi_strip_text()
+        assert "36.765.000" in kpi
+        s.assert_no_runtime_errors()
+    finally:
+        s.close()
+
+
 def get_checks() -> list[CheckTuple]:
     return [
         ("T3-01", "F1+F4+F9+F11+F13+F15+F18+F19", "Full 4-file smart drop -> golden calcDay(1) & optimalSplit", t3_01),
@@ -975,8 +1174,10 @@ def get_checks() -> list[CheckTuple]:
         ("T3-22", "F23+F24", "Admin issues temp code & kicks active Staff -> #forceChangePwModal", t3_22),
         ("T3-23", "F22+F23+F24", "Cloud Audit Log search filters & CSV export", t3_23),
         ("T3-24", "F24+F21", "7-day Cloud backup creation & restore", t3_24),
-        ("T3-25", "F25+F24", "Export Web PWA 8-file bundle & launch Toroi overlay", t3_25),
+        ("T3-25", "F25+F24", "Export Web PWA 13-file bundle & launch Toroi overlay", t3_25),
         ("T3-26", "F21", "Prune >3 months strips raw reports while keeping vals/denoms/locked", t3_26),
         ("T3-27", "F18+F23+F25", "Daily DDMM lock + 5-fail rate limit survives reload", t3_27),
         ("T3-28", "F22+F23", "Mobile 375x812 overlay sweep (#btnHdrBack + #lateSubmitChip + #mgrReceiptFab)", t3_28),
+        ("T3-29", "F2+F3+F5+F6", "Multi-format mixed batch (UTF-16LE CSV + SpreadsheetML + HTML .xls) VN numbers & date detection", t3_29),
+        ("T3-30", "F10+F13", "Product summary ERP reconciliation combined with BCCS2 BankPlus & CCQ assignment", t3_30),
     ]

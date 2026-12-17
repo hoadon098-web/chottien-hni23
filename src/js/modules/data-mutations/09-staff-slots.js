@@ -1,4 +1,5 @@
 // Đổi người / nghỉ ở cột Nhân viên, lịch sử đổi cột, cài đặt Nhân viên.
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { escXml } from "../print-export-storage/03-export-excel-json.js";
@@ -7,7 +8,7 @@ import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { cleanTextCap, hasOwn } from "../pure/data-sanitize.js";
 import { getEffectiveStaffForDay, parseStrictIntIndex } from "../pure/day-staff.js";
 import { buildStaffErpHashes, doesStaffMatchErpToken } from "../pure/erp-hash.js";
-import { vnClockDay } from "../pure/format-vn.js";
+import { vnDateParts } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
 import { hasStaffDayData, renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { cloudUser } from "../state/cloud-sync.js";
@@ -147,9 +148,9 @@ export function canEditStaffSlotsNow(label) {
   return true;
 }
 export function staffSwapDefaultDay() {
-  const today = new Date(Date.now());
+  const vn = vnDateParts(getCloudNowMs());
   const tabDay = (typeof currentTab === "string" && /^day-\d+$/.test(currentTab)) ? Number(currentTab.slice(4)) : 0;
-  return Math.min(31, Math.max(1, tabDay || ((today.getMonth() + 1 === currentMonth && today.getFullYear() === currentYear) ? vnClockDay(today) : 1)));
+  return Math.min(31, Math.max(1, tabDay || ((vn.month === currentMonth && vn.year === currentYear) ? vn.day : 1)));
 }
 // ---- Hộp thoại 👥 Đổi người / Lịch sử (bảng Nhân sự) ----
 export function openStaffSlotModal(idx) {
@@ -208,7 +209,8 @@ export async function submitStaffSlotSwap(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
   if (!canEditStaffSlotsNow("Đổi người trong Nhân sự")) return;
-  const m = ensureMonth();
+  const targetMk = getMonthKey();
+  let m = ensureMonth();
   const name = cleanTextCap(String((document.getElementById("ssmName") || {}).value || "").trim(), 40);
   const erp = cleanTextCap(String((document.getElementById("ssmErp") || {}).value || "").trim(), 60);
   const bccs = cleanTextCap(String((document.getElementById("ssmBccs") || {}).value || "").trim(), 180);
@@ -217,25 +219,38 @@ export async function submitStaffSlotSwap(idx) {
   if (!fromDay) { uiAlert("Ngày bắt đầu không hợp lệ (1–31)."); return; }
   if (normalizeStr(name) === normalizeStr(m.staff[idxN].name || "")) { uiAlert(`STT ${idxN + 1} đang là ${name} rồi. Nếu chỉ sửa mã ERP / BCCS2, sửa trực tiếp ở bảng Nhân sự.`); return; }
   const dupIdx = m.staff.findIndex((s, i) => i !== idxN && s && normalizeStr(s.name || "") === normalizeStr(name));
-  if (dupIdx >= 0 && !(await uiConfirm(`Tên "${name}" đang có ở STT ${dupIdx + 1}. Vẫn đặt cho STT ${idxN + 1}?`))) return;
+  if (dupIdx >= 0) {
+    if (!(await uiConfirm(`Tên "${name}" đang có ở STT ${dupIdx + 1}. Vẫn đặt cho STT ${idxN + 1}?`))) return;
+    if (getMonthKey() !== targetMk || !canEditStaffSlotsNow("Đổi người trong Nhân sự")) { renderApp(); return; }
+    m = ensureMonth();
+  }
   const conflictMsg = erp ? findStaffErpConflict(m, idxN, erp) : "";
   if (conflictMsg) { uiAlert(conflictMsg); return; }
   const oldName = m.staff[idxN].name || "";
   if (!(await uiConfirm(`STT ${idxN + 1}: ${name} vào thay ${oldName} từ ngày ${fromDay}/${currentMonth}.\nCác ngày trước đó vẫn ghi tên ${oldName}. Đồng ý?`, { okLabel: "Đổi người" }))) return;
+  if (getMonthKey() !== targetMk || !canEditStaffSlotsNow("Đổi người trong Nhân sự")) { renderApp(); return; }
+  m = ensureMonth();
+  if (!Array.isArray(m.staff) || !m.staff[idxN]) return;
+  const conflictMsg2 = erp ? findStaffErpConflict(m, idxN, erp) : "";
+  if (conflictMsg2) { uiAlert(conflictMsg2); return; }
   const res = performStaffSwap(m, idxN, fromDay, { name, erpCode: erp, bccs });
   openStaffSlotModal(idxN);
-  uiAlert(`✅ Từ ngày ${fromDay}, STT ${idxN + 1} là ${res.newName}. ${res.kept.length} ngày trước đó vẫn ghi ${res.oldName}.${cloudUser ? "\n\nNếu dùng Cloud: vào Cài đặt & Phân quyền gán tài khoản cho người mới và khóa tài khoản người cũ." : ""}`);
+  uiAlert(`✅ Từ ngày ${fromDay}, STT ${idxN + 1} là ${res.newName}. ${res.kept.length} ngày trước đó vẫn ghi ${res.oldName}.${cloudUser ? "\n\nNếu dùng Cloud: vào Cấu hình & Phân quyền gán tài khoản cho người mới và khóa tài khoản người cũ." : ""}`);
 }
 export async function submitStaffSlotLeave(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
   if (!canEditStaffSlotsNow("Đổi người trong Nhân sự")) return;
-  const m = ensureMonth();
+  const targetMk = getMonthKey();
+  let m = ensureMonth();
   const fromDay = readStaffSlotDay("ssmLeaveFrom");
   if (!fromDay) { uiAlert("Ngày không hợp lệ (1–31)."); return; }
   const oldName = m.staff[idxN].name || "";
   if (!isRealStaffNameForSwap(oldName, idxN)) { uiAlert(`STT ${idxN + 1} đang để trống rồi.`); return; }
   if (!(await uiConfirm(`${oldName} nghỉ từ ngày ${fromDay}/${currentMonth}.\nSTT ${idxN + 1} sẽ để trống (tên ${defaultStaffSlotName(idxN)}); các ngày trước vẫn ghi tên ${oldName}. Đồng ý?`, { okLabel: "Xác nhận nghỉ" }))) return;
+  if (getMonthKey() !== targetMk || !canEditStaffSlotsNow("Đổi người trong Nhân sự")) { renderApp(); return; }
+  m = ensureMonth();
+  if (!Array.isArray(m.staff) || !m.staff[idxN] || !isRealStaffNameForSwap(m.staff[idxN].name || "", idxN)) { renderApp(); return; }
   const res = performStaffSwap(m, idxN, fromDay, { name: defaultStaffSlotName(idxN) });
   openStaffSlotModal(idxN);
   uiAlert(`✅ ${res.oldName} nghỉ từ ngày ${fromDay}. ${res.kept.length} ngày trước đó vẫn ghi ${res.oldName}.`);
@@ -244,16 +259,22 @@ export async function undoLatestStaffSwap(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
   if (!canEditStaffSlotsNow("Hoàn tác đổi người")) return;
-  const m = ensureMonth();
+  const targetMk = getMonthKey();
+  let m = ensureMonth();
   const latest = findLatestStaffSwap(m, idxN);
   if (!latest) { uiAlert("STT này không có lần đổi người nào để hoàn tác."); return; }
   const curName = m.staff[idxN].name || "";
   if (!(await uiConfirm(`Hoàn tác: STT ${idxN + 1} trở lại là ${latest.snap.name} (bỏ ${curName}).\n\nSố liệu mọi ngày của STT ${idxN + 1} sẽ lại tính cho ${latest.snap.name}. Dùng khi đổi người nhầm.`, { okLabel: "Hoàn tác" }))) return;
-  pushUndoState(`Hoàn tác đổi người STT ${idxN + 1}: ${curName} → ${latest.snap.name}`, null, null);
-  undoStaffSwapData(m, idxN, latest);
-  latest.days.forEach(dN => { try { addDayActivityLog(dN, `↩️ Hoàn tác đổi người STT ${idxN + 1} (trở lại ${latest.snap.name})`); } catch {} });
-  saveDB([`${getMonthKey()}/meta`, ...latest.days.map(dN => `${getMonthKey()}/day/${dN}`)]);
-  try { auditLog("Hoàn tác đổi người", `STT ${idxN + 1}: ${curName} → ${latest.snap.name} (${latest.days.length} ngày)`); } catch {}
+  if (getMonthKey() !== targetMk || !canEditStaffSlotsNow("Hoàn tác đổi người")) { renderApp(); return; }
+  m = ensureMonth();
+  const latestNow = findLatestStaffSwap(m, idxN);
+  if (!latestNow) { renderApp(); return; }
+  const curNameNow = m.staff[idxN]?.name || "";
+  pushUndoState(`Hoàn tác đổi người STT ${idxN + 1}: ${curNameNow} → ${latestNow.snap.name}`, null, null);
+  undoStaffSwapData(m, idxN, latestNow);
+  latestNow.days.forEach(dN => { try { addDayActivityLog(dN, `↩️ Hoàn tác đổi người STT ${idxN + 1} (trở lại ${latestNow.snap.name})`); } catch {} });
+  saveDB([`${targetMk}/meta`, ...latestNow.days.map(dN => `${targetMk}/day/${dN}`)]);
+  try { auditLog("Hoàn tác đổi người", `STT ${idxN + 1}: ${curNameNow} → ${latestNow.snap.name} (${latestNow.days.length} ngày)`); } catch {}
   renderTabs(); renderApp();
   openStaffSlotModal(idxN);
 }
@@ -276,7 +297,18 @@ export async function updStaffCfg(idx, field, val) {
     renderApp();
     return;
   }
-  const m = ensureMonth();
+  const targetMk = getMonthKey();
+  const canEditStaffCfgNow = () => {
+    if (getMonthKey() !== targetMk) { renderApp(); return false; }
+    if (blockIfStaffCloudAccount("Thay đổi danh sách Nhân sự")) { renderApp(); return false; }
+    if (isStaffProtected() && !staffConfigUnlocked && !hasFullManagerPrivilege()) {
+      uiAlert("Phần Nhân sự đang được khóa bằng mật khẩu!");
+      renderApp();
+      return false;
+    }
+    return true;
+  };
+  let m = ensureMonth();
   if (!Array.isArray(m.staff) || !m.staff[idxN] || typeof m.staff[idxN] !== "object") return;
   const cleanVal = cleanTextCap(String(val ?? "").trim(), maxLens[field]);
   if (m.staff[idxN][field] === cleanVal) return;
@@ -298,16 +330,22 @@ export async function updStaffCfg(idx, field, val) {
         + `• Nếu chỉ sửa lại cách viết tên của chính người này: bấm "Chỉ sửa tên" (đổi tên cả tháng).`,
         { okLabel: "Người mới vào thay", cancelLabel: "Chỉ sửa tên", noEscape: true }
       );
+      if (!canEditStaffCfgNow()) return;
+      m = ensureMonth();
+      if (!Array.isArray(m.staff) || !m.staff[idxN] || typeof m.staff[idxN] !== "object") return;
       if (isSwap) {
-        const today = new Date(Date.now());
+        const vn = vnDateParts(getCloudNowMs());
         const tabDay = (typeof currentTab === "string" && /^day-\d+$/.test(currentTab)) ? Number(currentTab.slice(4)) : 0;
-        const defDay = tabDay || ((today.getMonth() + 1 === currentMonth && today.getFullYear() === currentYear) ? vnClockDay(today) : (Math.max(...daysWithData) + 1));
+        const defDay = tabDay || ((vn.month === currentMonth && vn.year === currentYear) ? vn.day : (Math.max(...daysWithData) + 1));
         const ans = await uiPrompt(`"${cleanVal}" bắt đầu làm từ ngày nào (1–31)?\nCác ngày TRƯỚC ngày này vẫn ghi tên ${oldName}.`, String(Math.min(31, Math.max(1, defDay))));
         if (ans === null || ans === undefined) { renderApp(); return; }
+        if (!canEditStaffCfgNow()) return;
+        m = ensureMonth();
+        if (!Array.isArray(m.staff) || !m.staff[idxN] || typeof m.staff[idxN] !== "object") return;
         const fromDay = parseInt(String(ans).trim(), 10);
         if (!Number.isInteger(fromDay) || fromDay < 1 || fromDay > 31) { uiAlert("Ngày không hợp lệ (1–31). Chưa đổi gì."); renderApp(); return; }
         const res = performStaffSwap(m, idxN, fromDay, { name: cleanVal });
-        uiAlert(`✅ Từ ngày ${fromDay}, STT ${idxN + 1} là ${cleanVal}. ${res.kept.length} ngày trước đó vẫn ghi ${oldName}.\n\nNhớ nhập Mã NV ERP / User BCCS2 của ${cleanVal} ở bảng Nhân sự (hoặc bấm nút 👥 của STT này), và (nếu dùng Cloud) vào Cài đặt & Phân quyền gán tài khoản cho người mới, khóa tài khoản người cũ.`);
+        uiAlert(`✅ Từ ngày ${fromDay}, STT ${idxN + 1} là ${cleanVal}. ${res.kept.length} ngày trước đó vẫn ghi ${oldName}.\n\nNhớ nhập Mã NV ERP / User BCCS2 của ${cleanVal} ở bảng Nhân sự (hoặc bấm nút 👥 của STT này), và (nếu dùng Cloud) vào Cấu hình & Phân quyền gán tài khoản cho người mới, khóa tài khoản người cũ.`);
         return;
       }
     }
@@ -319,5 +357,5 @@ export async function updStaffCfg(idx, field, val) {
     if (nextHashes.length) m.staff[idxN].erpHashes = nextHashes;
     else delete m.staff[idxN].erpHashes;
   }
-  saveDB(`${getMonthKey()}/meta`); renderTabs(); renderApp();
+  saveDB(`${targetMk}/meta`); renderTabs(); renderApp();
 }

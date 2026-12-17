@@ -1,6 +1,7 @@
-import { CARD_RULES, SHARED_REPORT_MAX_AGE_MS, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
+import { CARD_RULES } from "../pure/app-constants.js";
 import { activeBccsCcqDay, lastUploadCommitOutcome, pendingImportState, pendingManagerReconcileState, setLastUploadCommitOutcome, setSharedPullRunning, setSmartMultiImportRunning, setSmartUploadTargetDay, sharedPullRunning, smartMultiImportRunning, smartUploadTargetDay } from "../state/reports-import.js";
 import { containsWholeWord, normalizeStr, parseErpProductSummary, scanDelimitedQuotes, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
+import { fmtSharedTime, getSharedReportsForDay, isSharedReportFresh, markSharedReportPulled, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
 import { currentMonth, currentTab, currentYear, setUploadContext } from "../state/core.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -8,7 +9,6 @@ import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffE
 import { openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { parseSpreadsheetMLToTSV, parseXlsxToTSV, processReportFileObject } from "./01-upload-parse-files.js";
 import { processUploadedReport } from "./08-report-parsers.js";
@@ -189,56 +189,6 @@ export function autoDetectReportType(lines, fileName) {
 }
 
 // ===== LẤY DỮ LIỆU CHỐT CỦA TÔI từ báo cáo chung =====
-export const SHARED_TYPE_LABEL = { erp: "ERP", bccs: "BCCS2", card: "Thẻ" };
-export function sharedPullKey(day, slot) { return `hni23_shared_pull_${getMonthKey()}_${day}_${slot}`; }
-export function readSharedPulled(day, slot) {
-  try {
-    const raw = localStorage.getItem(sharedPullKey(day, slot)) ?? localStorage.getItem(`hni_shared_pull_${getMonthKey()}_${day}_${slot}`);
-    const o = JSON.parse(raw || "{}");
-    return (o && typeof o === "object") ? o : {};
-  } catch (e) { return {}; }
-}
-export function markSharedReportPulled(day, slot, type, rep) {
-  try { const o = readSharedPulled(day, slot); o[type] = Number(rep && rep.uploadedAt) || 0; localStorage.setItem(sharedPullKey(day, slot), JSON.stringify(o)); } catch (e) {}
-}
-export function getSharedReportsForDay(day) {
-  const m = ensureMonth();
-  const d = m && m.days ? m.days[day] : null;
-  const sr = d && d.sharedReports && typeof d.sharedReports === "object" ? d.sharedReports : {};
-  return SHARED_REPORT_TYPES.filter(t => sr[t] && sr[t].text).map(t => ({ type: t, rep: sr[t] }));
-}
-export function isSharedReportFresh(rep) {
-  const up = Number(rep && rep.uploadedAt) || 0;
-  const nowMs = (typeof getCloudNowMs === "function") ? getCloudNowMs() : Date.now();
-  return up > 0 && (nowMs - up) <= SHARED_REPORT_MAX_AGE_MS;
-}
-export function getUnpulledSharedReports(day, slot) {
-  const got = readSharedPulled(day, slot);
-  return getSharedReportsForDay(day).filter(x => isSharedReportFresh(x.rep) && (Number(got[x.type]) || 0) < (Number(x.rep.uploadedAt) || 0));
-}
-export function fmtSharedTime(ts) {
-  const d = new Date(Number(ts) || 0);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-export function sharedReportsSummaryText(list) {
-  return list.map(x => `${SHARED_TYPE_LABEL[x.type]} ${fmtSharedTime(x.rep.uploadedAt)}`).join(" • ");
-}
-export function renderSharedPullButton(dayNum, disAttr) {
-  if (!isStaffCloudAccount()) return "";
-  const slot = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);
-  if (slot < 0) return "";
-  const any = getSharedReportsForDay(dayNum);
-  if (!any.length) return "";
-  const all = any.filter(x => isSharedReportFresh(x.rep));
-  if (!all.length) {
-    return `<span class="shared-pull-stale" title="Báo cáo chung đã quá 15 phút — hãy nạp file báo cáo mới">⏱ Báo cáo chung đã cũ (${escXml(sharedReportsSummaryText(any))}) — nạp báo cáo mới</span>`;
-  }
-  const fresh = getUnpulledSharedReports(dayNum, slot);
-  const tip = all.map(x => `${SHARED_TYPE_LABEL[x.type]}: nạp lúc ${fmtSharedTime(x.rep.uploadedAt)} bởi ${x.rep.by || "?"}`).join("\n");
-  return `<button type="button" class="shared-pull-btn${fresh.length ? " has-new" : ""}" ${disAttr} data-act-click="pullMySharedReports(${dayNum})" title="${escXml(tip)}">
-      <span>⬇</span><span>Lấy dữ liệu chốt của tôi</span><small class="dz-sub">${escXml(sharedReportsSummaryText(all))}${fresh.length ? " • CÓ MỚI" : " • đã lấy"}</small>
-    </button>`;
-}
 export async function pullMySharedReports(dayNum, onlyTypes, opts) {
   const autoMode = !!(opts && opts.auto);
   if (sharedPullRunning) return;
@@ -264,14 +214,24 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
     return;
   }
   setSharedPullRunning(true);
+  const targetMk = getMonthKey();
   const results = [];
   const origSink = getAlertSink();
   try {
     for (const { type, rep } of list) {
+      if (getMonthKey() !== targetMk) break;
       const msgs = [];
-      setAlertSink((t) => { msgs.push(String(t == null ? "" : t)); });
+      setAlertSink((t) => {
+        if (pendingImportState || pendingManagerReconcileState || activeBccsCcqDay !== null) {
+          const cur = getAlertSink();
+          setAlertSink(origSink);
+          try { uiAlert(t); } finally { setAlertSink(cur); }
+          return;
+        }
+        msgs.push(String(t == null ? "" : t));
+      });
       try {
-        setUploadContext({ day: dayNum, type, fileName: rep.fileName || "", fromFile: true, fromShared: true });
+        setUploadContext({ day: dayNum, type, fileName: rep.fileName || "", fromFile: true, fromShared: true, targetMk });
         setLastUploadCommitOutcome("none");
         document.getElementById("reportPasteArea").value = rep.text;
         await processUploadedReport();
@@ -281,6 +241,7 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
       } finally {
         setAlertSink(origSink);
       }
+      if (getMonthKey() !== targetMk) break;
       const lbl = `${SHARED_TYPE_LABEL[type]} (nạp lúc ${fmtSharedTime(rep.uploadedAt)})`;
       if (lastUploadCommitOutcome === "committed") {
         markSharedReportPulled(dayNum, slot, type, rep);
@@ -336,12 +297,14 @@ export async function processSmartMultiFiles(dayNum, fileList) {
     return;
   }
   setSmartMultiImportRunning(true);
+  const targetMk = getMonthKey();
   const origSink = getAlertSink();
   try {
     // Bước 1 — đọc & nhận diện tất cả file trước, rồi nạp theo thứ tự phụ thuộc
     // (ERP/BCCS/Thẻ/CK DV trước, "Tổng hợp bán hàng" theo SP sau cùng để đối chiếu với số vừa nạp).
     const jobs = [];
     for (const file of files) {
+      if (getMonthKey() !== targetMk) break;
       const name = file.name || "file";
       if (name.toLowerCase().endsWith(".json")) {
         results.push({ name, type: "", status: "warn", text: "File JSON sao lưu (dùng mục Khôi phục dữ liệu)", msgs: [] });
@@ -349,6 +312,7 @@ export async function processSmartMultiFiles(dayNum, fileList) {
       }
       try {
         const text = await readReportFileToText(file);
+        if (getMonthKey() !== targetMk) break;
         const lines = text.split(/\r\n?|\n/).filter(l => l.trim());
         const detectedType = autoDetectReportType(lines, name);
         if (!detectedType) {
@@ -371,6 +335,7 @@ export async function processSmartMultiFiles(dayNum, fileList) {
 
     // Bước 2 — nạp lần lượt; khi nạp nhiều file thì gom thông báo của từng file vào 1 bảng tổng kết.
     for (const job of jobs) {
+      if (getMonthKey() !== targetMk) break;
       const msgs = [];
       if (isBatch) setAlertSink((t) => {
         // Đang mở hộp chọn (NV mới / đối soát / CCQ) → cảnh báo nhập liệu phải hiện ngay cho người dùng sửa.
@@ -378,13 +343,14 @@ export async function processSmartMultiFiles(dayNum, fileList) {
         const s = String(t == null ? "" : t).trim(); if (s) msgs.push(s);
       });
       try {
-        setUploadContext({ day: dayNum, type: job.type, fileName: job.name, fromFile: true });
+        setUploadContext({ day: dayNum, type: job.type, fileName: job.name, fromFile: true, targetMk });
         setLastUploadCommitOutcome("none");
         document.getElementById("reportPasteArea").value = job.text;
         await processUploadedReport();
         if (pendingImportState) await waitForExtraStaffModalResolution();
         if (pendingManagerReconcileState) await waitForManagerReconcileModalResolution();
         if (activeBccsCcqDay !== null) await waitForBccsCcqModalResolution();
+        if (getMonthKey() !== targetMk) break;
         const oc = lastUploadCommitOutcome;
         const hasErrMsg = msgs.some(x => /^\s*(✖|⛔|🚫|❌)/.test(x));
         if (oc === "committed") results.push({ name: job.name, type: job.label, status: hasErrMsg ? "warn" : "ok", text: "Đã nạp vào bảng", msgs });
@@ -407,7 +373,7 @@ export async function processSmartMultiFiles(dayNum, fileList) {
     setSmartMultiImportRunning(false);
     const ta = document.getElementById("reportPasteArea"); if (ta) ta.value = "";
   }
-  if (isBatch) {
+  if (isBatch && getMonthKey() === targetMk) {
     showQuickToast(`⚡ Đã xử lý xong ${files.length} file báo cáo!`);
     showImportBatchSummary(dayNum, results);
   }

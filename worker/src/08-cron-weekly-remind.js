@@ -51,6 +51,9 @@ export function buildWeeklyReportText({ storeName, fromStr, toStr, entries }) {
     });
   return lines.join("\n");
 }
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, pubCfg: any, nowMs: number, deps?: WorkerDeps }} opts
+ */
 export async function runCronWeeklyForStore({ env, accessToken, storeId, pubCfg, nowMs, deps }) {
   const mon = getVietnamDateParts(nowMs - 7 * 86400000);
   const sun = getVietnamDateParts(nowMs - 86400000);
@@ -171,6 +174,9 @@ export function buildCronShift1Text({ storeId, storeName, dateStr, timeStr, dayO
   return lines.join("\n").slice(0, TG_MAX_TOTAL_CHARS);
 }
 
+/**
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, pubCfg: any, mk: string, vn: any, dateStr: string, nowMs: number, deps?: WorkerDeps, eodTimeStr?: string }} opts
+ */
 export async function runCronRemindForStore({ env, accessToken, storeId, pubCfg, mk, vn, dateStr, nowMs, deps, eodTimeStr }) {
   const dedupeKey = `cron_midday_${vn.year}_${vn.month}_d${vn.day}`;
   const alreadySent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);

@@ -26,6 +26,22 @@ from harness import (
 
 CheckTuple = tuple[str, str, str, Callable[[HNI23Harness], None]]
 
+HNI_PWA_13_FILES = (
+    "index.html",
+    "sw.js",
+    "manifest.webmanifest",
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable-512.png",
+    "apple-touch-icon.png",
+    "toroi.b64",
+    "hni-fonts.css",
+    "html2canvas.min.js",
+    "chunk-reports.js",
+    "chunk-export.js",
+    "chunk-admin.js",
+)
+
 
 def _setup_day(h: HNI23Harness, day: int = 1, *, mode: str = "offline", viewport: tuple[int, int] = (1366, 860), has_touch: bool = False) -> PageSession:
     s = h.open_session(mode=mode, viewport=viewport, has_touch=has_touch)
@@ -131,6 +147,10 @@ def t2_f1_05(h: HNI23Harness) -> None:
     try:
         buf = make_in_memory_xlsx([], filename="empty_ws.xlsx")
         s.upload_single_report("erp", buf)
+        s.page.wait_for_function(
+            "() => Boolean(document.querySelector('.hni-dlg-bd')) || (document.getElementById('modalLog')?.innerText || '').trim().length > 0",
+            timeout=15000,
+        )
         # Either #modalLog or alert reports no data
         if s.has_dialog():
             s.accept_dialog()
@@ -172,7 +192,11 @@ def t2_f2_03(h: HNI23Harness) -> None:
     s = _setup_day(h, 5)
     try:
         s.upload_smart_files([EDGE_DIR / "edge_xss_depositor_backup.json", BASELINE_DIR / "baseline_erp_per_staff_20261201.xlsx"])
-        # Note: day 5 mismatch alert or batch summary may appear
+        # Wait for cold chunk-reports.js + xlsx parse to open either mismatch confirm dialog or batch summary
+        s.page.wait_for_function(
+            "() => Boolean(document.querySelector('.hni-dlg-bd, #importBatchSummaryModal.open'))",
+            timeout=15000,
+        )
         if s.has_dialog():
             s.cancel_dialog()  # cancel day 1 vs day 5 mismatch if triggered
         s.page.locator("#importBatchSummaryModal.open").wait_for(state="visible", timeout=25000)
@@ -506,6 +530,11 @@ def t2_f6_05(h: HNI23Harness) -> None:
     s = _setup_day(h, 1)
     try:
         s.upload_smart_files([BASELINE_DIR / "baseline_erp_per_staff_20261201.xlsx", EDGE_DIR / "edge_date_compact_20261205.xlsx"])
+        # Wait for cold chunk-reports.js + xlsx parse to raise mismatch dialog on File 2 or batch summary
+        s.page.wait_for_function(
+            "() => Boolean(document.querySelector('.hni-dlg-bd, #importBatchSummaryModal.open'))",
+            timeout=15000,
+        )
         # Cancel date mismatch on edge_date_compact_20261205 (05/12 != 01/12) if detected
         if s.has_dialog():
             s.cancel_dialog()
@@ -641,12 +670,14 @@ def t2_f8_02(h: HNI23Harness) -> None:
             (3, {"A": 1, "B": "998800", "C": "Nhân Viên Mới", "D": 500000}),
         ], filename="staff_no_save_cfg.xlsx")
         s.upload_smart_files([buf])
-        # Staff mode suppresses #extraStaffModal or hides #chkSaveExtraToConfig
-        if s.has_dialog():
-            s.accept_dialog()
-        elif s.page.locator("#extraStaffModal.open").is_visible():
-            assert not s.page.locator("#chkSaveExtraToConfig").is_visible()
-            s.page.locator("#extraStaffModal button:has-text('Hủy nạp')").click()
+        s.page.wait_for_function(
+            "() => Boolean(document.querySelector('.hni-dlg-bd, #extraStaffModal.open'))",
+            timeout=15000,
+        )
+        # Staff mode suppresses #extraStaffModal and alerts without assigning extra staff
+        assert not s.page.locator("#extraStaffModal.open").is_visible(), "Staff mode must not open #extraStaffModal"
+        s.accept_dialog("không tìm thấy dữ liệu")
+        assert not s.page.locator("#extraStaffModal.open").is_visible()
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -663,7 +694,7 @@ def t2_f8_03(h: HNI23Harness) -> None:
             (4, {"A": 2, "B": "990012", "C": "Người B", "D": 600000}),
         ], filename="two_same_slot.xlsx")
         s.upload_smart_files([buf])
-        s.page.locator("#extraStaffModal.open").wait_for(state="visible", timeout=4000)
+        s.page.locator("#extraStaffModal.open").wait_for(state="visible", timeout=8000)
         sels = s.page.locator("#extraStaffTbody select")
         sels.nth(0).select_option("6")
         sels.nth(1).select_option("6")
@@ -996,7 +1027,7 @@ def t2_f12_02(h: HNI23Harness) -> None:
         ], filename="card_0612.xlsx")
         mgr.upload_smart_files([buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1033,7 +1064,7 @@ def t2_f12_03(h: HNI23Harness) -> None:
         ], filename="card_dup_claim.xlsx")
         mgr.upload_smart_files([buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         s1.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s1.staff_unlock("849901")
@@ -1042,7 +1073,8 @@ def t2_f12_03(h: HNI23Harness) -> None:
         s1.open_card_pick_modal()
         s1.page.locator("#cardPickTbody input[type='checkbox']").first.check()
         s1.page.locator("#cardPickModal button:has-text('Đóng')").first.click()
-        s1.page.wait_for_timeout(600)
+        s1.page.locator("#cardPickModal.open").wait_for(state="hidden", timeout=5000)
+        s1.wait_cloud_synced(timeout_ms=15000)
 
         s2.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s2.staff_unlock("700102")
@@ -1052,7 +1084,8 @@ def t2_f12_03(h: HNI23Harness) -> None:
         s2.page.locator("#cardPickTbody input[type='checkbox']").first.check()
         s2.accept_dialog()
         s2.page.locator("#cardPickModal button:has-text('Đóng')").first.click()
-        s2.page.wait_for_timeout(700)
+        s2.page.locator("#cardPickModal.open").wait_for(state="hidden", timeout=5000)
+        s2.wait_cloud_synced(timeout_ms=15000)
 
         mgr.open_card_pick_modal()
         mgr.page.wait_for_function("() => document.getElementById('cardPickTbody')?.innerText.includes('trùng') || document.getElementById('cardPickFooter')?.innerText.includes('2 NV')", timeout=5000)
@@ -1083,7 +1116,7 @@ def t2_f12_04(h: HNI23Harness) -> None:
         ], filename="card_zero_sum.xlsx")
         mgr.upload_smart_files([buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(450)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1092,7 +1125,8 @@ def t2_f12_04(h: HNI23Harness) -> None:
         staff.open_card_pick_modal()
         staff.page.locator("#cardPickTbody input[type='checkbox']").first.check()
         staff.page.locator("#cardPickModal button:has-text('Đóng')").first.click()
-        staff.page.wait_for_timeout(700)
+        staff.page.locator("#cardPickModal.open").wait_for(state="hidden", timeout=5000)
+        staff.wait_cloud_synced(timeout_ms=15000)
 
         # Store-wide Payoo total in KPI / Section I remains 1,390,000 (zero-sum across staff)
         assert parse_money_vn(mgr.read_sec1_row_total("Payoo")) == 1390000
@@ -1194,7 +1228,8 @@ def t2_f13_03(h: HNI23Harness) -> None:
         mgr.upload_smart_files([buf])
         mgr.accept_dialog()
         mgr.page.locator("#bccsCcqModal.open button:has-text('Để sau')").click()
-        mgr.page.wait_for_timeout(500)
+        mgr.page.locator("#bccsCcqModal.open").wait_for(state="hidden", timeout=5000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1206,7 +1241,7 @@ def t2_f13_03(h: HNI23Harness) -> None:
         staff.page.locator("#bccsCcqTbody input[type='checkbox']").first.check()
         staff.page.locator("#btnApplyBccsCcq").click()
         staff.page.locator("#bccsCcqModal.open").wait_for(state="hidden", timeout=3000)
-        staff.page.wait_for_timeout(800)
+        staff.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(staff.read_sec1_cell(6, "dv098", 4)) == 145000
         mgr.assert_no_runtime_errors()
         staff.assert_no_runtime_errors()
@@ -1278,7 +1313,7 @@ def t2_f14_02(h: HNI23Harness) -> None:
         # Open HD098 modal via Day checklist pill
         s.page.locator("body").click(position={"x": 5, "y": 5})
         s.page.locator("button.chk-pill:has-text('HĐ 098')").click()
-        s.page.locator("#hd098Modal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#hd098Modal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#hd098Input").set_input_files({"name": "bccs_ctrl.csv", "mimeType": "text/csv", "buffer": csv_ctrl})
         s.page.wait_for_timeout(180)
         dl_path, _ = s.capture_download(lambda: s.page.locator("#btnHd098Download").click())
@@ -1329,7 +1364,7 @@ def t2_f14_05(h: HNI23Harness) -> None:
     s = _setup_day(h, 5)
     try:
         s.page.locator("button.chk-pill:has-text('HĐ 098')").click()
-        s.page.locator("#hd098Modal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#hd098Modal.open").wait_for(state="visible", timeout=8000)
         assert s.page.locator("#btnHd098Download").is_disabled()
         s.page.locator("#hd098Modal button:has-text('Đóng')").first.click()
         s.assert_no_runtime_errors()
@@ -1459,7 +1494,7 @@ def t2_f15_05(h: HNI23Harness) -> None:
         mgr.upload_smart_files([buf])
         mgr.accept_dialog()
         mgr.close_ck_dv_modal_if_open()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         s1.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s1.staff_unlock("849901")
@@ -1467,7 +1502,8 @@ def t2_f15_05(h: HNI23Harness) -> None:
         s1.page.locator("button.ckdv-ro-badge").click()
         s1.page.locator("#ckDvDetailTbody input[type='checkbox']").first.check()
         s1.page.locator("#ckDvDetailModal .btn-white:has-text('Đóng')").first.click()
-        s1.page.wait_for_timeout(600)
+        s1.page.locator("#ckDvDetailModal.open").wait_for(state="hidden", timeout=5000)
+        s1.wait_cloud_synced(timeout_ms=15000)
 
         s2.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s2.staff_unlock("700102")
@@ -1477,7 +1513,8 @@ def t2_f15_05(h: HNI23Harness) -> None:
         s2.page.locator("#ckDvDetailTbody input[type='checkbox']").first.check()
         s2.accept_dialog()
         s2.page.locator("#ckDvDetailModal .btn-white:has-text('Đóng')").first.click()
-        s2.page.wait_for_timeout(600)
+        s2.page.locator("#ckDvDetailModal.open").wait_for(state="hidden", timeout=5000)
+        s2.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.locator("button.ckdv-ro-badge").click()
         mgr.page.wait_for_function(
@@ -1521,7 +1558,7 @@ def t2_f16_02(h: HNI23Harness) -> None:
         mgr.cloud_login("ql.toan@hni23.vn", "Manager123")
         mgr.select_date(2026, 12, 6)
         mgr.enter_sec1_cell(6, "erp", 0, "7770000")
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1530,7 +1567,7 @@ def t2_f16_02(h: HNI23Harness) -> None:
         staff.enter_sec1_cell(6, "cuoc", 4, "2220000")
         staff.page.locator("body").click(position={"x": 5, "y": 5})
         staff.page.keyboard.press("Control+z")
-        staff.page.wait_for_timeout(600)
+        staff.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(staff.read_sec1_cell(6, "cuoc", 4)) == 1110000
         assert parse_money_vn(mgr.read_sec1_cell(6, "erp", 0)) == 7770000
         mgr.assert_no_runtime_errors()
@@ -1605,7 +1642,7 @@ def t2_f17_01(h: HNI23Harness) -> None:
         ], filename="erp_no_phuong.xlsx")
         s1.upload_smart_files([buf])
         s1.accept_dialog()
-        s1.page.wait_for_timeout(700)
+        s1.wait_cloud_synced(timeout_ms=15000)
         sh = ns.get_tree("stores/HNI23/months/2026-12/dayShared/6")
         assert sh and "payload" in sh, f"dayShared/6 not saved when Staff uploaded colleague-only report! {sh}"
         pl = json.loads(sh["payload"])
@@ -1653,15 +1690,15 @@ def t2_f17_03(h: HNI23Harness) -> None:
         assert len(tsv_big) > 125000
         mgr.upload_smart_files([{"name": "huge_erp.tsv", "mimeType": "text/tab-separated-values", "buffer": tsv_big}])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(1200)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         dp = ns.get_tree("stores/HNI23/months/2026-12/dayPublic/6")
-        if dp and "payload" in dp:
-            pl = json.loads(dp["payload"])
-            assert "erp" not in (pl.get("sharedReports") or {})
+        assert dp and "payload" in dp, f"Expected dayPublic/6 synced, got {dp}"
+        pl = json.loads(dp["payload"])
+        assert "erp" not in (pl.get("sharedReports") or {}), pl
         sh = ns.get_tree("stores/HNI23/months/2026-12/dayShared/6")
         if sh and "payload" in sh:
-            pl = json.loads(sh["payload"])
-            assert "erp" not in (pl.get("sharedReports") or {})
+            pl_sh = json.loads(sh["payload"])
+            assert "erp" not in (pl_sh.get("sharedReports") or {}), pl_sh
         mgr.assert_no_runtime_errors()
     finally:
         mgr.close()
@@ -1684,14 +1721,15 @@ def t2_f17_04(h: HNI23Harness) -> None:
         mgr.upload_smart_files([buf])
         mgr.accept_dialog()
         mgr.lock_day()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
         staff.select_date(2026, 12, 6)
+        staff.wait_cloud_synced(timeout_ms=15000)
         btn = staff.page.locator("button.shared-pull-btn")
-        if btn.count() > 0:
-            assert btn.is_disabled()
+        btn.wait_for(state="visible", timeout=8000)
+        assert btn.count() > 0 and btn.is_disabled()
         mgr.assert_no_runtime_errors()
         staff.assert_no_runtime_errors()
     finally:
@@ -1715,7 +1753,7 @@ def t2_f17_05(h: HNI23Harness) -> None:
         ], filename="erp_idem.xlsx")
         mgr.upload_smart_files([buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1939,12 +1977,13 @@ def t2_f20_01(h: HNI23Harness) -> None:
     try:
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Khôi phục dữ liệu')").click()
-        with s.page.expect_download(timeout=5000):
+        s.page.locator("#importJsonModal.open").wait_for(state="visible", timeout=10000)
+        with s.page.expect_download(timeout=15000):
             s.page.locator("#importJsonInput").set_input_files(str(EDGE_DIR / "edge_xss_depositor_backup.json"))
-            s.accept_dialog()
-        s.accept_dialog()
+            s.accept_dialog(timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
         s.page.locator("#print-zone button:has-text('Thêm / sửa')").click()
-        s.page.locator("#depositorManagerModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#depositorManagerModal.open").wait_for(state="visible", timeout=8000)
         # Check for data-dep-id attributes (M3-C5) and zero inline JS ID injection
         box_html = s.page.locator("#depositorListBox").inner_html()
         assert "window.__xssFired=1;//" not in box_html, f"Unsanitized XSS depositor ID in DOM: {box_html}"
@@ -2040,18 +2079,18 @@ def t2_f21_01(h: HNI23Harness) -> None:
         s.cloud_login("admin@hni23.vn", "Admin1234")
         s.select_date(2026, 12, 1)
         s.enter_sec1_cell(1, "erp", 0, "5000000")
-        s.page.wait_for_timeout(600)
+        s.wait_cloud_synced(timeout_ms=15000)
         assert ns.get_tree("stores/HNI23/months/2026-12/days/1") is not None
 
         s.open_feature_group("clean")
         s.page.locator("#ddGroup-clean button:has-text('Xóa dữ liệu tháng')").click()
-        s.page.locator("#resetMonthPwModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#resetMonthPwModal.open").wait_for(state="visible", timeout=10000)
         s.page.locator("#resetMonthPwInput").fill("Admin1234")
         s.page.locator("#resetMonthPwModal button:has-text('Xác nhận')").click()
-        with s.page.expect_download(timeout=5000):
-            s.fill_prompt_dialog("XOA")
-        s.accept_dialog()
-        s.page.wait_for_timeout(700)
+        with s.page.expect_download(timeout=15000):
+            s.fill_prompt_dialog("XOA", timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
+        s.wait_cloud_synced(timeout_ms=15000)
         m_tree = ns.get_tree("stores/HNI23/months/2026-12")
         assert not (m_tree and m_tree.get("days")), f"Cloud month days were not deleted on reset! {m_tree}"
         s.assert_no_runtime_errors()
@@ -2091,11 +2130,18 @@ def t2_f21_02(h: HNI23Harness) -> None:
             downloads.append(dl.suggested_filename)
 
         s.page.on("download", on_dl)
-        s.page.locator("#btnCloudSync").click()
-        s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
-        s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=25000)
-        s.accept_dialog()
-        s.page.wait_for_timeout(300)
+        try:
+            s.page.locator("#btnCloudSync").click()
+            s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
+            s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=40000)
+            s.accept_dialog()
+            s.page.wait_for_timeout(300)
+        finally:
+            try:
+                s.page.remove_listener("download", on_dl)
+            except Exception:
+                pass
+        assert len(downloads) == 13 and set(downloads) == set(HNI_PWA_13_FILES), f"Expected exact 13 HNI_PWA_FILES, got {downloads}"
         html_out = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         # Extract #clearStaffSel innerHTML and #depFormHeading from exported index.html
         m_sel = re.search(r'<select[^>]*id="clearStaffSel"[^>]*>(.*?)</select>', html_out, re.S)
@@ -2135,9 +2181,9 @@ def t2_f21_04(h: HNI23Harness) -> None:
         s.select_date(2026, 12, 1)
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Sao lưu theo tháng')").click()
-        s.page.locator("#monthBackupModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#monthBackupModal.open").wait_for(state="visible", timeout=8000)
         # Backup June 2026 first, then prune
-        with s.page.expect_download(timeout=5000):
+        with s.page.expect_download(timeout=15000):
             s.page.locator("#monthBackupModal tr:has-text('06/2026') button:has-text('Tải')").click()
         s.page.locator("#monthBackupModal tr:has-text('06/2026') button:has-text('Nén')").click()
         s.accept_dialog()
@@ -2173,7 +2219,7 @@ def t2_f22_01(h: HNI23Harness) -> None:
     s = _setup_day(h, 1)
     try:
         s.page.keyboard.press("Control+k")
-        s.page.locator("#monthSearchModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#monthSearchModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#monthSearchInput").fill("NONEXISTENT_XYZ_999999")
         s.page.wait_for_timeout(160)
         assert "Không tìm thấy" in s.page.locator("#monthSearchResultsBox").inner_text()
@@ -2382,8 +2428,8 @@ def t2_f23_04(h: HNI23Harness) -> None:
             };
         }""")
         assert not rects_overlap(boxes["chip"], boxes["back"]), f"U3 #mgrSessionChip overlaps #btnHdrBack: {boxes}"
-        if boxes["fab"]:
-            assert not rects_overlap(boxes["chip"], boxes["fab"]), f"U3 #mgrSessionChip overlaps #mgrReceiptFab: {boxes}"
+        assert boxes["fab"], f"Expected #mgrReceiptFab visible: {boxes}"
+        assert not rects_overlap(boxes["chip"], boxes["fab"]), f"U3 #mgrSessionChip overlaps #mgrReceiptFab: {boxes}"
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -2426,15 +2472,15 @@ def t2_f24_01(h: HNI23Harness) -> None:
     ns.set_delay("roles/", 1.8)
     s = h.open_session(mode="cloud_gate", ns=ns)
     try:
-        s.page.locator("#gateFormBox").wait_for(state="visible", timeout=5000)
+        s.page.locator("#gateFormBox").wait_for(state="visible", timeout=10000)
         s.page.locator("#gateCloudEmail").fill("nv.phuong@hni23.vn")
         s.page.locator("#gateCloudPassword").fill("Staff1234")
-        s.page.locator("#gateCloudBtn").click()
+        s.page.locator("#gateCloudBtn").click(timeout=10000)
         s.page.wait_for_timeout(700)
         # While roles/$uid fetch is still pending, gate MUST remain locked and #app must remain empty
         assert "cloud-gate-locked" in (s.page.locator("body").get_attribute("class") or ""), "C6 fail: unlocked before roles/$uid finished!"
         assert s.page.locator("#app").inner_html().strip() == "", "C6 fail: #app rendered before role verification!"
-        s.page.wait_for_function("() => !document.body.classList.contains('cloud-gate-locked')", timeout=6000)
+        s.page.wait_for_function("() => !document.body.classList.contains('cloud-gate-locked')", timeout=15000)
         s.staff_unlock("849901")
         s.assert_no_runtime_errors()
     finally:
@@ -2460,9 +2506,11 @@ def t2_f24_02(h: HNI23Harness) -> None:
     try:
         s2.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s2.staff_unlock("849901")
-        t_y, t_m, t_d = s2.page.evaluate("() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }")
+        t_y, t_m, t_d = s2.page.evaluate(
+            "() => { const d = new Date(Date.now() + 7 * 3600000); return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()]; }"
+        )
         if f"{t_y}-{t_m:02d}" != "2026-12":
-            t_y, t_m, t_d = 2026, 12, 7
+            t_y, t_m, t_d = 2026, 12, 6
         s2.select_date(t_y, t_m, t_d)
         s2._ensure_sec1_row_visible(f"v-{t_d}-cuoc-4")
         assert not s2.page.locator(f"input[data-fid='v-{t_d}-cuoc-4']").is_disabled()
@@ -2498,7 +2546,9 @@ def t2_f24_03(h: HNI23Harness) -> None:
         s.select_date(2026, 12, 6)
         s.enter_sec1_cell(6, "cuoc", 0, "4440000")
         ns.set_delay("dayStaff/", 0.0)
-        s.page.wait_for_timeout(1400)
+        s.wait_cloud_synced(timeout_ms=15000)
+        s.page.wait_for_timeout(150)
+        s.wait_cloud_synced(timeout_ms=15000)
         slot4_node = ns.get_tree("stores/HNI23/months/2026-12/dayStaff/6/4")
         slot0_node = ns.get_tree("stores/HNI23/months/2026-12/dayStaff/6/0")
         assert slot4_node and json.loads(slot4_node["payload"]).get("vals", {}).get("cuoc") == 3330000, f"M2-C2 lost Staff A edit! {slot4_node}"
@@ -2519,11 +2569,13 @@ def t2_f24_04(h: HNI23Harness) -> None:
         mgr.cloud_login("ql.toan@hni23.vn", "Manager123")
         mgr.select_date(2026, 12, 6)
         mgr.enter_sec1_cell(6, "erp", 0, "1000000")
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
         staff.select_date(2026, 12, 6)
+        staff.wait_cloud_synced(timeout_ms=15000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         # C3: Staff edits slot 4 while dayStaff write is delayed (cloudInFlightKeys active) and Manager updates Day 6 note concurrently
         ns.set_delay("dayStaff/6/", 0.9)
         staff.enter_sec1_cell(6, "cuoc", 4, "2500000")
@@ -2532,28 +2584,42 @@ def t2_f24_04(h: HNI23Harness) -> None:
         mgr.page.locator("textarea[data-fid='meta-6-note']").dispatch_event("change")
         mgr.page.wait_for_timeout(1300)
         ns.set_delay("dayStaff/6/", 0.0)
-        staff.page.wait_for_timeout(800)
+        staff.wait_cloud_synced(timeout_ms=15000)
+        mgr.page.wait_for_timeout(300)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(staff.read_sec1_cell(6, "cuoc", 4)) == 2500000
 
         # C4: Manager clears Day 6 -> child_removed clears Staff caches -> Manager re-creates Day 6 -> Staff receives new value cleanly
-        for _ in range(4):
-            try:
-                mgr.page.locator("button:has-text('Xóa ▾')").click(timeout=2500)
-                item = mgr.page.locator("#dayClearMenu button:has-text('Xóa toàn bộ')")
-                item.wait_for(state="visible", timeout=1500)
-                item.click(timeout=2000)
+        clear_modal = mgr.page.locator("#clearDataModal.open")
+        clear_menu = mgr.page.locator("#dayClearMenu")
+        last_open_err: Exception | None = None
+        for _ in range(5):
+            if clear_modal.is_visible():
                 break
-            except Exception:
+            try:
+                if not clear_menu.is_visible():
+                    mgr.page.locator("button:has-text('Xóa ▾')").click(timeout=4000)
+                    clear_menu.wait_for(state="visible", timeout=2000)
+                clear_menu.locator("button:has-text('Xóa toàn bộ')").click(timeout=3000)
+                clear_modal.wait_for(state="visible", timeout=3000)
+                break
+            except Exception as exc:
+                last_open_err = exc
                 mgr.page.wait_for_timeout(150)
-        mgr.page.locator("#btnConfirmClearData").wait_for(state="visible", timeout=4000)
-        mgr.page.locator("#btnConfirmClearData").click()
-        mgr.accept_dialog()
+        if not clear_modal.is_visible():
+            if last_open_err is not None:
+                raise last_open_err
+            raise AssertionError("#clearDataModal failed to open in T2-F24-04")
+        mgr.page.locator("#btnConfirmClearData").wait_for(state="visible", timeout=6000)
+        mgr.page.locator("#btnConfirmClearData").click(timeout=10000)
+        mgr.accept_dialog(timeout_ms=15000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         staff.page.wait_for_function(
             """() => {
                 const inp = document.querySelector("input[data-fid='v-6-cuoc-4']");
                 return !inp || inp.value === '0';
             }""",
-            timeout=6000,
+            timeout=15000,
         )
         assert parse_money_vn(staff.read_sec1_cell(6, "cuoc", 4)) == 0, "C4 fail: stale Staff value remained after child_removed!"
         mgr.assert_no_runtime_errors()
@@ -2585,9 +2651,13 @@ def t2_f25_01(h: HNI23Harness) -> None:
             await navigator.serviceWorker.ready;
             await fetch('./index.html?vcheck=12345');
             const keys = await caches.keys();
-            const c = await caches.open(keys[0]);
-            const cachedKeys = (await c.keys()).map(r => r.url);
-            return cachedKeys.filter(u => u.includes('vcheck'));
+            const hits = [];
+            for (const k of keys) {
+                const c = await caches.open(k);
+                const cachedKeys = (await c.keys()).map(r => r.url);
+                hits.push(...cachedKeys.filter(u => u.includes('vcheck')));
+            }
+            return hits;
         }""")
         assert res == [], f"sw.js cached vcheck URL: {res}"
         s.assert_no_runtime_errors()
@@ -2605,7 +2675,9 @@ def t2_f25_02(h: HNI23Harness) -> None:
             await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
             await navigator.serviceWorker.ready;
             const keys = await caches.keys();
-            const c = await caches.open(keys[0]);
+            const shellKey = keys.find(k => k.indexOf('hni23-') === 0);
+            if (!shellKey) return false;
+            const c = await caches.open(shellKey);
             const hit = await c.match('./');
             return Boolean(hit && hit.ok);
         }""")

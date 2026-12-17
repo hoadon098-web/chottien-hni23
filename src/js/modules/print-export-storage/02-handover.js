@@ -6,57 +6,21 @@ import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
 import { isStaffCloudAccount, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
 import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views.js";
-import { closeBccsCcqModal } from "../reports-import/07-bccs-ccq.js";
+import { closeChunkModal } from "../core/chunk-loader.js";
+import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
 import { closeDayActionMenus, closeFeatureMenu, escXml, showQuickToast, xmlCell } from "./03-export-excel-json.js";
 import { closeStaffSlipModal } from "./01-staff-slip-print.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { extractBccsUserInfo, normalizeStr } from "../pure/report-text.js";
 import { fmt, vnClockOf } from "../pure/format-vn.js";
 import { getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { hniRequestPrint } from "./09-mobile-print.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { writeTextToSyncedFolder } from "./08-auto-update.js";
-import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 
 // ==================== BIÊN BẢN BÀN GIAO CA TIỀN MẶT ====================
-
-export function getStaffFullDisplayName(st, idx) {
-  if (!st) return "";
-  if (st.fullName && String(st.fullName).trim()) return String(st.fullName).trim();
-  // 1. Tách họ tên đầy đủ từ định dạng BCCS2: "2200240005 | USER - Họ Tên Đầy Đủ"
-  const bccsInfo = extractBccsUserInfo(st.bccs || "");
-  if (bccsInfo && bccsInfo.fullName) return bccsInfo.fullName.trim();
-
-  // 2. Nếu có dấu " - " hoặc " | " trong chuỗi bccs, lấy phần tên phía sau
-  const rawBccs = (st.bccs || "").trim();
-  if (rawBccs) {
-    const dashParts = rawBccs.split(/\s+-\s+/);
-    if (dashParts.length > 1 && /[a-zA-ZÀ-ỹ]{2,}/.test(dashParts[dashParts.length - 1])) {
-      return dashParts[dashParts.length - 1].trim();
-    }
-    if (!rawBccs.includes("|") && !rawBccs.includes("_") && /[a-zA-ZÀ-ỹ]{2,}/.test(rawBccs)) {
-      return rawBccs;
-    }
-  }
-
-  // 3. Nếu tên hiển thị là tên viết tắt phổ biến ở HNI23
-  const shortMap = {
-    "toán": "Lê Ngọc Toán",
-    "thắng": "Phạm Văn Thắng",
-    "trang": "Nguyễn Thu Trang",
-    "dũng béo": "Chu Việt Dũng",
-    "dũng": "Chu Việt Dũng",
-    "phương": "Đinh Thanh Phương",
-    "đức anh": "Nguyễn Đức Anh"
-  };
-  const lowName = normalizeStr(st.name || "");
-  if (shortMap[lowName]) return shortMap[lowName];
-
-  return (st.name || `Nhân viên ${idx + 1}`).trim();
-}
 
 export function getSelectedHandoverManager() {
   const sel = document.getElementById("hoManagerSelect");
@@ -75,23 +39,6 @@ export function onHandoverManagerChange() {
     if (sel.value === "__CUSTOM__") customInp.focus();
   }
   renderHandoverPreview();
-}
-
-export function getHandoverActiveStaffIndices(dayNum) {
-  const m = ensureMonth();
-  const d = m.days[dayNum];
-  const c = calcDay(dayNum);
-  const active = [];
-  for (let s = 0; s < 9; s++) {
-    const bm = Math.round(Number(c.bmCash[s]) || 0);
-    const dv = Math.round(Number(c.dvCash[s]) || 0);
-    const nop = Math.round(Number(c.staffNop[s]) || 0);
-    const hasAnyVal = [...BM_ROWS, ...DV_ROWS].some(r => Math.round(Number(d.vals[r.key]?.[s]) || 0) !== 0);
-    const hasDenom = (d.staffDenoms?.[s] || []).some(cnt => (Number(cnt) || 0) > 0);
-    if (bm === 0 && dv === 0 && nop === 0 && !hasAnyVal && !hasDenom) continue;
-    active.push(s);
-  }
-  return active;
 }
 
 export function setHandoverStaffShift(sIdx, shiftVal) {
@@ -512,8 +459,7 @@ export function printHandoverSheet() {
   if (sumb && sumb.classList.contains("open")) closeSummaryPopup();
   const ssm = document.getElementById("staffSlipModal");
   if (ssm && ssm.classList.contains("open")) closeStaffSlipModal();
-  const ccqm = document.getElementById("bccsCcqModal");
-  if (ccqm && ccqm.classList.contains("open")) closeBccsCcqModal();
+  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
   renderHandoverPreview();
   let styleEl = document.getElementById("dynamic-print-page-style");
   if (!styleEl) {

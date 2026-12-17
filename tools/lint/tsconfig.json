@@ -21,6 +21,9 @@
     "../../src/js/00-store-switch-guard.js",
     "../../src/js/09-ui-polish.js",
     "../../src/toroi/host.js",
-    "types/*.d.ts"
+    "types/app-globals.d.ts",
+    "types/data.d.ts",
+    "types/dom-loose.d.ts",
+    "types/hni.d.ts"
   ]
 }

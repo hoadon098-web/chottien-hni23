@@ -5,11 +5,11 @@ import { addDayActivityLog } from "../undo-auth-admin/07-act-as-staff.js";
 import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
-import { getStaffFullDisplayName } from "../print-export-storage/02-handover.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { clampImportMoneyInt, normalizeStr } from "../pure/report-text.js";
-import { clearMgrTouchedStaffOverlays } from "./01-upload-parse-files.js";
+import { clearMgrTouchedStaffOverlays } from "./00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
 import { fmt } from "../pure/format-vn.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
@@ -99,7 +99,11 @@ export function openBccsCcqModal(dayNum) {
   const applyBtn = document.getElementById("btnApplyBccsCcq");
   if (applyBtn) applyBtn.style.display = locked ? "none" : "inline-block";
 
-  document.getElementById("bccsCcqModal").classList.add("open");
+  const bccsModalEl = document.getElementById("bccsCcqModal");
+  if (bccsModalEl) {
+    if (bccsModalEl.dataset) bccsModalEl.dataset.targetMk = getMonthKey();
+    bccsModalEl.classList.add("open");
+  }
 }
 
 export function onBccsCcqChkToggle(idx, checked) {
@@ -112,12 +116,23 @@ export function onBccsCcqChkToggle(idx, checked) {
 
 export function closeBccsCcqModal() {
   setActiveBccsCcqDay(null);
-  document.getElementById("bccsCcqModal").classList.remove("open");
+  const bccsModalEl = document.getElementById("bccsCcqModal");
+  if (bccsModalEl) {
+    if (bccsModalEl.dataset) delete bccsModalEl.dataset.targetMk;
+    bccsModalEl.classList.remove("open");
+  }
   notifyBccsCcqModalResolved();
 }
 
 export function applyBccsCcqSelection() {
   if (activeBccsCcqDay === null) return;
+  const bccsModalEl = document.getElementById("bccsCcqModal");
+  const targetMk = (bccsModalEl && bccsModalEl.dataset) ? bccsModalEl.dataset.targetMk : "";
+  if (targetMk && getMonthKey() !== targetMk) {
+    uiAlert("⚠️ Bạn vừa chuyển sang tháng khác — đã hủy cập nhật CCQ để tránh ghi nhầm tháng!");
+    closeBccsCcqModal();
+    return;
+  }
   const dayNum = activeBccsCcqDay;
   if (isDayLocked(dayNum)) {
     uiAlert(`🔒 Ngày ${dayNum} đang khóa chỉnh sửa!`);
@@ -215,9 +230,10 @@ export function applyBccsCcqSelection() {
   if (anyChanged) {
     d.splitBM = null;
     d.splitDV = null;
-    if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
-    if (!isStaffCcq && touchedSlots.size) clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, Array.from(touchedSlots));
-    saveDB(`${getMonthKey()}/day/${dayNum}`);
+    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+    const mkNow = getMonthKey();
+    if (!isStaffCcq && touchedSlots.size) clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));
+    saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
     renderApp();
   } else if (undoHistoryStack.length && undoHistoryStack[undoHistoryStack.length - 1] !== undoTopBefore) {
     undoHistoryStack.pop();
@@ -228,20 +244,4 @@ export function applyBccsCcqSelection() {
   } else {
     showQuickToast("ℹ️ Đã lưu trạng thái Chuyển chủ quyền không cấp SIM");
   }
-}
-
-export function fmtCrmK(amt) {
-  const v = Math.round(Number(amt) || 0);
-  return v % 1000 === 0 ? `${(v / 1000).toLocaleString("vi-VN")}K` : `${fmt(v)}đ`;
-}
-// Ghi / cập nhật 1 dòng "Hôm nay nộp CRM ..." trong Ghi chú cuối ca của ngày (không ghi lặp khi nạp lại file)
-export function upsertCrmNote(d, crmItems) {
-  if (!d || !Array.isArray(crmItems) || !crmItems.length) return "";
-  const total = crmItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
-  const line = `Hôm nay nộp CRM ${fmtCrmK(total)}${crmItems.length > 1 ? ` (${crmItems.length} lần: ${crmItems.map(it => fmtCrmK(it.amount)).join(" + ")})` : ""}`;
-  const lines = String(d.note || "").split(/\r?\n/).filter(l => !/^Hôm nay nộp CRM\b/.test(l.trim()));
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  lines.push(line);
-  d.note = lines.join("\n").replace(/^\n+/, "");
-  return line;
 }

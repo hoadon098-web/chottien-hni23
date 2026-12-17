@@ -4,16 +4,54 @@ import { getDayStaffName } from "./day-staff.js";
 
 // giờ Việt Nam (UTC+7, không đổi giờ mùa hè) không phụ thuộc múi giờ cài trên máy.
 // Điện thoại đặt sai múi giờ trước đây sẽ ghi sai giờ xác nhận và tự đoán sai Ca 1 / Ca 2.
+const MAX_VN_CLOCK_MS = 8640000000000000 - 7 * 3600000;
+
+/** @param {unknown} [dt] @returns {number} */
+function resolveVnClockMs(dt) {
+  if (dt instanceof Date) {
+    const ms = dt.getTime();
+    if (Number.isFinite(ms) && Math.abs(ms) <= MAX_VN_CLOCK_MS) return ms;
+    return Date.now();
+  }
+  if (typeof dt === "number") {
+    if (Number.isFinite(dt) && Math.abs(dt) <= MAX_VN_CLOCK_MS) return dt;
+    return Date.now();
+  }
+  if (typeof dt === "string") {
+    const s = dt.trim();
+    if (s !== "") {
+      const n = Number(s);
+      if (Number.isFinite(n) && Math.abs(n) <= MAX_VN_CLOCK_MS) return n;
+    }
+  }
+  return Date.now();
+}
+
+/** Ngày và giờ Việt Nam (UTC+7) của thời điểm dt. @param {unknown} [dt] @returns {{ year: number, month: number, day: number, h: number, m: number, s: number, dow: number, mk: string, isoDate: string, hhmm: string }} */
+export function vnDateParts(dt) {
+  const v = new Date(resolveVnClockMs(dt) + 7 * 3600000);
+  const year = v.getUTCFullYear();
+  const month = v.getUTCMonth() + 1;
+  const day = v.getUTCDate();
+  const h = v.getUTCHours();
+  const m = v.getUTCMinutes();
+  const s = v.getUTCSeconds();
+  const dow = v.getUTCDay();
+  const pad2 = (/** @type {number} */ x) => String(x).padStart(2, "0");
+  const mk = `${year}-${pad2(month)}`;
+  const isoDate = `${mk}-${pad2(day)}`;
+  const hhmm = `${pad2(h)}:${pad2(m)}`;
+  return { year, month, day, h, m, s, dow, mk, isoDate, hhmm };
+}
+
 /** Giờ Việt Nam (UTC+7) của thời điểm dt. @param {unknown} [dt] @returns {{ h: number, m: number, hhmm: string }} */
 export function vnClockOf(dt) {
-  const t = dt instanceof Date ? dt.getTime() : (Number.isFinite(Number(dt)) && dt !== null && dt !== undefined ? Number(dt) : Date.now());
-  const v = new Date(t + 7 * 3600000);
-  const h = v.getUTCHours(), m = v.getUTCMinutes();
-  return { h, m, hhmm: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` };
+  const { h, m, hhmm } = vnDateParts(dt);
+  return { h, m, hhmm };
 }
 
 /** @param {unknown} [dt] @returns {number} */
-export function vnClockDay(dt) { return new Date((dt instanceof Date ? dt.getTime() : Date.now()) + 7 * 3600000).getUTCDate(); }
+export function vnClockDay(dt) { return vnDateParts(dt).day; }
 
 /** Số tiền kiểu Việt Nam (1.234.567). @param {unknown} n @returns {string} */
 export function fmt(n) {
@@ -135,14 +173,14 @@ export function normalizeIssuedDateVN(raw) {
   return t;
 }
 
-/** @param {Date} [dt] @returns {string} */
+/** @param {unknown} [dt] @returns {string} */
 export function formatSlipPrintStamp(dt) {
-  const d = dt || new Date();
-  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];
-  let h = d.getHours();
+  const p = vnDateParts(dt);
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p.month - 1];
+  let h = p.h;
   const ap = h >= 12 ? "PM" : "AM";
   h = h % 12; if (h === 0) h = 12;
-  return `${mon} ${d.getDate()}, ${d.getFullYear()} ${h}:${String(d.getMinutes()).padStart(2, "0")} ${ap}`;
+  return `${mon} ${p.day}, ${p.year} ${h}:${String(p.m).padStart(2, "0")} ${ap}`;
 }
 
 // Lý do lệch NV giải trình ở bước chốt ca (cf.reason, app cũng chép vào ghi chú NV dạng "📝 Lý do lệch …: …").

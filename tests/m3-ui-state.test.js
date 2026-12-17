@@ -2290,11 +2290,12 @@ test("M3-BUILD-1: built output embeds M3 fixes and preserves bundle artifacts wh
   const html = fs.readFileSync(builtHtmlPath, "utf8");
 
   const curVer = vm.runInContext("APP_VERSION", sb);
-  assert.ok(html.includes(`const APP_VERSION = "${curVer}";`));
+  const escVer = curVer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  assert.match(html, new RegExp(`const APP_VERSION\\s*=\\s*"${escVer}";`));
   assert.ok(html.includes("data-dep-id="));
   assert.ok(html.includes("Mật khẩu mới (tối thiểu 6 ký tự):"));
   assert.equal(html.includes("tối thiểu 4 ký tự"), false);
-  assert.ok(html.includes('fr.setAttribute("sandbox", "allow-scripts allow-modals allow-downloads")'));
+  assert.match(html, /fr\.setAttribute\("sandbox",\s*"allow-scripts allow-modals allow-downloads"\)/);
   assert.ok(html.includes(".staff-confirm-fab .ui-ico"));
   assert.ok(html.includes("body.has-fab #lateSubmitChip"));
   assert.ok(html.includes("body.has-back-btn #mgrSessionChip"));

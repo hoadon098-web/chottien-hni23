@@ -5,13 +5,14 @@ import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
 import { cancelScheduledCloudPush, pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
 import { getAppVersion } from "../core/01-core-dialogs-state.js";
+import { ensureChunkLoaded, readEmbeddedChunkCode } from "../core/chunk-loader.js";
 import { setHtml } from "../core/safe-html.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
-import { buildCleanPortableHTMLString } from "../print-export-storage/08-auto-update.js";
-import { CLOUD_CLIENT_ID, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
+import { buildCleanPortableHTMLString } from "../print-export-storage/08b-portable-export-slips.js";
+import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { hniDeferredInstallPrompt, otherTabActive, setHniDeferredInstallPrompt, setOtherTabActive, setSingleTabChannel } from "../state/pwa-boot.js";
 import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -108,8 +109,30 @@ export async function loadHniPwaIconFiles() {
   return out;
 }
 
+export function extractFontsCssFromStyleSheets() {
+  try {
+    if (typeof document === "undefined" || !document.styleSheets) return "";
+    for (let i = 0; i < document.styleSheets.length; i++) {
+      const ss = document.styleSheets[i];
+      const ownerId = ss && ss.ownerNode && ss.ownerNode.id;
+      const href = String((ss && ss.href) || "");
+      if (ownerId !== "hniFontEmbed" && !href.includes("hni-fonts.css")) continue;
+      try {
+        const rules = ss.cssRules;
+        if (!rules || !rules.length) continue;
+        const texts = [];
+        for (let r = 0; r < rules.length; r++) {
+          if (rules[r] && rules[r].cssText) texts.push(rules[r].cssText);
+        }
+        if (texts.length) return texts.join("\n");
+      } catch {}
+    }
+  } catch {}
+  return "";
+}
+
 // Tạo đủ bộ file của bản web + app (HNI_PWA_FILES; dùng chung cho nút xuất và cho kiểm tra)
-export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, fontsCssOpt) {
+export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, fontsCssOpt, html2canvasJsOpt, chunkFilesOpt, opts) {
   // Gắn ngay sau <meta charset> (khai báo bảng mã vẫn nằm trong 1024 byte đầu)
   const src = String(webHtml);
   const html = /<meta charset="UTF-8">/i.test(src)
@@ -122,9 +145,10 @@ export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, 
   if (!toroiB64 && toroiFallbackB64) toroiB64 = String(toroiFallbackB64).trim();
   toroiB64 = toroiApi() ? toroiApi().unwrapB64(toroiB64) : String(toroiB64 || "").trim();
   const toroiFileData = toroiB64 ? `window.__HNI_TOROI_B64="${toroiB64}";` : "";
+  const allowEmptyToroi = !!(opts && opts.allowEmptyToroi);
   const files = [
     { name: "index.html", data: html2, mime: "text/html;charset=utf-8" },
-    { name: "toroi.b64", data: toroiFileData, mime: "application/javascript;charset=utf-8" },
+    ...(toroiFileData || allowEmptyToroi ? [{ name: "toroi.b64", data: toroiFileData, mime: "application/javascript;charset=utf-8" }] : []),
     { name: "sw.js", data: buildWebServiceWorkerJs(), mime: "application/javascript;charset=utf-8" },
     { name: "manifest.webmanifest", data: buildWebManifestJson(), mime: "application/manifest+json;charset=utf-8" }
   ];
@@ -134,6 +158,12 @@ export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, 
   iconList.forEach(ic => files.push({ name: ic.name, data: ic.data, mime: ic.mime || "image/png" }));
   // font chữ (file riêng từ V18.2); không lấy được thì bỏ qua — trang vẫn chạy bằng font hệ thống
   if (fontsCssOpt) files.push({ name: "hni-fonts.css", data: String(fontsCssOpt), mime: "text/css;charset=utf-8" });
+  if (html2canvasJsOpt) files.push({ name: "html2canvas.min.js", data: String(html2canvasJsOpt), mime: "application/javascript;charset=utf-8" });
+  if (Array.isArray(chunkFilesOpt)) {
+    chunkFilesOpt.forEach(cf => {
+      if (cf && cf.name && cf.data) files.push({ name: cf.name, data: String(cf.data), mime: cf.mime || "application/javascript;charset=utf-8" });
+    });
+  }
   return files;
 }
 
@@ -152,7 +182,7 @@ export function buildWebAppHtmlForExport(cfg) {
     managerEmails: []
   };
   const webCfg = { requireCloudLogin: true };
-  ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "storeId"].forEach(k => {
+  ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "storeId", "appCheckSiteKey", "gatewayUrl"].forEach(k => {
     if (cfg && cfg[k]) webCfg[k] = cfg[k];
   });
   return buildCleanPortableHTMLString(blankSnap, webCfg);
@@ -205,18 +235,48 @@ export function exportWebNetlifyHTML() {
         dirHandle = null; // trình duyệt không cho chọn thư mục → tải từng file
       }
     }
-    // lấy công cụ Tờ rơi từ file toroi.b64 hiện tại nếu trang này không nhúng sẵn (hỗ trợ cả file:// lẫn web)
+    const isHttp = typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:";
+    const hasInlineToroi = !!(((document.getElementById("hni23-toroi-gz") || {}).textContent || "").trim());
+    const hasFolderAssets = isHttp || !!extractFontsCssFromStyleSheets()
+      || (typeof document !== "undefined" && !!(document.fonts && document.fonts.size > 0));
+    const prepPromise = (async () => {
+      const [, iconFiles, fetchedFontsCss, html2canvasJs, chunkFiles] = await Promise.all([
+        ensureChunkLoaded("export"),
+        loadHniPwaIconFiles(),
+        isHttp ? fetch("./hni-fonts.css", { cache: "force-cache" }).then(r => (r && r.ok ? r.text() : "")).catch(() => "") : Promise.resolve(""),
+        isHttp ? fetch("./html2canvas.min.js", { cache: "force-cache" }).then(r => (r && r.ok ? r.text() : "")).catch(() => "") : Promise.resolve(""),
+        Promise.all(HNI_CHUNK_FILES.map(async fn => {
+          let code = "";
+          if (isHttp) {
+            try { const r = await fetch(`./${fn}`, { cache: "force-cache" }); if (r && r.ok) code = await r.text(); } catch {}
+          }
+          if (!code) {
+            const chunkName = fn.replace(/^chunk-/, "").replace(/\.js$/, "");
+            try { code = await readEmbeddedChunkCode(chunkName); } catch {}
+          }
+          return code ? { name: fn, data: code, mime: "application/javascript;charset=utf-8" } : null;
+        })).then(xs => xs.filter(Boolean))
+      ]);
+      const fontsCss = fetchedFontsCss || extractFontsCssFromStyleSheets();
+      return { err: null, iconFiles, fontsCss, html2canvasJs, chunkFiles };
+    })().catch(err => ({ err, iconFiles: [], fontsCss: "", html2canvasJs: "", chunkFiles: [] }));
+    // lấy công cụ Tờ rơi từ file toroi.b64 hiện tại nếu trang này không nhúng sẵn (hỗ trợ cả file:// lẫn web, bỏ qua khi file đơn lẻ không có thư mục đi kèm)
     let toroiFallback = "";
-    if (!(((document.getElementById("hni23-toroi-gz") || {}).textContent || "").trim())) {
-      try { toroiFallback = (await toroiApi()?.fetchOrLoadB64()) || ""; } catch {}
-      if (!toroiFallback && !(await uiConfirm("⚠️ Không lấy được công cụ Tờ rơi (toroi.b64 trống hoặc không tải được).\nNếu vẫn xuất, file toroi.b64 sẽ RỖNG và nút Tạo tờ rơi trên web sẽ không mở được.\n\nVẫn xuất bộ file?"))) return;
+    let toroiConfirmedEmpty = false;
+    if (!hasInlineToroi) {
+      if (hasFolderAssets) {
+        try { toroiFallback = (await toroiApi()?.fetchOrLoadB64()) || ""; } catch {}
+      }
+      if (!toroiFallback) {
+        if (!(await uiConfirm("⚠️ Không lấy được công cụ Tờ rơi (toroi.b64 trống hoặc không tải được).\nNếu vẫn xuất, file toroi.b64 sẽ RỖNG và nút Tạo tờ rơi trên web sẽ không mở được.\n\nVẫn xuất bộ file?"))) return;
+        toroiConfirmedEmpty = true;
+      }
     }
     let files;
     try {
-      const iconFiles = await loadHniPwaIconFiles();
-      let fontsCss = "";
-      try { const r = await fetch("./hni-fonts.css", { cache: "force-cache" }); if (r && r.ok) fontsCss = await r.text(); } catch {}
-      files = buildWebAppBundleFiles(buildWebAppHtmlForExport(cfg), toroiFallback, iconFiles, fontsCss);
+      const prep = await prepPromise;
+      if (prep.err) throw prep.err;
+      files = buildWebAppBundleFiles(buildWebAppHtmlForExport(cfg), toroiFallback, prep.iconFiles, prep.fontsCss, prep.html2canvasJs, prep.chunkFiles, { allowEmptyToroi: toroiConfirmedEmpty });
     } catch (err) {
       uiAlert("Không tạo được bộ file web: " + (err && err.message ? err.message : err));
       return;
@@ -228,23 +288,29 @@ export function exportWebNetlifyHTML() {
     }
     if (failed.length) await downloadWebAppBundleFiles(failed);
     const failedNames = failed.map(f => f.name);
+    const nonEmptyNames = new Set(files.filter(f => f && (typeof f.data === "string" ? f.data.length > 0 : (f.data && f.data.length > 0))).map(f => f.name));
+    const missingPwaFiles = HNI_PWA_FILES.filter(fn => !nonEmptyNames.has(fn));
+    const isCompleteBundle = missingPwaFiles.length === 0;
+    const countLabel = isCompleteBundle ? `ĐỦ ${files.length} file` : `${files.length}/${HNI_PWA_FILES.length} file`;
     let how;
     if (!usedFolder) {
-      how = `Đã tải ĐỦ ${files.length} file vào thư mục Tải về (Downloads) — nếu Chrome hỏi "Tải nhiều file" hãy bấm Cho phép.\n` +
-        `→ Tạo 1 thư mục mới, chuyển ĐỦ ${files.length} file sau từ Tải về vào thư mục đó:\n` + files.map(f => "  • " + f.name).join("\n");
+      how = `Đã tải ${countLabel} vào thư mục Tải về (Downloads) — nếu Chrome hỏi "Tải nhiều file" hãy bấm Cho phép.\n` +
+        `→ Tạo 1 thư mục mới, chuyển ${isCompleteBundle ? `ĐỦ ${files.length} file` : `các file`} sau từ Tải về vào thư mục đó:\n` + files.map(f => "  • " + f.name).join("\n");
     } else if (failedNames.length) {
       how = `Đã ghi ${files.length - failedNames.length} file vào thư mục [${dirHandle.name}].\n` +
         `Trình duyệt không cho ghi thẳng ${failedNames.join(", ")} → đã TẢI file này về thư mục Tải về (Downloads).\n` +
         `→ Chuyển ${failedNames.join(", ")} từ Tải về vào thư mục [${dirHandle.name}] (Chrome báo "có thể gây hại" thì bấm Giữ lại / Keep).\n` +
-        `→ Thư mục phải có ĐỦ ${files.length} file: ` + files.map(f => f.name).join(", ");
+        `→ Thư mục ${isCompleteBundle ? `phải có ĐỦ ${files.length} file` : `hiện có ${files.length}/${HNI_PWA_FILES.length} file`}: ` + files.map(f => f.name).join(", ");
     } else {
-      how = `Đã ghi ĐỦ ${files.length} file vào thư mục [${dirHandle.name}]: ` + files.map(f => f.name).join(", ");
+      how = `Đã ghi ${countLabel} vào thư mục [${dirHandle.name}]: ` + files.map(f => f.name).join(", ");
     }
-    showQuickToast(failedNames.length && usedFolder ? `⚠️ Còn ${failedNames.join(", ")} nằm ở Tải về — chuyển vào thư mục ${dirHandle.name}` : `🚀 Đã xuất bộ file web + app ${getAppVersion()}`);
+    const missingWarn = isCompleteBundle ? "" :
+      `\n• ⚠️ Thiếu/trống ${missingPwaFiles.length} file (${missingPwaFiles.join(", ")})${!isHttp ? " do trình duyệt chặn đọc file cục bộ qua file://" : ""}: hãy copy thêm các file này từ thư mục gốc web_${getAppVersion()}/ hoặc xuất lại từ bản web HTTPS để đủ ${HNI_PWA_FILES.length} file.`;
+    showQuickToast(failedNames.length && usedFolder ? `⚠️ Còn ${failedNames.join(", ")} nằm ở Tải về — chuyển vào thư mục ${dirHandle.name}` : (isCompleteBundle ? `🚀 Đã xuất bộ file web + app ${getAppVersion()}` : `⚠️ Đã xuất ${files.length}/${HNI_PWA_FILES.length} file web (thiếu ${missingPwaFiles.join(", ")})`));
     uiAlert(
       `Bộ file web + app ${getAppVersion()}:\n${how}\n\n` +
-      `• index.html đã nhúng sẵn cấu hình Firebase [${getCloudStoreId(cfg)}], KHÔNG chứa dữ liệu tiền; mở link phải đăng nhập Email & Mật khẩu.\n` +
-      `• Đưa CẢ THƯ MỤC (đủ ${files.length} file) lên web như mỗi lần cập nhật (giữ nguyên đường link). Các máy & app tự lên bản mới trong khoảng 1 phút.\n` +
+      `• index.html đã nhúng sẵn cấu hình Firebase [${getCloudStoreId(cfg)}], KHÔNG chứa dữ liệu tiền; mở link phải đăng nhập Email & Mật khẩu.${missingWarn}\n` +
+      `• Đưa CẢ THƯ MỤC (${isCompleteBundle ? `đủ ${files.length} file` : `sau khi bổ sung đủ ${HNI_PWA_FILES.length} file`}) lên web như mỗi lần cập nhật (giữ nguyên đường link). Các máy & app tự lên bản mới trong khoảng 1 phút.\n` +
       `• Cài app: mở link web → Tính năng → 📱 Cài app lên máy này.`
     );
   }, { alwaysPrompt: true });

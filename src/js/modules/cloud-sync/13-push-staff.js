@@ -2,7 +2,7 @@
 // nhân viên (ngày, lát dùng chung, lát theo ô NV) và tải lại lát NV mới nhất khi cần.
 import { applyRemoteDayNode } from "./08-staff-active-slot.js";
 import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode } from "./07-staff-projections.js";
-import { applyRemoteDayRemoval, getCloudNowMs, handleRemoteMetaRemoved } from "./01-cloud-config-core.js";
+import { applyRemoteDayRemoval, getCloudNowMs, handleRemoteMetaRemoved, isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, applyRemoteMetaNode, scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
 import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractDayForCloud, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-core.js";
 import { mergeDayThreeWay, mergeSharedDaySliceThreeWay, mergeStaffSlotSliceThreeWay } from "../pure/sync-merge.js";
@@ -14,6 +14,7 @@ import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { invalidatePerfCaches, persistDbToLocalStorage, safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { noteStaffSlotCommitted } from "./12-conflict-history.js";
+import { scheduleCloudDirtySync } from "./11-push-dirty.js";
 import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-conflict-backup.js";
 import { updateCloudStatusUI } from "./15-cloud-modal-ui.js";
 import { sendLateSubmitToCloud } from "../undo-auth-admin/04-late-submits-audit-backup.js";
@@ -22,7 +23,7 @@ import { syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portab
 
 // Áp dụng các thay đổi từ Cloud đã xếp hàng trong lúc lượt đẩy chạy (listener không áp ngay để tránh đè số đang gửi).
 // Trả về true nếu có nút cần đẩy ngược lại lên Cloud.
-export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths) {
+export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths, cleanedDayKeysOpt) {
   const queuedKeys = Object.keys(cloudQueuedRemoteNodes);
   if (queuedKeys.length && managerPreviewStaffMode) {
     setCloudQueuedRemoteNodes({});
@@ -53,11 +54,13 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
           else qTouchedBase = true;
         } else if (q.kind === "dayRemoved" || q.kind === "dayPubRemoved") {
           const dKey = `${q.mk}/day/${q.dk}`;
-          if (committedDayKeys.has(dKey) && fbDb) {
+          if (q.kind === "dayRemoved" && isSelfDeletedDayEcho(dKey, q.val)) {
+            // Tự xóa nút trống của chính máy này (xếp hàng trong lúc đẩy) -> bỏ qua.
+          } else if (committedDayKeys.has(dKey) && fbDb) {
             if (q.kind === "dayRemoved") {
               const pth = `stores/${storeId}/months/${q.mk}/days/${q.dk}`;
               fbDb.ref(pth).once("value").then(sn => {
-                if (!sn.val()) {
+                if (!sn.val() && !cloudPendingDirtyKeys.has(dKey)) {
                   if (applyRemoteDayRemoval(q.mk, q.dk)) {
                     invalidatePerfCaches(); persistDbToLocalStorage(); persistCloudBaseMap(); syncLocalDiskOnly(); updateCloudStatusUI(); scheduleSafeRemoteUIRefresh();
                   }
@@ -92,6 +95,44 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
         } else if (q.kind === "day" && q.val && committedDayKeys.has(`${q.mk}/day/${q.dk}`)
           && (Number(q.val.updatedAt) || 0) <= (Number(cloudLastDayCommittedTsMap[`${q.mk}/day/${q.dk}`]) || 0)) {
           // Bản Cloud cũ hơn lần máy này vừa ghi xong (transaction đã gộp bản mới nhất) -> bỏ qua, không áp số cũ.
+        } else if (q.val && (q.kind === "dayShared" || q.kind === "dayStaff")
+          && cleanedDayKeysOpt && cleanedDayKeysOpt.has(`${q.mk}/day/${q.dk}`)) {
+          const cleanedInfo = cleanedDayKeysOpt.get(`${q.mk}/day/${q.dk}`);
+          if (q.kind === "dayStaff" && !cleanedInfo.hardWipe && !cleanedInfo.locked && fbDb) {
+            const filtered = {};
+            Object.keys(q.val || {}).forEach(sk => {
+              const node = q.val[sk];
+              const seenTs = Number(cleanedInfo.seenSlotMergedAt?.[String(sk)]) || 0;
+              if (node && typeof node.payload === "string" && Number(node.updatedAt || 0) > seenTs) {
+                filtered[sk] = node;
+              }
+            });
+            if (Object.keys(filtered).length) {
+              const pth = `stores/${storeId}/months/${q.mk}/dayStaff/${q.dk}`;
+              fbDb.ref(pth).once("value").then(sn => {
+                const live = sn && typeof sn.val === "function" ? sn.val() : null;
+                if (!live || typeof live !== "object") return;
+                const liveFiltered = {};
+                Object.keys(filtered).forEach(sk => {
+                  if (live[sk] && typeof live[sk].payload === "string") liveFiltered[sk] = live[sk];
+                });
+                if (!Object.keys(liveFiltered).length) return;
+                let res = { changed: false, needsPushBack: false };
+                setCloudApplyingRemote(true);
+                try { res = applyRemoteDayStaffGroup(q.mk, q.dk, liveFiltered, true); } finally { setCloudApplyingRemote(false); }
+                if (res.changed) {
+                  invalidatePerfCaches(); persistDbToLocalStorage(); safeStorageSet(SNAPSHOT_TS_KEY, String(Date.now()));
+                  persistCloudBaseMap(); syncLocalDiskOnly(); updateCloudStatusUI(); scheduleSafeRemoteUIRefresh();
+                }
+                if (res.needsPushBack) {
+                  cloudPendingDirtyKeys.add(`${q.mk}/day/${q.dk}`);
+                  setCloudPushNeedsRetry(true);
+                  scheduleCloudDirtySync();
+                }
+              }).catch(() => {});
+            }
+          }
+          return;
         } else if (q.val) {
           r = q.kind === "meta"
             ? applyRemoteMetaNode(q.mk, q.val)
@@ -169,6 +210,7 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
     if (!/permission_denied/i.test(sMsg)) throw staffErr;
     staffDenied = true;
     cloudDeniedKeys.set(item.key, item.localStr);
+    cloudPendingDirtyKeys.delete(item.key);
     saveCloudConflictBackup(item.mk, item.dk, item.localObj, "Cloud từ chối ghi nhánh NV (ngày đã khóa sổ / quá hạn sửa — NV chỉ sửa hôm nay trước 23h / sai cột phân quyền)");
     cloudForceOverwriteKeys.delete(item.key);
     showQuickToast(`⛔ Ngày ${item.dk}/${item.mk.slice(5)}: Cloud từ chối ghi — đã gửi bản này cho Quản lý xem (📨 Số gửi sau khóa sổ)`);
@@ -189,6 +231,7 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
     try { clearStaffPendingSlots(item.mk, item.dk, confirmedSlots); } catch {}
     const remPend = (typeof readStaffPendingSlots === "function") ? (readStaffPendingSlots()[`${item.mk}/${item.dk}`] || []) : [];
     if (itemSkippedHydrating || anyMutatedMidPush || remPend.length > 0) {
+      cloudPendingDirtyKeys.add(item.key);
       setCloudPushNeedsRetry(true);
       if (anyMutatedMidPush || (!itemSkippedHydrating && remPend.length > 0)) pushCtx.nonHydratingRetryNeeded = true;
     } else {
@@ -212,7 +255,10 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
       } else if (staffAnyWrite) {
         cloudLastSyncedMap[item.key] = item.localStr;
       }
+      cloudPendingDirtyKeys.delete(item.key);
     }
+  } else if (staffOversized) {
+    cloudPendingDirtyKeys.delete(item.key);
   }
 }
 
@@ -291,6 +337,32 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
   }
 }
 
+function buildStaffSlotCkDvOpt(dayCtx, item) {
+  const mk = item.mk, dk = String(item.dk);
+  let remoteCkDv = null;
+  const pubNode = cloudRemoteDayPublicCache?.[mk]?.[dk];
+  if (pubNode && typeof pubNode.payload === "string") {
+    try {
+      const p = JSON.parse(pubNode.payload);
+      if (p && p.ckDvReport && typeof p.ckDvReport === "object") remoteCkDv = p.ckDvReport;
+    } catch {}
+  }
+  if (!remoteCkDv) {
+    const shNode = cloudRemoteDaySharedCache?.[mk]?.[dk];
+    if (shNode && typeof shNode.payload === "string") {
+      try {
+        const sh = JSON.parse(shNode.payload);
+        if (sh && sh.ckDvReport && typeof sh.ckDvReport === "object") remoteCkDv = sh.ckDvReport;
+      } catch {}
+    }
+  }
+  const bCk = dayCtx.baseObj?.ckDvReport || null;
+  const lCk = item.localObj?.ckDvReport || null;
+  const rCk = remoteCkDv || lCk || bCk;
+  if (!bCk && !lCk && !rCk) return null;
+  return { base: bCk, local: lCk, remote: rCk };
+}
+
 // Bước 3b.2: 1 cột NV (dayStaff/<ngày>/<cột>) — transaction gộp 3 bên với bản Cloud / bản chiếu daySlots.
 export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   if (cloudHydratingStaffSlots.has(`${item.mk}/${s}`)) {
@@ -348,6 +420,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       if (pParsed && typeof pParsed === "object") fallbackSlotProjObj = pParsed;
     } catch {}
   }
+  const slotCkDvOpt = buildStaffSlotCkDvOpt(dayCtx, item);
   let finalSlotStr = sliceStr;
   let txReadFailed = false;
   let txNoChangeNeeded = false;
@@ -369,7 +442,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       const projMergedTs = getProjMergedTs(fallbackSlotProjNode);
       const projStaleVsCommit = !!(lastCommittedSlotTs > 0 && projMergedTs < lastCommittedSlotTs);
       if (fallbackSlotProjObj && !projStaleVsCommit) {
-        const mergedFromProj = mergeStaffSlotSliceThreeWay(baseSliceObj, sliceObj, fallbackSlotProjObj, s, item.localObj.bccsCcqItems);
+        const mergedFromProj = mergeStaffSlotSliceThreeWay(baseSliceObj, sliceObj, fallbackSlotProjObj, s, item.localObj.bccsCcqItems, slotCkDvOpt);
         finalSlotStr = JSON.stringify(mergedFromProj);
         if (dayCtx.rejectedCcqSlots.has(s) && isSameStaffSlotOwnedFields(sliceObj, baseSliceObj, s)
             && isSameStaffSlotOwnedFields(mergedFromProj, fallbackSlotProjObj, s)) {
@@ -403,7 +476,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       && fallbackProjMergedTs > (Number(remoteNode.updatedAt) || 0)
     );
     const effRemoteSliceObj = useProjOverStaleStaff ? fallbackSlotProjObj : remoteSliceObj;
-    const mergedSliceObj = mergeStaffSlotSliceThreeWay(baseSliceObj, sliceObj, effRemoteSliceObj, s, item.localObj.bccsCcqItems);
+    const mergedSliceObj = mergeStaffSlotSliceThreeWay(baseSliceObj, sliceObj, effRemoteSliceObj, s, item.localObj.bccsCcqItems, slotCkDvOpt);
     finalSlotStr = JSON.stringify(mergedSliceObj);
     if (!useProjOverStaleStaff && finalSlotStr === remoteNode.payload) {
       txNoChangeNeeded = true;

@@ -1,4 +1,5 @@
 import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { freezeAutoDebtMerge } from "./08-debt-split-month-cfg.js";
@@ -7,12 +8,13 @@ import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../pri
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit } from "../pure/deposit-split.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { fmt, fmtSigned, vnDateParts } from "../pure/format-vn.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab.js";
-import { getPendingCardClaimState } from "../reports-import/11-card-claims.js";
-import { buildCkItemIdMap, countCkDvTxDuplicates, getCkClaimantsMap, managerDedupeCkDv } from "../reports-import/12-ckdv-claims.js";
-import { cloudBaseMapLoadedOnce, cloudConnected, cloudServerTimeOffsetMs, cloudUser } from "../state/cloud-sync.js";
+import { callChunkFn } from "../core/chunk-loader.js";
+import { countCkDvTxDuplicates, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
+import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
+import { cloudBaseMapLoadedOnce, cloudConnected, cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { deferRenderForBtn, pendingFocusFid, preLockGuardState, setDeferRenderForBtn, setPendingFocusFid, setPreLockGuardState } from "../state/data-mutations.js";
 import { lateSubItems } from "../state/undo-auth-admin.js";
@@ -314,7 +316,17 @@ export function closePreLockGuardModal() {
   if (bd) bd.classList.remove("open");
 }
 
+export function checkPreLockTargetMk() {
+  const tmk = preLockGuardState && preLockGuardState.targetMk;
+  if (tmk && getMonthKey() !== tmk) {
+    closePreLockGuardModal();
+    return false;
+  }
+  return true;
+}
+
 export function renderPreLockGuardModalBody() {
+  if (!checkPreLockTargetMk()) return;
   const wrap = document.getElementById("preLockGuardModalBody");
   if (!wrap) return;
   const dayNum = preLockGuardState.dayNum;
@@ -376,7 +388,7 @@ export function openPreLockGuardModal(dayNum, opts) {
   flushActiveInputBeforeAction();
   const dayN = parseStrictIntIndex(dayNum);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
-  setPreLockGuardState({ dayNum: dayN, inspectOnly: !!(opts && opts.inspectOnly) });
+  setPreLockGuardState({ dayNum: dayN, inspectOnly: !!(opts && opts.inspectOnly), targetMk: getMonthKey() });
   openV751Modal(
     "preLockGuardModal",
     `🛡️ Checklist kiểm tra trước khi khóa sổ — Ngày ${String(dayN).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}`,
@@ -387,34 +399,48 @@ export function openPreLockGuardModal(dayNum, opts) {
 }
 
 export async function preLockQuickApproveCards(dayNum) {
+  if (!checkPreLockTargetMk()) return;
   if (typeof mgrTodoApproveAllCards === "function") await mgrTodoApproveAllCards(dayNum, true);
+  if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
-export function preLockQuickDedupeCkDv(dayNum) {
-  if (typeof managerDedupeCkDv === "function") managerDedupeCkDv(dayNum);
+export async function preLockQuickDedupeCkDv(dayNum) {
+  if (!checkPreLockTargetMk()) return;
+  await callChunkFn("reports", "managerDedupeCkDv", dayNum);
+  if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 export async function preLockQuickConfirmStaff(dayNum) {
+  if (!checkPreLockTargetMk()) return;
   if (typeof mgrTodoConfirmForStaff === "function") await mgrTodoConfirmForStaff(dayNum, -1, true);
+  if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 export async function preLockQuickAcceptChanged(dayNum) {
+  if (!checkPreLockTargetMk()) return;
   if (typeof mgrTodoAcceptChanged === "function") await mgrTodoAcceptChanged(dayNum, -1, true);
+  if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 export async function preLockQuickApproveSingleDiff(dayNum, slot) {
+  if (!checkPreLockTargetMk()) return;
   if (typeof mgrTodoApproveDiff === "function") await mgrTodoApproveDiff(dayNum, slot, true);
+  if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 export async function preLockQuickApproveDiffs(dayNum) {
+  if (!checkPreLockTargetMk()) return;
   if (typeof mgrTodoApproveDiff === "function") await mgrTodoApproveDiff(dayNum, -1, true);
+  if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 export function preLockUnlockToEdit(dayNum) {
+  if (!checkPreLockTargetMk()) return;
   closePreLockGuardModal();
   toggleDayLock(dayNum, { reopenPreLockGuard: true });
 }
 export function preLockQuickFixMbSplit(dayNum) {
+  if (!checkPreLockTargetMk()) return;
   const dayN = parseStrictIntIndex(dayNum);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
   if (blockIfStaffCloudAccount("Chia lại mệnh giá MB")) return;
@@ -436,6 +462,7 @@ export function preLockQuickFixMbSplit(dayNum) {
 }
 
 export function confirmPreLockAndLockDay(dayNum) {
+  if (!checkPreLockTargetMk()) return;
   const chkEl = document.getElementById("chkPreLockSendEod");
   const sendEodOverride = chkEl ? !!chkEl.checked : undefined;
   const pre = buildPreLockChecklist(dayNum);
@@ -495,8 +522,9 @@ export function toggleDayLock(day, opts) {
   };
   if (wasLocked) {
     if (cloudUser && cloudUser.email && !isRegionManager()) {
-      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-      const ageDays = Math.round((t0.getTime() - new Date(currentYear, currentMonth - 1, dayN).getTime()) / 86400000);
+      const vnNow = vnDateParts(getCloudNowMs());
+      const todayUtcMs = Date.UTC(vnNow.year, vnNow.month - 1, vnNow.day);
+      const ageDays = Math.round((todayUtcMs - Date.UTC(currentYear, currentMonth - 1, dayN)) / 86400000);
       if (ageDays > 3) {
         uiAlert(`🔒 Ngày ${dayN}/${currentMonth} đã khóa sổ hơn 3 ngày.\nChỉ tài khoản ADMIN mới mở khóa được ngày cũ (chống sửa số liệu đã chốt).`);
         return;
@@ -512,15 +540,15 @@ export async function lockAllPastDays() {
   if (blockIfStaffCloudAccount("Khóa sổ hàng loạt các ngày trước hôm nay")) return;
   const m = ensureMonth();
   const targetMk = getMonthKey();
-  const now = new Date();
-  const daysInM = new Date(currentYear, currentMonth, 0).getDate();
+  const vnNow = vnDateParts(getCloudNowMs());
+  const daysInM = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   let maxDayToLock = daysInM;
-  if (currentYear > now.getFullYear() || (currentYear === now.getFullYear() && currentMonth > (now.getMonth() + 1))) {
+  if (currentYear > vnNow.year || (currentYear === vnNow.year && currentMonth > vnNow.month)) {
     uiAlert("Tháng đang mở là tháng tương lai, chưa có ngày quá khứ để khóa!");
     return;
   }
-  if (currentYear === now.getFullYear() && currentMonth === (now.getMonth() + 1)) {
-    maxDayToLock = now.getDate() - 1;
+  if (currentYear === vnNow.year && currentMonth === vnNow.month) {
+    maxDayToLock = vnNow.day - 1;
   }
   if (maxDayToLock < 1) {
     uiAlert("Chưa có ngày nào trước hôm nay trong tháng này để khóa!");
@@ -591,7 +619,7 @@ export function autoLockDaysAfterCutoff() {
   if (cloudUser && (!cloudConnected || !cloudBaseMapLoadedOnce)) return [];
   const targetMk = getMonthKey();
   const m = ensureMonth();
-  const nowMs = Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0);
+  const nowMs = getCloudNowMs();
   const due = listDaysDueForAutoLock(m, targetMk, nowMs);
   if (!due.length) return [];
   due.forEach(dn => {

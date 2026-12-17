@@ -27,7 +27,8 @@ import { calcDayRenderCache, clientErrCount, clientErrQueue, db, dbDataRevision,
 import { setShowAllOtherRows, showAllOtherRows } from "./state/render.js";
 import { bankRecPendingFiles, cardRecData, setBankRecPendingFiles, setCardRecData } from "./state/reports-import.js";
 import { lateSubmitSent, setLateSubmitSent } from "./state/undo-auth-admin.js";
-import { openClientErrorLog, sendLateSubmitToCloud } from "./undo-auth-admin/04-late-submits-audit-backup.js";
+import { sendLateSubmitToCloud } from "./undo-auth-admin/04-late-submits-audit-backup.js";
+import { openClientErrorLog } from "./undo-auth-admin/04b-audit-backup-modals.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "./undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount } from "./undo-auth-admin/07-act-as-staff.js";
 import { getMgrTodoItems, mgrTodoApproveDiff } from "./undo-auth-admin/08-manager-shortcuts-approvals.js";

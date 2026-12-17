@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pipeline tự động Build + Test + Package + Deploy cho Chốt Tiền HNI23 (V18.1).
+Pipeline tự động Build + Test + Package + Deploy cho Chốt Tiền HNI23.
 Ví dụ sử dụng:
   python3 scripts/pipeline.py --skip-e2e --package
   python3 scripts/pipeline.py --e2e-smoke --package --out-dir dist
@@ -39,9 +39,49 @@ def run_step(name: str, cmd: list[str], cwd: Path | None = None, env: dict[str, 
     print(f"=== [{name}] HOÀN TẤT ({dt:.1f}s) ===", flush=True)
 
 
-def package_release_zips(version: str, out_dir: Path) -> tuple[Path, Path]:
+CPY_EXCLUDED_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", "dist", ".agents", ".wrangler"}
+CPY_EXCLUDED_FILES = {"PROJECT.md", "TEST_INFRA.md", "TEST_READY.md", ".DS_Store"}
+CPY_EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log"}
+
+
+def should_exclude_cpy_rel(rel: Path, extra_excluded_dirs: set[str] | None = None) -> bool:
+    parts = rel.parts
+    if not parts:
+        return False
+    extra = extra_excluded_dirs or set()
+    for part in parts[:-1]:
+        if part in CPY_EXCLUDED_DIRS or part in extra or part.startswith("web_V"):
+            return True
+    name = parts[-1]
+    if name in CPY_EXCLUDED_DIRS or name in extra or name.startswith("web_V"):
+        return True
+    if name in CPY_EXCLUDED_FILES or name.startswith("._") or name.startswith(".env"):
+        return True
+    if rel.suffix in CPY_EXCLUDED_SUFFIXES or name.endswith(".zip"):
+        return True
+    return False
+
+
+def build_cloudflare_deploy_cmd(env: dict[str, str], web_dir: Path) -> list[str]:
+    worker_name = (env.get("CLOUDFLARE_WEB_WORKER") or env.get("CLOUDFLARE_PAGES_PROJECT") or "chottien").strip()
+    return [
+        "npx",
+        "--yes",
+        "wrangler@4",
+        "deploy",
+        "--name",
+        worker_name,
+        "--assets",
+        str(web_dir),
+        "--compatibility-date",
+        "2026-12-07",
+    ]
+
+
+def package_release_zips(version: str, out_dir: Path, root: Path | None = None) -> tuple[Path, Path]:
+    base_root = ROOT if root is None else root
     out_dir.mkdir(parents=True, exist_ok=True)
-    web_dir = ROOT / f"web_{version}"
+    web_dir = base_root / f"web_{version}"
     if not web_dir.is_dir():
         raise RuntimeError(f"Không thấy thư mục build {web_dir}")
 
@@ -50,22 +90,34 @@ def package_release_zips(version: str, out_dir: Path) -> tuple[Path, Path]:
         web_zip.unlink()
     with zipfile.ZipFile(web_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for p in sorted(web_dir.rglob("*")):
-            if p.is_file() and "__pycache__" not in p.parts:
+            if p.is_file() and "__pycache__" not in p.parts and p.name != ".DS_Store" and not p.name.startswith("._"):
                 zf.write(p, arcname=p.relative_to(web_dir).as_posix())
 
     cpy_zip = out_dir / f"CPY_{version}.zip"
     if cpy_zip.exists():
         cpy_zip.unlink()
-    excluded_dirs = {".git", "__pycache__", ".pytest_cache", "node_modules", "dist"}
+    extra_dirs = {web_dir.name}
+    try:
+        out_rel = out_dir.resolve().relative_to(base_root.resolve())
+        if out_rel.parts:
+            extra_dirs.add(out_rel.parts[0])
+    except ValueError:
+        pass
     with zipfile.ZipFile(cpy_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in sorted(ROOT.rglob("*")):
-            rel = p.relative_to(ROOT)
-            if any(part in excluded_dirs for part in rel.parts):
-                continue
-            if p.suffix in {".pyc", ".pyo"} or p.name.endswith(".zip"):
-                continue
-            if p.is_file():
-                zf.write(p, arcname=f"CPY/{rel.as_posix()}")
+        for dirpath, dirnames, filenames in os.walk(base_root):
+            cur_dir = Path(dirpath)
+            rel_dir = cur_dir.relative_to(base_root)
+            dirnames[:] = sorted(
+                d for d in dirnames
+                if d not in CPY_EXCLUDED_DIRS and d not in extra_dirs and not d.startswith("web_V")
+            )
+            for fn in sorted(filenames):
+                p = cur_dir / fn
+                rel = rel_dir / fn if str(rel_dir) != "." else Path(fn)
+                if should_exclude_cpy_rel(rel, extra_dirs):
+                    continue
+                if p.is_file():
+                    zf.write(p, arcname=f"CPY/{rel.as_posix()}")
 
     print(f"📦 Đã đóng gói:\n  • {web_zip} ({web_zip.stat().st_size:,} bytes)\n  • {cpy_zip} ({cpy_zip.stat().st_size:,} bytes)", flush=True)
     return web_zip, cpy_zip
@@ -74,9 +126,9 @@ def package_release_zips(version: str, out_dir: Path) -> tuple[Path, Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Chốt Tiền HNI23 Automated CI/CD Pipeline")
     parser.add_argument("--skip-e2e", action="store_true", help="Bỏ qua bước E2E Playwright (chỉ chạy build + unit tests)")
-    parser.add_argument("--e2e-smoke", action="store_true", help="Chạy nhóm E2E smoke nhanh (T2-F21-02 + F24)")
+    parser.add_argument("--e2e-smoke", action="store_true", help="Chạy nhóm E2E smoke nhanh (T2-F21-02 + F24 + Tiers 5–9)")
     parser.add_argument("--e2e-filter", default=None, help="Lọc check cụ thể theo --filter của run_e2e.py")
-    parser.add_argument("--e2e-feature", default=None, help="Lọc theo feature F1..F25 cho run_e2e.py")
+    parser.add_argument("--e2e-feature", default=None, help="Lọc theo feature F1..F36 cho run_e2e.py")
     parser.add_argument("--workers", type=int, default=1, help="Số browser workers khi chạy E2E")
     parser.add_argument("--minify", action="store_true", help="Build bản phát hành thu gọn JS (cần: cd tools/minify && npm ci)")
     parser.add_argument("--package", action="store_true", help="Đóng gói web_<VER>.zip và CPY_<VER>.zip")
@@ -87,7 +139,7 @@ def main() -> int:
     version = read_app_version()
     print(f"🚀 HNI23 Pipeline | Version: {version} | Root: {ROOT}", flush=True)
 
-    # 1. Build PWA & chạy bộ 5 suite Unit Tests + Syntax Check trong build.py (KHÔNG --bump)
+    # 1. Build PWA & chạy toàn bộ các suite Unit Tests + Syntax Check trong build.py (KHÔNG --bump)
     build_cmd = [sys.executable, str(ROOT / "build.py")]
     if args.minify:
         build_cmd.append("--minify")
@@ -130,9 +182,8 @@ def main() -> int:
         env = os.environ.copy()
         if args.deploy in ("cloudflare", "all"):
             if not env.get("CLOUDFLARE_API_TOKEN") or not env.get("CLOUDFLARE_ACCOUNT_ID"):
-                raise RuntimeError("Thiếu CLOUDFLARE_API_TOKEN hoặc CLOUDFLARE_ACCOUNT_ID để deploy Cloudflare Pages.")
-            proj = env.get("CLOUDFLARE_PAGES_PROJECT", "chot-tien-hni23")
-            run_step("Deploy Cloudflare Pages", ["npx", "--yes", "wrangler", "pages", "deploy", str(web_dir), f"--project-name={proj}"], env=env)
+                raise RuntimeError("Thiếu CLOUDFLARE_API_TOKEN hoặc CLOUDFLARE_ACCOUNT_ID để deploy Cloudflare Workers Assets.")
+            run_step("Deploy Cloudflare Workers Assets", build_cloudflare_deploy_cmd(env, web_dir), env=env)
         if args.deploy in ("worker", "all"):
             if not env.get("CLOUDFLARE_API_TOKEN") or not env.get("CLOUDFLARE_ACCOUNT_ID"):
                 raise RuntimeError("Thiếu CLOUDFLARE_API_TOKEN hoặc CLOUDFLARE_ACCOUNT_ID để deploy Cloudflare Worker.")

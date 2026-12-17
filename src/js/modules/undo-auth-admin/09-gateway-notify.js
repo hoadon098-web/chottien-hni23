@@ -1,24 +1,16 @@
-import { HNI_GATEWAY_PUBLIC_KEY, NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY, RR_ROLE_LABEL } from "../pure/app-keys.js";
-import { auditLog } from "./04-late-submits-audit-backup.js";
-import { blockIfNotRegion, isRealStaffAccount, isStaffCloudAccount, resetPwFieldAndEye } from "./06-staff-code-unlock.js";
-import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
-import { buildCloudSecurityPublicPayloadObj, getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
+import { HNI_GATEWAY_PUBLIC_KEY, NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY } from "../pure/app-keys.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
+import { getCloudAppCheckSiteKey, getCloudStoreId, getFirebaseAppCheckToken, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { buildDayNoteSummary, fmt, fmtSigned, formatStaffNoteLine } from "../pure/format-vn.js";
-import { getAppVersion, getMonthKey, safeStorageSet } from "../core/01-core-dialogs-state.js";
+import { getMonthKey, safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear } from "../state/core.js";
+import { currentMonth, currentYear } from "../state/core.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab.js";
-import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, gwSecretsLoadedKey, managerPreviewStaffMode, rrAccountMetaCache, setGwNotifyQueueRef, setGwNotifyQueueStoreId, setGwSecretsLoadedKey } from "../state/undo-auth-admin.js";
-import { loadRegionRolesList } from "./05-admin-accounts-roles.js";
+import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, gwSecretsLoadedKey, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId, setGwSecretsLoadedKey } from "../state/undo-auth-admin.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { pushCloudSecNode } from "../cloud-sync/03-conflict-backup.js";
-import { regionRewriteLoginAliasForNewPw } from "./02-roles-login-session.js";
-import { scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert } from "../core/ui-dialogs.js";
 
 // ==================== CLOUD GATEWAY, ĐẶT LẠI MK TRỰC TIẾP & THÔNG BÁO TELEGRAM / ZALO ====================
 
@@ -102,13 +94,19 @@ export function sanitizeGatewayPublicConfig(raw) {
 }
 
 export function getGatewayPublicConfig() {
+  let base = null;
   try {
     const raw = localStorage.getItem(HNI_GATEWAY_PUBLIC_KEY);
-    if (!raw) return getDefaultGatewayPublicConfig();
-    return sanitizeGatewayPublicConfig(JSON.parse(raw));
-  } catch {
-    return getDefaultGatewayPublicConfig();
+    if (raw) base = sanitizeGatewayPublicConfig(JSON.parse(raw));
+  } catch {}
+  if (!base) base = getDefaultGatewayPublicConfig();
+  if (!base.gatewayUrl && typeof getSavedCloudConfig === "function") {
+    try {
+      const fbCfg = getSavedCloudConfig();
+      if (fbCfg && fbCfg.gatewayUrl) base.gatewayUrl = normalizeGatewayUrl(fbCfg.gatewayUrl);
+    } catch {}
   }
+  return base;
 }
 
 export function saveGatewayPublicConfigLocal(cfg) {
@@ -189,22 +187,37 @@ export async function getCloudCurrentIdToken(forceRefresh) {
   return cur.uid ? ("mock_idtoken_" + cur.uid) : "";
 }
 
-export async function callHniCloudGateway(endpointPath, method, bodyObj, overrideBaseUrl) {
+export async function callHniCloudGateway(endpointPath, method, bodyObj, overrideBaseUrl, opts) {
   const base = normalizeGatewayUrl(overrideBaseUrl !== undefined ? overrideBaseUrl : getGatewayPublicConfig().gatewayUrl);
   if (!base) throw new Error("Chưa cấu hình URL Cloud Gateway Worker hợp lệ.");
   const path = String(endpointPath || "").startsWith("/") ? String(endpointPath) : ("/" + String(endpointPath || ""));
   const origin = (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "";
   const url = base.startsWith("/") ? (origin + base + path) : (base + path);
-  const headers = { "Content-Type": "application/json" };
-  if (method !== "GET") {
-    const idToken = await getCloudCurrentIdToken(false);
+  const m = String(method || "POST").toUpperCase();
+  const skipAuth = !!(opts && opts.skipAuth);
+  let idToken = "";
+  if (m !== "GET" && !skipAuth) {
+    idToken = await getCloudCurrentIdToken(false);
     if (!idToken) throw new Error("Chưa lấy được Firebase ID token của phiên đăng nhập hiện tại.");
-    headers["Authorization"] = `Bearer ${idToken}`;
   }
-  const fetchOpts = { method: method || "POST", headers };
-  if (method !== "GET") fetchOpts.body = JSON.stringify(bodyObj || {});
-  const res = await fetch(url, fetchOpts);
-  const data = await res.json().catch(() => ({}));
+  const sendReq = async (forceAcRefresh) => {
+    const headers = { "Content-Type": "application/json" };
+    if (m !== "GET" && !skipAuth) headers["Authorization"] = `Bearer ${idToken}`;
+    if (m !== "GET" && typeof getFirebaseAppCheckToken === "function") {
+      const acTok = await getFirebaseAppCheckToken(!!forceAcRefresh);
+      if (acTok) headers["X-Firebase-AppCheck"] = acTok;
+    }
+    const fetchOpts = { method: m, headers };
+    if (m !== "GET") fetchOpts.body = JSON.stringify(bodyObj || {});
+    const res = await fetch(url, fetchOpts);
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+  };
+  let { res, data } = await sendReq(false);
+  if (m !== "GET" && res.status === 401 && data && data.error === "INVALID_APP_CHECK"
+      && typeof getCloudAppCheckSiteKey === "function" && getCloudAppCheckSiteKey()) {
+    ({ res, data } = await sendReq(true));
+  }
   if (!res.ok || (data && data.ok === false)) {
     const err = new Error((data && data.message) || (data && data.error) || `Gateway HTTP ${res.status}`);
     err.code = (data && data.error) || "";
@@ -212,256 +225,6 @@ export async function callHniCloudGateway(endpointPath, method, bodyObj, overrid
     throw err;
   }
   return data;
-}
-
-export async function testCloudGatewayFromUI() {
-  const raw = document.getElementById("inpGatewayUrl")?.value || getGatewayPublicConfig().gatewayUrl || "";
-  const stEl = document.getElementById("gwHealthStatus");
-  const cleanUrl = normalizeGatewayUrl(raw);
-  if (!cleanUrl) {
-    if (stEl) { stEl.style.color = "#b91c1c"; stEl.textContent = "✖ URL Gateway phải bắt đầu bằng https:// (hoặc http://localhost)."; }
-    return;
-  }
-  if (stEl) { stEl.style.color = "#475569"; stEl.textContent = "⏳ Đang kiểm tra kết nối Worker..."; }
-  try {
-    const data = await callHniCloudGateway("/api/health", "GET", null, cleanUrl);
-    if (stEl) {
-      stEl.style.color = "#15803d";
-      const parts = [
-        data.hasServiceAccount ? "✓ Service Account" : "⚠️ Thiếu Service Account",
-        data.hasFirebaseDb ? "✓ RTDB" : "⚠️ Thiếu RTDB",
-        // Telegram cài trong app (Bot Token + Chat ID) được ưu tiên; Secret trên Worker chỉ là dự phòng.
-        (String(document.getElementById("inpTgBotToken")?.value || "").trim() && (String(document.getElementById("inpTgChatId")?.value || "").trim() || String(document.getElementById("inpTgLookupIds")?.value || "").trim()))
-          ? "✓ Telegram (cài trong app)"
-          : (data.hasTelegram ? "✓ Telegram (dự phòng trên Worker)" : "⚠️ Chưa cài Telegram"),
-        (data.hasZaloBot || data.hasZaloWebhook) ? "✓ Zalo Secret" : ""
-      ].filter(Boolean).join(" • ");
-      stEl.textContent = `✅ Gateway hoạt động (${data.version || "V12.3"}): ${parts}`;
-    }
-  } catch (err) {
-    if (stEl) {
-      stEl.style.color = "#b91c1c";
-      stEl.textContent = `✖ Không kết nối được Gateway: ${err && err.message ? err.message : err}`;
-    }
-  }
-}
-
-export async function saveGatewayAndNotifyConfigFromUI() {
-  if (blockIfStaffCloudAccount("Lưu cấu hình Cloud Gateway & Thông báo")) return;
-  const msgEl = document.getElementById("gwNotifyStatusMsg");
-  const rawGw = String(document.getElementById("inpGatewayUrl")?.value || "").trim();
-  const normGw = normalizeGatewayUrl(rawGw);
-  if (rawGw && !normGw) {
-    uiAlert("⚠️ URL Cloud Gateway không hợp lệ. Phải bắt đầu bằng https://... (hoặc http://localhost...).");
-    return;
-  }
-  const rawZaloWh = String(document.getElementById("inpZaloWebhookUrl")?.value || "").trim();
-  const normZaloWh = normalizeGatewayUrl(rawZaloWh) || (/^https:\/\/[^\s]+$/i.test(rawZaloWh) ? rawZaloWh : "");
-  if (rawZaloWh && !normZaloWh) {
-    uiAlert("⚠️ URL Webhook Zalo không hợp lệ. Phải bắt đầu bằng https://...");
-    return;
-  }
-
-  const storeId = getCloudStoreId(getSavedCloudConfig());
-  const pubCfg = saveGatewayPublicConfigLocal({
-    gatewayUrl: normGw,
-    notifyEnabled: !!document.getElementById("chkNotifyEnabled")?.checked,
-    notifyOnStaffClose: !!document.getElementById("chkNotifyOnStaffClose")?.checked,
-    notifyOnDayLock: !!document.getElementById("chkNotifyOnDayLock")?.checked,
-    diffAlertVnd: Number(String(document.getElementById("inpDiffAlertVnd")?.value ?? "200000").replace(/[^\d]/g, "") || 0),
-    weeklyReport: !!document.getElementById("chkWeeklyReport")?.checked,
-    autoCronEod: !!document.getElementById("chkAutoCronEod")?.checked,
-    eodHourVN: Number(document.getElementById("inpNotifyEodHour")?.value ?? 22),
-    eodMinuteVN: Number(document.getElementById("inpNotifyEodMinute")?.value ?? 30),
-    remindPending: !!document.getElementById("chkRemindPending")?.checked,
-    remindHourVN: Number(document.getElementById("inpRemindHour")?.value ?? 16),
-    notifySchedVer: 2,
-    remindMinuteVN: Number(document.getElementById("inpRemindMinute")?.value ?? 30),
-    tgChatId: String(document.getElementById("inpTgChatId")?.value || "").trim(),
-    zaloMode: document.getElementById("selZaloMode")?.value === "bot" ? "bot" : "oa",
-    zaloChatId: String(document.getElementById("inpZaloChatId")?.value || "").trim(),
-    zaloWebhookUrl: normZaloWh,
-    storeName: storeId || "HNI23"
-  });
-
-  if (fbDb && cloudUser && navigator.onLine) {
-    try {
-      const secretsObj = {
-        tgBotToken: String(document.getElementById("inpTgBotToken")?.value || "").trim(),
-        tgChatId: pubCfg.tgChatId,
-        tgLookupIds: sanitizeTgLookupIds(document.getElementById("inpTgLookupIds")?.value),
-        // bật thì Worker không trả lời lệnh tra cứu trong nhóm (chỉ chat riêng của ID đã cài).
-        tgLookupPrivateOnly: !!document.getElementById("chkTgLookupPrivateOnly")?.checked,
-        zaloMode: pubCfg.zaloMode,
-        zaloBotToken: String(document.getElementById("inpZaloBotToken")?.value || "").trim(),
-        zaloChatId: pubCfg.zaloChatId,
-        zaloWebhookUrl: pubCfg.zaloWebhookUrl,
-        zaloWebhookSecret: String(document.getElementById("inpZaloWebhookSecret")?.value || "").trim(),
-        updatedAt: Date.now(),
-        updatedBy: cloudUser.email || cloudUser.uid
-      };
-      await fbDb.ref(`stores/${storeId}/notifySecrets`).set(secretsObj);
-      if (typeof pushCloudSecNode === "function") {
-        await pushCloudSecNode(storeId, "securityPublic", buildCloudSecurityPublicPayloadObj(), Date.now(), cloudUser.email || "manager");
-      } else if (typeof cloudPendingDirtyKeys !== "undefined") {
-        cloudPendingDirtyKeys.add("securityPublic");
-        if (typeof scheduleCloudDirtySync === "function") scheduleCloudDirtySync();
-      }
-      if (msgEl) { msgEl.style.color = "#15803d"; msgEl.textContent = "✅ Đã lưu cấu hình Gateway & Thông báo lên Cloud."; }
-    } catch (err) {
-      if (msgEl) { msgEl.style.color = "#b45309"; msgEl.textContent = `⚠️ Đã lưu trên máy này, lỗi đồng bộ Cloud: ${err && err.message ? err.message : err}`; }
-    }
-  } else if (msgEl) {
-    msgEl.style.color = "#15803d";
-    msgEl.textContent = "✅ Đã lưu cấu hình Gateway & Thông báo trên máy này.";
-  }
-  showQuickToast("✅ Đã lưu cấu hình Gateway & Thông báo!");
-}
-
-// bật lệnh tra cứu trong Telegram (/nv, /ngay). Worker đăng ký webhook với Telegram kèm secret riêng.
-export async function enableTelegramLookupFromUI() {
-  const msgEl = document.getElementById("gwNotifyStatusMsg");
-  const setMsg = (color, text) => { if (msgEl) { msgEl.style.color = color; msgEl.textContent = text; } };
-  if (!getGatewayPublicConfig().gatewayUrl) {
-    setMsg("#b91c1c", "✖ Chưa cài URL Cloud Gateway: điền URL Worker rồi bấm 💾 Lưu cấu hình trước.");
-    return;
-  }
-  if (!fbDb || !cloudUser || isStaffCloudAccount()) {
-    setMsg("#b91c1c", "✖ Cần đăng nhập Cloud bằng tài khoản Quản lý hoặc Admin.");
-    return;
-  }
-  const btn = document.getElementById("btnEnableTgLookup");
-  if (btn) btn.disabled = true;
-  setMsg("#1d4ed8", "⏳ Đang kết nối lệnh tra cứu với Telegram...");
-  try {
-    const storeId = getCloudStoreId(getSavedCloudConfig());
-    const data = await callHniCloudGateway("/api/admin/telegram-webhook", "POST", { storeId });
-    // nói đúng nơi nhận (chat riêng hay nhóm) và liệt kê ID đã gửi bảng nút để dễ kiểm tra.
-    const kbIds = [...(Array.isArray(data.keyboard) ? data.keyboard : []), ...(Array.isArray(data.privateChats) ? data.privateChats.filter(x => !x.main) : [])]
-      .filter(k => k && k.sent).map(k => String(k.chatId));
-    const allPrivate = kbIds.length > 0 && kbIds.every(id => id.charAt(0) !== "-");
-    const whereTxt = !kbIds.length ? "Telegram" : (allPrivate ? "chat riêng với bot" : (kbIds.some(id => id.charAt(0) !== "-") ? "nhóm và chat riêng" : "nhóm Telegram"));
-    const tgOkMsg = `✅ Đã bật tra cứu và gửi bảng nút cố định dưới khung chat vào ${whereTxt}${kbIds.length ? ` (ID ${kbIds.join(", ")})` : ""}. Gõ /menu để mở lại bảng nút, hoặc gõ lệnh ${(data.commands || ["/nv", "/ngay", "/help"]).filter(c => c !== "/menu").join(", ")} (vd: /nv An 5).`;
-    const removedGroups = (Array.isArray(data.keyboard) ? data.keyboard : []).filter(k => k && k.removed).map(k => String(k.chatId));
-    const tgOkMsgFull = removedGroups.length ? `${tgOkMsg} 🔒 Nhóm ${removedGroups.join(", ")} chỉ nhận thông báo (đã gỡ bảng nút tra cứu).` : tgOkMsg;
-    if (data.warning) setMsg("#b45309", `${tgOkMsgFull} ⚠️ ${data.warning}`);
-    else setMsg("#15803d", tgOkMsgFull);
-    showQuickToast("✅ Đã bật lệnh tra cứu Telegram!");
-  } catch (err) {
-    setMsg("#b91c1c", `✖ Chưa bật được: ${err && err.message ? err.message : err}`);
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-}
-
-export async function createAccountViaCloudGateway(storeId, payload) {
-  return callHniCloudGateway("/api/admin/create-user", "POST", {
-    storeId,
-    email: payload.email,
-    password: payload.password,
-    displayName: payload.displayName || "",
-    mustChangePw: payload.mustChangePw !== false
-  });
-}
-
-export async function resetPasswordViaCloudGateway(storeId, payload) {
-  return callHniCloudGateway("/api/admin/reset-password", "POST", {
-    storeId,
-    uid: payload.uid || "",
-    email: payload.email || "",
-    newPassword: payload.newPassword,
-    mustChangePw: payload.mustChangePw !== false
-  });
-}
-
-export function openRegionDirectResetPwModal(uid) {
-  if (blockIfNotRegion("Đặt lại mật khẩu trực tiếp")) return;
-  if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud để đặt lại mật khẩu."); return; }
-  const gwUrl = String(getGatewayPublicConfig().gatewayUrl || "").trim();
-  if (!gwUrl) {
-    uiAlert("⚠️ Chưa cấu hình URL Cloud Gateway Worker (thẻ ⚡ bên trên).\nNếu chưa deploy Worker, hãy dùng nút 🎲 Mã tạm cho tài khoản tên đăng nhập hoặc Firebase Console.");
-    return;
-  }
-  const cleanUid = String(uid || "").trim();
-  if (!cleanUid) return;
-  const meta = rrAccountMetaCache[cleanUid] || { uid: cleanUid, role: "", displayName: cleanUid, uname: "" };
-  const uidInp = document.getElementById("rrResetTargetUid");
-  const infoEl = document.getElementById("rrResetTargetInfo");
-  const pwInp = document.getElementById("rrResetNewPw");
-  const chkEl = document.getElementById("rrResetMustChange");
-  const errEl = document.getElementById("rrResetPwErr");
-  if (uidInp) uidInp.value = cleanUid;
-  if (infoEl) {
-    setHtml(infoEl, `<strong>${escXml(meta.displayName || cleanUid)}</strong> <span class="cfg-muted">(${escXml(RR_ROLE_LABEL[meta.role] || meta.role || "Tài khoản")})</span><br><span class="fs-min12 cfg-muted">UID: <code>${escXml(cleanUid)}</code></span>`);
-  }
-  if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("rrResetNewPw");
-  else if (pwInp) { pwInp.value = ""; pwInp.type = "password"; }
-  if (chkEl) chkEl.checked = true;
-  if (errEl) errEl.textContent = "";
-  const bd = document.getElementById("regionResetPwModal");
-  if (bd) bd.classList.add("open");
-  setTimeout(() => { if (pwInp) pwInp.focus(); }, 60);
-}
-
-export function closeRegionDirectResetPwModal() {
-  if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("rrResetNewPw");
-  const errEl = document.getElementById("rrResetPwErr");
-  if (errEl) errEl.textContent = "";
-  const bd = document.getElementById("regionResetPwModal");
-  if (bd) bd.classList.remove("open");
-}
-
-export function fillRandomResetPw() {
-  const pwInp = document.getElementById("rrResetNewPw");
-  if (!pwInp) return;
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  let rnd = "";
-  const arr = (typeof crypto !== "undefined" && crypto.getRandomValues) ? crypto.getRandomValues(new Uint32Array(8)) : null;
-  for (let i = 0; i < 8; i++) {
-    const idx = arr ? (arr[i] % chars.length) : Math.floor(Math.random() * chars.length);
-    rnd += chars[idx];
-  }
-  pwInp.value = rnd;
-  pwInp.type = "text";
-  pwInp.focus();
-  pwInp.select();
-}
-
-export async function submitRegionDirectResetPw() {
-  if (blockIfNotRegion("Đặt lại mật khẩu trực tiếp")) return;
-  const uid = String(document.getElementById("rrResetTargetUid")?.value || "").trim();
-  const newPassword = String(document.getElementById("rrResetNewPw")?.value || "");
-  const mustChangePw = !!document.getElementById("rrResetMustChange")?.checked;
-  const errEl = document.getElementById("rrResetPwErr");
-  const btn = document.getElementById("btnSubmitRegionResetPw");
-
-  if (!uid) { if (errEl) errEl.textContent = "Thiếu UID tài khoản đích."; return; }
-  if (newPassword.length < 6) { if (errEl) errEl.textContent = "Mật khẩu mới tối thiểu 6 ký tự."; return; }
-  if (btn && btn.disabled) return;
-  if (btn) btn.disabled = true;
-  if (errEl) errEl.textContent = "⏳ Đang cập nhật mật khẩu trên Firebase Auth...";
-
-  try {
-    const storeId = getCloudStoreId(getSavedCloudConfig());
-    const meta = rrAccountMetaCache[uid] || {};
-    await resetPasswordViaCloudGateway(storeId, { uid, newPassword, mustChangePw });
-    // V16.0 (L1): TK cấp bằng mã tạm tra email qua khóa gắn mật khẩu -> ghi lại khóa theo mật khẩu mới.
-    if (meta.uname && typeof regionRewriteLoginAliasForNewPw === "function") {
-      try { await regionRewriteLoginAliasForNewPw(storeId, meta.uname, newPassword); }
-      catch (e) { console.warn("Chưa cập nhật được khóa tra cứu tên đăng nhập:", e); }
-    }
-    try {
-      auditLog("Đặt lại MK trực tiếp (Gateway)", `${meta.displayName || uid} • Bắt buộc đổi MK: ${mustChangePw ? "Có" : "Không"}`);
-    } catch {}
-    closeRegionDirectResetPwModal();
-    loadRegionRolesList();
-    showQuickToast("✅ Đã đặt lại mật khẩu thành công!");
-    uiAlert(`✅ Đã đặt lại mật khẩu trực tiếp cho ${meta.displayName || uid}!\n\nMật khẩu mới đã có hiệu lực ngay${mustChangePw ? " (lần đăng nhập kế tiếp sẽ yêu cầu tự đổi mật khẩu cá nhân)." : "."}`);
-  } catch (err) {
-    if (errEl) errEl.textContent = "✖ Không đặt lại được MK: " + (err && err.message ? err.message : err);
-  } finally {
-    if (btn && btn.isConnected) btn.disabled = false;
-  }
 }
 
 export function sanitizeNotifySafeKey(raw) {
@@ -812,60 +575,4 @@ export function maybeTriggerAutoEodOnLock(dayNum, opts) {
   }).catch(e => {
     console.warn("Báo cáo cuối ngày chưa gửi được:", e && e.message ? e.message : e);
   });
-}
-
-export async function sendTestNotificationFromUI() {
-  if (blockIfStaffCloudAccount("Gửi tin thử Telegram / Zalo")) return;
-  const msgEl = document.getElementById("gwNotifyStatusMsg");
-  if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước."); return; }
-  if (msgEl) { msgEl.style.color = "#475569"; msgEl.textContent = "⏳ Đang gửi tin thử..."; }
-  try {
-    await saveGatewayAndNotifyConfigFromUI();
-    const storeId = getCloudStoreId(getSavedCloudConfig());
-    const text = `🔔 TIN THỬ TỪ CHỐT TIỀN HNI23 (${getAppVersion()})\n🏪 Kho: ${storeId}\n👤 Người thử: ${cloudUser.email || cloudUser.uid}\n🕒 Lúc: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`;
-    const res = await dispatchHniNotification({
-      eventType: "test",
-      title: "Tin thử HNI23",
-      text,
-      force: true
-    });
-    if (res && res.ok) {
-      if (msgEl) { msgEl.style.color = "#15803d"; msgEl.textContent = `✅ Đã gửi tin thử thành công (${res.via || "ok"})!`; }
-      showQuickToast("✅ Đã gửi tin thử Telegram / Zalo!");
-    } else {
-      throw new Error((res && res.message) || "Không có kênh nào phản hồi OK.");
-    }
-  } catch (err) {
-    if (msgEl) { msgEl.style.color = "#b91c1c"; msgEl.textContent = `✖ Gửi tin thử thất bại: ${err && err.message ? err.message : err}`; }
-  }
-}
-
-export async function sendManualEndOfDayNotification(optDayNum) {
-  if (blockIfStaffCloudAccount("Gửi báo cáo tổng kết cuối ngày")) return;
-  if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước khi gửi báo cáo."); return; }
-  let dayN = parseStrictIntIndex(optDayNum);
-  if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) {
-    if (typeof currentTab === "string" && currentTab.startsWith("day-")) dayN = parseStrictIntIndex(currentTab.slice(4));
-    if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) dayN = new Date().getDate();
-  }
-  const msgEl = document.getElementById("gwNotifyStatusMsg");
-  if (msgEl) { msgEl.style.color = "#475569"; msgEl.textContent = `⏳ Đang gửi báo cáo Ngày ${dayN}...`; }
-  try {
-    const text = buildEndOfDayReportNotificationText(dayN, { includeEmptyNoteLine: true });
-    const res = await dispatchHniNotification({
-      eventType: "eod_report",
-      title: `Tổng kết Ngày ${dayN}/${currentMonth}/${currentYear}`,
-      text,
-      force: true
-    });
-    if (res && res.ok) {
-      if (msgEl) { msgEl.style.color = "#15803d"; msgEl.textContent = `✅ Đã gửi báo cáo Ngày ${dayN}/${currentMonth} thành công!`; }
-      showQuickToast(`📤 Đã gửi báo cáo Ngày ${dayN}/${currentMonth} qua Telegram / Zalo!`);
-    } else {
-      throw new Error((res && res.message) || "Chưa gửi được báo cáo.");
-    }
-  } catch (err) {
-    if (msgEl) { msgEl.style.color = "#b91c1c"; msgEl.textContent = `✖ Gửi báo cáo lỗi: ${err && err.message ? err.message : err}`; }
-    uiAlert(`✖ Không gửi được báo cáo: ${err && err.message ? err.message : err}`);
-  }
 }

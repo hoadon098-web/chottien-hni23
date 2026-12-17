@@ -66,9 +66,7 @@ function createElMock(id) {
 }
 
 function loadAppSandbox() {
-  const swTpl = fs.readFileSync(path.join(ROOT, "src/sw.template.js"), "utf8");
-  let combined = loadMainScriptSource()
-    .replace("@@SW_TEMPLATE_JSON@@", JSON.stringify(swTpl));
+  let combined = loadMainScriptSource();
 
   // Replace trailing async boot IIFE in 08-pwa-boot.js with pure helper exposure for deterministic Node unit testing
   combined = combined.replace(/\(async function (?:init|bootApp)\(\)\s*\{[\s\S]*?\}\)\(\);\s*$/, "");
@@ -434,6 +432,7 @@ test("built HTML, SW, and Firebase Rules meet security and PWA hygiene requireme
   if (fs.existsSync(builtHtmlPath)) {
     const htmlStr = fs.readFileSync(builtHtmlPath, "utf8");
     const htmlBytes = Buffer.byteLength(htmlStr, "utf8");
+    const outDir = path.dirname(builtHtmlPath);
     assert.ok(!htmlStr.includes("p8yrtYWieWO5LMHKe0dokrEcvzY2"), "Built index.html must not contain hardcoded Admin UID");
     assert.ok(!htmlStr.includes("admin.cu3@example.com"), "Built index.html must not contain hardcoded Admin email");
     assert.ok(!/<body[^>]*class="[^"]*role-region-account/.test(htmlStr), "Built index.html body must not pre-set role-region-account");
@@ -441,11 +440,34 @@ test("built HTML, SW, and Firebase Rules meet security and PWA hygiene requireme
     // V16.4–V17.0: khối module ES gom bằng esbuild (thụt lề, bảng export, cửa gọi code cũ) làm bản CHƯA thu gọn
     // lớn dần khi chuyển code sang module → hạn 2.6 MB. Bản phát hành (build.py --minify) nhỏ hơn nhiều (~2.1 MB).
     assert.ok(htmlBytes < 2600000, `Built index.html should stay within V17.0 bundle budget (< 2.6 MB), got ${htmlBytes}`);
+
+    const zlib = require("node:zlib");
+    for (const fn of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+      const cp = path.join(outDir, fn);
+      assert.ok(fs.existsSync(cp) && fs.statSync(cp).size > 0, `Built output missing ${fn}`);
+      const short = fn.replace(/^chunk-/, "").replace(/\.js$/, "");
+      const mEmb = htmlStr.match(new RegExp(`<script id="hni23-chunk-${short}" type="application\\/octet-stream">([^<]*)<\\/script>`));
+      assert.ok(mEmb, `Built index.html missing #hni23-chunk-${short}`);
+      const decoded = zlib.gunzipSync(Buffer.from(mEmb[1].trim(), "base64")).toString("utf8");
+      assert.equal(decoded, fs.readFileSync(cp, "utf8").replace(/\n+$/, ""), `#hni23-chunk-${short} must match ${fn}`);
+    }
+    const coreScripts = [...htmlStr.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
+      .filter(m => !/type="application\//.test(m[1]))
+      .map(m => m[2]).join("\n");
+    assert.equal(coreScripts.includes("Chưa có file báo cáo Thẻ nào được nạp"), false, "reports chunk body leaked into core");
+    assert.equal(coreScripts.includes("Chưa có nhân viên nào có số liệu để lập biên bản"), false, "export chunk body leaked into core");
+    assert.equal(coreScripts.includes("Chưa có bản sao lưu Cloud nào"), false, "admin chunk body leaked into core");
   }
 
   if (fs.existsSync(builtSwPath)) {
     const swStr = fs.readFileSync(builtSwPath, "utf8");
-    assert.ok(swStr.includes("./toroi.b64"), "sw.js must precache ./toroi.b64");
+    const shellMatch = swStr.match(/const\s+SHELL\s*=\s*\[([^\]]*)\]/);
+    assert.ok(shellMatch, "sw.js must define SHELL array");
+    assert.ok(!shellMatch[1].includes("toroi.b64") && !shellMatch[1].includes("html2canvas.min.js"), "SHELL must not precache toroi.b64 or html2canvas.min.js");
+    for (const fn of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+      assert.ok(shellMatch[1].includes(`./${fn}`), `SHELL must precache ./${fn}`);
+    }
+    assert.ok(swStr.includes("hni-extras-") && swStr.includes("./toroi.b64") && swStr.includes("./html2canvas.min.js"), "sw.js must cache extras on-demand in hni-extras-*");
     assert.ok(swStr.includes("ignoreSearch: true"), "sw.js must support offline match ignoring search query");
     assert.equal(sb.buildWebServiceWorkerJs().trim(), swStr.trim());
   }
@@ -498,7 +520,7 @@ test("extractUnknownStaffInfo extracts 6-digit erpCode without \\x08 regex corru
 
 test("version numbering enforces V<major>.<0..5> rollover to next major (V10.5 -> V11.0)", () => {
   const appVer = vm.runInContext("APP_VERSION", sb);
-  assert.equal(appVer, "V19.4");
+  assert.equal(appVer, "V19.5");
   assert.match(appVer, /^V\d+\.[0-5]$/);
   assert.equal(sb.nextHniAppVersion("V10.0"), "V10.1");
   assert.equal(sb.nextHniAppVersion("V10.1"), "V10.2");
@@ -509,6 +531,8 @@ test("version numbering enforces V<major>.<0..5> rollover to next major (V10.5 -
   assert.equal(sb.nextHniAppVersion("V12.0"), "V12.1");
   assert.equal(sb.nextHniAppVersion("V12.1"), "V12.2");
   assert.equal(sb.nextHniAppVersion("V12.2"), "V12.3");
+  assert.equal(sb.nextHniAppVersion("V19.4"), "V19.5");
+  assert.equal(sb.nextHniAppVersion("V19.5"), "V20.0");
   assert.equal(sb.compareVersionStrings("V10.2", "V10.1.0"), 1);
   assert.equal(sb.compareVersionStrings("V11.0", "V10.5"), 1);
 });
@@ -1025,10 +1049,9 @@ test("V11.0 STAFF_ALWAYS_OPEN_KEYS keeps exact 9 staff rows open and blocks dire
   })()`, sb);
   try {
   const vnD = new Date(Date.now() + 7 * 3600000);
-  const now = new Date(Date.UTC(vnD.getUTCFullYear(), vnD.getUTCMonth(), vnD.getUTCDate(), 5));
-  const y = now.getFullYear();
-  const mo = now.getMonth() + 1;
-  const dToday = now.getDate();
+  const y = vnD.getUTCFullYear();
+  const mo = vnD.getUTCMonth() + 1;
+  const dToday = vnD.getUTCDate();
   vm.runInContext(`currentYear = ${y}; currentMonth = ${mo}; currentTab = "day-${dToday}";`, sb);
   const m = sb.ensureMonth();
   const savedToday = JSON.stringify(m.days[dToday] || null);
@@ -1092,17 +1115,17 @@ test("V11.0 STAFF_ALWAYS_OPEN_KEYS keeps exact 9 staff rows open and blocks dire
   }
 });
 
-test("V19.4 APP_VERSION is V19.4 and built index.html/sw.js match when provided", () => {
-  assert.equal(vm.runInContext("APP_VERSION", sb), "V19.4");
+test("V19.5 APP_VERSION is V19.5 and built index.html/sw.js match when provided", () => {
+  assert.equal(vm.runInContext("APP_VERSION", sb), "V19.5");
   const swPath = process.env.HNI23_BUILD_SW;
   const htmlPath = process.env.HNI23_BUILD_HTML;
   if (swPath && fs.existsSync(swPath)) {
     const swTxt = fs.readFileSync(swPath, "utf8");
-    assert.ok(swTxt.includes("V19.4"), "Built sw.js should include V19.4");
+    assert.ok(swTxt.includes("V19.5"), "Built sw.js should include V19.5");
   }
   if (htmlPath && fs.existsSync(htmlPath)) {
     const htmlTxt = fs.readFileSync(htmlPath, "utf8");
-    assert.ok(htmlTxt.includes("V19.4"), "Built index.html should include V19.4");
+    assert.ok(htmlTxt.includes("V19.5"), "Built index.html should include V19.5");
   }
 });
 
@@ -1114,7 +1137,7 @@ test("V16.5 kho trạng thái: biến đọc/ghi qua cầu nối đi đúng vào
   assert.equal(vm.runInContext("getMonthKey()", sb), "2031-04");
   const desc = Object.getOwnPropertyDescriptor(sb, "currentYear");
   assert.equal(typeof desc.get, "function", "currentYear trên globalThis là thuộc tính đọc từ kho module");
-  vm.runInContext("setCurrentYear(new Date().getFullYear()); setCurrentMonth(new Date().getMonth() + 1);", sb);
+  vm.runInContext("const __vp = vnDateParts(Date.now()); setCurrentYear(__vp.year); setCurrentMonth(__vp.month);", sb);
 });
 
 test("V12.0 normalizeCalcExpr strips currency cleanly before tr/k expansion and supports unicode minus", () => {
@@ -1179,6 +1202,43 @@ test("V12.0 materializeCloudBaseForDirty materializes __EQ_DB__ markers before d
     assert.equal(vm.runInContext(`cloudLastSyncedMap[${JSON.stringify(mk + "/day/7")}]`, sb), dayStr);
   } finally {
     m.days[7] = savedDay7 !== "null" ? JSON.parse(savedDay7) : sb.createEmptyDay();
+    vm.runInContext(`cloudUser = null; cloudServerRole = null; cloudStaffPinnedSlot = null; cloudLastSyncedMap = {}; clearPersistedCloudBaseMap();`, sb);
+  }
+});
+
+test("V19.6 materializeCloudBaseForDirty handles array dirtyHint without matching false prefix or leaving __EQ_DB__ stale", () => {
+  const mk = sb.getMonthKey();
+  const m = sb.ensureMonth();
+  const savedDay7 = JSON.stringify(m.days[7] || null);
+  const savedNote = m.defaultSatSubmit;
+  try {
+    vm.runInContext(`cloudUser = { uid: "u_mgr_v196", email: "ql@hni23.vn" }; cloudServerRole = "manager"; cloudStaffPinnedSlot = null;`, sb);
+    m.days[7] = sb.createEmptyDay();
+    m.days[7].vals.bank[0] = 321000;
+    const dayStr = JSON.stringify(sb.extractDayForCloud(m.days[7]));
+    const metaStr = JSON.stringify(sb.extractMonthMetaForCloud(m));
+    sb.__v196DayStr = dayStr;
+    sb.__v196MetaStr = metaStr;
+    vm.runInContext(`cloudLastSyncedMap[${JSON.stringify(mk + "/day/7")}] = __v196DayStr; cloudLastSyncedMap[${JSON.stringify(mk + "/meta")}] = __v196MetaStr;`, sb);
+    delete sb.__v196DayStr;
+    delete sb.__v196MetaStr;
+
+    sb.persistCloudBaseMap();
+    const storedBefore = JSON.parse(sb.localStorage.getItem(sb.getCloudBaseStorageKey()));
+    assert.equal(storedBefore[`${mk}/day/7`], "__EQ_DB__");
+    assert.equal(storedBefore[`${mk}/meta`], "__EQ_DB__");
+
+    assert.equal(sb.loadPersistedCloudBaseMap(), true);
+    m.days[7].vals.bank[0] = 654000;
+    m.defaultSatSubmit = m.defaultSatSubmit === "Có" ? "Không" : "Có";
+    sb.saveDB([`${mk}/day/7`, `${mk}/meta`]);
+
+    const storedAfter = JSON.parse(sb.localStorage.getItem(sb.getCloudBaseStorageKey()));
+    assert.equal(storedAfter[`${mk}/day/7`], dayStr);
+    assert.equal(storedAfter[`${mk}/meta`], metaStr);
+  } finally {
+    m.days[7] = savedDay7 !== "null" ? JSON.parse(savedDay7) : sb.createEmptyDay();
+    m.defaultSatSubmit = savedNote;
     vm.runInContext(`cloudUser = null; cloudServerRole = null; cloudStaffPinnedSlot = null; cloudLastSyncedMap = {}; clearPersistedCloudBaseMap();`, sb);
   }
 });
@@ -1622,5 +1682,1109 @@ test("V18.3 trackPendingAge: còn thay đổi chờ gửi quá 5 phút thì báo
     assert.equal(sb.trackPendingAge(t0 + 20 * 60000), 0);
   } finally {
     vm.runInContext(`cloudPendingDirtyKeys.clear();`, sb);
+  }
+});
+
+test("SW simulated lifecycle: install skips extras, on-demand EXTRAS_CACHE strips ?v= and guards 500/redirect, activate preserves extras across APP_VERSION bump", async () => {
+  const swCode = sb.buildWebServiceWorkerJs();
+  const makeSwSandbox = (code, cacheStore, fetchImpl) => {
+    const listeners = {};
+    const waitPromises = [];
+    const cachesApi = {
+      async open(name) {
+        if (!cacheStore.has(name)) cacheStore.set(name, new Map());
+        const m = cacheStore.get(name);
+        return {
+          async match(reqOrUrl, opts) {
+            const raw = typeof reqOrUrl === "string" ? reqOrUrl : reqOrUrl.url;
+            const norm = opts && opts.ignoreSearch ? raw.split("?")[0] : raw;
+            for (const [k, v] of m.entries()) {
+              const cmp = opts && opts.ignoreSearch ? k.split("?")[0] : k;
+              if (cmp === norm) return v;
+            }
+            return undefined;
+          },
+          async put(reqOrUrl, res) {
+            const k = typeof reqOrUrl === "string" ? reqOrUrl : reqOrUrl.url;
+            m.set(k, res);
+          }
+        };
+      },
+      async keys() { return Array.from(cacheStore.keys()); },
+      async delete(k) { return cacheStore.delete(k); }
+    };
+    const swCtx = {
+      URL,
+      Promise,
+      caches: cachesApi,
+      fetch: fetchImpl,
+      Request: class MockReq { constructor(u, opts) { this.url = typeof u === "string" ? u : u.url; this.cache = opts?.cache || "default"; } },
+      Response: { error: () => ({ ok: false, status: 0, type: "error", clone() { return this; } }) },
+      self: null
+    };
+    swCtx.self = {
+      location: { origin: "https://example.test", href: "https://example.test/sw.js" },
+      registration: { scope: "https://example.test/" },
+      skipWaiting() {},
+      clients: { claim() { return Promise.resolve(); } },
+      addEventListener(ev, fn) { listeners[ev] = fn; }
+    };
+    vm.createContext(swCtx);
+    vm.runInContext(code, swCtx);
+    const fire = async (ev, evtObj) => {
+      const pList = [];
+      let respP = null;
+      const e = Object.assign({
+        waitUntil(p) { pList.push(Promise.resolve(p)); },
+        respondWith(p) { respP = Promise.resolve(p); }
+      }, evtObj || {});
+      listeners[ev](e);
+      const res = respP ? await respP : undefined;
+      await Promise.all(pList);
+      return res;
+    };
+    return { fire };
+  };
+
+  const cacheStore = new Map();
+  const netCalls = [];
+  let force500 = false;
+  let forceRedirect = false;
+  const mockFetch = async (reqOrUrl) => {
+    const url = typeof reqOrUrl === "string" ? reqOrUrl : reqOrUrl.url;
+    netCalls.push(url);
+    if (force500) return { ok: false, status: 500, redirected: false, clone() { return this; } };
+    if (forceRedirect) return { ok: true, status: 200, redirected: true, clone() { return this; } };
+    return { ok: true, status: 200, redirected: false, type: "basic", body: url, clone() { return { ...this }; } };
+  };
+
+  const sw1 = makeSwSandbox(swCode, cacheStore, mockFetch);
+  await sw1.fire("install");
+  assert.ok(!netCalls.some(u => u.includes("toroi.b64") || u.includes("html2canvas")), "install must not fetch extras");
+  assert.ok(Array.from(cacheStore.keys()).some(k => k.startsWith("hni23-")));
+  assert.ok(cacheStore.has("hni-fonts-1"));
+
+  // 500 & redirected responses must not poison EXTRAS_CACHE
+  force500 = true;
+  const r500 = await sw1.fire("fetch", { request: { method: "GET", url: "https://example.test/html2canvas.min.js", mode: "cors", cache: "default" } });
+  assert.equal(r500.status, 500);
+  const extrasKey = Array.from(cacheStore.keys()).find(k => k.startsWith("hni-extras-"));
+  assert.equal(cacheStore.get(extrasKey)?.size || 0, 0);
+  force500 = false;
+
+  forceRedirect = true;
+  await sw1.fire("fetch", { request: { method: "GET", url: "https://example.test/toroi.b64?v=1", mode: "cors", cache: "default" } });
+  assert.equal(cacheStore.get(extrasKey)?.size || 0, 0);
+  forceRedirect = false;
+
+  // On-demand fetch caches ?v=101 under canonical URL; ?v=202 hits cache with 0 network calls
+  netCalls.length = 0;
+  const r1 = await sw1.fire("fetch", { request: { method: "GET", url: "https://example.test/toroi.b64?v=101", mode: "cors", cache: "default" } });
+  assert.equal(r1.status, 200);
+  assert.equal(netCalls.length, 1);
+  assert.ok(cacheStore.get(extrasKey).has("https://example.test/toroi.b64"));
+
+  const r2 = await sw1.fire("fetch", { request: { method: "GET", url: "https://example.test/toroi.b64?v=202", mode: "cors", cache: "default" } });
+  assert.equal(r2.status, 200);
+  assert.equal(netCalls.length, 1, "second request with different ?v= must serve from EXTRAS_CACHE without network");
+
+  // SW upgrade (APP_VERSION bump) prunes old hni23-* while preserving EXTRAS_CACHE & FONT_CACHE
+  const upgradedCode = swCode.replace(/const CACHE = "hni23-[^"]+"/, 'const CACHE = "hni23-V99.9"');
+  const sw2 = makeSwSandbox(upgradedCode, cacheStore, mockFetch);
+  await sw2.fire("install");
+  await sw2.fire("activate");
+  assert.ok(cacheStore.has("hni23-V99.9"));
+  assert.equal(Array.from(cacheStore.keys()).filter(k => k.startsWith("hni23-")).length, 1);
+  assert.ok(cacheStore.has(extrasKey), "EXTRAS_CACHE must survive APP_VERSION upgrade");
+  assert.ok(cacheStore.has("hni-fonts-1"), "FONT_CACHE must survive APP_VERSION upgrade");
+  assert.ok(cacheStore.get(extrasKey).has("https://example.test/toroi.b64"));
+
+  // Extras hash bump prunes stale hni-extras-*
+  const extrasBumpedCode = upgradedCode.replace(/const EXTRAS_CACHE = EXTRAS_PREFIX \+ "[^"]+"/, 'const EXTRAS_CACHE = EXTRAS_PREFIX + "deadbeef1234"');
+  const sw3 = makeSwSandbox(extrasBumpedCode, cacheStore, mockFetch);
+  await sw3.fire("activate");
+  assert.ok(!cacheStore.has(extrasKey), "old EXTRAS_CACHE must be deleted when EXTRAS_VERSION changes");
+});
+
+test("VN UTC+7 modules: jumpToToday, lockAllPastDays, toggleDayLock, and computeBankReconcileForCurrentMonth across UTC date boundary", async () => {
+  // 2026-12-31T18:30:00Z == 2027-01-01 01:30 VN (in UTC+7 it is already Jan 1, 2027; in UTC/PST it is still Dec 31, 2026)
+  const jan1VnMs = Date.parse("2026-12-31T18:30:00Z");
+  const savedDateNow = sb.Date.now;
+  const savedState = vm.runInContext(`({ db, currentYear, currentMonth, currentTab, cloudUser, cloudServerRole, cloudServerTimeOffsetMs })`, sb);
+  const savedUiAlert = sb.uiAlert;
+  const savedAttach = sb.attachCloudRealtimeListeners;
+  const alerts = [];
+  try {
+    sb.Date.now = () => jan1VnMs;
+    vm.runInContext(`
+      db = {};
+      cloudUser = { uid: "u_mgr", email: "ql@hni23.vn" };
+      cloudServerRole = "manager";
+      cloudServerTimeOffsetMs = 0;
+      attachCloudRealtimeListeners = () => {};
+      uiAlert = (msg) => { __alerts.push(String(msg)); return Promise.resolve(); };
+    `, Object.assign(sb, { __alerts: alerts }));
+
+    // jumpToToday must jump to 2027-01 day-1 (VN), not 2026-12 day-31
+    sb.jumpToToday();
+    assert.equal(vm.runInContext("currentYear", sb), 2027);
+    assert.equal(vm.runInContext("currentMonth", sb), 1);
+    assert.equal(vm.runInContext("currentTab", sb), "day-1");
+
+    // In 2027-01 on Jan 1 VN, lockAllPastDays must see 0 past days in Jan (maxDayToLock = 0)
+    alerts.length = 0;
+    await sb.lockAllPastDays();
+    assert.ok(alerts.some(a => a.includes("Chưa có ngày nào trước hôm nay")), alerts.join(" | "));
+
+    // In 2026-12 on Jan 1 VN (1 day into Jan), Dec 28 has ageDays = 4 (>3) -> manager blocked from unlocking!
+    vm.runInContext(`currentYear = 2026; currentMonth = 12; ensureMonth().days[28].locked = true;`, sb);
+    alerts.length = 0;
+    sb.toggleDayLock(28);
+    assert.ok(alerts.some(a => a.includes("hơn 3 ngày")), alerts.join(" | "));
+
+    // Bank reconcile on past month (2026-12 while VN date is 2027-01-01): todayAbs = 31 + 31 = 62 (never 0 or current day)
+    vm.runInContext(`ensureMonth().days[30].vals.erp[0] = 500000; ensureMonth().bankDeps = { items: [{ a: "bm", d: 31, t: "09:00", ref: "TT1", amt: 500000 }], cov: { bm: 31 }, files: ["a.xlsx"], at: 1 };`, sb);
+    const rec = sb.computeBankReconcileForCurrentMonth();
+    assert.ok(rec.rows.some(r => r.day === 30 && r.acc === "bm" && r.st === "ok"));
+  } finally {
+    sb.Date.now = savedDateNow;
+    sb.__svAlertsFn = savedUiAlert;
+    sb.__svAttachFn = savedAttach;
+    sb.__svSt = savedState;
+    vm.runInContext(`
+      uiAlert = __svAlertsFn; attachCloudRealtimeListeners = __svAttachFn;
+      db = __svSt.db; currentYear = __svSt.currentYear; currentMonth = __svSt.currentMonth;
+      currentTab = __svSt.currentTab; cloudUser = __svSt.cloudUser; cloudServerRole = __svSt.cloudServerRole;
+      cloudServerTimeOffsetMs = __svSt.cloudServerTimeOffsetMs;
+    `, sb);
+  }
+});
+
+test("SW bandwidth optimization: persistent EXTRAS_CACHE, no upfront precache, and identical hash in buildWebServiceWorkerJs", () => {
+  const h = crypto.createHash("sha256");
+  for (const name of ["toroi.b64", "html2canvas.min.js"]) {
+    h.update(name, "utf8");
+    h.update("\0", "utf8");
+    h.update(fs.readFileSync(path.join(ROOT, "src/assets", name)));
+    h.update("\0", "utf8");
+  }
+  const expectedVer = h.digest("hex").slice(0, 12);
+  const swJs = sb.buildWebServiceWorkerJs();
+  assert.ok(!swJs.includes("@@APP_VERSION@@") && !swJs.includes("@@EXTRAS_VERSION@@"), "SW placeholders must all be resolved");
+  assert.ok(swJs.includes(`const EXTRAS_CACHE = EXTRAS_PREFIX + "${expectedVer}"`), "SW must use deterministic content hash for EXTRAS_CACHE");
+  const shellMatch = swJs.match(/const\s+SHELL\s*=\s*\[([^\]]*)\]/);
+  assert.ok(shellMatch && !shellMatch[1].includes("toroi.b64") && !shellMatch[1].includes("html2canvas.min.js"));
+  assert.match(swJs, /k\.indexOf\(EXTRAS_PREFIX\)\s*===\s*0\s*&&\s*k\s*!==\s*EXTRAS_CACHE/);
+  assert.match(swJs, /res\s*&&\s*res\.ok\s*&&\s*!res\.redirected/);
+});
+
+test("Defects #1, #2, #4: html2canvas.min.js & split chunks in PWA bundle (with file:// guard & portable strip) and Ca 1 default 16:00", async () => {
+  const pwaFiles = Array.from(sb.HNI_PWA_FILES);
+  assert.equal(pwaFiles.length, 13);
+  assert.ok(pwaFiles.includes("html2canvas.min.js"));
+  assert.deepEqual(Array.from(sb.HNI_CHUNK_FILES), ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]);
+  for (const cf of sb.HNI_CHUNK_FILES) assert.ok(pwaFiles.includes(cf));
+
+  const fakeCfg = { apiKey: "AIzaKey", databaseURL: "https://p.firebaseio.com", storeId: "HNI23" };
+  const baseHtml = "<!doctype html><html><head><meta charset=\"UTF-8\"></head><body><script id=\"hni23-toroi-gz\" type=\"application/octet-stream\">AAAA</script></body></html>";
+  const withH2c = sb.buildWebAppBundleFiles(baseHtml, "", null, "body{}", "/*h2c*/");
+  assert.ok(withH2c.some(f => f.name === "html2canvas.min.js" && f.data === "/*h2c*/"));
+  const withChunks = sb.buildWebAppBundleFiles(baseHtml, "", null, "body{}", "/*h2c*/", [{ name: "chunk-reports.js", data: "/*cr*/" }]);
+  assert.ok(withChunks.some(f => f.name === "chunk-reports.js" && f.data === "/*cr*/"));
+  const withoutH2c = sb.buildWebAppBundleFiles(baseHtml, "", null, "body{}", "");
+  assert.ok(!withoutH2c.some(f => f.name === "html2canvas.min.js"));
+
+  // Check exportWebNetlifyHTML file:// guard vs https://
+  const fetchedUrls = [];
+  const savedFetch = sb.fetch;
+  const savedLoc = sb.location;
+  const savedDownloadBundle = sb.downloadWebAppBundleFiles;
+  const savedRequire = sb.requireStaffPwForCloud;
+  const savedUiAlert = sb.uiAlert;
+  const savedBuildCfg = sb.getSavedCloudConfig;
+  const savedBuildHtml = sb.buildWebAppHtmlForExport;
+  const savedIcons = sb.loadHniPwaIconFiles;
+  const savedUser = vm.runInContext("cloudUser", sb);
+  const savedRole = vm.runInContext("cloudServerRole", sb);
+  const toroiEl = sb.document.getElementById("hni23-toroi-gz");
+  const savedToroiText = toroiEl.textContent;
+  try {
+    toroiEl.textContent = "AAAA";
+    vm.runInContext(`
+      __savedCalls = [];
+      __pendingExportPromises = [];
+      cloudUser = { uid: "u_reg", email: "admin@hni23.vn" };
+      cloudServerRole = "region";
+      getSavedCloudConfig = () => ({ apiKey: "AIzaKey", databaseURL: "https://p.firebaseio.com", storeId: "HNI23" });
+      requireStaffPwForCloud = (_m, cb) => { const p = cb(); __pendingExportPromises.push(p); return p; };
+      uiAlert = async () => {};
+      downloadWebAppBundleFiles = async (fs) => { __savedCalls.push(fs.map(e => e.name)); };
+      loadHniPwaIconFiles = async () => [{ name: "icon-192.png", data: new Uint8Array([1]), mime: "image/png" }];
+      buildWebAppHtmlForExport = () => "<!doctype html><html><head><meta charset=\\"UTF-8\\"></head><body></body></html>";
+      fetch = async (u) => { __fetchedUrls.push(String(u)); return { ok: true, text: async () => "/*fetched*/" }; };
+      location = { protocol: "file:", origin: "null", pathname: "/index.html", href: "file:///index.html" };
+    `, Object.assign(sb, { __fetchedUrls: fetchedUrls }));
+    sb.exportWebNetlifyHTML();
+    await Promise.all(vm.runInContext("__pendingExportPromises", sb));
+    assert.ok(!fetchedUrls.some(u => u.includes("html2canvas.min.js")), "file:// must NOT fetch ./html2canvas.min.js");
+    assert.ok(!fetchedUrls.some(u => u.includes("chunk-")), "file:// must NOT fetch ./chunk-*.js");
+    const fileModeBundle = vm.runInContext("__savedCalls[__savedCalls.length - 1]", sb);
+    assert.ok(!Array.from(fileModeBundle).includes("html2canvas.min.js"));
+
+    fetchedUrls.length = 0;
+    vm.runInContext(`location = { protocol: "https:", origin: "https://example.test", pathname: "/", href: "https://example.test/" };`, sb);
+    sb.exportWebNetlifyHTML();
+    await Promise.all(vm.runInContext("__pendingExportPromises", sb));
+    assert.ok(fetchedUrls.some(u => u.includes("html2canvas.min.js")), "https:// must fetch ./html2canvas.min.js");
+    for (const cf of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+      assert.ok(fetchedUrls.some(u => u.includes(cf)), `https:// must fetch ./${cf}`);
+    }
+    const httpsBundle = vm.runInContext("__savedCalls[__savedCalls.length - 1]", sb);
+    assert.ok(Array.from(httpsBundle).includes("html2canvas.min.js"));
+    for (const cf of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+      assert.ok(Array.from(httpsBundle).includes(cf), `https bundle must include ${cf}`);
+    }
+  } finally {
+    toroiEl.textContent = savedToroiText;
+    sb.__rFetch = savedFetch; sb.__rLoc = savedLoc; sb.__rDlBundle = savedDownloadBundle;
+    sb.__rReq = savedRequire; sb.__rAlert = savedUiAlert;
+    sb.__rCfg = savedBuildCfg; sb.__rHtml = savedBuildHtml; sb.__rIcons = savedIcons;
+    sb.__rUser = savedUser; sb.__rRole = savedRole;
+    vm.runInContext(`
+      fetch = __rFetch; location = __rLoc; downloadWebAppBundleFiles = __rDlBundle;
+      requireStaffPwForCloud = __rReq; uiAlert = __rAlert;
+      getSavedCloudConfig = __rCfg; buildWebAppHtmlForExport = __rHtml; loadHniPwaIconFiles = __rIcons;
+      cloudUser = __rUser; cloudServerRole = __rRole;
+    `, sb);
+  }
+
+  // Defect #2: Ca 1 default 16:00 across body.html, 09-gateway-notify.js, 08-auto-update.js
+  const bodyHtml = fs.readFileSync(path.join(ROOT, "src/html/body.html"), "utf8");
+  assert.match(bodyHtml, /id="inpRemindHour"[^>]*value="16"/);
+  assert.match(bodyHtml, /id="inpRemindMinute"[^>]*value="0"/);
+  assert.ok(bodyHtml.includes("13 file"));
+  assert.ok(fs.readFileSync(path.join(ROOT, "src/toroi/host.js"), "utf8").includes("13 file"));
+  assert.equal(sb.getDefaultGatewayPublicConfig().remindMinuteVN, 0);
+
+  const portableSlipsSrc = fs.readFileSync(path.join(ROOT, "src/js/modules/print-export-storage/08b-portable-export-slips.js"), "utf8");
+  assert.ok(portableSlipsSrc.includes('script[src*="html2canvas"]'));
+  assert.ok(portableSlipsSrc.includes('i === 0 ? "16" : "0"'));
+  const printPdfSrc = fs.readFileSync(path.join(ROOT, "src/js/modules/print-export-storage/10-print-pdf.js"), "utf8");
+  assert.ok(printPdfSrc.includes('sc.dataset.dynamicSdk = "1"'));
+});
+
+test("Defect #3 & pure fixes: vnDateParts, formatSlipPrintStamp, srcset XSS bypass, and VN UTC+7 timezone independence", () => {
+  // 2026-12-31T18:30:00Z == 2027-01-01 01:30 VN (UTC+7)
+  const nyeUtcMs = Date.parse("2026-12-31T18:30:00Z");
+  const vp = sb.vnDateParts(nyeUtcMs);
+  assert.equal(vp.year, 2027);
+  assert.equal(vp.month, 1);
+  assert.equal(vp.day, 1);
+  assert.equal(vp.h, 1);
+  assert.equal(vp.m, 30);
+  assert.equal(vp.mk, "2027-01");
+  assert.equal(vp.isoDate, "2027-01-01");
+  assert.equal(vp.hhmm, "01:30");
+  assert.equal(sb.vnClockOf(nyeUtcMs).hhmm, "01:30");
+  assert.equal(sb.vnClockDay(nyeUtcMs), 1);
+  assert.equal(sb.formatSlipPrintStamp(nyeUtcMs), "Jan 1, 2027 1:30 AM");
+
+  // Boundary values for vnDateParts/vnClockOf: 0, negative, numeric string, empty string, NaN, overflow
+  assert.equal(sb.vnDateParts(0).isoDate, "1970-01-01");
+  assert.equal(sb.vnClockOf(0).hhmm, "07:00");
+  assert.equal(sb.vnClockDay(-8 * 3600000), 31);
+  assert.equal(sb.vnDateParts(String(nyeUtcMs)).isoDate, "2027-01-01");
+  const nowDay = sb.vnDateParts(Date.now()).day;
+  assert.equal(sb.vnDateParts("").day, nowDay);
+  assert.equal(sb.vnDateParts("   ").day, nowDay);
+  assert.equal(sb.vnDateParts(NaN).day, nowDay);
+  assert.equal(sb.vnDateParts(8640000000000000).day, nowDay);
+  assert.equal(sb.vnDateParts(false).day, nowDay);
+
+  // html-safety srcset hardening (WHATWG HTML5 §4.8.4.2.1 candidate parsing)
+  const blockedSrcsets = [
+    "img.png 1x, javascript:alert(1) 2x",
+    "img.png 1x, java\tscript:alert(1) 2x",
+    "img.png 1x, vbscript:msgbox(1) 2x",
+    "img.png 1x, data:text/html,<script>alert(1)</script> 2x",
+    "data:image/png; 1x, javascript:alert(1) 2x",
+    "data:image/png;foo 1x, data:text/html,<script>alert(1)</script> 2x",
+    "data:image/png;base64 1x, javascript:alert(1) 2x",
+    "data:image/svg+xml;utf8 1x, data:text/html,<script>alert(1)</script> 2x",
+    "https://ok.com/a.png 1x, data:image/png; 2x, vbscript:msgbox(1) 3x",
+    "data:image/png;foo 1x, java\tscript:alert(1) 2x",
+    "data:image/png;, javascript:alert(1) 2x",
+    "data:image/png;base64, javascript:alert(1) 2x",
+    "data:image/png;, data:text/html,<script>alert(1)</script> 2x",
+    "data:image/png;1x, vbscript:msgbox(1) 2x",
+    "data:image/png,AAAA, javascript:alert(1) 2x",
+    "https://ok.com/a.png 1x (1x,2x), javascript:alert(1) 2x",
+    "https://ok.com/a.png (1x), javascript:alert(1) 2x",
+    "java\tscript:alert(1) 1x",
+    "\u0000javascript:alert(1)",
+    "vbscript:msgbox(1)",
+    "data:text/html,<script>alert(1)</script> 1x",
+    "https://ok.com/a.png 1x, data:text/html;base64,PHNjcmlwdD4= 2x",
+    "https://ok.com/a.png 1x, java\nscript:alert(2) 2x",
+    "  \u0007JAVASCRIPT:alert(1) 2x",
+    "data:image/png; 1x, \u0000javascript:alert(1) 2x",
+    "https://a.com/1.png 1x, data:image/png;base64,AAAA, javascript:alert(1) 2x"
+  ];
+  for (const s of blockedSrcsets) {
+    assert.equal(sb.isUnsafeHtmlAttr("srcset", s), true, `must block unsafe srcset: ${JSON.stringify(s)}`);
+  }
+  const allowedSrcsets = [
+    "https://a.com/1.png 1x, https://a.com/2.png 2x",
+    "https://example.test/a.png 1x, /b.png 2x",
+    "data:image/png;base64,iVBORw0KGgo= 1x",
+    "data:image/png,AAAA 1x, https://cdn/x.png 2x",
+    "data:image/svg+xml,<svg></svg> 1x",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20viewBox='0,0,10,10'/%3E 1x, https://cdn/x.png 2x",
+    "/img/a.webp 480w, /img/b.webp 800w",
+    "https://a.com/1.png?v=1,2 1x, https://a.com/2.png 2x",
+    "data:image/png;base64,AAAA 1x, data:image/webp;base64,BBBB 2x",
+    ""
+  ];
+  for (const s of allowedSrcsets) {
+    assert.equal(sb.isUnsafeHtmlAttr("srcset", s), false, `must allow safe srcset: ${JSON.stringify(s)}`);
+  }
+
+  // data-sanitize VN clock & overflow guard
+  const tDec10 = Date.parse("2026-12-10T18:05:00Z"); // 01:05 VN Dec 11
+  assert.equal(sb.sanitizeStaffConfirm({ ts: tDec10, who: "An", sig: "s1" }).time, "01:05");
+  assert.equal(sb.sanitizeMgrReceipt({ ts: tDec10, who: "QL", sig: "s2" }).time, "01:05");
+  assert.equal(sb.sanitizeStaffConfirm({ ts: 8640000000000000, who: "An", sig: "s1" }), null);
+
+  // Module UTC+7 helpers across midnight boundary (2026-12-31T18:30:00Z == 2027-01-01 01:30 VN)
+  assert.equal(sb.localDateKey(nyeUtcMs), "2027-01-01");
+  assert.equal(sb.monthAgeInMonths("2026-12", nyeUtcMs), 1);
+  assert.equal(sb.prevMonthKeyOf(nyeUtcMs), "2026-12");
+  assert.equal(sb.fmtSharedTime(tDec10), "01:05");
+
+  // Cloud server time offset respected by VN date helpers (no reliance on host OS TZ)
+  const savedUser = vm.runInContext("cloudUser", sb);
+  const savedOff = vm.runInContext("cloudServerTimeOffsetMs", sb);
+  const savedCurY = vm.runInContext("currentYear", sb);
+  const savedCurM = vm.runInContext("currentMonth", sb);
+  const savedCurT = vm.runInContext("currentTab", sb);
+  const savedDateNow = sb.Date.now;
+  try {
+    sb.Date.now = () => nyeUtcMs;
+    vm.runInContext(`cloudUser = null; cloudServerTimeOffsetMs = 0; currentYear = 2027; currentMonth = 1; currentTab = "summary";`, sb);
+    assert.equal(sb.normalizeAppYear(""), 2027);
+    assert.equal(sb.getDefaultDayNumForClearModal(), 1);
+    assert.equal(sb.staffSwapDefaultDay(), 1);
+    assert.equal(sb.realNowMonthKey(), "2027-01");
+    assert.deepEqual(JSON.parse(JSON.stringify(sb.summaryVnToday())), { year: 2027, month: 1, day: 1 });
+
+    // Explicit null must fall back to getCloudNowMs() (including cloudServerTimeOffsetMs)
+    vm.runInContext(`cloudUser = { uid: "u1" }; cloudServerTimeOffsetMs = -3 * 3600000;`, sb);
+    assert.equal(sb.localDateKey(null), "2026-12-31");
+    assert.equal(sb.monthAgeInMonths("2026-12", null), 0);
+    assert.equal(sb.prevMonthKeyOf(null), "2026-11");
+  } finally {
+    sb.Date.now = savedDateNow;
+    sb.__svU = savedUser; sb.__svO = savedOff; sb.__svY = savedCurY; sb.__svM = savedCurM; sb.__svT = savedCurT;
+    vm.runInContext(`cloudUser = __svU; cloudServerTimeOffsetMs = __svO; currentYear = __svY; currentMonth = __svM; currentTab = __svT;`, sb);
+  }
+});
+
+test("M4 Phase 3.2: bundle-modules.mjs --chunks-json splits core + 3 chunks with live state bindings & safety checks", () => {
+  const { execFileSync } = require("node:child_process");
+  const out = execFileSync(process.execPath, [path.join(ROOT, "tools/minify/bundle-modules.mjs"), "--chunks-json"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024
+  });
+  const parsed = JSON.parse(out);
+  assert.ok(typeof parsed.core === "string" && parsed.core.length > 500000);
+  assert.deepEqual(Object.keys(parsed.chunks).sort(), ["chunk-admin.js", "chunk-export.js", "chunk-reports.js"]);
+  for (const [fn, code] of Object.entries(parsed.chunks)) {
+    assert.ok(typeof code === "string" && code.length > 50000, `${fn} should be non-trivial`);
+    new vm.Script(code, { filename: fn });
+  }
+  assert.equal(parsed.core.includes("Chưa có file báo cáo Thẻ nào được nạp"), false);
+  assert.equal(parsed.core.includes("Chưa có nhân viên nào có số liệu để lập biên bản"), false);
+  assert.equal(parsed.core.includes("Chưa có bản sao lưu Cloud nào"), false);
+  assert.match(parsed.core, /callChunkFn\("export",\s*"renderHandoverPreview"/);
+
+  // Execute core + chunks in a fresh browser-like VM and verify live state bindings + chunk registration
+  const verSrc = fs.readFileSync(path.join(ROOT, "src/js/app-version.js"), "utf8");
+  const swSrc = fs.readFileSync(path.join(ROOT, "src/sw.template.js"), "utf8");
+  const coreExec = parsed.core.replace('"@@SW_TEMPLATE_JSON@@"', () => JSON.stringify(swSrc));
+  const ls = createStorageMock();
+  const ss = createStorageMock();
+  const bodyEl = createElMock("body");
+  bodyEl.tagName = "BODY";
+  const els = new Map();
+  const getEl = (id) => { if (!els.has(id)) els.set(id, createElMock(id)); return els.get(id); };
+  const rtSb = {
+    console, Math, Date, JSON, Array, Object, String, Number, Boolean, RegExp, Error, Set, Map, Promise,
+    Uint8Array, Uint32Array, TextEncoder, TextDecoder, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN, isFinite,
+    atob: (s) => Buffer.from(String(s), "base64").toString("binary"),
+    btoa: (s) => Buffer.from(String(s), "binary").toString("base64"),
+    crypto: crypto.webcrypto,
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: (fn) => { if (typeof fn === "function") fn(); return 0; },
+    navigator: { onLine: true, userAgent: "node-test" },
+    location: { protocol: "file:", origin: "null", pathname: "/index.html", href: "file:///index.html" },
+    localStorage: ls, sessionStorage: ss, URL, Blob,
+    document: {
+      readyState: "complete", body: bodyEl, head: createElMock("head"), activeElement: null, fonts: { size: 0 },
+      getElementById: getEl, querySelector: () => null, querySelectorAll: () => [],
+      createElement: (tag) => { const e = createElMock(""); e.tagName = String(tag || "DIV").toUpperCase(); return e; },
+      addEventListener() {}, dispatchEvent() {}
+    },
+    addEventListener() {}, removeEventListener() {}
+  };
+  rtSb.window = rtSb;
+  rtSb.self = rtSb;
+  rtSb.globalThis = rtSb;
+  vm.createContext(rtSb);
+  vm.runInContext(verSrc + "\n" + coreExec, rtSb, { filename: "core.js" });
+  assert.ok(rtSb.__hniChunkRuntime && typeof rtSb.__hniChunkRuntime.resolve === "function");
+  // Before loading chunks, chunk-loader has zero chunks loaded
+  const clMod = rtSb.__hniChunkRuntime.resolve("./core/chk_loader.js");
+  assert.equal(clMod.isChunkLoaded("reports"), false);
+  assert.equal(clMod.isChunkLoaded("export"), false);
+  assert.equal(clMod.isChunkLoaded("admin"), false);
+
+  // Load all 3 split chunks and verify registration + live core state sharing
+  for (const [fn, code] of Object.entries(parsed.chunks)) {
+    vm.runInContext(code, rtSb, { filename: fn });
+  }
+  assert.equal(clMod.isChunkLoaded("reports"), true);
+  assert.equal(clMod.isChunkLoaded("export"), true);
+  assert.equal(clMod.isChunkLoaded("admin"), true);
+  const coreState = rtSb.__hniChunkRuntime.resolve("./state/core.js");
+  coreState.setCurrentYear(2028);
+  assert.equal(rtSb.HNI.getMonthKey().startsWith("2028-"), true);
+});
+
+test("M4 Phase 3.2: chunk-loader.js deduplicates concurrent loads, cleans up & retries after failure, and loads embedded gzip on file://", async () => {
+  const { pathToFileURL } = require("node:url");
+  const zlib = require("node:zlib");
+  const clUrl = pathToFileURL(path.join(ROOT, "src/js/modules/core/chunk-loader.js")).href;
+  const loader = await import(clUrl);
+
+  const appended = [];
+  const revoked = [];
+  const origDoc = globalThis.document;
+  const origLoc = globalThis.location;
+  const origUrl = globalThis.URL;
+  const origDS = globalThis.DecompressionStream;
+  const origBlob = globalThis.Blob;
+  const origResp = globalThis.Response;
+  const origAt = globalThis.atob;
+  const embeddedMap = new Map();
+
+  try {
+    globalThis.APP_VERSION = "V19.5";
+    globalThis.location = { protocol: "https:", href: "https://app.test/" };
+    globalThis.document = {
+      fonts: { size: 0 },
+      head: {
+        appendChild(sc) {
+          appended.push(sc);
+          return sc;
+        }
+      },
+      getElementById(id) {
+        return embeddedMap.has(id) ? { textContent: embeddedMap.get(id) } : null;
+      },
+      createElement(tag) {
+        return {
+          tagName: tag.toUpperCase(),
+          dataset: {},
+          removed: false,
+          remove() { this.removed = true; }
+        };
+      }
+    };
+
+    // 1. Concurrent deduplication + error cleanup + retry success
+    const p1 = loader.ensureChunkLoaded("unit_retry");
+    const p2 = loader.ensureChunkLoaded("unit_retry");
+    assert.equal(p1, p2, "Concurrent ensureChunkLoaded calls must deduplicate");
+    assert.equal(appended.length, 1);
+    appended[0].onerror();
+    await assert.rejects(p1, /Không nạp được khối tính năng/);
+    assert.equal(appended[0].removed, true, "Failed <script> tag must be removed");
+
+    // Retry immediately after failure
+    const p3 = loader.ensureChunkLoaded("unit_retry");
+    assert.equal(appended.length, 2, "Retry after failure must create a fresh <script>");
+    loader.registerChunkExports("unit_retry", { hello: () => 42 });
+    appended[1].onload();
+    const mod = await p3;
+    assert.equal(mod.hello(), 42);
+    assert.equal(loader.callChunkFn("unit_retry", "hello"), 42);
+
+    // 2. file:// standalone embedded gzip -> blob: URL + revokeObjectURL (without ./chunk-*.js network fetch)
+    const sampleJs = `globalThis.__unitChunkRan = 7;`;
+    embeddedMap.set("hni23-chunk-unit_file", zlib.gzipSync(Buffer.from(sampleJs, "utf8")).toString("base64"));
+    globalThis.location = { protocol: "file:", href: "file:///solo/portable.html" };
+    globalThis.atob = (s) => Buffer.from(s, "base64").toString("binary");
+    globalThis.Blob = class MockBlob {
+      constructor(parts) { this.parts = parts; }
+      stream() { return this.parts; }
+    };
+    globalThis.DecompressionStream = class MockDS {};
+    globalThis.Blob.prototype.stream = function () {
+      const buf = Buffer.concat(this.parts.map(p => Buffer.from(p)));
+      return { pipeThrough: () => buf };
+    };
+    globalThis.Response = class MockResp {
+      constructor(buf) { this.buf = buf; }
+      async text() { return zlib.gunzipSync(this.buf).toString("utf8"); }
+    };
+    let blobSeq = 0;
+    const prevCreate = origUrl.createObjectURL;
+    const prevRevoke = origUrl.revokeObjectURL;
+    globalThis.URL = Object.assign(function (...a) { return new origUrl(...a); }, origUrl, {
+      createObjectURL: () => `blob:unit/${++blobSeq}`,
+      revokeObjectURL: (u) => { revoked.push(u); }
+    });
+    const beforeFileCount = appended.length;
+    const pFile = loader.ensureChunkLoaded("unit_file");
+    for (let i = 0; i < 10 && appended.length === beforeFileCount; i++) await new Promise(r => setTimeout(r, 5));
+    assert.equal(appended.length, beforeFileCount + 1);
+    const fileSc = appended[beforeFileCount];
+    assert.ok(fileSc.src.startsWith("blob:unit/"), `file:// standalone must use blob: URL, got ${fileSc.src}`);
+    assert.equal(fileSc.dataset.dynamicChunk, "1");
+    loader.registerChunkExports("unit_file", { ok: () => true });
+    fileSc.onload();
+    const fileMod = await pFile;
+    assert.equal(fileMod.ok(), true);
+    assert.deepEqual(revoked, [fileSc.src], "blob: URL must be revoked after script load");
+    if (prevCreate) origUrl.createObjectURL = prevCreate;
+    if (prevRevoke) origUrl.revokeObjectURL = prevRevoke;
+  } finally {
+    delete globalThis.APP_VERSION;
+    globalThis.document = origDoc;
+    globalThis.location = origLoc;
+    globalThis.URL = origUrl;
+    globalThis.DecompressionStream = origDS;
+    globalThis.Blob = origBlob;
+    globalThis.Response = origResp;
+    globalThis.atob = origAt;
+  }
+});
+
+test("M4 Phase 3.2: ui-actions.js catches async chunk rejection and surfaces uiAlert without unhandled rejection", async () => {
+  const { build } = require(path.join(ROOT, "tools/minify/node_modules/esbuild"));
+  const modsDir = path.join(ROOT, "src/js/modules");
+  const res = await build({
+    stdin: {
+      contents: `
+        import * as uiActions from "./core/ui-actions.js";
+        import * as chunkLoader from "./core/chunk-loader.js";
+        import * as uiDialogs from "./core/ui-dialogs.js";
+        globalThis.__uiActionsTest = { uiActions, chunkLoader, uiDialogs };
+      `,
+      resolveDir: modsDir,
+      sourcefile: "ui-actions-test.js",
+      loader: "js"
+    },
+    bundle: true, format: "iife", platform: "browser", write: false, logLevel: "silent",
+    plugins: [{
+      name: "test-reports-shim",
+      setup(b) {
+        const src13 = fs.readFileSync(path.join(modsDir, "reports-import/13-bank-deposit-reconcile.js"), "utf8");
+        const fnNames = [...src13.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
+        b.onResolve({ filter: /13-bank-deposit-reconcile\.js$/ }, () => ({ path: "13-bank-shim", namespace: "test-shim" }));
+        b.onLoad({ filter: /.*/, namespace: "test-shim" }, () => ({
+          contents: [
+            `import { callChunkFn } from ${JSON.stringify(path.join(modsDir, "core/chunk-loader.js"))};`,
+            ...fnNames.map(n => `export function ${n}(...a) { return callChunkFn("reports", ${JSON.stringify(n)}, ...a); }`)
+          ].join("\n"),
+          resolveDir: modsDir,
+          loader: "js"
+        }));
+      }
+    }]
+  });
+  const winListeners = {};
+  const bodyChildren = [];
+  const docListeners = {};
+  const appendedScripts = [];
+  const makeNode = (tag) => ({
+    tagName: tag.toUpperCase(),
+    nodeType: 1,
+    value: "",
+    textContent: "",
+    innerHTML: "",
+    dataset: {},
+    style: {},
+    children: [],
+    _attrs: {},
+    _ev: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return this._attrs[k] ?? null; },
+    hasAttribute(k) { return k in this._attrs; },
+    addEventListener(t, fn) { (this._ev[t] ||= []).push(fn); },
+    removeEventListener() {},
+    appendChild(c) { this.children.push(c); return c; },
+    querySelector() { return makeNode("button"); },
+    querySelectorAll() { return []; },
+    remove() { this.removed = true; },
+    focus() {}, select() {}
+  });
+  const bodyEl = makeNode("body");
+  bodyEl.appendChild = (c) => { bodyChildren.push(c); return c; };
+  const headEl = makeNode("head");
+  headEl.appendChild = (c) => { appendedScripts.push(c); return c; };
+  const testSb = {
+    console: { log() {}, warn() {}, error() {} },
+    Date, Math, JSON, Array, Object, String, Number, Boolean, Set, Map, RegExp, Error, Promise,
+    setTimeout: (fn) => { return 0; }, clearTimeout() {},
+    location: { protocol: "https:", href: "https://app.test/" },
+    document: {
+      body: bodyEl,
+      head: headEl,
+      activeElement: null,
+      fonts: { size: 0 },
+      createElement: makeNode,
+      getElementById() { return null; },
+      addEventListener(t, fn) { docListeners[t] = fn; },
+      removeEventListener() {},
+      contains() { return true; }
+    },
+    addEventListener(t, fn) { (winListeners[t] ||= []).push(fn); },
+    removeEventListener() {}
+  };
+  testSb.window = testSb;
+  testSb.globalThis = testSb;
+  vm.createContext(testSb);
+  vm.runInContext(res.outputFiles[0].text, testSb);
+  const { uiActions } = testSb.__uiActionsTest;
+  uiActions.installUiActions();
+
+  const btn = makeNode("button");
+  btn.setAttribute("data-act-click", "openBankReconcileModal()");
+  const fakeEv = {
+    type: "click",
+    target: btn,
+    composedPath: () => [btn],
+    preventDefault() {},
+    stopPropagation() {}
+  };
+  const unhand = [];
+  const onUnhand = (r) => unhand.push(r);
+  process.on("unhandledRejection", onUnhand);
+  try {
+    // Capture phase binds handler onto btn; then firing btn's click listener executes runActs -> chunk load
+    winListeners.click.forEach(fn => fn(fakeEv));
+    assert.ok(btn._ev.click && btn._ev.click.length === 1);
+    btn._ev.click[0](fakeEv);
+    assert.equal(appendedScripts.length, 1);
+    appendedScripts[0].onerror();
+    await new Promise(r => setTimeout(r, 25));
+    assert.equal(unhand.length, 0, "Failed chunk click must never cause unhandledRejection");
+    assert.ok(bodyChildren.some(el => el.className && el.className.includes("hni-dlg-bd")), "uiAlert dialog must be shown to the user");
+  } finally {
+    process.removeListener("unhandledRejection", onUnhand);
+  }
+});
+
+test("M4 Defect 1 regression: parseWithEsbuildFallback matches Espree across all modules and succeeds without espree while enforcing safety", async () => {
+  const os = require("node:os");
+  const { execFileSync, spawnSync } = require("node:child_process");
+  const { createRequire } = require("node:module");
+  const { pathToFileURL } = require("node:url");
+
+  const bmUrl = pathToFileURL(path.join(ROOT, "tools/minify/bundle-modules.mjs")).href;
+  const bm = await import(bmUrl);
+  const req = createRequire(path.join(ROOT, "tools/lint/package.json"));
+  const espree = req("espree");
+
+  const listJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? listJs(path.join(d, e.name)) : (e.name.endsWith(".js") ? [path.join(d, e.name)] : []));
+  const modFiles = listJs(path.join(ROOT, "src/js/modules")).sort();
+  assert.ok(modFiles.length >= 100);
+
+  for (const abs of modFiles) {
+    const a = bm.parseWithEspree(espree, abs);
+    const b = bm.parseWithEsbuildFallback(abs);
+    assert.deepEqual([...b.exports.entries()], [...a.exports.entries()], `exports mismatch in ${path.relative(ROOT, abs)}`);
+    assert.deepEqual(b.imports, a.imports, `imports mismatch in ${path.relative(ROOT, abs)}`);
+  }
+
+  // Synthetic edge cases: multi-line export { local as alias }, destructuring, async/generator, class, re-exports, template strings
+  const tmpSyn = fs.mkdtempSync(path.join(os.tmpdir(), "hni23-fallback-syn-"));
+  try {
+    const synFile = path.join(tmpSyn, "syn.js");
+    fs.writeFileSync(synFile, `
+      import def, { x, y as z } from "./a.js";
+      import * as ns from "./b.js";
+      const fakeTpl = \`export function fakeFn() {}\nimport fake from "./fake.js";\`;
+      function localHelper() {}
+      const localVal = 123;
+      export async function asyncFn() {}
+      export function* genFn() {}
+      export class MyCls {}
+      export const C1 = 1, { p, q: r, [k]: d } = obj;
+      export let L1 = 2;
+      export var V1 = 3;
+      export {
+        localHelper as aliasedHelper,
+        localVal as aliasedConst
+      };
+      export { reFn, RE_CONST as reAlias } from "./other.js";
+      export * as starNs from "./star.js";
+      export default function defExport() {}
+    `);
+    const parsedSyn = bm.parseWithEsbuildFallback(synFile);
+    assert.equal(parsedSyn.exports.get("asyncFn"), "function");
+    assert.equal(parsedSyn.exports.get("genFn"), "function");
+    assert.equal(parsedSyn.exports.get("MyCls"), "class");
+    assert.equal(parsedSyn.exports.get("C1"), "const");
+    assert.equal(parsedSyn.exports.get("p"), "const");
+    assert.equal(parsedSyn.exports.get("r"), "const");
+    assert.equal(parsedSyn.exports.get("d"), "const");
+    assert.equal(parsedSyn.exports.get("L1"), "let");
+    assert.equal(parsedSyn.exports.get("V1"), "var");
+    assert.equal(parsedSyn.exports.get("aliasedHelper"), "function");
+    assert.equal(parsedSyn.exports.get("aliasedConst"), "const");
+    assert.equal(parsedSyn.exports.get("reFn"), "reexport");
+    assert.equal(parsedSyn.exports.get("reAlias"), "reexport");
+    assert.equal(parsedSyn.exports.get("starNs"), "reexport");
+    assert.equal(parsedSyn.exports.get("default"), "default");
+    assert.equal(parsedSyn.exports.has("fakeFn"), false);
+    assert.equal(parsedSyn.imports.length, 2);
+  } finally {
+    fs.rmSync(tmpSyn, { recursive: true, force: true });
+  }
+
+  // Simulate exact CI order: tools/minify/node_modules exists, tools/lint/node_modules does NOT exist
+  const copyDir = (srcDir, dstDir) => {
+    fs.mkdirSync(dstDir, { recursive: true });
+    for (const ent of fs.readdirSync(srcDir, { withFileTypes: true })) {
+      const s = path.join(srcDir, ent.name);
+      const d = path.join(dstDir, ent.name);
+      if (ent.isDirectory()) copyDir(s, d);
+      else fs.copyFileSync(s, d);
+    }
+  };
+  const tmpCi = fs.mkdtempSync(path.join(os.tmpdir(), "hni23-ci-no-espree-"));
+  try {
+    fs.mkdirSync(path.join(tmpCi, "tools/minify"), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, "tools/minify/bundle-modules.mjs"), path.join(tmpCi, "tools/minify/bundle-modules.mjs"));
+    fs.symlinkSync(path.join(ROOT, "tools/minify/node_modules"), path.join(tmpCi, "tools/minify/node_modules"), "dir");
+    copyDir(path.join(ROOT, "src/js/modules"), path.join(tmpCi, "src/js/modules"));
+
+    const noEspreeOut = execFileSync(process.execPath, [path.join(tmpCi, "tools/minify/bundle-modules.mjs"), "--chunks-json"], {
+      cwd: tmpCi,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024
+    });
+    const withEspreeOut = execFileSync(process.execPath, [path.join(ROOT, "tools/minify/bundle-modules.mjs"), "--chunks-json"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024
+    });
+    assert.equal(noEspreeOut, withEspreeOut, "no-espree fallback build must match espree build byte-for-byte");
+
+    // Verify safety violations are still rejected without espree
+    const tmpSafety = fs.mkdtempSync(path.join(os.tmpdir(), "hni23-ci-safety-"));
+    try {
+      fs.mkdirSync(path.join(tmpSafety, "tools/minify"), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, "tools/minify/bundle-modules.mjs"), path.join(tmpSafety, "tools/minify/bundle-modules.mjs"));
+      fs.symlinkSync(path.join(ROOT, "tools/minify/node_modules"), path.join(tmpSafety, "tools/minify/node_modules"), "dir");
+      copyDir(path.join(ROOT, "src/js/modules"), path.join(tmpSafety, "src/js/modules"));
+
+      // Tamper 1: Core imports const export from chunk-reports
+      const actionRegPath = path.join(tmpSafety, "src/js/modules/action-registry.js");
+      const origActionReg = fs.readFileSync(actionRegPath, "utf8");
+      fs.writeFileSync(actionRegPath, `import { BANK_REC_STATUS } from "./reports-import/13-bank-deposit-reconcile.js";\nvoid BANK_REC_STATUS;\n` + origActionReg);
+      const r1 = spawnSync(process.execPath, [path.join(tmpSafety, "tools/minify/bundle-modules.mjs"), "--chunks-json"], {
+        cwd: tmpSafety, encoding: "utf8", maxBuffer: 64 * 1024 * 1024
+      });
+      assert.notEqual(r1.status, 0);
+      assert.match(r1.stderr, /Build safety error:.*non-function export "BANK_REC_STATUS" \(const\)/);
+
+      // Tamper 2: Core uses namespace import from chunk-reports
+      fs.writeFileSync(actionRegPath, `import * as recNs from "./reports-import/13-bank-deposit-reconcile.js";\nvoid recNs;\n` + origActionReg);
+      const r2 = spawnSync(process.execPath, [path.join(tmpSafety, "tools/minify/bundle-modules.mjs"), "--chunks-json"], {
+        cwd: tmpSafety, encoding: "utf8", maxBuffer: 64 * 1024 * 1024
+      });
+      assert.notEqual(r2.status, 0);
+      assert.match(r2.stderr, /Build safety error:.*namespace import/);
+
+      // Tamper 3: Duplicate export within chunk-reports
+      fs.writeFileSync(actionRegPath, origActionReg);
+      const dupPath = path.join(tmpSafety, "src/js/modules/reports-import/14-card-report-reconcile.js");
+      fs.appendFileSync(dupPath, `\nexport function openBankReconcileModal() {}\n`);
+      const r3 = spawnSync(process.execPath, [path.join(tmpSafety, "tools/minify/bundle-modules.mjs"), "--chunks-json"], {
+        cwd: tmpSafety, encoding: "utf8", maxBuffer: 64 * 1024 * 1024
+      });
+      assert.notEqual(r3.status, 0);
+      assert.match(r3.stderr, /Build safety error: duplicate export "openBankReconcileModal"/);
+    } finally {
+      fs.rmSync(tmpSafety, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(tmpCi, { recursive: true, force: true });
+  }
+});
+
+test("M4 Defect 2 regression: default single-bundle piped bundle-modules.mjs flushes complete >1.5 MB valid JS", () => {
+  const { spawnSync } = require("node:child_process");
+  const res = spawnSync(process.execPath, [path.join(ROOT, "tools/minify/bundle-modules.mjs")], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024
+  });
+  assert.equal(res.status, 0, res.stderr);
+  const byteLen = Buffer.byteLength(res.stdout, "utf8");
+  assert.ok(byteLen > 1_500_000, `Expected full >1.5 MB single bundle, got ${byteLen} bytes`);
+  assert.doesNotThrow(() => new vm.Script(res.stdout, { filename: "single-bundle.js" }));
+});
+
+test("M4 Defect 3 regression: buildCleanPortableHTMLString removes dynamic reconcile/conflict/tab modals while keeping embedded chunk gzips", () => {
+  const escHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const matchSel = (node, sel) => {
+    if (!node || !node.tagName) return false;
+    if (sel.startsWith("#")) return node.id === sel.slice(1);
+    if (sel.startsWith(".")) return node.classList.contains(sel.slice(1));
+    if (sel === "[data-hni-pwa]") return node.getAttribute("data-hni-pwa") !== null;
+    const mAttrSub = sel.match(/^([a-z0-9]+)\[([a-z0-9-]+)\*="([^"]+)"\]$/i);
+    if (mAttrSub) {
+      if (node.tagName.toLowerCase() !== mAttrSub[1].toLowerCase()) return false;
+      const v = node.getAttribute(mAttrSub[2]);
+      return typeof v === "string" && v.includes(mAttrSub[3]);
+    }
+    const mAttrPre = sel.match(/^([a-z0-9]+)\[([a-z0-9-]+)\^="([^"]+)"\]$/i);
+    if (mAttrPre) {
+      if (node.tagName.toLowerCase() !== mAttrPre[1].toLowerCase()) return false;
+      const v = node.getAttribute(mAttrPre[2]);
+      return typeof v === "string" && v.startsWith(mAttrPre[3]);
+    }
+    const mAttrEq = sel.match(/^([a-z0-9]+)\[([a-z0-9-]+)="([^"]+)"\]$/i);
+    if (mAttrEq) {
+      if (node.tagName.toLowerCase() !== mAttrEq[1].toLowerCase()) return false;
+      return node.getAttribute(mAttrEq[2]) === mAttrEq[3];
+    }
+    const mTag = sel.match(/^([a-z0-9]+)\[type="([^"]+)"\]$/i);
+    if (mTag) return node.tagName.toLowerCase() === mTag[1].toLowerCase() && node.getAttribute("type") === mTag[2];
+    return node.tagName.toLowerCase() === sel.toLowerCase();
+  };
+  const makeDomNode = (tag, id = "") => {
+    const classes = new Set();
+    const attrs = {};
+    const style = {};
+    const dataset = {};
+    const node = {
+      tagName: String(tag || "DIV").toUpperCase(),
+      id,
+      value: "",
+      textContent: "",
+      _innerHTML: "",
+      checked: false,
+      disabled: false,
+      hidden: false,
+      title: "",
+      type: "",
+      style,
+      dataset,
+      children: [],
+      parentNode: null,
+      get className() { return Array.from(classes).join(" "); },
+      set className(v) {
+        classes.clear();
+        String(v || "").split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
+      },
+      classList: {
+        add(...cs) { cs.forEach(c => classes.add(c)); },
+        remove(...cs) { cs.forEach(c => classes.delete(c)); },
+        toggle(c, force) {
+          if (force === true) classes.add(c);
+          else if (force === false) classes.delete(c);
+          else if (classes.has(c)) classes.delete(c);
+          else classes.add(c);
+        },
+        contains(c) { return classes.has(c); }
+      },
+      get innerHTML() {
+        return node.children.length ? node.children.map(c => c.outerHTML).join("") : (node._innerHTML || escHtml(node.textContent));
+      },
+      set innerHTML(v) {
+        node.children = [];
+        node._innerHTML = String(v || "");
+        if (!v) node.textContent = "";
+      },
+      replaceChildren(...kids) {
+        node.children = [];
+        node._innerHTML = "";
+        node.textContent = "";
+        kids.forEach(k => node.appendChild(k));
+      },
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+        if (k === "id") node.id = String(v);
+        if (k === "class") node.className = String(v);
+        if (k === "hidden") node.hidden = true;
+        if (k.startsWith("data-")) {
+          const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+          dataset[camel] = String(v);
+        }
+      },
+      getAttribute(k) {
+        if (k === "id" && node.id) return node.id;
+        if (k === "type" && node.type) return node.type;
+        if (k.startsWith("data-")) {
+          const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+          if (camel in dataset) return dataset[camel];
+        }
+        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+      },
+      removeAttribute(k) {
+        delete attrs[k];
+        if (k === "hidden") node.hidden = false;
+      },
+      appendChild(child) {
+        child.parentNode = node;
+        node.children.push(child);
+        return child;
+      },
+      remove() {
+        if (node.parentNode) {
+          const idx = node.parentNode.children.indexOf(node);
+          if (idx >= 0) node.parentNode.children.splice(idx, 1);
+          node.parentNode = null;
+        }
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (cur) => {
+          for (const ch of cur.children) {
+            if (matchSel(ch, sel)) out.push(ch);
+            walk(ch);
+          }
+        };
+        walk(node);
+        return out;
+      },
+      querySelector(sel) {
+        return node.querySelectorAll(sel)[0] || null;
+      },
+      cloneNode(deep) {
+        const copy = makeDomNode(node.tagName, node.id);
+        copy.value = node.value;
+        copy.textContent = node.textContent;
+        copy._innerHTML = node._innerHTML;
+        copy.checked = node.checked;
+        copy.disabled = node.disabled;
+        copy.hidden = node.hidden;
+        copy.title = node.title;
+        copy.type = node.type;
+        copy.className = node.className;
+        Object.assign(copy.style, node.style);
+        Object.assign(copy.dataset, node.dataset);
+        for (const [k, v] of Object.entries(attrs)) copy.setAttribute(k, v);
+        if (deep) node.children.forEach(ch => copy.appendChild(ch.cloneNode(true)));
+        return copy;
+      },
+      get outerHTML() {
+        const t = node.tagName.toLowerCase();
+        const attrPairs = [];
+        if (node.id) attrPairs.push(`id="${escHtml(node.id)}"`);
+        if (node.className) attrPairs.push(`class="${escHtml(node.className)}"`);
+        if (node.hidden) attrPairs.push("hidden");
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k === "id" || k === "class" || k === "hidden") continue;
+          attrPairs.push(`${k}="${escHtml(v)}"`);
+        }
+        const aStr = attrPairs.length ? " " + attrPairs.join(" ") : "";
+        return `<${t}${aStr}>${node.innerHTML}</${t}>`;
+      }
+    };
+    return node;
+  };
+
+  const htmlEl = makeDomNode("html");
+  const headEl = makeDomNode("head");
+  const bodyEl = makeDomNode("body");
+  htmlEl.appendChild(headEl);
+  htmlEl.appendChild(bodyEl);
+
+  const dynChunkScript = makeDomNode("script");
+  dynChunkScript.setAttribute("src", "./chunk-reports.js");
+  dynChunkScript.dataset.dynamicChunk = "1";
+  dynChunkScript.setAttribute("data-dynamic-chunk", "1");
+  headEl.appendChild(dynChunkScript);
+
+  const dynSdkScript = makeDomNode("script");
+  dynSdkScript.setAttribute("src", "https://www.gstatic.com/firebasejs/10.0.0/firebase-app-compat.js");
+  dynSdkScript.dataset.dynamicSdk = "1";
+  dynSdkScript.setAttribute("data-dynamic-sdk", "1");
+  headEl.appendChild(dynSdkScript);
+
+  const cfBtn = makeDomNode("button", "btnConflictCenter");
+  cfBtn.hidden = false;
+  cfBtn.classList.add("nav-tool-btn", "has-unseen");
+  const cfCnt = makeDomNode("span");
+  cfCnt.classList.add("conflict-badge-count");
+  cfCnt.textContent = "4";
+  cfBtn.appendChild(cfCnt);
+  bodyEl.appendChild(cfBtn);
+
+  const dynSpecs = [
+    ["bankReconcileModal", "bankReconcileBody", "SECRET_MB_BANK_TX_999 • 88.776.655"],
+    ["cardReconcileModal", "cardReconcileBody", "SECRET_CARD_PAN_4321 • SECRET_CASHIER_AN"],
+    ["conflictCenterModal", "conflictCenterBody", "SECRET_CONFLICT_DIFF_555"],
+    ["otherTabOverlay", "", "SECRET_OTHER_TAB_LOCK"]
+  ];
+  for (const [mid, bid, secret] of dynSpecs) {
+    const m = makeDomNode("div", mid);
+    m.className = "modal-backdrop no-print open";
+    if (bid) {
+      const b = makeDomNode("div", bid);
+      b.innerHTML = `<p>${secret}</p>`;
+      m.appendChild(b);
+    } else {
+      m.innerHTML = `<p>${secret}</p>`;
+    }
+    bodyEl.appendChild(m);
+  }
+
+  for (const [cid, payload] of [
+    ["hni23-chunk-reports", "GZ_REPORTS_KEEP"],
+    ["hni23-chunk-export", "GZ_EXPORT_KEEP"],
+    ["hni23-chunk-admin", "GZ_ADMIN_KEEP"]
+  ]) {
+    const sc = makeDomNode("script", cid);
+    sc.setAttribute("type", "application/octet-stream");
+    sc.textContent = payload;
+    bodyEl.appendChild(sc);
+  }
+  const cfgSc = makeDomNode("script", "hni23-cloud-config");
+  const embSc = makeDomNode("script", "hni23-embedded-data");
+  bodyEl.appendChild(cfgSc);
+  bodyEl.appendChild(embSc);
+
+  const savedDocEl = sb.document.documentElement;
+  try {
+    sb.document.documentElement = htmlEl;
+    const outHtml = sb.buildCleanPortableHTMLString(
+      { __hni23_snapshot: true, db: {}, auth: null },
+      { requireCloudLogin: true, storeId: "HNI23" }
+    );
+    for (const leaked of [
+      "bankReconcileModal", "cardReconcileModal", "conflictCenterModal", "otherTabOverlay",
+      "SECRET_MB_BANK_TX_999", "88.776.655", "SECRET_CARD_PAN_4321", "SECRET_CASHIER_AN",
+      "SECRET_CONFLICT_DIFF_555", "SECRET_OTHER_TAB_LOCK",
+      "data-dynamic-chunk", "data-dynamic-sdk", "firebasejs"
+    ]) {
+      assert.equal(outHtml.includes(leaked), false, `Exported HTML must NOT contain ${leaked}`);
+    }
+    for (const kept of ["hni23-chunk-reports", "GZ_REPORTS_KEEP", "hni23-chunk-export", "GZ_EXPORT_KEEP", "hni23-chunk-admin", "GZ_ADMIN_KEEP"]) {
+      assert.equal(outHtml.includes(kept), true, `Exported HTML must preserve ${kept}`);
+    }
+    assert.match(outHtml, /<button id="btnConflictCenter"[^>]*\bhidden\b/);
+    assert.match(outHtml, /<span class="conflict-badge-count">0<\/span>/);
+  } finally {
+    sb.document.documentElement = savedDocEl;
   }
 });

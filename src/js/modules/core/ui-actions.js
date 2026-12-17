@@ -19,6 +19,7 @@
 // Trình xử lý được gắn thẳng lên từng phần tử (không gom về document) để giữ đúng thứ tự và cách lan sự kiện như onclick cũ.
 import { ACTIONS } from "../action-registry.js";
 import { toroiApi } from "./toroi-bridge.js";
+import { uiAlert } from "./ui-dialogs.js";
 
 export const UI_ACT_EVENTS = ["click", "change", "input", "keydown", "dragover", "dragleave", "drop"];
 
@@ -97,21 +98,59 @@ export function parseActs(src) {
   return out;
 }
 
-function argValue(a, el, ev) {
-  if (a.arr) return a.arr.map(x => argValue(x, el, ev));
+function argValue(a, el, ev, snap) {
+  if (a.arr) return a.arr.map(x => argValue(x, el, ev, snap));
   if (!a.ref) return a.v;
   const r = a.ref;
-  if (r === "event") return ev;
+  if (r === "event") return (snap && snap.evProxy) ? snap.evProxy : ev;
   if (r === "this") return el;
-  if (r === "this.value") return el.value;
-  if (r === "this.checked") return el.checked;
-  if (r === "this.files") return el.files;
-  if (r === "this.files[0]") return el.files ? el.files[0] : undefined;
+  if (r === "this.value") return snap ? snap.val : el.value;
+  if (r === "this.checked") return snap ? snap.checked : el.checked;
+  if (r === "this.files") return (snap && snap.files) ? snap.files : el.files;
+  if (r === "this.files[0]") return (snap && snap.files) ? snap.files[0] : (el.files ? el.files[0] : undefined);
   return el.dataset[r.slice("this.dataset.".length)];
 }
 
 export function lookupAction(name) {
   return Object.prototype.hasOwnProperty.call(BUILTIN_ACTIONS, name) ? BUILTIN_ACTIONS[name] : ACTIONS[name];
+}
+
+function snapEventTarget(t) {
+  if (!t || !t.files) return t;
+  const snapFiles = Array.from(t.files);
+  const snapVal = t.value;
+  const snapChecked = t.checked;
+  return {
+    files: snapFiles,
+    get value() { return snapVal; },
+    set value(v) { try { t.value = v; } catch {} },
+    checked: snapChecked,
+    dataset: t.dataset
+  };
+}
+
+function makeActSnapshot(el, ev) {
+  const files = (el && el.files) ? Array.from(el.files) : null;
+  const dtFiles = (ev && ev.dataTransfer && ev.dataTransfer.files) ? Array.from(ev.dataTransfer.files) : null;
+  const val = el ? el.value : undefined;
+  const checked = el ? el.checked : undefined;
+  const dtSnap = (ev && ev.dataTransfer) ? {
+    files: dtFiles || [],
+    types: Array.from(ev.dataTransfer.types || []),
+    get dropEffect() { return ev.dataTransfer.dropEffect; },
+    set dropEffect(v) { try { ev.dataTransfer.dropEffect = v; } catch {} }
+  } : undefined;
+  const evProxy = ev ? {
+    type: ev.type,
+    key: ev.key,
+    target: (el && ev.target === el && el.files) ? snapEventTarget(el) : snapEventTarget(ev.target),
+    currentTarget: el,
+    relatedTarget: ev.relatedTarget,
+    dataTransfer: dtSnap || ev.dataTransfer,
+    preventDefault: () => { try { ev.preventDefault(); } catch {} },
+    stopPropagation: () => { try { ev.stopPropagation(); } catch {} }
+  } : ev;
+  return { files, val, checked, evProxy };
 }
 
 function runActs(el, ev, type) {
@@ -122,14 +161,38 @@ function runActs(el, ev, type) {
   if (p.mods.has("enter") && ev.key !== "Enter") return;
   if (p.mods.has("stop")) ev.stopPropagation();
   if (p.mods.has("prevent")) ev.preventDefault();
+  const snap = makeActSnapshot(el, ev);
+  const doReset = () => {
+    if (p.mods.has("reset")) { try { el.value = ""; } catch {} }
+  };
+  let isAsync = false;
   try {
-    for (const c of p.calls) {
+    const calls = p.calls;
+    for (let idx = 0; idx < calls.length; idx++) {
+      const c = calls[idx];
       const fn = lookupAction(c.name);
       if (typeof fn !== "function") throw new Error("Nút gọi hành động không tồn tại: " + c.name);
-      fn.apply(el, c.args.map(a => argValue(a, el, ev)));
+      const res = fn.apply(el, c.args.map(a => argValue(a, el, ev, snap)));
+      if (res && typeof res.then === "function") {
+        isAsync = true;
+        Promise.resolve(res).then(async () => {
+          for (let j = idx + 1; j < calls.length; j++) {
+            const c2 = calls[j];
+            const fn2 = lookupAction(c2.name);
+            if (typeof fn2 !== "function") throw new Error("Nút gọi hành động không tồn tại: " + c2.name);
+            await fn2.apply(el, c2.args.map(a => argValue(a, el, ev, snap)));
+          }
+        }).catch(err => {
+          console.error(err);
+          try {
+            Promise.resolve(uiAlert("✖ Không mở được tính năng: " + (err && err.message ? err.message : "Vui lòng kiểm tra mạng rồi thử lại."))).catch(() => {});
+          } catch {}
+        }).finally(doReset);
+        break;
+      }
     }
   } finally {
-    if (p.mods.has("reset")) { try { el.value = ""; } catch {} }
+    if (!isAsync) doReset();
   }
 }
 

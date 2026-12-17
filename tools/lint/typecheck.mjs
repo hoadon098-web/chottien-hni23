@@ -15,8 +15,9 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PURE = path.resolve(HERE, "../../src/js/modules/pure");
 const TYPED_FILES = [
-  "app-constants.js", "app-keys.js", "day-staff.js", "deposit-split.js", "erp-hash.js", "format-vn.js",
-  "html-safety.js", "password-hash.js", "sync-conflicts.js"
+  "app-constants.js", "app-keys.js", "ckdv-merge.js", "data-sanitize.js", "day-staff.js", "deposit-split.js", "erp-hash.js",
+  "format-vn.js", "html-safety.js", "password-hash.js", "report-date.js", "report-staff-names.js", "report-text.js",
+  "sync-conflicts.js", "sync-core.js", "sync-merge.js"
 ];
 const tsc = path.join(HERE, "node_modules", ".bin", process.platform === "win32" ? "tsc.cmd" : "tsc");
 
@@ -24,15 +25,25 @@ function run(project) {
   const r = spawnSync(tsc, ["-p", path.join(HERE, project), "--pretty", "false"], { encoding: "utf8", cwd: HERE });
   if (r.error) throw r.error;
   const out = (r.stdout || "") + (r.stderr || "");
-  return out.split("\n").filter((l) => /error TS\d+/.test(l));
+  const tsErrs = out.split("\n").filter((l) => /error TS\d+/.test(l));
+  if (tsErrs.length) return tsErrs;
+  if (r.status !== 0) {
+    const rawLines = out.split("\n").map((l) => l.trim()).filter(Boolean);
+    return rawLines.length ? rawLines : [`tsc thất bại (exit code ${r.status ?? "null"}, signal ${r.signal ?? "none"})`];
+  }
+  return [];
 }
+
+const pureFiles = fs.readdirSync(PURE).filter((f) => f.endsWith(".js")).sort();
+const typedSet = new Set(TYPED_FILES);
+const pureSet = new Set(pureFiles);
 
 let failed = 0;
 const tiers = [
   ["tsconfig.json", "toàn bộ app", null],
   ["tsconfig.strict.json", "module thuần + strictNullChecks", null],
-  ["tsconfig.typed.json", `module thuần chú thích đủ (${TYPED_FILES.length}/${fs.readdirSync(PURE).filter((f) => f.endsWith(".js")).length} file) + noImplicitAny`,
-    (l) => TYPED_FILES.some((f) => l.includes(`/pure/${f}(`))]
+  ["tsconfig.typed.json", `module thuần chú thích đủ (${TYPED_FILES.length}/${pureFiles.length} file) + noImplicitAny`, null],
+  ["tsconfig.worker.json", "Cloudflare Worker (worker/src)", null]
 ];
 for (const [project, label, filter] of tiers) {
   const errs = run(project).filter((l) => !filter || filter(l));
@@ -44,6 +55,15 @@ for (const [project, label, filter] of tiers) {
     console.log(`✓ ${label}: không có lỗi kiểu`);
   }
 }
-for (const f of TYPED_FILES) if (!fs.existsSync(path.join(PURE, f))) { console.error(`✖ TYPED_FILES có ${f} nhưng không có file này`); failed++; }
+for (const f of TYPED_FILES) {
+  if (!pureSet.has(f)) { console.error(`✖ TYPED_FILES có ${f} nhưng không có trong src/js/modules/pure/`); failed++; }
+}
+for (const f of pureFiles) {
+  if (!typedSet.has(f)) { console.error(`✖ src/js/modules/pure/${f} chưa có trong TYPED_FILES`); failed++; }
+}
+if (TYPED_FILES.length !== typedSet.size) {
+  console.error(`✖ TYPED_FILES có tên trùng lặp (${TYPED_FILES.length} vs ${typedSet.size})`);
+  failed++;
+}
 if (failed) { console.error(`\nKiểm tra kiểu: ${failed} lỗi.`); process.exit(1); }
 console.log("Kiểm tra kiểu: đạt.");

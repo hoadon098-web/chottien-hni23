@@ -1030,7 +1030,7 @@
     <div class="cloud-tabs">
       <button type="button" class="cloud-tab-btn active" id="btnCloudTabConn" data-act-click="switchCloudModalTab('conn')">🔌 Kết nối &amp; Đăng nhập</button>
       <button type="button" class="cloud-tab-btn admin-only-ui region-only-ui" id="btnCloudTabSetup" data-act-click="switchCloudModalTab('setup')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>Cấu hình &amp; Phân quyền</button>
-      <button type="button" class="cloud-tab-btn" id="btnCloudTabGuide" style="display: none;" data-act-click="switchCloudModalTab('guide')">📘 Hướng dẫn 5 phút (Netlify + Firebase)</button>
+      <button type="button" class="cloud-tab-btn" id="btnCloudTabGuide" style="display: none;" data-act-click="switchCloudModalTab('guide')">📘 Hướng dẫn 5 phút (Cloudflare / Netlify + Firebase)</button>
     </div>
 
     <!-- TAB 1: KẾT NỐI & ĐĂNG NHẬP -->
@@ -1071,7 +1071,7 @@
 
       <div id="cloudConnectedActionsBox" style="display: none; background: rgb(240, 253, 244); border: 1px solid rgb(134, 239, 172); border-radius: 8px; padding: 12px; margin-bottom: 10px;">
         <div style="font-weight:700; color:#166534; margin-bottom:4px;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Điều khiển đồng bộ trực tiếp (gộp 3 chiều theo từng ô — nhiều người cùng nhập 1 ngày không ghi đè nhau):</div>
-        <div id="cloudPwProtectNote" style="font-size: 11.5px; margin-bottom: 8px; font-weight: 600; color: rgb(22, 101, 52);" class="fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải index.html) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý). Xem thử NV &amp; Đăng xuất không cần mật khẩu.</div>
+        <div id="cloudPwProtectNote" style="font-size: 11.5px; margin-bottom: 8px; font-weight: 600; color: rgb(22, 101, 52);" class="fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải bộ file đưa lên Web) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý). Xem thử NV &amp; Đăng xuất không cần mật khẩu.</div>
         <div style="display:flex; gap:7px; flex-wrap:wrap;">
           <button type="button" class="btn-green btn-sm admin-only-ui region-strict-ui fs-min12" data-act-click="manualCloudPushAll()">⬆️ Đẩy toàn bộ dữ liệu máy này lên Cloud</button>
           <button type="button" class="btn-blue btn-sm fs-min12" data-act-click="manualCloudPullAll()">⬇️ Tải toàn bộ từ Cloud về máy này</button>
@@ -1157,7 +1157,7 @@
               <button type="button" class="btn-green btn-sm fs-min12" data-act-click="exportCloudProfileFile()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Xuất file</button>
             </div>
             <div class="cfg-action">
-              <div><strong>Bản web + app</strong><div class="cfg-muted fs-min12">Tải bộ 8 file (index.html, sw.js, manifest, biểu tượng) rồi đưa cả thư mục lên Cloudflare / Netlify.</div></div>
+              <div><strong>Bản web + app</strong><div class="cfg-muted fs-min12">Tải bộ 13 file (index.html, sw.js, manifest, font, biểu tượng, Tờ rơi, PDF, 3 gói JS) rồi đưa cả thư mục lên Cloudflare / Netlify.</div></div>
               <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="exportWebNetlifyHTML()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg>Xuất bản web</button>
             </div>
           </div>
@@ -1202,7 +1202,7 @@
               <div style="display:inline-flex; gap:4px; align-items:center;">
                 <input type="number" id="inpRemindHour" min="0" max="23" value="16" data-no-smart-zero="1" style="width:54px; min-width:54px; text-align:center;" aria-label="Giờ nhắc chốt tiền">
                 <span>:</span>
-                <input type="number" id="inpRemindMinute" min="0" max="59" value="30" data-no-smart-zero="1" style="width:54px; min-width:54px; text-align:center;" aria-label="Phút nhắc chốt tiền">
+                <input type="number" id="inpRemindMinute" min="0" max="59" value="0" data-no-smart-zero="1" style="width:54px; min-width:54px; text-align:center;" aria-label="Phút nhắc chốt tiền">
                 <span class="fs-min12 cfg-muted">(giờ VN, cần bật dòng tổng kết ở trên)</span>
               </div>
             </div>
@@ -1289,7 +1289,7 @@
               <summary style="cursor:pointer; color:#1d4ed8;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg>Đặt lại mật khẩu trực tiếp / khi nhân viên quên?</summary>
               <ol style="margin:6px 0 0 18px; padding:0;">
                 <li>Nếu đã kết nối <strong>⚡ Cloud Gateway Worker</strong> ở card trên: Admin bấm thẳng nút <strong>🔑 Đặt lại MK</strong> tại bảng danh sách bên dưới để đổi mật khẩu ngay trong app (không cần mở Firebase Console, vẫn hoạt động khi đã tắt tự đăng ký).</li>
-                <li>Nếu chưa dùng Gateway: bấm nút <strong>🔑 Mã tạm</strong> ngay tại bảng bên dưới hoặc thu quyền rồi xóa user <code>tên@hni23.vn</code> trong Firebase Console → <em>Authentication → Users</em> và tạo lại.</li>
+                <li>Nếu chưa dùng Gateway: bấm nút <strong>🎲 Mã tạm</strong> ngay tại bảng bên dưới hoặc thu quyền rồi xóa user <code>tên@hni23.vn</code> trong Firebase Console → <em>Authentication → Users</em> và tạo lại.</li>
               </ol>
               <div class="cfg-muted fs-min12" style="margin-top:4px;">Nếu còn nhớ mật khẩu cũ, người dùng tự đổi ngay bằng nút <strong>🔑 Đổi mật khẩu Cloud</strong> trên máy đang đăng nhập.</div>
             </details>
@@ -1334,7 +1334,7 @@
     <div id="cloudTabGuide" style="display:none; font-size:13px; line-height:1.55;">
       <ol style="padding-left:18px; margin:0 0 10px;">
         <li>Vào <strong>console.firebase.google.com</strong> → <strong>Add project</strong> → đặt tên (VD: <code>chot-tien-hni23</code>) → tạo (miễn phí).</li>
-        <li><strong>Authentication → Sign-in method → Email/Password → Enable</strong>.<br><strong style="color:#b91c1c;">Khuyến nghị bảo mật:</strong> Để chống người lạ tự đăng ký tài khoản rác qua API, hãy <strong>TẮT mục Settings → User actions → "Enable create (sign-up)"</strong> trong vận hành hằng ngày (tạo user trực tiếp tại <strong>Authentication → Users → Add user</strong> rồi cấp quyền bằng UID).<br><span class="cfg-muted">Chỉ bật tạm "Enable create (sign-up)" khoảng 1 phút khi Admin bấm nút <strong>🆕 Tạo &amp; cấp quyền</strong> hoặc <strong>🔑 Cấp mã tạm</strong> trong app, xong việc tắt lại ngay.</span></li>
+        <li><strong>Authentication → Sign-in method → Email/Password → Enable</strong>.<br><strong style="color:#b91c1c;">Khuyến nghị bảo mật:</strong> Để chống người lạ tự đăng ký tài khoản rác qua API, hãy <strong>TẮT mục Settings → User actions → "Enable create (sign-up)"</strong> trong vận hành hằng ngày (tạo user trực tiếp tại <strong>Authentication → Users → Add user</strong> rồi cấp quyền bằng UID).<br><span class="cfg-muted">Chỉ bật tạm "Enable create (sign-up)" khoảng 1 phút khi Admin bấm nút <strong>🆕 Tạo &amp; cấp quyền</strong> hoặc <strong>🎲 Cấp mã tạm</strong> trong app, xong việc tắt lại ngay.</span></li>
         <li><strong>Realtime Database → Create Database</strong> → máy chủ <strong>Singapore</strong> → <strong>Locked mode</strong>.</li>
         <li>Tab <strong>Rules</strong>: dán đoạn Rules bên dưới → <strong>Publish</strong>.</li>
         <li><strong>Cấp quyền:</strong> copy <strong>User UID</strong> (Authentication → Users, hoặc nút <strong>Copy UID</strong> trong app) → <strong>Realtime Database → Data</strong> → tạo <code>stores / HNI23 / roles / &lt;UID&gt;</code> = <code>"region"</code> (Admin — chỉ gán ở đây), <code>"manager"</code> hoặc <code>"staff"</code>. Sau đó Admin tự tạo / cấp quyền các tài khoản khác ngay trong app.</li>
@@ -1345,7 +1345,7 @@
       <button type="button" class="btn-blue btn-sm fs-min12" data-act-click="copyFirebaseRules()" style="margin-bottom:10px;"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Copy đoạn Rules bảo mật</button>
       <ol start="6" style="padding-left:18px; margin:0;">
         <li><strong>Project settings → Your apps → Web (&lt;/&gt;)</strong> → copy <code>firebaseConfig</code> dán vào tab <strong>Cấu hình &amp; Phân quyền</strong>, kèm <strong>Database URL</strong> (<code>https://...firebasedatabase.app</code>).</li>
-        <li><strong>Đưa lên web:</strong> bấm <strong>Tải file index.html</strong> → bỏ vào 1 thư mục → kéo thả thư mục vào <strong>app.netlify.com/drop</strong>.</li>
+        <li><strong>Đưa lên web:</strong> bấm <strong>Tải bộ file đưa lên Web</strong> → bỏ đủ 13 file vào 1 thư mục → đưa lên <strong>Cloudflare Workers Assets</strong> hoặc kéo thả thư mục vào <strong>app.netlify.com/drop</strong>.</li>
       </ol>
     </div>
 
@@ -1447,7 +1447,7 @@
       <button type="button" class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeDayLogModal()">✕ Đóng</button>
     </div>
     <p style="margin:0 0 8px; color:var(--muted); font-size:13px;">
-      Lưu 25 thao tác quan trọng gần nhất trong ngày (nạp báo cáo, khóa ngày, sửa công nợ, gán thẻ...) và đồng bộ qua Cloud.
+      Lưu 80 thao tác quan trọng gần nhất trong ngày (nạp báo cáo, khóa ngày, sửa công nợ, gán thẻ...) và đồng bộ qua Cloud.
     </p>
     <div id="dayLogContent" class="daylog-list"></div>
     <div class="modal-footer">

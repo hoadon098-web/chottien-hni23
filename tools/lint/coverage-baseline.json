@@ -1,6 +1,6 @@
 {
   "_comment": "Mức độ phủ unit test tối thiểu (%). Chỉ được tăng: node coverage.mjs --update-baseline sau khi thêm test.",
-  "lines": 69.04,
-  "branches": 72.3,
-  "functions": 68.71
+  "lines": 87.44,
+  "branches": 76.25,
+  "functions": 88.59
 }

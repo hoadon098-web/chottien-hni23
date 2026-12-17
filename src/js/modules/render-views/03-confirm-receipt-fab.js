@@ -5,8 +5,8 @@ import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
-import { closeStaffSlipModal, openStaffSlipModal } from "../print-export-storage/01-staff-slip-print.js";
-import { getHandoverActiveStaffIndices } from "../print-export-storage/02-handover.js";
+import { callChunkFn, closeChunkModal } from "../core/chunk-loader.js";
+import { getHandoverActiveStaffIndices } from "../print-export-storage/00-export-core-helpers.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { hasOwn } from "../pure/data-sanitize.js";
@@ -428,7 +428,7 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
     document.removeEventListener("keydown", onKey, true);
     setStaffSlipAfterPrint(null);
     setStaffSlipOnClose(null);
-    try { if (activeStaffSlipCtx) closeStaffSlipModal(); } catch {}
+    try { if (activeStaffSlipCtx) closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal"); } catch {}
     if (isPinned) {
       if (didPrint) {
         const stName = getDayStaffName(ensureMonth(), dayNum, slot);
@@ -445,12 +445,12 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
   };
   const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); finish(false); } };
   bd.querySelector("#btnAskPrintNo").onclick = () => finish(false);
-  bd.querySelector("#btnAskPrintYes").onclick = () => {
+  bd.querySelector("#btnAskPrintYes").onclick = async () => {
     bd.classList.remove("open");
     // hộp hỏi đã đóng -> gỡ phím Esc của hộp này (trước đây Esc khi đang ở phiếu / cảnh báo làm kết thúc phiên luôn)
     document.removeEventListener("keydown", onKey, true);
     try {
-      openStaffSlipModal(dayNum, slot);
+      await callChunkFn("export", "openStaffSlipModal", dayNum, slot);
       if (activeStaffSlipCtx) {
         setStaffSlipAfterPrint(() => finish(true));
         setStaffSlipOnClose(() => finish(false));

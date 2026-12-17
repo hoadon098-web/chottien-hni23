@@ -158,6 +158,8 @@ export const FIREBASE_SDK_VER = "13.4.0";
 
 export const PENDING_MONTH_RESETS_KEY = "hni23_pending_month_resets_v1";
 
+export const PENDING_MONTH_PRUNES_KEY = "hni23_pending_month_prunes_v1";
+
 export const PENDING_RESET_META_BASE_KEY = "hni23_pending_reset_meta_v1";
 
 export const RECENTLY_RESET_META_BASE_KEY = "hni23_recently_reset_meta_v1";
@@ -190,7 +192,7 @@ export const CLOUD_VERIFIED_UID_KEY = "hni23_cloud_verified_uid_v1";
 // Bộ nhớ bị xóa khi máy khác sửa/xóa ngày đó, khi đổi phiên đăng nhập và tự hết hạn sau 5 phút để luôn tự lành.
 export const CLOUD_PROJ_CACHE_TTL_MS = 5 * 60 * 1000;
 
-// Bộ file đưa lên web: index.html + sw.js + manifest.webmanifest + 4 biểu tượng.
+// Bộ file đưa lên web: 10 file nền (index.html, sw.js, manifest.webmanifest, 4 biểu tượng, toroi.b64, hni-fonts.css, html2canvas.min.js) + 3 khối tải lười (chunk-reports.js, chunk-export.js, chunk-admin.js) = 13 file.
 // App cài từ web chính là trang web đó (cùng địa chỉ) → dùng chung Cloud, tự lên bản mới khi web có bản mới.
 export const HNI_PWA_ICON_SPECS = [
   { name: "icon-192.png", size: 192 },
@@ -199,7 +201,9 @@ export const HNI_PWA_ICON_SPECS = [
   { name: "apple-touch-icon.png", size: 180 }
 ];
 
-export const HNI_PWA_FILES = ["index.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "toroi.b64", "hni-fonts.css"];
+export const HNI_CHUNK_FILES = ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"];
+
+export const HNI_PWA_FILES = ["index.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "toroi.b64", "hni-fonts.css", "html2canvas.min.js", ...HNI_CHUNK_FILES];
 
 // Công cụ tờ rơi (src/toroi/host.js): tờ rơi đang làm, và mẫu tiêu đề / dòng quảng cáo đồng bộ Cloud.
 // Bản sao khóa mẫu tờ rơi cho đồng bộ Cloud; src/toroi/host.js (script riêng) giữ TOROI_PRESETS_KEY cùng giá trị.

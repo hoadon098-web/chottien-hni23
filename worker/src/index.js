@@ -1,5 +1,5 @@
 /**
- * HNI23 Cloudflare Worker Gateway (V19.4)
+ * HNI23 Cloudflare Worker Gateway (V19.5)
  * Zero-dependency ES Module — runs on Cloudflare Workers & Node 22 tests.
  *
  * Tính năng:
@@ -9,12 +9,13 @@
  *  4) POST /api/notify                — Gửi thông báo Telegram / Zalo OA / Zalo Webhook có chống gửi trùng (dedupeKey).
  *     POST /api/admin/telegram-webhook — Bật lệnh tra cứu trong Telegram (/menu bảng nút, /nv, /ngay, /chuachot, /lech, /tongthang).
  *     POST /api/telegram/webhook/<id>  — Telegram gửi lệnh tới đây (kiểm tra secret_token + Chat ID được phép).
- *  5) scheduled() Cron Trigger        — Tự động tổng kết cuối ngày theo giờ Việt Nam (UTC+7) kèm ghi chú & lý do NV,
- *                                       nhắc sớm (mặc định 21:30) tên NV chưa xác nhận chốt tiền,
- *                                       và sao lưu toàn bộ dữ liệu cửa hàng mỗi đêm lên R2 (khi có binding BACKUP_BUCKET).
+ *  5) POST /api/auth/resolve-alias    — Tra cứu khóa bí danh đăng nhập có giới hạn tần suất & xác thực App Check tùy chọn.
+ *  6) scheduled() Cron Trigger        — Tự động tổng kết cuối ngày theo giờ Việt Nam (UTC+7) kèm ghi chú & lý do NV,
+ *                                       tổng kết Ca 1 lúc 16:00 cho NV chưa xác nhận chốt tiền,
+ *                                       và sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET).
  */
-// Mã nguồn chia theo chức năng trong worker/src/ (V18.3). File deploy worker/hni23-gateway.js do build.py gom lại bằng esbuild.
-import { buildCorsHeaders, getNowMs, getProjectId, jsonResponse } from "./01-config-http.js";
+// Mã nguồn chia theo chức năng trong worker/src/ (V19.5). File deploy worker/hni23-gateway.js do build.py gom lại bằng esbuild.
+import { buildCorsHeaders, clearTokenCacheForTest as clearOAuthTokenCacheForTest, getNowMs, getProjectId, jsonResponse } from "./01-config-http.js";
 import { getDbBaseUrl } from "./02-google-auth-rtdb.js";
 import { handleCreateUser, handleResetPassword } from "./05-admin-users.js";
 import { handleNotify } from "./06-notify-endpoint.js";
@@ -22,33 +23,58 @@ import { runScheduledEod } from "./07-cron-eod.js";
 import { TG_WEBHOOK_PREFIX } from "./09-telegram-texts.js";
 import { handleTelegramWebhook, handleTelegramWebhookSetup } from "./10-telegram-bot.js";
 import { runScheduledBackup } from "./11-backup-r2.js";
+import { clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled, verifyAppCheckIfEnabled } from "./12-auth-appcheck.js";
+
+export function clearTokenCacheForTest() {
+  clearOAuthTokenCacheForTest();
+  clearAliasRateCacheForTest();
+  clearAppCheckCacheForTest();
+}
 
 // Các hàm công khai (unit test & app gọi) giữ nguyên như khi Worker còn là 1 file.
-export { clearTokenCacheForTest } from "./01-config-http.js";
-export { getGoogleAccessToken } from "./02-google-auth-rtdb.js";
+export { getGoogleAccessToken, rtdbCasUpdate, rtdbRequestWithMeta } from "./02-google-auth-rtdb.js";
 export { readIdTokenAuthTimeSec, verifyGatewayCaller } from "./03-caller-auth.js";
 export { buildTelegramPayload, buildZaloPayloads, capNotifyText, setNotifySleepForTest, splitTelegramText, TG_TRUNCATED_NOTE } from "./04-notify-channels.js";
 export { isReservedNotifyDedupeKey } from "./06-notify-endpoint.js";
-export { buildCronEodReportText, buildCronRemindText, listPendingStaff, runScheduledEod, textFingerprint } from "./07-cron-eod.js";
+export { buildCronEodReportText, buildCronRemindText, listPendingStaff, mergeCronDay, runScheduledEod, textFingerprint } from "./07-cron-eod.js";
 export { applyNotifyScheduleV2, buildCronShift1Text, buildWeeklyReportText } from "./08-cron-weekly-remind.js";
 export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayText, findStaffSlots, listHd098Days, parseDayArg, parseMonthArg, parseTelegramCommand } from "./09-telegram-texts.js";
-export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, handleTelegramWebhook, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT } from "./10-telegram-bot.js";
-export { backupKeyFor, backupKeysToPrune, buildBackupDrillText, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes, verifyBackupRestorable } from "./11-backup-r2.js";
+export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, handleTelegramWebhook, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
+export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildBackupDrillText, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes, verifyBackupRestorable } from "./11-backup-r2.js";
+export { ALIAS_KEY_RE, clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled, verifyAppCheckIfEnabled } from "./12-auth-appcheck.js";
 
+function sanitizeErrorMessage(err) {
+  const raw = String((err && err.message) || err || "Unknown error").slice(0, 4096);
+  return raw
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, "[PRIVATE_KEY_REDACTED]")
+    .replace(/access_token=[^&\s"'#]+/gi, "access_token=[REDACTED]")
+    .replace(/(\/?)\bbot\d+(?::|%3A)[^/\s"'&]+/gi, "$1bot[REDACTED]")
+    .replace(/\/bot[^/\s"']+/gi, "/bot[REDACTED]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=:%-]+/gi, "Bearer [REDACTED]")
+    .slice(0, 300);
+}
+
+/**
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @param {ExecutionContext} [ctx]
+ * @param {WorkerDeps} [deps]
+ */
 export async function handleGatewayRequest(request, env, ctx, deps) {
-  if (request.method === "OPTIONS") {
+  if (request && request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: buildCorsHeaders(request, env) });
   }
 
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, "") || "/";
-
+  let path = "/";
   try {
+    const url = new URL(request.url);
+    path = url.pathname.replace(/\/+$/, "") || "/";
+
     if (request.method === "GET" && (path === "/api/health" || path === "/health" || path === "/")) {
       return jsonResponse({
         ok: true,
         service: "hni23-gateway",
-        version: "V19.4",
+        version: "V19.5",
         hasServiceAccount: Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY),
         hasFirebaseDb: Boolean(getDbBaseUrl(env)),
         // Chỉ là Telegram DỰ PHÒNG cài trên Worker. Từ V13.3 Bot Token / Chat ID cài trong app được ưu tiên
@@ -58,10 +84,37 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
         hasZaloBot: Boolean(env && env.ZALO_BOT_TOKEN && env.ZALO_CHAT_ID),
         hasZaloWebhook: Boolean(env && env.ZALO_WEBHOOK_URL),
         hasBackupBucket: Boolean(env && env.BACKUP_BUCKET),
+        hasAppCheck: isAppCheckEnabled(env),
         serverTime: new Date(getNowMs(deps)).toISOString()
       }, 200, request, env);
     }
 
+    if (request.method === "POST" && path.startsWith(TG_WEBHOOK_PREFIX)) {
+      return await handleTelegramWebhook(request, env, deps, path.slice(TG_WEBHOOK_PREFIX.length));
+    }
+
+    const isProtectedRoute = request.method === "POST" && (
+      path === "/api/auth/resolve-alias"
+      || path === "/api/admin/create-user"
+      || path === "/api/admin/reset-password"
+      || path === "/api/notify"
+      || path === "/api/admin/telegram-webhook"
+    );
+    if (isProtectedRoute) {
+      const appCheckRes = await verifyAppCheckIfEnabled(request, env, deps);
+      if (!appCheckRes.ok) {
+        return jsonResponse(
+          { ok: false, error: appCheckRes.error, message: appCheckRes.message },
+          appCheckRes.status || 401,
+          request,
+          env
+        );
+      }
+    }
+
+    if (request.method === "POST" && path === "/api/auth/resolve-alias") {
+      return await handleResolveAlias(request, env, deps);
+    }
     if (request.method === "POST" && path === "/api/admin/create-user") {
       return await handleCreateUser(request, env, deps);
     }
@@ -74,28 +127,88 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
     if (request.method === "POST" && path === "/api/admin/telegram-webhook") {
       return await handleTelegramWebhookSetup(request, env, deps);
     }
-    if (request.method === "POST" && path.startsWith(TG_WEBHOOK_PREFIX)) {
-      return await handleTelegramWebhook(request, env, deps, path.slice(TG_WEBHOOK_PREFIX.length));
-    }
 
     return jsonResponse({ ok: false, error: "NOT_FOUND", message: `Endpoint không tồn tại: ${request.method} ${path}` }, 404, request, env);
   } catch (e) {
+    const rawStatus = e && Number(e.status);
+    const status = (Number.isFinite(rawStatus) && rawStatus >= 400 && rawStatus <= 599) ? Math.trunc(rawStatus) : 500;
+    const code = (e && e.code) || "GATEWAY_ERROR";
+    const safeMsg = sanitizeErrorMessage(e);
+    const hasCustomCode = Boolean(e && e.code);
+    const message = (status >= 500 && !hasCustomCode)
+      ? "Lỗi nội bộ Worker Gateway."
+      : ((e && e.message) ? safeMsg : "Lỗi nội bộ Worker Gateway.");
+    console.error(JSON.stringify({
+      level: "error",
+      event: "gateway_fetch_error",
+      method: request && request.method ? String(request.method) : "",
+      path,
+      status,
+      code,
+      message: safeMsg
+    }));
     return jsonResponse({
       ok: false,
-      error: e.code || "GATEWAY_ERROR",
-      message: e.message || "Lỗi nội bộ Worker Gateway."
-    }, e.status || 500, request, env);
+      error: code,
+      message
+    }, status, request, env);
   }
 }
 
 export default {
+  /**
+   * @param {Request} request
+   * @param {WorkerEnv} env
+   * @param {ExecutionContext} ctx
+   */
   async fetch(request, env, ctx) {
-    return handleGatewayRequest(request, env, ctx);
+    try {
+      return await handleGatewayRequest(request, env, ctx);
+    } catch (e) {
+      console.error(JSON.stringify({
+        level: "error",
+        event: "gateway_fetch_fatal",
+        method: request && request.method ? String(request.method) : "",
+        status: 500,
+        code: (e && e.code) || "GATEWAY_ERROR",
+        message: sanitizeErrorMessage(e)
+      }));
+      return jsonResponse({ ok: false, error: "GATEWAY_ERROR", message: "Lỗi nội bộ Worker Gateway." }, 500, request, env);
+    }
   },
+  /**
+   * @param {ScheduledEvent} event
+   * @param {WorkerEnv} env
+   * @param {ExecutionContext} ctx
+   */
   async scheduled(event, env, ctx) {
+    const runTask = (taskName, fn) => fn().then(res => {
+      if (res && res.ok === false && !res.skipped) {
+        console.error(JSON.stringify({
+          level: "error",
+          event: "gateway_cron_partial_error",
+          task: taskName,
+          cron: (event && event.cron) || "",
+          failedStores: Array.isArray(res.processed)
+            ? res.processed.filter(p => p && p.ok === false).map(p => ({ storeId: p.storeId || "", error: sanitizeErrorMessage(p.error).slice(0, 150) }))
+            : []
+        }));
+      }
+      return res;
+    }).catch(e => {
+      const safeErr = sanitizeErrorMessage(e);
+      console.error(JSON.stringify({
+        level: "error",
+        event: "gateway_cron_error",
+        task: taskName,
+        cron: (event && event.cron) || "",
+        error: safeErr
+      }));
+      return { ok: false, error: safeErr };
+    });
     const promise = Promise.all([
-      runScheduledEod(event, env).catch(e => ({ ok: false, error: e.message || String(e) })),
-      runScheduledBackup(event, env).catch(e => ({ ok: false, error: e.message || String(e) }))
+      runTask("eod", () => runScheduledEod(event, env)),
+      runTask("backup", () => runScheduledBackup(event, env))
     ]);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(promise);
     return promise;

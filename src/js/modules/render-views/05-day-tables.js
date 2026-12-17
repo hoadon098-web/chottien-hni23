@@ -1,7 +1,7 @@
 // Màn hình 1 ngày: bảng Nhân viên, lưới nộp tiền, phần Quản lý cuối trang.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { isSecCollapsed, renderDepositorSelectorBar, renderMBDepositSlip, secCollapseBtnHtml } from "../core/03-depositors-mb-slip.js";
-import { getStaffFullDisplayName } from "../print-export-storage/02-handover.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { escXml } from "../print-export-storage/03-export-excel-json.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_MANAGER_ALWAYS_SHOW_KEYS, DV_ROWS } from "../pure/app-constants.js";
 import { REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
@@ -11,10 +11,7 @@ import { fmt, fmtSigned, getDiffClass, splitStaffNoteParts } from "../pure/forma
 import { normalizeStr } from "../pure/report-text.js";
 import { getMgrReceiptSig, getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
-import { renderHd098Btn } from "../reports-import/02-hd098-invoice.js";
-import { getPendingCardAdjByStaff, getPendingCardClaimState } from "../reports-import/11-card-claims.js";
-import { getCkClaimantsMap } from "../reports-import/12-ckdv-claims.js";
-import { renderBankDepositDayBadge } from "../reports-import/13-bank-deposit-reconcile.js";
+import { getCkClaimantsMap, getPendingCardAdjByStaff, getPendingCardClaimState, renderBankDepositDayBadgeCore, renderHd098Btn } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
 import { expandPaymentGroups, showAllOtherRows, showAllStaffCols, showZeroPaymentRows } from "../state/render.js";
 import { getActiveStaffSelfEditIdx, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -662,7 +659,7 @@ export function renderDayManagerBottomHtml(dv) {
       </div>
 
       ${renderDebtMergeSlipNote(dv.dayNum, dv.c)}
-      ${(!dv.isStaffRole && typeof renderBankDepositDayBadge === "function") ? renderBankDepositDayBadge(dv.dayNum) : ""}
+      ${(!dv.isStaffRole && typeof renderBankDepositDayBadgeCore === "function") ? renderBankDepositDayBadgeCore(dv.dayNum) : ""}
       ${renderDepositorSelectorBar()}
 
       <div class="grid-2">

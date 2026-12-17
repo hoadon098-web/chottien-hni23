@@ -3,7 +3,8 @@ import { addDayActivityLog, blockIfStaffCloudAccount, isEffectiveReportRowsLocke
 import { CARD_RULES } from "../pure/app-constants.js";
 import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
 import { clampImportMoneyInt, isConfiguredSlot, normalizeStr, stripAccentsVN } from "../pure/report-text.js";
-import { clearMgrTouchedStaffOverlays, closeUploadModal } from "./01-upload-parse-files.js";
+import { clearMgrTouchedStaffOverlays } from "./00-reports-core-helpers.js";
+import { closeUploadModal } from "./01-upload-parse-files.js";
 import { commitImportPayload } from "./17-import-commit-rows.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -77,11 +78,12 @@ export function undoDayImport(dayNum) {
     d.splitBM = snap.splitBM ? [...snap.splitBM] : null;
     d.splitDV = snap.splitDV ? [...snap.splitDV] : null;
     d.undoSnapshot = null;
-    if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
-    clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+    const mkNow = getMonthKey();
+    clearMgrTouchedStaffOverlays(mkNow, dayNum, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
     addDayActivityLog(dayNum, `↩ Hoàn tác nạp báo cáo (${snap.label || ""})`);
-    markDayForceOverwriteForCloud(getMonthKey(), dayNum);
-    saveDB(`${getMonthKey()}/day/${dayNum}`);
+    markDayForceOverwriteForCloud(mkNow, dayNum);
+    saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
     renderApp();
     uiAlert(`Đã hoàn tác dữ liệu Ngày ${dayNum} về trạng thái trước lần nạp báo cáo!`);
   };
@@ -228,6 +230,8 @@ export function routeManagerImportOrReconcile(payload, selectedExtras, saveExtra
 }
 
 export function openManagerReconcileModal(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames) {
+  const targetMk = (payload && payload.targetMk) || getMonthKey();
+  if (getMonthKey() !== targetMk) return;
   const m = ensureMonth();
   const { day, type, fileReportedTotal } = payload;
   const d = m.days[day];
@@ -319,6 +323,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
 
   setPendingManagerReconcileState({
     payload,
+    targetMk,
     selectedExtras: selectedExtras || [],
     saveExtraToConfig: !!saveExtraToConfig,
     replaceDayOnlyNames: replaceDayOnlyNames !== false,
@@ -431,6 +436,18 @@ export function closeManagerReconcileModal(isAuditOnly) {
 export function applyManagerReconcileSelection() {
   if (!pendingManagerReconcileState) return;
   const st = pendingManagerReconcileState;
+  const targetMk = st.targetMk || (st.payload && st.payload.targetMk);
+  if (targetMk && getMonthKey() !== targetMk) {
+    uiAlert("⚠️ Bạn vừa chuyển sang tháng khác — đã hủy áp dụng đối soát để tránh ghi nhầm tháng!");
+    closeManagerReconcileModal(false);
+    return;
+  }
+  const day = st.payload && st.payload.day;
+  if (day && isDayLocked(day)) {
+    uiAlert(`🔒 Ngày ${day} đang khóa chỉnh sửa — mở khóa trước khi áp dụng số liệu!`);
+    closeManagerReconcileModal(false);
+    return;
+  }
   const selectedSlots = Array.from(document.querySelectorAll(".mgr-reconcile-chk"))
     .filter(chk => chk.checked && !chk.disabled)
     .map(chk => Number(chk.dataset.sidx))
@@ -456,9 +473,11 @@ export function applyManagerReconcileSelection() {
 }
 
 export function openExtraStaffModal(payload) {
-  setPendingImportState(payload);
+  const targetMk = (payload && payload.targetMk) || getMonthKey();
+  const scopedPayload = (payload && payload.targetMk) ? payload : { ...payload, targetMk };
+  setPendingImportState(scopedPayload);
   const m = ensureMonth();
-  const { day, type, unknownList, knownMatchedRows } = payload;
+  const { day, type, unknownList, knownMatchedRows } = scopedPayload;
   const dateLbl = `${String(day).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}`;
 
   setHtml(document.getElementById("extraStaffDesc"), `Đã khớp <strong>${knownMatchedRows}</strong> dòng thuộc nhân viên trong danh sách <strong>Nhân sự</strong>.<br/>` +
@@ -579,6 +598,17 @@ export async function confirmExtraStaffImport(includeChecked) {
   if (!pendingImportState) return;
   if (extraStaffImportBusy) return;
   const payload = pendingImportState;
+  const targetMk = payload.targetMk;
+  if (targetMk && getMonthKey() !== targetMk) {
+    uiAlert("⚠️ Bạn vừa chuyển sang tháng khác — đã hủy nạp số liệu!");
+    closeExtraStaffModal();
+    return;
+  }
+  if (payload.day && isDayLocked(payload.day)) {
+    uiAlert(`🔒 Ngày ${payload.day} đang khóa chỉnh sửa — mở khóa trước khi nạp số liệu!`);
+    closeExtraStaffModal();
+    return;
+  }
   const selectedExtras = [];
   if (includeChecked) {
     const chks = document.querySelectorAll(".extra-staff-chk");
@@ -626,6 +656,16 @@ export async function confirmExtraStaffImport(includeChecked) {
       } finally { setExtraStaffImportBusy(false); }
       if (!okMerge) return;
       if (!pendingImportState) return;
+      if (targetMk && getMonthKey() !== targetMk) {
+        uiAlert("⚠️ Bạn vừa chuyển sang tháng khác — đã hủy nạp số liệu!");
+        closeExtraStaffModal();
+        return;
+      }
+      if (payload.day && isDayLocked(payload.day)) {
+        uiAlert(`🔒 Ngày ${payload.day} vừa bị khóa chỉnh sửa — đã hủy nạp số liệu!`);
+        closeExtraStaffModal();
+        return;
+      }
     }
   }
   if (saveCfg && selectedExtras.length) {

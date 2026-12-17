@@ -1,10 +1,13 @@
 // Service Worker Chot Tien HNI23 @@APP_VERSION@@ — tu dong tao, khong can sua
 const CACHE = "hni23-@@APP_VERSION@@";
-// Font chữ để trong cache RIÊNG, không xóa khi lên bản mới (font không đổi giữa các bản).
-// Nếu sau này đổi src/css/fonts.css thì nâng số ở tên cache này.
+// Font chữ và các gói bổ trợ nặng (~1 MB: tờ rơi, xuất PDF) để trong cache RIÊNG theo mã nội dung,
+// không tải lại khi nâng APP_VERSION nếu file không đổi (tiết kiệm 4G, đặc biệt cho máy Nhân viên).
 const FONT_CACHE = "hni-fonts-1";
 const FONT_URL = "./hni-fonts.css";
-const SHELL = ["./", "./toroi.b64", "./html2canvas.min.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+const EXTRAS_PREFIX = "hni-extras-";
+const EXTRAS_CACHE = EXTRAS_PREFIX + "@@EXTRAS_VERSION@@";
+const EXTRAS_URLS = ["./toroi.b64", "./html2canvas.min.js"];
+const SHELL = ["./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"@@CHUNKS_SHELL@@];
 self.addEventListener("install", e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u =>
@@ -14,7 +17,7 @@ self.addEventListener("install", e => {
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.indexOf("hni23-") === 0 && k !== CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => (k.indexOf("hni23-") === 0 && k !== CACHE) || (k.indexOf(EXTRAS_PREFIX) === 0 && k !== EXTRAS_CACHE)).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 function isAppPage(u) {
@@ -58,7 +61,25 @@ self.addEventListener("fetch", e => {
     }))));
     return;
   }
-  // Biểu tượng, manifest, toroi.b64, html2canvas.min.js: lấy từ mạng, bỏ qua ?v= khi lưu cache để tránh phình cache, lỗi mạng/5xx dùng bản đã lưu
+  // Gói bổ trợ lớn (toroi.b64, html2canvas.min.js): cache-first theo mã nội dung EXTRAS_VERSION, bỏ ?v= khi lưu cache
+  if (EXTRAS_URLS.some(x => u.pathname.endsWith(x.slice(1)))) {
+    const extraUrl = new URL(req.url);
+    extraUrl.searchParams.delete("v");
+    const extraKey = extraUrl.href;
+    e.respondWith(caches.open(EXTRAS_CACHE).then(c => c.match(extraKey).then(hit => hit || fetch(req.cache === "only-if-cached" ? req : new Request(req, { cache: "no-cache" })).then(res => {
+      if (res && res.ok && !res.redirected) {
+        const cp = res.clone();
+        e.waitUntil(c.put(extraKey, cp).catch(() => {}));
+        return res;
+      }
+      if (res && res.status >= 500) {
+        return c.match(req, { ignoreSearch: true }).then(old => old || res);
+      }
+      return res;
+    }).catch(() => c.match(req, { ignoreSearch: true }).then(old => old || Response.error())))));
+    return;
+  }
+  // Biểu tượng, manifest: lấy từ mạng, bỏ qua ?v= khi lưu cache để tránh phình cache, lỗi mạng/5xx dùng bản đã lưu
   const cacheUrl = new URL(req.url);
   cacheUrl.searchParams.delete("v");
   const cacheKey = cacheUrl.href;

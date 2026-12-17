@@ -48,7 +48,7 @@ def t9_01(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([_erp()])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(400)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         nv.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         nv.staff_unlock("849901")
@@ -58,7 +58,11 @@ def t9_01(h: HNI23Harness) -> None:
 
         # Đếm thiếu 500.000 -> chạm nút đáy 1 lần mở hộp giải trình (không cần chạm 2 lần)
         nv.enter_denom(6, 4, 0, 3)
-        nv.page.wait_for_timeout(300)
+        nv.wait_cloud_synced(timeout_ms=15000)
+        nv.page.wait_for_function(
+            "() => Boolean(document.querySelector('#staffConfirmFab')?.classList.contains('is-expanded'))",
+            timeout=8000,
+        )
         fab = nv.page.locator("#staffConfirmFab")
         assert "is-expanded" in (fab.get_attribute("class") or ""), "Nút xác nhận trên điện thoại phải luôn ghi rõ chữ"
         fab.tap()
@@ -68,15 +72,21 @@ def t9_01(h: HNI23Harness) -> None:
 
         # Sửa cho khớp -> chạm 1 lần ra hộp xác nhận
         nv.enter_denom(6, 4, 0, 4)
-        nv.page.wait_for_timeout(300)
+        nv.wait_cloud_synced(timeout_ms=15000)
+        nv.page.wait_for_function(
+            "() => (document.getElementById('staffConfirmFab')?.innerText || '').includes('2.000.000')",
+            timeout=8000,
+        )
         assert "2.000.000" in fab.inner_text(), "Nút đáy phải hiện số đã đếm"
         fab.tap()
-        nv.accept_dialog()
-        nv.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click()
+        nv.accept_dialog("XÁC NHẬN ĐÃ CHỐT TIỀN", timeout_ms=15000)
+        nv.page.locator("#askPrintSlipModal.open").wait_for(state="visible", timeout=15000)
+        nv.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click(timeout=15000)
+        nv.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.wait_for_function(
             "() => Array.from(document.querySelectorAll('#sec1-table tr.row-staff-confirm td')).some(el => (el.textContent || '').includes('✓'))",
-            timeout=12000,
+            timeout=15000,
         )
         mgr.lock_day()
         assert "Đã khóa ngày" in mgr.page.locator("#dayUploadBar").inner_text()
@@ -157,6 +167,24 @@ def _axe(s, label: str, counts: dict[str, int], examples: dict[str, str]) -> Non
         examples.setdefault(v["id"], f"{label}: {v['impact']} — {v['ex']}")
 
 
+def _raf_settle(s) -> None:
+    s.page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+def _wait_ui_polish_settled(s, timeout_ms: int = 12000) -> None:
+    s.page.wait_for_function(
+        """() => {
+            const hasIco = (id) => Boolean(document.querySelector('#' + id + ' svg.ui-ico'));
+            if (!hasIco('btnFeatureMenu') || !hasIco('btnCloudSync')) return false;
+            if (!document.body.classList.contains('cloud-gate-locked')) {
+                if (!document.querySelector('#app svg.ui-ico')) return false;
+            }
+            return true;
+        }""",
+        timeout=timeout_ms,
+    )
+
+
 def t9_03(h: HNI23Harness) -> None:
     ns = h.server.create_ns("t9_03")
     _seed_cloud_roles(ns, staff_slot="*")
@@ -165,6 +193,8 @@ def t9_03(h: HNI23Harness) -> None:
     gate = h.open_session(mode="cloud_gate", ns=ns, viewport=PHONE, has_touch=True)
     try:
         gate.page.wait_for_timeout(300)
+        _wait_ui_polish_settled(gate, timeout_ms=12000)
+        _raf_settle(gate)
         _axe(gate, "Màn đăng nhập", counts, examples)
     finally:
         gate.close()
@@ -177,12 +207,17 @@ def t9_03(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([_erp()])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(400)
+        mgr.wait_cloud_synced(timeout_ms=15000)
+        _wait_ui_polish_settled(mgr, timeout_ms=12000)
+        _raf_settle(mgr)
         _axe(mgr, "QL máy tính", counts, examples)
         nv.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         nv.staff_unlock("849901")
         nv.dismiss_staff_review_if_open()
-        nv.page.wait_for_timeout(300)
+        nv.wait_cloud_synced(timeout_ms=15000)
+        nv.page.locator("#staffConfirmFab").wait_for(state="visible", timeout=8000)
+        _wait_ui_polish_settled(nv, timeout_ms=12000)
+        _raf_settle(nv)
         _axe(nv, "NV điện thoại", counts, examples)
         for s in (mgr, nv):
             s.assert_no_runtime_errors()
@@ -234,6 +269,25 @@ def _close_modals(s) -> None:
       document.querySelectorAll('.hni-dlg-bd').forEach(e => e.remove()); }""")
 
 
+def _wait_modal_settled(s, timeout_ms: int = 8000) -> None:
+    s.page.locator(OPEN_MODAL_SEL).first.wait_for(state="visible", timeout=timeout_ms)
+    s.page.wait_for_function(
+        """(sel) => {
+          const all = [...document.querySelectorAll(sel)].filter(e => e.offsetParent !== null || getComputedStyle(e).position === 'fixed');
+          const top = all[all.length - 1];
+          if (!top) return false;
+          const box = top.querySelector('.modal, .hni-dlg') || top;
+          if (parseFloat(getComputedStyle(top).opacity || '1') < 0.999) return false;
+          if (parseFloat(getComputedStyle(box).opacity || '1') < 0.999) return false;
+          const done = el => typeof el.getAnimations !== 'function' || el.getAnimations({ subtree: false }).every(a => a.playState === 'finished');
+          return done(top) && done(box);
+        }""",
+        arg=OPEN_MODAL_SEL,
+        timeout=timeout_ms,
+    )
+    _raf_settle(s)
+
+
 def t9_04(h: HNI23Harness) -> None:
     ns = h.server.create_ns("t9_04")
     _seed_cloud_roles(ns, staff_slot="*")
@@ -249,26 +303,29 @@ def t9_04(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([_erp()])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(300)
+        mgr.wait_cloud_synced(timeout_ms=15000)
+        _raf_settle(mgr)
         mgr.page.evaluate(AXE_JS.read_text(encoding="utf-8") + "\n;void 0")
         for label, call in MGR_MODALS:
-            mgr.page.evaluate(f"() => {{ const r = {call}; if (r && r.catch) r.catch(() => {{}}); }}")
-            mgr.page.wait_for_timeout(350)
+            mgr.page.evaluate(f"async () => {{ await Promise.resolve({call}); }}")
+            _wait_modal_settled(mgr, timeout_ms=8000)
             if _axe_modal(mgr, label, counts, examples):
                 opened.append(label)
             _close_modals(mgr)
         # Hộp thoại riêng của app (thay confirm của trình duyệt)
         mgr.page.evaluate("() => { HNI.uiConfirm('⚠️ Kiểm tra hộp xác nhận'); }")
-        mgr.page.wait_for_timeout(150)
+        _wait_modal_settled(mgr, timeout_ms=4000)
         if _axe_modal(mgr, "Hộp xác nhận", counts, examples):
             opened.append("Hộp xác nhận")
         _close_modals(mgr)
         nv.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         nv.staff_unlock("849901")
         nv.dismiss_staff_review_if_open()
+        nv.wait_cloud_synced(timeout_ms=15000)
+        _raf_settle(nv)
         nv.page.evaluate(AXE_JS.read_text(encoding="utf-8") + "\n;void 0")
         nv.page.evaluate("() => { HNI.uiPrompt('Nhập lý do', ''); }")
-        nv.page.wait_for_timeout(150)
+        _wait_modal_settled(nv, timeout_ms=4000)
         if _axe_modal(nv, "NV: hộp nhập chữ", counts, examples):
             opened.append("NV: hộp nhập chữ")
         _close_modals(nv)
@@ -325,6 +382,8 @@ UX_JS = r"""(touch) => {
 
 def _ux_check(s, label: str, touch: bool) -> list[str]:
     s.page.wait_for_timeout(300)
+    _wait_ui_polish_settled(s, timeout_ms=12000)
+    _raf_settle(s)
     r = s.page.evaluate(UX_JS, touch)
     errs = []
     names = {"small": "nút/ô nhập nhỏ hơn chuẩn (" + ("44px cảm ứng" if touch else "32px nút, 24px ô nhập") + ", ô chọn 24px)",
@@ -355,8 +414,17 @@ def t9_05(h: HNI23Harness) -> None:
             mgr.dismiss_staff_review_if_open()
             mgr.select_date(2026, 12, 6)
             mgr.upload_smart_files([_erp()])
+            mgr.page.wait_for_function(
+                "() => Boolean(document.querySelector('.hni-dlg-bd, #managerReconcileModal.open'))",
+                timeout=15000,
+            )
+            if mgr.has_dialog():
+                mgr.accept_dialog()
+            elif mgr.page.locator("#managerReconcileModal.open").is_visible():
+                mgr.page.locator("#managerReconcileModal.open button:has-text('Chỉ xem')").click()
+                mgr.page.locator("#managerReconcileModal.open").wait_for(state="hidden", timeout=4000)
             mgr.drain_dialogs()
-            mgr.page.wait_for_timeout(400)
+            mgr.wait_cloud_synced(timeout_ms=15000)
             errs += _ux_check(mgr, f"QL ({tag})", touch)
             if touch:
                 nv = h.open_session(mode="cloud_gate", ns=ns, viewport=vp, has_touch=touch)
@@ -364,6 +432,8 @@ def t9_05(h: HNI23Harness) -> None:
                     nv.cloud_login("nv.phuong@hni23.vn", "Staff1234")
                     nv.staff_unlock("849901")
                     nv.dismiss_staff_review_if_open()
+                    nv.wait_cloud_synced(timeout_ms=15000)
+                    nv.page.locator("#staffConfirmFab").wait_for(state="visible", timeout=8000)
                     errs += _ux_check(nv, f"NV ({tag})", touch)
                     nv.assert_no_runtime_errors()
                 finally:

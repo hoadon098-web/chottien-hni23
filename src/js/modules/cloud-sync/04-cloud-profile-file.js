@@ -21,11 +21,18 @@ import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 // ==================== FILE CẤU HÌNH ĐĂNG NHẬP NHANH FIREBASE CLOUD ====================
 export function bytesToB64(bytes) { let bin = ""; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin); }
 export function b64ToBytes(b64) { const bin = atob(String(b64 || "")); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+export const CLOUD_PIN_ITER_MIN = 10000;
+export const CLOUD_PIN_ITER_MAX = 2000000;
+export function clampCloudPinIter(iter) {
+  const n = Number(iter);
+  if (!Number.isFinite(n) || n <= 0) return CLOUD_PIN_ITER;
+  return Math.max(CLOUD_PIN_ITER_MIN, Math.min(CLOUD_PIN_ITER_MAX, Math.round(n)));
+}
 export async function deriveCloudPinKey(pin, saltB64, iter) {
   const enc = new TextEncoder();
   const baseKey = await crypto.subtle.importKey("raw", enc.encode(String(pin)), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt: b64ToBytes(saltB64), iterations: iter || CLOUD_PIN_ITER, hash: "SHA-256" },
+    { name: "PBKDF2", salt: b64ToBytes(saltB64), iterations: clampCloudPinIter(iter), hash: "SHA-256" },
     baseKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
   );
 }
@@ -84,7 +91,7 @@ export function parseCloudProfileText(rawText) {
       ? parsedJson.firebaseConfig
       : parsedJson;
     storeId = String(parsedJson.storeId || cfgSrc.storeId || "HNI23").trim().replace(/[^a-zA-Z0-9_-]/g, "") || "HNI23";
-    const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId"];
+    const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "appCheckSiteKey", "gatewayUrl"];
     const extracted = {};
     keys.forEach(k => {
       if (cfgSrc[k] && typeof cfgSrc[k] === "string") extracted[k] = cfgSrc[k].trim();
@@ -105,7 +112,8 @@ export function parseCloudProfileText(rawText) {
       pinCheck = String(loginObj.pinCheck || "");
       pinAlgo = String(loginObj.pinAlgo || "");
       pinIv = String(loginObj.pinIv || "");
-      pinIter = Number(loginObj.pinIter) || 0;
+      const rawIter = Number(loginObj.pinIter);
+      pinIter = (Number.isFinite(rawIter) && rawIter > 0) ? clampCloudPinIter(rawIter) : 0;
     }
     if (Array.isArray(parsedJson.managerEmails)) {
       managerEmails = parsedJson.managerEmails.map(e => String(e || "").trim().toLowerCase()).filter(e => e.includes("@"));
@@ -206,6 +214,7 @@ export async function exportCloudProfileFileVerified(cfg) {
   const storeId = getCloudStoreId(cfg);
   delete cleanFb.storeId;
   delete cleanFb.requireCloudLogin;
+  delete cleanFb.appCheckDebugToken;
 
   let email = (cloudUser && cloudUser.email) ? cloudUser.email : ((document.getElementById("cloudLoginEmail")?.value || "").trim());
   if (!email) {
@@ -371,6 +380,8 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
     if (shouldSaveCfg) {
       const cfgToSave = { ...parsed.firebaseConfig };
       if (existingCfg && existingCfg.requireCloudLogin) cfgToSave.requireCloudLogin = true;
+      if (existingCfg && existingCfg.appCheckSiteKey && !cfgToSave.appCheckSiteKey) cfgToSave.appCheckSiteKey = existingCfg.appCheckSiteKey;
+      if (existingCfg && existingCfg.gatewayUrl && !cfgToSave.gatewayUrl) cfgToSave.gatewayUrl = existingCfg.gatewayUrl;
       saveCloudCfgToStorage(cfgToSave);
       if (sourceMode !== "gate") {
         setCloudSetupUnlocked(false);

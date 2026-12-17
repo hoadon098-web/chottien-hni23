@@ -9,8 +9,9 @@ import { escXml } from "../print-export-storage/03-export-excel-json.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { cleanIdStr, cleanTextCap, sanitizeCardClaimList, sanitizeCardPool } from "../pure/data-sanitize.js";
-import { clearMgrTouchedStaffOverlays, openUploadModal } from "./01-upload-parse-files.js";
+import { cleanIdStr, cleanTextCap, sanitizeCardPool } from "../pure/data-sanitize.js";
+import { clearMgrTouchedStaffOverlays, ensureCardClaimsArr, getCardPickItems, getPendingCardClaimState } from "./00-reports-core-helpers.js";
+import { openUploadModal } from "./01-upload-parse-files.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { fmt } from "../pure/format-vn.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
@@ -31,18 +32,29 @@ export function openCkDvDetailModal(dayNum, presetQuery) {
   setActiveCkDvDetailDay(dayNum);
   const sEl = document.getElementById("ckDvDetailSearch");
   if (sEl) sEl.value = presetQuery || "";
+  const ckEl = document.getElementById("ckDvDetailModal");
+  if (ckEl && ckEl.dataset) ckEl.dataset.targetMk = getMonthKey();
   renderCkDvDetailModal();
-  document.getElementById("ckDvDetailModal").classList.add("open");
+  if (ckEl) ckEl.classList.add("open");
 }
 
 export function closeCkDvDetailModal() {
   setActiveCkDvDetailDay(null);
-  document.getElementById("ckDvDetailModal").classList.remove("open");
+  const ckEl = document.getElementById("ckDvDetailModal");
+  if (ckEl) {
+    if (ckEl.dataset) delete ckEl.dataset.targetMk;
+    ckEl.classList.remove("open");
+  }
 }
 
 export function reuploadCkDvFromModal() {
   const dayNum = activeCkDvDetailDay;
   if (!dayNum) return;
+  const ckEl = document.getElementById("ckDvDetailModal");
+  if (ckEl && ckEl.dataset && ckEl.dataset.targetMk && getMonthKey() !== ckEl.dataset.targetMk) {
+    closeCkDvDetailModal();
+    return;
+  }
   if (isDayLocked(dayNum)) {
     uiAlert(`Ngày ${dayNum} đang khóa chỉnh sửa. Hãy mở khóa ngày trước khi Upload lại file CK DV!`);
     return;
@@ -52,10 +64,6 @@ export function reuploadCkDvFromModal() {
 }
 
 // ==================== NV NHẬN KHOẢN THẺ DO NV KHÁC LÊN HỘ (QUẢN LÝ DUYỆT SAU) ====================
-export function ensureCardClaimsArr(d) {
-  if (!Array.isArray(d.cardClaims) || d.cardClaims.length !== 9) d.cardClaims = Array.from({ length: 9 }, (_, s) => sanitizeCardClaimList(d.cardClaims?.[s], s));
-  for (let s = 0; s < 9; s++) if (!Array.isArray(d.cardClaims[s])) d.cardClaims[s] = [];
-}
 export function mergeCardPoolInto(d, incoming) {
   if (!d) return 0;
   const legacyToNew = new Map();
@@ -222,56 +230,6 @@ export function mergeCardPoolInto(d, incoming) {
   d.cardPool = cur.slice(0, 800);
   return added > 0 ? added : (itemsOrClaimsMutated ? 1 : 0);
 }
-// Danh sách khoản để chọn: khoản đã nạp vào bảng (cardItems) + khoản chỉ có trong báo cáo chung (NV đứng tên chưa nạp)
-export function getCardPickItems(d) {
-  const items = (Array.isArray(d?.cardItems) ? d.cardItems : []).filter(it => it && it.id).map(it => ({ ...it, poolOnly: false }));
-  const ids = new Set(items.map(it => it.id));
-  (Array.isArray(d?.cardPool) ? d.cardPool : []).forEach(p => {
-    if (!p || !p.id || ids.has(p.id)) return;
-    ids.add(p.id);
-    items.push({ id: p.id, key: p.key, staffIdx: Number.isInteger(Number(p.owner)) ? Number(p.owner) : -1, amount: p.amount, detail: p.detail, ownerName: p.ownerName || "", poolOnly: true });
-  });
-  return items;
-}
-export function getPendingCardClaimState(d) {
-  const adjVals = {};
-  const list = [];
-  const items = getCardPickItems(d);
-  if (!items.length || !Array.isArray(d?.cardClaims)) return { adjVals, list, byId: {} };
-  const itemById = new Map();
-  items.forEach(x => { if (x && x.id && !itemById.has(x.id)) itemById.set(x.id, x); });
-  const byId = {};
-  for (let s = 0; s < 9; s++) {
-    (Array.isArray(d.cardClaims[s]) ? d.cardClaims[s] : []).forEach(c => {
-      const it = itemById.get(c.id);
-      if (!it || Number(it.staffIdx) === s) return; // đã được duyệt / gán cho chính NV này / mất khoản -> bỏ qua
-      // khoản đã nạp vào bảng: trừ tạm khỏi NV đang giữ; khoản chỉ có trong báo cáo chung: chỉ cộng tạm cho NV xin nhận
-      const holder = it.poolOnly ? -1 : Number(it.staffIdx);
-      (byId[c.id] = byId[c.id] || []).push({ slot: s, from: holder, ts: Number(c.ts) || 0, id: c.id, item: it });
-    });
-  }
-  Object.values(byId).forEach(arr => {
-    arr.sort((a, b) => a.ts - b.ts || a.slot - b.slot);
-    arr.forEach((c, i) => {
-      c.dup = arr.length > 1;
-      c.counted = i === 0;
-      list.push(c);
-      if (!c.counted) return;
-      const amt = Math.round(Number(c.item.amount) || 0);
-      const k = c.item.key;
-      if (!adjVals[k]) adjVals[k] = Array(9).fill(0);
-      adjVals[k][c.slot] += amt;
-      if (c.from >= 0 && c.from <= 8) adjVals[k][c.from] -= amt;
-    });
-  });
-  return { adjVals, list, byId };
-}
-export function getPendingCardAdjByStaff(d) {
-  const out = Array(9).fill(0);
-  const { adjVals } = getPendingCardClaimState(d);
-  Object.keys(adjVals).forEach(k => adjVals[k].forEach((v, s) => { out[s] += v; }));
-  return out;
-}
 
 export function ensureCardPickModalEl() {
   let el = document.getElementById("cardPickModal");
@@ -309,7 +267,7 @@ export function openCardPickModal(dayNum, onlyPending) {
     return;
   }
   const el = ensureCardPickModalEl();
-  setCardPickCtx({ dayNum, onlyPending: !!onlyPending });
+  setCardPickCtx({ dayNum, onlyPending: !!onlyPending, targetMk: getMonthKey() });
   const s = document.getElementById("cardPickSearch"); if (s) s.value = "";
   const op = document.getElementById("cardPickOnlyPending"); if (op) op.checked = !!onlyPending;
   renderCardPickModal();
@@ -392,9 +350,12 @@ export function renderCardPickModal() {
   }
 }
 export async function toggleMyCardClaim(dayNum, id, el) {
-  let m = ensureMonth(); let d = m.days[dayNum];
-  const slot = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);
+  const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
+  const targetMk = modalMk || getMonthKey();
   const revert = () => { if (el) el.checked = !el.checked; };
+  if (modalMk && getMonthKey() !== modalMk) { revert(); closeCardPickModal(); return; }
+  let m = ensureMonth(); let d = m.days[dayNum];
+  const slot = getActiveStaffSelfEditIdx(targetMk, dayNum);
   if (!d) { revert(); return; }
   const blk = getStaffEditBlockReason(dayNum);
   if (blk) {
@@ -416,6 +377,7 @@ export async function toggleMyCardClaim(dayNum, id, el) {
     if (others.length) {
       const names = others.map(c => { const stf = getEffectiveStaffForDay(m, dayNum, c.slot); return stf.name; }).join(", ");
       if (!(await uiConfirm(`⚠️ Nhân viên ${names} đã xin nhận khoản thẻ này:\n${fmt(amt)} đ • ${it.detail || ""}\n\nBạn có muốn thay đổi (xin nhận khoản này là của bạn) không?\nKhoản sẽ bị đánh dấu TRÙNG để Quản lý quyết định.`))) { revert(); return; }
+      if (getMonthKey() !== targetMk) { revert(); closeCardPickModal(); return; }
       m = ensureMonth(); d = m.days[dayNum];
       if (!d) { revert(); return; }
       const postBlk = getStaffEditBlockReason(dayNum);
@@ -425,7 +387,7 @@ export async function toggleMyCardClaim(dayNum, id, el) {
         else uiAlert(postBlk.msg);
         return;
       }
-      if (getActiveStaffSelfEditIdx(getMonthKey(), dayNum) !== slot) { revert(); return; }
+      if (getActiveStaffSelfEditIdx(targetMk, dayNum) !== slot) { revert(); return; }
       it = getCardPickItems(d).find(x => x && x.id === id);
       if (!it || Number(it.staffIdx) === slot) { revert(); renderCardPickModal(); return; }
       ensureCardClaimsArr(d);
@@ -440,20 +402,25 @@ export async function toggleMyCardClaim(dayNum, id, el) {
   if (mine) d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
   else d.cardClaims[slot].push({ id, from: Number(it.staffIdx), ts: nowTs });
   d.splitBM = null; d.splitDV = null;
-  if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
+  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
   addDayActivityLog(dayNum, `💳 ${name} ${mine ? "bỏ xin nhận" : "xin nhận"} khoản thẻ ${fmt(amt)}đ do ${ownerName} lên hộ (chờ QL duyệt)`);
-  saveDB(`${getMonthKey()}/day/${dayNum}`);
+  const mkNow = getMonthKey();
+  saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   renderApp();
   renderCardPickModal();
 }
 export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
   if (blockIfStaffCloudAccount("Duyệt khoản thẻ lên hộ")) return;
+  const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
+  const targetMk = modalMk || getMonthKey();
+  if (modalMk && getMonthKey() !== modalMk) { closeCardPickModal(); return; }
   let m = ensureMonth(); let d = m.days[dayNum];
   if (!d || isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi duyệt."); return; }
   ensureCardClaimsArr(d);
   const claim = d.cardClaims[slot].find(c => c.id === id);
   if (!claim) return;
   const refreshAfterConfirm = () => {
+    if (getMonthKey() !== targetMk) { closeCardPickModal(); return false; }
     m = ensureMonth(); d = m.days[dayNum];
     if (!d || isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi duyệt."); return false; }
     ensureCardClaimsArr(d);
@@ -481,6 +448,10 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       d.vals[pickIt.key][slot] = (Number(d.vals[pickIt.key][slot]) || 0) + amt;
       if (!Array.isArray(d.cardItems)) d.cardItems = [];
       d.cardItems.push({ id: pickIt.id, key: pickIt.key, staffIdx: slot, amount: amt, detail: pickIt.detail || "" });
+      if (Array.isArray(d.cardPool)) {
+        const cleanTo = cleanTextCap(toName, 60);
+        d.cardPool.forEach(p => { if (p && p.id === id) { p.owner = slot; p.ownerName = cleanTo; } });
+      }
       for (let s = 0; s < 9; s++) d.cardClaims[s] = d.cardClaims[s].filter(c => c.id !== id);
       clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]);
       addDayActivityLog(dayNum, `✅ QL duyệt khoản thẻ ${fmt(amt)}đ (${ownerTxt} lên hộ) → ${toName}`);
@@ -496,8 +467,9 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ`);
     }
     d.splitBM = null; d.splitDV = null;
-    if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
-    saveDB(`${getMonthKey()}/day/${dayNum}`); renderApp(); renderCardPickModal();
+    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+    const mkNow = getMonthKey();
+    saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`); renderApp(); renderCardPickModal();
     return;
   }
   let it = (d.cardItems || []).find(x => x && x.id === id);
@@ -532,6 +504,10 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
     d.vals[k][fromIdx] = (Number(d.vals[k][fromIdx]) || 0) - amt;
     d.vals[k][slot] = (Number(d.vals[k][slot]) || 0) + amt;
     it.staffIdx = slot;
+    if (Array.isArray(d.cardPool)) {
+      const cleanTo = cleanTextCap(toName, 60);
+      d.cardPool.forEach(p => { if (p && p.id === id) { p.owner = slot; p.ownerName = cleanTo; } });
+    }
     // khoản đã có chủ mới -> mọi yêu cầu khác về khoản này hết hiệu lực
     for (let s = 0; s < 9; s++) d.cardClaims[s] = d.cardClaims[s].filter(c => c.id !== id);
     clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [fromIdx, slot]);
@@ -548,8 +524,9 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
     addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ (giữ cho ${fromName})`);
   }
   d.splitBM = null; d.splitDV = null;
-  if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(dayNum);
-  saveDB(`${getMonthKey()}/day/${dayNum}`);
+  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mkNow = getMonthKey();
+  saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   renderApp();
   renderCardPickModal();
 }

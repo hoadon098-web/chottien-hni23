@@ -1,6 +1,6 @@
 import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
 import { CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, CLOUD_SHARED_MACHINE_KEY, FIREBASE_SDK_VER } from "../pure/app-keys.js";
-import { cloudAuthPersistenceMode, cloudUser, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
+import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, cloudUser, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
 import { decodeCloudCfgFromStorage, saveCloudCfgToStorage } from "./01-cloud-config-core.js";
 import { getManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { isPinnedPersonalStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -13,28 +13,34 @@ import { toroiApi } from "../core/toroi-bridge.js";
 // Nạp Firebase SDK, cấu hình Cloud đã lưu, chế độ giữ phiên đăng nhập (máy chung / máy cá nhân), thông báo lỗi Auth,
 // và dựng nội dung 2 nút bảo mật (security / securityPublic). (V16.1: phần gộp số đã chuyển sang lõi thuần, nay là src/js/modules/pure/sync-core.js)
 export function getSavedCloudConfig() {
+  let emb = null;
+  try {
+    const embEl = document.getElementById("hni23-cloud-config");
+    if (embEl) {
+      const txt = (embEl.textContent || "").trim();
+      if (txt && txt !== "{}") {
+        const ep = JSON.parse(txt);
+        if (ep && ep.apiKey && ep.databaseURL) emb = ep;
+      }
+    }
+  } catch {}
   try {
     const raw = localStorage.getItem(CLOUD_CFG_STORAGE_KEY);
     if (raw) {
       const parsed = decodeCloudCfgFromStorage(raw);
       if (parsed && parsed.apiKey && parsed.databaseURL) {
         if (!String(raw).startsWith(CLOUD_CFG_ENC_PREFIX)) saveCloudCfgToStorage(parsed); // tự nâng cấp bản lưu cũ
+        if (emb && (!emb.storeId || !parsed.storeId || emb.storeId === parsed.storeId)
+            && (!emb.projectId || !parsed.projectId || emb.projectId === parsed.projectId)) {
+          if (emb.appCheckSiteKey && (!parsed.appCheckSiteKey || emb.requireCloudLogin)) parsed.appCheckSiteKey = emb.appCheckSiteKey;
+          if (emb.gatewayUrl && (!parsed.gatewayUrl || emb.requireCloudLogin)) parsed.gatewayUrl = emb.gatewayUrl;
+        }
         return parsed;
       }
     }
   } catch {}
   // Kiểm tra cấu hình nhúng sẵn trong file index.html (khi triển khai lên Web Netlify)
-  try {
-    const embEl = document.getElementById("hni23-cloud-config");
-    if (embEl) {
-      const txt = (embEl.textContent || "").trim();
-      if (txt && txt !== "{}") {
-        const parsed = JSON.parse(txt);
-        if (parsed && parsed.apiKey && parsed.databaseURL) return parsed;
-      }
-    }
-  } catch {}
-  return null;
+  return emb;
 }
 
 // web chỉ dùng cho 1 cửa hàng HNI23 (đã bỏ chuyển cửa hàng)
@@ -45,7 +51,7 @@ export function getCloudStoreId(cfg) {
 export function parseFirebaseConfigInput(rawText, dbUrlOverride, storeIdInput) {
   const txt = String(rawText || "").trim();
   const cfg = {};
-  const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId"];
+  const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "appCheckSiteKey", "gatewayUrl"];
   // Thử parse JSON thuần trước
   try {
     const asJson = JSON.parse(txt);
@@ -100,34 +106,95 @@ export function loadScriptOnce(url) {
   }));
 }
 
-export async function ensureFirebaseSDKLoaded() {
-  if (window.firebase && typeof window.firebase.initializeApp === "function"
-      && typeof window.firebase.auth === "function"
-      && typeof window.firebase.database === "function") {
-    return true;
+export function getCloudAppCheckSiteKey(cfgOpt) {
+  const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
+  return String((cfg && cfg.appCheckSiteKey) || "").trim();
+}
+
+export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
+  const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
+  const needAppCheck = !!(opts && opts.withAppCheck && getCloudAppCheckSiteKey(cfgOpt));
+  const coreReady = !!(window.firebase && typeof window.firebase.initializeApp === "function"
+    && typeof window.firebase.auth === "function"
+    && typeof window.firebase.database === "function");
+  if (!coreReady) {
+    // Không chặn sớm khi mất mạng — bản Web có Service Worker (sw.js) sẽ nạp Firebase SDK từ bộ nhớ đệm để vẫn mở được Offline
+    if (!fbSdkPromise) {
+      setFbSdkPromise((async () => {
+        // TẢI SONG SONG các file SDK (app -> auth -> database).
+        // Thẻ <script async=false> chèn cùng lúc vẫn CHẠY đúng thứ tự chèn, nên app luôn chạy trước auth / database.
+        const need = [];
+        if (!window.firebase || typeof window.firebase.initializeApp !== "function") need.push(`${base}/firebase-app-compat.js`);
+        if (!window.firebase || typeof window.firebase.auth !== "function") need.push(`${base}/firebase-auth-compat.js`);
+        if (!window.firebase || typeof window.firebase.database !== "function") need.push(`${base}/firebase-database-compat.js`);
+        need.forEach(u => runtimeLoadedScripts.delete(u));
+        await Promise.all(need.map(u => loadScriptOnce(u)));
+        if (!window.firebase || typeof window.firebase.auth !== "function" || typeof window.firebase.database !== "function") {
+          throw new Error("Thư viện Firebase SDK chưa khởi tạo đầy đủ. Vui lòng bấm Ctrl + F5 để tải lại trang.");
+        }
+      })().catch(err => {
+        setFbSdkPromise(null);
+        throw err;
+      }));
+    }
+    await fbSdkPromise;
   }
-  // Không chặn sớm khi mất mạng — bản Web có Service Worker (sw.js) sẽ nạp Firebase SDK từ bộ nhớ đệm để vẫn mở được Offline
-  if (!fbSdkPromise) {
-    setFbSdkPromise((async () => {
-      const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
-      // TẢI SONG SONG 3 file SDK (trước đây tải lần lượt app -> auth -> database: 3 lượt chờ mạng).
-      // Thẻ <script async=false> chèn cùng lúc vẫn CHẠY đúng thứ tự chèn, nên app luôn chạy trước auth / database.
-      const need = [];
-      if (!window.firebase || typeof window.firebase.initializeApp !== "function") need.push(`${base}/firebase-app-compat.js`);
-      if (!window.firebase || typeof window.firebase.auth !== "function") need.push(`${base}/firebase-auth-compat.js`);
-      if (!window.firebase || typeof window.firebase.database !== "function") need.push(`${base}/firebase-database-compat.js`);
-      need.forEach(u => runtimeLoadedScripts.delete(u));
-      await Promise.all(need.map(u => loadScriptOnce(u)));
-      if (!window.firebase || typeof window.firebase.auth !== "function" || typeof window.firebase.database !== "function") {
-        throw new Error("Thư viện Firebase SDK chưa khởi tạo đầy đủ. Vui lòng bấm Ctrl + F5 để tải lại trang.");
-      }
-    })().catch(err => {
-      setFbSdkPromise(null);
-      throw err;
-    }));
+  if (needAppCheck && (!window.firebase || typeof window.firebase.appCheck !== "function")) {
+    const acUrl = `${base}/firebase-app-check-compat.js`;
+    try { await loadScriptOnce(acUrl); } catch (e) { console.warn("App Check SDK không tải được (bỏ qua):", e); }
   }
-  await fbSdkPromise;
   return true;
+}
+
+export async function activateAppCheckOnInstance(cfgOpt) {
+  const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
+  const siteKey = getCloudAppCheckSiteKey(cfg);
+  if (!siteKey || !fbApp) return false;
+  const acKey = `${fbApp.name}|${siteKey}`;
+  if (cloudAppCheckActivatedKey === acKey) return true;
+  await ensureFirebaseSDKLoaded(cfg, { withAppCheck: true });
+  const dbgTok = String((cfg && cfg.appCheckDebugToken) || "").trim();
+  const host = (typeof location !== "undefined" && location.hostname) ? String(location.hostname).toLowerCase() : "";
+  if (dbgTok && (host === "localhost" || host === "127.0.0.1" || host === "[::1]") && typeof self !== "undefined") {
+    /** @type {any} */ (self).FIREBASE_APPCHECK_DEBUG_TOKEN = dbgTok === "true" ? true : dbgTok;
+  }
+  if (typeof fbApp.appCheck === "function") {
+    try {
+      const ac = fbApp.appCheck();
+      if (window.firebase && window.firebase.appCheck && typeof window.firebase.appCheck.ReCaptchaV3Provider === "function") {
+        ac.activate(new window.firebase.appCheck.ReCaptchaV3Provider(siteKey), true);
+      } else {
+        ac.activate(siteKey, true);
+      }
+      setCloudAppCheckActivatedKey(acKey);
+      return true;
+    } catch (acErr) {
+      console.warn("App Check activation skipped:", acErr);
+    }
+  }
+  return false;
+}
+
+export async function getFirebaseAppCheckToken(forceRefresh) {
+  const cfg = getSavedCloudConfig();
+  const siteKey = getCloudAppCheckSiteKey(cfg);
+  if (!siteKey) return "";
+  let tid = null;
+  try {
+    if (fbApp && cloudAppCheckActivatedKey !== `${fbApp.name}|${siteKey}`) {
+      await activateAppCheckOnInstance(cfg);
+    }
+    if (fbApp && typeof fbApp.appCheck === "function") {
+      const res = await Promise.race([
+        Promise.resolve(fbApp.appCheck().getToken(!!forceRefresh)).finally(() => { if (tid) clearTimeout(tid); }),
+        new Promise(resolve => { tid = setTimeout(() => resolve(null), 4000); })
+      ]);
+      return String((res && res.token) || "").trim();
+    }
+  } catch {
+    if (tid) clearTimeout(tid);
+  }
+  return "";
 }
 
 export function isCloudSharedMachinePref() {

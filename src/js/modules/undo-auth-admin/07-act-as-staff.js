@@ -2,24 +2,17 @@ import { DAY_LOG_MAX } from "../pure/app-constants.js";
 import { MANAGER_SESSION_MS, REPORT_LOCK_STORAGE_KEY } from "../pure/app-keys.js";
 import { blockIfNotRegion, closeStaffErpUnlockModal, hasFullManagerPrivilege, isAuthenticatedCloudManager, isRealStaffAccount, isRegionManager, isStaffCloudAccount, lockStaffSelfEditNow, openStaffErpUnlockModal } from "./06-staff-code-unlock.js";
 import { cancelScheduledCloudPush, pushDirtyChangesToCloud, scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
-import { closeBccsCcqModal } from "../reports-import/07-bccs-ccq.js";
-import { closeCardDetailModal } from "../reports-import/10-month-search-card-detail.js";
-import { closeCkDvDetailModal } from "../reports-import/11-card-claims.js";
+import { closeChunkModal } from "../core/chunk-loader.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { closeClearDataModal } from "../data-mutations/07-clear-data.js";
 import { getMonthKey, invalidatePerfCaches, safeStorageSet, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { closeDepositorManagerModal } from "../core/03-depositors-mb-slip.js";
-import { closeExtraStaffModal, closeManagerReconcileModal } from "../reports-import/06-import-commit.js";
 import { closeFeatureMenu, escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
-import { closeHandoverModal } from "../print-export-storage/02-handover.js";
-import { closeImportJsonModal } from "../print-export-storage/04-month-backup-storage.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { closeMonthSettingsModal, renderMonthSettingsContent, renderStaffPopupContent } from "../render-views/07-summary-settings-views.js";
 import { closePwModal } from "../print-export-storage/05-file-password.js";
 import { closeStaffPwModal, isStaffProtected, openStaffPwModal } from "../print-export-storage/06-staff-password.js";
-import { closeStaffSlipModal } from "../print-export-storage/01-staff-slip-print.js";
-import { closeUploadModal } from "../reports-import/01-upload-parse-files.js";
 import { cloudForceOverwriteKeys, cloudPushNeedsRetry, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear, db, setCurrentMonth, setCurrentTab, setCurrentYear, setDb } from "../state/core.js";
 import { flushActiveInputBeforeAction, markLocalUpdatedAndSync } from "../print-export-storage/07-folder-sync-portable.js";
@@ -30,7 +23,8 @@ import { lockCloudSetupPanel, renderCloudSetupLockState, requireStaffPwForCloud,
 import { managerActAsStaffSlot, managerPreviewStaffMode, managerSessionTick, managerSessionUntil, previewDeferredCloudPull, previewSavedNav, previewSavedRealDbJson, previewSavedRedoStack, previewSavedUndoStack, redoHistoryStack, reportUnlockTagMem, setManagerActAsStaffSlot, setManagerPreviewStaffMode, setManagerSessionTick, setManagerSessionUntil, setMonthSettingsUnlocked, setPreviewDeferredCloudPull, setPreviewSavedNav, setPreviewSavedRealDbJson, setPreviewSavedRedoStack, setPreviewSavedUndoStack, setRedoHistoryStack, setReportUnlockTagMem, setUndoHistoryStack, staffSelfEditCtx, undoHistoryStack } from "../state/undo-auth-admin.js";
 import { pingDeviceStatusNow } from "./03-device-presence.js";
 import { pullAllCloudToLocal } from "../cloud-sync/10-pull-auth.js";
-import { readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { vnDateParts } from "../pure/format-vn.js";
 import { saveManagerEmailsList, showMgrSessionChip } from "./02-roles-login-session.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { setHtml } from "../core/safe-html.js";
@@ -43,7 +37,7 @@ export function openActAsStaffPicker() {
   if (managerPreviewStaffMode) { uiAlert("Đang ở chế độ Xem thử — bấm [↩ Thoát xem thử] trước."); return; }
   if (isManagerActingAsStaff()) exitActAsStaff(true);
   const m = ensureMonth();
-  const dayNum = String(currentTab).startsWith("day-") ? Number(String(currentTab).replace("day-", "")) : Math.min(new Date().getDate(), new Date(currentYear, currentMonth, 0).getDate());
+  const dayNum = String(currentTab).startsWith("day-") ? Number(String(currentTab).replace("day-", "")) : Math.min(vnDateParts(getCloudNowMs()).day, new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate());
   const list = [];
   for (let i = 0; i < 9; i++) {
     const st = getEffectiveStaffForDay(m, dayNum, i);
@@ -72,7 +66,7 @@ export function enterActAsStaff(slot) {
   const md = document.getElementById("actAsStaffModal"); if (md) md.classList.remove("open");
   setManagerActAsStaffSlot(slot);
   closeFeatureMenu();
-  if (!String(currentTab).startsWith("day-")) setCurrentTab("day-" + Math.min(new Date().getDate(), new Date(currentYear, currentMonth, 0).getDate()));
+  if (!String(currentTab).startsWith("day-")) setCurrentTab("day-" + Math.min(vnDateParts(getCloudNowMs()).day, new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate()));
   setUndoHistoryStack([]); setRedoHistoryStack([]);
   const dayNum = Number(String(currentTab).replace("day-", ""));
   const name = getDayStaffName(ensureMonth(), dayNum, slot);
@@ -123,11 +117,11 @@ export function resetManagerStaffPreviewSandbox() {
   setUndoHistoryStack([]);
   setRedoHistoryStack([]);
   invalidatePerfCaches();
-  closeUploadModal();
-  closeExtraStaffModal();
-  closeBccsCcqModal();
-  closeCardDetailModal();
-  closeCkDvDetailModal();
+  closeChunkModal("reports", "closeUploadModal", "uploadModal");
+  closeChunkModal("reports", "closeExtraStaffModal", "extraStaffModal");
+  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
+  closeChunkModal("reports", "closeCardDetailModal", "cardDetailModal");
+  closeChunkModal("reports", "closeCkDvDetailModal", "ckDvDetailModal");
   renderTabs();
   renderApp();
   showQuickToast("🔄 Đã xóa sạch dữ liệu & file test — đưa Sandbox về trạng thái sạch ban đầu!");
@@ -171,26 +165,26 @@ export function toggleManagerStaffPreview(enable) {
     closeMonthSettingsModal();
     closeDepositorManagerModal();
     closeClearDataModal();
-    closeImportJsonModal();
+    closeChunkModal("export", "closeImportJsonModal", "importJsonModal");
     closePwModal();
     closeStaffPwModal();
     if (currentTab === "merge") {
-      const maxD = new Date(currentYear, currentMonth, 0).getDate();
-      setCurrentTab("day-" + Math.min(maxD, new Date().getDate()));
+      const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
+      setCurrentTab("day-" + Math.min(maxD, vnDateParts(getCloudNowMs()).day));
     }
   } else {
     // Thoát Sandbox: HỦY toàn bộ dữ liệu test (kể cả file đã nạp thử) và khôi phục 100% dữ liệu thật
     setManagerPreviewStaffMode(false);
     closeStaffErpUnlockModal(true);
     staffSelfEditCtx.erpCode = "";
-    closeUploadModal();
-    closeExtraStaffModal();
-    closeManagerReconcileModal();
-    closeBccsCcqModal();
-    closeCardDetailModal();
-    closeCkDvDetailModal();
-    closeStaffSlipModal();
-    closeHandoverModal();
+    closeChunkModal("reports", "closeUploadModal", "uploadModal");
+    closeChunkModal("reports", "closeExtraStaffModal", "extraStaffModal");
+    closeChunkModal("reports", "closeManagerReconcileModal", "managerReconcileModal");
+    closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
+    closeChunkModal("reports", "closeCardDetailModal", "cardDetailModal");
+    closeChunkModal("reports", "closeCkDvDetailModal", "ckDvDetailModal");
+    closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal");
+    closeChunkModal("export", "closeHandoverModal", "handoverModal");
 
     if (previewSavedRealDbJson !== null) {
       try { setDb(JSON.parse(previewSavedRealDbJson)); } catch {}
@@ -488,11 +482,11 @@ export function addDayActivityLog(dayNum, msg) {
   const d = m.days[dayNum];
   if (!d) return;
   if (!Array.isArray(d.dayLog)) d.dayLog = [];
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const nowMs = getCloudNowMs();
+  const timeStr = new Date(nowMs).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const who = (cloudUser && cloudUser.email) ? cloudUser.email.split("@")[0] : "Máy quầy";
   const actAsPrefix = (typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff()) ? `[QL làm thay ${getDayStaffName(m, dayNum, managerActAsStaffSlot)}] ` : "";
-  d.dayLog.push({ ts: now.getTime(), time: timeStr, who, msg: actAsPrefix + String(msg || "") });
+  d.dayLog.push({ ts: nowMs, time: timeStr, who, msg: actAsPrefix + String(msg || "") });
   if (d.dayLog.length > DAY_LOG_MAX) d.dayLog = d.dayLog.slice(-DAY_LOG_MAX);
 }
 

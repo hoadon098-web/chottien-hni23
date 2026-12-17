@@ -1,3 +1,4 @@
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
@@ -8,7 +9,7 @@ import { clampMoneyInt } from "../pure/data-sanitize.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { getDayStaffName } from "../pure/day-staff.js";
-import { getPendingCardClaimState } from "./11-card-claims.js";
+import { getPendingCardClaimState } from "./00-reports-core-helpers.js";
 import { matchStaffIndex } from "./05-staff-matching.js";
 import { normalizeStr, parseNumberVN, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
 import { parseBankTxDateTime } from "./13-bank-deposit-reconcile.js";
@@ -82,8 +83,10 @@ export function parseCardPaymentReportMulti(lines, fileName) {
     const cols = splitReportLine(src[li]);
     const c0 = stripAccentsVN(cols[0] || "").trim();
     if (c0.startsWith("tong cong")) {
+      // Tổng cộng = TIỀN THU − |TIỀN CHI| (cùng cách tính tiền ròng từng dòng giao dịch bên dưới).
       const v = parseNumberVN(cols[col.thu]);
-      if (!isNaN(v)) fileTotal = clampMoneyInt(v);
+      const vChi = col.chi >= 0 ? parseNumberVN(cols[col.chi]) : NaN;
+      if (!isNaN(v) || !isNaN(vChi)) fileTotal = clampMoneyInt((isNaN(v) ? 0 : v) - (isNaN(vChi) ? 0 : Math.abs(vChi)));
       continue;
     }
     const dt = parseBankTxDateTime(cols[col.ngay]);
@@ -114,23 +117,47 @@ export function buildCardRecData(parsedFiles, year, month) {
   const rows = [];
   let otherMonth = 0;
   const files = [];
-  (parsedFiles || []).forEach(pf => {
-    if (!pf || !pf.ok) return;
+  const validFiles = (parsedFiles || []).filter(pf => pf && pf.ok);
+  const hasAnyFileTotal = validFiles.some(pf => Number.isFinite(pf.fileTotal));
+  let fileTotal = hasAnyFileTotal ? 0 : null;
+  validFiles.forEach(pf => {
     files.push(pf.fileName);
     const dupInFile = {};
+    let pfRetainedCount = 0;
+    let pfRetainedAmt = 0;
+    let pfDupAmt = 0;
+    let pfOtherMonthAmt = 0;
     pf.rows.forEach(r => {
-      if (r.y !== year || r.mo !== month) { otherMonth++; return; }
-      const base = [r.d, cardRecNormRef(r.maPhieu), cardRecNormRef(r.hd), r.typeLabel, r.amt].join("|");
+      if (r.y !== year || r.mo !== month) {
+        otherMonth++;
+        pfOtherMonthAmt += r.amt;
+        return;
+      }
+      const cashierKey = cardRecNormRef(r.cashierCode || r.cashier || r.cashierName);
+      const custKey = cardRecNormRef(r.cust);
+      const base = [r.d, cardRecNormRef(r.maPhieu), cardRecNormRef(r.hd), cashierKey, custKey, r.typeLabel, r.amt].join("|");
       const n = (dupInFile[base] = (dupInFile[base] || 0) + 1);
       const k = `${base}#${n}`;
-      if (seen.has(k)) return;
+      if (seen.has(k)) {
+        pfDupAmt += r.amt;
+        return;
+      }
       seen.add(k);
       rows.push(r);
+      pfRetainedCount++;
+      pfRetainedAmt += r.amt;
     });
+    if (pfRetainedCount > 0 && fileTotal !== null) {
+      if (Number.isFinite(pf.fileTotal)) {
+        fileTotal += pf.fileTotal - pfDupAmt - pfOtherMonthAmt;
+      } else if (hasAnyFileTotal) {
+        fileTotal += pfRetainedAmt;
+      }
+    }
   });
+  if (fileTotal !== null) fileTotal = clampMoneyInt(fileTotal);
   const unknownTypes = {};
   rows.forEach(r => { if (!r.key) unknownTypes[r.typeLabel || "(trống)"] = (unknownTypes[r.typeLabel || "(trống)"] || 0) + r.amt; });
-  const fileTotal = (parsedFiles || []).reduce((a, pf) => a + (pf && pf.ok && pf.fileTotal ? pf.fileTotal : 0), 0);
   return { files, y: year, mo: month, rows, otherMonth, unknownTypes, fileTotal };
 }
 
@@ -151,6 +178,7 @@ export function reconcileCardReport(data, m, opts) {
   };
   for (let day = minD; day <= maxD; day++) {
     const rep = byDay[day] || [];
+    const repSupported = rep.filter(r => !!r.key);
     const dRec = m && m.days ? m.days[day] : null;
     const d = (dRec && typeof dRec === "object") ? dRec : null;
     // Số trong app theo loại thẻ và theo nhân viên (có tính tạm khoản thẻ NV khác lên hộ đang chờ duyệt)
@@ -169,8 +197,8 @@ export function reconcileCardReport(data, m, opts) {
     keys.forEach(k => { repByKey[k] = 0; });
     const repStaff = {}; // slot hoặc "?tên" -> { name, amt, s }
     const repCell = {}; // "slot|key" -> { s, name, key, amt }
-    rep.forEach(r => {
-      if (r.key) repByKey[r.key] += r.amt;
+    repSupported.forEach(r => {
+      repByKey[r.key] += r.amt;
       let s = -1;
       if (r.cashier && d) { try { s = matchStaffIndex(r.cashier, m, day); } catch { s = -1; } }
       const sk = s >= 0 ? String(s) : `?${r.cashierCode || r.cashierName}`;
@@ -179,11 +207,9 @@ export function reconcileCardReport(data, m, opts) {
       repStaff[sk].amt += r.amt;
       r._slot = s;
       r._staffName = nm;
-      if (r.key) {
-        const ck = `${sk}|${r.key}`;
-        if (!repCell[ck]) repCell[ck] = { s, name: nm, key: r.key, amt: 0 };
-        repCell[ck].amt += r.amt;
-      }
+      const ck = `${sk}|${r.key}`;
+      if (!repCell[ck]) repCell[ck] = { s, name: nm, key: r.key, amt: 0 };
+      repCell[ck].amt += r.amt;
     });
     // Lệch chi tiết từng ô (nhân viên × loại thẻ)
     const cellDiffs = [];
@@ -201,9 +227,9 @@ export function reconcileCardReport(data, m, opts) {
         if (app) cellDiffs.push({ s, name: staffNameOf(day, s), key: k, rep: 0, app, diff: app });
       }
     });
-    const repTotal = rep.reduce((a, r) => a + (r.key ? r.amt : 0), 0);
+    const repTotal = repSupported.reduce((a, r) => a + r.amt, 0);
     const appTotal = keys.reduce((a, k) => a + appByKey[k], 0);
-    if (!rep.length && !appTotal) continue;
+    if (!repSupported.length && !appTotal) continue;
     const keyDiffs = keys.filter(k => repByKey[k] !== appByKey[k]).map(k => ({ key: k, label: cardRecLabel(k), rep: repByKey[k], app: appByKey[k], diff: appByKey[k] - repByKey[k] }));
     const staffDiffs = [];
     const slotsSeen = new Set();
@@ -231,19 +257,19 @@ export function reconcileCardReport(data, m, opts) {
         });
         return left;
       };
-      repLeft.push(...pass(pass(rep.filter(r => r.key), true), false));
+      repLeft.push(...pass(pass(repSupported, true), false));
       repOnly = repLeft;
       appOnly = items.filter((_, i) => !used.has(i)).map(it => ({ key: it.key, amt: clampMoneyInt(it.amount), detail: String(it.detail || ""), s: Number(it.staffIdx) }));
     }
     let st;
     if (!keyDiffs.length) st = staffDiffs.length ? "staff" : "ok";
     else if (!appTotal && repTotal) st = "missing";
-    else if (appTotal && !rep.length) st = "extra";
+    else if (appTotal && !repSupported.length) st = "extra";
     else st = "diff";
     out.counts[st]++;
     out.totals.rep += repTotal;
     out.totals.app += appTotal;
-    const dayRow = { day, st, rep: repTotal, app: appTotal, diff: appTotal - repTotal, count: rep.length, keyDiffs, staffDiffs, cellDiffs, repOnly, appOnly, hasItems: items.length > 0 };
+    const dayRow = { day, st, rep: repTotal, app: appTotal, diff: appTotal - repTotal, count: repSupported.length, keyDiffs, staffDiffs, cellDiffs, repOnly, appOnly, hasItems: items.length > 0 };
     out.rows.push(dayRow);
     // Chia từng chỗ lệch vào trường hợp kiểm tra: lệch ở khoản nào, ngày nào, của ai
     const keyDiffSet = new Set(keyDiffs.map(x => x.key));
@@ -307,6 +333,8 @@ export function openCardReconcileModal() {
   if (blockIfStaffCloudAccount("Đối chiếu báo cáo thanh toán thẻ")) return;
   flushActiveInputBeforeAction();
   const el = ensureCardReconcileModalEl();
+  el.dataset.targetMk = getMonthKey();
+  el.dataset.openSeq = String((parseInt(el.dataset.openSeq || "0", 10) || 0) + 1);
   const dim = new Date(currentYear, currentMonth, 0).getDate();
   cardRecFilter.from = 1; cardRecFilter.to = dim;
   renderCardReconcileBody();
@@ -314,7 +342,11 @@ export function openCardReconcileModal() {
 }
 export function closeCardReconcileModal() {
   const el = document.getElementById("cardReconcileModal");
-  if (el) el.classList.remove("open");
+  if (el) {
+    el.classList.remove("open");
+    el.dataset.openSeq = String((parseInt(el.dataset.openSeq || "0", 10) || 0) + 1);
+    el.dataset.targetMk = "";
+  }
 }
 
 export function setCardRecFilter(field, val) {
@@ -414,7 +446,7 @@ export function renderCardReconcileBody() {
       <div class="summary-kpi-item"><div class="sk-lbl">Trạng thái ngày</div>
         <div style="font-size:12.5px; line-height:1.6;">✅ Khớp: <strong>${c.ok}</strong><br>🔀 Lệch người nhập: <strong>${c.staff}</strong><br>⚠️ Lệch số tiền: <strong>${c.diff}</strong><br>🚨 Chưa nhập / không có: <strong>${c.missing + c.extra}</strong></div></div>
     </div>
-    <div style="font-size:11.5px; color:#64748b; margin-top:4px;">File: ${escXml(data.files.join(", "))}${data.fileTotal ? ` • Dòng Tổng cộng trong file: ${fmt(data.fileTotal)} đ` : ""}${data.otherMonth ? ` • bỏ qua ${data.otherMonth} GD khác tháng` : ""}</div>
+    <div style="font-size:11.5px; color:#64748b; margin-top:4px;">File: ${escXml(data.files.join(", "))}${Number.isFinite(data.fileTotal) ? ` • Dòng Tổng cộng trong file: ${fmt(data.fileTotal)} đ` : ""}${data.otherMonth ? ` • bỏ qua ${data.otherMonth} GD khác tháng` : ""}</div>
     ${unk.length ? `<div style="margin-top:6px; padding:6px 8px; border:1px solid #fcd34d; background:#fffbeb; border-radius:6px; font-size:12.5px;">Loại thẻ không thuộc 12 nhóm của app (không tính vào so sánh): ${unk.map(([k, v]) => `${escXml(k)} ${fmt(v)} đ`).join(" • ")}</div>` : ""}`;
   }
 
@@ -463,17 +495,27 @@ export async function handleCardReconcileFiles(fileList) {
   if (blockIfStaffCloudAccount("Nạp báo cáo thẻ để đối chiếu")) return;
   const files = Array.from(fileList || []).filter(Boolean);
   if (!files.length) return;
+  const modalEl = document.getElementById("cardReconcileModal");
+  const wasOpen = !!(modalEl && modalEl.classList.contains("open"));
+  const targetMk = (modalEl && modalEl.dataset.targetMk) || getMonthKey();
+  const openSeq = (modalEl && modalEl.dataset.openSeq) || "";
+  if (getMonthKey() !== targetMk) { closeCardReconcileModal(); return; }
+  const isStale = () => getMonthKey() !== targetMk || (wasOpen && (!modalEl || !modalEl.classList.contains("open") || modalEl.dataset.openSeq !== openSeq));
   const errs = [], parsed = [];
   for (const file of files) {
+    if (isStale()) { if (getMonthKey() !== targetMk) closeCardReconcileModal(); return; }
     try {
       const text = await readReportFileToText(file);
+      if (isStale()) { if (getMonthKey() !== targetMk) closeCardReconcileModal(); return; }
       const res = parseCardPaymentReportMulti(text.split(/\r\n?|\n/).filter(l => l.trim()), file.name || "file");
       if (!res.ok) { errs.push(`${file.name}: ${res.error}`); continue; }
       parsed.push(res);
     } catch (e) {
+      if (isStale()) { if (getMonthKey() !== targetMk) closeCardReconcileModal(); return; }
       errs.push(`${file.name}: ${e && e.message ? e.message : e}`);
     }
   }
+  if (isStale()) { if (getMonthKey() !== targetMk) closeCardReconcileModal(); return; }
   if (parsed.length) applyCardRecParsedFiles(parsed);
   renderCardReconcileBody();
   if (errs.length) uiAlert("Một số file không đọc được:\n\n" + errs.join("\n"));

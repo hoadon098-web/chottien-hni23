@@ -6,13 +6,32 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const crypto = require("node:crypto");
 
-const workerUrl = pathToFileURL(path.resolve(__dirname, "../worker/hni23-gateway.js")).href;
+const fs = require("node:fs");
+const zlib = require("node:zlib");
+const { execFileSync } = require("node:child_process");
+
+const workerUrl = pathToFileURL(path.resolve(__dirname, "../worker/src/index.js")).href;
+const bundleWorkerUrl = pathToFileURL(path.resolve(__dirname, "../worker/hni23-gateway.js")).href;
 
 let gw = null;
+let bundleGw = null;
 let testPrivatePem = "";
+
+function makeTestJwt(uid, authTimeSec = 1700000000, extra = {}) {
+  const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  return `${b64u({ alg: "RS256", typ: "JWT" })}.${b64u({ sub: uid, user_id: uid, auth_time: authTimeSec, ...(extra || {}) })}.sig`;
+}
+
+const TOK_REGION = makeTestJwt("uid_region");
+const TOK_MGR = makeTestJwt("uid_mgr");
+const TOK_STAFF = makeTestJwt("uid_staff");
+const TOK_OFF = makeTestJwt("uid_off");
+const TOK_LOCKED = makeTestJwt("uid_locked");
+const TOK_NOROLE = makeTestJwt("uid_norole");
 
 before(async () => {
   gw = await import(workerUrl);
+  bundleGw = await import(bundleWorkerUrl);
   const { privateKey } = crypto.generateKeyPairSync("rsa", {
     modulusLength: 2048,
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
@@ -23,7 +42,9 @@ before(async () => {
 
 beforeEach(() => {
   if (gw) gw.clearTokenCacheForTest();
+  if (bundleGw && bundleGw.clearTokenCacheForTest) bundleGw.clearTokenCacheForTest();
   if (gw && gw.setNotifySleepForTest) gw.setNotifySleepForTest(async () => {});
+  if (bundleGw && bundleGw.setNotifySleepForTest) bundleGw.setNotifySleepForTest(async () => {});
 });
 
 function makeEnv(extra) {
@@ -38,6 +59,27 @@ function makeEnv(extra) {
   };
 }
 
+const FIXED_NOW_MS = Date.parse("2026-12-07T10:00:00+07:00");
+
+async function withMockedNow(nowMs, fn) {
+  const OrigDate = globalThis.Date;
+  class MockDate extends OrigDate {
+    constructor(...args) {
+      if (args.length === 0) super(nowMs);
+      else super(...args);
+    }
+    static now() { return nowMs; }
+  }
+  globalThis.Date = new Proxy(MockDate, {
+    apply() { return new OrigDate(nowMs).toString(); }
+  });
+  try {
+    return await fn();
+  } finally {
+    globalThis.Date = OrigDate;
+  }
+}
+
 function createMockBackend(initialDb) {
   const db = JSON.parse(JSON.stringify(initialDb || {}));
   const users = new Map([
@@ -47,13 +89,18 @@ function createMockBackend(initialDb) {
     ["uid_orphan", { localId: "uid_orphan", email: "orphan@hni23.local", disabled: false }]
   ]);
   const tokens = {
-    tok_region: "uid_region",
-    tok_mgr: "uid_mgr",
-    tok_staff: "uid_staff"
+    [TOK_REGION]: "uid_region",
+    [TOK_MGR]: "uid_mgr",
+    [TOK_STAFF]: "uid_staff"
   };
   const tgCalls = [];
   const zaloCalls = [];
   let seq = 1;
+
+  function computeEtag(v) {
+    if (v === null || v === undefined) return "null_etag";
+    return crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex");
+  }
 
   function getPath(pathStr) {
     const parts = pathStr.split("/").filter(Boolean);
@@ -83,6 +130,7 @@ function createMockBackend(initialDb) {
   const mockFetch = async (urlRaw, opts) => {
     const u = new URL(String(urlRaw));
     const method = ((opts && opts.method) || "GET").toUpperCase();
+    const hdrs = (opts && opts.headers) || {};
     const rawBody = opts && opts.body ? String(opts.body) : "";
     let jsonBody = null;
     if (rawBody && !rawBody.startsWith("grant_type=")) {
@@ -139,18 +187,31 @@ function createMockBackend(initialDb) {
       const p = u.pathname.replace(/^\//, "").replace(/\.json$/, "");
       if (method === "GET") {
         const v = getPath(p);
+        const wantEtag = hdrs["X-Firebase-ETag"] === "true" || hdrs["x-firebase-etag"] === "true";
+        const resHdrs = wantEtag ? { ETag: computeEtag(v) } : {};
         if (u.searchParams.get("shallow") === "true" && v && typeof v === "object") {
           const sh = {};
           Object.keys(v).forEach(k => { sh[k] = true; });
-          return new Response(JSON.stringify(sh), { status: 200 });
+          return new Response(JSON.stringify(sh), { status: 200, headers: resHdrs });
         }
-        return new Response(JSON.stringify(v), { status: 200 });
+        return new Response(JSON.stringify(v), { status: 200, headers: resHdrs });
       }
       if (method === "PUT") {
+        const ifMatch = hdrs["If-Match"] || hdrs["if-match"];
+        const curEtag = computeEtag(getPath(p));
+        if (ifMatch !== undefined && ifMatch !== "" && ifMatch !== curEtag) {
+          return new Response(JSON.stringify({ error: "Precondition Failed" }), { status: 412, headers: { ETag: curEtag } });
+        }
         setPath(p, jsonBody);
-        return new Response(JSON.stringify(jsonBody), { status: 200 });
+        const wantEtag = hdrs["X-Firebase-ETag"] === "true" || hdrs["x-firebase-etag"] === "true" || ifMatch !== undefined;
+        return new Response(JSON.stringify(jsonBody), { status: 200, headers: wantEtag ? { ETag: computeEtag(getPath(p)) } : {} });
       }
       if (method === "DELETE") {
+        const ifMatch = hdrs["If-Match"] || hdrs["if-match"];
+        const curEtag = computeEtag(getPath(p));
+        if (ifMatch !== undefined && ifMatch !== "" && ifMatch !== curEtag) {
+          return new Response(JSON.stringify({ error: "Precondition Failed" }), { status: 412, headers: { ETag: curEtag } });
+        }
         setPath(p, null);
         return new Response(JSON.stringify(null), { status: 200 });
       }
@@ -179,7 +240,7 @@ function createMockBackend(initialDb) {
 describe("Cloudflare Worker Gateway (V12.5)", () => {
   it("GET /api/health trả trạng thái kết nối & channels", async () => {
     const env = makeEnv({ TELEGRAM_BOT_TOKEN: "tg_t", TELEGRAM_CHAT_ID: "-1001" });
-    const res = await gw.handleGatewayRequest(new Request("https://gw.example/api/health"), env, null, {});
+    const res = await gw.handleGatewayRequest(new Request("https://gw.example/api/health"), env, null, { now: () => FIXED_NOW_MS });
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.ok, true);
@@ -206,7 +267,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // 1. Staff bị chặn 403
     const rStaff = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_staff" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_STAFF}` },
       body: JSON.stringify({ storeId: "hni23", email: "a1@hni23.local", password: "Password1" })
     }), env, null, deps);
     assert.equal(rStaff.status, 403);
@@ -214,7 +275,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // 2. Manager bị chặn 403
     const rMgr = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_mgr" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_MGR}` },
       body: JSON.stringify({ storeId: "hni23", email: "a1@hni23.local", password: "Password1" })
     }), env, null, deps);
     assert.equal(rMgr.status, 403);
@@ -222,7 +283,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // 3. Admin (region) tạo tài khoản mới thành công & bật mustChangePw = true (boolean hợp Firebase Rules)
     const rCreate = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_region" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_REGION}` },
       body: JSON.stringify({ storeId: "hni23", email: "nv.hoa@hni23.local", password: "Password1", displayName: "Hoa", mustChangePw: true })
     }), env, null, deps);
     assert.equal(rCreate.status, 200);
@@ -235,7 +296,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // 4. Safe reclaim TK orphan không thuộc cửa hàng nào
     const rReclaim = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_region" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_REGION}` },
       body: JSON.stringify({ storeId: "hni23", email: "orphan@hni23.local", password: "NewPass99", mustChangePw: false })
     }), env, null, deps);
     assert.equal(rReclaim.status, 200);
@@ -246,14 +307,14 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // 5. Từ chối chiếm quyền TK đã có trong cửa hàng này hoặc cửa hàng khác
     const rConflictInStore = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_region" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_REGION}` },
       body: JSON.stringify({ storeId: "hni23", email: "nv@hni23.vn", password: "Password1" })
     }), env, null, deps);
     assert.equal(rConflictInStore.status, 409);
 
     const rConflictOther = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_region" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_REGION}` },
       body: JSON.stringify({ storeId: "hni23", email: "other@hni23.local", password: "Password1" })
     }), env, null, deps);
     assert.equal(rConflictOther.status, 409);
@@ -276,7 +337,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // Không cho Manager đặt lại MK user (chỉ region/admin)
     const rMgr = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/reset-password", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_mgr" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_MGR}` },
       body: JSON.stringify({ storeId: "hni23", uid: "uid_staff", newPassword: "Reset123" })
     }), env, null, deps);
     assert.equal(rMgr.status, 403);
@@ -284,7 +345,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // Không cho reset user cửa hàng khác
     const rOut = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/reset-password", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_region" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_REGION}` },
       body: JSON.stringify({ storeId: "hni23", uid: "uid_outsider", newPassword: "Reset123" })
     }), env, null, deps);
     assert.equal(rOut.status, 404);
@@ -292,7 +353,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // Admin reset thành công
     const rOk = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/reset-password", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_region" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_REGION}` },
       body: JSON.stringify({ storeId: "hni23", uid: "uid_staff", newPassword: "Reset123", mustChangePw: true })
     }), env, null, deps);
     assert.equal(rOk.status, 200);
@@ -320,7 +381,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
 
     const req1 = new Request("https://gw.example/api/notify", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_staff" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_STAFF}` },
       body: JSON.stringify({ storeId: "hni23", eventType: "staff_close", text: "NV chốt lúc 21:30 lệch -50.000đ", dedupeKey: "close_d7_s0_1" })
     });
     const res1 = await gw.handleGatewayRequest(req1, env, null, deps);
@@ -335,7 +396,7 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     // Gửi lặp cùng dedupeKey -> trả deduped: true và KHÔNG spam lại Telegram/Zalo
     const req2 = new Request("https://gw.example/api/notify", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer tok_staff" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${TOK_STAFF}` },
       body: JSON.stringify({ storeId: "hni23", eventType: "staff_close", text: "NV chốt lúc 21:30 lệch -50.000đ", dedupeKey: "close_d7_s0_1" })
     });
     const res2 = await gw.handleGatewayRequest(req2, env, null, deps);
@@ -512,35 +573,35 @@ describe("Worker Gateway — xác thực, CORS & định tuyến", () => {
     const pre = await gw.handleGatewayRequest(new Request("https://gw.example/api/notify", {
       method: "OPTIONS",
       headers: { Origin: "https://b.hni23.vn" }
-    }), env, null, {});
+    }), env, null, { now: () => FIXED_NOW_MS });
     assert.equal(pre.status, 204);
     assert.equal(pre.headers.get("Access-Control-Allow-Origin"), "https://b.hni23.vn");
     assert.match(pre.headers.get("Access-Control-Allow-Headers"), /Authorization/);
 
     const evil = await gw.handleGatewayRequest(new Request("https://gw.example/api/health", {
       headers: { Origin: "https://evil.example" }
-    }), env, null, {});
+    }), env, null, { now: () => FIXED_NOW_MS });
     assert.equal(evil.headers.get("Access-Control-Allow-Origin"), "https://a.hni23.vn");
     assert.equal(evil.headers.get("Cache-Control"), "no-store");
   });
 
   it("Đường dẫn / phương thức không tồn tại trả 404 NOT_FOUND", async () => {
     const env = makeEnv();
-    const r1 = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user"), env, null, {});
+    const r1 = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/create-user"), env, null, { now: () => FIXED_NOW_MS });
     assert.equal(r1.status, 404);
     assert.equal((await r1.json()).error, "NOT_FOUND");
-    const r2 = await gw.handleGatewayRequest(postJson("/api/unknown", {}, "tok_region"), env, null, {});
+    const r2 = await gw.handleGatewayRequest(postJson("/api/unknown", {}, TOK_REGION), env, null, { now: () => FIXED_NOW_MS });
     assert.equal(r2.status, 404);
   });
 
   it("Health báo thiếu Service Account; endpoint cần SA trả 500 WORKER_MISCONFIGURED", async () => {
     const env = { FIREBASE_DB_URL: "https://test-hni23-default-rtdb.firebaseio.com" };
-    const h = await gw.handleGatewayRequest(new Request("https://gw.example/health/"), env, null, {});
+    const h = await gw.handleGatewayRequest(new Request("https://gw.example/health/"), env, null, { now: () => FIXED_NOW_MS });
     const hj = await h.json();
     assert.equal(hj.hasServiceAccount, false);
     assert.equal(hj.hasTelegram, false);
 
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "x" }, "tok_staff"), env, null, {});
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "x" }, TOK_STAFF), env, null, { now: () => FIXED_NOW_MS });
     assert.equal(r.status, 500);
     assert.equal((await r.json()).error, "WORKER_MISCONFIGURED");
   });
@@ -551,7 +612,7 @@ describe("Worker Gateway — xác thực, CORS & định tuyến", () => {
 
     const failing = wrapFetch(mock.mockFetch, [["oauth2.googleapis.com", async () =>
       new Response(JSON.stringify({ error: "invalid_grant", error_description: "Invalid JWT Signature." }), { status: 400 })]]);
-    const rFail = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "a" }, "tok_staff"), env, null, { fetch: failing, now: () => 1700000000000 });
+    const rFail = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "a" }, TOK_STAFF), env, null, { fetch: failing, now: () => 1700000000000 });
     assert.equal(rFail.status, 502);
     const jf = await rFail.json();
     assert.equal(jf.error, "GOOGLE_OAUTH_FAILED");
@@ -559,8 +620,8 @@ describe("Worker Gateway — xác thực, CORS & định tuyến", () => {
 
     const counting = wrapFetch(mock.mockFetch, []);
     const deps = { fetch: counting, now: () => 1700000000000 };
-    await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "a" }, "tok_staff"), env, null, deps);
-    await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "b" }, "tok_staff"), env, null, deps);
+    await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "a" }, TOK_STAFF), env, null, deps);
+    await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "b" }, TOK_STAFF), env, null, deps);
     const oauthCalls = counting.calls.filter(c => c.href.includes("oauth2.googleapis.com")).length;
     assert.equal(oauthCalls, 1, "access token phải được tái sử dụng từ cache");
   });
@@ -570,7 +631,7 @@ describe("Worker Gateway — xác thực, CORS & định tuyến", () => {
       const mock = createMockBackend(baseStore());
       mock.users.set("uid_locked", { localId: "uid_locked", email: "locked@hni23.vn", disabled: true });
       mock.users.set("uid_norole", { localId: "uid_norole", email: "norole@hni23.vn", disabled: false });
-      const extraTokens = { tok_locked: "uid_locked", tok_norole: "uid_norole" };
+      const extraTokens = { [TOK_LOCKED]: "uid_locked", [TOK_NOROLE]: "uid_norole" };
       const f = wrapFetch(mock.mockFetch, [["accounts:lookup", async (href, opts) => {
         const b = JSON.parse(opts.body);
         if (b.idToken && extraTokens[b.idToken]) {
@@ -582,11 +643,11 @@ describe("Worker Gateway — xác thực, CORS & định tuyến", () => {
       const deps = { fetch: f, now: () => 1700000000000 };
       const body = { storeId: "hni23", email: "x1@hni23.local", password: "Password1", uid: "uid_staff", newPassword: "Reset123", text: "hello" };
 
-      const rJson = await gw.handleGatewayRequest(postJson(ep, "{not json", "tok_region"), env, null, deps);
+      const rJson = await gw.handleGatewayRequest(postJson(ep, "{not json", TOK_REGION), env, null, deps);
       assert.equal(rJson.status, 400);
       assert.equal((await rJson.json()).error, "INVALID_JSON");
 
-      const rStore = await gw.handleGatewayRequest(postJson(ep, { ...body, storeId: "../hni23" }, "tok_region"), env, null, deps);
+      const rStore = await gw.handleGatewayRequest(postJson(ep, { ...body, storeId: "../hni23" }, TOK_REGION), env, null, deps);
       assert.equal(rStore.status, 400);
       assert.equal((await rStore.json()).error, "INVALID_STORE_ID");
 
@@ -598,11 +659,11 @@ describe("Worker Gateway — xác thực, CORS & định tuyến", () => {
       assert.equal(rBadTok.status, 401);
       assert.equal((await rBadTok.json()).error, "INVALID_ID_TOKEN");
 
-      const rLocked = await gw.handleGatewayRequest(postJson(ep, body, "tok_locked"), env, null, deps);
+      const rLocked = await gw.handleGatewayRequest(postJson(ep, body, TOK_LOCKED), env, null, deps);
       assert.equal(rLocked.status, 401);
       assert.equal((await rLocked.json()).error, "USER_DISABLED_OR_MISSING");
 
-      const rNoRole = await gw.handleGatewayRequest(postJson(ep, body, "tok_norole"), env, null, deps);
+      const rNoRole = await gw.handleGatewayRequest(postJson(ep, body, TOK_NOROLE), env, null, deps);
       assert.equal(rNoRole.status, 403);
       assert.equal((await rNoRole.json()).error, "FORBIDDEN_ROLE");
 
@@ -621,11 +682,11 @@ describe("Worker Gateway — tạo tài khoản (nhánh lỗi)", () => {
     const env = makeEnv();
     const deps = { fetch: f, now: () => 1700000000000 };
 
-    const rEmail = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "khong-hop-le", password: "Password1" }, "tok_region"), env, null, deps);
+    const rEmail = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "khong-hop-le", password: "Password1" }, TOK_REGION), env, null, deps);
     assert.equal(rEmail.status, 400);
     assert.equal((await rEmail.json()).error, "INVALID_EMAIL");
 
-    const rPw = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "ok@hni23.local", password: "12345" }, "tok_region"), env, null, deps);
+    const rPw = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "ok@hni23.local", password: "12345" }, TOK_REGION), env, null, deps);
     assert.equal(rPw.status, 400);
     assert.equal((await rPw.json()).error, "WEAK_PASSWORD");
 
@@ -640,7 +701,7 @@ describe("Worker Gateway — tạo tài khoản (nhánh lỗi)", () => {
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
     const r = await gw.handleGatewayRequest(postJson("/api/admin/create-user", {
       storeId: "hni23", email: "  NV.Moi@HNI23.local ", password: "Password1", displayName: "Mới", mustChangePw: false
-    }, "tok_region"), env, null, deps);
+    }, TOK_REGION), env, null, deps);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.email, "nv.moi@hni23.local", "email phải được chuẩn hóa chữ thường & trim");
@@ -661,7 +722,7 @@ describe("Worker Gateway — tạo tài khoản (nhánh lỗi)", () => {
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
     const r = await gw.handleGatewayRequest(postJson("/api/admin/create-user", {
       storeId: "hni23", email: "orphan@hni23.local", password: "NewPass99", mustChangePw: false
-    }, "tok_region"), env, null, deps);
+    }, TOK_REGION), env, null, deps);
     assert.equal(r.status, 200);
     assert.equal((await r.json()).reclaimed, true);
     assert.equal(mock.users.get("uid_orphan").password, "NewPass99");
@@ -672,7 +733,7 @@ describe("Worker Gateway — tạo tài khoản (nhánh lỗi)", () => {
       new Response(JSON.stringify({ error: { message: "TOO_MANY_ATTEMPTS_TRY_LATER" } }), { status: 400 })]]);
     const rFail = await gw.handleGatewayRequest(postJson("/api/admin/create-user", {
       storeId: "hni23", email: "x2@hni23.local", password: "Password1"
-    }, "tok_region"), env, null, { fetch: f, now: () => 1700000000000 });
+    }, TOK_REGION), env, null, { fetch: f, now: () => 1700000000000 });
     assert.equal(rFail.status, 400);
     const jf = await rFail.json();
     assert.equal(jf.error, "CREATE_USER_FAILED");
@@ -690,7 +751,7 @@ describe("Worker Gateway — tạo tài khoản (nhánh lỗi)", () => {
     ]);
     const r = await gw.handleGatewayRequest(postJson("/api/admin/create-user", {
       storeId: "hni23", email: "ghost@hni23.local", password: "Password1"
-    }, "tok_region"), makeEnv(), null, { fetch: f, now: () => 1700000000000 });
+    }, TOK_REGION), makeEnv(), null, { fetch: f, now: () => 1700000000000 });
     assert.equal(r.status, 409);
     assert.equal((await r.json()).error, "EMAIL_EXISTS_LOOKUP_FAILED");
   });
@@ -716,7 +777,7 @@ describe("Worker Gateway — đặt lại mật khẩu (nhánh lỗi & biên)", 
     const deps = { fetch: mock.mockFetch, now: () => 1700000030000 };
     const r = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", {
       storeId: "hni23", email: "NV@hni23.vn", newPassword: "Reset456", mustChangePw: false
-    }, "tok_region"), env, null, deps);
+    }, TOK_REGION), env, null, deps);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.uid, "uid_staff");
@@ -735,15 +796,15 @@ describe("Worker Gateway — đặt lại mật khẩu (nhánh lỗi & biên)", 
     const env = makeEnv();
     const deps = { fetch: mock.mockFetch, now: () => 1700000030000 };
 
-    const rWeak = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "123" }, "tok_region"), env, null, deps);
+    const rWeak = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "123" }, TOK_REGION), env, null, deps);
     assert.equal(rWeak.status, 400);
     assert.equal((await rWeak.json()).error, "WEAK_PASSWORD");
 
-    const rMissing = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", newPassword: "Reset123" }, "tok_region"), env, null, deps);
+    const rMissing = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", newPassword: "Reset123" }, TOK_REGION), env, null, deps);
     assert.equal(rMissing.status, 400);
     assert.equal((await rMissing.json()).error, "MISSING_TARGET_UID");
 
-    const rUnknown = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", email: "khongco@hni23.vn", newPassword: "Reset123" }, "tok_region"), env, null, deps);
+    const rUnknown = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", email: "khongco@hni23.vn", newPassword: "Reset123" }, TOK_REGION), env, null, deps);
     assert.equal(rUnknown.status, 400);
     assert.equal((await rUnknown.json()).error, "MISSING_TARGET_UID");
 
@@ -756,11 +817,11 @@ describe("Worker Gateway — đặt lại mật khẩu (nhánh lỗi & biên)", 
     const env = makeEnv();
     const deps = { fetch: mock.mockFetch, now: () => 1700000030000 };
 
-    const rStaff = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_mgr", newPassword: "Reset123" }, "tok_staff"), env, null, deps);
+    const rStaff = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_mgr", newPassword: "Reset123" }, TOK_STAFF), env, null, deps);
     assert.equal(rStaff.status, 403);
     assert.equal(mock.users.get("uid_mgr").password, undefined);
 
-    const rSelf = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_region", newPassword: "MyNewPw1" }, "tok_region"), env, null, deps);
+    const rSelf = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_region", newPassword: "MyNewPw1" }, TOK_REGION), env, null, deps);
     assert.equal(rSelf.status, 200);
     assert.equal(mock.users.get("uid_region").password, "MyNewPw1");
     assert.equal((mock.db.stores.hni23.kick || {}).uid_region, undefined, "không tự kick chính mình");
@@ -784,10 +845,10 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
   it("Nội dung rỗng hoặc > 4096 ký tự bị từ chối 400 INVALID_TEXT", async () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "b", tgChatId: "-1" }));
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
-    const r1 = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "   " }, "tok_staff"), makeEnv(), null, deps);
+    const r1 = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "   " }, TOK_STAFF), makeEnv(), null, deps);
     assert.equal(r1.status, 400);
     assert.equal((await r1.json()).error, "INVALID_TEXT");
-    const r2 = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "x".repeat(4097) }, "tok_staff"), makeEnv(), null, deps);
+    const r2 = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "x".repeat(4097) }, TOK_STAFF), makeEnv(), null, deps);
     assert.equal(r2.status, 400);
     assert.equal(mock.tgCalls.length, 0);
   });
@@ -797,16 +858,16 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     mock.users.set("uid_off", { localId: "uid_off", email: "off@hni23.vn", disabled: false });
     const f = wrapFetch(mock.mockFetch, [["accounts:lookup", async (href, opts) => {
       const b = JSON.parse(opts.body);
-      return b.idToken === "tok_off" ? new Response(JSON.stringify({ users: [mock.users.get("uid_off")] }), { status: 200 }) : null;
+      return b.idToken === TOK_OFF ? new Response(JSON.stringify({ users: [mock.users.get("uid_off")] }), { status: 200 }) : null;
     }]]);
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, "tok_off"), makeEnv(), null, { fetch: f, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, TOK_OFF), makeEnv(), null, { fetch: f, now: () => 1 });
     assert.equal(r.status, 403);
     assert.equal(mock.tgCalls.length, 0);
   });
 
   it("Chưa cấu hình kênh nào trả 400 NO_NOTIFY_CHANNELS", async () => {
     const mock = createMockBackend(notifyStore(null));
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, "tok_mgr"), makeEnv(), null, { fetch: mock.mockFetch, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, TOK_MGR), makeEnv(), null, { fetch: mock.mockFetch, now: () => 1 });
     assert.equal(r.status, 400);
     assert.equal((await r.json()).error, "NO_NOTIFY_CHANNELS");
   });
@@ -815,18 +876,21 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "b", tgChatId: "-1" }));
     const f = wrapFetch(mock.mockFetch, [["api.telegram.org", async () =>
       new Response(JSON.stringify({ ok: false, description: "Bad Request: chat not found" }), { status: 400 })]]);
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", dedupeKey: "k_fail_1" }, "tok_staff"), makeEnv(), null, { fetch: f, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", dedupeKey: "k_fail_1" }, TOK_STAFF), makeEnv(), null, { fetch: f, now: () => 1 });
     assert.equal(r.status, 502);
     const j = await r.json();
     assert.equal(j.ok, false);
     assert.equal(j.channels[0].error, "Bad Request: chat not found");
-    assert.equal(mock.db.stores.hni23.notifySent, undefined);
+    assert.equal((mock.db.stores.hni23.notifySent || {}).k_fail_1, undefined);
+    const retry = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", dedupeKey: "k_fail_1" }, TOK_STAFF), makeEnv(), null, { fetch: mock.mockFetch, now: () => 2 });
+    assert.equal(retry.status, 200);
+    assert.equal((await retry.json()).deduped, false);
   });
 
   it("Lỗi mạng ở Telegram nhưng Zalo webhook thành công vẫn trả 200 và ghi chống trùng", async () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "b", tgChatId: "-1", zaloWebhookUrl: "https://zalo.mock.local/h" }));
     const f = wrapFetch(mock.mockFetch, [["api.telegram.org", async () => { throw new Error("ECONNRESET"); }]]);
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", dedupeKey: "k_partial" }, "tok_staff"), makeEnv(), null, { fetch: f, now: () => 1700000000000 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", dedupeKey: "k_partial" }, TOK_STAFF), makeEnv(), null, { fetch: f, now: () => 1700000000000 });
     assert.equal(r.status, 200);
     const j = await r.json();
     const tg = j.channels.find(c => c.channel === "telegram");
@@ -839,8 +903,8 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
   it("V15.5 NV / QL không được dùng khóa chống trùng của Cron (cron_…, r2_…); NV không dùng eod_lock_…", async () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "b", tgChatId: "-1" }));
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
-    for (const [key, tok] of [["cron_eod_2026_12_d7", "tok_staff"], ["cron_midday_2026_12_d7", "tok_staff"], ["CRON_week_2026_12_d7", "tok_staff"],
-      ["r2_quota_2026_12_p80", "tok_staff"], ["eod_lock_2026-12_d7", "tok_staff"], ["cron_eod_2026_12_d7", "tok_mgr"]]) {
+    for (const [key, tok] of [["cron_eod_2026_12_d7", TOK_STAFF], ["cron_midday_2026_12_d7", TOK_STAFF], ["CRON_week_2026_12_d7", TOK_STAFF],
+      ["r2_quota_2026_12_p80", TOK_STAFF], ["eod_lock_2026-12_d7", TOK_STAFF], ["cron_eod_2026_12_d7", TOK_MGR]]) {
       const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "tin giả", dedupeKey: key }, tok), makeEnv(), null, deps);
       assert.equal(r.status, 400, key);
       assert.equal((await r.json()).error, "RESERVED_DEDUPE_KEY", key);
@@ -849,7 +913,7 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     assert.equal(mock.db.stores.hni23.notifySent, undefined);
     assert.equal(gw.isReservedNotifyDedupeKey("eod_lock_2026-12_d7", false), false, "QL vẫn dùng được khóa khóa sổ");
     assert.equal(gw.isReservedNotifyDedupeKey("staff_close_2026-12_d7_s0_1", true), false);
-    const ok = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "NV chốt", dedupeKey: "staff_close_2026-12_d7_s0_1" }, "tok_staff"), makeEnv(), null, deps);
+    const ok = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "NV chốt", dedupeKey: "staff_close_2026-12_d7_s0_1" }, TOK_STAFF), makeEnv(), null, deps);
     assert.equal(ok.status, 200);
   });
 
@@ -857,12 +921,12 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "b", tgChatId: "-1" }));
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
     const body = { storeId: "hni23", text: "hi", dedupeKey: "eod lock/2026-12#d7" };
-    await gw.handleGatewayRequest(postJson("/api/notify", body, "tok_mgr"), makeEnv(), null, deps);
+    await gw.handleGatewayRequest(postJson("/api/notify", body, TOK_MGR), makeEnv(), null, deps);
     assert.ok(mock.db.stores.hni23.notifySent["eod_lock_2026-12_d7"]);
-    const r2 = await gw.handleGatewayRequest(postJson("/api/notify", body, "tok_mgr"), makeEnv(), null, deps);
+    const r2 = await gw.handleGatewayRequest(postJson("/api/notify", body, TOK_MGR), makeEnv(), null, deps);
     assert.equal((await r2.json()).deduped, true);
     assert.equal(mock.tgCalls.length, 1);
-    const r3 = await gw.handleGatewayRequest(postJson("/api/notify", { ...body, force: true }, "tok_mgr"), makeEnv(), null, deps);
+    const r3 = await gw.handleGatewayRequest(postJson("/api/notify", { ...body, force: true }, TOK_MGR), makeEnv(), null, deps);
     assert.equal((await r3.json()).deduped, false);
     assert.equal(mock.tgCalls.length, 2);
   });
@@ -870,7 +934,7 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
   it("Lọc channels:['telegram'], gửi nhiều chat ID; Bot Token trên Worker ghi đè, Chat ID trên Worker chỉ dự phòng (V13.3)", async () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "store_bot", tgChatId: "", zaloWebhookUrl: "https://zalo.mock.local/h" }));
     const env = makeEnv({ TELEGRAM_BOT_TOKEN: "env_bot", TELEGRAM_CHAT_ID: "-100a, -100b" });
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", channels: ["Telegram"] }, "tok_mgr"), env, null, { fetch: mock.mockFetch, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", channels: ["Telegram"] }, TOK_MGR), env, null, { fetch: mock.mockFetch, now: () => 1 });
     assert.equal(r.status, 200);
     assert.equal(mock.tgCalls.length, 2);
     assert.deepEqual(mock.tgCalls.map(c => c.body.chat_id), ["-100a", "-100b"]);
@@ -881,7 +945,7 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
   it("V13.3 Chat ID cài trong app (VD ID riêng) được ưu tiên hơn TELEGRAM_CHAT_ID trên Worker", async () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "store_bot", tgChatId: "5815210999" }));
     const env = makeEnv({ TELEGRAM_BOT_TOKEN: "env_bot", TELEGRAM_CHAT_ID: "-100group" });
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", channels: ["telegram"] }, "tok_mgr"), env, null, { fetch: mock.mockFetch, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", channels: ["telegram"] }, TOK_MGR), env, null, { fetch: mock.mockFetch, now: () => 1 });
     assert.equal(r.status, 200);
     assert.deepEqual(mock.tgCalls.map(c => c.body.chat_id), ["5815210999"]);
   });
@@ -894,7 +958,7 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
         ? new Response(JSON.stringify({ error: 0, message: "Success" }), { status: 200 })
         : new Response(JSON.stringify({ error: -216, message: "Access token is invalid" }), { status: 200 });
     }]]);
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, "tok_mgr"), makeEnv(), null, { fetch: f, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, TOK_MGR), makeEnv(), null, { fetch: f, now: () => 1 });
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.deepEqual(j.channels.map(c => [c.channel, c.target, c.ok]), [["zalo_oa", "u1", true], ["zalo_oa", "u2", false]]);
@@ -903,7 +967,7 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     assert.equal(zCall.opts.headers.access_token, "oa_tok");
   });
 
-  it("buildZaloPayloads chế độ bot dùng bot-api.zapps.me; text Telegram cắt 4096, Zalo cắt 2000 ký tự", () => {
+  it("buildZaloPayloads chế độ bot dùng bot-api.zapps.me; text Telegram cắt 4096, Zalo cắt 2000 ký tự", async () => {
     const reqs = gw.buildZaloPayloads({ zaloBotToken: "zb", zaloChatId: "c1", zaloMode: "bot", zaloWebhookUrl: "" }, { text: "y".repeat(3000) });
     assert.equal(reqs.length, 1);
     assert.equal(reqs[0].channel, "zalo_bot");
@@ -911,9 +975,12 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     assert.equal(reqs[0].body.text.length, 2000);
     assert.equal(gw.buildTelegramPayload(" -1 ", "z".repeat(5000)).text.length, 4096);
     assert.equal(gw.buildTelegramPayload(" -1 ", "").chat_id, "-1");
-    const wh = gw.buildZaloPayloads({ zaloWebhookUrl: "https://zalo.mock.local/h" }, { text: "abc", eventType: "eod_lock" });
-    assert.equal(wh[0].headers["X-Webhook-Secret"], undefined, "không gửi header secret khi chưa cấu hình");
-    assert.equal(wh[0].body.eventType, "eod_lock");
+    await withMockedNow(FIXED_NOW_MS, () => {
+      const wh = gw.buildZaloPayloads({ zaloWebhookUrl: "https://zalo.mock.local/h" }, { text: "abc", eventType: "eod_lock" });
+      assert.equal(wh[0].headers["X-Webhook-Secret"], undefined, "không gửi header secret khi chưa cấu hình");
+      assert.equal(wh[0].body.eventType, "eod_lock");
+      assert.equal(wh[0].body.sentAt, new Date(FIXED_NOW_MS).toISOString());
+    });
   });
 });
 
@@ -999,10 +1066,12 @@ describe("Worker Gateway — Cron tổng kết cuối ngày (nhánh bỏ qua & b
   });
 
   it("default.scheduled() đăng ký promise với ctx.waitUntil", async () => {
-    const waited = [];
-    const p = gw.default.scheduled({}, { FIREBASE_DB_URL: "https://x" }, { waitUntil: pr => waited.push(pr) });
-    assert.equal(waited.length, 1);
-    assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }]);
+    await withMockedNow(FIXED_NOW_MS, async () => {
+      const waited = [];
+      const p = gw.default.scheduled({}, { FIREBASE_DB_URL: "https://x" }, { waitUntil: pr => waited.push(pr) });
+      assert.equal(waited.length, 1);
+      assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }]);
+    });
   });
 });
 
@@ -1023,18 +1092,18 @@ describe("Worker Gateway — vá bảo mật V12.4", () => {
     const mock = createMockBackend(store());
     mock.users.set("uid_region2", { localId: "uid_region2", email: "admin2@hni23.vn", disabled: false, password: "old" });
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
-    const r = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_region2", newPassword: "Hack1234" }, "tok_region"), makeEnv(), null, deps);
+    const r = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_region2", newPassword: "Hack1234" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(r.status, 403);
     assert.equal((await r.json()).error, "TARGET_IS_ADMIN");
     assert.equal(mock.users.get("uid_region2").password, "old");
-    const rSelf = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_region", newPassword: "MyNewPw1" }, "tok_region"), makeEnv(), null, deps);
+    const rSelf = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_region", newPassword: "MyNewPw1" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(rSelf.status, 200);
   });
 
   it("Secret webhook của Worker không bị gửi tới URL webhook do cửa hàng tự điền", async () => {
     const mock = createMockBackend(store({ pub: { zaloWebhookUrl: "https://zalo.mock.local/attacker" }, sec: {} }));
     const env = makeEnv({ ZALO_WEBHOOK_SECRET: "worker_secret" });
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, "tok_mgr"), env, null, { fetch: mock.mockFetch, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, TOK_MGR), env, null, { fetch: mock.mockFetch, now: () => 1 });
     assert.equal(r.status, 200);
     assert.equal(mock.zaloCalls.length, 1);
     assert.equal(mock.zaloCalls[0].headers["X-Webhook-Secret"], undefined);
@@ -1043,14 +1112,14 @@ describe("Worker Gateway — vá bảo mật V12.4", () => {
   it("Secret webhook của Worker vẫn gửi kèm URL webhook cấu hình trên Worker", async () => {
     const mock = createMockBackend(store({ sec: {} }));
     const env = makeEnv({ ZALO_WEBHOOK_URL: "https://zalo.mock.local/env", ZALO_WEBHOOK_SECRET: "worker_secret" });
-    await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, "tok_mgr"), env, null, { fetch: mock.mockFetch, now: () => 1 });
+    await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, TOK_MGR), env, null, { fetch: mock.mockFetch, now: () => 1 });
     assert.equal(mock.zaloCalls.length, 1);
     assert.equal(mock.zaloCalls[0].headers["X-Webhook-Secret"], "worker_secret");
   });
 
   it("URL webhook không phải HTTPS do cửa hàng điền bị bỏ qua", async () => {
     const mock = createMockBackend(store({ pub: { zaloWebhookUrl: "http://zalo.mock.local/plain" }, sec: {} }));
-    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, "tok_mgr"), makeEnv(), null, { fetch: mock.mockFetch, now: () => 1 });
+    const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi" }, TOK_MGR), makeEnv(), null, { fetch: mock.mockFetch, now: () => 1 });
     assert.equal(r.status, 400);
     assert.equal((await r.json()).error, "NO_NOTIFY_CHANNELS");
     assert.equal(mock.zaloCalls.length, 0);
@@ -1060,8 +1129,8 @@ describe("Worker Gateway — vá bảo mật V12.4", () => {
     const mock = createMockBackend(store());
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
     const body = { storeId: "hni23", text: "hi", dedupeKey: "staff_cf_1" };
-    await gw.handleGatewayRequest(postJson("/api/notify", body, "tok_staff"), makeEnv(), null, deps);
-    const r2 = await gw.handleGatewayRequest(postJson("/api/notify", { ...body, force: true }, "tok_staff"), makeEnv(), null, deps);
+    await gw.handleGatewayRequest(postJson("/api/notify", body, TOK_STAFF), makeEnv(), null, deps);
+    const r2 = await gw.handleGatewayRequest(postJson("/api/notify", { ...body, force: true }, TOK_STAFF), makeEnv(), null, deps);
     assert.equal((await r2.json()).deduped, true);
     assert.equal(mock.tgCalls.length, 1);
   });
@@ -1071,17 +1140,17 @@ describe("Worker Gateway — vá bảo mật V12.4", () => {
     let now = 1700000000000;
     const deps = { fetch: mock.mockFetch, now: () => now };
     for (let i = 0; i < 30; i++) {
-      const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "m" + i }, "tok_staff"), makeEnv(), null, deps);
+      const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "m" + i }, TOK_STAFF), makeEnv(), null, deps);
       assert.equal(r.status, 200);
     }
-    const rLimited = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "spam" }, "tok_staff"), makeEnv(), null, deps);
+    const rLimited = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "spam" }, TOK_STAFF), makeEnv(), null, deps);
     assert.equal(rLimited.status, 429);
     assert.equal((await rLimited.json()).error, "RATE_LIMITED");
     assert.equal(mock.tgCalls.length, 30);
-    const rMgr = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "ql" }, "tok_mgr"), makeEnv(), null, deps);
+    const rMgr = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "ql" }, TOK_MGR), makeEnv(), null, deps);
     assert.equal(rMgr.status, 200);
     now += 3600001;
-    const rNext = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "gio moi" }, "tok_staff"), makeEnv(), null, deps);
+    const rNext = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "gio moi" }, TOK_STAFF), makeEnv(), null, deps);
     assert.equal(rNext.status, 200);
   });
 });
@@ -1090,12 +1159,12 @@ describe("Worker Gateway — mật khẩu tối thiểu 6 ký tự", () => {
   it("create-user và reset-password từ chối mật khẩu 5 ký tự, nhận 6 ký tự", async () => {
     const mock = createMockBackend({ stores: { hni23: { roles: { uid_region: "region", uid_staff: "staff" } } } });
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
-    const r1 = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "moi@hni23.local", password: "Abc12" }, "tok_region"), makeEnv(), null, deps);
+    const r1 = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "moi@hni23.local", password: "Abc12" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(r1.status, 400);
     assert.equal((await r1.json()).error, "WEAK_PASSWORD");
-    const r2 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc12" }, "tok_region"), makeEnv(), null, deps);
+    const r2 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc12" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(r2.status, 400);
-    const r3 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc123" }, "tok_region"), makeEnv(), null, deps);
+    const r3 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc123" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(r3.status, 200);
   });
 });
@@ -1273,9 +1342,14 @@ describe("Worker Gateway — nhắc chốt tiền 21:30 & sao lưu R2 (V12.4)", 
     assert.equal(gw.backupKeyFor("hni23", vn), "hni23-backup/hni23/2026-12-08.json.gz");
   });
 
-  it("Sao lưu R2: chỉ chạy giờ 03 VN, 1 bản/ngày, nén gzip đủ dữ liệu, xóa bản quá 30 ngày", async () => {
+  it("Sao lưu R2: chỉ chạy giờ 03 VN, 1 bản/ngày, chia tháng + manifest, xóa bản quá 30 ngày", async () => {
     const mock = createMockBackend(remindStore());
-    const bucket = makeBucket(["hni23-backup/hni23/2026-11-01.json.gz", "hni23-backup/hni23/2026-12-01.json.gz"]);
+    const bucket = makeBucket([
+      "hni23-backup/hni23/2026-11-01.json.gz",
+      "hni23-backup/hni23/2026-11-02/manifest.json.gz",
+      "hni23-backup/hni23/2026-11-02/months/2026-11.json.gz",
+      "hni23-backup/hni23/2026-12-01.json.gz"
+    ]);
     const e = { ...env(), BACKUP_BUCKET: bucket };
 
     assert.deepEqual(await gw.runScheduledBackup({}, makeEnv(), { fetch: mock.mockFetch, now: () => vnMs("03:05", "2026-12-08") }), { ok: false, skipped: "NO_BUCKET" });
@@ -1283,17 +1357,33 @@ describe("Worker Gateway — nhắc chốt tiền 21:30 & sao lưu R2 (V12.4)", 
 
     const r = await gw.runScheduledBackup({}, e, { fetch: mock.mockFetch, now: () => vnMs("03:05", "2026-12-08") });
     assert.equal(r.ok, true);
-    const key = "hni23-backup/hni23/2026-12-08.json.gz";
-    assert.equal(r.processed[0].key, key);
-    assert.equal(r.processed[0].pruned, 1);
+    const manifestKey = "hni23-backup/hni23/2026-12-08/manifest.json.gz";
+    const monthKey = "hni23-backup/hni23/2026-12-08/months/2026-12.json.gz";
+    assert.equal(r.processed[0].key, manifestKey);
+    assert.equal(r.processed[0].format, "split-v2");
+    assert.equal(r.processed[0].months, 1);
+    assert.equal(r.processed[0].pruned, 3);
     assert.ok(!bucket.objs.has("hni23-backup/hni23/2026-11-01.json.gz"));
+    assert.ok(!bucket.objs.has("hni23-backup/hni23/2026-11-02/manifest.json.gz"));
+    assert.ok(!bucket.objs.has("hni23-backup/hni23/2026-11-02/months/2026-11.json.gz"));
     assert.ok(bucket.objs.has("hni23-backup/hni23/2026-12-01.json.gz"));
-    const saved = bucket.objs.get(key);
-    assert.equal(saved.opts.httpMetadata.contentEncoding, "gzip");
-    const json = JSON.parse(require("node:zlib").gunzipSync(Buffer.from(saved.v)).toString("utf8"));
-    assert.equal(json.__hni23_backup, true);
-    assert.equal(json.path, "stores/hni23");
-    assert.deepEqual(json.data, mock.db.stores.hni23);
+
+    const savedManifest = bucket.objs.get(manifestKey);
+    assert.equal(savedManifest.opts.httpMetadata.contentEncoding, "gzip");
+    const manifest = JSON.parse(zlib.gunzipSync(Buffer.from(savedManifest.v)).toString("utf8"));
+    assert.equal(manifest.__hni23_backup, true);
+    assert.equal(manifest.format, "split-v2");
+    assert.equal(manifest.path, "stores/hni23");
+    assert.deepEqual(manifest.data.securityPublic, mock.db.stores.hni23.securityPublic);
+    assert.deepEqual(manifest.data.notifySecrets, mock.db.stores.hni23.notifySecrets);
+    assert.equal(manifest.months.length, 1);
+    assert.equal(manifest.months[0].monthKey, "2026-12");
+
+    const savedMonth = bucket.objs.get(monthKey);
+    const monthJson = JSON.parse(zlib.gunzipSync(Buffer.from(savedMonth.v)).toString("utf8"));
+    assert.equal(monthJson.__hni23_backup_month, true);
+    assert.equal(monthJson.monthKey, "2026-12");
+    assert.deepEqual(monthJson.data, mock.db.stores.hni23.months["2026-12"]);
 
     const again = await gw.runScheduledBackup({}, e, { fetch: mock.mockFetch, now: () => vnMs("03:20", "2026-12-08") });
     assert.equal(again.processed[0].skipped, "ALREADY_BACKED_UP");
@@ -1395,9 +1485,9 @@ describe("Worker Gateway — lệnh tra cứu Telegram (V12.4)", () => {
   it("Quản lý bật webhook: lưu secret, gọi setWebhook + setMyCommands; NV không được bật", async () => {
     const mock = createMockBackend(tgStore());
     const deps = { fetch: mock.mockFetch, now: () => vnMs("10:00") };
-    const denied = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_staff"), makeEnv(), null, deps);
+    const denied = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_STAFF), makeEnv(), null, deps);
     assert.equal(denied.status, 403);
-    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_mgr"), makeEnv(), null, deps);
+    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR), makeEnv(), null, deps);
     const j = await r.json();
     assert.equal(r.status, 200, JSON.stringify(j));
     assert.equal(j.url, "https://gw.example/api/telegram/webhook/hni23");
@@ -1490,7 +1580,7 @@ describe("Worker Gateway — lệnh tra cứu Telegram (V12.4)", () => {
     assert.equal(plain.status, 200);
     assert.equal(plain.sentCount, 0);
     const noHook = createMockBackend(tgStore());
-    const r = await gw.handleGatewayRequest(postJson("/api/telegram/webhook/hni23", { message: { text: "/ngay", chat: { id: -100555 } } }, null, { "X-Telegram-Bot-Api-Secret-Token": "x" }), makeEnv(), null, { fetch: noHook.mockFetch });
+    const r = await gw.handleGatewayRequest(postJson("/api/telegram/webhook/hni23", { message: { text: "/ngay", chat: { id: -100555 } } }, null, { "X-Telegram-Bot-Api-Secret-Token": "x" }), makeEnv(), null, { fetch: noHook.mockFetch, now: () => vnMs("10:00") });
     assert.equal(r.status, 403);
   });
 });
@@ -1872,7 +1962,7 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
       if (method === "getChatMember") return { ok: true, result: { status: "member" } };
       return null;
     };
-    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_mgr"), makeEnv(), null, { fetch: mock.mockFetch });
+    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR), makeEnv(), null, { fetch: mock.mockFetch, now: () => vnMs("10:00") });
     const j = await r.json();
     assert.equal(r.status, 200);
     const kb = last(mock, "sendMessage").body;
@@ -1888,7 +1978,7 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
       if (method === "getChatMember") return { ok: true, result: { status: "administrator" } };
       return null;
     };
-    const j2 = await (await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_mgr"), makeEnv(), null, { fetch: mock2.mockFetch })).json();
+    const j2 = await (await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR), makeEnv(), null, { fetch: mock2.mockFetch, now: () => vnMs("10:00") })).json();
     assert.equal(j2.warning, "");
     assert.equal(j2.keyboard[0].canReadButtons, true);
   });
@@ -1929,7 +2019,7 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
     const base = { stores: { hni23: { ...store().stores.hni23, roles: { uid_mgr: "manager" } } } };
     base.stores.hni23.notifySecrets = { ...base.stores.hni23.notifySecrets, tgLookupIds: "111222333" };
     const mock = createMockBackend(base);
-    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_mgr"), makeEnv(), null, { fetch: mock.mockFetch });
+    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR), makeEnv(), null, { fetch: mock.mockFetch, now: () => vnMs("10:00") });
     const j = await r.json();
     assert.equal(r.status, 200);
     const mb = last(mock, "setChatMenuButton").body;
@@ -1945,7 +2035,7 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
     db.stores.hni23.securityPublic = { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, autoCronEod: true, tgChatId: "555666777", storeName: "HNI23" } }) };
     db.stores.hni23.roles = { uid_mgr: "manager" };
     const mock = createMockBackend(db);
-    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_mgr"), makeEnv(), null, { fetch: mock.mockFetch });
+    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR), makeEnv(), null, { fetch: mock.mockFetch, now: () => vnMs("10:00") });
     const j = await r.json();
     assert.equal(j.warning, "", "Chat riêng không cần quyền Quản trị viên");
     assert.equal(last(mock, "setChatMenuButton").body.chat_id, "555666777");
@@ -1962,7 +2052,7 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
 
   it("Bật webhook đăng ký thêm callback_query và lệnh /menu", async () => {
     const mock = createMockBackend({ stores: { hni23: { ...store().stores.hni23, roles: { uid_mgr: "manager" } } } });
-    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_mgr"), makeEnv(), null, { fetch: mock.mockFetch });
+    const r = await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR), makeEnv(), null, { fetch: mock.mockFetch, now: () => vnMs("10:00") });
     assert.equal(r.status, 200);
     assert.ok(last(mock, "setWebhook").body.allowed_updates.includes("callback_query"));
     const cmds = last(mock, "setMyCommands").body.commands;
@@ -2005,7 +2095,7 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
     // Bật webhook: nhóm bị gỡ bảng nút thay vì gửi; chat riêng vẫn nhận bảng nút
     db.stores.hni23.roles = { uid_mgr: "manager" };
     const mock2 = createMockBackend(db);
-    const j = await (await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, "tok_mgr"), makeEnv(), null, { fetch: mock2.mockFetch })).json();
+    const j = await (await gw.handleGatewayRequest(postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR), makeEnv(), null, { fetch: mock2.mockFetch, now: () => vnMs("10:00") })).json();
     assert.deepEqual(j.keyboard, [{ chatId: "-100555", sent: false, removed: true, canReadButtons: true }]);
     const grp = mock2.tgCalls.filter(c => c.url.endsWith("/sendMessage") && c.body.chat_id === "-100555");
     assert.equal(grp.length, 1);
@@ -2252,3 +2342,1569 @@ describe("V15.3 Gateway: phiên đã bị Đăng xuất mọi máy", () => {
     assert.equal(rNew.ok, true, "Đăng nhập lại sau mốc kick thì dùng bình thường");
   });
 });
+
+// ============================================================================
+// M2 Tests: Wrangler/HTTP/CORS/Observability, Caller Auth, Notify CAS,
+// mergeCronDay, timingSafeEqualStr, Scalable Split R2 Backup, resolve-alias,
+// Optional App Check & Source-to-Bundle Parity.
+// ============================================================================
+
+describe("M2 Feature #6: Wrangler config, CORS, Health & Structured Error Logging", () => {
+  it("worker/wrangler.toml bật observability/traces, smart placement, compatibility_date >= 2026-12-07 và không xung đột CI R2", () => {
+    const toml = fs.readFileSync(path.resolve(__dirname, "../worker/wrangler.toml"), "utf8");
+    const mCompat = toml.match(/^\s*compatibility_date\s*=\s*"(\d{4}-\d{2}-\d{2})"/m);
+    assert.ok(mCompat && mCompat[1] >= "2026-12-07", toml);
+    assert.match(toml, /\[observability\]\s*\nenabled\s*=\s*true/);
+    assert.match(toml, /\[observability\.traces\]\s*\nenabled\s*=\s*true/);
+    assert.match(toml, /\[placement\]\s*\nmode\s*=\s*"smart"/);
+    assert.ok(!/\[\[r2_buckets\]\]/.test(toml), "Không khai báo tĩnh [[r2_buckets]] để tránh trùng với CI");
+    assert.ok(toml.endsWith("\n"));
+  });
+
+  it("CORS: Vary: Origin chỉ bật khi ALLOWED_ORIGINS != '*', cho phép header X-Firebase-AppCheck; /api/health có hasAppCheck", async () => {
+    const resWild = await gw.handleGatewayRequest(
+      new Request("https://gw.example/api/health", { headers: { Origin: "https://a.hni23.vn" } }),
+      makeEnv({ ALLOWED_ORIGINS: "*" }),
+      null,
+      { now: () => FIXED_NOW_MS }
+    );
+    assert.equal(resWild.headers.get("Vary"), null);
+    assert.match(resWild.headers.get("Access-Control-Allow-Headers"), /X-Firebase-AppCheck/);
+    assert.equal((await resWild.json()).hasAppCheck, false);
+
+    const resList = await gw.handleGatewayRequest(
+      new Request("https://gw.example/api/health", { headers: { Origin: "https://b.hni23.vn" } }),
+      makeEnv({ ALLOWED_ORIGINS: "https://a.hni23.vn, https://b.hni23.vn", FIREBASE_PROJECT_NUMBER: "243356878311" }),
+      null,
+      { now: () => FIXED_NOW_MS }
+    );
+    assert.equal(resList.headers.get("Vary"), "Origin");
+    assert.equal(resList.headers.get("Access-Control-Allow-Origin"), "https://b.hni23.vn");
+    assert.equal((await resList.json()).hasAppCheck, true);
+
+    const resEvil = await gw.handleGatewayRequest(
+      new Request("https://gw.example/api/notify", { method: "OPTIONS", headers: { Origin: "https://evil.example" } }),
+      makeEnv({ ALLOWED_ORIGINS: "https://a.hni23.vn" }),
+      null,
+      { now: () => FIXED_NOW_MS }
+    );
+    assert.equal(resEvil.status, 204);
+    assert.equal(resEvil.headers.get("Vary"), "Origin");
+    assert.match(resEvil.headers.get("Access-Control-Allow-Headers"), /X-Firebase-AppCheck/);
+  });
+
+  it("Lỗi không xử lý ở fetch và scheduled ghi log JSON có cấu trúc và che access_token/secret", async () => {
+    const logs = [];
+    const origErr = console.error;
+    console.error = (...args) => logs.push(args.map(String).join(" "));
+    try {
+      const badReq = { method: "GET", url: "not-a-valid-url", headers: new Headers() };
+      const rBad = await gw.handleGatewayRequest(badReq, makeEnv(), null, { now: () => FIXED_NOW_MS });
+      assert.equal(rBad.status, 500);
+      assert.ok(logs.length >= 1);
+      const parsed = JSON.parse(logs[logs.length - 1]);
+      assert.equal(parsed.event, "gateway_fetch_error");
+      assert.equal(parsed.status, 500);
+
+      const errRes = await gw.handleGatewayRequest(
+        postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv_an" }, null, { Authorization: "Bearer secret_hdr" }),
+        makeEnv(),
+        null,
+        {
+          fetch: async () => {
+            throw new Error("RTDB down https://x.firebaseio.com/a.json?access_token=SUPER_SECRET_TOKEN");
+          },
+          now: () => 1700000000000
+        }
+      );
+      assert.equal(errRes.status, 500);
+      const lastLog = logs[logs.length - 1];
+      assert.ok(!lastLog.includes("SUPER_SECRET_TOKEN"), "Không lộ access_token vào log");
+      assert.ok(!lastLog.includes("secret_hdr"), "Không lộ Authorization header vào log");
+      assert.ok(lastLog.includes("access_token=[REDACTED]"));
+
+      const waited = [];
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async () => { throw new Error("cron network fail access_token=CRON_SECRET"); };
+      try {
+        await withMockedNow(Date.parse("2026-12-07T03:30:00+07:00"), async () => {
+          const sp = gw.default.scheduled({ cron: "*/15 * * * *" }, makeEnv({ BACKUP_BUCKET: { put() {} } }), { waitUntil: p => waited.push(p) });
+          assert.equal(waited.length, 1);
+          const sRes = await sp;
+          assert.equal(sRes.length, 2);
+          assert.equal(sRes[0].ok, false);
+          assert.equal(sRes[1].ok, false);
+          const cronLogs = logs.slice(-2).map(l => JSON.parse(l));
+          assert.ok(cronLogs.some(x => x.event === "gateway_cron_error" && !String(x.error).includes("CRON_SECRET")));
+          assert.deepEqual(
+            cronLogs.filter(x => x.event === "gateway_cron_error" && !String(x.error).includes("CRON_SECRET")).map(x => x.task).sort(),
+            ["backup", "eod"]
+          );
+        });
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+    } finally {
+      console.error = origErr;
+    }
+  });
+
+  it("Không rò rỉ ?access_token=, /bot..., bot<id>:..., Bearer hoặc PRIVATE KEY trong HTTP body hay log (src & bundle)", async () => {
+    const secrets = [
+      "RTDB_SECRET_123",
+      "TG_SLASH_SECRET",
+      "TG_NOSLASH_SECRET",
+      "TG_ENC_SECRET",
+      "TG_NOSLASH_ENC",
+      "AUTH_BEARER_SECRET",
+      "HDR_JWT_SECRET",
+      "MIIEvAIBADANBgkqhkiG9w0FAKEKEY",
+      "CRON_RTDB_SEC",
+      "CRON_SLASH_SEC",
+      "CRON_NOSLASH_SEC",
+      "CRON_BEARER_SEC",
+      "PARTIAL_SA_SEC",
+      "PARTIAL_SLASH_SEC",
+      "PARTIAL_NOSLASH_SEC",
+      "PARTIAL_BEARER_SEC",
+      "ERR400_SA_SEC",
+      "ERR400_BOT_SEC",
+      "ERR400_BEARER_SEC"
+    ];
+    const assertNoSecrets = (text, label) => {
+      for (const s of secrets) {
+        assert.ok(!text.includes(s), `${label} không được làm lộ bí mật ${s}: ${text}`);
+      }
+    };
+
+    for (const [label, targetGw] of [["src", gw], ["bundle", bundleGw]]) {
+      targetGw.clearTokenCacheForTest();
+      const logs = [];
+      const origErr = console.error;
+      const origFetch = globalThis.fetch;
+      console.error = (...args) => logs.push(args.map(String).join(" "));
+      try {
+        // 1. handleGatewayRequest: unhandled 500 error containing all token patterns
+        const throwMsg = [
+          "RTDB fail https://x.firebaseio.com/a.json?access_token=RTDB_SECRET_123",
+          "https://api.telegram.org/bot123456:TG_SLASH_SECRET/sendMessage",
+          "https://api.telegram.org/bot123456%3ATG_ENC_SECRET/sendMessage",
+          "raw bot123456:TG_NOSLASH_SECRET",
+          "enc bot123456%3ATG_NOSLASH_ENC",
+          "Bearer AUTH_BEARER_SECRET",
+          "-----BEGIN PRIVATE KEY-----\nMIIEvAIBADANBgkqhkiG9w0FAKEKEY\n-----END PRIVATE KEY-----"
+        ].join(" ");
+        const r500 = await targetGw.handleGatewayRequest(
+          postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv_an" }, null, { Authorization: "Bearer HDR_JWT_SECRET" }),
+          makeEnv(),
+          null,
+          { fetch: async () => { throw new Error(throwMsg); }, now: () => 1700000000000 }
+        );
+        assert.equal(r500.status, 500, label);
+        const body500Txt = await r500.text();
+        assertNoSecrets(body500Txt, `${label} handleGatewayRequest 500 body`);
+        assert.deepEqual(JSON.parse(body500Txt), {
+          ok: false,
+          error: "GATEWAY_ERROR",
+          message: "Lỗi nội bộ Worker Gateway."
+        });
+        const log500Txt = logs[logs.length - 1];
+        assertNoSecrets(log500Txt, `${label} gateway_fetch_error log`);
+        const log500 = JSON.parse(log500Txt);
+        assert.equal(log500.event, "gateway_fetch_error");
+        assert.ok(log500.message.includes("access_token=[REDACTED]"));
+        assert.ok(log500.message.includes("/bot[REDACTED]/sendMessage"));
+        assert.ok(log500.message.includes("raw bot[REDACTED]"));
+        assert.ok(log500.message.includes("enc bot[REDACTED]"));
+        assert.ok(log500.message.includes("Bearer [REDACTED]"));
+
+        // 2. handleGatewayRequest: < 500 thrown error with e.status=400 must still sanitize HTTP body
+        const r400 = await targetGw.handleGatewayRequest(
+          postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv_an" }),
+          makeEnv(),
+          null,
+          {
+            fetch: async () => {
+              const err = new Error("Bad ?access_token=ERR400_SA_SEC bot777:ERR400_BOT_SEC Bearer ERR400_BEARER_SEC");
+              err.status = 400;
+              throw err;
+            },
+            now: () => 1700000000000
+          }
+        );
+        assert.equal(r400.status, 400, label);
+        const body400Txt = await r400.text();
+        assertNoSecrets(body400Txt, `${label} handleGatewayRequest 400 body`);
+        const body400 = JSON.parse(body400Txt);
+        assert.ok(body400.message.includes("access_token=[REDACTED]"));
+        assert.ok(body400.message.includes("bot[REDACTED]"));
+        assert.ok(body400.message.includes("Bearer [REDACTED]"));
+
+        // 3. default.fetch wrapper: must also redact logs and return safe 500 body
+        globalThis.fetch = async () => { throw new Error(throwMsg); };
+        await withMockedNow(1700000000000, async () => {
+          const rDef = await targetGw.default.fetch(
+            postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv_an" }, null, { Authorization: "Bearer HDR_JWT_SECRET" }),
+            makeEnv(),
+            {}
+          );
+          assert.equal(rDef.status, 500, label);
+          const defBodyTxt = await rDef.text();
+          assertNoSecrets(defBodyTxt, `${label} default.fetch 500 body`);
+          assertNoSecrets(logs[logs.length - 1], `${label} default.fetch log`);
+        });
+
+        // 4. default.scheduled: gateway_cron_error
+        globalThis.fetch = async () => {
+          throw new Error("Cron fail ?access_token=CRON_RTDB_SEC https://api.telegram.org/bot123456:CRON_SLASH_SEC/sendMessage bot123456:CRON_NOSLASH_SEC Bearer CRON_BEARER_SEC");
+        };
+        await withMockedNow(Date.parse("2026-12-07T03:30:00+07:00"), async () => {
+          const sErrRes = await targetGw.default.scheduled(
+            { cron: "*/15 * * * *" },
+            makeEnv({ BACKUP_BUCKET: { put() {} } }),
+            { waitUntil() {} }
+          );
+          assert.equal(sErrRes.length, 2, label);
+          assert.equal(sErrRes[0].ok, false, label);
+          assert.equal(sErrRes[1].ok, false, label);
+          for (const item of sErrRes) {
+            assertNoSecrets(JSON.stringify(item), `${label} scheduled error return`);
+          }
+          const cronErrLogs = logs.filter(l => l.includes("gateway_cron_error"));
+          assert.ok(cronErrLogs.length >= 2, label);
+          assert.deepEqual(
+            cronErrLogs.map(l => JSON.parse(l).task).sort(),
+            ["backup", "eod"],
+            label
+          );
+          for (const l of cronErrLogs) {
+            assertNoSecrets(l, `${label} gateway_cron_error log`);
+          }
+        });
+
+        // 5. default.scheduled: gateway_cron_partial_error in backup task
+        globalThis.fetch = async (urlRaw) => {
+          const u = new URL(String(urlRaw));
+          if (u.origin === "https://oauth2.googleapis.com") {
+            return new Response(JSON.stringify({ access_token: "sa_tok_partial", expires_in: 3600 }), { status: 200 });
+          }
+          if (u.origin === "https://test-hni23-default-rtdb.firebaseio.com" && u.pathname.endsWith("/stores/hni23.json")) {
+            throw new Error("Read fail ?access_token=PARTIAL_SA_SEC /bot123456:PARTIAL_SLASH_SEC bot123456:PARTIAL_NOSLASH_SEC Bearer PARTIAL_BEARER_SEC");
+          }
+          return new Response(JSON.stringify(null), { status: 200 });
+        };
+        await withMockedNow(Date.parse("2026-12-07T04:05:00+07:00"), async () => {
+          const logsBeforePartial = logs.length;
+          await targetGw.default.scheduled(
+            { cron: "*/15 * * * *" },
+            makeEnv({
+              CRON_EOD_STORE_IDS: "hni23",
+              BACKUP_HOUR_VN: "4",
+              BACKUP_BUCKET: {
+                async head() { return null; },
+                async put() { return {}; },
+                async list() { return { objects: [], truncated: false }; },
+                async delete() {}
+              }
+            }),
+            { waitUntil() {} }
+          );
+          const partialLogs = logs.slice(logsBeforePartial).filter(l => l.includes("gateway_cron_partial_error"));
+          assert.equal(partialLogs.length, 1, label);
+          assertNoSecrets(partialLogs[0], `${label} gateway_cron_partial_error log`);
+          const partialObj = JSON.parse(partialLogs[0]);
+          assert.ok(partialObj.failedStores[0].error.includes("access_token=[REDACTED]"));
+          assert.ok(partialObj.failedStores[0].error.includes("bot[REDACTED]"));
+        });
+      } finally {
+        globalThis.fetch = origFetch;
+        console.error = origErr;
+      }
+    }
+  });
+});
+
+describe("M2 Feature #7: verifyGatewayCaller song song, fail-closed kick, validSince & auth_time", () => {
+  it("Đọc kick và roles song song bằng Promise.all (không tuần tự)", async () => {
+    const mock = createMockBackend(baseStore());
+    const started = [];
+    let releaseKick;
+    const kickGate = new Promise(r => { releaseKick = r; });
+    let markBoth;
+    const bothStarted = new Promise(r => { markBoth = r; });
+    const f = wrapFetch(mock.mockFetch, [
+      ["/kick/", async (href, opts) => {
+        started.push("kick");
+        if (started.length === 2) markBoth();
+        await kickGate;
+        return mock.mockFetch(href, opts);
+      }],
+      ["/roles/", async (href, opts) => {
+        started.push("roles");
+        if (started.length === 2) markBoth();
+        return mock.mockFetch(href, opts);
+      }]
+    ]);
+    const p = gw.verifyGatewayCaller(
+      postJson("/api/notify", {}, TOK_MGR),
+      makeEnv(),
+      "hni23",
+      ["manager"],
+      { fetch: f, now: () => 1700000000000 }
+    );
+    try {
+      await Promise.race([
+        bothStarted,
+        new Promise((_, rej) => setTimeout(() => rej(new Error(`Timeout waiting for parallel kick+roles: ${JSON.stringify(started)}`)), 2000))
+      ]);
+      assert.deepEqual(started.slice().sort(), ["kick", "roles"], "roles phải được gọi song song trước khi kick trả về");
+    } finally {
+      releaseKick();
+    }
+    const res = await p;
+    assert.equal(res.ok, true);
+  });
+
+  it("Lỗi đọc kick từ RTDB phải đóng chặt (fail-closed 503), không cho đi qua", async () => {
+    const mock = createMockBackend(baseStore());
+    const f = wrapFetch(mock.mockFetch, [
+      ["/kick/", async () => new Response(JSON.stringify({ error: "Service Unavailable" }), { status: 503 })]
+    ]);
+    const res = await gw.verifyGatewayCaller(
+      postJson("/api/notify", {}, TOK_MGR),
+      makeEnv(),
+      "hni23",
+      ["manager"],
+      { fetch: f, now: () => 1700000000000 }
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 503);
+    assert.equal(res.error, "RTDB_ERROR");
+  });
+
+  it("Kiểm tra user.validSince (chuỗi giây) cùng với kick và từ chối token thiếu auth_time", async () => {
+    const mock = createMockBackend({
+      stores: { hni23: { roles: { uid_mgr: "manager" }, kick: {} } }
+    });
+    mock.users.get("uid_mgr").validSince = "1700000100";
+    const tokBefore = makeTestJwt("uid_mgr", 1700000050);
+    const tokAt = makeTestJwt("uid_mgr", 1700000100);
+    const tokNoAuthTime = `${Buffer.from('{"alg":"RS256"}').toString("base64url")}.${Buffer.from('{"sub":"uid_mgr"}').toString("base64url")}.sig`;
+    const tokOpaque = "opaque_legacy_token";
+
+    const f = wrapFetch(mock.mockFetch, [["accounts:lookup", async (href, opts) => {
+      const b = JSON.parse(opts.body);
+      if ([tokBefore, tokAt, tokNoAuthTime, tokOpaque].includes(b.idToken)) {
+        return new Response(JSON.stringify({ users: [mock.users.get("uid_mgr")] }), { status: 200 });
+      }
+      return null;
+    }]]);
+    const deps = { fetch: f, now: () => 1700000500000 };
+
+    const rBefore = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokBefore), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rBefore.ok, false);
+    assert.equal(rBefore.status, 401);
+    assert.equal(rBefore.error, "SESSION_KICKED");
+
+    const rAt = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokAt), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rAt.ok, true);
+
+    const rNoAtWithRevoke = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokNoAuthTime), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rNoAtWithRevoke.ok, false);
+    assert.equal(rNoAtWithRevoke.status, 401);
+    assert.equal(rNoAtWithRevoke.error, "SESSION_KICKED");
+
+    // Khi không có kick và không có validSince -> thiếu auth_time bị từ chối 401 INVALID_ID_TOKEN
+    delete mock.users.get("uid_mgr").validSince;
+    const rNoAtNoRevoke = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokNoAuthTime), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rNoAtNoRevoke.ok, false);
+    assert.equal(rNoAtNoRevoke.status, 401);
+    assert.equal(rNoAtNoRevoke.error, "INVALID_ID_TOKEN");
+
+    const rOpaqueNoRevoke = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokOpaque), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rOpaqueNoRevoke.ok, false);
+    assert.equal(rOpaqueNoRevoke.status, 401);
+    assert.equal(rOpaqueNoRevoke.error, "INVALID_ID_TOKEN");
+
+    // Nếu kick > validSince (0) và token không có auth_time -> SESSION_KICKED
+    mock.db.stores.hni23.kick.uid_mgr = 1700000000000;
+    const rOpaqueKicked = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokOpaque), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rOpaqueKicked.ok, false);
+    assert.equal(rOpaqueKicked.error, "SESSION_KICKED");
+  });
+
+  it("readIdTokenAuthTimeSec trả 0 cho auth_time dạng boolean/object và verifyGatewayCaller từ chối 401", async () => {
+    const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const makeRaw = (authTimeVal) => `${b64u({ alg: "RS256" })}.${b64u({ sub: "uid_mgr", auth_time: authTimeVal })}.sig`;
+    const tokTrue = makeRaw(true);
+    const tokFalse = makeRaw(false);
+    const tokArr = makeRaw([1700000000]);
+    const tokNull = makeRaw(null);
+
+    for (const targetGw of [gw, bundleGw]) {
+      assert.equal(targetGw.readIdTokenAuthTimeSec(tokTrue), 0);
+      assert.equal(targetGw.readIdTokenAuthTimeSec(tokFalse), 0);
+      assert.equal(targetGw.readIdTokenAuthTimeSec(tokArr), 0);
+      assert.equal(targetGw.readIdTokenAuthTimeSec(tokNull), 0);
+    }
+
+    const mock = createMockBackend({ stores: { hni23: { roles: { uid_mgr: "manager" }, kick: {} } } });
+    const f = wrapFetch(mock.mockFetch, [["accounts:lookup", async (href, opts) => {
+      const b = JSON.parse(opts.body);
+      if (b.idToken === tokTrue) return new Response(JSON.stringify({ users: [mock.users.get("uid_mgr")] }), { status: 200 });
+      return null;
+    }]]);
+    const deps = { fetch: f, now: () => 1700000000000 };
+
+    const rNoKick = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokTrue), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rNoKick.ok, false);
+    assert.equal(rNoKick.status, 401);
+    assert.equal(rNoKick.error, "INVALID_ID_TOKEN");
+
+    mock.db.stores.hni23.kick.uid_mgr = 10000;
+    const rWithKick = await gw.verifyGatewayCaller(postJson("/api/notify", {}, tokTrue), makeEnv(), "hni23", ["manager"], deps);
+    assert.equal(rWithKick.ok, false);
+    assert.equal(rWithKick.status, 401);
+    assert.equal(rWithKick.error, "SESSION_KICKED");
+  });
+});
+
+describe("M2 Feature #8: Audit crypto ID, Notify CAS concurrency, mergeCronDay & timingSafeEqualStr", () => {
+  it("05-admin-users: ID nhật ký audit dùng crypto.randomUUID() (8 ký tự hex)", async () => {
+    const mock = createMockBackend(baseStore());
+    const r = await gw.handleGatewayRequest(
+      postJson("/api/admin/create-user", { storeId: "hni23", email: "audit.test@hni23.local", password: "Password1" }, TOK_REGION),
+      makeEnv(),
+      null,
+      { fetch: mock.mockFetch, now: () => 1700000000000 }
+    );
+    assert.equal(r.status, 200);
+    const keys = Object.keys(mock.db.stores.hni23.audit);
+    assert.equal(keys.length, 1);
+    assert.match(keys[0], /^1700000000000_[0-9a-f]{8}$/);
+  });
+
+  it("06-notify-endpoint: ETag CAS ngăn vượt ngưỡng 30/giờ khi nhiều request đồng thời và chống gửi trùng dedupeKey song song", async () => {
+    const db = {
+      stores: {
+        hni23: {
+          roles: { uid_staff: "staff" },
+          securityPublic: { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, tgChatId: "-1" } }) },
+          notifySecrets: { tgBotToken: "b", tgChatId: "-1" },
+          notifyRate: { uid_staff: { windowStart: 1700000000000, count: 27 } }
+        }
+      }
+    };
+    const mock = createMockBackend(db);
+    const deps = { fetch: mock.mockFetch, now: () => 1700000005000 };
+
+    // 6 request đồng thời khi đang ở 27/30 -> đúng 3 thành công (tổng 30), 3 bị 429 RATE_LIMITED
+    const burst = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "msg_" + i }, TOK_STAFF), makeEnv(), null, deps)
+      )
+    );
+    const statuses = burst.map(r => r.status).sort();
+    assert.deepEqual(statuses, [200, 200, 200, 429, 429, 429]);
+    assert.equal(mock.db.stores.hni23.notifyRate.uid_staff.count, 30);
+    assert.equal(mock.tgCalls.length, 3);
+
+    // Chống gửi trùng song song với cùng dedupeKey -> chỉ gửi Telegram đúng 1 lần
+    const mock2 = createMockBackend({
+      stores: {
+        hni23: {
+          roles: { uid_staff: "staff" },
+          securityPublic: { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, tgChatId: "-1" } }) },
+          notifySecrets: { tgBotToken: "b", tgChatId: "-1" }
+        }
+      }
+    });
+    const rSame = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        gw.handleGatewayRequest(
+          postJson("/api/notify", { storeId: "hni23", text: "chot ca", dedupeKey: "race_k1" }, TOK_STAFF),
+          makeEnv(),
+          null,
+          { fetch: mock2.mockFetch, now: () => 1700000010000 }
+        )
+      )
+    );
+    assert.ok(rSame.every(r => r.status === 200));
+    assert.equal(mock2.tgCalls.length, 1, "Chỉ đúng 1 request được phép gửi tới Telegram");
+    assert.equal(mock2.db.stores.hni23.notifySent.race_k1.ok, true);
+    assert.equal(mock2.db.stores.hni23.notifyRate.uid_staff.count, 1);
+
+    // Pending cũ >= 60s được phép tiếp quản và gửi lại
+    mock2.db.stores.hni23.notifySent.stale_k = { ok: false, pending: true, pendingAt: 1700000000000, claimToken: "old" };
+    const rStale = await gw.handleGatewayRequest(
+      postJson("/api/notify", { storeId: "hni23", text: "stale retry", dedupeKey: "stale_k" }, TOK_STAFF),
+      makeEnv(),
+      null,
+      { fetch: mock2.mockFetch, now: () => 1700000060000 }
+    );
+    assert.equal(rStale.status, 200);
+    const jStale = await rStale.json();
+    assert.equal(jStale.deduped, false);
+    assert.equal(mock2.tgCalls.length, 2);
+
+    // Lỗi RTDB (non-412) ở notifyRate phải đóng chặt 503, không gửi thông báo
+    const fDown = wrapFetch(mock2.mockFetch, [
+      ["/notifyRate/", async () => new Response(JSON.stringify({ error: "RTDB down" }), { status: 503 })]
+    ]);
+    const origErr = console.error;
+    const rateLogs = [];
+    console.error = (...args) => rateLogs.push(args.join(" "));
+    let rFailRate;
+    try {
+      rFailRate = await gw.handleGatewayRequest(
+        postJson("/api/notify", { storeId: "hni23", text: "should block" }, TOK_STAFF),
+        makeEnv(),
+        null,
+        { fetch: fDown, now: () => 1700000070000 }
+      );
+    } finally {
+      console.error = origErr;
+    }
+    assert.equal(rFailRate.status, 503);
+    assert.equal(rateLogs.length, 1);
+    assert.equal(mock2.tgCalls.length, 2);
+
+    // Tương thích mock fetch không trả header ETag
+    const noEtagFetch = async (urlRaw, opts) => {
+      const r = await mock2.mockFetch(urlRaw, opts);
+      const bodyTxt = await r.text();
+      return new Response(bodyTxt, { status: r.status });
+    };
+    const rLegacyMock = await gw.handleGatewayRequest(
+      postJson("/api/notify", { storeId: "hni23", text: "no etag mock", dedupeKey: "k_legacy" }, TOK_STAFF),
+      makeEnv(),
+      null,
+      { fetch: noEtagFetch, now: () => 1700000080000 }
+    );
+    assert.equal(rLegacyMock.status, 200);
+    assert.equal(mock2.tgCalls.length, 3);
+  });
+
+  it("07-cron-eod: mergeCronDay xóa 0 các ô bị bỏ trống, chặn dayStaff cũ đè slot chưa chốt sau slotMergedAt, và !confirms.some", async () => {
+    // 1. slotObj.vals = {} (NV xóa trắng số) -> erp & dv098 ở slot 0 phải về 0
+    const cleared = gw.mergeCronDay(
+      {
+        payload: JSON.stringify({
+          vals: { erp: [500000, 100000], vnpay: [50000, 0], dv098: [200000, 0] },
+          staffConfirms: [{ ts: 100, diff: 0 }, null],
+          slotMergedAt: { "0": 1000 }
+        }),
+        updatedAt: 1000
+      },
+      {
+        "0": {
+          payload: JSON.stringify({ vals: {}, staffConfirm: null }),
+          updatedAt: 2000
+        }
+      }
+    );
+    assert.equal(cleared.vals.erp[0], 0);
+    assert.equal(cleared.vals.vnpay[0], 0);
+    assert.equal(cleared.vals.dv098[0], 0);
+    assert.equal(cleared.vals.erp[1], 100000, "Không ảnh hưởng slot khác");
+    assert.equal(cleared.staffConfirms[0], null, "staffConfirm: null phải xóa xác nhận cũ");
+
+    // 2. Quản lý đã xóa slot 0 và ghi slotMergedAt["0"] = 2000, staffConfirms[0] = null; dayStaff cũ (<= 2000) KHÔNG được đè lại
+    const noStaleOverwrite = gw.mergeCronDay(
+      {
+        payload: JSON.stringify({
+          vals: { erp: [0, 0] },
+          staffConfirms: [null, null],
+          slotMergedAt: { "0": 2000 }
+        }),
+        updatedAt: 2000
+      },
+      {
+        "0": {
+          payload: JSON.stringify({ vals: { erp: 999000 }, staffConfirm: { ts: 500, nop: 999000, diff: 0 } }),
+          updatedAt: 2000
+        }
+      }
+    );
+    assert.equal(noStaleOverwrite.vals.erp[0], 0, "updatedAt === slotMergedAt phải bị bỏ qua");
+    assert.equal(noStaleOverwrite.staffConfirms[0], null);
+
+    // 3. buildCronEodReportText: staffConfirms toàn null không còn chặn dòng 'Chưa có dữ liệu'
+    const emptyTxt = gw.buildCronEodReportText({
+      storeName: "HNI23",
+      dateStr: "08/12/2026",
+      dayObj: { vals: { erp: Array(9).fill(0) }, staffConfirms: Array(9).fill(null) },
+      monthStaff: ["An"]
+    });
+    assert.ok(emptyTxt.includes("Chưa có dữ liệu chốt tiền của nhân viên trong ngày."), emptyTxt);
+  });
+
+  it("10-telegram-bot: timingSafeEqualStr dùng SHA-256 (không rò độ dài), hỗ trợ SubtleCrypto.timingSafeEqual & webhook", async () => {
+    assert.equal(await gw.timingSafeEqualStr("abc", "abc"), true);
+    assert.equal(await gw.timingSafeEqualStr("mật_khẩu_utf8_🔐", "mật_khẩu_utf8_🔐"), true);
+    assert.equal(await gw.timingSafeEqualStr("abc", "abcd"), false);
+    assert.equal(await gw.timingSafeEqualStr("abc", "abd"), false);
+    assert.equal(await gw.timingSafeEqualStr("", ""), false);
+    assert.equal(await gw.timingSafeEqualStr(null, undefined), false);
+
+    // Kiểm tra nhánh crypto.subtle.timingSafeEqual giống runtime Cloudflare Workers
+    const proto = Object.getPrototypeOf(crypto.subtle);
+    const hadNative = Object.prototype.hasOwnProperty.call(proto, "timingSafeEqual");
+    const origFn = proto.timingSafeEqual;
+    let called = 0;
+    proto.timingSafeEqual = (a, b) => {
+      called++;
+      return Buffer.from(a).equals(Buffer.from(b));
+    };
+    try {
+      assert.equal(await gw.timingSafeEqualStr("worker_sec", "worker_sec"), true);
+      assert.equal(await gw.timingSafeEqualStr("worker_sec", "other"), false);
+      assert.equal(called, 2);
+    } finally {
+      if (hadNative) proto.timingSafeEqual = origFn;
+      else delete proto.timingSafeEqual;
+    }
+  });
+});
+
+describe("M2 Feature #9: Phase 3.1 Sao lưu R2 theo tháng, loại backups/, diễn tập tương thích ngược & phân trang cursor", () => {
+  const vnMs = (hhmm, date = "2026-12-08") => Date.parse(`${date}T${hhmm}:00+07:00`);
+
+  function makePaginatedBucket(initialKeys) {
+    const objs = new Map((initialKeys || []).map(k => [k, { v: new Uint8Array([1]) }]));
+    const putOrder = [];
+    const deleteBatches = [];
+    const listCursors = [];
+    return {
+      objs,
+      putOrder,
+      deleteBatches,
+      listCursors,
+      async head(k) { return objs.has(k) ? { key: k } : null; },
+      async get(k) {
+        const o = objs.get(k);
+        if (!o) return null;
+        const v = o.v || o;
+        return { arrayBuffer: async () => Uint8Array.from(v instanceof Uint8Array ? v : new Uint8Array(v)).buffer };
+      },
+      async put(k, v, opts) {
+        putOrder.push(k);
+        objs.set(k, { v, opts });
+        return { key: k };
+      },
+      async list(o) {
+        const prefix = (o && o.prefix) || "";
+        const limit = (o && o.limit) || 1000;
+        const offset = o && o.cursor ? Number(o.cursor) : 0;
+        listCursors.push(o && o.cursor ? String(o.cursor) : "");
+        const matched = [...objs.keys()].filter(k => k.startsWith(prefix)).sort();
+        const slice = matched.slice(offset, offset + limit);
+        const nextOffset = offset + slice.length;
+        const truncated = nextOffset < matched.length;
+        return {
+          objects: slice.map(key => ({ key, size: (objs.get(key).v && objs.get(key).v.length) || 1 })),
+          truncated,
+          ...(truncated ? { cursor: String(nextOffset) } : {})
+        };
+      },
+      async delete(keys) {
+        const arr = Array.isArray(keys) ? keys : [keys];
+        deleteBatches.push(arr.length);
+        arr.forEach(k => objs.delete(k));
+      }
+    };
+  }
+
+  it("Không tải cả cây stores/$id, bỏ qua backups/ & backupIndex/, ghi months/* trước manifest.json.gz sau cùng", async () => {
+    const mock = createMockBackend({
+      stores: {
+        hni23: {
+          roles: { uid_region: "region" },
+          backups: { "2026-12-01": { payload: "x".repeat(50000) } },
+          backupIndex: { "2026-12-01": { ts: 1 } },
+          months: {
+            "2026-11": { days: { "30": { payload: JSON.stringify({ vals: { erp: [100000] } }) } } },
+            "2026-12": { days: { "1": { payload: JSON.stringify({ vals: { erp: [200000] } }) } } }
+          }
+        }
+      }
+    });
+    const rtdbGets = [];
+    const spyFetch = async (urlRaw, opts) => {
+      const u = new URL(String(urlRaw));
+      if (u.origin === "https://test-hni23-default-rtdb.firebaseio.com") {
+        rtdbGets.push(`${u.pathname}${u.searchParams.get("shallow") ? "?shallow=true" : ""}`);
+      }
+      return mock.mockFetch(urlRaw, opts);
+    };
+    const bucket = makePaginatedBucket();
+    const r = await gw.runScheduledBackup({}, makeEnv({ BACKUP_BUCKET: bucket, CRON_EOD_STORE_IDS: "hni23" }), { fetch: spyFetch, now: () => vnMs("03:05", "2026-12-01") });
+    assert.equal(r.ok, true);
+    assert.ok(!rtdbGets.includes("/stores/hni23.json"), "Cấm tải toàn bộ stores/hni23 không shallow");
+    assert.ok(!rtdbGets.some(p => p.includes("/backups")), "Phải loại trừ nhánh backups/");
+    assert.ok(!rtdbGets.some(p => p.includes("/backupIndex")), "Phải loại trừ nhánh backupIndex/");
+    assert.ok(rtdbGets.includes("/stores/hni23.json?shallow=true"));
+    assert.ok(rtdbGets.includes("/stores/hni23/months.json?shallow=true"));
+
+    // Ghi months trước, manifest sau cùng
+    assert.deepEqual(bucket.putOrder, [
+      "hni23-backup/hni23/2026-12-01/months/2026-11.json.gz",
+      "hni23-backup/hni23/2026-12-01/months/2026-12.json.gz",
+      "hni23-backup/hni23/2026-12-01/manifest.json.gz"
+    ]);
+    const drill = r.processed.find(x => x.drill);
+    assert.ok(drill && drill.ok && drill.months === 2 && drill.days === 2, JSON.stringify(drill));
+  });
+
+  it("Lỗi giữa chừng trước khi ghi manifest cho phép lượt Cron sau chạy lại hoàn tất", async () => {
+    const mock = createMockBackend({
+      stores: { hni23: { roles: { uid_region: "region" }, months: { "2026-12": { days: { "1": { payload: "{}" } } } } } }
+    });
+    const bucket = makePaginatedBucket();
+    const origPut = bucket.put.bind(bucket);
+    let failManifest = true;
+    bucket.put = async (k, v, o) => {
+      if (failManifest && k.endsWith("/manifest.json.gz")) throw new Error("R2 transient");
+      return origPut(k, v, o);
+    };
+    const r1 = await gw.runScheduledBackup({}, makeEnv({ BACKUP_BUCKET: bucket, CRON_EOD_STORE_IDS: "hni23" }), { fetch: mock.mockFetch, now: () => vnMs("03:05") });
+    assert.equal(r1.ok, false);
+    assert.equal(await bucket.head("hni23-backup/hni23/2026-12-08/manifest.json.gz"), null);
+
+    failManifest = false;
+    const r2 = await gw.runScheduledBackup({}, makeEnv({ BACKUP_BUCKET: bucket, CRON_EOD_STORE_IDS: "hni23" }), { fetch: mock.mockFetch, now: () => vnMs("03:20") });
+    assert.equal(r2.ok, true);
+    assert.equal(r2.processed[0].ok, true);
+  });
+
+  it("verifyBackupRestorable tương thích cả chữ ký vị trí (bucket, prefix, dateKey) & object, cả legacy lẫn split", async () => {
+    const bucket = makePaginatedBucket();
+    const mData = { days: { "5": { payload: JSON.stringify({ vals: {} }) } } };
+    await bucket.put("hni23-backup/hni23/2026-12-01/months/2026-12.json.gz", zlib.gzipSync(JSON.stringify({
+      __hni23_backup_month: true, storeId: "hni23", monthKey: "2026-12", data: mData
+    })));
+    await bucket.put("hni23-backup/hni23/2026-12-01/manifest.json.gz", zlib.gzipSync(JSON.stringify({
+      __hni23_backup: true, format: "split-v2", storeId: "hni23", months: [{ monthKey: "2026-12", key: "hni23-backup/hni23/2026-12-01/months/2026-12.json.gz" }], data: { roles: {} }
+    })));
+
+    // Legacy archive
+    await bucket.put("hni23-backup/hni23/2026-11-01.json.gz", zlib.gzipSync(JSON.stringify({
+      __hni23_backup: true, storeId: "hni23", data: { months: { "2026-11": mData } }
+    })));
+
+    const rSplitPos = await gw.verifyBackupRestorable(bucket, "hni23-backup/hni23", "2026-12-01");
+    assert.equal(rSplitPos.ok, true, JSON.stringify(rSplitPos));
+    assert.equal(rSplitPos.months, 1);
+    assert.equal(rSplitPos.days, 1);
+
+    const rLegacyPos = await gw.verifyBackupRestorable(bucket, "hni23-backup/hni23", "2026-11-01");
+    assert.equal(rLegacyPos.ok, true, JSON.stringify(rLegacyPos));
+    assert.equal(rLegacyPos.months, 1);
+
+    const rLegacyObj = await gw.verifyBackupRestorable({ bucket, key: "hni23-backup/hni23/2026-11-01.json.gz", storeId: "hni23" });
+    assert.equal(rLegacyObj.ok, true);
+
+    // Thiếu tháng so với live -> báo lỗi
+    const rMissingLive = await gw.verifyBackupRestorable(bucket, "hni23-backup/hni23", "2026-12-01", { live: { months: { "2026-12": true, "2026-11": true } } });
+    assert.equal(rMissingLive.ok, false);
+    assert.deepEqual(rMissingLive.missingMonths, ["2026-11"]);
+
+    // Thiếu file tháng -> báo lỗi rõ
+    bucket.objs.delete("hni23-backup/hni23/2026-12-01/months/2026-12.json.gz");
+    const rMissingChunk = await gw.verifyBackupRestorable(bucket, "hni23-backup/hni23", "2026-12-01");
+    assert.equal(rMissingChunk.ok, false);
+    assert.match(rMissingChunk.error, /2026-12/);
+
+    // File tháng thiếu cờ __hni23_backup_month: true nhưng sai storeId hoặc sai monthKey -> phải từ chối
+    for (const targetGw of [gw, bundleGw]) {
+      const b2 = makePaginatedBucket();
+      await b2.put("hni23-backup/hni23/2026-12-01/manifest.json.gz", zlib.gzipSync(JSON.stringify({
+        __hni23_backup: true,
+        format: "split-v2",
+        storeId: "hni23",
+        months: [{ monthKey: "2026-12", key: "hni23-backup/hni23/2026-12-01/months/2026-12.json.gz" }],
+        data: { roles: {} }
+      })));
+      await b2.put("hni23-backup/hni23/2026-12-01/months/2026-12.json.gz", zlib.gzipSync(JSON.stringify({
+        storeId: "other_store",
+        monthKey: "2026-12",
+        data: mData
+      })));
+      const rWrongStoreUnflagged = await targetGw.verifyBackupRestorable(b2, "hni23-backup/hni23", "2026-12-01");
+      assert.equal(rWrongStoreUnflagged.ok, false);
+      assert.match(rWrongStoreUnflagged.error, /2026-12/);
+
+      await b2.put("hni23-backup/hni23/2026-12-01/months/2026-12.json.gz", zlib.gzipSync(JSON.stringify({
+        storeId: "other_store",
+        days: mData.days
+      })));
+      const rWrongStoreObjCall = await targetGw.verifyBackupRestorable({
+        bucket: b2,
+        key: "hni23-backup/hni23/2026-12-01/manifest.json.gz",
+        storeId: "hni23"
+      });
+      assert.equal(rWrongStoreObjCall.ok, false);
+      assert.match(rWrongStoreObjCall.error, /2026-12/);
+
+      // Payload tháng thô hợp lệ (không có storeId/monthKey/cờ) vẫn đọc được bình thường
+      await b2.put("hni23-backup/hni23/2026-12-01/months/2026-12.json.gz", zlib.gzipSync(JSON.stringify(mData)));
+      const rRawMonthOk = await targetGw.verifyBackupRestorable(b2, "hni23-backup/hni23", "2026-12-01");
+      assert.equal(rRawMonthOk.ok, true, JSON.stringify(rRawMonthOk));
+      assert.equal(rRawMonthOk.days, 1);
+    }
+  });
+
+  it("Phân trang cursor khi xóa (>1000 object) và chia batch bucket.delete <= 1000", async () => {
+    const oldKeys = [];
+    for (let i = 0; i < 1050; i++) {
+      oldKeys.push(`hni23-backup/hni23/2026-10-01/months/m_${String(i).padStart(4, "0")}.json.gz`);
+    }
+    oldKeys.push("hni23-backup/hni23/2026-10-01/manifest.json.gz");
+    oldKeys.push("hni23-backup/hni23/2026-12-07/manifest.json.gz");
+    const bucket = makePaginatedBucket(oldKeys);
+    const mock = createMockBackend({ stores: { hni23: { roles: { a: 1 } } } });
+    const r = await gw.runScheduledBackup({}, makeEnv({ BACKUP_BUCKET: bucket, CRON_EOD_STORE_IDS: "hni23" }), { fetch: mock.mockFetch, now: () => vnMs("03:05", "2026-12-08") });
+    assert.equal(r.ok, true);
+    assert.equal(r.processed[0].pruned, 1051);
+    assert.ok(bucket.listCursors.length >= 2 && bucket.listCursors[0] === "" && bucket.listCursors[1] === "1000");
+    assert.ok(bucket.deleteBatches.every(n => n <= 1000), JSON.stringify(bucket.deleteBatches));
+    assert.deepEqual(bucket.deleteBatches, [1000, 51]);
+    assert.ok(bucket.objs.has("hni23-backup/hni23/2026-12-07/manifest.json.gz"));
+    assert.ok(bucket.objs.has("hni23-backup/hni23/2026-12-08/manifest.json.gz"));
+  });
+});
+
+describe("M2 Feature #10: Phase 3.3 POST /api/auth/resolve-alias & Optional App Check", () => {
+  it("resolve-alias: tra cứu p_/h_/plain, từ chối đầu vào xấu, cấm liệt kê root và giới hạn tần suất (isolate + RTDB CAS)", async () => {
+    const pKey = "p_" + "a".repeat(40);
+    const hKey = "h_" + "b".repeat(32);
+    const mock = createMockBackend({
+      stores: {
+        hni23: {
+          loginAlias: {
+            [pKey]: { email: "NV.Hoa@hni23.local", at: 1 },
+            [hKey]: { email: "nv.binh@hni23.local", at: 1 },
+            "nv,linh": { email: "nv.linh@hni23.local", at: 1 },
+            "bad_dom": { email: "attacker@gmail.com", at: 1 }
+          }
+        }
+      }
+    });
+    const rtdbPaths = [];
+    const f = async (urlRaw, opts) => {
+      const u = new URL(String(urlRaw));
+      if (u.origin === "https://test-hni23-default-rtdb.firebaseio.com") rtdbPaths.push(u.pathname);
+      return mock.mockFetch(urlRaw, opts);
+    };
+    const deps = { fetch: f, now: () => 1700000000000 };
+    const env = makeEnv({ ALIAS_RATE_LIMIT_MAX: "20", ALIAS_KEY_RATE_LIMIT_MAX: "10" });
+
+    // Thành công cho p_*, h_*, plain (dấu ,)
+    const rP = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: pKey }), env, null, deps);
+    assert.equal(rP.status, 200);
+    assert.deepEqual(await rP.json(), { ok: true, email: "nv.hoa@hni23.local" });
+
+    const rH = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { aliasKey: hKey }), env, null, deps);
+    assert.deepEqual(await rH.json(), { ok: true, email: "nv.binh@hni23.local" });
+
+    const rPlain = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,linh" }), env, null, deps);
+    assert.deepEqual(await rPlain.json(), { ok: true, email: "nv.linh@hni23.local" });
+
+    // Không tồn tại hoặc sai domain -> ALIAS_NOT_FOUND
+    const rMiss = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "khongco" }), env, null, deps);
+    assert.equal(rMiss.status, 200);
+    assert.deepEqual(await rMiss.json(), { ok: false, error: "ALIAS_NOT_FOUND" });
+
+    const rBadDom = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "bad_dom" }), env, null, deps);
+    assert.deepEqual(await rBadDom.json(), { ok: false, error: "ALIAS_NOT_FOUND" });
+
+    // Đầu vào không hợp lệ -> 400
+    assert.equal((await (await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", "{bad"), env, null, deps)).json()).error, "INVALID_JSON");
+    assert.equal((await (await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", "[]"), env, null, deps)).json()).error, "INVALID_JSON");
+    assert.equal((await (await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "   ", aliasKey: "nv_a" }), env, null, deps)).json()).error, "INVALID_STORE_ID");
+    for (const bad of ["", "*", "../bad", "nv.linh", "ab", "p_" + "a".repeat(39), "h_" + "b".repeat(31), "p_!", "UPPER"]) {
+      const rBad = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: bad }), env, null, deps);
+      assert.equal(rBad.status, 400, bad);
+      assert.equal((await rBad.json()).error, "INVALID_ALIAS_KEY", bad);
+    }
+    assert.ok(!rtdbPaths.includes("/stores/hni23/loginAlias.json"), "Cấm đọc danh sách loginAlias");
+
+    // Rate limit theo CF-Connecting-IP (flood shield trong isolate: không gọi RTDB khi vượt ngưỡng)
+    const ipHdr = { "CF-Connecting-IP": "1.2.3.4" };
+    const envTight = makeEnv({ ALIAS_RATE_LIMIT_MAX: "2", ALIAS_KEY_RATE_LIMIT_MAX: "10" });
+    await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "k_one" }, null, ipHdr), envTight, null, deps);
+    await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "k_two" }, null, ipHdr), envTight, null, deps);
+    const rtdbBefore = rtdbPaths.length;
+    const r429Iso = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "k_three" }, null, ipHdr), envTight, null, deps);
+    assert.equal(r429Iso.status, 429);
+    assert.equal((await r429Iso.json()).error, "RATE_LIMITED");
+    assert.ok(Number(r429Iso.headers.get("Retry-After")) >= 1);
+    assert.equal(rtdbPaths.length, rtdbBefore, "Isolate shield phải chặn ngay trước khi gọi RTDB");
+
+    // Reset isolate cache -> Layer 2 RTDB CAS vẫn chặn IP đó qua shared DB
+    gw.clearAliasRateCacheForTest();
+    const r429Rtdb = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "k_four" }, null, ipHdr), envTight, null, deps);
+    assert.equal(r429Rtdb.status, 429);
+
+    // X-Forwarded-For fallback + concurrent RTDB CAS
+    gw.clearAliasRateCacheForTest();
+    const xffEnv = makeEnv({ ALIAS_RATE_LIMIT_MAX: "3", ALIAS_KEY_RATE_LIMIT_MAX: "10" });
+    const xffBurst = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: `ak_${i}` }, null, { "X-Forwarded-For": "9.8.7.6, 10.0.0.1" }), xffEnv, null, deps)
+      )
+    );
+    assert.deepEqual(xffBurst.map(r => r.status).sort(), [200, 200, 200, 429, 429]);
+  });
+
+  it("Optional App Check: RSA-2048 JWKS verify, strict/soft/off/misconfigured, claims, cache rotation & exemptions", async () => {
+    const kp1 = await crypto.subtle.generateKey(
+      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+      true,
+      ["sign", "verify"]
+    );
+    const kp2 = await crypto.subtle.generateKey(
+      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+      true,
+      ["sign", "verify"]
+    );
+    const jwk1 = { ...(await crypto.subtle.exportKey("jwk", kp1.publicKey)), kid: "key-1", use: "sig", alg: "RS256" };
+    const jwk2 = { ...(await crypto.subtle.exportKey("jwk", kp2.publicKey)), kid: "key-2", use: "sig", alg: "RS256" };
+
+    async function signAppCheck(kp, header, payload) {
+      const enc = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+      const inp = `${enc(header)}.${enc(payload)}`;
+      const sig = await crypto.subtle.sign({ name: "RSASSA-PKCS1-v1_5" }, kp.privateKey, new TextEncoder().encode(inp));
+      return `${inp}.${Buffer.from(sig).toString("base64url")}`;
+    }
+
+    const projNum = "243356878311";
+    const appId = "1:243356878311:web:34abcca20ac83879a96942";
+    const nowSec = 1700000000;
+    const basePayload = {
+      iss: `https://firebaseappcheck.googleapis.com/${projNum}`,
+      aud: [`projects/${projNum}`],
+      sub: appId,
+      iat: nowSec - 10,
+      nbf: nowSec - 10,
+      exp: nowSec + 300
+    };
+
+    const mock = createMockBackend({
+      stores: {
+        hni23: {
+          roles: { uid_region: "region", uid_mgr: "manager", uid_staff: "staff" },
+          loginAlias: { "nv,an": { email: "nv.an@hni23.local", at: 1 } },
+          notifyBotHook: { secret: "hook_sec" },
+          securityPublic: { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, tgChatId: "-1" } }) },
+          notifySecrets: { tgBotToken: "b", tgChatId: "-1" }
+        }
+      }
+    });
+
+    let activeJwks = [jwk1];
+    let jwksFetchCount = 0;
+    let jwksFail = false;
+    const f = wrapFetch(mock.mockFetch, [
+      ["https://firebaseappcheck.googleapis.com/v1/jwks", async () => {
+        jwksFetchCount++;
+        if (jwksFail) return new Response("err", { status: 503 });
+        return new Response(JSON.stringify({ keys: activeJwks }), {
+          status: 200,
+          headers: { "Cache-Control": "public, max-age=3600" }
+        });
+      }]
+    ]);
+    let curNowMs = nowSec * 1000;
+    const deps = { fetch: f, now: () => curNowMs };
+
+    // 1. Khi chưa cấu hình hoặc APP_CHECK_ENFORCE="false" -> no-op
+    const rNoop = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }), makeEnv(), null, deps);
+    assert.equal(rNoop.status, 200);
+    const rOff = await gw.handleGatewayRequest(
+      postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }),
+      makeEnv({ FIREBASE_PROJECT_NUMBER: projNum, APP_CHECK_ENFORCE: "false" }),
+      null,
+      deps
+    );
+    assert.equal(rOff.status, 200);
+    assert.equal(jwksFetchCount, 0);
+
+    // 2. APP_CHECK_ENFORCE="true" nhưng thiếu FIREBASE_PROJECT_NUMBER -> 500 WORKER_MISCONFIGURED
+    const rMisc = await gw.handleGatewayRequest(
+      postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }),
+      makeEnv({ APP_CHECK_ENFORCE: "true" }),
+      null,
+      deps
+    );
+    assert.equal(rMisc.status, 500);
+    assert.equal((await rMisc.json()).error, "WORKER_MISCONFIGURED");
+
+    // 3. Strict mode + valid token trên tất cả 5 protected routes
+    const envStrict = makeEnv({ FIREBASE_PROJECT_NUMBER: projNum, FIREBASE_APP_ID: appId });
+    const goodTok = await signAppCheck(kp1, { alg: "RS256", typ: "JWT", kid: "key-1" }, basePayload);
+    const rAlias = await gw.handleGatewayRequest(
+      postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }, null, { "X-Firebase-AppCheck": goodTok }),
+      envStrict, null, deps
+    );
+    assert.equal(rAlias.status, 200);
+    assert.equal(jwksFetchCount, 1);
+
+    // Lần gọi tiếp dùng cache (jwksFetchCount vẫn là 1)
+    const rNotify = await gw.handleGatewayRequest(
+      postJson("/api/notify", { storeId: "hni23", text: "ok" }, TOK_MGR, { "X-Firebase-AppCheck": goodTok }),
+      envStrict, null, deps
+    );
+    assert.equal(rNotify.status, 200);
+    const rCreate = await gw.handleGatewayRequest(
+      postJson("/api/admin/create-user", { storeId: "hni23", email: "ac@hni23.local", password: "Password1" }, TOK_REGION, { "X-Firebase-AppCheck": goodTok }),
+      envStrict, null, deps
+    );
+    assert.equal(rCreate.status, 200);
+    const rReset = await gw.handleGatewayRequest(
+      postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Password2" }, TOK_REGION, { "X-Firebase-AppCheck": goodTok }),
+      envStrict, null, deps
+    );
+    assert.equal(rReset.status, 200);
+    const rTgSetup = await gw.handleGatewayRequest(
+      postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR, { "X-Firebase-AppCheck": goodTok }),
+      envStrict, null, deps
+    );
+    assert.equal(rTgSetup.status, 200);
+    assert.equal(jwksFetchCount, 1, "JWKS phải được cache giữa các request");
+
+    // 4. Miễn trừ /api/health, OPTIONS, và Telegram webhook
+    assert.equal((await gw.handleGatewayRequest(new Request("https://gw.example/api/health"), envStrict, null, deps)).status, 200);
+    assert.equal((await gw.handleGatewayRequest(new Request("https://gw.example/api/notify", { method: "OPTIONS" }), envStrict, null, deps)).status, 204);
+    assert.equal((await gw.handleGatewayRequest(
+      postJson("/api/telegram/webhook/hni23", { message: { text: "hi", chat: { id: -1 } } }, null, { "X-Telegram-Bot-Api-Secret-Token": mock.db.stores.hni23.notifyBotHook.secret }),
+      envStrict, null, deps
+    )).status, 200);
+
+    // 5. Các token sai đều trả 401 INVALID_APP_CHECK
+    const badTokens = [
+      "",
+      "not-a-jwt",
+      "a.b",
+      await signAppCheck(kp1, { alg: "HS256", typ: "JWT", kid: "key-1" }, basePayload),
+      await signAppCheck(kp1, { alg: "RS256", typ: "JWT", kid: "key-1" }, { ...basePayload, iss: "https://evil.example" }),
+      await signAppCheck(kp1, { alg: "RS256", typ: "JWT", kid: "key-1" }, { ...basePayload, aud: "projects/999" }),
+      await signAppCheck(kp1, { alg: "RS256", typ: "JWT", kid: "key-1" }, { ...basePayload, sub: "" }),
+      await signAppCheck(kp1, { alg: "RS256", typ: "JWT", kid: "key-1" }, { ...basePayload, sub: "wrong-app-id" }),
+      await signAppCheck(kp1, { alg: "RS256", typ: "JWT", kid: "key-1" }, { ...basePayload, exp: nowSec - 1 }),
+      await signAppCheck(kp1, { alg: "RS256", typ: "JWT", kid: "key-1" }, { ...basePayload, nbf: nowSec + 10 }),
+      await signAppCheck(kp2, { alg: "RS256", typ: "JWT", kid: "key-1" }, basePayload) // sai chữ ký
+    ];
+    for (const bt of badTokens) {
+      const hdrs = bt ? { "X-Firebase-AppCheck": bt } : {};
+      const rBad = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }, null, hdrs), envStrict, null, deps);
+      assert.equal(rBad.status, 401);
+      assert.equal((await rBad.json()).error, "INVALID_APP_CHECK");
+    }
+
+    // 6. Soft mode: không có header -> qua; header sai -> 401
+    const envSoft = makeEnv({ FIREBASE_PROJECT_NUMBER: projNum, APP_CHECK_ENFORCE: "soft" });
+    assert.equal((await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }), envSoft, null, deps)).status, 200);
+    assert.equal((await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }, null, { "X-Firebase-AppCheck": "bad.jwt.tok" }), envSoft, null, deps)).status, 401);
+
+    // 7. Key rotation & cooldown chống DoS kid lạ
+    const unknownTok = await signAppCheck(kp2, { alg: "RS256", typ: "JWT", kid: "key-2" }, basePayload);
+    // Chưa hết cooldown 60s -> KHÔNG fetch lại JWKS
+    const rEarlyRot = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }, null, { "X-Firebase-AppCheck": unknownTok }), envStrict, null, deps);
+    assert.equal(rEarlyRot.status, 401);
+    assert.equal(jwksFetchCount, 1);
+
+    // Sau 61s + key-2 xuất hiện trên JWKS -> tự refresh & hợp lệ
+    curNowMs += 61000;
+    activeJwks = [jwk1, jwk2];
+    const rRot = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }, null, { "X-Firebase-AppCheck": unknownTok }), envStrict, null, deps);
+    assert.equal(rRot.status, 200);
+    assert.equal(jwksFetchCount, 2);
+
+    // 8. JWKS endpoint lỗi khi chưa có cache -> 503 APP_CHECK_UNAVAILABLE
+    gw.clearAppCheckCacheForTest();
+    jwksFail = true;
+    const rDown = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }, null, { "X-Firebase-AppCheck": goodTok }), envStrict, null, deps);
+    assert.equal(rDown.status, 503);
+    assert.equal((await rDown.json()).error, "APP_CHECK_UNAVAILABLE");
+  });
+});
+
+describe("M2 Parity: worker/src/index.js khớp worker/hni23-gateway.js", () => {
+  it("worker/hni23-gateway.js khớp bundle-worker.mjs và có cùng exports + hành vi sống", async () => {
+    const root = path.resolve(__dirname, "..");
+    const bundledActual = fs.readFileSync(path.join(root, "worker/hni23-gateway.js"), "utf8");
+    const bundledExpected = execFileSync(process.execPath, [path.join(root, "tools/minify/bundle-worker.mjs")], { cwd: root, encoding: "utf8" });
+    assert.equal(bundledActual, bundledExpected, "worker/hni23-gateway.js phải khớp hoàn toàn kết quả node tools/minify/bundle-worker.mjs");
+    const checkOut = execFileSync(process.execPath, [path.join(root, "tools/minify/bundle-worker.mjs"), "--check"], { cwd: root, encoding: "utf8" });
+    assert.equal(checkOut.trim(), "worker/hni23-gateway.js khớp với worker/src/");
+    assert.deepEqual(Object.keys(bundleGw).sort(), Object.keys(gw).sort(), "Exports giữa src và bundle phải giống hệt nhau");
+
+    const rHealth = await bundleGw.handleGatewayRequest(new Request("https://gw.example/api/health"), makeEnv({ FIREBASE_PROJECT_NUMBER: "243356878311" }), null, { now: () => FIXED_NOW_MS });
+    assert.equal(rHealth.status, 200);
+    const hj = await rHealth.json();
+    assert.equal(hj.version, "V19.5");
+    assert.equal(hj.hasAppCheck, true);
+
+    const mock = createMockBackend({ stores: { hni23: { loginAlias: { "nv,test": { email: "nv.test@hni23.local", at: 1 } } } } });
+    const rAlias = await bundleGw.handleGatewayRequest(
+      postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,test" }),
+      makeEnv(),
+      null,
+      { fetch: mock.mockFetch, now: () => 1700000000000 }
+    );
+    assert.equal(rAlias.status, 200);
+    assert.deepEqual(await rAlias.json(), { ok: true, email: "nv.test@hni23.local" });
+  });
+});
+
+describe("Audit Remediation: Worker security, backup, mergeCronDay, token cache & webhook rollback", () => {
+  it("resolve-alias: chặn bypass rate-limit theo storeId giả, kiểm tra ALLOWED_STORE_IDS & không tạo aliasRate rác trên RTDB", async () => {
+    const mock = createMockBackend({
+      stores: {
+        hni23: { loginAlias: { "nv,an": { email: "nv.an@hni23.local", at: 1 } } },
+        hni24: { roles: { u1: "region" }, loginAlias: { "nv,binh": { email: "nv.binh@hni23.local", at: 1 } } }
+      }
+    });
+    const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
+    const envTight = makeEnv({ ALIAS_RATE_LIMIT_MAX: "2", ALIAS_KEY_RATE_LIMIT_MAX: "10" });
+    const hdrs = { "CF-Connecting-IP": "11.22.33.44" };
+
+    // 1. storeId chưa khởi tạo trên RTDB trả 404 và KHÔNG ghi aliasRate
+    const rFake1 = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "fake_store_1", aliasKey: "nv,an" }, null, hdrs), envTight, null, deps);
+    assert.equal(rFake1.status, 404);
+    assert.equal((await rFake1.json()).error, "STORE_NOT_FOUND");
+    assert.equal(mock.db.stores.fake_store_1, undefined, "Không được tạo nhánh aliasRate dưới store giả");
+
+    const rFake2 = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "fake_store_2", aliasKey: "nv,an" }, null, hdrs), envTight, null, deps);
+    assert.equal(rFake2.status, 404);
+    assert.equal(mock.db.stores.fake_store_2, undefined);
+
+    // 2. IP đã hết hạn mức toàn cục qua các storeId giả -> request kế tiếp vào store thật bị chặn 429 ngay trong isolate
+    const rBlocked = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }, null, hdrs), envTight, null, deps);
+    assert.equal(rBlocked.status, 429);
+    assert.equal((await rBlocked.json()).error, "RATE_LIMITED");
+
+    // 3. ALLOWED_STORE_IDS: cho phép store hợp lệ và từ chối store ngoài danh sách bằng 403 không ghi RTDB
+    const envAllow = makeEnv({ ALLOWED_STORE_IDS: "hni23,hni24", ALIAS_RATE_LIMIT_MAX: "10" });
+    const rAllowOk = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni24", aliasKey: "nv,binh" }, null, { "CF-Connecting-IP": "55.66.77.88" }), envAllow, null, deps);
+    assert.equal(rAllowOk.status, 200);
+    assert.deepEqual(await rAllowOk.json(), { ok: true, email: "nv.binh@hni23.local" });
+
+    const rAllowDeny = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "other_store", aliasKey: "nv,an" }, null, { "CF-Connecting-IP": "55.66.77.88" }), envAllow, null, deps);
+    assert.equal(rAllowDeny.status, 403);
+    assert.equal((await rAllowDeny.json()).error, "STORE_NOT_ALLOWED");
+    assert.equal(mock.db.stores.other_store, undefined);
+  });
+
+  it("resolve-alias: chống cháy bộ đếm bất đối xứng (isolate & RTDB) và dùng shard 64-bit", async () => {
+    const mock = createMockBackend({
+      stores: { hni23: { loginAlias: { "nv,hot": { email: "nv.hot@hni23.local", at: 1 } } } }
+    });
+    const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
+    const env = makeEnv({ ALIAS_RATE_LIMIT_MAX: "2", ALIAS_KEY_RATE_LIMIT_MAX: "1" });
+
+    // IP A dùng hết hạn mức của aliasKey "nv,hot" (max=1)
+    const rFirst = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,hot" }, null, { "CF-Connecting-IP": "1.1.1.1" }), env, null, deps);
+    assert.equal(rFirst.status, 200);
+
+    // Shard RTDB phải dùng 16 ký tự hex (64-bit), không dùng số thập phân 12-bit
+    const shardKeys = Object.keys(mock.db.stores.hni23.aliasRate || {});
+    assert.ok(shardKeys.some(k => /^ip_[0-9a-f]{16}$/.test(k)), JSON.stringify(shardKeys));
+    assert.ok(shardKeys.some(k => /^ak_[0-9a-f]{16}$/.test(k)), JSON.stringify(shardKeys));
+
+    // IP B (mới tinh) gọi đúng "nv,hot" đang cạn trong isolate -> bị 429 nhưng KHÔNG bị đốt quota IP của IP B
+    const rHotFromB = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,hot" }, null, { "CF-Connecting-IP": "2.2.2.2" }), env, null, deps);
+    assert.equal(rHotFromB.status, 429);
+
+    // Xóa cache isolate để test lớp RTDB CAS: IP C gọi "nv,hot" (đã cạn trên RTDB) -> bị 429 và KHÔNG tạo shard ip mới cho IP C
+    gw.clearAliasRateCacheForTest();
+    const shardsBeforeC = Object.keys(mock.db.stores.hni23.aliasRate).length;
+    const rHotFromC = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,hot" }, null, { "CF-Connecting-IP": "9.9.9.9" }), env, null, deps);
+    assert.equal(rHotFromC.status, 429);
+    assert.equal(Object.keys(mock.db.stores.hni23.aliasRate).length, shardsBeforeC, "Request bị 429 do ak cạn không được ghi shard ip mới");
+
+    // IP B vẫn đủ trọn vẹn 2 lượt hợp lệ cho các alias khác (isolate IP B chưa bị đốt ở bước trên)
+    const rB1 = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,b1" }, null, { "CF-Connecting-IP": "2.2.2.2" }), env, null, deps);
+    const rB2 = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,b2" }, null, { "CF-Connecting-IP": "2.2.2.2" }), env, null, deps);
+    assert.equal(rB1.status, 200);
+    assert.equal(rB2.status, 200);
+  });
+
+  it("APP_CHECK_ENFORCE='off' / 'no' / 'disabled' tắt App Check hoàn toàn dù có FIREBASE_PROJECT_NUMBER", async () => {
+    const mock = createMockBackend({ stores: { hni23: { loginAlias: { "nv,an": { email: "nv.an@hni23.local", at: 1 } } } } });
+    const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
+    for (const val of ["off", "no", "disabled", "OFF"]) {
+      const envOff = makeEnv({ FIREBASE_PROJECT_NUMBER: "243356878311", APP_CHECK_ENFORCE: val });
+      assert.equal(gw.isAppCheckEnabled(envOff), false, val);
+      const rHealth = await gw.handleGatewayRequest(new Request("https://gw.example/api/health"), envOff, null, deps);
+      assert.equal((await rHealth.json()).hasAppCheck, false, val);
+      const rAlias = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,an" }), envOff, null, deps);
+      assert.equal(rAlias.status, 200, val);
+    }
+  });
+
+  it("mergeCronDay không cho dayStaff cũ hơn days/<dk> ghi đè khi slotMergedAt chưa đặt", () => {
+    const merged = gw.mergeCronDay(
+      {
+        payload: JSON.stringify({
+          vals: { erp: [1000000], bank: [0] },
+          staffConfirms: [null]
+        }),
+        updatedAt: 5000
+      },
+      {
+        "0": {
+          payload: JSON.stringify({ vals: { bank: 500000 }, staffNote: "Nháp cũ", staffConfirm: null }),
+          updatedAt: 2000
+        }
+      }
+    );
+    assert.equal(merged.vals.erp[0], 1000000);
+    assert.equal(merged.vals.bank[0], 0, "dayStaff cũ (2000 < 5000) không được đè ngày mới hơn dù chưa có slotMergedAt");
+    assert.equal(merged.staffNotes[0], "");
+
+    // Khi dayStaff mới hơn hoặc bằng dayUpdatedAt (hoặc dayUpdatedAt = 0) thì vẫn gộp bình thường
+    const mergedNewer = gw.mergeCronDay(
+      { payload: JSON.stringify({ vals: { erp: [1000000] }, staffConfirms: [null] }), updatedAt: 5000 },
+      { "0": { payload: JSON.stringify({ vals: { erp: 1000000, cuoc: 250000 }, staffNote: "Mới hơn" }), updatedAt: 6000 } }
+    );
+    assert.equal(mergedNewer.vals.cuoc[0], 250000);
+    assert.equal(mergedNewer.staffNotes[0], "Mới hơn");
+  });
+
+  it("getGoogleAccessToken không va chạm cache khi 2 private key có 24 ký tự cuối giống nhau", async () => {
+    const kpA = crypto.generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" }
+    });
+    const kpB = crypto.generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" }
+    });
+    assert.equal(kpA.privateKey.slice(-24), kpB.privateKey.slice(-24));
+
+    for (const targetGw of [gw, bundleGw]) {
+      targetGw.clearTokenCacheForTest();
+      let oauthCalls = 0;
+      const deps = {
+        fetch: async (url) => {
+          if (String(url).includes("oauth2.googleapis.com")) {
+            oauthCalls++;
+            return new Response(JSON.stringify({ access_token: `tok_${oauthCalls}`, expires_in: 3600 }), { status: 200 });
+          }
+          return new Response("{}", { status: 404 });
+        },
+        now: () => 1700000000000
+      };
+      const t1 = await targetGw.getGoogleAccessToken(makeEnv({ FIREBASE_PRIVATE_KEY: kpA.privateKey }), deps);
+      const t2 = await targetGw.getGoogleAccessToken(makeEnv({ FIREBASE_PRIVATE_KEY: kpB.privateKey }), deps);
+      assert.equal(oauthCalls, 2);
+      assert.notEqual(t1, t2);
+    }
+  });
+
+  it("R2 backup: loại aliasRate, verifyBackupRestorable hỗ trợ manifest string entries, và drill retry khi Telegram lỗi", async () => {
+    const vnMs = (hhmm, date = "2026-12-01") => Date.parse(`${date}T${hhmm}:00+07:00`);
+    const objs = new Map();
+    const bucket = {
+      async head(k) { return objs.has(k) ? { key: k } : null; },
+      async get(k) {
+        const v = objs.get(k);
+        return v ? { arrayBuffer: async () => Uint8Array.from(v).buffer } : null;
+      },
+      async put(k, v) { objs.set(k, v); return { key: k }; },
+      async list(o) {
+        const prefix = (o && o.prefix) || "";
+        return { objects: [...objs.keys()].filter(k => k.startsWith(prefix)).sort().map(key => ({ key, size: objs.get(key).length })), truncated: false };
+      },
+      async delete(keys) { (Array.isArray(keys) ? keys : [keys]).forEach(k => objs.delete(k)); }
+    };
+
+    const mock = createMockBackend({
+      stores: {
+        hni23: {
+          roles: { uid_region: "region" },
+          aliasRate: { ip_0000000000000001: { windowStart: 1, count: 99 } },
+          securityPublic: { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, tgChatId: "-1001", storeName: "HNI23" } }) },
+          notifySecrets: { tgBotToken: "bot_drill", tgChatId: "-1001" },
+          months: { "2026-12": { days: { "1": { payload: JSON.stringify({ vals: { erp: [100000] } }) } } } }
+        }
+      }
+    });
+    let tgFail = true;
+    mock.tgResponder = () => (tgFail ? { ok: false, description: "Telegram down" } : null);
+    const env = makeEnv({ BACKUP_BUCKET: bucket, CRON_EOD_STORE_IDS: "hni23" });
+
+    // 1. Lần chạy 03:05: Telegram lỗi -> KHÔNG ghi ok:true vào notifySent để lượt sau gửi lại; aliasRate bị loại khỏi manifest
+    const r1 = await gw.runScheduledBackup({}, env, { fetch: mock.mockFetch, now: () => vnMs("03:05") });
+    assert.equal(r1.ok, true);
+    assert.equal((mock.db.stores.hni23.notifySent || {}).r2_drill_2026_12, undefined);
+    const man = JSON.parse(zlib.gunzipSync(Buffer.from(objs.get("hni23-backup/hni23/2026-12-01/manifest.json.gz"))).toString("utf8"));
+    assert.equal(man.data.aliasRate, undefined);
+    assert.ok(man.excludedKeys.includes("aliasRate"));
+
+    // 2. Lần chạy 03:20: Telegram hồi phục -> gửi được thông báo drill và ghi notifySent
+    tgFail = false;
+    const r2 = await gw.runScheduledBackup({}, env, { fetch: mock.mockFetch, now: () => vnMs("03:20") });
+    assert.equal(r2.ok, true);
+    assert.equal(mock.db.stores.hni23.notifySent.r2_drill_2026_12.ok, true);
+    assert.equal(mock.tgCalls.length, 2);
+
+    // 3. verifyBackupRestorable({ bucket, key }) khi manifest.months là mảng chuỗi ["2026-12"]
+    objs.set("custom-prefix/hni23/2026-12-01/months/2026-12.json.gz", objs.get("hni23-backup/hni23/2026-12-01/months/2026-12.json.gz"));
+    objs.set("custom-prefix/hni23/2026-12-01/manifest.json.gz", zlib.gzipSync(JSON.stringify({
+      __hni23_backup: true,
+      format: "split-v2",
+      storeId: "hni23",
+      months: ["2026-12"],
+      data: { roles: {} }
+    })));
+    const rStr = await gw.verifyBackupRestorable({ bucket, key: "custom-prefix/hni23/2026-12-01/manifest.json.gz" });
+    assert.equal(rStr.ok, true, JSON.stringify(rStr));
+    assert.equal(rStr.months, 1);
+    assert.equal(rStr.days, 1);
+  });
+
+  it("handleTelegramWebhookSetup giữ nguyên secret cũ khi Telegram setWebhook thất bại", async () => {
+    const mock = createMockBackend({
+      stores: {
+        hni23: {
+          roles: { uid_mgr: "manager" },
+          notifySecrets: { tgBotToken: "bot_wh", tgChatId: "-1001" },
+          notifyBotHook: { secret: "old_working_secret", url: "https://old.example" }
+        }
+      }
+    });
+    mock.tgResponder = (method) => (method === "setWebhook" ? { ok: false, description: "Bad webhook URL" } : null);
+    const rFail = await gw.handleGatewayRequest(
+      postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR),
+      makeEnv(),
+      null,
+      { fetch: mock.mockFetch, now: () => 1700000000000 }
+    );
+    assert.equal(rFail.status, 502);
+    assert.equal(mock.db.stores.hni23.notifyBotHook.secret, "old_working_secret");
+
+    // Nếu trước đó chưa có notifyBotHook và setWebhook lỗi -> không để lại secret mồ côi
+    delete mock.db.stores.hni23.notifyBotHook;
+    const rFailEmpty = await gw.handleGatewayRequest(
+      postJson("/api/admin/telegram-webhook", { storeId: "hni23" }, TOK_MGR),
+      makeEnv(),
+      null,
+      { fetch: mock.mockFetch, now: () => 1700000000000 }
+    );
+    assert.equal(rFailEmpty.status, 502);
+    assert.equal(mock.db.stores.hni23.notifyBotHook, undefined);
+  });
+});
+
+describe("Tier-5 Loop-2: mergeCronDay slot chưa gộp, resolve-alias không đốt quota IP oan, drill không im lặng khi securityPublic lỗi", () => {
+  it("mergeCronDay áp ca NV chưa gộp (slotMergedAt=0) vào slot trống dù Quản lý sửa ngày sau đó, vẫn bảo vệ slot đã có số Quản lý", () => {
+    for (const [label, targetGw] of [["src", gw], ["bundle", bundleGw]]) {
+      // Quản lý nhập ERP cho NV 0 lúc 5000 (slotMergedAt["0"]=5000); slot 1 chưa từng được Quản lý gộp -> trống trên days/<dk>.
+      const merged = targetGw.mergeCronDay(
+        {
+          payload: JSON.stringify({
+            vals: { erp: [1500000, 0], bank: [0, 0] },
+            staffConfirms: [null, null],
+            note: "QL sửa ghi chú",
+            slotMergedAt: { "0": 5000 }
+          }),
+          updatedAt: 5000
+        },
+        {
+          "1": {
+            payload: JSON.stringify({ vals: { bank: 200000 }, staffNote: "Ca 1", staffShift: "ca1", staffConfirm: { ts: 2000, nop: 200000, diff: 0 } }),
+            updatedAt: 2000
+          }
+        }
+      );
+      assert.equal(merged.vals.bank[1], 200000, `${label}: ca NV 1 chưa gộp không được bị bỏ`);
+      assert.deepEqual(merged.staffConfirms[1], { ts: 2000, nop: 200000, diff: 0 }, label);
+      assert.equal(merged.staffNotes[1], "Ca 1", label);
+      assert.equal(merged.staffShifts[1], "ca1", label);
+      assert.equal(merged.vals.erp[0], 1500000, `${label}: slot 0 của Quản lý giữ nguyên`);
+
+      // Slot đã có số Quản lý (slotMergedAt chưa đặt) + dayStaff cũ hơn ngày -> vẫn KHÔNG đè.
+      const guarded = targetGw.mergeCronDay(
+        { payload: JSON.stringify({ vals: { erp: [1500000] }, staffConfirms: [null] }), updatedAt: 5000 },
+        { "0": { payload: JSON.stringify({ vals: { erp: 100000, bank: 50000 }, staffNote: "Nháp cũ" }), updatedAt: 1000 } }
+      );
+      assert.equal(guarded.vals.erp[0], 1500000, label);
+      assert.equal(guarded.vals.bank ? guarded.vals.bank[0] : 0, 0, label);
+      assert.equal(guarded.staffNotes[0], "", label);
+
+      // Chỉ có ghi chú / xác nhận / chi tiết thẻ Quản lý trên slot cũng tính là dữ liệu Quản lý.
+      const guardedNote = targetGw.mergeCronDay(
+        { payload: JSON.stringify({ vals: {}, staffNotes: ["QL ghi"], staffConfirms: [null] }), updatedAt: 5000 },
+        { "0": { payload: JSON.stringify({ vals: { bank: 50000 }, staffNote: "Nháp cũ" }), updatedAt: 1000 } }
+      );
+      assert.equal(guardedNote.staffNotes[0], "QL ghi", label);
+      const guardedCard = targetGw.mergeCronDay(
+        { payload: JSON.stringify({ vals: {}, cardItems: [{ id: "c1", staffIdx: 0, amount: 100000 }], staffConfirms: [null] }), updatedAt: 5000 },
+        { "0": { payload: JSON.stringify({ vals: { bank: 50000 }, staffNote: "Nháp cũ" }), updatedAt: 1000 } }
+      );
+      assert.equal(guardedCard.vals.bank ? guardedCard.vals.bank[0] : 0, 0, label);
+      assert.equal(guardedCard.staffNotes[0], "", label);
+
+      // cardItems có staffIdx rỗng / null / false không được chặn nhầm slot 0 chưa gộp
+      const badCardIdx = targetGw.mergeCronDay(
+        {
+          payload: JSON.stringify({
+            vals: {},
+            cardItems: [
+              { id: "bad1", staffIdx: null, amount: 100000 },
+              { id: "bad2", staffIdx: "", amount: 100000 },
+              { id: "bad3", staffIdx: false, amount: 100000 }
+            ],
+            staffConfirms: [null]
+          }),
+          updatedAt: 5000
+        },
+        { "0": { payload: JSON.stringify({ vals: { bank: 220000 }, staffNote: "Ca 0" }), updatedAt: 1000 } }
+      );
+      assert.equal(badCardIdx.vals.bank[0], 220000, label);
+      assert.equal(badCardIdx.staffNotes[0], "Ca 0", label);
+    }
+  });
+
+  it("resolve-alias: 429 do aliasKey cạn trên RTDB (isolate lạnh) không đốt quota IP của người gọi", async () => {
+    for (const [label, targetGw] of [["src", gw], ["bundle", bundleGw]]) {
+      targetGw.clearAliasRateCacheForTest();
+      const mock = createMockBackend({
+        stores: { hni23: { loginAlias: { "nv,hot": { email: "nv.hot@hni23.local", at: 1 }, "nv,c1": { email: "nv.c1@hni23.local", at: 1 } } } }
+      });
+      let rtdbCalls = 0;
+      const deps = {
+        fetch: async (u, o) => {
+          if (String(u).includes("firebaseio.com")) rtdbCalls++;
+          return mock.mockFetch(u, o);
+        },
+        now: () => 1700000000000
+      };
+      const env = makeEnv({ ALIAS_RATE_LIMIT_MAX: "2", ALIAS_KEY_RATE_LIMIT_MAX: "1" });
+      const call = (ak, ip) => targetGw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: ak }, null, { "CF-Connecting-IP": ip }), env, null, deps);
+
+      assert.equal((await call("nv,hot", "1.1.1.1")).status, 200, label);
+      // Isolate/PoP lạnh: không còn cache isolate, chỉ RTDB biết "nv,hot" đã cạn.
+      targetGw.clearAliasRateCacheForTest();
+      assert.equal((await call("nv,hot", "9.9.9.9")).status, 429, label);
+      // IP 9.9.9.9 vẫn được đủ 2 lượt hợp lệ (maxPerIp=2).
+      assert.equal((await call("nv,c1", "9.9.9.9")).status, 200, `${label}: lượt 1`);
+      assert.equal((await call("nv,c2", "9.9.9.9")).status, 200, `${label}: lượt 2 không được bị 429 oan`);
+      // aliasKey cạn được ghi nhớ trong isolate -> IP khác bị chặn ngay mà không đọc RTDB.
+      const before = rtdbCalls;
+      assert.equal((await call("nv,hot", "8.8.8.8")).status, 429, label);
+      assert.equal(rtdbCalls, before, `${label}: aliasKey cạn phải bị chặn ở isolate`);
+      targetGw.clearAliasRateCacheForTest();
+    }
+  });
+
+  it("resolve-alias: 2 request đồng thời tranh 1 aliasKey -> request thua hoàn lại shard ip đã ghi trên RTDB", async () => {
+    gw.clearAliasRateCacheForTest();
+    const mock = createMockBackend({ stores: { hni23: { loginAlias: { "nv,hot": { email: "nv.hot@hni23.local", at: 1 } } } } });
+    const deps = {
+      fetch: async (u, o) => {
+        if (String(u).includes("firebaseio.com")) await new Promise(r => setTimeout(r, 10));
+        return mock.mockFetch(u, o);
+      },
+      now: () => 1700000000000
+    };
+    const env = makeEnv({ ALIAS_RATE_LIMIT_MAX: "5", ALIAS_KEY_RATE_LIMIT_MAX: "1" });
+    const res = await Promise.all(["10.0.0.1", "10.0.0.2"].map(ip =>
+      gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "nv,hot" }, null, { "CF-Connecting-IP": ip }), env, null, deps)
+    ));
+    assert.deepEqual(res.map(r => r.status).sort(), [200, 429]);
+    const rate = mock.db.stores.hni23.aliasRate || {};
+    const ipKeys = Object.keys(rate).filter(k => k.startsWith("ip_"));
+    const akKeys = Object.keys(rate).filter(k => k.startsWith("ak_"));
+    assert.equal(akKeys.length, 1, JSON.stringify(rate));
+    assert.equal(ipKeys.length, 1, `Chỉ request thắng được giữ shard ip: ${JSON.stringify(rate)}`);
+    assert.equal(rate[ipKeys[0]].count, 1);
+    gw.clearAliasRateCacheForTest();
+  });
+
+  it("runBackupDrillForStore: securityPublic đọc lỗi tạm thời -> không đóng dấu notifySent, lượt sau gửi drill bình thường", async () => {
+    for (const [label, targetGw] of [["src", gw], ["bundle", bundleGw]]) {
+      const vnMs = (hhmm, date = "2026-12-01") => Date.parse(`${date}T${hhmm}:00+07:00`);
+      const objs = new Map();
+      const bucket = {
+        async head(k) { return objs.has(k) ? { key: k } : null; },
+        async get(k) {
+          const v = objs.get(k);
+          return v ? { arrayBuffer: async () => Uint8Array.from(v).buffer } : null;
+        },
+        async put(k, v) { objs.set(k, v); return { key: k }; },
+        async list(o) {
+          const prefix = (o && o.prefix) || "";
+          return { objects: [...objs.keys()].filter(k => k.startsWith(prefix)).sort().map(key => ({ key, size: objs.get(key).length })), truncated: false };
+        },
+        async delete(keys) { (Array.isArray(keys) ? keys : [keys]).forEach(k => objs.delete(k)); }
+      };
+      const mock = createMockBackend({
+        stores: {
+          hni23: {
+            roles: { uid_region: "region" },
+            securityPublic: { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, tgChatId: "-1001", storeName: "HNI23" } }) },
+            notifySecrets: { tgBotToken: "bot_drill", tgChatId: "-1001" },
+            months: { "2026-12": { days: { "1": { payload: JSON.stringify({ vals: { erp: [100000] } }) } } } }
+          }
+        }
+      });
+      let secPubDown = false;
+      let tgFail = true;
+      mock.tgResponder = () => (tgFail ? { ok: false, description: "Telegram down" } : null);
+      const fetchImpl = async (u, o) => {
+        if (secPubDown && String(u).includes("/stores/hni23/securityPublic.json")) {
+          return new Response(JSON.stringify({ error: "Service Unavailable" }), { status: 503 });
+        }
+        return mock.mockFetch(u, o);
+      };
+      const env = makeEnv({ BACKUP_BUCKET: bucket, CRON_EOD_STORE_IDS: "hni23" });
+
+      // 03:05: tạo bản sao lưu; Telegram lỗi -> drill chưa đóng dấu.
+      const r1 = await targetGw.runScheduledBackup({}, env, { fetch: fetchImpl, now: () => vnMs("03:05") });
+      assert.equal(r1.ok, true, label);
+      assert.equal((mock.db.stores.hni23.notifySent || {}).r2_drill_2026_12, undefined, label);
+
+      // 03:20: bản sao lưu đã có -> chỉ chạy drill; securityPublic trả 503 -> KHÔNG được đóng dấu ok:true im lặng.
+      tgFail = false;
+      secPubDown = true;
+      const tgBefore = mock.tgCalls.length;
+      const r2 = await targetGw.runScheduledBackup({}, env, { fetch: fetchImpl, now: () => vnMs("03:20") });
+      assert.equal(r2.ok, true, label);
+      assert.equal((mock.db.stores.hni23.notifySent || {}).r2_drill_2026_12, undefined, `${label}: không được đóng dấu drill khi chưa đọc được cấu hình thông báo`);
+      assert.equal(mock.tgCalls.length, tgBefore, label);
+
+      // 03:35: securityPublic hồi phục -> gửi drill và đóng dấu.
+      secPubDown = false;
+      const r3 = await targetGw.runScheduledBackup({}, env, { fetch: fetchImpl, now: () => vnMs("03:35") });
+      assert.equal(r3.ok, true, label);
+      assert.equal(mock.db.stores.hni23.notifySent.r2_drill_2026_12.ok, true, label);
+      assert.equal(mock.tgCalls.length, tgBefore + 1, `${label}: drill được gửi ở lượt Cron kế tiếp`);
+    }
+  });
+
+  it("resolve-alias: DEFAULT_STORE_ID chưa khởi tạo trên RTDB trả 404 STORE_NOT_FOUND và không tạo aliasRate rác", async () => {
+    for (const [label, targetGw] of [["src", gw], ["bundle", bundleGw]]) {
+      targetGw.clearAliasRateCacheForTest();
+      const mock = createMockBackend({ stores: {} });
+      const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
+      const res = await targetGw.handleGatewayRequest(
+        postJson("/api/auth/resolve-alias", { aliasKey: "nv,an" }, null, { "CF-Connecting-IP": "4.4.4.4" }),
+        makeEnv(),
+        null,
+        deps
+      );
+      assert.equal(res.status, 404, label);
+      assert.equal((await res.json()).error, "STORE_NOT_FOUND", label);
+      assert.equal(mock.db.stores.hni23, undefined, `${label}: không được ghi aliasRate vào store mặc định chưa tồn tại`);
+      targetGw.clearAliasRateCacheForTest();
+    }
+  });
+});
+
+

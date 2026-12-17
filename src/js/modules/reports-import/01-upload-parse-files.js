@@ -1,12 +1,12 @@
 import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
-import { fmtSharedTime, isSharedReportFresh, pullMySharedReports, readReportFileToText, SHARED_TYPE_LABEL } from "./03-smart-import.js";
+import { clearMgrTouchedStaffOverlays, fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
+import { pullMySharedReports, readReportFileToText } from "./03-smart-import.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
 import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffEditBlockReason, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { escXml } from "../print-export-storage/03-export-excel-json.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
@@ -17,14 +17,6 @@ import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 
 // ==================== UPLOAD / PARSE 3 BÁO CÁO OFFLINE ====================
-
-export function clearMgrTouchedStaffOverlays(mk, dayNum, slots) {
-  if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;
-  if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) return;
-  if (typeof clearCloudStaffSlotOverlay !== "function") return;
-  const uniq = new Set((Array.isArray(slots) ? slots : [slots]).map(Number).filter(s => Number.isInteger(s) && s >= 0 && s <= 8));
-  uniq.forEach(s => clearCloudStaffSlotOverlay(mk, dayNum, s));
-}
 
 export function openUploadModal(day, type) {
   if (isStaffCloudAccount()) {
@@ -41,7 +33,7 @@ export function openUploadModal(day, type) {
     return;
   }
   if (reportAutoImportTimer) { clearTimeout(reportAutoImportTimer); setReportAutoImportTimer(null); }
-  setUploadContext({ day, type, fileName: "", fromFile: false });
+  setUploadContext({ day, type, fileName: "", fromFile: false, targetMk: getMonthKey() });
   const titles = {
     erp: "1. Nạp Báo cáo ERP (Bán máy → Hàng ERP)",
     card: "2. Nạp Báo cáo Thẻ (Tự lọc 12 Loại thẻ chuẩn ERP & tự ẩn mục chưa phát sinh)",
@@ -108,11 +100,21 @@ export function openUploadModal(day, type) {
     else { autoChk.disabled = false; autoChk.checked = chkPrefGet("chkAutoImportOnFile", true); }
   }
   resetReportDropZoneUI();
-  document.getElementById("uploadModal").classList.add("open");
+  const modalEl = document.getElementById("uploadModal");
+  if (modalEl) {
+    modalEl.dataset.targetMk = getMonthKey();
+    modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
+    modalEl.classList.add("open");
+  }
 }
 export function closeUploadModal() {
   if (reportAutoImportTimer) { clearTimeout(reportAutoImportTimer); setReportAutoImportTimer(null); }
-  document.getElementById("uploadModal").classList.remove("open");
+  const modalEl = document.getElementById("uploadModal");
+  if (modalEl) {
+    modalEl.classList.remove("open");
+    modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
+    modalEl.dataset.targetMk = "";
+  }
 }
 
 // Pure-JS 100% offline XLSX reader (ZIP Central Directory + DecompressionStream)
@@ -593,6 +595,14 @@ export async function processReportFileObject(file, forceAutoImport) {
     return false;
   }
 
+  const modalEl = document.getElementById("uploadModal");
+  const wasOpen = !!(modalEl && modalEl.classList.contains("open"));
+  const openSeq = (modalEl && modalEl.dataset.openSeq) || "";
+  const targetMk = (uploadContext && uploadContext.targetMk) || (modalEl && modalEl.dataset.targetMk) || getMonthKey();
+  const isStale = () => getMonthKey() !== targetMk
+    || (wasOpen && (!modalEl || !modalEl.classList.contains("open") || modalEl.dataset.openSeq !== openSeq));
+  if (isStale()) return false;
+
   uploadContext.fileName = name;
   if (logEl) {
     logEl.style.color = "#1d4ed8";
@@ -601,6 +611,7 @@ export async function processReportFileObject(file, forceAutoImport) {
 
   try {
     const text = await readReportFileToText(file);
+    if (isStale()) return false;
     uploadContext.fromFile = true;
     document.getElementById("reportPasteArea").value = text;
     const lineCount = text.split(/\r\n?|\n/).filter(l => l.trim()).length;
@@ -619,11 +630,13 @@ export async function processReportFileObject(file, forceAutoImport) {
     if (shouldAuto && text.trim()) {
       setReportAutoImportTimer(setTimeout(() => {
         setReportAutoImportTimer(null);
+        if (isStale()) return;
         processUploadedReport();
       }, 60));
     }
     return true;
   } catch (err) {
+    if (isStale()) return false;
     if (dz) dz.classList.remove("has-file");
     if (ico) ico.textContent = "⚠️";
     if (ttl) ttl.textContent = `Không đọc được file: ${name}`;

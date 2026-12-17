@@ -6,7 +6,7 @@ Công cụ phát hành dùng trong CI (.github/workflows/*.yml). Chỉ dùng th�
       Số phiên bản phải khớp ở app, Worker (hni23-gateway.js, worker/package.json).
       Có --base-ref: nếu PR sửa src/ hoặc worker/ thì APP_VERSION phải CAO HƠN bản ở nhánh gốc.
   release-notes --version V12.4 [--out notes.md]
-      Lấy mục "## Điểm mới <version>" trong README.md làm ghi chú phát hành.
+      Lấy mục "## Điểm mới <version>" trong README.md (tìm README.md trước, sau đó CHANGELOG.md) làm ghi chú phát hành.
   post-deploy-check --url https://... --expect V12.4 [--gateway https://...] [--attempts 12 --delay 10]
       Mở trang thật sau deploy: index.html, sw.js (và Gateway /api/health) phải đúng số phiên bản.
   firebase-sdk-check [--latest 13.5.0]
@@ -42,9 +42,9 @@ USER_AGENT = "hni23-release-tools"
 # ---------- Phiên bản ----------
 
 def parse_version(ver: str) -> tuple[int, int]:
-    m = re.match(r"^V(\d+)\.(\d+)$", str(ver or "").strip())
+    m = re.match(r"^V(\d+)\.([0-5])$", str(ver or "").strip(), re.ASCII)
     if not m:
-        raise ValueError(f"Số phiên bản không hợp lệ: {ver!r} (đúng dạng V12.4)")
+        raise ValueError(f"Số phiên bản không hợp lệ: {ver!r} (đúng dạng V<lớn>.<0..5>, ví dụ V19.5 -> V20.0)")
     return int(m.group(1)), int(m.group(2))
 
 
@@ -55,12 +55,13 @@ def app_version_from_text(txt: str) -> str:
     return m.group(1)
 
 
-def read_versions(root: Path = ROOT) -> dict[str, str]:
-    app = app_version_from_text((root / CORE_JS).read_text(encoding="utf-8"))
-    gw_txt = (root / "worker/hni23-gateway.js").read_text(encoding="utf-8")
+def read_versions(root: Path | None = None) -> dict[str, str]:
+    base = ROOT if root is None else root
+    app = app_version_from_text((base / CORE_JS).read_text(encoding="utf-8"))
+    gw_txt = (base / "worker/hni23-gateway.js").read_text(encoding="utf-8")
     m_hdr = re.search(r"HNI23 Cloudflare Worker Gateway \((V[\d.]+)\)", gw_txt)
     m_health = re.search(r'service:\s*"hni23-gateway",\s*version:\s*"(V[\d.]+)"', gw_txt)
-    pkg = json.loads((root / "worker/package.json").read_text(encoding="utf-8"))
+    pkg = json.loads((base / "worker/package.json").read_text(encoding="utf-8"))
     pkg_ver = str(pkg.get("version", ""))
     m_pkg = re.match(r"^(\d+)\.(\d+)\.\d+$", pkg_ver)
     return {
@@ -89,7 +90,12 @@ def needs_bump(changed_files: list[str]) -> bool:
 def bump_errors(base_ver: str, head_ver: str, changed_files: list[str]) -> list[str]:
     if not needs_bump(changed_files):
         return []
-    if parse_version(head_ver) <= parse_version(base_ver):
+    try:
+        head_t = parse_version(head_ver)
+        base_t = parse_version(base_ver)
+    except ValueError as e:
+        return [str(e)]
+    if head_t <= base_t:
         return [f"PR có sửa mã app (src/ hoặc worker/) nhưng APP_VERSION = {head_ver} không cao hơn bản đang chạy {base_ver}. "
                 f"Hãy nâng số: python3 build.py --bump (rồi sửa số ở worker/src/index.js, worker/package.json và chạy lại python3 build.py để gom worker/hni23-gateway.js)."]
     return []
@@ -103,6 +109,12 @@ def cmd_check_version(args) -> int:
     versions = read_versions()
     errors = version_consistency_errors(versions)
     print(f"APP_VERSION = {versions['app']}")
+    head_valid = True
+    try:
+        parse_version(versions["app"])
+    except ValueError as e:
+        errors.append(str(e))
+        head_valid = False
     if args.base_ref:
         try:
             base_src = _git("show", f"{args.base_ref}:{CORE_JS}")
@@ -111,7 +123,8 @@ def cmd_check_version(args) -> int:
         base_ver = app_version_from_text(base_src)
         changed = [ln for ln in _git("diff", "--name-only", f"{args.base_ref}...HEAD").splitlines() if ln.strip()]
         print(f"Bản ở {args.base_ref} = {base_ver}; số file đổi = {len(changed)}; có sửa mã app = {needs_bump(changed)}")
-        errors += bump_errors(base_ver, versions["app"], changed)
+        if head_valid:
+            errors += bump_errors(base_ver, versions["app"], changed)
     for e in errors:
         print(f"::error::{e}")
     if not errors:
@@ -121,15 +134,29 @@ def cmd_check_version(args) -> int:
 
 # ---------- Ghi chú phát hành ----------
 
-def extract_release_notes(readme_txt: str, version: str) -> str:
-    m = re.search(rf"^## Điểm mới {re.escape(version)}\s*$([\s\S]*?)(?=^## |\Z)", readme_txt, re.M)
+def extract_release_notes(readme_txt: str, version: str, source_name: str = "README.md") -> str:
+    normalized = readme_txt.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    m = re.search(rf"^## Điểm mới {re.escape(version)}\s*$([\s\S]*?)(?=^## |\Z)", normalized, re.M)
     if not m or not m.group(1).strip():
-        raise RuntimeError(f"README.md chưa có mục '## Điểm mới {version}'")
+        raise RuntimeError(f"{source_name} chưa có mục '## Điểm mới {version}'")
     return m.group(1).strip() + "\n"
 
 
+def resolve_release_notes(version: str, root: Path | None = None) -> str:
+    base = ROOT if root is None else root
+    for rel in ("README.md", "CHANGELOG.md"):
+        fp = base / rel
+        if not fp.is_file():
+            continue
+        try:
+            return extract_release_notes(fp.read_text(encoding="utf-8-sig"), version, source_name=rel)
+        except RuntimeError:
+            continue
+    raise RuntimeError(f"README.md và CHANGELOG.md chưa có mục '## Điểm mới {version}'")
+
+
 def cmd_release_notes(args) -> int:
-    notes = extract_release_notes((ROOT / "README.md").read_text(encoding="utf-8"), args.version)
+    notes = resolve_release_notes(args.version)
     if args.out:
         Path(args.out).write_text(notes, encoding="utf-8")
     else:
@@ -197,8 +224,9 @@ def cmd_post_deploy_check(args) -> int:
 
 # ---------- Firebase SDK ----------
 
-def app_firebase_sdk_version(root: Path = ROOT) -> str:
-    m = re.search(r'const FIREBASE_SDK_VER\s*=\s*"([^"]+)"', (root / SDK_JS).read_text(encoding="utf-8"))
+def app_firebase_sdk_version(root: Path | None = None) -> str:
+    base = ROOT if root is None else root
+    m = re.search(r'const FIREBASE_SDK_VER\s*=\s*"([^"]+)"', (base / SDK_JS).read_text(encoding="utf-8"))
     if not m:
         raise RuntimeError(f"Không tìm thấy FIREBASE_SDK_VER trong {SDK_JS}")
     return m.group(1)

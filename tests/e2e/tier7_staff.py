@@ -236,14 +236,14 @@ def t7_05(h: HNI23Harness) -> None:
         a.select_date(2026, 12, 6)
         a.upload_smart_files([_erp(6, [("849901", "Đinh Thanh Phương", 900000)], "erp06.xlsx")])
         a.accept_dialog()
-        a.page.wait_for_timeout(800)
+        a.wait_cloud_synced(timeout_ms=15000)
         _open_staff_popup(a)
         _set_staff_name(a, 4, "Lan")
         a.accept_dialog("đã có số liệu 1 ngày")
         a.fill_prompt_dialog("15")
         a.accept_dialog("Từ ngày 15")
         _close_staff_popup(a)
-        a.page.wait_for_timeout(1500)
+        a.wait_cloud_synced(timeout_ms=15000)
         b.select_date(2026, 12, 6)
         b.page.wait_for_function("() => HNI.getDayStaffName(HNI.ensureMonth(), 6, 4) === 'Phương'", timeout=10000)
         b.page.wait_for_function("() => HNI.ensureMonth().staff[4].name === 'Lan'", timeout=10000)
@@ -280,12 +280,15 @@ def t7_06(h: HNI23Harness) -> None:
         assert len(ns.get_tree("stores/HNI23/clientErrors") or {}) == 1
         mgr.cloud_login("ql.toan@hni23.vn", "Manager123")
         mgr.page.evaluate("() => HNI.openClientErrorLog()")
-        mgr.page.locator("#clientErrorModal").wait_for(state="visible", timeout=5000)
+        mgr.page.locator("#clientErrorModal.open").wait_for(state="visible", timeout=8000)
         mgr.page.wait_for_function("() => document.getElementById('clientErrorModal').innerText.includes('hongMatTieu')", timeout=5000)
         assert "nv.phuong" in mgr.page.locator("#clientErrorModal").inner_text()
         mgr.page.locator("#clientErrorModal button:has-text('Xóa hết')").click()
         mgr.accept_dialog("Xóa toàn bộ")
-        mgr.page.wait_for_timeout(800)
+        for _ in range(40):
+            if not (ns.get_tree("stores/HNI23/clientErrors") or {}):
+                break
+            mgr.page.wait_for_timeout(150)
         assert not (ns.get_tree("stores/HNI23/clientErrors") or {})
         mgr.assert_no_runtime_errors()
     finally:
@@ -483,11 +486,11 @@ def t7_10(h: HNI23Harness) -> None:
                 assert s.get_print_calls() == before + 1
                 assert dlg.count() == 0
             else:
-                dlg.locator("button:has-text('In / Chia sẻ')").wait_for(state="visible", timeout=30000)
+                dlg.locator("button:has-text('In / Chia sẻ')").wait_for(state="visible", timeout=45000)
                 assert s.get_print_calls() == before, "Trong Zalo không gọi lệnh in (bị bỏ qua), phải in bằng PDF"
                 assert "PDF" in dlg.inner_text()
                 dlg.locator("button:has-text('In / Chia sẻ')").click()
-                s.page.wait_for_function("() => !!window.__hniShared", timeout=10000)
+                s.page.wait_for_function("() => !!window.__hniShared", timeout=15000)
                 shared = s.page.evaluate("() => window.__hniShared")
                 assert shared["type"] == "application/pdf" and shared["head"] == "%PDF-" and shared["size"] > 20000, shared
             s.assert_no_runtime_errors()

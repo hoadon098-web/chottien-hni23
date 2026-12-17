@@ -6,6 +6,7 @@ import { clampMoneyInt, cleanTextCap } from "./data-sanitize.js";
 
 export const IMPORT_MAX_MONEY_ABS = (typeof MAX_MONEY_ABS === "number" && Number.isFinite(MAX_MONEY_ABS) && MAX_MONEY_ABS > 0) ? MAX_MONEY_ABS : 1000000000000;
 
+/** @param {unknown} v @returns {number} */
 export function clampImportMoneyInt(v) {
   if (typeof clampMoneyInt === "function") return clampMoneyInt(v);
   const n = Number(v);
@@ -17,6 +18,13 @@ export function clampImportMoneyInt(v) {
   return r;
 }
 
+/**
+ * @param {unknown} str
+ * @param {string} chTarget
+ * @param {boolean} [useTargetOnlyStop]
+ * @param {boolean} [allowLeadingSpace]
+ * @returns {{ count: number, unclosed: boolean, badClose: boolean, quotedNewlines: number, cleanQuotedNewlines: number, hasCrossLineBadClose: boolean, quotedTargets: number }}
+ */
 export function scanDelimitedQuotes(str, chTarget, useTargetOnlyStop, allowLeadingSpace) {
   const s = String(str || "");
   let n = 0, inQuotes = false, atFieldStart = true, badClose = false, quotedNewlines = 0, quotedTargets = 0;
@@ -82,12 +90,14 @@ export function scanDelimitedQuotes(str, chTarget, useTargetOnlyStop, allowLeadi
 }
 
 // Tách cột chuẩn cho TSV (Excel .xlsx), CSV dấu chấm phẩy (;), và CSV dấu phẩy chuẩn RFC-4180 (có dấu ngoặc kép "13,129,656")
+/** @param {unknown} line @returns {string[]} */
 export function splitReportLine(line) {
   const s = String(line || "");
   const qCheck = s.includes('"') ? scanDelimitedQuotes(s, ",", false, true) : null;
   const allowLeadSp = !!(qCheck && !qCheck.unclosed && !qCheck.badClose);
-  const countUnquoted = (str, chTarget) => scanDelimitedQuotes(str, chTarget, true, allowLeadSp);
-  const parseDelimited = (str, delim) => {
+  const countUnquoted = (/** @type {string} */ str, /** @type {string} */ chTarget) => scanDelimitedQuotes(str, chTarget, true, allowLeadSp);
+  const parseDelimited = (/** @type {string} */ str, /** @type {string} */ delim) => {
+    /** @type {string[]} */
     const out = [];
     let cur = "", inQuotes = false, atFieldStart = true;
     for (let i = 0; i < str.length; i++) {
@@ -145,6 +155,7 @@ export function splitReportLine(line) {
   return [s.trim()];
 }
 
+/** @param {unknown} str @returns {number} */
 export function parseNumberVN(str) {
   if (str === null || str === undefined) return NaN;
   let s = String(str).trim().replace(/[\u2212\u2013\u2014]/g, "-");
@@ -179,10 +190,12 @@ export function parseNumberVN(str) {
   return Number.isFinite(n) ? (negTrail ? -Math.abs(n) : n) : NaN;
 }
 
+/** @param {unknown} s @returns {string} */
 export function normalizeStr(s) {
   return String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+/** @param {unknown} val @returns {boolean} */
 export function isPlaceholderBccsToken(val) {
   let n = stripAccentsVN(val);
   if (!n) return true;
@@ -193,10 +206,12 @@ export function isPlaceholderBccsToken(val) {
   return words.every(w => ph.has(w));
 }
 
+/** @param {unknown} headerText @returns {boolean} */
 export function isBccsPipeHeaderStr(headerText) {
   return /^\d{4,}\s*\|/.test(String(headerText || "").trim());
 }
 
+/** @param {unknown} headerText @returns {{ fullHeader: string, userFull: string, userShort: string, fullName: string } | null} */
 export function extractBccsUserInfo(headerText) {
   // Dạng: "2200240005 | NVMAU01_HNI_NVBH_DLXNK - Nguyễn Văn A"
   const m = String(headerText || "").trim().match(/^\d{4,}\s*\|\s*(.+)$/);
@@ -227,6 +242,7 @@ export function extractBccsUserInfo(headerText) {
   return { fullHeader, userFull, userShort, fullName };
 }
 
+/** @param {any} st @returns {boolean} */
 export function isConfiguredSlot(st) {
   if (!st) return false;
   const hasCode = !!(st.erpCode && st.erpCode.trim()) || (Array.isArray(st.erpHashes) && st.erpHashes.length > 0);
@@ -236,16 +252,20 @@ export function isConfiguredSlot(st) {
   return hasCode || hasBccs || hasRealName;
 }
 
+/** @param {unknown} s @returns {string} */
 export function stripAccentsVN(s) {
   return normalizeStr(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 }
 
+/** @param {unknown} haystack @param {unknown} needle @returns {boolean} */
 export function containsWholeWord(haystack, needle) {
-  if (!needle) return false;
-  const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^a-z0-9])${esc}($|[^a-z0-9])`).test(haystack);
+  const n = String(needle || "");
+  if (!n) return false;
+  const esc = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${esc}($|[^a-z0-9])`).test(String(haystack || ""));
 }
 
+/** @param {unknown} haystack @param {unknown} needle @returns {boolean} */
 export function containsWholeWordVN(haystack, needle) {
   const h = String(haystack || "").normalize("NFC");
   const n = String(needle || "").normalize("NFC");
@@ -255,7 +275,9 @@ export function containsWholeWordVN(haystack, needle) {
 }
 
 // Nhận diện chính xác dòng TỔNG CỘNG / TỒN TIỀN / TIÊU ĐỀ PHỤ ở BẤT KỲ cột nhãn nào (chống lấy nhầm dòng Tổng thành nhân viên!)
+/** @param {any} cols @param {unknown} [line] @returns {boolean} */
 export function isReportSummaryRow(cols, line) {
+  /** @type {string[]} */
   const checkCells = [];
   if (Array.isArray(cols)) {
     for (let i = 0; i < Math.min(cols.length, 4); i++) {
@@ -294,6 +316,7 @@ export function isReportSummaryRow(cols, line) {
   return false;
 }
 
+/** @param {any[]} cols @param {number} ghiCoColIdx @returns {boolean} */
 export function isCkDvTotalOrSummaryRow(cols, ghiCoColIdx) {
   const c0 = stripAccentsVN(cols[0] || "");
   if (/^(tong|tong cong|tong ghi co|tong phat sinh|cong phat sinh|cong|so du cuoi|so du dau)/.test(c0)) return true;
@@ -305,11 +328,13 @@ export function isCkDvTotalOrSummaryRow(cols, ghiCoColIdx) {
 
 // Tự động nhận diện mã bút toán nộp tiền mặt tại quầy (TT...) để LOẠI TRỪ, KHÔNG lấy vào dữ liệu CK DV
 // TK đối ứng dạng 815118…1557 (6 số đầu 815118, 4 số cuối 1557) = Nộp tiền qua máy CRM
+/** @param {unknown} counterAcc @returns {boolean} */
 export function isCrmDepositAcc(counterAcc) {
   const acc = String(counterAcc || "").replace(/[\s.\-]/g, "").toUpperCase();
   return /^815118[0-9X*]*1557$/.test(acc) && acc.length >= 11;
 }
 
+/** @param {unknown} ref @param {unknown} counterAcc @param {unknown} desc @param {any} [cols] @returns {{ excluded: boolean, crm?: boolean, reason: string }} */
 export function detectCounterCashDeposit(ref, counterAcc, desc, cols) {
   const refClean = String(ref || "").trim().toUpperCase();
   if (isCrmDepositAcc(counterAcc)) {
@@ -339,6 +364,7 @@ export function detectCounterCashDeposit(ref, counterAcc, desc, cols) {
   return { excluded: false, reason: "" };
 }
 
+/** @param {any} lines @returns {{ ok: boolean, error?: string, total?: number, count?: number, items?: HniBankTxn[], excludedItems?: HniBankTxn[], excludedTotal?: number }} */
 export function parseCkDvBankReport(lines) {
   let headerLineIdx = -1;
   let ghiCoColIdx = -1;
@@ -373,7 +399,7 @@ export function parseCkDvBankReport(lines) {
   // Fallback nếu người dùng copy-paste các dòng giao dịch mà không copy dòng tiêu đề
   let startIdx = headerLineIdx + 1;
   if (ghiCoColIdx < 0) {
-    const looksLikeBankTable = lines.some(l => {
+    const looksLikeBankTable = lines.some((/** @type {any} */ l) => {
       const cols = splitReportLine(l);
       return cols.length >= 6 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test((cols[0] || "").trim());
     });
@@ -392,7 +418,9 @@ export function parseCkDvBankReport(lines) {
   let totalGhiCo = 0;
   let excludedTotal = 0;
   let scannedTxRows = 0;
+  /** @type {HniBankTxn[]} */
   const items = [];
+  /** @type {HniBankTxn[]} */
   const excludedItems = [];
 
   for (let i = startIdx; i < lines.length; i++) {
@@ -407,6 +435,7 @@ export function parseCkDvBankReport(lines) {
 
     if (amt > 0) {
       const rounded = clampImportMoneyInt(amt);
+      /** @type {HniBankTxn} */
       const txObj = {
         date: dateColIdx >= 0 ? cleanTextCap((cols[dateColIdx] || "").trim(), 40) : "",
         counterAcc: counterAccColIdx >= 0 ? cleanTextCap((cols[counterAccColIdx] || "").trim(), 60) : "",
@@ -432,6 +461,7 @@ export function parseCkDvBankReport(lines) {
   return { ok: true, total: totalGhiCo, count: items.length, items, excludedItems, excludedTotal };
 }
 
+/** @param {any} lines @returns {{ isProductSummary: true, totalRev: number, itemsSum: number, summaryRev: number | null, itemCount: number, qtyOut: number, qtyRet: number } | null} */
 export function parseErpProductSummary(lines) {
   let hasProductTitle = false;
   let headerRowIdx = -1;

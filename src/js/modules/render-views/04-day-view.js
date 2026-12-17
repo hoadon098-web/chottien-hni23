@@ -1,7 +1,7 @@
 // Màn hình 1 ngày: khung chính, thanh nạp báo cáo, KPI tiến độ.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { getStaffFullDisplayName } from "../print-export-storage/02-handover.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { escXml } from "../print-export-storage/03-export-excel-json.js";
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
@@ -14,8 +14,7 @@ import { getVisibleStaffIndices, hasStaffDayData } from "./02-render-views.js";
 import { getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 import { renderDayDepositGridHtml, renderDayManagerBottomHtml, renderDayStaffTableHtml } from "./05-day-tables.js";
 import { renderDiffWarnBar } from "./07-summary-settings-views.js";
-import { getHd098Store } from "../reports-import/02-hd098-invoice.js";
-import { getSharedReportsForDay, isSharedReportFresh, renderSharedPullButton } from "../reports-import/03-smart-import.js";
+import { getHd098Store, getSharedReportsForDay, isSharedReportFresh, renderSharedPullButton } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { showAllStaffCols } from "../state/render.js";
 import { getActiveStaffSelfEditIdx, getStaffDayEditRestriction, getStaffEditBlockReason, isPinnedPersonalStaffAccount, isStaffCloudAccount, isStaffSlotSoftLocked } from "../undo-auth-admin/06-staff-code-unlock.js";

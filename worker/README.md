@@ -1,6 +1,6 @@
-# HNI23 Cloudflare Worker Gateway (`V18.4`)
+# HNI23 Cloudflare Worker Gateway (`V19.5`)
 
-Worker miễn phí chạy trên Cloudflare Workers (đã cài sẵn cấu hình mặc định của project `chot-tien-hni23`, cửa hàng `HNI23`, giờ tổng kết `22:30`), đóng vai trò lớp trung gian bảo mật cho **Chốt Tiền HNI23**:
+Worker miễn phí chạy trên Cloudflare Workers (đã cài sẵn cấu hình mặc định của project `chot-tien-hni23`, cửa hàng `HNI23`, tổng kết Ca 1 `16:00` và tổng kết cuối ngày `22:30` giờ Việt Nam `UTC+7`), đóng vai trò lớp trung gian bảo mật cho **Chốt Tiền HNI23**:
 
 1. **Tạo tài khoản & Đặt lại mật khẩu trực tiếp trong ứng dụng (không cần mở Console Firebase)**
    - `POST /api/admin/create-user`: Xác thực Firebase ID token và kiểm tra quyền `region` tại `stores/<storeId>/roles/<uid>` rồi gọi Google Identity Toolkit Admin REST API để tạo tài khoản ngay cả khi đã tắt Self Sign-up trong Firebase Console.
@@ -10,7 +10,10 @@ Worker miễn phí chạy trên Cloudflare Workers (đã cài sẵn cấu hình 
    - `POST /api/notify`: Nhận thông báo chốt ca của nhân viên (`giờ chốt`, `chênh lệch`, `lý do lệch`, `ghi chú`) hoặc báo cáo tổng kết cuối ngày, chống gửi trùng bằng `dedupeKey`.
      - Chỉ Quản lý / Admin được gửi lại bỏ qua chống trùng (`force: true`). Nhân viên bị giới hạn **30 thông báo / giờ** (vượt quá trả `429 RATE_LIMITED`, bộ đếm lưu ở `stores/<storeId>/notifyRate/<uid>`, chỉ Worker đọc/ghi).
      - Secret `ZALO_WEBHOOK_SECRET` của Worker chỉ được gửi kèm `ZALO_WEBHOOK_URL` cũng cài trên Worker. URL webhook do cửa hàng tự điền phải là `https://` và chỉ dùng secret lưu trong `notifySecrets` của cửa hàng.
-   - `scheduled()` Cron Trigger (`*/15 * * * *`): Tự động gửi báo cáo cuối ngày kèm ghi chú & lý do lệch của toàn bộ nhân viên theo múi giờ Việt Nam (`UTC+7`, mặc định `22:30`) dù không ai mở trình duyệt.
+   - `scheduled()` Cron Trigger (`*/15 * * * *`): Tự động chạy theo múi giờ Việt Nam (`UTC+7`) dù không ai mở trình duyệt: tổng kết Ca 1 lúc `16:00`, tổng kết cuối ngày lúc `22:30` (kèm gửi bù từ `07:00` sáng hôm sau nếu lỗi), báo cáo tuần vào sáng Thứ Hai từ `08:00`, và sao lưu hằng đêm lên R2 trong khung `03:00–03:59`.
+3. **Tra cứu bí danh đăng nhập & xác thực Firebase App Check tùy chọn**
+   - `POST /api/auth/resolve-alias`: Tra cứu khóa bí danh (`p_*`, `h_*`, hoặc tên ngắn) sang email nội bộ `@hni23.local` mà không cần mở danh sách `loginAlias`. Giới hạn tần suất 2 tầng (bộ nhớ isolate theo IP toàn cục + CAS trên RTDB theo shard 64-bit), kiểm tra cửa hàng tồn tại / `ALLOWED_STORE_IDS` để tránh ghi rác `aliasRate` cho `storeId` giả.
+   - `APP_CHECK_ENFORCE`: Hỗ trợ `strict` (mặc định khi có `FIREBASE_PROJECT_NUMBER`), `soft`/`optional`, hoặc tắt tường minh bằng `false`/`0`/`off`.
 
 ## Mã nguồn (từ V18.3)
 
@@ -27,6 +30,7 @@ Mã nguồn Worker chia theo chức năng trong `worker/src/` (điểm vào `ind
 | `07-cron-eod.js`, `08-cron-weekly-remind.js` | Cron tổng kết cuối ngày, báo cáo tuần, nhắc NV |
 | `09-telegram-texts.js`, `10-telegram-bot.js` | Lệnh tra cứu trong Telegram |
 | `11-backup-r2.js` | Sao lưu hằng đêm lên R2 |
+| `12-auth-appcheck.js` | Tra cứu bí danh đăng nhập (`POST /api/auth/resolve-alias`) & xác thực Firebase App Check tùy chọn |
 
 `hni23-gateway.js` là **file tự sinh** (`python3 build.py` gom `worker/src/` bằng esbuild) — chính là file wrangler deploy, unit test kiểm tra, và file dán vào Cloudflare ở Cách 1. Đừng sửa tay file này; CI báo lỗi nếu nó không khớp `worker/src/`.
 
@@ -53,16 +57,22 @@ npx wrangler secret put TELEGRAM_CHAT_ID
 npx wrangler deploy
 ```
 
+> Lưu ý cấu hình trong `worker/wrangler.toml`: biến `ALLOWED_ORIGINS` phải khớp domain web thực tế (mặc định `https://chottien.hni23.workers.dev,https://hni23.netlify.app`). Nếu dùng Zalo OA / Webhook qua biến Worker thay vì lưu theo cửa hàng, có thể đặt thêm các secret `ZALO_BOT_TOKEN`, `ZALO_CHAT_ID`, `ZALO_WEBHOOK_URL`, `ZALO_WEBHOOK_SECRET`.
 
-## Nhắc chốt tiền lúc 21:30 (V12.4)
+## Lịch chạy tự động (Worker Cron — giờ Việt Nam UTC+7)
 
-Khi đã bật **Tự gửi tổng kết cuối ngày qua Worker Cron**, Worker tự nhắn vào nhóm Telegram/Zalo tên các nhân viên **có số liệu hoặc đã đếm tiền nhưng chưa bấm xác nhận chốt tiền**, mỗi ngày 1 lần, từ giờ nhắc (mặc định **21:30**) tới giờ tổng kết. Ngày đã khóa sổ hoặc không ai thiếu xác nhận thì không nhắn. Đổi giờ hoặc tắt ở dòng *Nhắc sớm...* trong mục Thông báo của app. Biến `REMIND_CRON_HOUR_VN` / `REMIND_CRON_MINUTE_VN` đặt giờ mặc định cho cửa hàng chưa chỉnh.
+Cron Trigger chạy mỗi 15 phút (`*/15 * * * *`) và tự điều phối theo giờ Việt Nam (`UTC+7`, đọc từ cấu hình cửa hàng trên RTDB `securityPublic/gatewayCfg` hoặc biến môi trường trong `worker/wrangler.toml`):
+
+1. **Tổng kết Ca 1 (`16:00` VN — mặc định từ V13.2, thay cho tin nhắc `21:30` trước đây):** Khi bật **Tự gửi tổng kết cuối ngày qua Worker Cron** và **Tổng kết Ca 1 qua Worker Cron** trong app, Worker gửi 1 lần/ngày lúc `16:00` (hoặc giờ đặt trong mục Thông báo; biến `REMIND_CRON_HOUR_VN` / `REMIND_CRON_MINUTE_VN` đặt giờ mặc định `16:00` cho cửa hàng chưa chỉnh, cấu hình cũ trước `notifySchedVer: 2` tự chuyển sang `16:00 + 22:30`). Tin nhắn gồm số NV Ca 1 đã chốt / chưa chốt, tổng phải nộp Bán máy / Dịch vụ, tổng lệch và ghi chú Ca 1.
+2. **Tổng kết cuối ngày (`22:30` VN) & gửi bù (`07:00` sáng hôm sau):** Gửi 1 lần/ngày từ `22:30` (biến `EOD_CRON_HOUR_VN` / `EOD_CRON_MINUTE_VN`, hoặc chỉnh trong app). Nếu đọc Firebase hoặc gửi tin lỗi kéo dài qua nửa đêm, Worker tự **gửi bù** (`⏪ GỬI BÙ`) từ `07:00` sáng hôm sau (tối đa 8 lần thử, gửi tiếp phần còn thiếu không trùng lặp).
+3. **Báo cáo tuần (Thứ Hai `08:00` VN — V14.2):** Khi bật trong mục Thông báo, sáng Thứ Hai từ `08:00` Worker gửi tổng phải nộp, tổng lệch và chi tiết từng NV của 7 ngày tuần trước.
+4. **Sao lưu Firebase hằng đêm lên R2 (`03:00–03:59` VN):** Khi có binding `BACKUP_BUCKET`, chạy trong khung `BACKUP_HOUR_VN` (mặc định `3`), xem chi tiết bên dưới.
 
 ## Lệnh tra cứu trong Telegram (V12.4)
 
 1. Trong app, mục **Cloud Gateway & Thông báo**: điền Bot Token + Chat ID nhóm, bấm **💾 Lưu cấu hình**.
 2. Bấm **🤖 Bật lệnh tra cứu Telegram** (Quản lý hoặc Admin, 1 lần). Worker gọi `setWebhook` của Telegram về `/api/telegram/webhook/<storeId>` kèm `secret_token` ngẫu nhiên (lưu ở `stores/<id>/notifyBotHook`, app không đọc được).
-3. Trong nhóm gõ `/menu` (hoặc chọn **menu** từ nút Menu của Telegram) để hiện **bảng nút bấm**: `📊 Hôm nay`, `📅 Chọn ngày`, `👤 Tiền nộp NV` (chọn tên rồi chọn ngày), `⏳ Chưa chốt`, `⚖️ Lệch tháng`, `📈 Tổng tháng`, `📄 HĐ 098` (chọn ngày đã lập để xem Hóa đơn 098), `❓ Hướng dẫn`. Từ V13.2 Cron chỉ gửi 2 tin/ngày: tổng kết Ca 1 lúc 16:00 (biến `REMIND_CRON_HOUR_VN`/ cấu hình cửa hàng) và tổng kết 22:30. Từ V13.2 có thể tra cứu cả trong **chat riêng với bot** (có nút **☰ Menu** xanh cạnh khung chat; Telegram chỉ hiện nút này ở chat riêng): Quản lý nhắn riêng bot lệnh `/id` để lấy Telegram ID, điền vào ô **Telegram ID tra cứu riêng** trong app, lưu cấu hình rồi bấm lại nút ở bước 2. Chỉ ID đã cài mới được trả lời; chat riêng không nhận thông báo. Từ V13.1, `/menu` và nút **🤖 Bật lệnh tra cứu Telegram** còn gửi **bảng nút cố định dưới khung chat** (bấm biểu tượng bàn phím cạnh khung chat để ẩn/hiện). Bấm nút ở bảng này gửi chữ trên nút vào nhóm, nên bot phải là **Quản trị viên của nhóm** (hoặc tắt Privacy Mode trong BotFather) mới đọc được; app sẽ cảnh báo nếu chưa. Nút gửi qua `callback_query` nên vẫn chạy khi bot bật Privacy Mode trong nhóm. Bản V12.4 đã bật webhook trước đó cần bấm lại nút ở bước 2 để Telegram gửi cả sự kiện bấm nút.
+3. Trong nhóm gõ `/menu` (hoặc chọn **menu** từ nút Menu của Telegram) để hiện **bảng nút bấm**: `📊 Hôm nay`, `📅 Chọn ngày`, `👤 Tiền nộp NV` (chọn tên rồi chọn ngày), `⏳ Chưa chốt`, `⚖️ Lệch tháng`, `📈 Tổng tháng`, `📄 HĐ 098` (chọn ngày đã lập để xem Hóa đơn 098), `❓ Hướng dẫn` (từ `V13.4` có thêm lệnh nhanh `/homnay`, `/chonngay`). Từ `V13.2` có thể tra cứu cả trong **chat riêng với bot** (có nút **☰ Menu** xanh cạnh khung chat; Telegram chỉ hiện nút này ở chat riêng): Quản lý nhắn riêng bot lệnh `/id` để lấy Telegram ID, điền vào ô **Telegram ID tra cứu riêng** trong app, lưu cấu hình rồi bấm lại nút ở bước 2; có thêm tùy chọn **Chỉ cho tra cứu trong chat riêng với bot** (`V14.0`). Chỉ ID đã cài mới được trả lời; chat riêng không nhận thông báo. Từ `V13.1`, `/menu` và nút **🤖 Bật lệnh tra cứu Telegram** còn gửi **bảng nút cố định dưới khung chat** (bấm biểu tượng bàn phím cạnh khung chat để ẩn/hiện). Bấm nút ở bảng này gửi chữ trên nút vào nhóm, nên bot phải là **Quản trị viên của nhóm** (hoặc tắt Privacy Mode trong BotFather) mới đọc được; app sẽ cảnh báo nếu chưa. Nút gửi qua `callback_query` nên vẫn chạy khi bot bật Privacy Mode trong nhóm. Bản `V12.4` đã bật webhook trước đó cần bấm lại nút ở bước 2 để Telegram gửi cả sự kiện bấm nút.
 
    Hoặc gõ lệnh:
    - `/nv An 5`: tiền nộp của NV An ngày 5 (bỏ số ngày = hôm nay).
@@ -77,7 +87,7 @@ Bot **chỉ trả lời** trong các chat có trong Chat ID đã cài; tin từ 
 
 ## Sao lưu Firebase mỗi đêm lên Cloudflare R2 (V12.4)
 
-Worker sao lưu toàn bộ `stores/<id>` (nén gzip) vào R2 lúc **03:00–03:59 giờ VN**, mỗi cửa hàng 1 file/ngày `hni23-backup/<storeId>/YYYY-MM-DD.json.gz`, giữ **30 ngày** gần nhất. Không cần máy Quản lý mở app.
+Worker sao lưu `stores/<id>` (nén gzip, loại bỏ `backups/`, `backupIndex/`, `aliasRate/`) vào R2 lúc **03:00–03:59 giờ VN**, mỗi cửa hàng 1 bộ/ngày theo định dạng phân mảnh theo tháng `split-v2` (`hni23-backup/<storeId>/YYYY-MM-DD/manifest.json.gz` + `months/YYYY-MM.json.gz`, tương thích ngược cả bản cũ `YYYY-MM-DD.json.gz`), giữ **30 ngày** gần nhất. Không cần máy Quản lý mở app.
 
 Cách bật (1 lần):
 1. Cloudflare Dashboard → **R2 Object Storage** → bật R2 (gói miễn phí 10 GB; Cloudflare có thể yêu cầu thêm thẻ thanh toán dù không tính phí).
@@ -93,3 +103,31 @@ Tùy chỉnh bằng biến Worker: `BACKUP_HOUR_VN` (giờ sao lưu), `BACKUP_KE
 **Báo cáo tuần (V14.2):** sáng thứ Hai từ 08:00 giờ VN, Worker gửi tổng phải nộp và tổng lệch theo từng NV của tuần trước (bật/tắt ở mục Thông báo trong app).
 
 Khôi phục: tải file từ R2, giải nén (`gunzip`), lấy phần `data` rồi **Firebase Console → Realtime Database → stores/<id> → ⋮ → Import JSON** (ghi đè nhánh đó, nên tải bản sao lưu hiện tại trước khi import).
+
+## Bảo mật, Giám sát & Tối ưu triển khai
+
+Các tùy chọn dưới đây là cấu hình Wrangler / Cloudflare Dashboard / Google Cloud Console khi vận hành thực tế:
+
+1. **Bật Logs & Traces (`[observability]`):**
+   - Bật trong `worker/wrangler.toml` (hoặc **Cloudflare Dashboard → Workers & Pages → `hni23-gateway` → Settings → Observability**):
+     ```toml
+     [observability]
+     enabled = true
+
+     [observability.traces]
+     enabled = true
+     ```
+   - Giúp xem log lỗi Cron, Telegram/Zalo webhook, và độ trễ các lời gọi Firebase trực tiếp trên Dashboard.
+2. **Đặt Worker gần Firebase Singapore (`[placement] mode = "smart"`):**
+   - Bật trong `worker/wrangler.toml` (hoặc **Cloudflare Dashboard → Settings → Placement → Smart**):
+     ```toml
+     [placement]
+     mode = "smart"
+     ```
+   - Vì Worker thực hiện nhiều lượt gọi tới `chot-tien-hni23-default-rtdb.asia-southeast1.firebasedatabase.app` (Singapore) và Google Identity Toolkit, Smart Placement đưa Worker chạy gần cụm Singapore thay vì PoP gần trình duyệt, giảm độ trễ rõ rệt.
+3. **Khóa HTTP Referrer & `ALLOWED_ORIGINS`:**
+   - Trên Cloudflare Worker: kiểm tra `ALLOWED_ORIGINS` trong `worker/wrangler.toml` chỉ liệt kê domain web chính thức (`https://chottien.hni23.workers.dev,https://hni23.netlify.app`).
+   - Trên Google Cloud Console: khóa Browser API Key của app web bằng **HTTP Referrer** (`https://chottien.hni23.workers.dev/*`, `https://hni23.netlify.app/*`, `https://chot-tien-hni23.firebaseapp.com/*`). Lưu ý Worker dùng Service Account OAuth2 phía server nên không dùng Browser API Key này; đồng thời nếu mở HTML qua `file://` sẽ không gửi Referrer HTTPS (chỉ dùng chế độ offline).
+4. **Firebase App Check (tùy chọn):**
+   - Hỗ trợ Firebase App Check (reCAPTCHA v3 / Enterprise) là **tùy chọn**; khi chưa cấu hình/chưa bật trên Firebase Console và Worker, mọi yêu cầu hiện tại vẫn hoạt động bình thường không bị ảnh hưởng.
+

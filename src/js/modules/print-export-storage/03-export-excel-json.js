@@ -1,39 +1,23 @@
-import { BM_ROWS, DENOMS, DV_ROWS } from "../pure/app-constants.js";
-import { SYNC_DATA_FILENAME } from "../pure/app-keys.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
-import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { closeDepositorManagerModal } from "../core/03-depositors-mb-slip.js";
-import { blockIfStaffCloudAccount, closeDayLogModal } from "../undo-auth-admin/07-act-as-staff.js";
-import { closeCloudChangePwModal } from "../undo-auth-admin/02-roles-login-session.js";
-import { closeStaffErpUnlockModal, getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { callChunkFn, closeChunkModal } from "../core/chunk-loader.js";
+import { closeDayLogModal } from "../undo-auth-admin/07-act-as-staff.js";
+import { closeStaffErpUnlockModal, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { isActiveInputDirtyForNativeUndo, performAppRedo, performAppUndo } from "../undo-auth-admin/01-undo-redo.js";
-import { closeCalendarNavModal, getVisibleStaffIndices, jumpToToday, switchTab } from "../render-views/02-render-views.js";
-import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views.js";
-import { buildFullSnapshot, downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { canStoreHd098, closeHd098Modal, downloadHd098ForDay } from "../reports-import/02-hd098-invoice.js";
-import { closeBccsCcqModal } from "../reports-import/07-bccs-ccq.js";
-import { closeCardDetailModal, closeMonthSearchModal, openMonthSearchModal } from "../reports-import/10-month-search-card-detail.js";
-import { closeCardPickModal, closeCkDvDetailModal, getPendingCardAdjByStaff } from "../reports-import/11-card-claims.js";
+import { closeCalendarNavModal, jumpToToday, switchTab } from "../render-views/02-render-views.js";
+import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup, snoozeMonthStaffReview } from "../render-views/07-summary-settings-views.js";
+import { flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
+import { canStoreHd098 } from "../reports-import/00-reports-core-helpers.js";
 import { hasCalcOperator, isCalcInputDirty } from "../data-mutations/05-money-calc-input.js";
 import { closeClearDataModal } from "../data-mutations/07-clear-data.js";
-import { closeCloudActionPwModal, closeCloudSyncModal, requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
-import { closeExtraStaffModal, closeManagerReconcileModal } from "../reports-import/06-import-commit.js";
-import { closeHandoverModal } from "./02-handover.js";
-import { closeImportJsonModal, closeResetMonthPwModal, markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./04-month-backup-storage.js";
+import { closeCloudActionPwModal, closeCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui.js";
 import { closePwModal } from "./05-file-password.js";
 import { closeStaffPwModal, closeStaffUnlockModal } from "./06-staff-password.js";
-import { closeStaffSlipModal } from "./01-staff-slip-print.js";
-import { closeUploadModal } from "../reports-import/01-upload-parse-files.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear, db, setCurrentMonth, setCurrentYear } from "../state/core.js";
-import { getDayStaffName } from "../pure/day-staff.js";
-import { getSplitStatusBanner } from "../pure/deposit-split.js";
-import { hniToastTimer, setHniToastTimer, syncedDirHandle } from "../state/print-export-storage.js";
-import { isValidMonthKey } from "../pure/data-sanitize.js";
+import { hniToastTimer, setHniToastTimer } from "../state/print-export-storage.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
-import { writeTextToSyncedFolder } from "./08-auto-update.js";
-import { uiAlert } from "../core/ui-dialogs.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 
 // ==================== EXPORT EXCEL (UTF-8 BOM) & JSON ====================
@@ -44,120 +28,6 @@ export function xmlCell(v, type="String", style="") {
   const safeVal = type === "Number" ? (Number.isFinite(Number(v)) ? Number(v) : 0) : v;
   const encoded = type === "String" ? escXml(safeVal).replace(/\r?\n/g, "&#10;") : escXml(safeVal);
   return `<Cell${style?` ss:StyleID="${style}"`:""}><Data ss:Type="${type}">${encoded}</Data></Cell>`;
-}
-export function exportExcelOffline() {
-  if (blockIfStaffCloudAccount("Xuất Excel (số liệu mọi nhân viên)")) return;
-  requireStaffPwForCloud("Xuất báo cáo Excel cả tháng (.xls)", () => {
-    exportExcelOfflineVerified();
-  }, { alwaysPrompt: true, allowStaffWithPw: true });
-}
-export function exportExcelOfflineVerified() {
-  flushActiveInputBeforeAction();
-  const mk = getMonthKey();
-  const m = ensureMonth();
-  let auditRows = `<Row>${["Ngày","Thứ","TM Bán máy","TM Dịch vụ","Chốt tiền","Tiền nộp NV","Chênh lệch","CK DV (NV)","CK DV (BC)","Lệch CK DV","Kê tiền nộp","Ghi chú"].map(h=>xmlCell(h,"String","H")).join("")}</Row>`;
-  let daySheets = "";
-
-  for (let i = 1; i <= 31; i++) {
-    const c = calcDay(i);
-    if (!c.meta.valid) continue;
-    const d = m.days[i];
-    const ckManual = (d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);
-    const hasCkRep = !!(d.ckDvReport && typeof d.ckDvReport.total === "number");
-    const ckRepTotal = hasCkRep ? d.ckDvReport.total : 0;
-    const ckDiff = hasCkRep ? (ckManual - ckRepTotal) : 0;
-    const spStatus = (c.tongChot !== 0 || c.tongNopNV !== 0)
-      ? (getSplitStatusBanner(c.diffSplitBM, c.diffSplitDV, c.remDenoms).cls === "ok" ? "Khớp" : "Lệch kê")
-      : "";
-    const isStExcel = isStaffCloudAccount();
-    const myStExcelIdx = isStExcel ? getActiveStaffSelfEditIdx(getMonthKey(), i) : -1;
-    const snExport = (Array.isArray(d.staffNotes) ? d.staffNotes : [])
-      .map((t, s) => (!isStExcel || s === myStExcelIdx) && String(t || "").trim() ? `[${getDayStaffName(m, i, s)}]: ${String(t).trim()}` : "")
-      .filter(Boolean);
-    const auditNoteCombined = [
-      (!isStaffCloudAccount() && d.note && d.note.trim()) ? d.note.trim() : "",
-      ...snExport
-    ].filter(Boolean).join("\n");
-
-    auditRows += `<Row>${xmlCell("Ngày "+i)}${xmlCell(c.meta.dowText)}${xmlCell(c.tongBM,"Number","N")}${xmlCell(c.tongDV,"Number","N")}${xmlCell(c.tongChot,"Number","N")}${xmlCell(c.tongNopNV,"Number","N")}${xmlCell(c.tongDiffNV,"Number","N")}${xmlCell(ckManual,"Number","N")}${hasCkRep?xmlCell(ckRepTotal,"Number","N"):xmlCell("")}${hasCkRep?xmlCell(ckDiff,"Number","N"):xmlCell("")}${xmlCell(spStatus)}${xmlCell(auditNoteCombined,"String","Wrap")}</Row>`;
-    const visIdx = getVisibleStaffIndices(i).slice();
-    const pendCardArr = (typeof getPendingCardAdjByStaff === "function") ? getPendingCardAdjByStaff(d) : Array(9).fill(0);
-    if (!isStExcel) {
-      for (let s = 6; s <= 8; s++) {
-        if (!visIdx.includes(s) && ((Number(pendCardArr[s]) || 0) !== 0 || (Number(c.bmCash[s]) || 0) !== 0)) visIdx.push(s);
-      }
-      visIdx.sort((a, b) => a - b);
-    }
-    const sumVis = (arr) => visIdx.reduce((a, idx) => a + (Number(arr?.[idx]) || 0), 0);
-    let rows = `<Row>${xmlCell("Hạng mục","String","H")}${visIdx.map(idx=>xmlCell(getDayStaffName(m, i, idx),"String","H")).join("")}${xmlCell("TỔNG","String","H")}</Row>`;
-    [...BM_ROWS, ...DV_ROWS].forEach(r => {
-      const sum = visIdx.reduce((a, idx) => a + (Number(d.vals[r.key][idx]) || 0), 0);
-      rows += `<Row>${xmlCell(r.label)}${visIdx.map(idx=>xmlCell(d.vals[r.key][idx],"Number","N")).join("")}${xmlCell(sum,"Number","N")}</Row>`;
-    });
-    if (visIdx.some(idx => (Number(pendCardArr[idx]) || 0) !== 0)) {
-      const pendCardSum = sumVis(pendCardArr);
-      rows += `<Row>${xmlCell("Thẻ lên hộ (tính tạm)")}${visIdx.map(idx=>xmlCell(Math.round(Number(pendCardArr[idx]) || 0),"Number","N")).join("")}${xmlCell(Math.round(pendCardSum),"Number","N")}</Row>`;
-    }
-    const totBMOut = sumVis(c.bmCash);
-    const totDVOut = sumVis(c.dvCash);
-    const totChotOut = sumVis(c.staffChot);
-    const totNopOut = sumVis(c.staffNop);
-    const totDiffOut = sumVis(c.staffDiff);
-    rows += `<Row>${xmlCell("TIỀN MẶT BM","String","H")}${visIdx.map(idx=>xmlCell(c.bmCash[idx],"Number","N")).join("")}${xmlCell(totBMOut,"Number","N")}</Row>`;
-    rows += `<Row>${xmlCell("TIỀN MẶT DV","String","H")}${visIdx.map(idx=>xmlCell(c.dvCash[idx],"Number","N")).join("")}${xmlCell(totDVOut,"Number","N")}</Row>`;
-    rows += `<Row>${xmlCell("CHỐT TIỀN (BM + DV)","String","H")}${visIdx.map(idx=>xmlCell(c.staffChot[idx],"Number","N")).join("")}${xmlCell(totChotOut,"Number","N")}</Row>`;
-    rows += `<Row>${xmlCell("TIỀN NỘP NV","String","H")}${visIdx.map(idx=>xmlCell(c.staffNop[idx],"Number","N")).join("")}${xmlCell(totNopOut,"Number","N")}</Row>`;
-    rows += `<Row>${xmlCell("THỪA / THIẾU","String","H")}${visIdx.map(idx=>xmlCell(c.staffDiff[idx],"Number",c.staffDiff[idx]>=0?"OkN":"ErrN")).join("")}${xmlCell(totDiffOut,"Number",totDiffOut>=0?"OkN":"ErrN")}</Row>`;
-    if (hasCkRep || ckManual !== 0) {
-      rows += `<Row></Row>`;
-      rows += `<Row>${xmlCell("ĐỐI SOÁT CK DV","String","H")}${xmlCell("NV nhập tay","String","H")}${xmlCell("Báo cáo Ghi có","String","H")}${xmlCell("Chênh lệch","String","H")}</Row>`;
-      rows += `<Row>${xmlCell("Chuyển khoản dịch vụ")}${xmlCell(ckManual,"Number","N")}${hasCkRep?xmlCell(ckRepTotal,"Number","N"):xmlCell("Chưa nạp BC")}${hasCkRep?xmlCell(ckDiff,"Number","N"):xmlCell("")}</Row>`;
-    }
-    if (snExport.length) {
-      rows += `<Row></Row>`;
-      rows += `<Row>${xmlCell("GHI CHÚ NHÂN VIÊN TRONG CA","String","H")}${xmlCell(snExport.join("\n"),"String","Wrap")}</Row>`;
-    }
-    if (!isStaffCloudAccount()) {
-      rows += `<Row></Row>`;
-      rows += `<Row>${xmlCell("CÔNG NỢ CUỐI NGÀY","String","H")}${xmlCell("Trong ngày","String","H")}${xmlCell("N-1","String","H")}${xmlCell("N-2","String","H")}${xmlCell("Tổng công nợ","String","H")}${xmlCell("Tiền nộp N-1","String","H")}</Row>`;
-      rows += `<Row>${xmlCell("ERP (Bán máy)","String","H")}${xmlCell(c.tongBM,"Number","N")}${xmlCell(c.n1_erp,"Number","N")}${xmlCell(c.n2_erp,"Number","N")}${xmlCell(c.totalDebtERP,"Number","N")}${xmlCell(d.nopN1_ERP||0,"Number","N")}</Row>`;
-      rows += `<Row>${xmlCell("DV 098","String","H")}${xmlCell(c.tongDV,"Number","N")}${xmlCell(c.n1_dv,"Number","N")}${xmlCell(c.n2_dv,"Number","N")}${xmlCell(c.totalDebtDV,"Number","N")}${xmlCell(d.nopN1_DV||0,"Number","N")}</Row>`;
-      if (d.note && d.note.trim()) {
-        rows += `<Row>${xmlCell("Ghi chú cuối ca (QL)","String","H")}${xmlCell(d.note,"String","Wrap")}</Row>`;
-      }
-      rows += `<Row></Row>`;
-      rows += `<Row>${xmlCell(c.debtMerged ? `CHIA MỆNH GIÁ NỘP MB (gộp công nợ ngày ${c.debtChainDays.join(", ")})` : "CHIA MỆNH GIÁ NỘP MB","String","H")}${xmlCell("Tổng tờ thực tế","String","H")}${xmlCell("Tờ nộp BM","String","H")}${xmlCell("Tiền nộp BM","String","H")}${xmlCell("Tờ nộp DV","String","H")}${xmlCell("Tiền nộp DV","String","H")}${xmlCell("Còn lại","String","H")}</Row>`;
-      DENOMS.forEach((den, k) => {
-        rows += `<Row>${xmlCell(den,"Number","N")}${xmlCell((c.splitPool || c.totalDenoms)[k],"Number","N")}${xmlCell(c.splitBM[k],"Number","N")}${xmlCell(c.splitBM[k]*den,"Number","N")}${xmlCell(c.splitDV[k],"Number","N")}${xmlCell(c.splitDV[k]*den,"Number","N")}${xmlCell(c.remDenoms[k],"Number","N")}</Row>`;
-      });
-      rows += `<Row>${xmlCell("TỔNG CỘNG","String","H")}${xmlCell((c.splitPool || c.totalDenoms).reduce((a,b)=>a+b,0),"Number","N")}${xmlCell(c.splitBM.reduce((a,b)=>a+b,0),"Number","N")}${xmlCell(c.sumSplitBM,"Number","N")}${xmlCell(c.splitDV.reduce((a,b)=>a+b,0),"Number","N")}${xmlCell(c.sumSplitDV,"Number","N")}${xmlCell(c.remDenoms.reduce((a,b)=>a+b,0),"Number","N")}</Row>`;
-    }
-    daySheets += `<Worksheet ss:Name="Ngay_${i}"><Table>${rows}</Table></Worksheet>`;
-  }
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
- <Styles>
-  <Style ss:ID="H"><Font ss:Bold="1"/><Interior ss:Color="#E2E8F0" ss:Pattern="Solid"/></Style>
-  <Style ss:ID="N"><NumberFormat ss:Format="#,##0"/></Style>
-  <Style ss:ID="Wrap"><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style>
-  <Style ss:ID="OkN"><Font ss:Bold="1" ss:Color="#15803D"/><Interior ss:Color="#DCFCE7" ss:Pattern="Solid"/><NumberFormat ss:Format="#,##0"/></Style>
-  <Style ss:ID="ErrN"><Font ss:Bold="1" ss:Color="#B91C1C"/><Interior ss:Color="#FEE2E2" ss:Pattern="Solid"/><NumberFormat ss:Format="#,##0"/></Style>
- </Styles>
- <Worksheet ss:Name="KIEM_TRA_NHANH"><Table>${auditRows}</Table></Worksheet>
- ${daySheets}
-</Workbook>`;
-
-  const fileName = `Chot_Tien_HNI23_${mk}.xls`;
-  const content = "\uFEFF" + xml;
-  if (syncedDirHandle) {
-    writeTextToSyncedFolder(fileName, content)
-      .then(() => uiAlert(`Đã xuất Excel trực tiếp vào thư mục [${syncedDirHandle.name}]:\n${fileName}`))
-      .catch(() => downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8"));
-  } else {
-    downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8");
-  }
 }
 
 export function positionDropdownSmart(wrapId, menuId) {
@@ -249,29 +119,6 @@ export function autoSwitchToRestoredMonthIfNeeded() {
   }
 }
 
-export function exportJSON(fromCtrlS) {
-  if (blockIfStaffCloudAccount("Tải file sao lưu dự phòng (.json)")) return;
-  requireStaffPwForCloud("Sao lưu dự phòng dữ liệu (.json)", () => {
-    flushActiveInputBeforeAction();
-    const snap = buildFullSnapshot(false);
-    const content = JSON.stringify(snap, null, 2);
-    const now = new Date();
-    const stamp = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}_${String(now.getHours()).padStart(2,"0")}${String(now.getMinutes()).padStart(2,"0")}`;
-    const fileName = `Sao_Luu_HNI23_${getMonthKey()}_${stamp}.json`;
-    downloadBlobFile(content, fileName, "application/json;charset=utf-8");
-    // file sao lưu toàn bộ đã chứa các tháng trước -> tính là đã sao lưu, không nhắc nữa
-    try {
-      const curMk = getMonthKey();
-      Object.keys((snap && snap.db) || {}).filter(k => isValidMonthKey(k) && k < curMk && monthHasLocalData(k)).forEach(k => markMonthBackedUp(k));
-      renderMonthBackupBanner();
-    } catch (e) {}
-    if (syncedDirHandle) {
-      writeTextToSyncedFolder(SYNC_DATA_FILENAME, content).catch(() => {});
-    }
-    showQuickToast(fromCtrlS ? "💾 Đã lưu file sao lưu JSON (Ctrl + S)" : `💾 Đã xuất file sao lưu ${fileName}`);
-  }, { alwaysPrompt: true });
-}
-
 // Gắn bộ nghe click/phím/beforeprint (trước V17.3 chạy ngay khi nạp file; nay gọi từ modules/boot/boot.js, đúng thứ tự cũ).
 export function installMenuKeyboardPrintListeners() {
   document.addEventListener("click", function(e) {
@@ -296,30 +143,40 @@ export function installMenuKeyboardPrintListeners() {
       closeDayActionMenus();
       /** @type {Array<[string, () => void]>} */
       const modalClosers = [
-        ["cloudActionPwModal", closeCloudActionPwModal],
         ["staffErpUnlockModal", closeStaffErpUnlockModal],
+        ["cloudActionPwModal", closeCloudActionPwModal],
+        ["managerReconcileModal", () => closeChunkModal("reports", "closeManagerReconcileModal", "managerReconcileModal")],
+        ["clearDataModal", closeClearDataModal],
         ["staffUnlockModal", closeStaffUnlockModal],
         ["staffPwModal", closeStaffPwModal],
         ["pwModal", closePwModal],
-        ["resetMonthPwModal", closeResetMonthPwModal],
-        ["bccsCcqModal", closeBccsCcqModal],
-        ["managerReconcileModal", closeManagerReconcileModal],
-        ["extraStaffModal", closeExtraStaffModal],
-        ["cardDetailModal", closeCardDetailModal],
-        ["ckDvDetailModal", closeCkDvDetailModal],
-        ["uploadModal", closeUploadModal],
-        ["importJsonModal", closeImportJsonModal],
-        ["hd098Modal", closeHd098Modal],
-        ["staffSlipModal", closeStaffSlipModal],
-        ["handoverModal", closeHandoverModal],
+        ["resetMonthPwModal", () => closeChunkModal("export", "closeResetMonthPwModal", "resetMonthPwModal")],
+        ["mgrTodoModal", () => { const el = document.getElementById("mgrTodoModal"); if (el) el.classList.remove("open"); }],
+        ["mgrReceiptModal", () => { const el = document.getElementById("mgrReceiptModal"); if (el) el.classList.remove("open"); }],
+        ["importBatchSummaryModal", () => { const el = document.getElementById("importBatchSummaryModal"); if (el) el.classList.remove("open"); }],
+        ["monthBackupModal", () => closeChunkModal("export", "closeMonthBackupModal", "monthBackupModal")],
+        ["actAsStaffModal", () => { const el = document.getElementById("actAsStaffModal"); if (el) el.classList.remove("open"); }],
+        ["bccsCcqModal", () => closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal")],
+        ["extraStaffModal", () => closeChunkModal("reports", "closeExtraStaffModal", "extraStaffModal")],
+        ["cardDetailModal", () => closeChunkModal("reports", "closeCardDetailModal", "cardDetailModal")],
+        ["ckDvDetailModal", () => closeChunkModal("reports", "closeCkDvDetailModal", "ckDvDetailModal")],
+        ["uploadModal", () => closeChunkModal("reports", "closeUploadModal", "uploadModal")],
+        ["importJsonModal", () => closeChunkModal("export", "closeImportJsonModal", "importJsonModal")],
+        ["hd098Modal", () => closeChunkModal("reports", "closeHd098Modal", "hd098Modal")],
+        ["staffSlipModal", () => closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal")],
+        ["handoverModal", () => closeChunkModal("export", "closeHandoverModal", "handoverModal")],
         ["monthSettingsModal", closeMonthSettingsModal],
         ["calendarNavModal", closeCalendarNavModal],
-        ["monthSearchModal", closeMonthSearchModal],
-        ["clearDataModal", closeClearDataModal],
+        ["monthSearchModal", () => closeChunkModal("reports", "closeMonthSearchModal", "monthSearchModal")],
         ["depositorManagerModal", closeDepositorManagerModal],
         ["dayLogModal", closeDayLogModal],
-        ["cloudChangePwModal", () => { if (typeof closeCloudChangePwModal === "function") closeCloudChangePwModal(); else document.getElementById("cloudChangePwModal")?.classList.remove("open"); }],
-        ["cardPickModal", () => { if (typeof closeCardPickModal === "function") closeCardPickModal(); else document.getElementById("cardPickModal")?.classList.remove("open"); }],
+        ["cloudChangePwModal", () => closeChunkModal("admin", "closeCloudChangePwModal", "cloudChangePwModal")],
+        ["regionResetPwModal", () => closeChunkModal("admin", "closeRegionDirectResetPwModal", "regionResetPwModal")],
+        ["cardPickModal", () => closeChunkModal("reports", "closeCardPickModal", "cardPickModal")],
+        ["bankReconcileModal", () => closeChunkModal("reports", "closeBankReconcileModal", "bankReconcileModal")],
+        ["cardReconcileModal", () => closeChunkModal("reports", "closeCardReconcileModal", "cardReconcileModal")],
+        ["conflictCenterModal", () => closeChunkModal("admin", "closeConflictCenter", "conflictCenterModal")],
+        ["monthStaffReviewModal", snoozeMonthStaffReview],
         ["cloudSyncModal", closeCloudSyncModal]
       ];
       if (document.getElementById("toRoiOverlay")?.classList.contains("open") && toroiApi()) {
@@ -333,13 +190,6 @@ export function installMenuKeyboardPrintListeners() {
         if (typeof topM._onClose === "function") topM._onClose();
         return;
       }
-      for (const extraMid of ["mgrTodoModal", "mgrReceiptModal", "importBatchSummaryModal", "monthBackupModal", "actAsStaffModal"]) {
-        const extraEl = document.getElementById(extraMid);
-        if (extraEl && extraEl.classList.contains("open")) {
-          extraEl.classList.remove("open");
-          return;
-        }
-      }
       for (const [mid, closer] of modalClosers) {
         if (document.getElementById(mid)?.classList.contains("open")) {
           closer();
@@ -352,6 +202,7 @@ export function installMenuKeyboardPrintListeners() {
     }
 
     if (lockedOverlay) return;
+    if (document.querySelector(".hni-dlg-bd, .modal-backdrop.open") || document.getElementById("toRoiOverlay")?.classList.contains("open")) return;
     const k = String(e.key || "").toLowerCase();
 
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -365,14 +216,14 @@ export function installMenuKeyboardPrintListeners() {
           if (fbDb && cloudUser) pushDirtyChangesToCloud(true);
           showQuickToast("☁️ Đã lưu & đồng bộ dữ liệu lên Cloud (Ctrl + S)");
         } else {
-          exportJSON(true);
+          Promise.resolve(callChunkFn("export", "exportJSON", true)).catch(err => console.warn(err));
         }
         return;
       }
       if (k === "k") {
         e.preventDefault();
         flushActiveInputBeforeAction();
-        openMonthSearchModal();
+        Promise.resolve(callChunkFn("reports", "openMonthSearchModal")).catch(err => console.warn(err));
         return;
       }
       const isUndo = (k === "z" && !e.shiftKey);
@@ -399,7 +250,7 @@ export function installMenuKeyboardPrintListeners() {
         }
       } else if (k === "h" && currentTab.startsWith("day-") && canStoreHd098()) {
         e.preventDefault();
-        downloadHd098ForDay(Number(currentTab.replace("day-", "")) || 1);
+        Promise.resolve(callChunkFn("reports", "downloadHd098ForDay", Number(currentTab.replace("day-", "")) || 1)).catch(err => console.warn(err));
       } else if (k === "t") {
         e.preventDefault();
         flushActiveInputBeforeAction();

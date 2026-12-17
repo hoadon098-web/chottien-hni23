@@ -11,6 +11,11 @@ function isHttpsUrl(raw) {
   }
 }
 
+/**
+ * @param {WorkerEnv} env
+ * @param {any} [storeGatewayCfg]
+ * @param {any} [storeSecrets]
+ */
 export function getEffectiveChannelConfig(env, storeGatewayCfg, storeSecrets) {
   const pub = (storeGatewayCfg && typeof storeGatewayCfg === "object") ? storeGatewayCfg : {};
   const sec = (storeSecrets && typeof storeSecrets === "object") ? storeSecrets : {};

@@ -1,4 +1,5 @@
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { escXml } from "../print-export-storage/03-export-excel-json.js";
@@ -8,6 +9,7 @@ import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { SEC2_CARD_MAX, SEC2_CARD_MIN, SEC2_GAP } from "../pure/app-keys.js";
 import { hasOwn, normalizeAppYear } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
+import { vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot } from "../pure/report-text.js";
 import { closeMgrReceiptModal, renderMgrReceiptFab, renderMgrReceiptModal, renderStaffConfirmFab, updateFabBodyPadding } from "./03-confirm-receipt-fab.js";
 import { renderDay } from "./04-day-view.js";
@@ -34,7 +36,7 @@ export function renderTabs() {
       const meta = getDayMeta(day);
       const isActive = (currentTab === `day-${day}`);
       const isLocked = !!(mTabs.days[day] && mTabs.days[day].locked);
-      const dowShort = meta.valid ? shortDow[new Date(currentYear, currentMonth - 1, day).getDay()] : "—";
+      const dowShort = meta.valid ? shortDow[new Date(Date.UTC(currentYear, currentMonth - 1, day)).getUTCDay()] : "—";
       const cls = [
         "day-pill",
         !meta.valid ? "invalid-day" : "",
@@ -134,7 +136,7 @@ export function closeCalendarNavModal() {
 }
 
 export function clampCurrentTabToMonth() {
-  const daysInM = new Date(currentYear, currentMonth, 0).getDate();
+  const daysInM = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   if (currentTab.startsWith("day-")) {
     const curD = Number(currentTab.replace("day-", "")) || 1;
     if (curD > daysInM) setCurrentTab(`day-${daysInM}`);
@@ -191,19 +193,19 @@ export function shiftCalMonth(delta) {
 
 export function jumpToToday() {
   flushActiveInputBeforeAction();
-  const now = new Date();
-  setCurrentMonth(now.getMonth() + 1);
-  setCurrentYear(now.getFullYear());
+  const vn = vnDateParts(getCloudNowMs());
+  setCurrentMonth(vn.month);
+  setCurrentYear(vn.year);
   document.getElementById("selMonth").value = String(currentMonth);
   document.getElementById("inpYear").value = currentYear;
   ensureMonth();
   if (cloudUser) attachCloudRealtimeListeners();
-  selectCalendarDay(now.getDate());
+  selectCalendarDay(vn.day);
 }
 
 export function selectCalendarDay(dayNum) {
   const dN = parseStrictIntIndex(dayNum);
-  const maxD = new Date(currentYear, currentMonth, 0).getDate();
+  const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   if (!Number.isInteger(dN) || dN < 1 || dN > maxD) return;
   closeCalendarNavModal();
   switchTab(`day-${dN}`);
@@ -213,9 +215,9 @@ export function renderCalendarGrid() {
   const grid = document.getElementById("calGridContainer");
   if (!grid) return;
   const m = ensureMonth();
-  const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+  const daysInMonth = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   // Thứ 2 = 0 ... Chủ nhật = 6
-  const firstDow = (new Date(currentYear, currentMonth - 1, 1).getDay() + 6) % 7;
+  const firstDow = (new Date(Date.UTC(currentYear, currentMonth - 1, 1)).getUTCDay() + 6) % 7;
   const dows = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
   let html = dows.map((d, idx) => `<div class="cal-dow ${idx >= 5 ? "weekend" : ""}">${d}</div>`).join("");
@@ -385,8 +387,8 @@ export function watchSec2GridWidth(el) {
 export function renderApp() {
   const app = document.getElementById("app");
   if (isStaffCloudAccount() && !String(currentTab).startsWith("day-")) {
-    const maxD = new Date(currentYear, currentMonth, 0).getDate();
-    setCurrentTab("day-" + Math.min(new Date().getDate(), maxD)); // NV quầy chỉ được xem trang Ngày (số liệu riêng của mình)
+    const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
+    setCurrentTab("day-" + Math.min(vnDateParts(getCloudNowMs()).day, maxD)); // NV quầy chỉ được xem trang Ngày (số liệu riêng của mình)
   }
   if (typeof renderStaffConfirmFab === "function") renderStaffConfirmFab();
   if (typeof renderMgrReceiptFab === "function") renderMgrReceiptFab();

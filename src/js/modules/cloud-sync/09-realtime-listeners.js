@@ -3,7 +3,7 @@ import { applyCloudSecurityPayloadObj, persistCloudBaseMap } from "./03-conflict
 import { updateCloudStatusUI } from "./15-cloud-modal-ui.js";
 import { applyRemoteDayNode, detachStaffActiveSlotListeners, syncActiveStaffSlotFromCloud } from "./08-staff-active-slot.js";
 import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode, clearCloudProjWriteCache } from "./07-staff-projections.js";
-import { applyRemoteDayRemoval, handleRemoteMetaRemoved, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { applyRemoteDayRemoval, clearAllowPayloadMatchSelfDeletes, handleRemoteMetaRemoved, isSelfDeletedDayEcho, readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, applyRemoteMetaNode, scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
 import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnRef, cloudConnected, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncTimeStr, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDayStaffRef, cloudMonthDaysRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnRef, setCloudConnected, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDayStaffRef, setCloudMonthDaysRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
@@ -14,7 +14,7 @@ import { hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-s
 import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { pushDirtyChangesToCloud, scheduleCloudDirtySync } from "./11-push-dirty.js";
+import { hasRetryablePendingPruneMonths, pushDirtyChangesToCloud, scheduleCloudDirtySync } from "./11-push-dirty.js";
 import { renderCloudVersionBanner } from "./05-login-gate-signout.js";
 import { updateAuthButtons } from "../print-export-storage/05-file-password.js";
 import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
@@ -94,7 +94,7 @@ export function attachCloudSessionWatchers(storeId) {
             syncActiveStaffSlotFromCloud(connMk, curSlot, { force: true }).catch(() => {});
           }
         }
-        if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0 || readPendingResetMonths().length > 0) {
+        if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0 || readPendingResetMonths().length > 0 || (!isRealStaffAccount() && readPendingPruneMonths().length > 0)) {
           pushDirtyChangesToCloud(false);
         }
       }
@@ -149,9 +149,9 @@ export function attachCloudSessionWatchers(storeId) {
     setCloudRetryInterval(setInterval(() => {
       if (cloudPermissionBlocked || managerPreviewStaffMode || !cloudConnected || !navigator.onLine || cloudPushInFlight) return;
       if (Date.now() < cloudNextRetryAt) return;
-      if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0 || readPendingResetMonths().length > 0) {
+      if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0 || readPendingResetMonths().length > 0 || hasRetryablePendingPruneMonths()) {
         setCloudPushNeedsRetry(false);
-        pushDirtyChangesToCloud(true);
+        return pushDirtyChangesToCloud(true);
       }
     }, 6000));
   }
@@ -314,6 +314,7 @@ export function attachManagerMonthListeners(storeId, mk) {
     const dk = snap.key;
     const val = snap.val();
     if (!dk || !val || val.clientId === CLOUD_CLIENT_ID) return;
+    clearAllowPayloadMatchSelfDeletes(`${mk}/day/${dk}`);
     clearCloudProjWriteCache(mk, dk); // máy khác vừa sửa ngày này -> lần đẩy sau ghi đủ bản chiếu
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
@@ -334,10 +335,12 @@ export function attachManagerMonthListeners(storeId, mk) {
     clearCloudProjWriteCache(mk, dk);
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
+    const val = (snap && typeof snap.val === "function") ? snap.val() : null;
     if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[dKey] = { kind: "dayRemoved", mk, dk };
+      cloudQueuedRemoteNodes[dKey] = { kind: "dayRemoved", mk, dk, val };
       return;
     }
+    if (isSelfDeletedDayEcho(dKey, val)) return;
     if (applyRemoteDayRemoval(mk, dk)) {
       commitCloudRemotePatch(true, false, `Xóa Ngày ${dk}/${mk.slice(5)}`, null);
     }

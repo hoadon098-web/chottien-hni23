@@ -135,7 +135,7 @@ def t4_02(h: HNI23Harness) -> None:
         ], filename="kiosk_erp.xlsx")
         mgr.upload_smart_files([e_buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         kiosk.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         kiosk.staff_unlock("849901")
@@ -143,11 +143,13 @@ def t4_02(h: HNI23Harness) -> None:
         kiosk.pull_shared_if_needed()
         kiosk.page.wait_for_function("() => document.body.innerText.includes('2.000.000')", timeout=8000)
         kiosk.enter_denom(6, 4, 0, 4)  # 2,000,000
-        kiosk.page.wait_for_timeout(300)
+        kiosk.wait_cloud_synced(timeout_ms=15000)
         kiosk.page.locator("#staffConfirmFab").click()
-        kiosk.accept_dialog()
-        kiosk.page.wait_for_timeout(300)
-        kiosk.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click()
+        kiosk.accept_dialog("XÁC NHẬN ĐÃ CHỐT TIỀN", timeout_ms=15000)
+        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="visible", timeout=15000)
+        kiosk.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click(timeout=15000)
+        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="hidden", timeout=5000)
+        kiosk.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.wait_for_function(
             "() => Array.from(document.querySelectorAll('#sec1-table tr.row-staff-confirm td')).filter(el => (el.textContent || '').includes('✓')).length >= 1",
@@ -161,12 +163,13 @@ def t4_02(h: HNI23Harness) -> None:
         kiosk.pull_shared_if_needed()
         kiosk.page.wait_for_function("() => document.body.innerText.includes('3.000.000')", timeout=8000)
         kiosk.enter_denom(6, 2, 0, 6)  # 3,000,000
-        kiosk.page.wait_for_timeout(300)
+        kiosk.wait_cloud_synced(timeout_ms=15000)
         kiosk.page.locator("#staffConfirmFab").click()
-        kiosk.accept_dialog()
-        kiosk.page.wait_for_timeout(300)
-        kiosk.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click()
-        kiosk.page.wait_for_timeout(1500)
+        kiosk.accept_dialog("XÁC NHẬN ĐÃ CHỐT TIỀN", timeout_ms=15000)
+        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="visible", timeout=15000)
+        kiosk.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click(timeout=15000)
+        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="hidden", timeout=5000)
+        kiosk.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.wait_for_function(
             "() => document.body.innerText.includes('2.000.000') && document.body.innerText.includes('3.000.000') && Array.from(document.querySelectorAll('#sec1-table tr.row-staff-confirm td')).filter(el => (el.textContent || '').includes('✓')).length >= 2",
@@ -280,7 +283,7 @@ def t4_05(h: HNI23Harness) -> None:
         ], filename="ck_dispute.xlsx")
         mgr.upload_smart_files([c_buf, ck_buf])
         mgr.close_batch_summary_modal()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         s1.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s1.staff_unlock("849901")
@@ -289,6 +292,8 @@ def t4_05(h: HNI23Harness) -> None:
         s1.open_card_pick_modal()
         s1.page.locator("#cardPickTbody input[type='checkbox']").first.check()
         s1.page.locator("#cardPickModal button:has-text('Đóng')").first.click()
+        s1.page.locator("#cardPickModal.open").wait_for(state="hidden", timeout=5000)
+        s1.wait_cloud_synced(timeout_ms=15000)
 
         s2.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s2.staff_unlock("700102")
@@ -298,7 +303,8 @@ def t4_05(h: HNI23Harness) -> None:
         s2.page.locator("#cardPickTbody input[type='checkbox']").first.check()
         s2.accept_dialog()  # confirm disputed claim against Phuong
         s2.page.locator("#cardPickModal button:has-text('Đóng')").first.click()
-        s2.page.wait_for_timeout(700)
+        s2.page.locator("#cardPickModal.open").wait_for(state="hidden", timeout=5000)
+        s2.wait_cloud_synced(timeout_ms=15000)
 
         mgr.open_card_pick_modal()
         # Approve s1 (Phương) claim -> transfers 1.39M to Phương
@@ -335,19 +341,20 @@ def t4_06(h: HNI23Harness) -> None:
         staff.enter_sec1_cell(6, "cuoc", 4, "15960000")
         staff.enter_denom(6, 4, 0, 32)
         mgr.page.locator("button:has-text('Khóa ngày')").click()
-        mgr.page.wait_for_timeout(500)
+        mgr.page.locator("button:has-text('Đã khóa ngày')").wait_for(state="visible", timeout=6000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.context.set_offline(False)
         staff.page.evaluate("() => window.dispatchEvent(new Event('online'))")
         mgr.page.locator("#lateSubmitChip").wait_for(state="visible", timeout=8000)
         mgr.page.locator("#lateSubmitChip").click()
-        mgr.page.locator("#lateSubmitModal.open").wait_for(state="visible", timeout=4000)
+        mgr.page.locator("#lateSubmitModal.open").wait_for(state="visible", timeout=8000)
         assert "16.000.000" in mgr.page.locator("#lateSubmitModal").inner_text()
         dl_path, _ = mgr.capture_download(lambda: mgr.page.locator("#lateSubmitModal button:has-text('Tải')").first.click())
         assert "15960000" in dl_path.read_text(encoding="utf-8")
         mgr.page.locator("#lateSubmitModal button:has-text('Đã xử lý')").first.click()
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(300)
+        mgr.page.wait_for_function("() => !document.getElementById('lateSubmitChip')", timeout=6000)
         assert mgr.page.locator("#lateSubmitChip").count() == 0
         mgr.assert_no_runtime_errors()
         staff.assert_no_runtime_errors()
@@ -378,7 +385,8 @@ def t4_07(h: HNI23Harness) -> None:
         mgr.page.locator("#actAsStaffModal button:has-text('Phương')").click()
         mgr.enter_sec1_cell(6, "cuoc", 4, "1234000")
         mgr.page.locator("#btnHeaderBackMgr").click()
-        mgr.page.wait_for_timeout(700)
+        mgr.page.locator("#btnHeaderBackMgr").wait_for(state="hidden", timeout=4000)
+        mgr.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(mgr.read_sec1_cell(6, "cuoc", 4)) == 1234000
         mgr.assert_no_runtime_errors()
     finally:
@@ -409,7 +417,8 @@ def t4_08(h: HNI23Harness) -> None:
 
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Sao lưu theo tháng')").click()
-        with s.page.expect_download(timeout=5000):
+        s.page.locator("#monthBackupModal.open").wait_for(state="visible", timeout=8000)
+        with s.page.expect_download(timeout=15000):
             s.page.locator("#monthBackupModal tr:has-text('06/2026') button:has-text('Tải')").click()
         s.page.locator("#monthBackupModal tr:has-text('06/2026') button:has-text('Nén')").click()
         s.accept_dialog()
@@ -431,12 +440,13 @@ def t4_09(h: HNI23Harness) -> None:
         admin.cloud_login("admin@hni23.vn", "Admin1234")
         admin.select_date(2026, 12, 1)
         admin.enter_sec1_cell(1, "erp", 0, "6500000")
-        admin.page.wait_for_timeout(700)
+        admin.wait_cloud_synced(timeout_ms=15000)
 
         admin.page.locator("#btnCloudSync").click()
         admin.page.locator("#cloudConnectedActionsBox button:has-text('Sao lưu Cloud 7 ngày')").click()
+        admin.page.locator("#cloudBackupModal.open").wait_for(state="visible", timeout=10000)
         admin.page.locator("#cloudBackupModal button:has-text('Sao lưu ngay bây giờ')").click()
-        admin.page.locator("#cloudBackupModal table.rr-table").wait_for(state="visible", timeout=5000)
+        admin.page.locator("#cloudBackupModal table.rr-table").wait_for(state="visible", timeout=10000)
         admin.page.locator("#cloudBackupModal button:has-text('Đóng')").first.click()
 
         admin.unlock_cloud_setup_tab()
@@ -456,19 +466,23 @@ def t4_09(h: HNI23Harness) -> None:
         # Reset month & restore from 7-day backup
         admin.open_feature_group("clean")
         admin.page.locator("#ddGroup-clean button:has-text('Xóa dữ liệu tháng')").click()
+        admin.page.locator("#resetMonthPwModal.open").wait_for(state="visible", timeout=10000)
         admin.page.locator("#resetMonthPwInput").fill("Admin1234")
         admin.page.locator("#resetMonthPwModal button:has-text('Xác nhận')").click()
-        with admin.page.expect_download(timeout=5000):
-            admin.fill_prompt_dialog("XOA")
-        admin.accept_dialog()
+        with admin.page.expect_download(timeout=15000):
+            admin.fill_prompt_dialog("XOA", timeout_ms=15000)
+        admin.accept_dialog(timeout_ms=15000)
+        admin.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(admin.read_sec1_cell(1, "erp", 0)) == 0
 
         admin.page.locator("#btnCloudSync").click()
         admin.page.locator("#cloudConnectedActionsBox button:has-text('Sao lưu Cloud 7 ngày')").click()
+        admin.page.locator("#cloudBackupModal.open").wait_for(state="visible", timeout=10000)
         admin.page.locator("#cloudBackupModal button:has-text('Khôi phục')").first.click()
-        with admin.page.expect_download(timeout=5000):
-            admin.accept_dialog()
-        admin.accept_dialog()
+        with admin.page.expect_download(timeout=15000):
+            admin.accept_dialog(timeout_ms=15000)
+        admin.accept_dialog(timeout_ms=15000)
+        admin.wait_cloud_synced(timeout_ms=15000)
         assert parse_money_vn(admin.read_sec1_cell(1, "erp", 0)) == 6500000
         admin.assert_no_runtime_errors()
     finally:
@@ -483,15 +497,55 @@ def t4_10(h: HNI23Harness) -> None:
         res = s.page.evaluate("""async () => {
             await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
             await navigator.serviceWorker.ready;
+            if (!navigator.serviceWorker.controller) {
+                await new Promise((resolve) => {
+                    const onCtrl = () => {
+                        if (navigator.serviceWorker.controller) {
+                            navigator.serviceWorker.removeEventListener('controllerchange', onCtrl);
+                            resolve();
+                        }
+                    };
+                    navigator.serviceWorker.addEventListener('controllerchange', onCtrl);
+                    setTimeout(resolve, 4000);
+                });
+            }
             const keys = await caches.keys();
-            const c = await caches.open(keys[0]);
-            return Boolean(await c.match('./')) && Boolean(await c.match('./toroi.b64'));
+            const shellKey = keys.find(k => k.indexOf('hni23-') === 0);
+            if (!shellKey) return { missingShell: true, keys };
+            const c = await caches.open(shellKey);
+            const f = await caches.open('hni-fonts-1');
+            return {
+                hasRoot: Boolean(await c.match('./')),
+                hasManifest: Boolean(await c.match('./manifest.webmanifest')),
+                hasChunkReports: Boolean(await c.match('./chunk-reports.js')),
+                hasChunkExport: Boolean(await c.match('./chunk-export.js')),
+                hasChunkAdmin: Boolean(await c.match('./chunk-admin.js')),
+                hasToroiInShell: Boolean(await c.match('./toroi.b64')),
+                hasFonts: Boolean(await f.match('./hni-fonts.css')),
+            };
         }""")
-        assert res
+        s.page.wait_for_function("() => Boolean(navigator.serviceWorker.controller)", timeout=8000)
+        assert res.get("hasRoot") and res.get("hasManifest"), res
+        assert res.get("hasChunkReports") and res.get("hasChunkExport") and res.get("hasChunkAdmin"), res
+        assert not res.get("hasToroiInShell"), f"toroi.b64 should NOT be precached in hni23-* shell: {res}"
+        assert res.get("hasFonts"), res
+
         s.page.locator("#btnFeatureMenu").click()
         s.page.locator("#ddItemToRoi").click()
-        s.page.frame_locator("#toRoiFrameHost iframe").locator("#drop").wait_for(state="visible", timeout=5000)
+        s.page.locator("#toRoiOverlay.open").wait_for(state="visible", timeout=10000)
+        s.page.frame_locator("#toRoiFrameHost iframe").locator("#drop").wait_for(state="visible", timeout=15000)
         s.page.keyboard.press("Escape")
+        s.page.locator("#toRoiOverlay.open").wait_for(state="hidden", timeout=5000)
+        s.wait_extras_cached(("./toroi.b64",), timeout_ms=8000)
+
+        extras_res = s.page.evaluate("""async () => {
+            const keys = await caches.keys();
+            const extrasKey = keys.find(k => k.indexOf('hni-extras-') === 0);
+            if (!extrasKey) return { missingExtras: true, keys };
+            const ec = await caches.open(extrasKey);
+            return { extrasKey, hasToroi: Boolean(await ec.match('./toroi.b64')) };
+        }""")
+        assert extras_res.get("hasToroi"), f"Expected toroi.b64 cached in hni-extras-* after launch: {extras_res}"
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -509,6 +563,7 @@ def t4_11(h: HNI23Harness) -> None:
             s.select_date(2026, 12, 1)
             s.enter_sec1_cell(1, "erp", 0, "1000000")
             s.page.locator("#lateSubmitChip").wait_for(state="visible", timeout=5000)
+            s.page.locator("#mgrReceiptFab svg.ui-ico").wait_for(state="visible", timeout=5000)
             m = s.page.evaluate("""() => {
                 const docOv = document.documentElement.scrollWidth > window.innerWidth;
                 const tb = document.getElementById('tabsBar');
@@ -530,8 +585,8 @@ def t4_11(h: HNI23Harness) -> None:
             assert not m["docOv"], f"Overflow at {vp}: {m}"
             assert m["inpFs"] >= 12.0, f"Input font < 12px at {vp}: {m['inpFs']}"
             assert not rects_overlap(m["chip"], m["fab"]), f"Chip/FAB overlap at {vp}: {m}"
-            if m["icoFg"]:
-                assert contrast_ratio(m["icoFg"], m["fabBg"]) >= 4.5, f"FAB contrast fail at {vp}"
+            assert m["icoFg"], f"Expected #mgrReceiptFab .ui-ico rendered at {vp}: {m}"
+            assert contrast_ratio(m["icoFg"], m["fabBg"]) >= 4.5, f"FAB contrast fail at {vp}"
             if vp[0] <= 860:
                 assert m["tbDisp"] == "flex", f"Tablet tabsBar display fail at {vp}: {m['tbDisp']}"
             s.assert_no_runtime_errors()
@@ -553,12 +608,14 @@ def t4_12(h: HNI23Harness) -> None:
 
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Khôi phục dữ liệu')").click()
-        with s.page.expect_download(timeout=5000):
+        s.page.locator("#importJsonModal.open").wait_for(state="visible", timeout=10000)
+        with s.page.expect_download(timeout=15000):
             s.page.locator("#importJsonInput").set_input_files(str(EDGE_DIR / "edge_xss_depositor_backup.json"))
-            s.accept_dialog()
-        s.accept_dialog()
+            s.accept_dialog(timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
 
         s.page.locator("#print-zone button:has-text('Thêm / sửa')").click()
+        s.page.locator("#depositorManagerModal.open").wait_for(state="visible", timeout=8000)
         assert "window.__xssFired=1;//" not in s.page.locator("#depositorListBox").inner_html()
         s.page.locator("#depositorManagerModal button:has-text('Đóng')").first.click()
         s.assert_no_runtime_errors()
@@ -583,10 +640,11 @@ def t4_13(h: HNI23Harness) -> None:
     try:
         s2.open_feature_group("bk")
         s2.page.locator("#ddGroup-bk button:has-text('Khôi phục dữ liệu')").click()
-        with s2.page.expect_download(timeout=5000):
+        s2.page.locator("#importJsonModal.open").wait_for(state="visible", timeout=10000)
+        with s2.page.expect_download(timeout=15000):
             s2.page.locator("#importJsonInput").set_input_files(str(dl_path))
-            s2.accept_dialog()
-        s2.accept_dialog()
+            s2.accept_dialog(timeout_ms=15000)
+        s2.accept_dialog(timeout_ms=15000)
         s2.select_date(2026, 12, 1)
         assert parse_money_vn(s2.read_sec1_cell(1, "erp", 0)) == 12345000
         assert s2.page.locator("input[data-fid='sd-1-0-0']").input_value() == "20"
@@ -634,7 +692,7 @@ def t4_14(h: HNI23Harness) -> None:
 
 def get_checks() -> list[CheckTuple]:
     return [
-        ("T4-01", "F1..F22", "Full Store Day 1 End-to-End Closing (49.97M, HD 098, Handover, Form 1111, Month .xls, Lock)", t4_01),
+        ("T4-01", "F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12,F13,F14,F15,F16,F17,F18,F19,F20,F21,F22", "Full Store Day 1 End-to-End Closing (49.97M, HD 098, Handover, Form 1111, Month .xls, Lock)", t4_01),
         ("T4-02", "F17+F24", "Shared-Counter Kiosk Multi-Staff Shift (Staff A -> Staff B)", t4_02),
         ("T4-03", "F18+F19+F21+F24", "Pinned Personal Staff Shift + Print Auto-Sign-Out (image_2.png parity)", t4_03),
         ("T4-04", "F19+F20", "Weekend Rolling Debt & Saturday Merge (image.png parity)", t4_04),

@@ -27,6 +27,22 @@ from harness import (
 
 CheckTuple = tuple[str, str, str, Callable[[HNI23Harness], None]]
 
+HNI_PWA_13_FILES = (
+    "index.html",
+    "sw.js",
+    "manifest.webmanifest",
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable-512.png",
+    "apple-touch-icon.png",
+    "toroi.b64",
+    "hni-fonts.css",
+    "html2canvas.min.js",
+    "chunk-reports.js",
+    "chunk-export.js",
+    "chunk-admin.js",
+)
+
 
 def _setup_day(h: HNI23Harness, day: int = 1, *, mode: str = "offline") -> PageSession:
     s = h.open_session(mode=mode)
@@ -953,7 +969,7 @@ def t1_f12_03(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([e_buf, c_buf])
         mgr.close_batch_summary_modal()
-        mgr.page.wait_for_timeout(450)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -985,7 +1001,7 @@ def t1_f12_04(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([e_buf, c_buf])
         mgr.close_batch_summary_modal()
-        mgr.page.wait_for_timeout(450)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -996,7 +1012,8 @@ def t1_f12_04(h: HNI23Harness) -> None:
         staff.page.wait_for_timeout(160)
         staff.page.locator("#cardPickTbody input[type='checkbox']").first.check()
         staff.page.locator("#cardPickModal button:has-text('Đóng')").first.click()
-        staff.page.wait_for_timeout(700)
+        staff.page.locator("#cardPickModal.open").wait_for(state="hidden", timeout=5000)
+        staff.wait_cloud_synced(timeout_ms=15000)
 
         # Manager sees pending card claim and approves
         mgr.page.wait_for_function("() => (document.querySelector('button.card-pick-btn')?.innerText || '').includes('1')", timeout=6000)
@@ -1026,7 +1043,7 @@ def t1_f12_05(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([c_buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(450)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1037,7 +1054,8 @@ def t1_f12_05(h: HNI23Harness) -> None:
         staff.page.wait_for_timeout(160)
         staff.page.locator("#cardPickTbody input[type='checkbox']").first.check()
         staff.page.locator("#cardPickModal button:has-text('Đóng')").first.click()
-        staff.page.wait_for_timeout(700)
+        staff.page.locator("#cardPickModal.open").wait_for(state="hidden", timeout=5000)
+        staff.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.wait_for_function("() => (document.querySelector('button.card-pick-btn')?.innerText || '').includes('1')", timeout=6000)
         mgr.open_card_pick_modal()
@@ -1426,7 +1444,7 @@ def t1_f17_02(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([e_buf, b_buf])
         mgr.close_batch_summary_modal()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1455,7 +1473,7 @@ def t1_f17_03(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([e_buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1482,7 +1500,7 @@ def t1_f17_04(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         mgr.upload_smart_files([e_buf])
         mgr.accept_dialog()
-        mgr.page.wait_for_timeout(500)
+        mgr.wait_cloud_synced(timeout_ms=15000)
 
         staff.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         staff.staff_unlock("849901")
@@ -1509,7 +1527,7 @@ def t1_f17_05(h: HNI23Harness) -> None:
         s1.select_date(2026, 12, 6)
         s1.upload_smart_files([e_buf])
         s1.accept_dialog()
-        s1.page.wait_for_timeout(600)
+        s1.wait_cloud_synced(timeout_ms=15000)
 
         s2.cloud_login("nv.phuong@hni23.vn", "Staff1234")
         s2.staff_unlock("700102")
@@ -1855,7 +1873,7 @@ def t1_f21_02(h: HNI23Harness) -> None:
                     s.enter_denom(1, slot, k, qty)
         s.page.locator("button:has-text('In & Báo cáo')").click()
         s.page.locator("#dayPrintMenu button:has-text('Biên bản bàn giao ca')").click()
-        s.page.locator("#handoverModal.open").wait_for(state="visible", timeout=4000)
+        s.page.locator("#handoverModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#btnHoModeAll").click()
         dl_path, fname = s.capture_download(lambda: s.page.locator("#btnExportHandoverExcel").click())
         assert "So_Ban_Giao" in fname
@@ -1878,7 +1896,7 @@ def t1_f21_03(h: HNI23Harness) -> None:
             if qty:
                 s.enter_denom(1, 4, k, qty)
         s.page.locator(".staff-denom-card").nth(4).locator("button.btn-print-staff-slip").click()
-        s.page.locator("#staffSlipModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#staffSlipModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#ssShiftSel").select_option("ca1")
         s.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
         dl_path, fname = s.capture_download(lambda: s.page.locator("#staffSlipModal button:has-text('Xuất Excel Phiếu NV')").click())
@@ -1903,12 +1921,12 @@ def t1_f21_04(h: HNI23Harness) -> None:
         s.enter_sec1_cell(1, "erp", 0, "0")
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Khôi phục dữ liệu')").click()
-        s.page.locator("#importJsonModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#importJsonModal.open").wait_for(state="visible", timeout=8000)
         # importJSON auto-downloads a safety backup first
-        with s.page.expect_download(timeout=5000):
+        with s.page.expect_download(timeout=15000):
             s.page.locator("#importJsonInput").set_input_files(str(dl_path))
-            s.accept_dialog()
-        s.accept_dialog()
+            s.accept_dialog(timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
         assert parse_money_vn(s.read_sec1_cell(1, "erp", 0)) == 8880000
         s.assert_no_runtime_errors()
     finally:
@@ -1921,7 +1939,7 @@ def t1_f21_05(h: HNI23Harness) -> None:
         s.enter_sec1_cell(1, "erp", 0, "5000000")
         s.open_feature_group("bk")
         s.page.locator("#ddGroup-bk button:has-text('Sao lưu theo tháng')").click()
-        s.page.locator("#monthBackupModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#monthBackupModal.open").wait_for(state="visible", timeout=8000)
         dl_path, fname = s.capture_download(lambda: s.page.locator("#monthBackupModal button:has-text('Tải')").first.click())
         assert "2026-12" in fname and json.loads(dl_path.read_text(encoding="utf-8")).get("__hni23_month_backup") == "2026-12"
         s.page.locator("#monthBackupModal button:has-text('Đóng')").first.click()
@@ -1938,7 +1956,7 @@ def t1_f22_01(h: HNI23Harness) -> None:
         s.upload_smart_files([BASELINE_DIR / "baseline_card_20261201.xlsx", BASELINE_DIR / "baseline_ck_dv_20261201.xlsx"])
         s.close_batch_summary_modal()
         s.page.keyboard.press("Control+k")
-        s.page.locator("#monthSearchModal.open").wait_for(state="visible", timeout=3000)
+        s.page.locator("#monthSearchModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#monthSearchInput").fill("FT26023365867950")
         s.page.wait_for_timeout(200)
         assert "1.190.000" in s.page.locator("#monthSearchResultsBox").inner_text()
@@ -2201,9 +2219,13 @@ def t1_f24_02(h: HNI23Harness) -> None:
         s.page.locator("#rrNewPw").fill("NewPass123")
         s.page.locator("#rrNewName").fill("NV Test Mới")
         s.page.locator("#rrNewRole").select_option("staff")
-        s.page.locator("#regionRolesCard button:has-text('Tạo & cấp quyền')").click()
-        s.accept_dialog()
-        s.accept_dialog()
+        s.page.locator("#regionRolesCard button:has-text('Tạo & cấp quyền')").click(timeout=15000)
+        s.accept_dialog(timeout_ms=15000)
+        s.accept_dialog(timeout_ms=15000)
+        s.page.wait_for_function(
+            "() => (document.getElementById('regionRolesList')?.innerText || '').includes('nv.testmoi')",
+            timeout=12000,
+        )
         assert "nv.testmoi" in s.page.locator("#regionRolesList").inner_text()
         s.page.locator("#cloudSyncModal button:has-text('Đóng')").first.click()
         s.assert_no_runtime_errors()
@@ -2222,10 +2244,13 @@ def t1_f24_03(h: HNI23Harness) -> None:
         staff.select_date(2026, 12, 6)
         staff.enter_sec1_cell(6, "cuoc", 4, "1500000")
         staff.enter_denom(6, 4, 0, 3)  # 3 * 500k = 1.500.000
+        staff.wait_cloud_synced(timeout_ms=15000)
         staff.page.locator("#staffConfirmFab").click()
-        staff.accept_dialog()
-        staff.page.locator("#askPrintSlipModal.open button#btnAskPrintNo").click()
-        staff.page.wait_for_timeout(400)
+        staff.accept_dialog("XÁC NHẬN ĐÃ CHỐT TIỀN", timeout_ms=15000)
+        staff.page.locator("#askPrintSlipModal.open").wait_for(state="visible", timeout=15000)
+        staff.page.locator("#askPrintSlipModal.open button#btnAskPrintNo").click(timeout=15000)
+        staff.page.locator("#askPrintSlipModal.open").wait_for(state="hidden", timeout=5000)
+        staff.wait_cloud_synced(timeout_ms=15000)
         assert "Đã chốt" in staff.page.locator("#staffConfirmFab").inner_text() or "chốt" in staff.page.locator("#staffConfirmFab").inner_text().lower()
         staff.assert_no_runtime_errors()
     finally:
@@ -2273,9 +2298,9 @@ def t1_f24_05(h: HNI23Harness) -> None:
         s.page.locator("#auditLogModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#auditLogModal button:has-text('Đóng')").first.click()
         s.page.locator("#cloudConnectedActionsBox button:has-text('Sao lưu Cloud 7 ngày')").click()
-        s.page.locator("#cloudBackupModal.open").wait_for(state="visible", timeout=4000)
+        s.page.locator("#cloudBackupModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#cloudBackupModal button:has-text('Sao lưu ngay bây giờ')").click()
-        s.page.locator("#cloudBackupModal table.rr-table").wait_for(state="visible", timeout=6000)
+        s.page.locator("#cloudBackupModal table.rr-table").wait_for(state="visible", timeout=8000)
         assert "12/2026" in s.page.locator("#cloudBackupModal").inner_text()
         s.page.locator("#cloudBackupModal button:has-text('Đóng')").first.click()
         s.assert_no_runtime_errors()
@@ -2288,12 +2313,14 @@ def t1_f24_05(h: HNI23Harness) -> None:
 
 def t1_f25_01(h: HNI23Harness) -> None:
     web = h.web_dir
-    for fn in ("index.html", "sw.js", "manifest.webmanifest", "toroi.b64", "hni-fonts.css", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"):
-        assert (web / fn).is_file(), f"Missing PWA file {web / fn}"
+    for fn in HNI_PWA_13_FILES:
+        fp = web / fn
+        assert fp.is_file() and fp.stat().st_size > 0, f"Missing or empty PWA file {fp}"
     mf = json.loads((web / "manifest.webmanifest").read_text(encoding="utf-8"))
     assert mf["start_url"] == "./" and mf["display"] == "standalone"
     sw_txt = (web / "sw.js").read_text(encoding="utf-8")
-    assert "hni23-" in sw_txt and "vcheck" in sw_txt
+    for token in ("hni23-", "vcheck", "hni-extras-", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"):
+        assert token in sw_txt, f"Missing {token!r} in sw.js"
 
 
 def t1_f25_02(h: HNI23Harness) -> None:
@@ -2303,7 +2330,7 @@ def t1_f25_02(h: HNI23Harness) -> None:
     try:
         s.cloud_login("admin@hni23.vn", "Admin1234")
         s.page.locator("#btnCloudSync").click()
-        # Collect up to 8 downloads from exportWebNetlifyHTML
+        # Collect all 13 downloads matching HNI_PWA_FILES from exportWebNetlifyHTML
         downloads: list[str] = []
 
         def on_dl(dl):
@@ -2312,11 +2339,19 @@ def t1_f25_02(h: HNI23Harness) -> None:
             downloads.append(dl.suggested_filename)
 
         s.page.on("download", on_dl)
-        s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
-        s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=25000)
-        s.accept_dialog()
-        s.page.wait_for_timeout(300)
-        assert set(["index.html", "toroi.b64", "sw.js", "manifest.webmanifest"]).issubset(set(downloads)), f"Got {downloads}"
+        try:
+            s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click()
+            s.page.wait_for_function("() => document.querySelectorAll('.hni-dlg-bd').length > 0", timeout=40000)
+            s.accept_dialog()
+            s.page.wait_for_timeout(300)
+        finally:
+            try:
+                s.page.remove_listener("download", on_dl)
+            except Exception:
+                pass
+        assert len(downloads) == 13 and set(downloads) == set(HNI_PWA_13_FILES), f"Expected exact 13 HNI_PWA_FILES, got {downloads}"
+        for cf in ("html2canvas.min.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"):
+            assert (s.tmp_dir / cf).stat().st_size > 0, f"Empty exported asset {cf}"
         exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         assert '"db":{}' in exp_html or '"db": {}' in exp_html
         s.assert_no_runtime_errors()
@@ -2330,13 +2365,13 @@ def t1_f25_03(h: HNI23Harness) -> None:
     try:
         s.page.locator("#btnFeatureMenu").click()
         s.page.locator("#ddItemToRoi").click()
-        s.page.locator("#toRoiOverlay.open").wait_for(state="visible", timeout=5000)
-        s.page.wait_for_function("() => Boolean(document.querySelector('#toRoiFrameHost iframe'))", timeout=5000)
+        s.page.locator("#toRoiOverlay.open").wait_for(state="visible", timeout=10000)
+        s.page.wait_for_function("() => Boolean(document.querySelector('#toRoiFrameHost iframe'))", timeout=10000)
         frame = s.page.frame_locator("#toRoiFrameHost iframe")
-        frame.locator("#drop").wait_for(state="visible", timeout=5000)
-        frame.locator("#btnAuto").wait_for(state="visible", timeout=5000)
+        frame.locator("#drop").wait_for(state="visible", timeout=15000)
+        frame.locator("#btnAuto").wait_for(state="visible", timeout=10000)
         s.page.keyboard.press("Escape")
-        s.page.locator("#toRoiOverlay.open").wait_for(state="hidden", timeout=3000)
+        s.page.locator("#toRoiOverlay.open").wait_for(state="hidden", timeout=5000)
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -2346,16 +2381,59 @@ def t1_f25_04(h: HNI23Harness) -> None:
     s = h.open_session(mode="offline", service_workers="allow")
     try:
         res = s.page.evaluate("""async () => {
-            const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+            await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
             await navigator.serviceWorker.ready;
+            if (!navigator.serviceWorker.controller) {
+                await new Promise((resolve) => {
+                    const onCtrl = () => {
+                        if (navigator.serviceWorker.controller) {
+                            navigator.serviceWorker.removeEventListener('controllerchange', onCtrl);
+                            resolve();
+                        }
+                    };
+                    navigator.serviceWorker.addEventListener('controllerchange', onCtrl);
+                    setTimeout(resolve, 4000);
+                });
+            }
             const keys = await caches.keys();
-            const c = await caches.open(keys.find(k => k.indexOf('hni23-') === 0));
+            const shellKey = keys.find(k => k.indexOf('hni23-') === 0);
+            if (!shellKey) return { missingShell: true, keys };
+            const c = await caches.open(shellKey);
             const f = await caches.open('hni-fonts-1');
-            return { hasRoot: Boolean(await c.match('./')), hasToroi: Boolean(await c.match('./toroi.b64')), hasManifest: Boolean(await c.match('./manifest.webmanifest')),
-                     hasFonts: Boolean(await f.match('./hni-fonts.css')) };
+            return {
+                hasRoot: Boolean(await c.match('./')),
+                hasManifest: Boolean(await c.match('./manifest.webmanifest')),
+                hasChunkReports: Boolean(await c.match('./chunk-reports.js')),
+                hasChunkExport: Boolean(await c.match('./chunk-export.js')),
+                hasChunkAdmin: Boolean(await c.match('./chunk-admin.js')),
+                hasToroiInShell: Boolean(await c.match('./toroi.b64')),
+                hasHtml2CanvasInShell: Boolean(await c.match('./html2canvas.min.js')),
+                hasFonts: Boolean(await f.match('./hni-fonts.css')),
+            };
         }""")
-        assert res["hasRoot"] and res["hasToroi"] and res["hasManifest"], f"SW cache incomplete: {res}"
-        assert res["hasFonts"], f"V18.2: SW phải lưu font chữ (hni-fonts.css) vào cache riêng: {res}"
+        s.page.wait_for_function("() => Boolean(navigator.serviceWorker.controller)", timeout=8000)
+        assert res.get("hasRoot") and res.get("hasManifest"), f"SW shell cache incomplete: {res}"
+        assert res.get("hasChunkReports") and res.get("hasChunkExport") and res.get("hasChunkAdmin"), f"SW shell missing lazy chunks: {res}"
+        assert not res.get("hasToroiInShell") and not res.get("hasHtml2CanvasInShell"), f"EXTRAS_CACHE assets leaked into SHELL cache: {res}"
+        assert res.get("hasFonts"), f"V18.2: SW phải lưu font chữ (hni-fonts.css) vào cache riêng: {res}"
+
+        # Opening Tờ rơi populates persistent hni-extras-* cache on demand
+        s.page.locator("#btnFeatureMenu").click()
+        s.page.locator("#ddItemToRoi").click()
+        s.page.locator("#toRoiOverlay.open").wait_for(state="visible", timeout=10000)
+        s.page.frame_locator("#toRoiFrameHost iframe").locator("#drop").wait_for(state="visible", timeout=15000)
+        s.page.keyboard.press("Escape")
+        s.page.locator("#toRoiOverlay.open").wait_for(state="hidden", timeout=5000)
+        s.wait_extras_cached(("./toroi.b64",), timeout_ms=8000)
+
+        extras_res = s.page.evaluate("""async () => {
+            const keys = await caches.keys();
+            const extrasKey = keys.find(k => k.indexOf('hni-extras-') === 0);
+            if (!extrasKey) return { missingExtras: true, keys };
+            const ec = await caches.open(extrasKey);
+            return { extrasKey, hasToroi: Boolean(await ec.match('./toroi.b64')) };
+        }""")
+        assert extras_res.get("hasToroi"), f"Expected toroi.b64 cached in hni-extras-* after opening Tờ rơi: {extras_res}"
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -2523,9 +2601,9 @@ def get_checks() -> list[CheckTuple]:
         ("T1-F24-04", "F24", "Two-context real-time sync preserves Manager & Staff edits", t1_f24_04),
         ("T1-F24-05", "F24", "Cloud Audit Log & 7-day Cloud Backup UI", t1_f24_05),
         # F25
-        ("T1-F25-01", "F25", "Built web_V* directory has valid 8 PWA files, manifest, and sw.js", t1_f25_01),
-        ("T1-F25-02", "F25", "Region Admin exportWebNetlifyHTML exports clean 8-file PWA bundle", t1_f25_02),
+        ("T1-F25-01", "F25", "Built web_V* directory has valid 13 PWA files, manifest, and sw.js", t1_f25_01),
+        ("T1-F25-02", "F25", "Region Admin exportWebNetlifyHTML exports clean 13-file PWA bundle", t1_f25_02),
         ("T1-F25-03", "F25", "Toroi lazy loader opens #toRoiOverlay iframe with #drop and #btnAuto", t1_f25_03),
-        ("T1-F25-04", "F25", "Service Worker registers on 127.0.0.1 and caches app shell", t1_f25_04),
+        ("T1-F25-04", "F25", "Service Worker registers on 127.0.0.1 and caches app shell, chunks, fonts, and on-demand Tờ rơi", t1_f25_04),
         ("T1-F25-05", "F25", "09-ui-polish SVG iconization & input aria-labels applied", t1_f25_05),
     ]

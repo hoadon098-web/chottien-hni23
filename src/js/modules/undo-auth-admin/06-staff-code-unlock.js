@@ -8,16 +8,19 @@ import { cloudServerRole, cloudStaffPinnedSlot, cloudStaffPinnedSlotKnown, manag
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { detachStaffActiveSlotListeners, syncActiveStaffSlotFromCloud } from "../cloud-sync/08-staff-active-slot.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey, persistDbToLocalStorage, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { extractStaffSlotSlice } from "../pure/sync-core.js";
 import { flashDayTarget } from "./08-manager-shortcuts-approvals.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { vnDateParts } from "../pure/format-vn.js";
 import { getCloudRole } from "./02-roles-login-session.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { getSharedReportsForDay, getUnpulledSharedReports, isSharedReportFresh, pullMySharedReports } from "../reports-import/03-smart-import.js";
+import { getSharedReportsForDay, getUnpulledSharedReports, isSharedReportFresh } from "../reports-import/00-reports-core-helpers.js";
+import { pullMySharedReports } from "../reports-import/03-smart-import.js";
 import { autoLockDaysAfterCutoff, isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { hideCalcPreviewTip } from "../data-mutations/05-money-calc-input.js";
 import { jumpToToday, renderApp, renderTabs } from "../render-views/02-render-views.js";
@@ -74,8 +77,9 @@ export function getStaffDayEditRestriction(year, month, dayNum, refDate) {
   }
   const baseNow = refDate
     ? new Date(refDate)
-    : new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
-  const vnNow = new Date(baseNow.getTime() + 7 * 3600000);
+    : new Date(getCloudNowMs());
+  const baseMs = Number.isFinite(baseNow.getTime()) ? baseNow.getTime() : getCloudNowMs();
+  const vnNow = new Date(baseMs + 7 * 3600000);
   const todayVnMidnight = Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate());
   const diffDays = Math.round((todayVnMidnight - target.getTime()) / 86400000);
   if (diffDays < 0) {
@@ -433,8 +437,8 @@ export function submitStaffErpUnlock() {
   // nhập mã xong -> tự về đúng ngày hôm nay (nếu NV có tên trong ngày hôm nay)
   let jumpedToToday = false;
   try {
-    const nowD = new Date();
-    const tDay = nowD.getDate(), tMon = nowD.getMonth() + 1, tYear = nowD.getFullYear();
+    const vn = vnDateParts(getCloudNowMs());
+    const tDay = vn.day, tMon = vn.month, tYear = vn.year;
     const onToday = currentTab === `day-${tDay}` && currentMonth === tMon && currentYear === tYear;
     if (!onToday && !managerPreviewStaffMode) {
       const tMk = `${tYear}-${String(tMon).padStart(2, "0")}`;

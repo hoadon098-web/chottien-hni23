@@ -65,7 +65,7 @@ def t8_02(h: HNI23Harness) -> None:
     try:
         s.open_feature_group("rec")
         s.page.locator("#ddItemBankReconcile").click()
-        s.page.locator("#bankReconcileModal.open").wait_for(state="visible", timeout=4000)
+        s.page.locator("#bankReconcileModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#bankReconcileFileInput").set_input_files([
             str(REAL_ANON / "tk_ban_may" / BANK_NAME),
             str(REAL_ANON / "tk_dich_vu" / BANK_NAME),
@@ -80,7 +80,7 @@ def t8_02(h: HNI23Harness) -> None:
 
         s.open_feature_group("rec")
         s.page.locator("#ddItemCardReconcile").click()
-        s.page.locator("#cardReconcileModal.open").wait_for(state="visible", timeout=4000)
+        s.page.locator("#cardReconcileModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#cardReconcileFileInput").set_input_files(str(CARD_FILE))
         s.page.wait_for_function("() => HNI.cardRecData && HNI.cardRecData.rows && HNI.cardRecData.rows.length === 172", timeout=8000)
         rep = s.page.evaluate("() => HNI.computeCardReconcileForCurrentMonth().totals.rep")

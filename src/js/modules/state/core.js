@@ -2,19 +2,23 @@
 // Mỗi biến chỉ đổi được qua hàm set... đi kèm (module khác không gán được biến export).
 // Module khác import để đọc; muốn đổi thì gọi hàm set... tương ứng (gán thẳng biến import là lỗi của ngôn ngữ).
 
+import { vnDateParts } from "../pure/format-vn.js";
+
 export let clientErrCount = 0;
 export function setClientErrCount(v) { return (clientErrCount = v); }
 
 export let db;
 export function setDb(v) { return (db = v); }
 
-export let currentMonth = new Date().getMonth() + 1;
+const _vnBoot = vnDateParts();
+
+export let currentMonth = _vnBoot.month;
 export function setCurrentMonth(v) { return (currentMonth = v); }
 
-export let currentYear = new Date().getFullYear();
+export let currentYear = _vnBoot.year;
 export function setCurrentYear(v) { return (currentYear = v); }
 
-export let currentTab = "day-" + new Date().getDate();
+export let currentTab = "day-" + _vnBoot.day;
 export function setCurrentTab(v) { return (currentTab = v); }
 
 export let uploadContext = { day: 1, type: "erp" };

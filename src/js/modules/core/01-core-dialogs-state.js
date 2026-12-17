@@ -10,10 +10,10 @@ import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { hasSingleDayMeaningfulData, markLocalUpdatedAndSync } from "../print-export-storage/07-folder-sync-portable.js";
 import { isRealStaffAccount, recordStaffPendingFromDirty } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { isSharedReportFresh } from "../reports-import/03-smart-import.js";
+import { isSharedReportFresh } from "../reports-import/00-reports-core-helpers.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
-import { readPendingDirtyMetaMonths, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
 import { setHtml } from "./safe-html.js";
 import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { otherTabActive } from "../state/pwa-boot.js";
@@ -119,6 +119,7 @@ export function buildCompactDbForStorage(dbObj) {
   const isLiveDb = (typeof db !== "undefined" && dbObj === db);
   let pendingDirtyMetaSet = null;
   let pendingResetSet = null;
+  let pendingPruneSet = null;
   if (isLiveDb) {
     try {
       if (typeof readPendingDirtyMetaMonths === "function") {
@@ -126,6 +127,9 @@ export function buildCompactDbForStorage(dbObj) {
       }
       if (typeof readPendingResetMonths === "function") {
         pendingResetSet = new Set(readPendingResetMonths());
+      }
+      if (typeof readPendingPruneMonths === "function") {
+        pendingPruneSet = new Set(readPendingPruneMonths());
       }
     } catch {}
   }
@@ -153,17 +157,23 @@ export function buildCompactDbForStorage(dbObj) {
       }
     }
     const isCurActiveMonth = (mk === getMonthKey());
-    const hasMetaData = meta.prevERP !== 0 || meta.prevDV !== 0 || meta.holidays.length > 0 || meta.defaultSatSubmit !== "Có" || meta.depositorKey !== "toan" || (Number(meta.staffReviewedAt) || 0) > 0 || !!meta.bankDeps;
+    const hasMetaData = meta.prevERP !== 0 || meta.prevDV !== 0 || meta.holidays.length > 0
+      || meta.defaultSatSubmit !== "Có" || meta.depositorKey !== "toan"
+      || (Number(meta.staffReviewedAt) || 0) > 0 || (Number(meta.backedUpAt) || 0) > 0
+      || (Number(meta.prunedAt) || 0) > 0 || !!meta.bankDeps
+      || meta.mergeFrom !== 1 || meta.mergeTo !== 2
+      || !!meta.mergeSplitBM || !!meta.mergeSplitDV;
     const staffJson = JSON.stringify(meta.staff);
     const staffDiffersFromDefault = staffJson !== JSON.stringify(DEFAULT_STAFF);
     const hasPendingDirtyMeta = !!(pendingDirtyMetaSet && pendingDirtyMetaSet.has(mk));
     const isPendingReset = !!(pendingResetSet && pendingResetSet.has(mk));
+    const isPendingPrune = !!(pendingPruneSet && pendingPruneSet.has(mk));
     const differsFromInherited = !isPendingReset && (
       staffJson !== prevTpl.staffJson
       || meta.defaultSatSubmit !== prevTpl.defaultSatSubmit
       || meta.depositorKey !== prevTpl.depositorKey
     );
-    if (hasDayData || hasMetaData || staffDiffersFromDefault || isCurActiveMonth || hasPendingDirtyMeta || differsFromInherited) {
+    if (hasDayData || hasMetaData || staffDiffersFromDefault || isCurActiveMonth || hasPendingDirtyMeta || isPendingPrune || differsFromInherited) {
       compact[mk] = { ...meta, days: compactDays };
       prevTpl = {
         staffJson,

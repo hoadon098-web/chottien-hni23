@@ -241,3 +241,11 @@ export function setCloudLastDayCommittedTsMap(v) { return (cloudLastDayCommitted
 // Đã nhắc "tài khoản chưa có vai trò" trong phiên đăng nhập này chưa (V18.4: thay window.__hni23NoRoleWarned).
 export let noRoleWarned = false;
 export function setNoRoleWarned(v) { return (noRoleWarned = !!v); }
+
+export let cloudAppCheckActivatedKey = "";
+export function setCloudAppCheckActivatedKey(v) { return (cloudAppCheckActivatedKey = String(v || "")); }
+
+// V19.5: ghi nhận các nút days/$dk do chính máy này vừa tự xóa (ngày trống sau mở khóa / xóa trắng ngày)
+// để bỏ qua sự kiện child_removed phản hồi trễ sau khi lượt đẩy vừa kết thúc.
+export let cloudSelfDeletedDayNodes = new Map();
+export function setCloudSelfDeletedDayNodes(v) { return (cloudSelfDeletedDayNodes = v); }

@@ -35,6 +35,10 @@ async function importServiceAccountKey(pem) {
   );
 }
 
+/**
+ * @param {WorkerEnv} env
+ * @param {WorkerDeps} [deps]
+ */
 export async function getGoogleAccessToken(env, deps) {
   const projectId = getProjectId(env);
   const clientEmail = String((env && env.FIREBASE_CLIENT_EMAIL) || "").trim();
@@ -46,7 +50,9 @@ export async function getGoogleAccessToken(env, deps) {
     throw err;
   }
 
-  const cacheKey = `${projectId}:${clientEmail}:${privateKeyPem.slice(-24)}`;
+  const keyHashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(privateKeyPem));
+  const keyFingerprint = Array.from(new Uint8Array(keyHashBuf), b => b.toString(16).padStart(2, "0")).join("");
+  const cacheKey = `${projectId}:${clientEmail}:${keyFingerprint}`;
   const nowSec = Math.floor(getNowMs(deps) / 1000);
   const cached = tokenCache.get(cacheKey);
   if (cached && cached.accessToken && cached.expSec > nowSec + 120) {
@@ -85,15 +91,32 @@ export async function getGoogleAccessToken(env, deps) {
     throw err;
   }
   const expiresIn = Math.max(300, Number(data.expires_in) || 3600);
+  if (tokenCache.size >= 32) {
+    for (const [k, v] of tokenCache) {
+      if (!v || v.expSec <= nowSec + 120) tokenCache.delete(k);
+    }
+    if (tokenCache.size >= 32) {
+      const oldest = tokenCache.keys().next().value;
+      if (oldest !== undefined) tokenCache.delete(oldest);
+    }
+  }
   tokenCache.set(cacheKey, { accessToken: data.access_token, expSec: nowSec + expiresIn });
   return data.access_token;
 }
 
+/** @param {WorkerEnv} [env] */
 export function getDbBaseUrl(env) {
   return String((env && env.FIREBASE_DB_URL) || DEFAULT_FIREBASE_DB_URL).trim().replace(/\/+$/, "");
 }
 
-export async function rtdbRequest(env, accessToken, path, opts, deps) {
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} path
+ * @param {any} [opts]
+ * @param {WorkerDeps} [deps]
+ */
+export async function rtdbRequestWithMeta(env, accessToken, path, opts, deps) {
   const dbBase = getDbBaseUrl(env);
   if (!dbBase) {
     const err = new Error("Thiếu FIREBASE_DB_URL trên Worker.");
@@ -107,6 +130,12 @@ export async function rtdbRequest(env, accessToken, path, opts, deps) {
   const fetchImpl = getFetch(deps);
   const method = (opts && opts.method) || "GET";
   const fetchOpts = { method, headers: {} };
+  if (opts && opts.etag === true) {
+    fetchOpts.headers["X-Firebase-ETag"] = "true";
+  }
+  if (opts && opts.ifMatch !== undefined && opts.ifMatch !== null && opts.ifMatch !== "") {
+    fetchOpts.headers["If-Match"] = String(opts.ifMatch);
+  }
   if (opts && Object.prototype.hasOwnProperty.call(opts, "body")) {
     fetchOpts.headers["Content-Type"] = "application/json";
     fetchOpts.body = JSON.stringify(opts.body);
@@ -116,12 +145,63 @@ export async function rtdbRequest(env, accessToken, path, opts, deps) {
   if (!res.ok) {
     const err = new Error((data && data.error) || `RTDB ${method} ${cleanPath} lỗi (${res.status})`);
     err.status = res.status >= 400 ? res.status : 502;
-    err.code = "RTDB_ERROR";
+    err.code = res.status === 412 ? "RTDB_ETAG_MISMATCH" : "RTDB_ERROR";
     throw err;
   }
+  const etag = (res.headers && typeof res.headers.get === "function") ? String(res.headers.get("ETag") || "") : "";
+  return { data, etag };
+}
+
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} path
+ * @param {any} [opts]
+ * @param {WorkerDeps} [deps]
+ */
+export async function rtdbRequest(env, accessToken, path, opts, deps) {
+  const { data } = await rtdbRequestWithMeta(env, accessToken, path, opts, deps);
   return data;
 }
 
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} path
+ * @param {(cur: any, meta?: any) => any} updateFn
+ * @param {WorkerDeps} [deps]
+ * @param {number} [maxRetries]
+ * @param {{ data: any, etag: string } | null} [initialMeta]
+ */
+export async function rtdbCasUpdate(env, accessToken, path, updateFn, deps, maxRetries = 6, initialMeta = null) {
+  const attempts = Math.max(1, Number(maxRetries) || 6);
+  for (let i = 0; i < attempts; i++) {
+    const meta = (i === 0 && initialMeta) ? initialMeta : await rtdbRequestWithMeta(env, accessToken, path, { etag: true }, deps);
+    const next = updateFn(meta.data, meta);
+    if (next === undefined) {
+      return { committed: false, aborted: true, value: meta.data };
+    }
+    const writeOpts = next === null
+      ? { method: "DELETE", ...(meta.etag ? { ifMatch: meta.etag, etag: true } : {}) }
+      : { method: "PUT", body: next, ...(meta.etag ? { ifMatch: meta.etag, etag: true } : {}) };
+    try {
+      const putRes = await rtdbRequestWithMeta(env, accessToken, path, writeOpts, deps);
+      return { committed: true, value: next, etag: putRes.etag };
+    } catch (e) {
+      if (e && (e.status === 412 || e.code === "RTDB_ETAG_MISMATCH")) continue;
+      throw e;
+    }
+  }
+  return { committed: false, conflict: true };
+}
+
+/**
+ * @param {WorkerEnv} env
+ * @param {string} accessToken
+ * @param {string} suffixPath
+ * @param {any} bodyObj
+ * @param {WorkerDeps} [deps]
+ */
 export async function idkitRequest(env, accessToken, suffixPath, bodyObj, deps) {
   const projectId = getProjectId(env);
   const url = `${IDKIT_BASE}/projects/${encodeURIComponent(projectId)}/${suffixPath.replace(/^\/+/, "")}`;

@@ -6,6 +6,7 @@
 // html2canvas (MIT, bản 1.4.1) là file riêng ./html2canvas.min.js (build.py chép từ src/assets), chỉ tải khi in PDF
 // lần đầu; Service Worker lưu sẵn để dùng khi mất mạng.
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { vnDateParts } from "../pure/format-vn.js";
 
 const MM_PX = 96 / 25.4; // 1mm theo CSS px
 const PAGE_SIZES_MM = { A4: [210, 297], A5: [148, 210] };
@@ -180,6 +181,7 @@ function loadHtml2Canvas() {
       const sc = document.createElement("script");
       sc.src = "./html2canvas.min.js";
       sc.async = true;
+      sc.dataset.dynamicSdk = "1";
       sc.onload = () => (typeof w.html2canvas === "function" ? resolve(w.html2canvas) : reject(new Error("html2canvas không nạp được")));
       sc.onerror = () => { h2cPromise = null; reject(new Error("Không tải được html2canvas.min.js")); };
       document.head.appendChild(sc);
@@ -229,9 +231,9 @@ export async function renderSnapshotToPdf(snap) {
 }
 
 function pdfFileName() {
-  const d = new Date();
+  const vn = vnDateParts();
   const p = (n) => String(n).padStart(2, "0");
-  return `HNI23-in-${p(d.getDate())}${p(d.getMonth() + 1)}-${p(d.getHours())}${p(d.getMinutes())}.pdf`;
+  return `HNI23-in-${p(vn.day)}${p(vn.month)}-${p(vn.h)}${p(vn.m)}.pdf`;
 }
 
 // Mở bảng Chia sẻ (có nút In). Máy không hỗ trợ chia sẻ file thì mở PDF ở thẻ mới / tải về.

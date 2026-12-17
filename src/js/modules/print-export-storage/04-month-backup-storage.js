@@ -1,27 +1,29 @@
-import { AUTO_PRUNE_PREF_KEY, CLOUD_BACKUP_WARN_BYTES, CLOUD_CLIENT_ID, CLOUD_DAILY_BACKUP_LIMIT_BYTES, CLOUD_FREE_LIMIT_BYTES, CLOUD_USAGE_KEY, CLOUD_WARN_RATIO, MONTH_BACKUP_LOG_KEY, MONTH_BACKUP_SNOOZE_KEY, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
+import { CLOUD_CLIENT_ID, CLOUD_WARN_RATIO, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
 import { applyCloudProfileFromText } from "../cloud-sync/04-cloud-profile-file.js";
 import { applyFullSnapshot, buildFullSnapshot, downloadBlobFile, flushActiveInputBeforeAction, hasMeaningfulData, hasSingleDayMeaningfulData, markLocalUpdatedAndSync, syncLocalDiskOnly } from "./07-folder-sync-portable.js";
 import { applyRemoteMonthObject } from "../cloud-sync/08-staff-active-slot.js";
-import { buildCompactDbForStorage, getAppVersion, getMonthKey, invalidatePerfCaches, persistDbToLocalStorage, safeStorageSet, sanitizeAndValidateDb, saveDB } from "../core/01-core-dialogs-state.js";
+import { buildCompactDbForStorage, getAppVersion, getMonthKey, invalidatePerfCaches, persistDbToLocalStorage, sanitizeAndValidateDb, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { blockIfNotRegion, isRealStaffAccount, isRegionManager, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, monthBackupMigrated, resetMonthMode, setAutoPruneBootDone, setMonthBackupBannerTarget, setResetMonthMode } from "../state/print-export-storage.js";
+import { resetMonthMode, setResetMonthMode } from "../state/print-export-storage.js";
 import { autoSwitchToRestoredMonthIfNeeded, escXml, showQuickToast } from "./03-export-excel-json.js";
-import { buildCloudDayNode, persistCloudBaseMap, setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
+import { fmtBytesVN, getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
+import { buildCloudDayNode, loadPersistedCloudBaseMap, materializeCloudBaseForDirty, persistCloudBaseMap, setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
 import { openCloudSyncModal, requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
-import { buildMonthClearUpdates, extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
+import { buildMonthClearUpdates, extractDayForCloud, extractMonthMetaForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { cancelScheduledCloudPush, scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
 import { checkPwRateLimit, getAuthConfig, lockAppNow, recordPwFail, resetPwFail, updateAuthButtons } from "./05-file-password.js";
-import { clearCloudMonthStateLocal, clearPendingMonthResetForCloud, getCloudNowMs, getCloudServerTimestamp, markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud, markMonthRecentlyReset, markMonthResetPendingForCloud, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
-import { cloudConnected, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { clearCloudMonthStateLocal, clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud, getCloudNowMs, getCloudServerTimestamp, markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud, markMonthPrunePendingForCloud, markMonthRecentlyReset, markMonthResetPendingForCloud, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { cloudBaseMapLoadedOnce, cloudConnected, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentMonth, currentYear, db } from "../state/core.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getStaffAuthConfig, verifyStaffPasswordHash } from "./06-staff-password.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { vnDateParts } from "../pure/format-vn.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { stampManagerMergedTimestamps, withCloudApplyingRemote } from "../cloud-sync/06-remote-apply.js";
 import { syncStaffProjectionsForMonthDays } from "../cloud-sync/07-staff-projections.js";
@@ -31,24 +33,6 @@ import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 
 // ==================== V5.5.2 + V10.0: SAO LƯU THEO THÁNG • CẢNH BÁO DUNG LƯỢNG • DỌN THÁNG CŨ (>3 THÁNG) ====================
-
-export function isAutoPruneOldMonthsEnabled() {
-  try { return localStorage.getItem(AUTO_PRUNE_PREF_KEY) !== "0"; } catch { return true; }
-}
-export function setAutoPruneOldMonthsEnabled(enabled) {
-  safeStorageSet(AUTO_PRUNE_PREF_KEY, enabled ? "1" : "0");
-  renderMonthBackupBanner();
-  if (document.getElementById("monthBackupModal")?.classList.contains("open")) renderMonthBackupModalBody();
-}
-
-export function monthAgeInMonths(mk, refDate) {
-  if (!isValidMonthKey(mk)) return -1;
-  const parts = String(mk).split("-");
-  const y = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  const d = refDate || new Date();
-  return (d.getFullYear() - y) * 12 + ((d.getMonth() + 1) - m);
-}
 
 export function estimateDayHeavyBytes(d) {
   if (!d || typeof d !== "object") return 0;
@@ -73,214 +57,7 @@ export function estimateMonthHeavyBytes(m) {
 }
 
 export function pruneDayHeavyDetails(dayRaw) {
-  if (!dayRaw || typeof dayRaw !== "object") return { day: dayRaw, savedBytes: 0 };
-  const beforeLen = JSON.stringify(dayRaw).length;
-  const out = JSON.parse(JSON.stringify(dayRaw));
-  out.sharedReports = {};
-  if (out.ckDvReport && typeof out.ckDvReport === "object") {
-    const keptManualExcl = Array.isArray(out.ckDvReport.excludedItems)
-      ? out.ckDvReport.excludedItems.filter(x => x && x.manualExcluded === true)
-      : [];
-    out.ckDvReport = {
-      total: Number(out.ckDvReport.total) || 0,
-      count: Math.max(0, parseInt(out.ckDvReport.count, 10) || (Array.isArray(out.ckDvReport.items) ? out.ckDvReport.items.length : 0)),
-      fileName: String(out.ckDvReport.fileName || ""),
-      uploadedAt: Number(out.ckDvReport.uploadedAt) || 0,
-      items: [],
-      excludedItems: keptManualExcl,
-      excludedTotal: Number(out.ckDvReport.excludedTotal) || 0,
-      pruned: true
-    };
-  }
-  out.cardPool = [];
-  out.hd098 = null;
-  out.calcLog = {};
-  out.dayLog = [];
-  const afterLen = JSON.stringify(out).length;
-  return { day: out, savedBytes: Math.max(0, beforeLen - afterLen) };
-}
-
-export function readJsonLS(key, fallback) {
-  try { const v = JSON.parse(localStorage.getItem(key) || "null"); return (v && typeof v === "object") ? v : fallback; } catch { return fallback; }
-}
-export function getMonthBackupLog() { return readJsonLS(MONTH_BACKUP_LOG_KEY, {}); }
-export function markMonthBackedUp(mk, localOnly) {
-  const ts = Date.now();
-  const log = getMonthBackupLog(); log[mk] = log[mk] || ts;
-  safeStorageSet(MONTH_BACKUP_LOG_KEY, JSON.stringify(log));
-  // ghi cờ "đã sao lưu" vào dữ liệu tháng -> lên Cloud, sang bản mới / máy khác không nhắc lại
-  if (localOnly) return;
-  try {
-    if (db && db[mk] && typeof db[mk] === "object" && !(Number(db[mk].backedUpAt) > 0) && !isStaffCloudAccount()) {
-      db[mk].backedUpAt = ts;
-      saveDB(`${mk}/meta`);
-    }
-  } catch (e) {}
-}
-export function isMonthBackedUp(mk) {
-  if (getMonthBackupLog()[mk]) {
-    // Máy này đã tải từ bản cũ (chỉ ghi trên máy) -> chép cờ lên dữ liệu tháng 1 lần để máy khác / bản mới cũng biết
-    if (!monthBackupMigrated.has(mk) && db && db[mk] && !(Number(db[mk].backedUpAt) > 0) && !isStaffCloudAccount()) {
-      monthBackupMigrated.add(mk);
-      setTimeout(() => { try { if (!(Number(db[mk].backedUpAt) > 0)) { db[mk].backedUpAt = getMonthBackupLog()[mk] || Date.now(); saveDB(`${mk}/meta`); } } catch (e) {} }, 0);
-    }
-    return true;
-  }
-  try { if (db && db[mk] && Number(db[mk].backedUpAt) > 0) { markMonthBackedUp(mk, true); return true; } } catch (e) {}
-  return false;
-}
-export async function checkMonthBackedUpOnCloud(mk) {
-  if (monthBackupCloudChecked.has(mk) || !fbDb || !cloudUser || isRealStaffAccount()) return;
-  monthBackupCloudChecked.add(mk);
-  try {
-    const cfg = getSavedCloudConfig();
-    const v = (await fbDb.ref(`stores/${getCloudStoreId(cfg)}/months/${mk}/meta/payload`).once("value")).val();
-    const meta = typeof v === "string" ? JSON.parse(v) : null;
-    if (meta && Number(meta.backedUpAt) > 0) { markMonthBackedUp(mk, true); renderMonthBackupBanner(); }
-    if (meta && Number(meta.prunedAt) > 0 && db && db[mk]) { db[mk].prunedAt = Number(meta.prunedAt); }
-  } catch (e) {}
-}
-// Nút "Đã sao lưu rồi" trên dải nhắc: đã cất file bằng cách khác -> không nhắc tháng này nữa
-export async function confirmMonthAlreadyBackedUp() {
-  const mk = monthBackupBannerTarget;
-  if (!isValidMonthKey(mk)) return;
-  if (!(await uiConfirm(`Xác nhận ĐÃ CÓ file sao lưu tháng ${mk.split("-")[1]}/${mk.split("-")[0]} cất trên máy?\n\nWeb sẽ không nhắc tháng này nữa (trên mọi máy đăng nhập Cloud).`))) return;
-  markMonthBackedUp(mk);
-  renderMonthBackupBanner();
-  if (document.getElementById("monthBackupModal")?.classList.contains("open")) renderMonthBackupModalBody();
-}
-export function getCloudUsageInfo() {
-  const u = readJsonLS(CLOUD_USAGE_KEY, {});
-  if (!u.months || typeof u.months !== "object") u.months = {};
-  if (!Array.isArray(u.monthKeys)) u.monthKeys = [];
-  return u;
-}
-export function saveCloudUsageInfo(u) { safeStorageSet(CLOUD_USAGE_KEY, JSON.stringify(u)); }
-export function recordCloudMonthSize(mk, monthVal) {
-  if (!isValidMonthKey(mk)) return;
-  const u = getCloudUsageInfo();
-  if (monthVal) {
-    u.months[mk] = JSON.stringify(monthVal).length;
-    if (!u.monthKeys.includes(mk)) u.monthKeys.push(mk);
-  } else {
-    delete u.months[mk];
-    u.monthKeys = u.monthKeys.filter(k => k !== mk);
-  }
-  saveCloudUsageInfo(u);
-}
-export function prevMonthKeyOf(date) {
-  const d = date || new Date();
-  let y = d.getFullYear(), m = d.getMonth(); // getMonth() 0-11 => tháng trước theo 1-12
-  if (m === 0) { m = 12; y--; }
-  return `${y}-${String(m).padStart(2, "0")}`;
-}
-export function fmtBytesVN(b) {
-  const n = Number(b) || 0;
-  if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2).replace(".", ",") + " GB";
-  if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
-  return Math.max(1, Math.round(n / 1024)) + " KB";
-}
-export function monthHasLocalData(mk) {
-  try { return !!(db && db[mk] && hasMeaningfulData({ [mk]: db[mk] })); } catch { return false; }
-}
-
-// Lấy danh sách các tháng đang có trên Cloud (chỉ lấy TÊN tháng, không tải dữ liệu — rất nhẹ)
-export async function refreshCloudMonthKeys() {
-  if (!fbDb || !cloudUser || isRealStaffAccount()) return null;
-  try {
-    const cfg = getSavedCloudConfig();
-    if (!cfg || !cfg.databaseURL) return null;
-    const token = await cloudUser.getIdToken();
-    const url = new URL(cfg.databaseURL);
-    url.pathname = url.pathname.replace(/\/+$/, "") + `/stores/${encodeURIComponent(getCloudStoreId(cfg))}/months.json`;
-    url.searchParams.set("shallow", "true");
-    url.searchParams.set("auth", token);
-    const res = await fetch(url.toString(), { cache: "no-store" });
-    if (!res.ok) return null;
-    const val = await res.json();
-    const keys = (val && typeof val === "object") ? Object.keys(val).filter(isValidMonthKey).sort() : [];
-    const u = getCloudUsageInfo();
-    u.monthKeys = keys; u.keysTs = Date.now();
-    Object.keys(u.months).forEach(k => { if (!keys.includes(k)) delete u.months[k]; });
-    saveCloudUsageInfo(u);
-    renderMonthBackupBanner();
-    return keys;
-  } catch { return null; }
-}
-
-// Ước tính dung lượng Cloud: tháng đã đo thì lấy số thật, tháng chưa đo lấy trung bình các tháng đã đo
-export function getCloudUsageEstimate() {
-  const u = getCloudUsageInfo();
-  const keys = u.monthKeys.length ? u.monthKeys : Object.keys(u.months);
-  const measured = keys.filter(k => Number(u.months[k]) > 0);
-  const avg = measured.length ? measured.reduce((a, k) => a + Number(u.months[k]), 0) / measured.length : 0;
-  const total = keys.reduce((a, k) => a + (Number(u.months[k]) > 0 ? Number(u.months[k]) : avg), 0);
-  const oldMonths = Array.from(new Set([
-    ...keys,
-    ...Object.keys(db || {}).filter(k => isValidMonthKey(k) && monthHasLocalData(k))
-  ])).filter(k => monthAgeInMonths(k) >= PRUNE_KEEP_RECENT_MONTHS).sort();
-  return {
-    monthCount: keys.length,
-    measuredCount: measured.length,
-    total,
-    ratio: total / CLOUD_FREE_LIMIT_BYTES,
-    backupRatio: total / CLOUD_DAILY_BACKUP_LIMIT_BYTES,
-    backupWarn: total >= CLOUD_BACKUP_WARN_BYTES,
-    sizes: u.months,
-    keys,
-    oldMonths
-  };
-}
-
-export function canShowManagerBackupUi() {
-  return !isStaffCloudAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)
-    && !document.body.classList.contains("app-locked") && !document.body.classList.contains("cloud-gate-locked");
-}
-
-export function renderMonthBackupBanner() {
-  const bar = document.getElementById("monthBackupBanner");
-  const txt = document.getElementById("monthBackupBannerText");
-  const btn = document.getElementById("monthBackupBannerBtn");
-  const pruneBtn = document.getElementById("monthBackupPruneBtn");
-  if (!bar || !txt) return;
-  if (!canShowManagerBackupUi()) { bar.style.display = "none"; return; }
-  const est = getCloudUsageEstimate();
-  const prevMk = prevMonthKeyOf(new Date());
-  const [py, pm] = prevMk.split("-");
-  const prevHasData = monthHasLocalData(prevMk) || est.keys.includes(prevMk);
-  const needPrev = prevHasData && !isMonthBackedUp(prevMk);
-  if (needPrev && !monthHasLocalData(prevMk)) checkMonthBackedUpOnCloud(prevMk);
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const snoozed = localStorage.getItem(MONTH_BACKUP_SNOOZE_KEY) === todayStr;
-  const unprunedOld = est.oldMonths.filter(k => !(db && db[k] && Number(db[k].prunedAt) > 0));
-  if (pruneBtn) pruneBtn.style.display = unprunedOld.length ? "inline-flex" : "none";
-
-  if ((est.ratio >= CLOUD_WARN_RATIO || est.backupWarn) && !snoozed) {
-    const oldest = est.keys.find(k => !isMonthBackedUp(k)) || est.oldMonths[0] || est.keys[0] || prevMk;
-    setMonthBackupBannerTarget(oldest);
-    bar.classList.add("is-danger");
-    if (est.ratio >= CLOUD_WARN_RATIO) {
-      setHtml(txt, `⚠️ <strong>Firebase Cloud sắp đầy</strong>: đã dùng khoảng <strong>${fmtBytesVN(est.total)}</strong> / 1 GB (${Math.round(est.ratio * 100)}%). Hãy tải sao lưu các tháng cũ và bấm <strong>🧹 Nén tháng cũ</strong> để dọn chi tiết thừa.`);
-    } else {
-      setHtml(txt, `⚠️ <strong>Dung lượng gói sao lưu sắp chạm ngưỡng 9 MB</strong> (hiện ~<strong>${fmtBytesVN(est.total)}</strong> / 9 MB — ${Math.round(est.backupRatio * 100)}%). Nên nén gọn báo cáo thô các tháng cũ (&gt;3 tháng) để giữ sao lưu tự động Cloud ổn định.`);
-    }
-    if (btn) btn.textContent = `⬇ Tải tháng ${oldest.split("-")[1]}/${oldest.split("-")[0]}`;
-    bar.style.display = "flex";
-    return;
-  }
-  bar.classList.remove("is-danger");
-  if (needPrev && !snoozed) {
-    setMonthBackupBannerTarget(prevMk);
-    setHtml(txt, `📦 <strong>Đã sang tháng mới</strong> — hãy tải file sao lưu dữ liệu <strong>tháng ${pm}/${py}</strong> về máy để cất giữ (phòng khi Cloud đầy hoặc gặp sự cố).`);
-    if (btn) btn.textContent = `⬇ Tải sao lưu tháng ${pm}/${py}`;
-    bar.style.display = "flex";
-  } else {
-    bar.style.display = "none";
-  }
-}
-export function snoozeMonthBackupBanner() {
-  safeStorageSet(MONTH_BACKUP_SNOOZE_KEY, new Date().toISOString().slice(0, 10));
-  renderMonthBackupBanner();
+  return stripDayHeavyDetails(dayRaw);
 }
 
 export async function downloadMonthBackupDirect(mk) {
@@ -295,7 +72,14 @@ export async function downloadMonthBackupDirect(mk) {
         const res = withCloudApplyingRemote(() => applyRemoteMonthObject(mk, val));
         persistDbToLocalStorage();
         try { persistCloudBaseMap(); } catch {}
-        if (res && res.needsPushBack) { cloudPendingDirtyKeys.add("__ALL__"); scheduleCloudDirtySync(); }
+        if (res && res.needsPushBack) {
+          if (Array.isArray(res.pushBackKeys) && res.pushBackKeys.length) {
+            res.pushBackKeys.forEach(pk => cloudPendingDirtyKeys.add(pk));
+          } else {
+            cloudPendingDirtyKeys.add("__ALL__");
+          }
+          scheduleCloudDirtySync();
+        }
         fromCloud = true;
       }
     } catch (err) {
@@ -313,8 +97,8 @@ export async function downloadMonthBackupDirect(mk) {
     savedAt: Date.now(),
     db: compact
   };
-  const now = new Date();
-  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+  const vn = vnDateParts(getCloudNowMs());
+  const stamp = `${vn.year}${String(vn.month).padStart(2, "0")}${String(vn.day).padStart(2, "0")}_${String(vn.h).padStart(2, "0")}${String(vn.m).padStart(2, "0")}`;
   const fileName = `Sao_Luu_Thang_HNI23_${mk}_${stamp}.json`;
   downloadBlobFile(JSON.stringify(snap, null, 2), fileName, "application/json;charset=utf-8");
   markMonthBackedUp(mk);
@@ -366,9 +150,17 @@ export async function pruneOldMonthData(mk, opts) {
   let savedBytes = 0;
   let prunedDays = 0;
   const m = db[mk];
+  const willPushCloud = !!(fbDb && cloudUser && !isRealStaffAccount());
+  const prevPrunedAt = Number(m.prunedAt) || 0;
+  if (!willPushCloud && !cloudBaseMapLoadedOnce && Object.keys(cloudLastSyncedMap || {}).length === 0 && typeof loadPersistedCloudBaseMap === "function") {
+    loadPersistedCloudBaseMap();
+  }
+  // Bản ngày TRƯỚC khi nén (dạng Cloud) — làm mốc gộp 3 chiều dự phòng nếu ghi Cloud lỗi mà ngày chưa có mốc đồng bộ.
+  const prePruneDayStr = {};
   if (m.days && typeof m.days === "object") {
     Object.keys(m.days).forEach(dk => {
       if (!m.days[dk]) return;
+      if (willPushCloud && isValidDayKey(dk)) prePruneDayStr[dk] = JSON.stringify(extractDayForCloud(m.days[dk]));
       const pr = pruneDayHeavyDetails(m.days[dk]);
       if (pr.savedBytes > 0) {
         m.days[dk] = pr.day;
@@ -381,10 +173,22 @@ export async function pruneOldMonthData(mk, opts) {
   const srvTs = (typeof getCloudServerTimestamp === "function") ? getCloudServerTimestamp() : nowTs;
   m.prunedAt = nowTs;
   invalidatePerfCaches();
+  if (!willPushCloud) {
+    const materialized = (typeof materializeCloudBaseForDirty === "function") ? materializeCloudBaseForDirty(mk) : false;
+    if (!materialized && typeof persistCloudBaseMap === "function" && Object.keys(cloudLastSyncedMap || {}).some(k => k.startsWith(`${mk}/`))) {
+      try { persistCloudBaseMap(); } catch {}
+    }
+  }
   persistDbToLocalStorage();
   syncLocalDiskOnly();
 
-  if (fbDb && cloudUser && !isRealStaffAccount()) {
+  if (willPushCloud) {
+    const metaKey = `${mk}/meta`;
+    // Mốc đồng bộ TRƯỚC khi nén: nếu ghi Cloud lỗi phải trả lại đúng mốc này (không xóa trắng) để lượt gửi lại gộp 3 chiều đúng.
+    const prevMetaBase = cloudLastSyncedMap[metaKey];
+    const prevDayBases = {};
+    Object.keys(prePruneDayStr).forEach(dk => { prevDayBases[dk] = cloudLastSyncedMap[`${mk}/day/${dk}`]; });
+    let cloudUpdateCommitted = false;
     try {
       const cfg = getSavedCloudConfig();
       const storeId = getCloudStoreId(cfg);
@@ -393,7 +197,7 @@ export async function pruneOldMonthData(mk, opts) {
       const metaObj = extractMonthMetaForCloud(m);
       const metaStr = JSON.stringify(metaObj);
       updates[`months/${mk}/meta`] = { payload: metaStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
-      cloudLastSyncedMap[`${mk}/meta`] = metaStr;
+      cloudLastSyncedMap[metaKey] = metaStr;
       const projDayMap = {};
       const deletedDks = [];
       if (m.days && typeof m.days === "object") {
@@ -402,6 +206,9 @@ export async function pruneOldMonthData(mk, opts) {
           const dClean = extractDayForCloud(m.days[dk]);
           if (!hasSingleDayMeaningfulData(dClean)) {
             deletedDks.push(dk);
+            updates[`months/${mk}/days/${dk}`] = null;
+            delete cloudLastSyncedMap[`${mk}/day/${dk}`];
+            cloudForceOverwriteKeys.delete(`${mk}/day/${dk}`);
             return;
           }
           stampManagerMergedTimestamps(dClean, null, nowTs, true, mk, dk);
@@ -414,6 +221,17 @@ export async function pruneOldMonthData(mk, opts) {
       updates[`months/${mk}/dayStaff`] = null;
       updates[`months/${mk}/dayShared`] = null;
       await fbDb.ref(`stores/${storeId}`).update(updates);
+      cloudUpdateCommitted = true;
+      clearPendingMonthPruneForCloud(mk);
+      // Cloud đã nhận bản có mốc slotMergedAt/sharedMergedAt mới -> chép mốc về ngày trên máy để bản máy khớp mốc đồng bộ
+      // (nếu không, lượt quét đầy đủ kế tiếp thấy lệch và đánh dấu bẩn oan các ngày vừa nén).
+      Object.keys(projDayMap).forEach(dk => {
+        const local = m.days[dk];
+        if (!local || typeof local !== "object") return;
+        local.slotMergedAt = { ...(projDayMap[dk].slotMergedAt || {}) };
+        local.sharedMergedAt = projDayMap[dk].sharedMergedAt;
+      });
+      persistDbToLocalStorage();
       if (typeof syncStaffProjectionsForMonthDays === "function") {
         await syncStaffProjectionsForMonthDays(storeId, mk, metaObj, projDayMap, deletedDks.length ? deletedDks : null, who);
       }
@@ -425,20 +243,30 @@ export async function pruneOldMonthData(mk, opts) {
       try { auditLog("Nén gọn tháng cũ", `${mk} • giảm ${fmtBytesVN(savedBytes)} (${prunedDays} ngày)`); } catch {}
     } catch (err) {
       console.warn("pruneOldMonthData cloud update:", err);
-      // KHÔNG ghi đè cưỡng bức cả tháng khi lỗi mạng (lúc có mạng lại có thể đè số máy khác vừa sửa / ngày đã khóa).
-      // Bỏ mốc đồng bộ vừa đặt rồi gửi lại theo đường gộp 3 chiều bình thường (ngày đã khóa trên Cloud được giữ nguyên).
-      delete cloudLastSyncedMap[`${mk}/meta`];
-      cloudPendingDirtyKeys.add(`${mk}/meta`);
-      if (m.days && typeof m.days === "object") {
-        Object.keys(m.days).forEach(dk => {
-          if (!isValidDayKey(dk)) return;
-          delete cloudLastSyncedMap[`${mk}/day/${dk}`];
-          cloudPendingDirtyKeys.add(`${mk}/day/${dk}`);
+      if (cloudUpdateCommitted) {
+        // Bản nén đã lên Cloud; chỉ bước phụ (chiếu NV / đo dung lượng) lỗi -> giữ mốc đồng bộ mới.
+        try { persistCloudBaseMap(); } catch {}
+      } else {
+        // KHÔNG ghi đè cưỡng bức cả tháng khi lỗi mạng (lúc có mạng lại có thể đè số máy khác vừa sửa / ngày đã khóa).
+        // Trả lại mốc đồng bộ TRƯỚC khi nén (ngày chưa có mốc thì lấy bản máy trước khi nén) rồi gửi lại theo đường gộp 3 chiều:
+        // phần báo cáo thô bị xóa là thay đổi của máy này nên được áp lên Cloud, không bị bản Cloud cũ hồi sinh;
+        // ngày trở thành rỗng vẫn còn mốc nên được xóa trên Cloud thay vì bị bỏ qua.
+        if (typeof prevMetaBase === "string") cloudLastSyncedMap[metaKey] = prevMetaBase;
+        else delete cloudLastSyncedMap[metaKey];
+        cloudPendingDirtyKeys.add(metaKey);
+        Object.keys(prePruneDayStr).forEach(dk => {
+          const dKey = `${mk}/day/${dk}`;
+          cloudLastSyncedMap[dKey] = typeof prevDayBases[dk] === "string" ? prevDayBases[dk] : prePruneDayStr[dk];
+          cloudPendingDirtyKeys.add(dKey);
         });
+        // Chưa nén xong trên Cloud (dayStaff / dayShared cũ còn đó) -> bỏ dấu "đã nén" & ghi nhớ dọn nốt khi đồng bộ lại.
+        m.prunedAt = prevPrunedAt;
+        markMonthPrunePendingForCloud(mk);
+        persistDbToLocalStorage();
+        try { persistCloudBaseMap(); } catch {}
+        if (!silent) showQuickToast("⚠️ Nén gọn trên Cloud chưa xong (lỗi mạng) — máy sẽ tự gửi lại khi có mạng, không ghi đè số máy khác.");
+        scheduleCloudDirtySync();
       }
-      try { persistCloudBaseMap(); } catch {}
-      if (!silent) showQuickToast("⚠️ Nén gọn trên Cloud chưa xong (lỗi mạng) — máy sẽ tự gửi lại khi có mạng, không ghi đè số máy khác.");
-      scheduleCloudDirtySync();
     }
   }
   renderMonthBackupBanner();
@@ -481,31 +309,6 @@ export function pruneAllOldMonthsUI() {
     }
     showQuickToast(okCount ? `🧹 Đã nén ${okCount} tháng cũ — tiết kiệm ${fmtBytesVN(totalSaved)}!` : "ℹ️ Không có thêm dữ liệu thừa cần nén.");
   }, { alwaysPrompt: true });
-}
-
-export async function maybeAutoPruneOldMonthsOnBoot() {
-  if (autoPruneBootDone || isRealStaffAccount() || managerPreviewStaffMode || !fbDb || !cloudUser || !navigator.onLine) return;
-  if (!isAutoPruneOldMonthsEnabled()) return;
-  setAutoPruneBootDone(true);
-  try {
-    const keys = await refreshCloudMonthKeys();
-    const list = (keys || getCloudUsageInfo().monthKeys || []).filter(k => monthAgeInMonths(k) >= PRUNE_KEEP_RECENT_MONTHS);
-    if (!list.length) return;
-    let totalSaved = 0;
-    let okCount = 0;
-    for (const mk of list) {
-      if (db && db[mk] && Number(db[mk].prunedAt) > 0) continue;
-      if (!isMonthBackedUp(mk)) await checkMonthBackedUpOnCloud(mk);
-      if (!isMonthBackedUp(mk)) continue; // Bắt buộc đã có sao lưu mới tự nén ngầm!
-      const r = await pruneOldMonthData(mk, { autoDownloadIfNeeded: false, silent: true });
-      if (r && r.ok && r.savedBytes > 0) { okCount++; totalSaved += r.savedBytes; }
-    }
-    if (okCount > 0) {
-      showQuickToast(`🧹 Tự động nén ${okCount} tháng cũ (>3 tháng, đã sao lưu) — tiết kiệm ${fmtBytesVN(totalSaved)} trên Cloud`);
-    }
-  } catch (err) {
-    console.warn("maybeAutoPruneOldMonthsOnBoot:", err);
-  }
 }
 
 export function ensureMonthBackupModalEl() {
@@ -606,16 +409,32 @@ export function openImportJsonModal() {
     if (logEl) logEl.textContent = "";
     const dz = document.getElementById("jsonDropZone");
     if (dz) dz.classList.remove("is-dragover", "has-file");
-    document.getElementById("importJsonModal").classList.add("open");
+    const modalEl = document.getElementById("importJsonModal");
+    if (modalEl) {
+      modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
+      modalEl.classList.add("open");
+    }
   }, { alwaysPrompt: true });
 }
 
 export function closeImportJsonModal() {
-  document.getElementById("importJsonModal").classList.remove("open");
+  const modalEl = document.getElementById("importJsonModal");
+  if (modalEl) {
+    modalEl.classList.remove("open");
+    modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
+  }
 }
 
 export function processJsonFileObject(file) {
   if (!file) return;
+  const modalEl = document.getElementById("importJsonModal");
+  const wasOpen = !!(modalEl && modalEl.classList.contains("open"));
+  const openSeq = (modalEl && modalEl.dataset && modalEl.dataset.openSeq) || "";
+  const isStale = () => {
+    if (!wasOpen) return false;
+    const curEl = document.getElementById("importJsonModal");
+    return !curEl || !curEl.classList.contains("open") || (curEl.dataset && (curEl.dataset.openSeq || "") !== openSeq);
+  };
   const logEl = document.getElementById("jsonModalLog");
   if (!String(file.name || "").toLowerCase().endsWith(".json")) {
     if (logEl) {
@@ -628,6 +447,7 @@ export function processJsonFileObject(file) {
   }
   const reader = new FileReader();
   reader.onload = async () => {
+    if (isStale()) return;
     try {
       const parsed = JSON.parse(String(reader.result));
       if (!parsed || typeof parsed !== "object") throw new Error("Invalid JSON");
@@ -656,8 +476,11 @@ export function processJsonFileObject(file) {
       if (!(await uiConfirm(`KHÔI PHỤC TỪ FILE [${file.name}]\n• Lưu lúc: ${savedAtTxt}\n• Các tháng trong file: ${fileMonths.join(", ") || "(trống)"}${warnLost}${warnCloud}\n\nMáy sẽ TỰ TẢI 1 file sao lưu dữ liệu hiện tại trước khi khôi phục.\nBấm OK để khôi phục, Cancel để hủy.`))) {
         return;
       }
+      if (isStale()) return;
       try {
-        downloadBlobFile(JSON.stringify(buildFullSnapshot(), null, 2), `Truoc_Khi_Khoi_Phuc_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, "application/json;charset=utf-8");
+        const vp = vnDateParts(getCloudNowMs());
+        const stamp = `${vp.isoDate}-${String(vp.h).padStart(2, "0")}-${String(vp.m).padStart(2, "0")}-${String(vp.s).padStart(2, "0")}`;
+        downloadBlobFile(JSON.stringify(buildFullSnapshot(), null, 2), `Truoc_Khi_Khoi_Phuc_${stamp}.json`, "application/json;charset=utf-8");
       } catch {}
       const hadAuthBefore = !!(getAuthConfig() && getAuthConfig().hash);
       if (isMonthOnly) {
@@ -697,6 +520,7 @@ export function processJsonFileObject(file) {
         uiAlert(`Khôi phục thành công dữ liệu các tháng: ${restoredMonths.join(", ")} (kèm cấu hình & mật khẩu nếu có)!`);
       }
     } catch {
+      if (isStale()) return;
       uiAlert("File JSON không hợp lệ hoặc bị hỏng!");
     }
   };
@@ -770,7 +594,9 @@ export async function finishResetMonth(mk) {
   try {
     const snap = buildFullSnapshot();
     const one = { ...snap, __hni23_month_backup: true, db: snap.db && snap.db[mk] ? { [mk]: snap.db[mk] } : {} };
-    downloadBlobFile(JSON.stringify(one, null, 2), `Truoc_Khi_Xoa_Thang_${mk}_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, "application/json;charset=utf-8");
+    const vp = vnDateParts(getCloudNowMs());
+    const stamp = `${vp.isoDate}-${String(vp.h).padStart(2, "0")}-${String(vp.m).padStart(2, "0")}-${String(vp.s).padStart(2, "0")}`;
+    downloadBlobFile(JSON.stringify(one, null, 2), `Truoc_Khi_Xoa_Thang_${mk}_${stamp}.json`, "application/json;charset=utf-8");
   } catch {}
   pushUndoState(`Xóa dữ liệu Tháng ${mk}`);
   cancelScheduledCloudPush();
@@ -814,6 +640,3 @@ export async function finishResetMonth(mk) {
   try { auditLog("Xóa toàn bộ dữ liệu tháng", mk); } catch {}
   uiAlert(`Đã xóa toàn bộ dữ liệu tháng ${mk}. File sao lưu trước khi xóa đã được tải về máy.`);
 }
-
-// nút "Tải bản sao lưu" trên dải nhắc sao lưu tháng.
-export function downloadBannerMonthBackup() { return downloadMonthBackup(monthBackupBannerTarget); }

@@ -1,5 +1,5 @@
 /**
- * HNI23 Cloudflare Worker Gateway (V19.4)
+ * HNI23 Cloudflare Worker Gateway (V19.5)
  * Zero-dependency ES Module — runs on Cloudflare Workers & Node 22 tests.
  *
  * Tính năng:
@@ -9,9 +9,10 @@
  *  4) POST /api/notify                — Gửi thông báo Telegram / Zalo OA / Zalo Webhook có chống gửi trùng (dedupeKey).
  *     POST /api/admin/telegram-webhook — Bật lệnh tra cứu trong Telegram (/menu bảng nút, /nv, /ngay, /chuachot, /lech, /tongthang).
  *     POST /api/telegram/webhook/<id>  — Telegram gửi lệnh tới đây (kiểm tra secret_token + Chat ID được phép).
- *  5) scheduled() Cron Trigger        — Tự động tổng kết cuối ngày theo giờ Việt Nam (UTC+7) kèm ghi chú & lý do NV,
- *                                       nhắc sớm (mặc định 21:30) tên NV chưa xác nhận chốt tiền,
- *                                       và sao lưu toàn bộ dữ liệu cửa hàng mỗi đêm lên R2 (khi có binding BACKUP_BUCKET).
+ *  5) POST /api/auth/resolve-alias    — Tra cứu khóa bí danh đăng nhập có giới hạn tần suất & xác thực App Check tùy chọn.
+ *  6) scheduled() Cron Trigger        — Tự động tổng kết cuối ngày theo giờ Việt Nam (UTC+7) kèm ghi chú & lý do NV,
+ *                                       tổng kết Ca 1 lúc 16:00 cho NV chưa xác nhận chốt tiền,
+ *                                       và sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET).
  */
 // FILE TỰ SINH — đừng sửa tay. Sửa trong worker/src/ rồi chạy: python3 build.py
 
@@ -72,21 +73,28 @@ function normalizeOrigin(origin, allowedOriginsRaw) {
 }
 function buildCorsHeaders(request, env) {
   const reqOrigin = request && request.headers ? request.headers.get("Origin") : "";
+  const rawAllowed = String(env && env.ALLOWED_ORIGINS || "*").trim();
+  const isWildcard = !rawAllowed || rawAllowed === "*";
   const allowOrigin = normalizeOrigin(reqOrigin, env && env.ALLOWED_ORIGINS);
-  return {
+  const headers = {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Firebase-AppCheck",
     "Access-Control-Max-Age": "86400",
     "Cache-Control": "no-store"
   };
+  if (!isWildcard && allowOrigin !== "*") {
+    headers.Vary = "Origin";
+  }
+  return headers;
 }
-function jsonResponse(data, status, request, env) {
+function jsonResponse(data, status, request, env, extraHeaders) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      ...buildCorsHeaders(request, env)
+      ...buildCorsHeaders(request, env),
+      ...extraHeaders || {}
     }
   });
 }
@@ -127,7 +135,9 @@ async function getGoogleAccessToken(env, deps) {
     err.code = "WORKER_MISCONFIGURED";
     throw err;
   }
-  const cacheKey = `${projectId}:${clientEmail}:${privateKeyPem.slice(-24)}`;
+  const keyHashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(privateKeyPem));
+  const keyFingerprint = Array.from(new Uint8Array(keyHashBuf), (b) => b.toString(16).padStart(2, "0")).join("");
+  const cacheKey = `${projectId}:${clientEmail}:${keyFingerprint}`;
   const nowSec = Math.floor(getNowMs(deps) / 1e3);
   const cached = tokenCache.get(cacheKey);
   if (cached && cached.accessToken && cached.expSec > nowSec + 120) {
@@ -164,13 +174,22 @@ async function getGoogleAccessToken(env, deps) {
     throw err;
   }
   const expiresIn = Math.max(300, Number(data.expires_in) || 3600);
+  if (tokenCache.size >= 32) {
+    for (const [k, v] of tokenCache) {
+      if (!v || v.expSec <= nowSec + 120) tokenCache.delete(k);
+    }
+    if (tokenCache.size >= 32) {
+      const oldest = tokenCache.keys().next().value;
+      if (oldest !== void 0) tokenCache.delete(oldest);
+    }
+  }
   tokenCache.set(cacheKey, { accessToken: data.access_token, expSec: nowSec + expiresIn });
   return data.access_token;
 }
 function getDbBaseUrl(env) {
   return String(env && env.FIREBASE_DB_URL || DEFAULT_FIREBASE_DB_URL).trim().replace(/\/+$/, "");
 }
-async function rtdbRequest(env, accessToken, path, opts, deps) {
+async function rtdbRequestWithMeta(env, accessToken, path, opts, deps) {
   const dbBase = getDbBaseUrl(env);
   if (!dbBase) {
     const err = new Error("Thiếu FIREBASE_DB_URL trên Worker.");
@@ -184,6 +203,12 @@ async function rtdbRequest(env, accessToken, path, opts, deps) {
   const fetchImpl = getFetch(deps);
   const method = opts && opts.method || "GET";
   const fetchOpts = { method, headers: {} };
+  if (opts && opts.etag === true) {
+    fetchOpts.headers["X-Firebase-ETag"] = "true";
+  }
+  if (opts && opts.ifMatch !== void 0 && opts.ifMatch !== null && opts.ifMatch !== "") {
+    fetchOpts.headers["If-Match"] = String(opts.ifMatch);
+  }
   if (opts && Object.prototype.hasOwnProperty.call(opts, "body")) {
     fetchOpts.headers["Content-Type"] = "application/json";
     fetchOpts.body = JSON.stringify(opts.body);
@@ -193,10 +218,34 @@ async function rtdbRequest(env, accessToken, path, opts, deps) {
   if (!res.ok) {
     const err = new Error(data && data.error || `RTDB ${method} ${cleanPath} lỗi (${res.status})`);
     err.status = res.status >= 400 ? res.status : 502;
-    err.code = "RTDB_ERROR";
+    err.code = res.status === 412 ? "RTDB_ETAG_MISMATCH" : "RTDB_ERROR";
     throw err;
   }
+  const etag = res.headers && typeof res.headers.get === "function" ? String(res.headers.get("ETag") || "") : "";
+  return { data, etag };
+}
+async function rtdbRequest(env, accessToken, path, opts, deps) {
+  const { data } = await rtdbRequestWithMeta(env, accessToken, path, opts, deps);
   return data;
+}
+async function rtdbCasUpdate(env, accessToken, path, updateFn, deps, maxRetries = 6, initialMeta = null) {
+  const attempts = Math.max(1, Number(maxRetries) || 6);
+  for (let i = 0; i < attempts; i++) {
+    const meta = i === 0 && initialMeta ? initialMeta : await rtdbRequestWithMeta(env, accessToken, path, { etag: true }, deps);
+    const next = updateFn(meta.data, meta);
+    if (next === void 0) {
+      return { committed: false, aborted: true, value: meta.data };
+    }
+    const writeOpts = next === null ? { method: "DELETE", ...meta.etag ? { ifMatch: meta.etag, etag: true } : {} } : { method: "PUT", body: next, ...meta.etag ? { ifMatch: meta.etag, etag: true } : {} };
+    try {
+      const putRes = await rtdbRequestWithMeta(env, accessToken, path, writeOpts, deps);
+      return { committed: true, value: next, etag: putRes.etag };
+    } catch (e) {
+      if (e && (e.status === 412 || e.code === "RTDB_ETAG_MISMATCH")) continue;
+      throw e;
+    }
+  }
+  return { committed: false, conflict: true };
 }
 async function idkitRequest(env, accessToken, suffixPath, bodyObj, deps) {
   const projectId = getProjectId(env);
@@ -245,7 +294,10 @@ function readIdTokenAuthTimeSec(idToken) {
     if (parts.length !== 3) return 0;
     const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const json = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), (c) => c.charCodeAt(0))));
-    const t = Number(json && json.auth_time);
+    if (!json || typeof json !== "object" || Array.isArray(json)) return 0;
+    const raw = json.auth_time;
+    if (typeof raw !== "number" && typeof raw !== "string") return 0;
+    const t = Number(raw);
     return Number.isFinite(t) && t > 0 ? Math.floor(t) : 0;
   } catch {
     return 0;
@@ -281,13 +333,32 @@ async function verifyGatewayCaller(request, env, storeId, requiredRoles, deps) {
   const callerUid = String(user.localId);
   const callerEmail = String(user.email || "").toLowerCase();
   const authTimeSec = readIdTokenAuthTimeSec(idToken);
-  if (authTimeSec > 0) {
-    const kickTs = Number(await rtdbRequest(env, accessToken, `stores/${cleanStoreId}/kick/${callerUid}`, null, deps).catch(() => null)) || 0;
-    if (kickTs > authTimeSec * 1e3) {
-      return { ok: false, status: 401, error: "SESSION_KICKED", message: "Phiên đăng nhập này đã bị Admin đăng xuất. Hãy đăng nhập lại." };
-    }
+  const validSinceSec = typeof user.validSince === "number" || typeof user.validSince === "string" ? Number(user.validSince) : 0;
+  const validSinceMs = Number.isFinite(validSinceSec) && validSinceSec > 0 ? Math.floor(validSinceSec) * 1e3 : 0;
+  let kickVal;
+  let roleRec;
+  try {
+    [kickVal, roleRec] = await Promise.all([
+      rtdbRequest(env, accessToken, `stores/${cleanStoreId}/kick/${callerUid}`, null, deps),
+      rtdbRequest(env, accessToken, `stores/${cleanStoreId}/roles/${callerUid}`, null, deps)
+    ]);
+  } catch (e) {
+    return {
+      ok: false,
+      status: e && e.status >= 400 ? e.status : 503,
+      error: e && e.code || "RTDB_ERROR",
+      message: "Không kiểm tra được trạng thái đăng nhập/quyền trên Firebase RTDB."
+    };
   }
-  const roleRec = await rtdbRequest(env, accessToken, `stores/${cleanStoreId}/roles/${callerUid}`, null, deps);
+  const kickNum = Number(kickVal);
+  const kickMs = Number.isFinite(kickNum) && kickNum > 0 ? kickNum : 0;
+  const revokeBeforeMs = Math.max(kickMs, validSinceMs);
+  if (revokeBeforeMs > 0 && (authTimeSec <= 0 || revokeBeforeMs > authTimeSec * 1e3)) {
+    return { ok: false, status: 401, error: "SESSION_KICKED", message: "Phiên đăng nhập này đã bị Admin đăng xuất hoặc đã hết hiệu lực. Hãy đăng nhập lại." };
+  }
+  if (authTimeSec <= 0) {
+    return { ok: false, status: 401, error: "INVALID_ID_TOKEN", message: "ID token không hợp lệ (thiếu auth_time)." };
+  }
   const callerRole = extractRoleString(roleRec);
   if (!callerRole || Array.isArray(requiredRoles) && requiredRoles.length && !requiredRoles.includes(callerRole)) {
     return {
@@ -311,7 +382,7 @@ async function verifyGatewayCaller(request, env, storeId, requiredRoles, deps) {
 async function appendAuditLogServer(env, accessToken, storeId, action, detail, actorEmail, deps) {
   try {
     const nowMs = getNowMs(deps);
-    const id = `${nowMs}_${Math.random().toString(36).slice(2, 8)}`;
+    const id = `${nowMs}_${crypto.randomUUID().slice(0, 8)}`;
     await rtdbRequest(env, accessToken, `stores/${storeId}/audit/${id}`, {
       method: "PUT",
       body: {
@@ -749,18 +820,33 @@ async function dispatchToChannels(channelCfg, payloadMeta, deps) {
 // worker/src/06-notify-endpoint.js
 var STAFF_NOTIFY_WINDOW_MS = 36e5;
 var STAFF_NOTIFY_MAX_PER_WINDOW = 30;
+var MAX_RATE_CAS_ATTEMPTS = 35;
+var NOTIFY_PENDING_TTL_MS = 6e4;
+var MAX_DEDUPE_CAS_ATTEMPTS = 6;
 async function checkStaffNotifyRate(env, auth, deps) {
   const nowMs = getNowMs(deps);
   const ratePath = `stores/${auth.storeId}/notifyRate/${auth.uid}`;
-  const prev = await rtdbRequest(env, auth.accessToken, ratePath, null, deps).catch(() => null);
-  const windowStart = Number(prev && prev.windowStart) || 0;
-  const count = Number(prev && prev.count) || 0;
-  const inWindow = windowStart > 0 && nowMs - windowStart < STAFF_NOTIFY_WINDOW_MS;
-  if (inWindow && count >= STAFF_NOTIFY_MAX_PER_WINDOW) return true;
-  const next = inWindow ? { windowStart, count: count + 1 } : { windowStart: nowMs, count: 1 };
-  await rtdbRequest(env, auth.accessToken, ratePath, { method: "PUT", body: next }, deps).catch(() => {
-  });
-  return false;
+  for (let attempt = 0; attempt < MAX_RATE_CAS_ATTEMPTS; attempt++) {
+    const meta = await rtdbRequestWithMeta(env, auth.accessToken, ratePath, { etag: true }, deps);
+    const prev = meta.data;
+    const windowStart = Number(prev && prev.windowStart) || 0;
+    const count = Number(prev && prev.count) || 0;
+    const inWindow = windowStart > 0 && nowMs - windowStart < STAFF_NOTIFY_WINDOW_MS;
+    if (inWindow && count >= STAFF_NOTIFY_MAX_PER_WINDOW) return true;
+    const next = inWindow ? { windowStart, count: count + 1 } : { windowStart: nowMs, count: 1 };
+    try {
+      await rtdbRequestWithMeta(env, auth.accessToken, ratePath, {
+        method: "PUT",
+        body: next,
+        ...meta.etag ? { ifMatch: meta.etag, etag: true } : {}
+      }, deps);
+      return false;
+    } catch (e) {
+      if (e && (e.status === 412 || e.code === "RTDB_ETAG_MISMATCH")) continue;
+      throw e;
+    }
+  }
+  return true;
 }
 var RESERVED_NOTIFY_KEY_PREFIXES = ["cron_", "r2_"];
 var STAFF_RESERVED_NOTIFY_KEY_PREFIXES = ["eod_lock_"];
@@ -791,47 +877,116 @@ async function handleNotify(request, env, deps) {
       message: "Khóa chống trùng này dành riêng cho báo cáo tự động của hệ thống."
     }, 400, request, env);
   }
+  const dedupePath = dedupeKey ? `stores/${auth.storeId}/notifySent/${dedupeKey}` : "";
+  const nowMs = getNowMs(deps);
+  let claimed = false;
+  let claimEtag = "";
   if (dedupeKey && !allowForce) {
-    const prev = await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
-    if (prev && prev.ok) {
+    for (let attempt = 0; attempt < MAX_DEDUPE_CAS_ATTEMPTS; attempt++) {
+      const meta = await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, { etag: true }, deps);
+      const prev = meta.data;
+      if (prev && prev.ok) {
+        return jsonResponse({
+          ok: true,
+          deduped: true,
+          dedupeKey,
+          sentAt: prev.sentAt || null,
+          channels: prev.channels || []
+        }, 200, request, env);
+      }
+      if (prev && prev.pending === true) {
+        const pendingAt = Number(prev.pendingAt) || 0;
+        if (pendingAt > 0 && nowMs - pendingAt < NOTIFY_PENDING_TTL_MS) {
+          return jsonResponse({
+            ok: true,
+            deduped: true,
+            pending: true,
+            dedupeKey,
+            sentAt: null,
+            channels: []
+          }, 200, request, env);
+        }
+      }
+      const claimToken = crypto.randomUUID();
+      const claimBody = {
+        ok: false,
+        pending: true,
+        pendingAt: nowMs,
+        claimToken,
+        eventType: String(body.eventType || "custom"),
+        by: auth.email || auth.uid
+      };
+      try {
+        const putRes = await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
+          method: "PUT",
+          body: claimBody,
+          ...meta.etag ? { ifMatch: meta.etag, etag: true } : {}
+        }, deps);
+        claimed = true;
+        claimEtag = putRes.etag || "";
+        break;
+      } catch (e) {
+        if (e && (e.status === 412 || e.code === "RTDB_ETAG_MISMATCH")) continue;
+        throw e;
+      }
+    }
+    if (!claimed) {
       return jsonResponse({
         ok: true,
         deduped: true,
+        pending: true,
         dedupeKey,
-        sentAt: prev.sentAt || null,
-        channels: prev.channels || []
+        sentAt: null,
+        channels: []
       }, 200, request, env);
     }
   }
-  if (isStaffCaller) {
-    const limited = await checkStaffNotifyRate(env, auth, deps);
-    if (limited) {
-      return jsonResponse({
-        ok: false,
-        error: "RATE_LIMITED",
-        message: `Bạn đã gửi quá ${STAFF_NOTIFY_MAX_PER_WINDOW} thông báo trong 1 giờ. Vui lòng thử lại sau.`
-      }, 429, request, env);
+  const releasePendingClaim = async () => {
+    if (!claimed) return;
+    await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
+      method: "DELETE",
+      ...claimEtag ? { ifMatch: claimEtag } : {}
+    }, deps).catch(() => {
+    });
+  };
+  let results;
+  let nowIso;
+  try {
+    if (isStaffCaller) {
+      const limited = await checkStaffNotifyRate(env, auth, deps);
+      if (limited) {
+        await releasePendingClaim();
+        return jsonResponse({
+          ok: false,
+          error: "RATE_LIMITED",
+          message: `Bạn đã gửi quá ${STAFF_NOTIFY_MAX_PER_WINDOW} thông báo trong 1 giờ. Vui lòng thử lại sau.`
+        }, 429, request, env);
+      }
     }
+    const [rawSecPub, secCfg] = await Promise.all([
+      rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/securityPublic`, null, deps).catch(() => null),
+      rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySecrets`, null, deps).catch(() => null)
+    ]);
+    const secPub = unwrapRtdbPayload(rawSecPub);
+    const pubCfg = secPub && secPub.gatewayCfg || rawSecPub && rawSecPub.gatewayCfg || null;
+    const channelCfg = getEffectiveChannelConfig(env, pubCfg, secCfg);
+    nowIso = new Date(getNowMs(deps)).toISOString();
+    results = await dispatchToChannels(channelCfg, {
+      storeId: auth.storeId,
+      storeName: String(body.storeName || pubCfg && pubCfg.storeName || auth.storeId),
+      eventType: String(body.eventType || "custom"),
+      title: String(body.title || ""),
+      text,
+      channels: body.channels,
+      sentAt: nowIso,
+      extra: body.meta || null
+    }, deps);
+  } catch (e) {
+    await releasePendingClaim();
+    throw e;
   }
-  const [rawSecPub, secCfg] = await Promise.all([
-    rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/securityPublic`, null, deps).catch(() => null),
-    rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySecrets`, null, deps).catch(() => null)
-  ]);
-  const secPub = unwrapRtdbPayload(rawSecPub);
-  const pubCfg = secPub && secPub.gatewayCfg || rawSecPub && rawSecPub.gatewayCfg || null;
-  const channelCfg = getEffectiveChannelConfig(env, pubCfg, secCfg);
-  const nowIso = new Date(getNowMs(deps)).toISOString();
-  const results = await dispatchToChannels(channelCfg, {
-    storeId: auth.storeId,
-    storeName: String(body.storeName || pubCfg && pubCfg.storeName || auth.storeId),
-    eventType: String(body.eventType || "custom"),
-    title: String(body.title || ""),
-    text,
-    channels: body.channels,
-    sentAt: nowIso,
-    extra: body.meta || null
-  }, deps);
   if (!results.length) {
+    await releasePendingClaim();
     return jsonResponse({
       ok: false,
       error: "NO_NOTIFY_CHANNELS",
@@ -840,8 +995,9 @@ async function handleNotify(request, env, deps) {
   }
   const anyOk = results.some((r) => r.ok);
   if (dedupeKey && anyOk) {
-    await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifySent/${dedupeKey}`, {
+    await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
       method: "PUT",
+      ...claimed && claimEtag ? { ifMatch: claimEtag } : {},
       body: {
         ok: true,
         eventType: String(body.eventType || "custom"),
@@ -851,6 +1007,8 @@ async function handleNotify(request, env, deps) {
       }
     }, deps).catch(() => {
     });
+  } else if (claimed) {
+    await releasePendingClaim();
   }
   return jsonResponse({
     ok: anyOk,
@@ -1368,6 +1526,7 @@ var CRON_DV_ROW_SIGNS = {
   ck_dv: -1,
   cuoc_truoc: 1
 };
+var CRON_ALL_ROW_KEYS = [...Object.keys(CRON_BM_ROW_SIGNS), ...Object.keys(CRON_DV_ROW_SIGNS)];
 function staffNoteParts(cf, noteStr) {
   const parts = [];
   let reason = String(cf && cf.reason || "").trim();
@@ -1457,7 +1616,7 @@ function buildCronEodReportText(opts) {
     lines.push("");
     lines.push("👥 Chi tiết nhân viên:");
     staffSummary.forEach((l) => lines.push(l));
-  } else if (!confirms.length) {
+  } else if (!confirms.some((c) => c && c.ts)) {
     lines.push("👥 Chưa có dữ liệu chốt tiền của nhân viên trong ngày.");
   }
   const storeLines = storeNoteLines(d.note, knownNotes);
@@ -1473,6 +1632,22 @@ function parseFiniteIntOpt(v) {
   if (v === void 0 || v === null || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+function cronSlotHasManagerData(dayObj, i) {
+  const vals = dayObj && dayObj.vals && typeof dayObj.vals === "object" ? dayObj.vals : {};
+  for (const k of Object.keys(vals)) {
+    if (Array.isArray(vals[k]) && (Number(vals[k][i]) || 0) !== 0) return true;
+  }
+  const denoms = Array.isArray(dayObj.staffDenoms) ? dayObj.staffDenoms[i] : null;
+  if (Array.isArray(denoms) && denoms.some((q) => (Number(q) || 0) !== 0)) return true;
+  if (Array.isArray(dayObj.staffNotes) && String(dayObj.staffNotes[i] || "").trim()) return true;
+  if (Array.isArray(dayObj.staffConfirms) && dayObj.staffConfirms[i]) return true;
+  for (const ck of ["ckClaims", "cardClaims"]) {
+    const list = Array.isArray(dayObj[ck]) ? dayObj[ck][i] : null;
+    if (Array.isArray(list) && list.length) return true;
+  }
+  if (Array.isArray(dayObj.cardItems) && dayObj.cardItems.some((it) => it && (typeof it.staffIdx === "number" || typeof it.staffIdx === "string" && it.staffIdx.trim() !== "") && Number(it.staffIdx) === i)) return true;
+  return false;
 }
 function mergeCronDay(rawDay, rawDayStaff) {
   const unwrappedDay = unwrapRtdbPayload(rawDay);
@@ -1490,16 +1665,20 @@ function mergeCronDay(rawDay, rawDayStaff) {
       if (!slotObj || typeof slotObj !== "object") continue;
       const slotMergedAt = Number(dayObj.slotMergedAt && dayObj.slotMergedAt[String(i)]) || 0;
       const slotUpdatedAt = Number(slotNode.updatedAt) || 0;
-      const hasExistingCf = !!(dayObj.staffConfirms[i] && dayObj.staffConfirms[i].ts);
-      if (slotUpdatedAt >= Math.max(dayUpdatedAt, slotMergedAt) || !hasExistingCf) {
+      const shouldApply = slotMergedAt > 0 ? slotUpdatedAt > slotMergedAt : dayUpdatedAt === 0 || slotUpdatedAt >= dayUpdatedAt || !cronSlotHasManagerData(dayObj, i);
+      if (shouldApply) {
         if (Array.isArray(slotObj.staffDenoms)) dayObj.staffDenoms[i] = slotObj.staffDenoms;
         if (typeof slotObj.staffNote === "string") dayObj.staffNotes[i] = slotObj.staffNote;
         if (slotObj.staffShift === "ca1" || slotObj.staffShift === "ca2") {
           if (!Array.isArray(dayObj.staffShifts)) dayObj.staffShifts = Array(9).fill("ca2");
           dayObj.staffShifts[i] = slotObj.staffShift;
         }
-        if (slotObj.staffConfirm && typeof slotObj.staffConfirm === "object") dayObj.staffConfirms[i] = slotObj.staffConfirm;
+        if (slotObj.staffConfirm === null) dayObj.staffConfirms[i] = null;
+        else if (slotObj.staffConfirm && typeof slotObj.staffConfirm === "object") dayObj.staffConfirms[i] = slotObj.staffConfirm;
         if (slotObj.vals && typeof slotObj.vals === "object") {
+          for (const k of CRON_ALL_ROW_KEYS) {
+            if (Array.isArray(dayObj.vals[k])) dayObj.vals[k][i] = 0;
+          }
           Object.keys(slotObj.vals).forEach((k) => {
             if (!Array.isArray(dayObj.vals[k])) dayObj.vals[k] = Array(9).fill(0);
             dayObj.vals[k][i] = Number(slotObj.vals[k]) || 0;
@@ -2062,13 +2241,25 @@ async function answerTelegramCallbackInner({ env, accessToken, storeId, storeNam
   }
   return { toast: "Nút đã cũ, gõ /menu để mở lại bảng nút." };
 }
-function timingSafeEqualStr(a, b) {
+async function timingSafeEqualStr(a, b) {
   const x = String(a || "");
   const y = String(b || "");
-  if (!x || x.length !== y.length) return false;
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
-  return diff === 0;
+  const enc = new TextEncoder();
+  const [hx, hy] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(x)),
+    crypto.subtle.digest("SHA-256", enc.encode(y))
+  ]);
+  let eq = false;
+  if (typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.timingSafeEqual === "function") {
+    eq = crypto.subtle.timingSafeEqual(hx, hy);
+  } else {
+    const bx = new Uint8Array(hx);
+    const by = new Uint8Array(hy);
+    let diff = 0;
+    for (let i = 0; i < bx.length; i++) diff |= bx[i] ^ by[i];
+    eq = diff === 0;
+  }
+  return eq && x.length > 0 && y.length > 0;
 }
 async function handleTelegramWebhook(request, env, deps, rawStoreId) {
   const storeId = sanitizeStoreId(rawStoreId);
@@ -2076,7 +2267,8 @@ async function handleTelegramWebhook(request, env, deps, rawStoreId) {
   const accessToken = await getGoogleAccessToken(env, deps);
   const hook = await rtdbRequest(env, accessToken, `stores/${storeId}/notifyBotHook`, null, deps).catch(() => null);
   const given = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
-  if (!hook || !timingSafeEqualStr(given, hook.secret)) return new Response("forbidden", { status: 403 });
+  const expectedSecret = hook && typeof hook === "object" ? hook.secret : "";
+  if (!hook || !await timingSafeEqualStr(given, expectedSecret)) return new Response("forbidden", { status: 403 });
   const update = await request.json().catch(() => null);
   const cbq = update && update.callback_query;
   const msg = cbq ? cbq.message : update && (update.message || update.edited_message);
@@ -2178,19 +2370,44 @@ async function handleTelegramWebhookSetup(request, env, deps) {
   }
   const secret = randomHex(24);
   const hookUrl = `${new URL(request.url).origin}${TG_WEBHOOK_PREFIX}${auth.storeId}`;
-  await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/notifyBotHook`, {
+  const hookPath = `stores/${auth.storeId}/notifyBotHook`;
+  let prevHook = null;
+  let hadPrevRead = false;
+  try {
+    prevHook = await rtdbRequest(env, auth.accessToken, hookPath, null, deps);
+    hadPrevRead = true;
+  } catch {
+  }
+  const restorePrevHook = async () => {
+    if (!hadPrevRead) return;
+    if (prevHook && typeof prevHook === "object") {
+      await rtdbRequest(env, auth.accessToken, hookPath, { method: "PUT", body: prevHook }, deps).catch(() => {
+      });
+    } else {
+      await rtdbRequest(env, auth.accessToken, hookPath, { method: "DELETE" }, deps).catch(() => {
+      });
+    }
+  };
+  await rtdbRequest(env, auth.accessToken, hookPath, {
     method: "PUT",
     body: { secret, url: hookUrl, setAt: new Date(getNowMs(deps)).toISOString(), by: auth.email || auth.uid }
   }, deps);
   const fetchImpl = getFetch(deps);
   const tgBase = `https://api.telegram.org/bot${encodeURIComponent(channelCfg.tgBotToken)}`;
-  const res = await fetchImpl(`${tgBase}/setWebhook`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: hookUrl, secret_token: secret, allowed_updates: ["message", "edited_message", "callback_query"], drop_pending_updates: true })
-  });
+  let res;
+  try {
+    res = await fetchImpl(`${tgBase}/setWebhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: hookUrl, secret_token: secret, allowed_updates: ["message", "edited_message", "callback_query"], drop_pending_updates: true })
+    });
+  } catch (e) {
+    await restorePrevHook();
+    throw e;
+  }
   const j = await res.json().catch(() => ({}));
   if (!res.ok || j.ok === false) {
+    await restorePrevHook();
     return jsonResponse({ ok: false, error: "TELEGRAM_SET_WEBHOOK_FAILED", message: j.description || `Telegram HTTP ${res.status}` }, 502, request, env);
   }
   await fetchImpl(`${tgBase}/setMyCommands`, {
@@ -2245,14 +2462,28 @@ async function handleTelegramWebhookSetup(request, env, deps) {
 }
 
 // worker/src/11-backup-r2.js
+var BACKUP_EXCLUDED_TOP_KEYS = /* @__PURE__ */ new Set(["backups", "backupIndex", "aliasRate"]);
+function backupDateKeyFor(vn) {
+  return `${vn.year}-${String(vn.month).padStart(2, "0")}-${String(vn.day).padStart(2, "0")}`;
+}
 function backupKeyFor(storeId, vn) {
-  return `${BACKUP_PREFIX}/${storeId}/${vn.year}-${String(vn.month).padStart(2, "0")}-${String(vn.day).padStart(2, "0")}.json.gz`;
+  return `${BACKUP_PREFIX}/${storeId}/${backupDateKeyFor(vn)}.json.gz`;
+}
+function backupPrefixFor(storeId, vn) {
+  return `${BACKUP_PREFIX}/${storeId}/${backupDateKeyFor(vn)}`;
+}
+function backupManifestKeyFor(storeId, vn) {
+  return `${backupPrefixFor(storeId, vn)}/manifest.json.gz`;
+}
+function backupMonthKeyFor(storeId, vn, mk) {
+  return `${backupPrefixFor(storeId, vn)}/months/${mk}.json.gz`;
 }
 function backupKeysToPrune(keys, storeId, vn, keepDays) {
   const keep = Math.max(1, Number(keepDays) || DEFAULT_BACKUP_KEEP_DAYS);
   const todayUtc = Date.UTC(vn.year, vn.month - 1, vn.day);
-  const re = new RegExp(`^${BACKUP_PREFIX}/${storeId}/(\\d{4})-(\\d{2})-(\\d{2})\\.json\\.gz$`);
-  return keys.filter((k) => {
+  const escStore = String(storeId || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`^${BACKUP_PREFIX}/${escStore}/(\\d{4})-(\\d{2})-(\\d{2})(?:\\.json\\.gz|/(?:manifest\\.json\\.gz|months/[^/]+\\.json\\.gz))$`);
+  return (Array.isArray(keys) ? keys : []).filter((k) => {
     const m = re.exec(k);
     if (!m) return false;
     const ageDays = Math.round((todayUtc - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 864e5);
@@ -2261,11 +2492,27 @@ function backupKeysToPrune(keys, storeId, vn, keepDays) {
 }
 var DEFAULT_BACKUP_QUOTA_GB = 10;
 var BACKUP_WARN_LEVELS = [80, 100];
+var MAX_R2_LIST_PAGES = 1e4;
+async function listAllBucketKeys(bucket, prefix) {
+  const keys = [];
+  let cursor;
+  for (let page = 0; page < MAX_R2_LIST_PAGES; page++) {
+    const opts = prefix ? { prefix, limit: 1e3 } : { limit: 1e3 };
+    if (cursor) opts.cursor = cursor;
+    const res = await bucket.list(opts);
+    for (const o of res && res.objects || []) {
+      if (o && o.key) keys.push(o.key);
+    }
+    if (!res || !res.truncated || !res.cursor) break;
+    cursor = res.cursor;
+  }
+  return keys;
+}
 async function sumBucketBytes(bucket) {
   let total = 0;
   let count = 0;
   let cursor;
-  for (let page = 0; page < 1e3; page++) {
+  for (let page = 0; page < MAX_R2_LIST_PAGES; page++) {
     const res = await bucket.list(cursor ? { cursor, limit: 1e3 } : { limit: 1e3 });
     for (const o of res && res.objects || []) {
       total += Number(o.size) || 0;
@@ -2343,43 +2590,132 @@ async function gunzipToText(bytes) {
 async function readR2Bytes(obj) {
   if (!obj) return null;
   if (typeof obj.arrayBuffer === "function") return new Uint8Array(await obj.arrayBuffer());
-  if (obj.v) return obj.v instanceof Uint8Array ? obj.v : new Uint8Array(obj.v);
+  if (obj.v) return obj.v instanceof Uint8Array ? Uint8Array.from(obj.v) : new Uint8Array(obj.v);
   return null;
 }
-async function verifyBackupRestorable({ bucket, key, storeId, live }) {
-  const out = { storeId, key, ok: false, months: 0, days: 0, badDays: 0, missingMonths: [], error: "" };
+function validateMonthDays(monthObj, out) {
+  const days = monthObj && monthObj.days;
+  const keys = Array.isArray(days) ? days.map((x, i) => x ? i : null).filter((x) => x !== null) : Object.keys(days || {});
+  for (const dk of keys) {
+    const node = Array.isArray(days) ? days[dk] : days[dk];
+    if (!node) continue;
+    out.days++;
+    if (node.payload !== void 0) {
+      try {
+        JSON.parse(node.payload);
+      } catch {
+        out.badDays++;
+      }
+    }
+  }
+}
+async function verifyBackupRestorable(arg1, prefixArg, dateKeyArg, optsArg) {
+  let bucket;
+  let key;
+  let prefix;
+  let dateKey;
+  let storeId;
+  let live;
+  if (arg1 && typeof arg1 === "object" && Object.prototype.hasOwnProperty.call(arg1, "bucket")) {
+    ({ bucket, key, prefix, dateKey, storeId, live } = arg1);
+  } else {
+    bucket = arg1;
+    prefix = prefixArg;
+    dateKey = dateKeyArg;
+    const o = optsArg && typeof optsArg === "object" ? optsArg : {};
+    key = o.key;
+    storeId = o.storeId;
+    live = o.live;
+  }
+  const cleanPrefix = String(prefix || "").replace(/\/+$/, "");
+  const cleanDate = String(dateKey || "").replace(/^\/+/, "");
+  if (!storeId && cleanPrefix.startsWith(`${BACKUP_PREFIX}/`)) {
+    storeId = cleanPrefix.slice(BACKUP_PREFIX.length + 1).split("/")[0] || "";
+  }
+  const out = { storeId: storeId || "", key: key || "", ok: false, months: 0, days: 0, badDays: 0, missingMonths: [], error: "" };
   try {
-    const obj = typeof bucket.get === "function" ? await bucket.get(key) : null;
+    if (!bucket || typeof bucket.get !== "function") {
+      out.error = "Không đọc được file trên R2";
+      return out;
+    }
+    let obj = null;
+    if (key) {
+      obj = await bucket.get(key);
+    } else if (cleanPrefix && cleanDate) {
+      const manifestKey = `${cleanPrefix}/${cleanDate}/manifest.json.gz`;
+      const legacyKey = `${cleanPrefix}/${cleanDate}.json.gz`;
+      obj = await bucket.get(manifestKey);
+      if (obj) {
+        key = manifestKey;
+      } else {
+        key = legacyKey;
+        obj = await bucket.get(legacyKey);
+      }
+      out.key = key;
+    }
     const bytes = await readR2Bytes(obj);
     if (!bytes || !bytes.length) {
       out.error = "Không đọc được file trên R2";
       return out;
     }
     const json = JSON.parse(await gunzipToText(bytes));
-    if (!json || json.__hni23_backup !== true || json.storeId !== storeId || !json.data || typeof json.data !== "object") {
+    const expectedStoreId = storeId || (typeof json?.storeId === "string" ? json.storeId : "");
+    if (!json || json.__hni23_backup !== true || !expectedStoreId || json.storeId !== expectedStoreId || !json.data || typeof json.data !== "object") {
       out.error = "File không đúng định dạng sao lưu HNI23";
       return out;
     }
-    const months = json.data.months && typeof json.data.months === "object" ? json.data.months : {};
-    out.months = Object.keys(months).length;
-    for (const mk of Object.keys(months)) {
-      const days = months[mk] && months[mk].days;
-      const keys = Array.isArray(days) ? days.map((x, i) => x ? i : null).filter((x) => x !== null) : Object.keys(days || {});
-      for (const dk of keys) {
-        const node = Array.isArray(days) ? days[dk] : days[dk];
-        if (!node) continue;
-        out.days++;
-        if (node.payload !== void 0) {
-          try {
-            JSON.parse(node.payload);
-          } catch {
-            out.badDays++;
-          }
-        }
-      }
-    }
+    if (!out.storeId) out.storeId = expectedStoreId;
+    const isSplit = json.format === "split-v2" || Array.isArray(json.months) || String(key).endsWith("/manifest.json.gz");
     const liveMonths = live && live.months && typeof live.months === "object" ? Object.keys(live.months) : [];
-    out.missingMonths = liveMonths.filter((mk) => !hasOwnKey(months, mk));
+    if (isSplit) {
+      const entries = Array.isArray(json.months) ? json.months : [];
+      const manifestDir = cleanPrefix && cleanDate ? `${cleanPrefix}/${cleanDate}` : String(key || "").endsWith("/manifest.json.gz") ? String(key).slice(0, -"/manifest.json.gz".length) : "";
+      const verifiedMonths = /* @__PURE__ */ new Set();
+      for (const entry of entries) {
+        const mk = entry && typeof entry === "object" ? String(entry.monthKey || "") : String(entry || "");
+        const validMk = Boolean(mk && !mk.includes("/") && mk !== "." && mk !== "..");
+        const mKey = entry && typeof entry === "object" && entry.key ? String(entry.key) : manifestDir && validMk ? `${manifestDir}/months/${mk}.json.gz` : "";
+        if (!validMk || !mKey) {
+          out.error = "Manifest sao lưu thiếu thông tin tháng";
+          return out;
+        }
+        const mObj = await bucket.get(mKey);
+        const mBytes = await readR2Bytes(mObj);
+        if (!mBytes || !mBytes.length) {
+          out.error = `Thiếu file tháng ${mk} trên R2`;
+          return out;
+        }
+        const mJson = JSON.parse(await gunzipToText(mBytes));
+        let monthData;
+        if (mJson && mJson.__hni23_backup_month === true) {
+          if (mJson.storeId !== expectedStoreId || mJson.monthKey !== mk || !mJson.data || typeof mJson.data !== "object") {
+            out.error = `File tháng ${mk} không đúng định dạng sao lưu HNI23`;
+            return out;
+          }
+          monthData = mJson.data;
+        } else if (mJson && typeof mJson === "object" && !Array.isArray(mJson)) {
+          if (mJson.storeId !== void 0 && expectedStoreId && mJson.storeId !== expectedStoreId || mJson.monthKey !== void 0 && mJson.monthKey !== mk) {
+            out.error = `File tháng ${mk} không đúng định dạng sao lưu HNI23`;
+            return out;
+          }
+          monthData = mJson;
+        } else {
+          out.error = `File tháng ${mk} không đọc được`;
+          return out;
+        }
+        out.months++;
+        verifiedMonths.add(mk);
+        validateMonthDays(monthData, out);
+      }
+      out.missingMonths = liveMonths.filter((mk) => !verifiedMonths.has(mk));
+    } else {
+      const months = json.data.months && typeof json.data.months === "object" ? json.data.months : {};
+      out.months = Object.keys(months).length;
+      for (const mk of Object.keys(months)) {
+        validateMonthDays(months[mk], out);
+      }
+      out.missingMonths = liveMonths.filter((mk) => !hasOwnKey(months, mk));
+    }
     if (!out.months) out.error = "Bản sao lưu không có tháng nào";
     else if (out.badDays) out.error = `${out.badDays} ngày không đọc được`;
     else if (out.missingMonths.length) out.error = `Thiếu tháng ${out.missingMonths.join(", ")} so với dữ liệu đang chạy`;
@@ -2413,7 +2749,11 @@ async function runBackupDrillForStore({ env, bucket, accessToken, storeId, key, 
   const sent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
   if (sent && sent.ok) return { storeId, skipped: "DRILL_DONE" };
   const r = await verifyBackupRestorable({ bucket, key, storeId, live });
-  const rawSecPub = await rtdbRequest(env, accessToken, `stores/${storeId}/securityPublic`, null, deps).catch(() => null);
+  let secPubReadFailed = false;
+  const rawSecPub = await rtdbRequest(env, accessToken, `stores/${storeId}/securityPublic`, null, deps).catch(() => {
+    secPubReadFailed = true;
+    return null;
+  });
   const secPub = unwrapRtdbPayload(rawSecPub);
   const pubCfg = secPub && secPub.gatewayCfg || rawSecPub && rawSecPub.gatewayCfg || {};
   let channels = [];
@@ -2429,11 +2769,14 @@ async function runBackupDrillForStore({ env, bucket, accessToken, storeId, key, 
       sentAt: new Date(nowMs).toISOString()
     }, deps);
   }
-  await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
-    method: "PUT",
-    body: { ok: true, eventType: "r2_drill", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), drillOk: r.ok, months: r.months, days: r.days, error: r.error || "", channels: channels.map((c) => ({ channel: c.channel, ok: c.ok })) }
-  }, deps).catch(() => {
-  });
+  const notifyOk = !secPubReadFailed && (!pubCfg.notifyEnabled || channels.some((c) => c.ok));
+  if (notifyOk) {
+    await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
+      method: "PUT",
+      body: { ok: true, eventType: "r2_drill", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), drillOk: r.ok, months: r.months, days: r.days, error: r.error || "", channels: channels.map((c) => ({ channel: c.channel, ok: c.ok })) }
+    }, deps).catch(() => {
+    });
+  }
   return { storeId, drill: true, ...r };
 }
 async function runScheduledBackup(event, env, deps) {
@@ -2449,52 +2792,118 @@ async function runScheduledBackup(event, env, deps) {
   const storeIds = await discoverCronStoreIds(env, accessToken, deps);
   const keepDays = parseFiniteIntOpt(env && env.BACKUP_KEEP_DAYS) ?? DEFAULT_BACKUP_KEEP_DAYS;
   const done = [];
+  const dateKey = backupDateKeyFor(vn);
+  const nowIso = new Date(nowMs).toISOString();
   for (const storeId of storeIds) {
-    const key = backupKeyFor(storeId, vn);
+    const manifestKey = backupManifestKeyFor(storeId, vn);
+    const legacyKey = backupKeyFor(storeId, vn);
     try {
-      if (await bucket.head(key)) {
-        done.push({ storeId, skipped: "ALREADY_BACKED_UP", key });
+      const hasManifest = Boolean(await bucket.head(manifestKey));
+      const hasLegacy = !hasManifest && Boolean(await bucket.head(legacyKey));
+      if (hasManifest || hasLegacy) {
+        const existingKey = hasManifest ? manifestKey : legacyKey;
+        done.push({ storeId, skipped: "ALREADY_BACKED_UP", key: existingKey });
         if (vn.day === 1) {
           try {
             const live = await rtdbRequest(env, accessToken, `stores/${storeId}`, { shallow: true }, deps).catch(() => null);
             const liveMonths = await rtdbRequest(env, accessToken, `stores/${storeId}/months`, { shallow: true }, deps).catch(() => null);
-            const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key, live: live ? { months: liveMonths || {} } : null, vn, nowMs, deps });
+            const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key: existingKey, live: live ? { months: liveMonths || {} } : null, vn, nowMs, deps });
             if (!drill.skipped) done.push(drill);
           } catch {
           }
         }
         continue;
       }
-      const data = await rtdbRequest(env, accessToken, `stores/${storeId}`, null, deps);
-      if (!data || typeof data !== "object") {
+      const topShallow = await rtdbRequest(env, accessToken, `stores/${storeId}`, { shallow: true }, deps);
+      if (!topShallow || typeof topShallow !== "object") {
         done.push({ storeId, skipped: "EMPTY_STORE" });
         continue;
       }
-      const json = JSON.stringify({
+      const topKeys = Object.keys(topShallow).filter(Boolean);
+      const excludedKeys = topKeys.filter((k) => BACKUP_EXCLUDED_TOP_KEYS.has(k));
+      const fetchKeys = topKeys.filter((k) => !BACKUP_EXCLUDED_TOP_KEYS.has(k));
+      if (!fetchKeys.length) {
+        done.push({ storeId, skipped: "EMPTY_STORE" });
+        continue;
+      }
+      const monthEntries = [];
+      let monthKeys = [];
+      let totalRawBytes = 0;
+      let totalGzBytes = 0;
+      if (fetchKeys.includes("months")) {
+        const monthsShallow = await rtdbRequest(env, accessToken, `stores/${storeId}/months`, { shallow: true }, deps);
+        monthKeys = monthsShallow && typeof monthsShallow === "object" ? Object.keys(monthsShallow).filter((mk) => mk && !mk.includes("/") && mk !== "." && mk !== "..").sort() : [];
+        for (const mk of monthKeys) {
+          const monthVal = await rtdbRequest(env, accessToken, `stores/${storeId}/months/${encodeURIComponent(mk)}`, null, deps);
+          if (monthVal === null || monthVal === void 0) continue;
+          const mKey = backupMonthKeyFor(storeId, vn, mk);
+          const mJson = JSON.stringify({
+            __hni23_backup_month: true,
+            storeId,
+            path: `stores/${storeId}/months/${mk}`,
+            monthKey: mk,
+            createdAt: nowIso,
+            data: monthVal
+          });
+          const mGz = await gzipText(mJson);
+          await bucket.put(mKey, mGz, {
+            httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
+            customMetadata: { storeId, monthKey: mk, rawBytes: String(mJson.length) }
+          });
+          totalRawBytes += mJson.length;
+          totalGzBytes += mGz.length;
+          monthEntries.push({ monthKey: mk, key: mKey, rawBytes: mJson.length, gzBytes: mGz.length });
+        }
+      }
+      const nonMonthData = {};
+      for (const k of fetchKeys) {
+        if (k === "months") continue;
+        const val = await rtdbRequest(env, accessToken, `stores/${storeId}/${encodeURIComponent(k)}`, null, deps);
+        if (val !== null && val !== void 0) nonMonthData[k] = val;
+      }
+      const manifestJson = JSON.stringify({
         __hni23_backup: true,
+        format: "split-v2",
         storeId,
         path: `stores/${storeId}`,
-        createdAt: new Date(nowMs).toISOString(),
-        data
+        dateKey,
+        createdAt: nowIso,
+        excludedKeys,
+        months: monthEntries,
+        data: nonMonthData
       });
-      const gz = await gzipText(json);
-      await bucket.put(key, gz, {
+      const manifestGz = await gzipText(manifestJson);
+      await bucket.put(manifestKey, manifestGz, {
         httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
-        customMetadata: { storeId, rawBytes: String(json.length) }
+        customMetadata: { storeId, format: "split-v2", rawBytes: String(manifestJson.length) }
       });
-      const listed = await bucket.list({ prefix: `${BACKUP_PREFIX}/${storeId}/`, limit: 1e3 });
-      const prune = backupKeysToPrune((listed.objects || []).map((o) => o.key), storeId, vn, keepDays);
-      if (prune.length) await bucket.delete(prune);
-      done.push({ storeId, ok: true, key, rawBytes: json.length, gzBytes: gz.length, pruned: prune.length });
+      totalRawBytes += manifestJson.length;
+      totalGzBytes += manifestGz.length;
+      const allKeys = await listAllBucketKeys(bucket, `${BACKUP_PREFIX}/${storeId}/`);
+      const prune = backupKeysToPrune(allKeys, storeId, vn, keepDays);
+      for (let i = 0; i < prune.length; i += 1e3) {
+        await bucket.delete(prune.slice(i, i + 1e3));
+      }
+      done.push({
+        storeId,
+        ok: true,
+        key: manifestKey,
+        format: "split-v2",
+        months: monthEntries.length,
+        rawBytes: totalRawBytes,
+        gzBytes: totalGzBytes,
+        pruned: prune.length
+      });
       if (vn.day === 1) {
         try {
-          const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key, live: data, vn, nowMs, deps });
+          const liveObj = monthKeys.length ? { months: Object.fromEntries(monthKeys.map((mk) => [mk, true])) } : null;
+          const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key: manifestKey, live: liveObj, vn, nowMs, deps });
           if (!drill.skipped) done.push(drill);
         } catch {
         }
       }
     } catch (e) {
-      done.push({ storeId, ok: false, key, error: e.message || String(e) });
+      done.push({ storeId, ok: false, key: manifestKey, error: e.message || String(e) });
     }
   }
   let quota = null;
@@ -2506,19 +2915,472 @@ async function runScheduledBackup(event, env, deps) {
   return { ok: done.every((d) => d.ok !== false), processed: done, quota };
 }
 
+// worker/src/12-auth-appcheck.js
+var ALIAS_KEY_RE = /^(?:p_[0-9a-f]{40}|h_[0-9a-f]{32}|[a-z0-9,_-]{3,30})$/;
+var APP_CHECK_JWKS_DEFAULT_URL = "https://firebaseappcheck.googleapis.com/v1/jwks";
+var ALIAS_RATE_CACHE_MAX = 2e3;
+var APP_CHECK_JWKS_MIN_TTL_MS = 6e4;
+var APP_CHECK_JWKS_MAX_TTL_MS = 216e5;
+var APP_CHECK_JWKS_DEFAULT_TTL_MS = 36e5;
+var APP_CHECK_JWKS_COOLDOWN_MS = 6e4;
+var PROVISIONED_STORE_CACHE_MAX = 500;
+var PROVISIONED_STORE_TTL_MS = 3e5;
+var aliasRateIsolateCache = /* @__PURE__ */ new Map();
+var appCheckJwksCache = /* @__PURE__ */ new Map();
+var provisionedStoreCache = /* @__PURE__ */ new Map();
+function clearAliasRateCacheForTest() {
+  aliasRateIsolateCache.clear();
+  provisionedStoreCache.clear();
+}
+function clearAppCheckCacheForTest() {
+  appCheckJwksCache.clear();
+}
+function parsePositiveInt(raw, fallback) {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+function getClientIp(request) {
+  const hdrs = request && request.headers;
+  if (!hdrs || typeof hdrs.get !== "function") return "unknown";
+  const cfIp = String(hdrs.get("CF-Connecting-IP") || "").trim();
+  if (cfIp) return cfIp.slice(0, 64);
+  const xff = String(hdrs.get("X-Forwarded-For") || "").split(",")[0].trim();
+  if (xff) return xff.slice(0, 64);
+  return "unknown";
+}
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str || "")));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function peekIsolateAliasRate(cacheKey, maxCount, windowMs, nowMs) {
+  const existing = aliasRateIsolateCache.get(cacheKey);
+  if (existing && nowMs >= existing.windowStart && nowMs - existing.windowStart < windowMs) {
+    if (existing.count >= maxCount) {
+      const remainingMs = Math.max(1e3, windowMs - (nowMs - existing.windowStart));
+      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(remainingMs / 1e3)) };
+    }
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+function makeRoomInIsolateAliasCache(windowMs, nowMs) {
+  if (aliasRateIsolateCache.size >= ALIAS_RATE_CACHE_MAX) {
+    for (const [k, v] of aliasRateIsolateCache) {
+      if (!v || nowMs < v.windowStart || nowMs - v.windowStart >= windowMs) {
+        aliasRateIsolateCache.delete(k);
+      }
+      if (aliasRateIsolateCache.size < ALIAS_RATE_CACHE_MAX) break;
+    }
+    while (aliasRateIsolateCache.size >= ALIAS_RATE_CACHE_MAX) {
+      const oldest = aliasRateIsolateCache.keys().next().value;
+      if (oldest === void 0) break;
+      aliasRateIsolateCache.delete(oldest);
+    }
+  }
+}
+function bumpIsolateAliasRate(cacheKey, windowMs, nowMs) {
+  const existing = aliasRateIsolateCache.get(cacheKey);
+  if (existing && nowMs >= existing.windowStart && nowMs - existing.windowStart < windowMs) {
+    existing.count++;
+    return;
+  }
+  makeRoomInIsolateAliasCache(windowMs, nowMs);
+  aliasRateIsolateCache.set(cacheKey, { windowStart: nowMs, count: 1 });
+}
+function refundIsolateAliasRate(cacheKey, windowMs, nowMs) {
+  const existing = aliasRateIsolateCache.get(cacheKey);
+  if (existing && nowMs >= existing.windowStart && nowMs - existing.windowStart < windowMs && existing.count > 0) {
+    existing.count--;
+  }
+}
+function markIsolateAliasExhausted(cacheKey, rateVal, maxCount, windowMs, nowMs) {
+  const windowStart = Number(rateVal && rateVal.windowStart) || 0;
+  if (!(windowStart > 0 && nowMs >= windowStart && nowMs - windowStart < windowMs)) return;
+  const existing = aliasRateIsolateCache.get(cacheKey);
+  if (existing && existing.windowStart === windowStart) {
+    existing.count = Math.max(existing.count, maxCount);
+    return;
+  }
+  if (!existing) makeRoomInIsolateAliasCache(windowMs, nowMs);
+  aliasRateIsolateCache.set(cacheKey, { windowStart, count: maxCount });
+}
+async function ensureProvisionedStoreExists(env, accessToken, storeId, nowMs, deps) {
+  const cacheKey = `${getDbBaseUrl(env)}|${storeId}`;
+  const cached = provisionedStoreCache.get(cacheKey);
+  if (cached && nowMs >= cached.verifiedAt && nowMs - cached.verifiedAt < PROVISIONED_STORE_TTL_MS) {
+    return true;
+  }
+  const shallow = await rtdbRequest(env, accessToken, `stores/${storeId}`, { shallow: true }, deps);
+  const exists = Boolean(shallow && typeof shallow === "object" && Object.keys(shallow).some((k) => k !== "aliasRate"));
+  if (!exists) return false;
+  if (provisionedStoreCache.size >= PROVISIONED_STORE_CACHE_MAX) {
+    for (const [k, v] of provisionedStoreCache) {
+      if (!v || nowMs < v.verifiedAt || nowMs - v.verifiedAt >= PROVISIONED_STORE_TTL_MS) {
+        provisionedStoreCache.delete(k);
+      }
+      if (provisionedStoreCache.size < PROVISIONED_STORE_CACHE_MAX) break;
+    }
+    while (provisionedStoreCache.size >= PROVISIONED_STORE_CACHE_MAX) {
+      const oldest = provisionedStoreCache.keys().next().value;
+      if (oldest === void 0) break;
+      provisionedStoreCache.delete(oldest);
+    }
+  }
+  provisionedStoreCache.set(cacheKey, { verifiedAt: nowMs });
+  return true;
+}
+function computeRateWindowUpdate(prev, maxCount, windowMs, nowMs) {
+  const windowStart = Number(prev && prev.windowStart) || 0;
+  const count = Number(prev && prev.count) || 0;
+  const inWindow = windowStart > 0 && nowMs >= windowStart && nowMs - windowStart < windowMs;
+  if (inWindow && count >= maxCount) {
+    return void 0;
+  }
+  return inWindow ? { windowStart, count: count + 1 } : { windowStart: nowMs, count: 1 };
+}
+function retryAfterSecondsFor(val, windowMs, nowMs) {
+  const windowStart = Number(val && val.windowStart) || 0;
+  const remainingMs = windowStart > 0 && nowMs >= windowStart ? Math.max(1e3, windowMs - (nowMs - windowStart)) : windowMs;
+  return Math.max(1, Math.ceil(remainingMs / 1e3));
+}
+async function handleResolveAlias(request, env, deps) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonResponse({ ok: false, error: "INVALID_JSON", message: "Body JSON không hợp lệ." }, 400, request, env);
+  }
+  const defaultStoreId = sanitizeStoreId(env && env.DEFAULT_STORE_ID || DEFAULT_STORE_ID_FALLBACK);
+  const rawStoreId = body.storeId === void 0 || body.storeId === null || body.storeId === "" ? defaultStoreId : body.storeId;
+  const storeId = typeof rawStoreId === "string" ? sanitizeStoreId(rawStoreId) : "";
+  if (!storeId) {
+    return jsonResponse({ ok: false, error: "INVALID_STORE_ID", message: "storeId không hợp lệ." }, 400, request, env);
+  }
+  const aliasKey = typeof body.aliasKey === "string" ? body.aliasKey.trim() : "";
+  if (!ALIAS_KEY_RE.test(aliasKey)) {
+    return jsonResponse({ ok: false, error: "INVALID_ALIAS_KEY", message: "Khóa tra cứu không hợp lệ." }, 400, request, env);
+  }
+  const nowMs = getNowMs(deps);
+  const windowMs = parsePositiveInt(env && env.ALIAS_RATE_LIMIT_WINDOW_MS, 3e5);
+  const maxPerIp = parsePositiveInt(env && env.ALIAS_RATE_LIMIT_MAX, 30);
+  const maxPerAlias = parsePositiveInt(env && env.ALIAS_KEY_RATE_LIMIT_MAX, 20);
+  const clientIp = getClientIp(request);
+  const ipCacheKey = `ip|${clientIp}`;
+  const akCacheKey = `${storeId}|ak|${aliasKey}`;
+  const ipRate = peekIsolateAliasRate(ipCacheKey, maxPerIp, windowMs, nowMs);
+  const akRate = peekIsolateAliasRate(akCacheKey, maxPerAlias, windowMs, nowMs);
+  if (!ipRate.allowed || !akRate.allowed) {
+    const retryAfterSec = Math.max(ipRate.retryAfterSec, akRate.retryAfterSec, 1);
+    return jsonResponse(
+      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
+      429,
+      request,
+      env,
+      { "Retry-After": String(retryAfterSec) }
+    );
+  }
+  bumpIsolateAliasRate(ipCacheKey, windowMs, nowMs);
+  const allowedStoresRaw = String(env && env.ALLOWED_STORE_IDS || "").trim();
+  if (allowedStoresRaw) {
+    const allowedSet = new Set(allowedStoresRaw.split(",").map((s) => sanitizeStoreId(s)).filter(Boolean));
+    if (!allowedSet.has(storeId)) {
+      return jsonResponse({ ok: false, error: "STORE_NOT_ALLOWED", message: "Cửa hàng không được phép tra cứu." }, 403, request, env);
+    }
+  }
+  const accessToken = await getGoogleAccessToken(env, deps);
+  const storeExists = await ensureProvisionedStoreExists(env, accessToken, storeId, nowMs, deps);
+  if (!storeExists) {
+    return jsonResponse({ ok: false, error: "STORE_NOT_FOUND", message: "Cửa hàng không tồn tại." }, 404, request, env);
+  }
+  const [ipHashHex, akHashHex] = await Promise.all([
+    sha256Hex(`alias_rl|ip|${storeId}|${clientIp}`),
+    sha256Hex(`alias_rl|ak|${storeId}|${aliasKey}`)
+  ]);
+  const ipShard = `ip_${ipHashHex.slice(0, 16)}`;
+  const akShard = `ak_${akHashHex.slice(0, 16)}`;
+  const ipShardPath = `stores/${storeId}/aliasRate/${ipShard}`;
+  const akShardPath = `stores/${storeId}/aliasRate/${akShard}`;
+  const [ipMeta, akMeta] = await Promise.all([
+    rtdbRequestWithMeta(env, accessToken, ipShardPath, { etag: true }, deps),
+    rtdbRequestWithMeta(env, accessToken, akShardPath, { etag: true }, deps)
+  ]);
+  const ipExhausted = computeRateWindowUpdate(ipMeta.data, maxPerIp, windowMs, nowMs) === void 0;
+  const akExhausted = computeRateWindowUpdate(akMeta.data, maxPerAlias, windowMs, nowMs) === void 0;
+  if (ipExhausted || akExhausted) {
+    const retryAfterSec = Math.max(
+      ipExhausted ? retryAfterSecondsFor(ipMeta.data, windowMs, nowMs) : 1,
+      akExhausted ? retryAfterSecondsFor(akMeta.data, windowMs, nowMs) : 1
+    );
+    if (ipExhausted) markIsolateAliasExhausted(ipCacheKey, ipMeta.data, maxPerIp, windowMs, nowMs);
+    if (akExhausted) markIsolateAliasExhausted(akCacheKey, akMeta.data, maxPerAlias, windowMs, nowMs);
+    if (!ipExhausted) refundIsolateAliasRate(ipCacheKey, windowMs, nowMs);
+    return jsonResponse(
+      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
+      429,
+      request,
+      env,
+      { "Retry-After": String(retryAfterSec) }
+    );
+  }
+  const ipCas = await rtdbCasUpdate(
+    env,
+    accessToken,
+    ipShardPath,
+    (prev) => computeRateWindowUpdate(prev, maxPerIp, windowMs, nowMs),
+    deps,
+    6,
+    ipMeta
+  );
+  if (!ipCas.committed) {
+    if (ipCas.aborted) markIsolateAliasExhausted(ipCacheKey, ipCas.value, maxPerIp, windowMs, nowMs);
+    return jsonResponse(
+      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
+      429,
+      request,
+      env,
+      { "Retry-After": String(retryAfterSecondsFor(ipCas.value, windowMs, nowMs)) }
+    );
+  }
+  const akCas = await rtdbCasUpdate(
+    env,
+    accessToken,
+    akShardPath,
+    (prev) => computeRateWindowUpdate(prev, maxPerAlias, windowMs, nowMs),
+    deps,
+    6,
+    akMeta
+  );
+  if (!akCas.committed) {
+    const committedIp = ipCas.value;
+    await rtdbCasUpdate(
+      env,
+      accessToken,
+      ipShardPath,
+      (prev) => {
+        const ws = Number(prev && prev.windowStart) || 0;
+        const cnt = Number(prev && prev.count) || 0;
+        if (!committedIp || ws !== committedIp.windowStart || cnt <= 0) return void 0;
+        return cnt - 1 > 0 ? { windowStart: ws, count: cnt - 1 } : null;
+      },
+      deps,
+      6
+    ).catch(() => null);
+    refundIsolateAliasRate(ipCacheKey, windowMs, nowMs);
+    if (akCas.aborted) markIsolateAliasExhausted(akCacheKey, akCas.value, maxPerAlias, windowMs, nowMs);
+    return jsonResponse(
+      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
+      429,
+      request,
+      env,
+      { "Retry-After": String(retryAfterSecondsFor(akCas.value, windowMs, nowMs)) }
+    );
+  }
+  bumpIsolateAliasRate(akCacheKey, windowMs, nowMs);
+  const node = await rtdbRequest(env, accessToken, `stores/${storeId}/loginAlias/${aliasKey}`, null, deps);
+  const email = node && typeof node === "object" && typeof node.email === "string" ? node.email.trim().toLowerCase() : "";
+  if (email && email.length <= 80 && /^[a-z0-9._-]+@hni23\.local$/.test(email)) {
+    return jsonResponse({ ok: true, email }, 200, request, env);
+  }
+  return jsonResponse({ ok: false, error: "ALIAS_NOT_FOUND" }, 200, request, env);
+}
+function getAppCheckConfig(env) {
+  const projectNumber = String(env && env.FIREBASE_PROJECT_NUMBER || "").trim();
+  const enforceRaw = String(env && env.APP_CHECK_ENFORCE || "").trim().toLowerCase();
+  const validProject = /^\d{1,20}$/.test(projectNumber);
+  if (enforceRaw === "false" || enforceRaw === "0" || enforceRaw === "off" || enforceRaw === "no" || enforceRaw === "disabled") {
+    return { enabled: false, mode: "off", misconfigured: false, projectNumber };
+  }
+  if (enforceRaw === "soft" || enforceRaw === "optional") {
+    if (!validProject) return { enabled: false, mode: "off", misconfigured: false, projectNumber };
+    return { enabled: true, mode: "soft", misconfigured: false, projectNumber };
+  }
+  if (enforceRaw === "true" || enforceRaw === "1") {
+    return { enabled: true, mode: "strict", misconfigured: !validProject, projectNumber };
+  }
+  if (enforceRaw === "") {
+    if (!validProject) return { enabled: false, mode: "off", misconfigured: false, projectNumber };
+    return { enabled: true, mode: "strict", misconfigured: false, projectNumber };
+  }
+  return { enabled: true, mode: "strict", misconfigured: !validProject, projectNumber };
+}
+function isAppCheckEnabled(env) {
+  const cfg = getAppCheckConfig(env);
+  return Boolean(cfg.enabled && !cfg.misconfigured);
+}
+function base64UrlDecodeBytes(b64u) {
+  try {
+    const norm = String(b64u || "").replace(/-/g, "+").replace(/_/g, "/");
+    const padded = norm + "===".slice((norm.length + 3) % 4);
+    const bin = atob(padded);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+function base64UrlDecodeJson(b64u) {
+  const bytes = base64UrlDecodeBytes(b64u);
+  if (!bytes) return null;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function parseJwksTtlMs(cacheControl) {
+  const m = /max-age\s*=\s*(\d+)/i.exec(String(cacheControl || ""));
+  if (!m) return APP_CHECK_JWKS_DEFAULT_TTL_MS;
+  const ms = Number(m[1]) * 1e3;
+  if (!Number.isFinite(ms)) return APP_CHECK_JWKS_DEFAULT_TTL_MS;
+  return Math.min(APP_CHECK_JWKS_MAX_TTL_MS, Math.max(APP_CHECK_JWKS_MIN_TTL_MS, ms));
+}
+async function fetchAppCheckJwks(jwksUrl, nowMs, deps) {
+  const fetchImpl = getFetch(deps);
+  const res = await fetchImpl(jwksUrl, { method: "GET" });
+  if (!res || !res.ok) {
+    const err = new Error(`JWKS HTTP ${res ? res.status : "error"}`);
+    err.status = 503;
+    throw err;
+  }
+  const data = await res.json().catch(() => null);
+  if (!data || !Array.isArray(data.keys)) {
+    const err = new Error("Invalid App Check JWKS payload");
+    err.status = 503;
+    throw err;
+  }
+  const keysByKid = {};
+  for (const k of data.keys) {
+    if (k && typeof k === "object" && typeof k.kid === "string" && k.kid) {
+      keysByKid[k.kid] = k;
+    }
+  }
+  const cacheCtl = res.headers && typeof res.headers.get === "function" ? res.headers.get("Cache-Control") : "";
+  const ttlMs = parseJwksTtlMs(cacheCtl);
+  const entry = { keysByKid, expiresAtMs: nowMs + ttlMs, lastFetchMs: nowMs };
+  appCheckJwksCache.set(jwksUrl, entry);
+  return entry;
+}
+async function resolveAppCheckJwk(kid, env, nowMs, deps) {
+  const jwksUrl = String(env && env.APP_CHECK_JWKS_URL || APP_CHECK_JWKS_DEFAULT_URL).trim();
+  const cooldownMs = parsePositiveInt(env && env.APP_CHECK_JWKS_COOLDOWN_MS, APP_CHECK_JWKS_COOLDOWN_MS);
+  let entry = appCheckJwksCache.get(jwksUrl);
+  const needsInitialOrExpired = !entry || nowMs >= entry.expiresAtMs || nowMs < entry.lastFetchMs;
+  if (needsInitialOrExpired) {
+    entry = await fetchAppCheckJwks(jwksUrl, nowMs, deps);
+    return entry.keysByKid[kid] || null;
+  }
+  if (Object.prototype.hasOwnProperty.call(entry.keysByKid, kid)) {
+    return entry.keysByKid[kid];
+  }
+  if (nowMs - entry.lastFetchMs >= cooldownMs) {
+    entry = await fetchAppCheckJwks(jwksUrl, nowMs, deps);
+    return entry.keysByKid[kid] || null;
+  }
+  return null;
+}
+var INVALID_APP_CHECK_RES = {
+  ok: false,
+  status: 401,
+  error: "INVALID_APP_CHECK",
+  message: "App Check token không hợp lệ hoặc bị thiếu."
+};
+async function verifyAppCheckIfEnabled(request, env, deps) {
+  const cfg = getAppCheckConfig(env);
+  if (!cfg.enabled) return { ok: true };
+  if (cfg.misconfigured) {
+    return {
+      ok: false,
+      status: 500,
+      error: "WORKER_MISCONFIGURED",
+      message: "Thiếu hoặc sai FIREBASE_PROJECT_NUMBER để xác thực Firebase App Check."
+    };
+  }
+  const token = String(request && request.headers && request.headers.get("X-Firebase-AppCheck") || "").trim();
+  if (!token) {
+    return cfg.mode === "soft" ? { ok: true, skipped: true } : INVALID_APP_CHECK_RES;
+  }
+  if (token.length > 8192) return INVALID_APP_CHECK_RES;
+  const parts = token.split(".");
+  if (parts.length !== 3) return INVALID_APP_CHECK_RES;
+  const [hB64, pB64, sB64] = parts;
+  if (!/^[A-Za-z0-9_-]+$/.test(hB64) || !/^[A-Za-z0-9_-]+$/.test(pB64) || !/^[A-Za-z0-9_-]+$/.test(sB64)) {
+    return INVALID_APP_CHECK_RES;
+  }
+  const header = base64UrlDecodeJson(hB64);
+  const payload = base64UrlDecodeJson(pB64);
+  if (!header || !payload) return INVALID_APP_CHECK_RES;
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid || header.kid.length > 128 || header.typ !== void 0 && header.typ !== "JWT") {
+    return INVALID_APP_CHECK_RES;
+  }
+  const expectedIss = `https://firebaseappcheck.googleapis.com/${cfg.projectNumber}`;
+  const expectedAud = `projects/${cfg.projectNumber}`;
+  const audMatch = Array.isArray(payload.aud) ? payload.aud.includes(expectedAud) : payload.aud === expectedAud;
+  const sub = typeof payload.sub === "string" ? payload.sub.trim() : "";
+  const expectedAppId = String(env && env.FIREBASE_APP_ID || "").trim();
+  const nowMs = getNowMs(deps);
+  const nowSec = Math.floor(nowMs / 1e3);
+  if (payload.iss !== expectedIss || !audMatch || !sub || expectedAppId && sub !== expectedAppId || typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || nowSec >= payload.exp || payload.nbf !== void 0 && (typeof payload.nbf !== "number" || !Number.isFinite(payload.nbf) || nowSec < payload.nbf) || payload.iat !== void 0 && (typeof payload.iat !== "number" || !Number.isFinite(payload.iat))) {
+    return INVALID_APP_CHECK_RES;
+  }
+  let jwk;
+  try {
+    jwk = await resolveAppCheckJwk(header.kid, env, nowMs, deps);
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "APP_CHECK_UNAVAILABLE",
+      message: "Không tải được khóa xác thực Firebase App Check."
+    };
+  }
+  if (!jwk || jwk.kty !== "RSA" || jwk.alg && jwk.alg !== "RS256" || jwk.use && jwk.use !== "sig" || typeof jwk.n !== "string" || typeof jwk.e !== "string") {
+    return INVALID_APP_CHECK_RES;
+  }
+  const sigBytes = base64UrlDecodeBytes(sB64);
+  if (!sigBytes || !sigBytes.length) return INVALID_APP_CHECK_RES;
+  try {
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const valid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      key,
+      sigBytes,
+      new TextEncoder().encode(`${hB64}.${pB64}`)
+    );
+    if (!valid) return INVALID_APP_CHECK_RES;
+  } catch {
+    return INVALID_APP_CHECK_RES;
+  }
+  return { ok: true, sub };
+}
+
 // worker/src/index.js
+function clearTokenCacheForTest2() {
+  clearTokenCacheForTest();
+  clearAliasRateCacheForTest();
+  clearAppCheckCacheForTest();
+}
+function sanitizeErrorMessage(err) {
+  const raw = String(err && err.message || err || "Unknown error").slice(0, 4096);
+  return raw.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, "[PRIVATE_KEY_REDACTED]").replace(/access_token=[^&\s"'#]+/gi, "access_token=[REDACTED]").replace(/(\/?)\bbot\d+(?::|%3A)[^/\s"'&]+/gi, "$1bot[REDACTED]").replace(/\/bot[^/\s"']+/gi, "/bot[REDACTED]").replace(/\bBearer\s+[A-Za-z0-9._~+/=:%-]+/gi, "Bearer [REDACTED]").slice(0, 300);
+}
 async function handleGatewayRequest(request, env, ctx, deps) {
-  if (request.method === "OPTIONS") {
+  if (request && request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: buildCorsHeaders(request, env) });
   }
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, "") || "/";
+  let path = "/";
   try {
+    const url = new URL(request.url);
+    path = url.pathname.replace(/\/+$/, "") || "/";
     if (request.method === "GET" && (path === "/api/health" || path === "/health" || path === "/")) {
       return jsonResponse({
         ok: true,
         service: "hni23-gateway",
-        version: "V19.4",
+        version: "V19.5",
         hasServiceAccount: Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY),
         hasFirebaseDb: Boolean(getDbBaseUrl(env)),
         // Chỉ là Telegram DỰ PHÒNG cài trên Worker. Từ V13.3 Bot Token / Chat ID cài trong app được ưu tiên
@@ -2528,8 +3390,27 @@ async function handleGatewayRequest(request, env, ctx, deps) {
         hasZaloBot: Boolean(env && env.ZALO_BOT_TOKEN && env.ZALO_CHAT_ID),
         hasZaloWebhook: Boolean(env && env.ZALO_WEBHOOK_URL),
         hasBackupBucket: Boolean(env && env.BACKUP_BUCKET),
+        hasAppCheck: isAppCheckEnabled(env),
         serverTime: new Date(getNowMs(deps)).toISOString()
       }, 200, request, env);
+    }
+    if (request.method === "POST" && path.startsWith(TG_WEBHOOK_PREFIX)) {
+      return await handleTelegramWebhook(request, env, deps, path.slice(TG_WEBHOOK_PREFIX.length));
+    }
+    const isProtectedRoute = request.method === "POST" && (path === "/api/auth/resolve-alias" || path === "/api/admin/create-user" || path === "/api/admin/reset-password" || path === "/api/notify" || path === "/api/admin/telegram-webhook");
+    if (isProtectedRoute) {
+      const appCheckRes = await verifyAppCheckIfEnabled(request, env, deps);
+      if (!appCheckRes.ok) {
+        return jsonResponse(
+          { ok: false, error: appCheckRes.error, message: appCheckRes.message },
+          appCheckRes.status || 401,
+          request,
+          env
+        );
+      }
+    }
+    if (request.method === "POST" && path === "/api/auth/resolve-alias") {
+      return await handleResolveAlias(request, env, deps);
     }
     if (request.method === "POST" && path === "/api/admin/create-user") {
       return await handleCreateUser(request, env, deps);
@@ -2543,40 +3424,102 @@ async function handleGatewayRequest(request, env, ctx, deps) {
     if (request.method === "POST" && path === "/api/admin/telegram-webhook") {
       return await handleTelegramWebhookSetup(request, env, deps);
     }
-    if (request.method === "POST" && path.startsWith(TG_WEBHOOK_PREFIX)) {
-      return await handleTelegramWebhook(request, env, deps, path.slice(TG_WEBHOOK_PREFIX.length));
-    }
     return jsonResponse({ ok: false, error: "NOT_FOUND", message: `Endpoint không tồn tại: ${request.method} ${path}` }, 404, request, env);
   } catch (e) {
+    const rawStatus = e && Number(e.status);
+    const status = Number.isFinite(rawStatus) && rawStatus >= 400 && rawStatus <= 599 ? Math.trunc(rawStatus) : 500;
+    const code = e && e.code || "GATEWAY_ERROR";
+    const safeMsg = sanitizeErrorMessage(e);
+    const hasCustomCode = Boolean(e && e.code);
+    const message = status >= 500 && !hasCustomCode ? "Lỗi nội bộ Worker Gateway." : e && e.message ? safeMsg : "Lỗi nội bộ Worker Gateway.";
+    console.error(JSON.stringify({
+      level: "error",
+      event: "gateway_fetch_error",
+      method: request && request.method ? String(request.method) : "",
+      path,
+      status,
+      code,
+      message: safeMsg
+    }));
     return jsonResponse({
       ok: false,
-      error: e.code || "GATEWAY_ERROR",
-      message: e.message || "Lỗi nội bộ Worker Gateway."
-    }, e.status || 500, request, env);
+      error: code,
+      message
+    }, status, request, env);
   }
 }
 var index_default = {
+  /**
+   * @param {Request} request
+   * @param {WorkerEnv} env
+   * @param {ExecutionContext} ctx
+   */
   async fetch(request, env, ctx) {
-    return handleGatewayRequest(request, env, ctx);
+    try {
+      return await handleGatewayRequest(request, env, ctx);
+    } catch (e) {
+      console.error(JSON.stringify({
+        level: "error",
+        event: "gateway_fetch_fatal",
+        method: request && request.method ? String(request.method) : "",
+        status: 500,
+        code: e && e.code || "GATEWAY_ERROR",
+        message: sanitizeErrorMessage(e)
+      }));
+      return jsonResponse({ ok: false, error: "GATEWAY_ERROR", message: "Lỗi nội bộ Worker Gateway." }, 500, request, env);
+    }
   },
+  /**
+   * @param {ScheduledEvent} event
+   * @param {WorkerEnv} env
+   * @param {ExecutionContext} ctx
+   */
   async scheduled(event, env, ctx) {
+    const runTask = (taskName, fn) => fn().then((res) => {
+      if (res && res.ok === false && !res.skipped) {
+        console.error(JSON.stringify({
+          level: "error",
+          event: "gateway_cron_partial_error",
+          task: taskName,
+          cron: event && event.cron || "",
+          failedStores: Array.isArray(res.processed) ? res.processed.filter((p) => p && p.ok === false).map((p) => ({ storeId: p.storeId || "", error: sanitizeErrorMessage(p.error).slice(0, 150) })) : []
+        }));
+      }
+      return res;
+    }).catch((e) => {
+      const safeErr = sanitizeErrorMessage(e);
+      console.error(JSON.stringify({
+        level: "error",
+        event: "gateway_cron_error",
+        task: taskName,
+        cron: event && event.cron || "",
+        error: safeErr
+      }));
+      return { ok: false, error: safeErr };
+    });
     const promise = Promise.all([
-      runScheduledEod(event, env).catch((e) => ({ ok: false, error: e.message || String(e) })),
-      runScheduledBackup(event, env).catch((e) => ({ ok: false, error: e.message || String(e) }))
+      runTask("eod", () => runScheduledEod(event, env)),
+      runTask("backup", () => runScheduledBackup(event, env))
     ]);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(promise);
     return promise;
   }
 };
 export {
+  ALIAS_KEY_RE,
+  BACKUP_EXCLUDED_TOP_KEYS,
   TG_KEYBOARD_BUTTONS,
   TG_READ_FAIL_TEXT,
   TG_TRUNCATED_NOTE,
   answerTelegramCallback,
   answerTelegramCommand,
   applyNotifyScheduleV2,
+  backupDateKeyFor,
   backupKeyFor,
   backupKeysToPrune,
+  backupManifestKeyFor,
+  backupMonthKeyFor,
+  backupPrefixFor,
   buildBackupDrillText,
   buildCronEodReportText,
   buildCronRemindText,
@@ -2595,28 +3538,37 @@ export {
   buildWeeklyReportText,
   buildZaloPayloads,
   capNotifyText,
-  clearTokenCacheForTest,
+  clearAliasRateCacheForTest,
+  clearAppCheckCacheForTest,
+  clearTokenCacheForTest2 as clearTokenCacheForTest,
   index_default as default,
   findStaffSlots,
   getGoogleAccessToken,
   handleGatewayRequest,
+  handleResolveAlias,
   handleTelegramWebhook,
+  isAppCheckEnabled,
   isReservedNotifyDedupeKey,
   keyboardActionOf,
   listHd098Days,
   listPendingStaff,
+  mergeCronDay,
   parseDayArg,
   parseMonthArg,
   parseTelegramCommand,
   parseTgLookupIds,
   quotaLevelReached,
   readIdTokenAuthTimeSec,
+  rtdbCasUpdate,
+  rtdbRequestWithMeta,
   runScheduledBackup,
   runScheduledEod,
   setNotifySleepForTest,
   splitTelegramText,
   sumBucketBytes,
   textFingerprint,
+  timingSafeEqualStr,
+  verifyAppCheckIfEnabled,
   verifyBackupRestorable,
   verifyGatewayCaller
 };
