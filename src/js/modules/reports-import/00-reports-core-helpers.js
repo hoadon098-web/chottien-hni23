@@ -101,6 +101,60 @@ export function renderSharedPullButton(dayNum, disAttr) {
     </button>`;
 }
 
+export function getUnassignedCardPoolCount(d) {
+  return getCardPickItems(d).filter(it => it && it.id && it.poolOnly).length;
+}
+export function getUnclaimedCkDvCount(d) {
+  const items = Array.isArray(d?.ckDvReport?.items) ? d.ckDvReport.items : [];
+  if (!items.length) return 0;
+  const idMap = buildCkItemIdMap(items);
+  const claimsBy = getCkClaimantsMap(d);
+  return items.filter(it => !(claimsBy[idMap.get(it)] || []).length).length;
+}
+export function renderManagerLatestReportsBar(dayNum, disAttr) {
+  if (isStaffCloudAccount()) return "";
+  const d = db?.[getMonthKey()]?.days?.[dayNum];
+  if (!d || typeof d !== "object") return "";
+  const sr = (d.sharedReports && typeof d.sharedReports === "object") ? d.sharedReports : {};
+  const btns = [];
+  const pillStyle = (bg, bd, fg) => `border:1px solid ${bd}; background:${bg}; color:${fg}; padding:4px 9px; border-radius:7px; font-weight:600;`;
+
+  const hasCardItems = (Array.isArray(d.cardItems) && d.cardItems.length > 0) || (Array.isArray(d.cardPool) && d.cardPool.length > 0);
+  const hasCardSr = !!(sr.card && sr.card.text);
+  if (hasCardItems || hasCardSr) {
+    const unassCard = getUnassignedCardPoolCount(d);
+    const cardTs = Number(sr.card?.uploadedAt) || 0;
+    const cardTime = cardTs ? ` (${fmtSharedTime(cardTs)})` : "";
+    const cardMeta = hasCardSr
+      ? `File Thẻ mới nhất: ${sr.card.fileName || "Báo cáo Thẻ"}${cardTs ? ` • đẩy lúc ${fmtSharedTime(cardTs)}` : ""}${sr.card.by ? ` bởi ${sr.card.by}` : ""}`
+      : `Có ${getCardPickItems(d).length} khoản thẻ trong ngày`;
+    const act = hasCardItems ? `openCardPickModal(${dayNum}, false)` : `managerApplyLatestSharedReport(${dayNum}, 'card')`;
+    const lockAttr = (!hasCardItems && disAttr) ? disAttr : "";
+    btns.push(`<button type="button" class="btn-white btn-sm" style="${pillStyle(unassCard > 0 ? "#eff6ff" : "#f8fafc", unassCard > 0 ? "#93c5fd" : "#cbd5e1", "#1d4ed8")}" ${lockAttr} data-act-click="${act}" title="${escXml(`${cardMeta}${unassCard > 0 ? ` • Còn ${unassCard} khoản chưa gán vào bảng — bấm để gán cho NV` : " — bấm để xem & gán khoản cho NV"}`)}">💳 BC Thẻ${escXml(cardTime)}${unassCard > 0 ? ` • <strong>${unassCard}</strong> chưa gán` : ""}</button>`);
+  }
+
+  const ckRep = d.ckDvReport;
+  const hasCkRep = !!(ckRep && typeof ckRep === "object" && ((Array.isArray(ckRep.items) && ckRep.items.length > 0) || Number(ckRep.total) > 0));
+  if (hasCkRep) {
+    const unclaimedCk = getUnclaimedCkDvCount(d);
+    const ckTs = Number(ckRep.uploadedAt) || 0;
+    const ckTime = ckTs ? ` (${fmtSharedTime(ckTs)})` : "";
+    const ckMeta = `BC CK DV mới nhất: ${ckRep.fileName || "Sao kê CK DV"}${ckTs ? ` • nạp lúc ${fmtSharedTime(ckTs)}` : ""} • ${fmt(ckRep.total || 0)}đ`;
+    btns.push(`<button type="button" class="btn-white btn-sm" style="${pillStyle(unclaimedCk > 0 ? "#f5f3ff" : "#f8fafc", unclaimedCk > 0 ? "#c4b5fd" : "#cbd5e1", "#6d28d9")}" data-act-click="openCkDvDetailModal(${dayNum})" title="${escXml(`${ckMeta}${unclaimedCk > 0 ? ` • Còn ${unclaimedCk} khoản chưa NV nào nhận — bấm để gán cho NV` : " — bấm để xem & gán khoản cho NV"}`)}">🏦 BC CK DV${escXml(ckTime)}${unclaimedCk > 0 ? ` • <strong>${unclaimedCk}</strong> chưa gán` : ""}</button>`);
+  }
+
+  [["erp", "📱 BC ERP", "#0f766e", "#99f6e4", "#f0fdfa"], ["bccs", "📡 BC BCCS2", "#0369a1", "#bae6fd", "#f0f9ff"]].forEach(([type, icoLbl, fg, bd, bg]) => {
+    const rep = sr[type];
+    if (!rep || !rep.text) return;
+    const ts = Number(rep.uploadedAt) || 0;
+    const tip = `${SHARED_TYPE_LABEL[type] || type.toUpperCase()} mới nhất trong ngày: ${rep.fileName || "file báo cáo"}${ts ? ` • đẩy lúc ${fmtSharedTime(ts)}` : ""}${rep.by ? ` bởi ${rep.by}` : ""} — bấm để xem đối soát / áp cho nhân viên`;
+    btns.push(`<button type="button" class="btn-white btn-sm" style="${pillStyle(bg, bd, fg)}" ${disAttr || ""} data-act-click="managerApplyLatestSharedReport(${dayNum}, '${type}')" title="${escXml(tip)}">${icoLbl}${ts ? ` (${escXml(fmtSharedTime(ts))})` : ""}</button>`);
+  });
+
+  if (!btns.length) return "";
+  return `<div class="mgr-latest-reps-wrap admin-only-ui" style="display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap;"><span style="font-size:12px; color:#475569; font-weight:600;">📄 BC mới nhất:</span>${btns.join("")}</div>`;
+}
+
 export function fmtCrmK(amt) {
   const v = Math.round(Number(amt) || 0);
   return v % 1000 === 0 ? `${(v / 1000).toLocaleString("vi-VN")}K` : `${fmt(v)}đ`;

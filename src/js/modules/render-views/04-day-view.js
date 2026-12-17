@@ -14,7 +14,7 @@ import { getVisibleStaffIndices, hasStaffDayData } from "./02-render-views.js";
 import { getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 import { renderDayDepositGridHtml, renderDayManagerBottomHtml, renderDayStaffTableHtml } from "./05-day-tables.js";
 import { renderDiffWarnBar } from "./07-summary-settings-views.js";
-import { getHd098Store, getSharedReportsForDay, isSharedReportFresh, renderSharedPullButton } from "../reports-import/00-reports-core-helpers.js";
+import { getHd098Store, getSharedReportsForDay, isSharedReportFresh, renderManagerLatestReportsBar, renderSharedPullButton } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { showAllStaffCols } from "../state/render.js";
 import { getActiveStaffSelfEditIdx, getStaffDayEditRestriction, getStaffEditBlockReason, isPinnedPersonalStaffAccount, isStaffCloudAccount, isStaffSlotSoftLocked } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -217,6 +217,7 @@ export function renderDayUploadBarHtml(dv) {
         <span>📤</span><span>Kéo thả file hoặc tải lên</span><small class="dz-sub">ERP • Thẻ • BCCS2 • CK DV</small>
       </button>
       ${renderSharedPullButton(dv.dayNum, dv.toolbarDisAttr)}
+      ${renderManagerLatestReportsBar(dv.dayNum, dv.disAttr)}
 
       <div style="margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <div class="day-action-dd-wrap admin-only-ui">

@@ -1,5 +1,5 @@
 import { BM_ROWS } from "../pure/app-constants.js";
-import { activeCkDvDetailDay, cardPickCtx, setActiveCkDvDetailDay, setCardPickCtx } from "../state/reports-import.js";
+import { activeCkDvDetailDay, cardPickCtx, setActiveCkDvDetailDay, setCardPickCtx, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
@@ -10,12 +10,13 @@ import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { cleanIdStr, cleanTextCap, sanitizeCardPool } from "../pure/data-sanitize.js";
-import { clearMgrTouchedStaffOverlays, ensureCardClaimsArr, getCardPickItems, getPendingCardClaimState } from "./00-reports-core-helpers.js";
+import { clearMgrTouchedStaffOverlays, ensureCardClaimsArr, fmtSharedTime, getCardPickItems, getPendingCardClaimState } from "./00-reports-core-helpers.js";
 import { openUploadModal } from "./01-upload-parse-files.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { fmt } from "../pure/format-vn.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
+import { getCkAssignableSlots, renderCkDvDetailModal } from "./12-ckdv-claims.js";
+import { resolvePoolCardSuggestedSlot } from "./11b-manager-report-assign.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { setHtml } from "../core/safe-html.js";
@@ -23,7 +24,7 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 
 // ==================== POPUP XEM CHI TIẾT BÁO CÁO CK DV (CHỈ ĐỌC — KHÔNG SỬA TAY) ====================
 
-export function openCkDvDetailModal(dayNum, presetQuery) {
+export function openCkDvDetailModal(dayNum, presetQuery, onlyUnclaimed) {
   // NV quầy được XEM (chỉ đọc) danh sách CK DV đã nạp để tự đối soát số nhập tay của mình
   if (isStaffCloudAccount() && getActiveStaffSelfEditIdx(getMonthKey(), dayNum) < 0) {
     if (typeof openStaffErpUnlockModal === "function") openStaffErpUnlockModal(true);
@@ -32,6 +33,10 @@ export function openCkDvDetailModal(dayNum, presetQuery) {
   setActiveCkDvDetailDay(dayNum);
   const sEl = document.getElementById("ckDvDetailSearch");
   if (sEl) sEl.value = presetQuery || "";
+  const wantUnclaimed = !isStaffCloudAccount() && !!onlyUnclaimed;
+  setCkDvOnlyUnclaimedFilter(wantUnclaimed);
+  const chkUnclaimed = document.getElementById("ckDvOnlyUnclaimed");
+  if (chkUnclaimed) chkUnclaimed.checked = wantUnclaimed;
   const ckEl = document.getElementById("ckDvDetailModal");
   if (ckEl && ckEl.dataset) ckEl.dataset.targetMk = getMonthKey();
   renderCkDvDetailModal();
@@ -248,28 +253,35 @@ export function ensureCardPickModalEl() {
       <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
         <input type="text" id="cardPickSearch" placeholder="🔍 Tìm theo nội dung, mã giao dịch, số tiền hoặc tên NV..." data-act-input="debouncedRenderCardPickModal()" style="flex:1 1 260px; padding:6px 10px; border-radius:6px;" />
         <label id="cardPickPendWrap" style="font-size:13px; display:flex; gap:5px; align-items:center;"><input type="checkbox" id="cardPickOnlyPending" data-act-change="setCardPickOnlyPending(this.checked)" /> Chỉ hiện yêu cầu chờ duyệt</label>
+        <label id="cardPickUnassignedWrap" style="font-size:13px; display:none; gap:5px; align-items:center;"><input type="checkbox" id="cardPickOnlyUnassigned" data-act-change="setCardPickOnlyUnassigned(this.checked)" /> Chỉ hiện chưa vào bảng</label>
       </div>
+      <div id="cardPickBatchBar" style="display:none; margin-bottom:8px; padding:7px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; font-size:12.5px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
       <div class="card-pick-scroll" style="max-height:52vh; overflow:auto; border:1px solid var(--border); border-radius:6px;">
         <table>
-          <thead><tr><th style="width:38px;">STT</th><th style="width:150px;">Hình thức</th><th class="left">Nội dung / chi tiết giao dịch</th><th style="width:110px;">Số tiền</th><th style="width:130px;">NV đang giữ</th><th style="width:190px;">Nhận khoản / duyệt</th></tr></thead>
+          <thead><tr><th style="width:38px;">STT</th><th style="width:150px;">Hình thức</th><th class="left">Nội dung / chi tiết giao dịch</th><th style="width:110px;">Số tiền</th><th style="width:130px;">NV đang giữ</th><th id="cardPickActTh" style="width:230px;">Nhận khoản / duyệt</th></tr></thead>
           <tbody id="cardPickTbody"></tbody>
         </table>
       </div>
       <div id="cardPickFooter" style="margin-top:9px; padding:8px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:6px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
-      <div class="modal-footer"><button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeCardPickModal()">Đóng</button></div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="btn-blue" id="btnReuploadCard" data-act-click="reuploadCardFromModal()">⬆ Nạp file Thẻ mới</button>
+        <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeCardPickModal()">Đóng</button>
+      </div>
     </div>`);
   document.body.appendChild(el);
   return el;
 }
-export function openCardPickModal(dayNum, onlyPending) {
+export function openCardPickModal(dayNum, onlyPending, onlyUnassigned) {
   if (isStaffCloudAccount() && getActiveStaffSelfEditIdx(getMonthKey(), dayNum) < 0) {
     if (typeof openStaffErpUnlockModal === "function") openStaffErpUnlockModal(true);
     return;
   }
   const el = ensureCardPickModalEl();
-  setCardPickCtx({ dayNum, onlyPending: !!onlyPending, targetMk: getMonthKey() });
+  const isStaff = isStaffCloudAccount();
+  setCardPickCtx({ dayNum, onlyPending: !!onlyPending, onlyUnassigned: !isStaff && !!onlyUnassigned, targetMk: getMonthKey() });
   const s = document.getElementById("cardPickSearch"); if (s) s.value = "";
   const op = document.getElementById("cardPickOnlyPending"); if (op) op.checked = !!onlyPending;
+  const ou = document.getElementById("cardPickOnlyUnassigned"); if (ou) ou.checked = !isStaff && !!onlyUnassigned;
   renderCardPickModal();
   el.classList.add("open");
 }
@@ -277,6 +289,35 @@ export function closeCardPickModal() {
   setCardPickCtx(null);
   const el = document.getElementById("cardPickModal");
   if (el) el.classList.remove("open");
+}
+function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked, isStaff, mySlot, nameOf, assignSlots) {
+  const escId = escXml(cleanIdStr(it.id));
+  if (isStaff) {
+    if (mySlot < 0) return "—";
+    if (owner === mySlot && !it.poolOnly) return `<span class="ck-claim-chip is-mine">✔ Của bạn</span>`;
+    const mine = (Array.isArray(d.cardClaims?.[mySlot]) ? d.cardClaims[mySlot] : []).some(c => c.id === it.id);
+    const others = claims.filter(c => c.slot !== mySlot);
+    return `<label class="ck-claim-me"><input type="checkbox" ${mine ? "checked" : ""} ${locked ? "disabled" : ""} data-act-change="toggleMyCardClaim(${dayNum}, '${escId}', this)"> Của tôi (lên hộ)</label>`
+      + others.map(c => `<span class="ck-claim-chip">⏳ ${escXml(nameOf(c.slot))} xin nhận</span>`).join("");
+  }
+  const pendHtml = claims.map(c => `<div class="card-claim-req ${c.dup ? "is-dup" : ""}">⏳ <strong>${escXml(nameOf(c.slot))}</strong> xin nhận${c.dup ? (c.counted ? " (tính tạm)" : " (trùng)") : ""}
+          <span style="display:inline-flex; gap:3px;"><button type="button" class="btn-green btn-sm" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escId}', true)">✓ Duyệt</button><button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escId}', false)">✕ Từ chối</button></span></div>`).join("");
+  if (locked) return pendHtml || `<span style="color:#94a3b8;">—</span>`;
+
+  const sugSlot = it.poolOnly ? resolvePoolCardSuggestedSlot(m, dayNum, it) : -1;
+  const quickBtn = (it.poolOnly && sugSlot >= 0 && sugSlot <= 8)
+    ? `<button type="button" class="btn-blue btn-sm" data-act-click="managerQuickAssignPoolCard(${dayNum}, '${escId}', ${sugSlot})" title="Nạp ngay khoản này vào cột của ${escXml(nameOf(sugSlot))}">＋ Nạp cho ${escXml(nameOf(sugSlot))}</button>`
+    : "";
+  const candSlots = it.poolOnly ? assignSlots : assignSlots.filter(s => s !== owner);
+  const opts = candSlots.map(s => `<option value="${s}">${escXml(nameOf(s))}</option>`).join("");
+  const selLbl = it.poolOnly ? (sugSlot >= 0 ? "＋ Gán NV khác…" : "＋ Gán NV…") : "⇄ Chuyển NV…";
+  const selHtml = opts
+    ? `<select class="ck-assign-sel card-assign-sel" aria-label="Gán khoản thẻ ${fmt(it.amount)} đồng cho nhân viên" data-act-change="managerAssignCard(${dayNum}, '${escId}', this)"><option value="">${selLbl}</option>${opts}</select>`
+    : "";
+  const unassignBtn = !it.poolOnly
+    ? `<button type="button" class="btn-white btn-sm" style="border:1px solid #cbd5e1; color:#475569;" data-act-click="managerUnassignCardItem(${dayNum}, '${escId}')" title="Gỡ khoản này khỏi ${escXml(nameOf(owner))} về lại danh sách chưa gán">✕ Gỡ</button>`
+    : "";
+  return `${pendHtml}<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;${pendHtml ? " margin-top:4px;" : ""}">${quickBtn}${selHtml}${unassignBtn}</div>`;
 }
 export function renderCardPickModal() {
   if (!cardPickCtx) return;
@@ -294,40 +335,56 @@ export function renderCardPickModal() {
     ? `${escXml((it.staffIdx >= 0 ? nameOf(it.staffIdx) : "") || it.ownerName || "Chưa rõ NV")}<br><small style="color:#b45309;">(chưa nạp vào bảng)</small>`
     : escXml(nameOf(Number(it.staffIdx)));
   const labelOf = k => (BM_ROWS.find(r => r.key === k) || {}).label || k;
-  const pendWrap = document.getElementById("cardPickPendWrap"); if (pendWrap) pendWrap.style.display = isStaff ? "none" : "";
+
+  const pendWrap = document.getElementById("cardPickPendWrap"); if (pendWrap) pendWrap.style.display = isStaff ? "none" : "flex";
+  const unassWrap = document.getElementById("cardPickUnassignedWrap"); if (unassWrap) unassWrap.style.display = isStaff ? "none" : "flex";
+  const actTh = document.getElementById("cardPickActTh"); if (actTh) actTh.textContent = isStaff ? "Nhận khoản / duyệt" : "Gán NV / duyệt";
+  const btnUpCard = document.getElementById("btnReuploadCard");
+  if (btnUpCard) { btnUpCard.style.display = isStaff ? "none" : ""; btnUpCard.disabled = locked; }
+
+  const cardSr = d.sharedReports && d.sharedReports.card;
+  const cardSrInfo = (!isStaff && cardSr && cardSr.uploadedAt)
+    ? `<br>File Thẻ mới nhất: <strong>${escXml(cardSr.fileName || "Báo cáo Thẻ")}</strong> • Nạp lúc: <strong>${escXml(fmtSharedTime(cardSr.uploadedAt))}</strong>${cardSr.by ? ` bởi <strong>${escXml(cardSr.by)}</strong>` : ""}`
+    : "";
   document.getElementById("cardPickTitle").textContent = `💳 Khoản thanh toán thẻ — Ngày ${dayNum}/${currentMonth}/${currentYear}`;
   setHtml(document.getElementById("cardPickSub"), isStaff
     ? (mySlot < 0 ? "Nhập Mã NV để chọn khoản của bạn." : `Tìm khoản thẻ do <strong>nhân viên khác lên hộ</strong> cho bạn rồi tích <strong>"Của tôi"</strong>: số tiền được tính tạm ngay vào phần chốt tiền của bạn (và trừ tạm khỏi người đang giữ). Quản lý sẽ duyệt sau để chốt chính thức.`)
-    : `Các yêu cầu <strong>⏳ chờ duyệt</strong>: bấm <strong>✓ Duyệt</strong> để chuyển hẳn khoản sang NV xin nhận (tự trừ khỏi NV đang giữ), hoặc <strong>✕ Từ chối</strong> để trả khoản về như cũ.`);
+    : `Chọn nhân viên ở ô <strong>«＋ Gán NV…»</strong> / <strong>«⇄ Chuyển NV…»</strong> (hoặc bấm <strong>＋ Nạp cho…</strong>) để gán trực tiếp vào bảng. Yêu cầu <strong>⏳ chờ duyệt</strong>: bấm <strong>✓ Duyệt</strong> hoặc <strong>✕ Từ chối</strong>.${cardSrInfo}`);
+
+  const poolOnlyItems = items.filter(it => it && it.id && it.poolOnly);
+  const batchBar = document.getElementById("cardPickBatchBar");
+  if (batchBar) {
+    if (!isStaff && poolOnlyItems.length > 0) {
+      const poolSum = poolOnlyItems.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
+      const matchedPool = poolOnlyItems.filter(it => {
+        const s = resolvePoolCardSuggestedSlot(m, dayNum, it);
+        return s >= 0 && !((st.byId[it.id] || []).some(c => c.slot !== s));
+      });
+      batchBar.style.display = "flex";
+      setHtml(batchBar, `<span>⏳ Còn <strong>${poolOnlyItems.length}</strong> khoản thẻ chưa nạp vào bảng (<strong>${fmt(poolSum)} đ</strong>)</span>`
+        + (!locked && matchedPool.length ? `<button type="button" class="btn-blue btn-sm" data-act-click="managerAssignAllMatchedPoolCards(${dayNum})">📥 Nạp nhanh ${matchedPool.length} khoản theo tên thu ngân</button>` : ""));
+    } else {
+      batchBar.style.display = "none";
+      setHtml(batchBar, "");
+    }
+  }
+
   const q = stripAccentsVN((document.getElementById("cardPickSearch")?.value || "").trim());
   let rows = items.filter(it => it && it.id);
   if (!isStaff && cardPickCtx.onlyPending) rows = rows.filter(it => st.byId[it.id]);
+  if (!isStaff && cardPickCtx.onlyUnassigned) rows = rows.filter(it => it.poolOnly);
   if (q) rows = rows.filter(it => {
     const hay = stripAccentsVN(`${it.detail || ""} ${labelOf(it.key)} ${nameOf(it.staffIdx)} ${it.ownerName || ""} ${Math.round(Number(it.amount) || 0)}`);
     return q.split(/\s+/).every(tk => hay.includes(tk.replace(/[.,]/g, "")) || hay.replace(/[.,]/g, "").includes(tk.replace(/[.,]/g, "")));
   });
-  // khoản có yêu cầu lên đầu
-  // NV quầy — khoản đang xin nhận lên đầu, rồi đến khoản của NV khác (để tích), khoản của chính mình xuống cuối
-  const rankOf = it => (st.byId[it.id] ? 2 : 0) + ((isStaff && Number(it.staffIdx) !== mySlot) ? 1 : 0);
+  const rankOf = it => (st.byId[it.id] ? 4 : 0) + (isStaff ? ((Number(it.staffIdx) !== mySlot) ? 1 : 0) : (it.poolOnly ? 2 : 0));
   rows.sort((a, b) => rankOf(b) - rankOf(a));
+  const assignSlots = isStaff ? [] : getCkAssignableSlots(m, dayNum);
   const tbody = document.getElementById("cardPickTbody");
   setHtml(tbody, rows.length ? rows.map((it, i) => {
     const claims = st.byId[it.id] || [];
     const owner = Number(it.staffIdx);
-    let act = "";
-    if (isStaff) {
-      if (mySlot < 0) act = "—";
-      else if (owner === mySlot) act = `<span class="ck-claim-chip is-mine">✔ Của bạn</span>`;
-      else {
-        const mine = (Array.isArray(d.cardClaims?.[mySlot]) ? d.cardClaims[mySlot] : []).some(c => c.id === it.id);
-        const others = claims.filter(c => c.slot !== mySlot);
-        act = `<label class="ck-claim-me"><input type="checkbox" ${mine ? "checked" : ""} ${locked ? "disabled" : ""} data-act-change="toggleMyCardClaim(${dayNum}, '${escXml(it.id)}', this)"> Của tôi (lên hộ)</label>`
-          + others.map(c => `<span class="ck-claim-chip">⏳ ${escXml(nameOf(c.slot))} xin nhận</span>`).join("");
-      }
-    } else {
-      act = claims.map(c => `<div class="card-claim-req ${c.dup ? "is-dup" : ""}">⏳ <strong>${escXml(nameOf(c.slot))}</strong> xin nhận${c.dup ? (c.counted ? " (tính tạm)" : " (trùng)") : ""}
-          <span style="display:inline-flex; gap:3px;"><button type="button" class="btn-green btn-sm" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escXml(it.id)}', true)">✓ Duyệt</button><button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escXml(it.id)}', false)">✕ Từ chối</button></span></div>`).join("") || `<span style="color:#94a3b8;">—</span>`;
-    }
+    const act = renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked, isStaff, mySlot, nameOf, assignSlots);
     const rowCls = claims.length ? (claims.some(c => c.dup) ? "ck-row-dup" : "card-row-pending") : (isStaff && owner === mySlot ? "ck-row-mine" : "");
     return `<tr class="${rowCls}">
       <td class="center">${i + 1}</td>
@@ -346,7 +403,8 @@ export function renderCardPickModal() {
   } else {
     const ids = Object.keys(st.byId);
     const dup = Object.values(st.byId).filter(a => a.length > 1).length;
-    setHtml(foot, `<span>⏳ Yêu cầu chờ duyệt: <strong>${ids.length}</strong> khoản${dup ? ` • <span style="color:#b91c1c;">⚠ ${dup} khoản bị 2 NV cùng xin</span>` : ""}</span><span>Tổng ${items.length} khoản thẻ trong ngày</span>`);
+    const unassCnt = poolOnlyItems.length;
+    setHtml(foot, `<span>⏳ Yêu cầu chờ duyệt: <strong>${ids.length}</strong> khoản${unassCnt ? ` • Chưa vào bảng: <strong style="color:#b45309;">${unassCnt}</strong>` : ""}${dup ? ` • <span style="color:#b91c1c;">⚠ ${dup} khoản bị 2 NV cùng xin</span>` : ""}</span><span>Tổng ${items.length} khoản thẻ trong ngày</span>`);
   }
 }
 export async function toggleMyCardClaim(dayNum, id, el) {

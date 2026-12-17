@@ -78,8 +78,11 @@ export function setCardPickDebounceTimer(v) { return (cardPickDebounceTimer = v)
 export let activeCkDvDetailDay = null;
 export function setActiveCkDvDetailDay(v) { return (activeCkDvDetailDay = v); }
 
-export let cardPickCtx = null; // { dayNum, onlyPending }
+export let cardPickCtx = null; // { dayNum, onlyPending, onlyUnassigned }
 export function setCardPickCtx(v) { return (cardPickCtx = v); }
+
+export let ckDvOnlyUnclaimedFilter = false;
+export function setCkDvOnlyUnclaimedFilter(v) { return (ckDvOnlyUnclaimedFilter = !!v); }
 
 export let bankRecPendingFiles = []; // các file vừa đọc, chờ Quản lý bấm Lưu
 export function setBankRecPendingFiles(v) { return (bankRecPendingFiles = v); }

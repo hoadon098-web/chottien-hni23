@@ -1,4 +1,4 @@
-import { activeCkDvDetailDay } from "../state/reports-import.js";
+import { activeCkDvDetailDay, ckDvOnlyUnclaimedFilter, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
@@ -58,13 +58,18 @@ export async function managerDedupeCkDv(dayNum) {
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã gỡ ${r.removed} khoản trùng — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
 }
+export function setCkDvOnlyUnclaimed(checked) {
+  setCkDvOnlyUnclaimedFilter(!!checked);
+  renderCkDvDetailModal();
+}
+
 // Quản lý gán (hoặc chuyển) 1 khoản CK DV cho nhân viên — ô CK DV của NV tự cộng / trừ theo
 export function getCkAssignableSlots(m, dayNum) {
   const out = [];
   for (let s = 0; s < 9; s++) {
     if (hasStaffDayData(dayNum, s) || isConfiguredSlot(getEffectiveStaffForDay(m, dayNum, s))) out.push(s);
   }
-  return out;
+  return out.length ? out : [0, 1, 2, 3, 4, 5, 6, 7, 8];
 }
 export async function managerAssignCk(dayNum, id, el) {
   const raw = el ? String(el.value || "") : "";
@@ -453,6 +458,12 @@ export function renderCkDvDetailModal() {
   const tbody = document.getElementById("ckDvDetailTbody");
   const subEl = document.getElementById("ckDvDetailSub");
   const footEl = document.getElementById("ckDvDetailFooterInfo");
+  const unclWrap = document.getElementById("ckDvUnclaimedWrap");
+  if (unclWrap) unclWrap.style.display = rep && !isStaffViewer ? "inline-flex" : "none";
+  const unclCb = document.getElementById("ckDvOnlyUnclaimed");
+  if (unclCb) unclCb.checked = !!ckDvOnlyUnclaimedFilter;
+  const claimTh = document.getElementById("ckDvClaimTh");
+  if (claimTh) claimTh.textContent = isStaffViewer ? "NV xác nhận" : "NV nhận / Gán NV";
 
   if (!rep) {
     subEl.textContent = "Chưa nạp file Báo cáo CK DV cho ngày này.";
@@ -464,27 +475,40 @@ export function renderCkDvDetailModal() {
   }
 
   const timeStr = rep.uploadedAt ? new Date(rep.uploadedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
+  const lastCkLog = Array.isArray(d.dayLog)
+    ? [...d.dayLog].reverse().find(x => x && x.who && (/CK\s*DV/i.test(String(x.msg || "")) || (rep.fileName && String(x.msg || "").includes(rep.fileName))))
+    : null;
+  const whoStr = lastCkLog && lastCkLog.who ? ` • Người đẩy: <strong>${escXml(lastCkLog.who)}</strong>` : "";
   setHtml(subEl, isStaffViewer
-    ? `☑ Tích <strong>«Của tôi»</strong> cho các khoản chuyển khoản của bạn — số tiền tự cộng vào ô CK DV ở Bảng I (vẫn sửa tay được).` + `<br/>File nguồn: <strong>${escXml(rep.fileName || "")}</strong>${timeStr ? ` • Nạp lúc: <strong>${escXml(timeStr)}</strong>` : ""}`
-    : `🔒 <strong>Chế độ chỉ đọc (không sửa tay):</strong> Tổng tiền được cộng trực tiếp từ từng dòng cột <strong>Ghi có</strong> (bỏ qua dòng Tổng cộng cuối file). Có giao dịch mới thì bấm <strong>[⬆ Nạp thêm file mới]</strong> — chỉ gộp thêm khoản mới, không mất khoản cũ.` +
-    `<br/>👤 Gán khoản cho NV: chọn tên ở ô <strong>«＋ Gán NV…»</strong> cuối mỗi dòng (ô CK DV của NV tự cộng); bấm ✕ trên tên để bỏ.` +
-    `<br/>File nguồn: <strong>${escXml(rep.fileName || "")}</strong>${timeStr ? ` • Nạp lúc: <strong>${escXml(timeStr)}</strong>` : ""}`);
+    ? `☑ Tích <strong>«Của tôi»</strong> cho các khoản chuyển khoản của bạn — số tiền tự cộng vào ô CK DV ở Bảng I (vẫn sửa tay được).` + `<br/>File nguồn: <strong>${escXml(rep.fileName || "")}</strong>${timeStr ? ` • Nạp lúc: <strong>${escXml(timeStr)}</strong>` : ""}${whoStr}`
+    : `👤 <strong>Gán / Chuyển khoản cho NV:</strong> chọn tên ở ô <strong>«＋ Gán NV…»</strong> cuối mỗi dòng (ô CK DV của NV tự cộng); bấm ✕ trên tên NV để gỡ.` +
+    `<br/>🔒 <strong>Chế độ chỉ đọc (không sửa tay):</strong> Tổng tiền được cộng trực tiếp từ từng dòng cột <strong>Ghi có</strong> (bỏ qua dòng Tổng cộng cuối file). Có giao dịch mới thì bấm <strong>[⬆ Nạp thêm file mới]</strong> — chỉ gộp thêm khoản mới, không mất khoản cũ.` +
+    `<br/>File nguồn: <strong>${escXml(rep.fileName || "")}</strong>${timeStr ? ` • Nạp lúc: <strong>${escXml(timeStr)}</strong>` : ""}${whoStr}`);
 
   const allItems = Array.isArray(rep.items) ? rep.items : [];
+  const idMap = buildCkItemIdMap(allItems);
+  const claimsBy = getCkClaimantsMap(d);
+
   const qRaw = (document.getElementById("ckDvDetailSearch")?.value || "").trim();
   const qTokens = qRaw ? compileSearchTokens(qRaw.split(/\s+/).filter(Boolean)) : [];
-  const items = qTokens.length
+  const qFiltered = qTokens.length
     ? allItems.filter(it => {
-        const hay = stripAccentsVN(`${it.date || ""} ${it.counterAcc || ""} ${it.ref || ""} ${it.desc || ""}`);
+        const cid = idMap.get(it) || "";
+        const claimNames = (claimsBy[cid] || []).map(c => {
+          const slotIdx = typeof c === "number" ? c : Number(c?.slot);
+          const st = Number.isInteger(slotIdx) ? getEffectiveStaffForDay(m, dayNum, slotIdx) : null;
+          return `${st?.name || ""} ${st?.fullName || ""}`.trim();
+        }).filter(Boolean).join(" ");
+        const hay = stripAccentsVN(`${it.date || ""} ${it.counterAcc || ""} ${it.ref || ""} ${it.desc || ""} ${claimNames}`);
         const amtStr = String(Math.abs(Math.round(Number(it.amount) || 0)));
         return qTokens.every(tk => tk.numVal !== null
           ? (amtStr.includes(tk.targetStr) || (tk.digitsOnly.length >= 3 && hay.includes(tk.digitsOnly)))
           : hay.includes(tk.noAcc));
       })
     : allItems;
-
-  const idMap = buildCkItemIdMap(allItems);
-  const claimsBy = getCkClaimantsMap(d);
+  const items = (!isStaffViewer && ckDvOnlyUnclaimedFilter)
+    ? qFiltered.filter(it => (claimsBy[idMap.get(it)] || []).length !== 1)
+    : qFiltered;
   const mySlotCk = isStaffViewer ? getActiveStaffSelfEditIdx(getMonthKey(), dayNum) : -1;
   const assignSlots = isStaffViewer ? [] : getCkAssignableSlots(m, dayNum);
   const txDupN = countCkDvTxDuplicates(allItems);

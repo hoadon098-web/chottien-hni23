@@ -23,7 +23,7 @@ export function clearCloudProjWriteCache(mk, dk) {
   if (!mk) { cloudProjWriteCache.clear(); return; }
   const pre = dk === undefined || dk === null ? `${mk}/` : null;
   for (const key of Array.from(cloudProjWriteCache.keys())) {
-    if (pre ? key.startsWith(pre) : (key === `${mk}/pub/${dk}` || key.startsWith(`${mk}/slot/`) && key.endsWith(`/${dk}`))) {
+    if (pre ? key.startsWith(pre) : (key === `${mk}/pub/${dk}` || key === `${mk}/sh/${dk}` || key.startsWith(`${mk}/slot/`) && key.endsWith(`/${dk}`))) {
       cloudProjWriteCache.delete(key);
     }
   }
@@ -100,16 +100,29 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
       }
       // Khi bỏ qua dayPublic, slotMergedAt mới đã tới máy NV qua daySlots/$s vừa ghi -> vẫn ghi nhận vào bộ nhớ.
       pendingCache.push([pubKey, { sigNoMerge: pubSigNoMerge, slotMergedAt: { ...(pubObj.slotMergedAt || {}) } }]);
-      if (!dObj.locked && Array.isArray(dObj.bccsCcqItems) && dObj.bccsCcqItems.length > 0) {
+      const hasSharedData = !dObj.locked && (
+        (Array.isArray(dObj.bccsCcqItems) && dObj.bccsCcqItems.length > 0) ||
+        (Array.isArray(dObj.cardPool) && dObj.cardPool.length > 0) ||
+        !!dObj.ckDvReport ||
+        !!(dObj.sharedReports && typeof dObj.sharedReports === "object" && Object.keys(dObj.sharedReports).length > 0)
+      );
+      if (hasSharedData) {
         const shStr = JSON.stringify(extractSharedDaySlice(dObj));
-        up[`months/${mk}/dayShared/${dk}`] = {
-          payload: shStr,
-          updatedAt: srvTs,
-          updatedBy: who,
-          clientId: CLOUD_CLIENT_ID,
-          byManager: true
-        };
-        hasOps = true;
+        if (shStr.length <= 485000) {
+          const shKey = `${mk}/sh/${dk}`;
+          const prevSh = cloudProjCacheGet(shKey);
+          if (!prevSh || prevSh.sig !== shStr) {
+            up[`months/${mk}/dayShared/${dk}`] = {
+              payload: shStr,
+              updatedAt: srvTs,
+              updatedBy: who,
+              clientId: CLOUD_CLIENT_ID,
+              byManager: true
+            };
+            hasOps = true;
+            pendingCache.push([shKey, shStr]);
+          }
+        }
       }
     });
   }

@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V19.5` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V20.0` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ kèm theo ghi chú ở **Mục VII**.
 
@@ -123,8 +123,9 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 ### 3. Đối soát, phân xử tranh chấp & thao tác hộ nhân viên
 - **Hộp thoại Đối soát Quản lý vs. Nhân viên (`#managerReconcileModal`):** Khi Quản lý nạp lại báo cáo mà cột nhân viên trên bảng đã có số khác, bảng đối soát sẽ hiển thị từng nhân viên lệch. Bạn có thể bấm **`☑ Chọn tất cả dòng lệch`** để ghi đè theo báo cáo, chọn từng dòng, hoặc bấm **`Chỉ xem đối soát (Không sửa gì)`**.
 - **Công tắc `Dòng BC`:** Mặc định ở trạng thái **`Đã khóa`** để tránh gõ nhầm đè lên số liệu từ báo cáo ERP / Thẻ / DV 098. Khi thực sự cần chỉnh sửa tay (ví dụ điều chỉnh ngoại lệ có lý do), Quản lý gạt công tắc sang **`Mở sửa`**, sửa xong nhớ gạt khóa lại.
-- **Phân xử Thẻ & `Lên hộ`:** Bấm vào huy hiệu Thẻ trên bảng để mở chi tiết từng giao dịch: chuyển giao dịch từ nhân viên này sang nhân viên khác, hoặc **Duyệt / Từ chối** các yêu cầu `Lên hộ` của nhân viên (nếu từ chối sẽ hoàn nguyên tự động số tạm tính).
-- **Phân xử `CK DV` & dòng `Trùng`:** Mở chi tiết `CK DV` để xem giao dịch. Nếu có khoản bị gắn nhãn **`⚠ Trùng`** (`2 NV cùng chọn`), bấm nút **`✕`** cạnh tên nhân viên không đúng để giữ lại cho người đúng; hoặc dùng **`＋ Gán NV…`**, hoặc bấm **`🚫 Bỏ khỏi DS`** (nhập lý do) với khoản không thuộc quầy.
+- **Báo cáo đẩy lên cuối cùng trong ngày (`📄 BC mới nhất`):** Ngay dưới khu vực upload ngày, Quản lý thấy trực tiếp các file **Bán hàng (`ERP`), `Thẻ`, `BCCS2`, `CK DV`** mới nhất đã đẩy lên trong ngày kèm tên người đẩy, giờ đẩy và số khoản chưa gán — bấm để xem hoặc áp dụng thẳng (không bị giới hạn 15 phút như màn Nhân viên).
+- **Phân xử, gán & chuyển khoản Thẻ (`Lên hộ` & chưa vào bảng):** Bấm vào huy hiệu Thẻ trên bảng (hoặc nút **`👤 Gán thẻ NV`** / badge **`X khoản`** từng ô) để mở danh sách giao dịch thẻ trong ngày: gán nhanh **`＋ Nạp cho <NV>`** theo tên thu ngân gợi ý, **`📥 Nạp nhanh … khoản theo tên thu ngân`**, chọn **`＋ Gán NV…`** / **`⇄ Chuyển NV…`** để gán trực tiếp hoặc chuyển sang nhân viên khác, bấm **`✕ Gỡ`** để đưa về danh sách chưa gán, tick **`Chỉ hiện chưa vào bảng`**, hoặc **Duyệt / Từ chối** các yêu cầu `Lên hộ`. Kể cả khi file Thẻ nạp vào chưa khớp nhân sự nào, app vẫn tự lưu các khoản vào danh sách chờ để Quản lý gán dần.
+- **Phân xử, gán & lọc khoản `CK DV`:** Bấm **`👤 Gán NV`** trên dòng `CK DV` (hoặc huy hiệu `CK DV` / badge **`X khoản`** ở từng ô nhân viên) để xem sao kê; bật **`Chỉ hiện khoản chưa gán / trùng`** để lọc nhanh giao dịch chưa ai nhận hoặc bị trùng, tìm theo cả **tên NV đã gán**; dùng **`＋ Gán NV…`** ở cuối mỗi dòng (hỗ trợ đủ cả 9 ô `NV1..NV9`) hoặc **`✕`** để chuyển/gỡ, và **`🚫 Bỏ khỏi DS`** với khoản không thuộc quầy.
 - **Xóa ghi chú nhân viên:** Tại mục tổng hợp ghi chú nhân viên trong ca (hoặc trong hộp thoại nhận tiền), bấm **`✕ Xóa`** ngay cạnh ghi chú nếu muốn xóa sạch ghi chú cũ (đồng bộ xóa cả trên Cloud, không bị khôi phục ngược; có thể `Ctrl + Z` nếu bấm nhầm).
 - **Phân biệt 2 chế độ chuyển giao diện nhân viên:**
   - **`Chuyển sang NV`** (trên thanh tiêu đề phải): làm việc thay mặt cho 1 nhân viên cụ thể — **mọi số liệu & xác nhận đều lưu thật và đồng bộ Cloud**. Xong việc bấm **`Về Quản lý`**.
@@ -246,6 +247,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V20.0` | 12/2026 | Bổ sung chức năng cho **Quản lý**: thanh **`📄 BC mới nhất`** dưới khu upload để xem & áp trực tiếp báo cáo cuối ngày (`ERP`, `Thẻ`, `BCCS2`, `CK DV`, không giới hạn 15 phút); trong chi tiết **Thanh toán Thẻ (`#cardPickModal`)** thêm gán nhanh **`＋ Nạp cho <NV>`**, **`📥 Nạp nhanh … khoản theo tên thu ngân`**, **`＋ Gán NV…` / `⇄ Chuyển NV…`**, **`✕ Gỡ`**, bộ lọc **`Chỉ hiện chưa vào bảng`**, tự giữ danh sách khoản Thẻ chờ gán kể cả khi chưa khớp nhân sự nào và nhắc việc trong `mgrTodo`; trong chi tiết **`CK DV` (`#ckDvDetailModal`)** thêm badge **`X khoản`** từng ô, nút **`👤 Gán NV`**, lọc **`Chỉ hiện khoản chưa gán / trùng`**, tìm theo **tên NV đã gán** và hỗ trợ đủ 9 ô `NV1..NV9`; mở rộng đồng bộ Cloud `dayShared`. |
 | `V19.5` | 12/2026 | Đồng bộ tài liệu hướng dẫn (`HUONG_DAN_SU_DUNG.md`, `HUONG_DAN_NHAN_VIEN.md`, `README.md`, `worker/README.md`): chuẩn hóa quy tắc NV chỉ sửa hôm nay trước **23:00** giờ VN, bộ **13 file Web PWA** (`10` file nền + `3` gói JS tải lười vẫn chạy offline `file://`), **10 dòng mở**, in PDF trên điện thoại từ `V19.1`, tách lịch sử bản cũ sang `CHANGELOG.md`, thêm hướng dẫn bootstrap & bảo mật Firebase HTTP Referrer / App Check / tra cứu mã đăng nhập qua Gateway. |
 | `V19.4` | 12/2026 | Không đổi cách dùng (sửa unit test hỏng trong khung 23h–24h giờ VN). |
 | `V19.3` | 12/2026 | Không đổi cách dùng (chuyển sang repo public `chottien-hni23`, làm sạch dữ liệu mẫu). |

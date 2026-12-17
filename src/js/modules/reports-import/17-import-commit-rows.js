@@ -19,16 +19,42 @@ import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-m
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { managerPreviewStaffMode, undoHistoryStack } from "../state/undo-auth-admin.js";
 import { matchCcqPairs, matchCcqPairsDetailed } from "./06-import-commit.js";
-import { mergeCardPoolInto } from "./11-card-claims.js";
+import { mergeCardPoolInto, openCardPickModal } from "./11-card-claims.js";
 import { openBccsCcqModal } from "./07-bccs-ccq.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
 import { saveDayUndoSnapshot } from "./05-staff-matching.js";
 import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
-import { setLastUploadCommitOutcome } from "../state/reports-import.js";
+import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
 import { staffConfigUnlocked } from "../state/print-export-storage.js";
+import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+
+export function saveUnmatchedCardPoolForManager(day, payload, d) {
+  if (!d || payload?.type !== "card" || !Array.isArray(payload.cardPoolItems) || !payload.cardPoolItems.length) return false;
+  const added = mergeCardPoolInto(d, payload.cardPoolItems);
+  let wroteShared = false;
+  if (payload.sharedReportDraft && payload.sharedReportDraft.text) {
+    if (!d.sharedReports || typeof d.sharedReports !== "object") d.sharedReports = {};
+    const upTs = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+    d.sharedReports.card = {
+      text: payload.sharedReportDraft.text,
+      fileName: payload.sharedReportDraft.fileName,
+      uploadedAt: upTs,
+      by: payload.sharedReportDraft.by
+    };
+    d.sharedReports = sanitizeSharedReports(d.sharedReports);
+    wroteShared = true;
+  }
+  setLastUploadCommitOutcome("reconciled_only");
+  if (added > 0 || wroteShared) saveDB(`${getMonthKey()}/day/${day}`);
+  closeUploadModal();
+  renderApp();
+  showQuickToast(`💳 Đã lưu ${payload.cardPoolItems.length} khoản thẻ vào danh sách chung — chọn nhân viên để gán vào bảng`);
+  if (!smartMultiImportRunning) openCardPickModal(day, false);
+  return true;
+}
 
 export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames, targetSlotsFilter, reconcileMeta) {
   if (payload && payload.targetMk && getMonthKey() !== payload.targetMk) {
@@ -78,6 +104,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     // không nạp gì → trả lại mốc [Hoàn tác nạp] của lần nạp thật trước đó & bỏ bước hoàn tác rỗng
     d.undoSnapshot = prevDayUndoSnapshot;
     if (undoPushedEntry && undoHistoryStack[undoHistoryStack.length - 1] === undoPushedEntry) undoHistoryStack.pop();
+    if (!isStaffMode && saveUnmatchedCardPoolForManager(day, payload, d)) return;
     uiAlert("Không có dữ liệu nào được nạp vào bảng.");
     return;
   }

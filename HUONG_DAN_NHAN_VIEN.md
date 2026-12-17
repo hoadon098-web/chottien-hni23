@@ -23,7 +23,7 @@ Gõ nhanh được: `500k + 1.5tr - 250.000` rồi **Enter**.
 ## Hay gặp
 
 - **Lỡ xác nhận rồi mới thấy sai?** Bấm **Mở sửa lại** (khi Quản lý chưa khóa sổ), sửa xong xác nhận lại.
-- **Khoản CK DV của mình?** Bấm huy hiệu `CK DV` → tích **Của tôi**. Trùng với người khác thì Quản lý phân xử.
-- **Khách quẹt thẻ nhầm máy đồng nghiệp?** Mở danh sách thẻ → **Lên hộ** (Quản lý duyệt).
+- **Khoản CK DV của mình?** Bấm huy hiệu `CK DV` → tích **Của tôi**. Nếu trùng hoặc bạn chưa kịp tích, Quản lý có thể gán/phân xử trực tiếp cho nhân viên từ sao kê cuối ngày.
+- **Khách quẹt thẻ nhầm máy đồng nghiệp?** Mở danh sách thẻ → **Lên hộ** (Quản lý duyệt), hoặc báo Quản lý gán/chuyển trực tiếp trong danh sách Thẻ.
 - **Thông báo nổi che màn hình?** Chạm vào thông báo để tắt.
 - **Không sửa được số?** Chỉ sửa được số **hôm nay, trước 23h**. Từ 23h ngày tự khóa sửa; ngày cũ hoặc Quản lý đã khóa sổ cũng không sửa được → báo Quản lý.

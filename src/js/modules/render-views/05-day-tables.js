@@ -11,7 +11,7 @@ import { fmt, fmtSigned, getDiffClass, splitStaffNoteParts } from "../pure/forma
 import { normalizeStr } from "../pure/report-text.js";
 import { getMgrReceiptSig, getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
-import { getCkClaimantsMap, getPendingCardAdjByStaff, getPendingCardClaimState, renderBankDepositDayBadgeCore, renderHd098Btn } from "../reports-import/00-reports-core-helpers.js";
+import { getCkClaimantsMap, getPendingCardAdjByStaff, getPendingCardClaimState, getUnassignedCardPoolCount, getUnclaimedCkDvCount, renderBankDepositDayBadgeCore, renderHd098Btn } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
 import { expandPaymentGroups, showAllOtherRows, showAllStaffCols, showZeroPaymentRows } from "../state/render.js";
 import { getActiveStaffSelfEditIdx, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -127,6 +127,63 @@ export function renderDayStaffTableHtml(dv) {
 `;
 }
 
+export function renderManagerCkDvLabelHtml(dv, rowLabel, rowSum) {
+  const rep = dv.d.ckDvReport;
+  if (rep && typeof rep.total === "number") {
+    const diffCk = rowSum - rep.total;
+    const isMatch = (diffCk === 0);
+    const dupN = Object.values(getCkClaimantsMap(dv.d)).filter(a => a.length > 1).length;
+    const unclaimedCkN = getUnclaimedCkDvCount(dv.d);
+    const badgeText = (isMatch
+      ? `🔒 BC ${fmt(rep.total)}đ ✓`
+      : `🔒 BC ${fmt(rep.total)}đ · lệch ${fmtSigned(diffCk)}`) + (dupN ? ` • ⚠ ${dupN} trùng` : "");
+    const tipText = isMatch
+      ? `Tổng Ghi có từ file CK DV (${rep.count || 0} GD): ${fmt(rep.total)}đ — Không sửa tay, muốn cập nhật hãy Upload lại file. Đã khớp với tổng NV nhập tay! Bấm để xem chi tiết.`
+      : `Tổng Ghi có từ file CK DV (${rep.count || 0} GD): ${fmt(rep.total)}đ — Không sửa tay, muốn cập nhật hãy Upload lại file. Tổng NV nhập tay đang lệch ${fmtSigned(diffCk)}đ! Bấm để xem chi tiết.`;
+    const assignBtn = (!dv.isLocked && (unclaimedCkN > 0 || dupN > 0))
+      ? `<button type="button" class="btn-toggle-group ckdv-assign-btn" data-act-click="openCkDvDetailModal(${dv.dayNum},'',true)" title="Mở danh sách CK DV chưa gán / trùng để gán cho nhân viên">👤 Gán NV (${unclaimedCkN ? `${unclaimedCkN} chưa nhận` : `${dupN} trùng`})</button>`
+      : `<button type="button" class="btn-toggle-group ckdv-assign-btn" data-act-click="openCkDvDetailModal(${dv.dayNum})" title="Mở danh sách CK DV để gán / chuyển khoản cho nhân viên">👤 Gán NV</button>`;
+    return {
+      totalCellCls: isMatch ? "row-total ok" : "row-total err",
+      labelCellHtml: `<div class="ckdv-label-wrap">
+                    <strong>${rowLabel}</strong>
+                    <button type="button" class="ckdv-ro-badge ${isMatch ? 'is-ok' : 'is-err'}" data-act-click="openCkDvDetailModal(${dv.dayNum})" title="${escXml(tipText)}">${badgeText}</button>
+                    ${assignBtn}
+                  </div>`
+    };
+  }
+  return {
+    totalCellCls: "row-total",
+    labelCellHtml: `<div class="ckdv-label-wrap">
+                    <strong>${rowLabel}</strong>
+                    <button type="button" class="ckdv-ro-badge is-empty" ${dv.disAttr} data-act-click="openUploadModal(${dv.dayNum},'ck_dv')" title="Chưa nạp file CK DV — bấm để Upload báo cáo tài khoản dịch vụ (cộng cột Ghi có)">🔒 BC: Chưa nạp</button>
+                  </div>`
+  };
+}
+
+export function renderCardPickGroupBtnHtml(tv) {
+  const d = tv.dv.d;
+  const hasCards = (Array.isArray(d.cardItems) && d.cardItems.length > 0) || (Array.isArray(d.cardPool) && d.cardPool.length > 0);
+  if (tv.dv.isStaffRole) {
+    return hasCards
+      ? `<button type="button" class="btn-toggle-group card-pick-btn" data-act-click="@stop openCardPickModal(${tv.dv.dayNum})" title="Xem toàn bộ khoản thẻ trong ngày, tìm khoản NV khác lên hộ cho bạn">🔎 Khoản thẻ NV khác lên hộ</button>`
+      : "";
+  }
+  if (!hasCards) {
+    if (tv.dv.isLocked) return "";
+    if (d.sharedReports?.card?.text) {
+      return `<button type="button" class="btn-toggle-group card-assign-btn" data-act-click="@stop managerApplyLatestSharedReport(${tv.dv.dayNum},'card')" title="Lấy báo cáo Thanh toán Thẻ mới nhất đã đẩy lên trong ngày để đối soát &amp; gán NV">📥 Lấy BC Thẻ mới nhất</button>`;
+    }
+    return `<button type="button" class="btn-toggle-group card-assign-btn" data-act-click="@stop openUploadModal(${tv.dv.dayNum},'card')" title="Nạp báo cáo Thanh toán Thẻ để gán từng khoản cho NV">⬆ Nạp BC Thẻ</button>`;
+  }
+  const unloadedCount = getUnassignedCardPoolCount(d);
+  if (tv.cardPendCount) {
+    return `<button type="button" class="btn-toggle-group card-pick-btn is-pending" data-act-click="@stop openCardPickModal(${tv.dv.dayNum}, true)" title="Có nhân viên xin nhận khoản thẻ do người khác lên hộ — bấm để duyệt">⏳ ${tv.cardPendCount} khoản thẻ chờ duyệt</button>`
+      + `<button type="button" class="btn-toggle-group card-assign-btn" data-act-click="@stop openCardPickModal(${tv.dv.dayNum}, false)" title="Xem tất cả khoản thẻ trong ngày để gán / chuyển giữa các nhân viên">👤 Gán thẻ NV${unloadedCount ? ` (${unloadedCount} chưa gán)` : ""}</button>`;
+  }
+  return `<button type="button" class="btn-toggle-group card-pick-btn" data-act-click="@stop openCardPickModal(${tv.dv.dayNum})" title="Xem toàn bộ khoản thẻ trong ngày để gán / chuyển giữa các nhân viên">🔎 Tất cả thẻ &amp; Gán NV${unloadedCount ? ` (${unloadedCount} chưa vào bảng)` : ""}</button>`;
+}
+
 // Màn hình ngày — tính sẵn số liệu & hàm vẽ dòng cho thân Bảng chốt tiền NV.
 export function renderDayStaffTableBodyHtml(dv) {
   const bmCardKeys = new Set(CARD_RULES.map(cr => cr.key));
@@ -213,32 +270,22 @@ export function renderDayStaffTableBodyHtml(dv) {
                 </div>`;
     }
     if (r.key === "ck_dv" && !dv.isStaffRole) {
-      const rep = dv.d.ckDvReport;
-      if (rep && typeof rep.total === "number") {
-        const diffCk = rowSum - rep.total;
-        const isMatch = (diffCk === 0);
-        totalCellCls = isMatch ? "row-total ok" : "row-total err";
-        const dupN = Object.values(getCkClaimantsMap(dv.d)).filter(a => a.length > 1).length;
-        const badgeText = (isMatch
-          ? `🔒 BC ${fmt(rep.total)}đ ✓`
-          : `🔒 BC ${fmt(rep.total)}đ · lệch ${fmtSigned(diffCk)}`) + (dupN ? ` • ⚠ ${dupN} trùng` : "");
-        const tipText = isMatch
-          ? `Tổng Ghi có từ file CK DV (${rep.count || 0} GD): ${fmt(rep.total)}đ — Không sửa tay, muốn cập nhật hãy Upload lại file. Đã khớp với tổng NV nhập tay! Bấm để xem chi tiết.`
-          : `Tổng Ghi có từ file CK DV (${rep.count || 0} GD): ${fmt(rep.total)}đ — Không sửa tay, muốn cập nhật hãy Upload lại file. Tổng NV nhập tay đang lệch ${fmtSigned(diffCk)}đ! Bấm để xem chi tiết.`;
-        labelCellHtml = `<div class="ckdv-label-wrap">
-                    <strong>${r.label}</strong>
-                    <button type="button" class="ckdv-ro-badge ${isMatch ? 'is-ok' : 'is-err'}" data-act-click="openCkDvDetailModal(${dv.dayNum})" title="${escXml(tipText)}">${badgeText}</button>
-                  </div>`;
-      } else {
-        labelCellHtml = `<div class="ckdv-label-wrap">
-                    <strong>${r.label}</strong>
-                    <button type="button" class="ckdv-ro-badge is-empty" ${dv.disAttr} data-act-click="openUploadModal(${dv.dayNum},'ck_dv')" title="Chưa nạp file CK DV — bấm để Upload báo cáo tài khoản dịch vụ (cộng cột Ghi có)">🔒 BC: Chưa nạp</button>
-                  </div>`;
-      }
+      const mgrCk = renderManagerCkDvLabelHtml(dv, r.label, rowSum);
+      labelCellHtml = mgrCk.labelCellHtml;
+      totalCellCls = mgrCk.totalCellCls;
     }
     return `<tr>
                 <td class="left">${labelCellHtml}</td>
-                ${dv.visibleStaffIndices.map(idx => `<td>${buildCalcInputHtml(r.key, idx)}</td>`).join("")}
+                ${dv.visibleStaffIndices.map(idx => {
+      if (r.key === "ck_dv" && !dv.isStaffRole) {
+        const cnt = Array.isArray(dv.d.ckClaims?.[idx]) ? dv.d.ckClaims[idx].length : 0;
+        const badge = cnt > 0
+          ? `<button type="button" class="btn-detail-badge" data-act-click="openCkDvDetailModal(${dv.dayNum},'${escXml(getDayStaffName(dv.m, dv.dayNum, idx))}')" title="Xem ${cnt} khoản CK DV của ${escXml(getDayStaffName(dv.m, dv.dayNum, idx))} &amp; chuyển/gỡ">${cnt} khoản</button>`
+          : "";
+        return `<td><div class="cell-with-detail">${buildCalcInputHtml(r.key, idx)}${badge}</div></td>`;
+      }
+      return `<td>${buildCalcInputHtml(r.key, idx)}</td>`;
+    }).join("")}
                 <td class="${totalCellCls}">${fmt(rowSum)}</td>
               </tr>`;
   };
@@ -304,10 +351,7 @@ export function renderDayStaffTableRowsHtml(tv) {
                   <div class="grp-hdr-stack">
                     <span>Tổng thanh toán thẻ (BM)</span>
                     <div class="grp-hdr-btns">
-                      ${((Array.isArray(tv.dv.d.cardItems) && tv.dv.d.cardItems.length) || (Array.isArray(tv.dv.d.cardPool) && tv.dv.d.cardPool.length)) ? (tv.dv.isStaffRole
-                        ? `<button type="button" class="btn-toggle-group card-pick-btn" data-act-click="@stop openCardPickModal(${tv.dv.dayNum})" title="Xem toàn bộ khoản thẻ trong ngày, tìm khoản NV khác lên hộ cho bạn">🔎 Khoản thẻ NV khác lên hộ</button>`
-                        : (tv.cardPendCount ? `<button type="button" class="btn-toggle-group card-pick-btn is-pending" data-act-click="@stop openCardPickModal(${tv.dv.dayNum}, true)" title="Có nhân viên xin nhận khoản thẻ do người khác lên hộ — bấm để duyệt">⏳ ${tv.cardPendCount} khoản thẻ chờ duyệt</button>`
-                          : `<button type="button" class="btn-toggle-group card-pick-btn" data-act-click="@stop openCardPickModal(${tv.dv.dayNum})" title="Xem toàn bộ khoản thẻ trong ngày">🔎 Tất cả khoản thẻ</button>`)) : ""}
+                      ${renderCardPickGroupBtnHtml(tv)}
                       <button type="button" class="btn-toggle-group" data-act-click="@stop togglePaymentGroup('bm')">
                         ${expandPaymentGroups.bm ? `▼ Thu gọn (${tv.bmCountBadge})` : `▶ Chi tiết (${tv.bmCountBadge})`}
                       </button>

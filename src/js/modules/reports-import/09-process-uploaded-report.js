@@ -7,7 +7,7 @@ import { clampImportMoneyInt, isCrmDepositAcc, parseCkDvBankReport } from "../pu
 import { detectReportDateFromText } from "../pure/report-date.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { matchCcqPairs, openExtraStaffModal, routeManagerImportOrReconcile } from "./06-import-commit.js";
-import { commitImportPayload } from "./17-import-commit-rows.js";
+import { commitImportPayload, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 import { currentMonth, currentYear, uploadContext } from "../state/core.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -187,6 +187,9 @@ export async function processUploadedReportInner() {
 
   if (knownMatchedRows > 0 || (type === "bccs" && knownCcqItems.length > 0)) {
     routeManagerImportOrReconcile(payload, [], false, false);
+  } else if (type === "card" && Array.isArray(cardPoolItems) && cardPoolItems.length > 0 && m.days?.[day]) {
+    saveUnmatchedCardPoolForManager(day, payload, m.days[day]);
+    uiAlert(`Chưa khớp được nhân sự nào trong bảng NHÂN SỰ, nhưng đã lưu ${cardPoolItems.length} khoản thẻ từ file vào danh sách chờ gán (bấm «Nhận / Gán thẻ» hoặc mục Thẻ trên bảng ngày để gán trực tiếp cho nhân viên).`);
   } else {
     uiAlert("Không khớp được nhân sự nào trong bảng NHÂN SỰ và cũng không phát hiện nhân sự mới. Kiểm tra lại dữ liệu nạp.");
   }

@@ -39,7 +39,8 @@ import { processUploadedReport } from "./reports-import/08-report-parsers.js";
 import { applyMonthSearchQuickPreset, clearMonthSearchInput, closeMonthSearchModal, jumpToMonthSearchResult, loadMoreMonthSearchResults, onMonthSearchInput, openMonthSearchModal, renderMonthSearchResults, setMonthSearchCategory } from "./reports-import/10-month-search-card-detail.js";
 import { closeCardDetailModal, debouncedRenderCardDetailModal, debouncedRenderCardPickModal, debouncedRenderCkDvDetailModal, openCardDetailModal, reassignCardItem } from "./reports-import/10b-card-detail-modal.js";
 import { closeCardPickModal, closeCkDvDetailModal, managerDecideCardClaim, openCardPickModal, openCkDvDetailModal, reuploadCkDvFromModal, setCardPickOnlyPending, toggleMyCardClaim } from "./reports-import/11-card-claims.js";
-import { managerAssignCk, managerDedupeCkDv, managerEditExcludedCkNote, managerExcludeCkItem, managerRemoveCkClaim, managerRestoreExcludedCkItem, toggleMyCkClaim } from "./reports-import/12-ckdv-claims.js";
+import { managerApplyLatestSharedReport, managerAssignAllMatchedPoolCards, managerAssignCard, managerQuickAssignPoolCard, managerUnassignCardItem, reuploadCardFromModal, setCardPickOnlyUnassigned } from "./reports-import/11b-manager-report-assign.js";
+import { managerAssignCk, managerDedupeCkDv, managerEditExcludedCkNote, managerExcludeCkItem, managerRemoveCkClaim, managerRestoreExcludedCkItem, setCkDvOnlyUnclaimed, toggleMyCkClaim } from "./reports-import/12-ckdv-claims.js";
 import { clearBankDepsForMonth, clearBankRecPendingFiles, closeBankReconcileModal, handleBankReconcileFiles, openBankReconcileModal, saveBankRecPendingFiles, setBankRecFilter, setBankRecPendingAccount } from "./reports-import/13-bank-deposit-reconcile.js";
 import { clearCardRecData, closeCardReconcileModal, handleCardReconcileFiles, openCardReconcileModal, setCardRecFilter } from "./reports-import/14-card-report-reconcile.js";
 import { lockManagerSessionFromChip, submitForceChangePw } from "./undo-auth-admin/02-roles-login-session.js";
@@ -171,13 +172,18 @@ export const ACTIONS = Object.freeze({
   lockCloudSetupPanelNow,
   lockManagerSessionFromChip,
   lockStaffConfig,
+  managerApplyLatestSharedReport,
+  managerAssignAllMatchedPoolCards,
+  managerAssignCard,
   managerAssignCk,
   managerDecideCardClaim,
   managerDedupeCkDv,
   managerEditExcludedCkNote,
   managerExcludeCkItem,
+  managerQuickAssignPoolCard,
   managerRemoveCkClaim,
   managerRestoreExcludedCkItem,
+  managerUnassignCardItem,
   manualCloudPullAll,
   manualCloudPushAll,
   mgrTodoAcceptChanged,
@@ -283,6 +289,7 @@ export const ACTIONS = Object.freeze({
   resolveAllLateSubmits,
   resolveLateSubmit,
   restoreCloudBackup,
+  reuploadCardFromModal,
   reuploadCkDvFromModal,
   runManualDataDedupeAndCleanup,
   saveBankRecPendingFiles,
@@ -300,7 +307,9 @@ export const ACTIONS = Object.freeze({
   setBankRecFilter,
   setBankRecPendingAccount,
   setCardPickOnlyPending,
+  setCardPickOnlyUnassigned,
   setCardRecFilter,
+  setCkDvOnlyUnclaimed,
   setCloudSharedMachinePref,
   setDebtMergeMode,
   setHandoverShiftMode,

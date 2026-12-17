@@ -614,8 +614,9 @@
       <button class="btn-white btn-sm fs-min12" style="border:1px solid var(--border);" data-act-click="closeCkDvDetailModal()">✕ Đóng</button>
     </div>
     <p id="ckDvDetailSub" style="margin:0 0 8px; color:var(--muted); font-size:13px;"></p>
-    <div style="margin-bottom:8px;">
-      <input type="text" id="ckDvDetailSearch" placeholder="🔍 Tìm nhanh theo ngày, tài khoản đối ứng, bút toán, mô tả hoặc số tiền..." data-act-input="debouncedRenderCkDvDetailModal()" style="padding:6px 10px; border-radius:6px;">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+      <input type="text" id="ckDvDetailSearch" placeholder="🔍 Tìm nhanh theo ngày, tài khoản đối ứng, bút toán, mô tả, NV hoặc số tiền..." data-act-input="debouncedRenderCkDvDetailModal()" style="flex:1; min-width:220px; padding:6px 10px; border-radius:6px;">
+      <label id="ckDvUnclaimedWrap" style="font-size:13px; display:none; gap:5px; align-items:center; white-space:nowrap;"><input type="checkbox" id="ckDvOnlyUnclaimed" data-act-change="setCkDvOnlyUnclaimed(this.checked)"> Chỉ hiện khoản chưa gán / trùng</label>
     </div>
     <div style="max-height:330px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;">
       <table>

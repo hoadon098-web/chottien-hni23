@@ -1251,3 +1251,170 @@ test("54. Card Reconcile + Duplicate Collapse + Reassignment Matrix (iter6_chal2
     }
   }
 });
+
+test("V20.0 Manager direct Card pool & CK DV assignment, unmatched pool save, latest shared reports & cloud dayShared sync", async () => {
+  const m = resetSandboxDayEnv(sb, { day: 1, month: 12, year: 2026 });
+  const d = m.days[1];
+  const origConfirm = sb.uiConfirm;
+  sb.uiConfirm = async () => true;
+  try {
+    // 1. Upload Card file with 0 matched known staff and skipped unknown staff -> preserves cardPool & sharedReports.card + todo item
+    const unmatchedCardTsv = [
+      "BÁO CÁO THANH TOÁN THẺ",
+      "NGÀY\tMÃ PHIẾU\tSIÊU THỊ\tTHU NGÂN\tKHÁCH HÀNG\tHĐ CÀ THẺ\tLOẠI THẺ\tTIỀN THU\tTIỀN CHI",
+      "01/12/2026\tCM_U1\tHNI23\t999001-Thu ngân ngoài DS 1\tKhách 1\tFT_U1\tMB QR Code\t450000\t0",
+      "01/12/2026\tCM_U2\tHNI23\t999002-Thu ngân ngoài DS 2\tKhách 2\tFT_U2\tVNPay\t550000\t0",
+      "Tổng cộng\t\t\t\t\t\t\t1000000\t0"
+    ].join("\n");
+    vm.runInContext(`uploadContext = { day: 1, type: "card", fileName: "card_unmatched.tsv", fromFile: true };`, sb);
+    sb.document.getElementById("reportPasteArea").value = unmatchedCardTsv;
+    await sb.processUploadedReport();
+    const pendUnm = vm.runInContext("pendingImportState", sb);
+    assert.ok(pendUnm && pendUnm.knownMatchedRows === 0 && pendUnm.cardPoolItems.length === 2);
+    sb.commitImportPayload(pendUnm, [], false, false);
+    if (sb.closeExtraStaffModal) sb.closeExtraStaffModal();
+
+    assert.equal(d.cardPool.length, 2, "Unmatched 0-row card upload still populates d.cardPool");
+    assert.ok(d.sharedReports && d.sharedReports.card && d.sharedReports.card.text.includes("CM_U1"), "Unmatched upload saves sharedReports.card");
+    const todoItems = sb.getMgrTodoItems(1);
+    assert.ok(todoItems.some(t => t.id === "cardpool"), "Manager todo surfaces unassigned cardpool item");
+
+    // 2. Card modal quick-assign, batch-assign, filter, direct assign/transfer, and unassign
+    sb.mergeCardPoolInto(d, [
+      { id: "cp_sug_trang", key: "mb_qr_code", amount: 300000, owner: -1, ownerName: "Nguyễn Thu Trang", detail: "261201|CM_SUG1|Trang hint|MB QR Code|300.000đ" },
+      { id: "cp_sug_toan", key: "payoo", amount: 250000, owner: -1, ownerName: "Lê Ngọc Toán", detail: "261201|CM_SUG2|Toan hint|Payoo|250.000đ" }
+    ]);
+    const poolAll = sb.getCardPickItems(d).filter(it => it.poolOnly);
+    assert.equal(poolAll.length, 4);
+    const sugTrang = poolAll.find(it => it.ownerName === "Nguyễn Thu Trang");
+    const sugToan = poolAll.find(it => it.ownerName === "Lê Ngọc Toán");
+    const unm1 = poolAll.find(it => it.detail.includes("CM_U1"));
+    assert.ok(sugTrang && sugToan && unm1);
+
+    sb.openCardPickModal(1, false, false);
+    const modalHtml0 = sb.document.getElementById("cardPickTbody").innerHTML;
+    assert.ok(modalHtml0.includes("＋ Nạp cho Trang"), "Renders quick-assign button for suggested staff");
+    assert.ok(sb.document.getElementById("cardPickBatchBar").innerHTML.includes("Nạp nhanh 2 khoản theo tên thu ngân"), "Renders batch quick-assign CTA");
+
+    // Quick assign Trang item
+    await sb.managerQuickAssignPoolCard(1, sugTrang.id, 2);
+    assert.equal(d.vals.mb_qr_code[2], 300000);
+    assert.equal(d.cardItems.find(it => it.id === sugTrang.id)?.staffIdx, 2);
+
+    // Filter only unassigned excludes assigned item
+    sb.setCardPickOnlyUnassigned(true);
+    const filtHtml = sb.document.getElementById("cardPickTbody").innerHTML;
+    assert.ok(!filtHtml.includes("CM_SUG1"), "Only-unassigned filter hides newly assigned item");
+    assert.ok(filtHtml.includes("CM_U1"), "Only-unassigned filter keeps unassigned pool items");
+    sb.setCardPickOnlyUnassigned(false);
+
+    // Batch assign remaining matched pool item (Toán -> slot 1)
+    await sb.managerAssignAllMatchedPoolCards(1);
+    assert.equal(d.vals.payoo[1], 250000);
+    assert.equal(d.cardItems.find(it => it.id === sugToan.id)?.staffIdx, 1);
+
+    // Direct assign unmatched pool item to Phương (slot 0)
+    await sb.managerAssignCard(1, unm1.id, { value: "0" });
+    assert.equal(d.vals.mb_qr_code[0], 450000);
+    assert.equal(d.cardItems.find(it => it.id === unm1.id)?.staffIdx, 0);
+
+    // Direct transfer assigned item from Trang (slot 2) to Dũng (slot 3)
+    await sb.managerAssignCard(1, sugTrang.id, { value: "3" });
+    assert.equal(d.vals.mb_qr_code[2], 0);
+    assert.equal(d.vals.mb_qr_code[3], 300000);
+    assert.equal(d.cardItems.find(it => it.id === sugTrang.id)?.staffIdx, 3);
+
+    // Unassign back to cardPool (owner -1)
+    await sb.managerUnassignCardItem(1, sugTrang.id);
+    assert.equal(d.vals.mb_qr_code[3], 0);
+    assert.ok(!d.cardItems.some(it => it.id === sugTrang.id));
+    const returnedPool = d.cardPool.find(p => p.id === sugTrang.id);
+    assert.equal(returnedPool?.owner, -1);
+
+    // 3. Manager latest shared reports bar & apply beyond 15-min cutoff
+    const erpTsv = await sb.parseXlsxToTSV(buildSyntheticErpPerStaffXlsx({ includeUnknown: false }));
+    d.sharedReports.erp = {
+      text: erpTsv,
+      fileName: "erp_old.xlsx",
+      uploadedAt: sb.Date.now() - 3 * 3600000,
+      by: "trang@hni23.vn"
+    };
+    const barHtml = sb.renderManagerLatestReportsBar(1, "");
+    assert.ok(barHtml.includes("📄 BC mới nhất:") && barHtml.includes("📱 BC ERP"), "Manager latest reports bar renders pills");
+    await sb.managerApplyLatestSharedReport(1, "erp");
+    assert.equal(d.vals.erp[1], 12000000, "Manager applies stale (>15m) shared ERP report directly");
+
+    // 4. CK DV fallback slots + unclaimed/dup filter preserving #2 IDs + staff-name search
+    const mBlank = resetSandboxDayEnv(sb, { day: 2, month: 12, year: 2026, useRealStaff: false });
+    assert.deepEqual(Array.from(sb.getCkAssignableSlots(mBlank, 2)), [0, 1, 2, 3, 4, 5, 6, 7, 8], "Fallback to all 9 slots when unconfigured");
+
+    const mCk = resetSandboxDayEnv(sb, { day: 1, month: 12, year: 2026 });
+    const dCk = mCk.days[1];
+    dCk.ckDvReport = {
+      fileName: "ck_v20.xlsx",
+      uploadedAt: sb.Date.now() - 1000,
+      count: 3,
+      total: 334000,
+      items: [
+        { date: "01/12/2026 10:00", amount: 35000, counterAcc: "111", ref: "FT_DUP", desc: "TX A1" },
+        { date: "01/12/2026 10:00", amount: 35000, counterAcc: "111", ref: "FT_DUP", desc: "TX A1" },
+        { date: "01/12/2026 11:00", amount: 264000, counterAcc: "222", ref: "FT_UNIQ", desc: "TX UNIQ" }
+      ]
+    };
+    const ckIdMap = sb.buildCkItemIdMap(dCk.ckDvReport.items);
+    const idDup1 = ckIdMap.get(dCk.ckDvReport.items[0]);
+    const idDup2 = ckIdMap.get(dCk.ckDvReport.items[1]);
+    const idUniq = ckIdMap.get(dCk.ckDvReport.items[2]);
+    assert.ok(idDup2.endsWith("#2"));
+    await sb.managerAssignCk(1, idUniq, { value: "1" }); // Toán owns uniq item (single claim -> filtered out)
+    dCk.ckClaims[0].push(idDup2); // Phương & Trang both claim dup2 -> duplicate conflict (2 claims -> kept!)
+    dCk.ckClaims[2].push(idDup2);
+
+    sb.openCkDvDetailModal(1, "", true);
+    assert.equal(sb.document.getElementById("ckDvOnlyUnclaimed").checked, true);
+    const ckUnclHtml = sb.document.getElementById("ckDvDetailTbody").innerHTML;
+    assert.ok(!ckUnclHtml.includes("FT_UNIQ"), "Single-claimed unique tx hidden when filter enabled");
+    assert.ok(ckUnclHtml.includes(idDup1) && ckUnclHtml.includes(idDup2), "Unclaimed & duplicate items remain with preserved #2 ID");
+    assert.ok(!/\bBỏ\b/.test(sb.document.getElementById("ckDvDetailTbody").textContent || ""), "No 'Bỏ' button label inside #ckDvDetailTbody");
+
+    sb.setCkDvOnlyUnclaimed(false);
+    sb.document.getElementById("ckDvDetailSearch").value = "Toán";
+    sb.renderCkDvDetailModal();
+    const searchHtml = sb.document.getElementById("ckDvDetailTbody").innerHTML;
+    assert.ok(searchHtml.includes("FT_UNIQ") && !searchHtml.includes("FT_DUP"), "CK DV search matches assigned staff name");
+
+    // 5. Cloud dayShared projection sync on cardPool & sharedReports without bccsCcqItems
+    const cloudWrites = [];
+    sb.__mockProjDb = {
+      ref(p) {
+        return { update: async (u) => { cloudWrites.push({ path: p, up: JSON.parse(JSON.stringify(u)) }); } };
+      }
+    };
+    vm.runInContext(`
+      fbDb = __mockProjDb;
+      cloudUser = { uid: "u-mgr", email: "mgr@hni23.vn" };
+      cloudServerRole = "manager";
+      cloudServerRoleChecked = true;
+      cloudStaffPinnedSlot = null;
+    `, sb);
+    sb.clearCloudProjWriteCache();
+    dCk.bccsCcqItems = [];
+    dCk.cardPool = [{ id: "cp_sync_1", key: "vnpay", owner: -1, ownerName: "", amount: 123000, detail: "Sync Pool" }];
+    dCk.sharedReports = { card: { text: "mock card", fileName: "card.xlsx", uploadedAt: 1700000000000, by: "mgr" } };
+    const syncOk1 = await sb.syncStaffProjectionsForMonthDays("HNI23", "2026-12", null, { "1": dCk }, null, "mgr@hni23.vn");
+    assert.equal(syncOk1, true);
+    const shEntry = cloudWrites[0]?.up?.["months/2026-12/dayShared/1"];
+    assert.ok(shEntry && shEntry.byManager === true, "dayShared synced with byManager: true");
+    const shParsed = JSON.parse(shEntry.payload);
+    assert.equal(shParsed.cardPool.length, 1);
+    assert.equal(shParsed.sharedReports.card.fileName, "card.xlsx");
+    // Immediate repeat without change is deduplicated by write cache
+    cloudWrites.length = 0;
+    await sb.syncStaffProjectionsForMonthDays("HNI23", "2026-12", null, { "1": dCk }, null, "mgr@hni23.vn");
+    assert.equal(cloudWrites[0]?.up?.["months/2026-12/dayShared/1"], undefined, "Unchanged dayShared skipped by write cache");
+  } finally {
+    sb.uiConfirm = origConfirm;
+    sb.clearCloudProjWriteCache();
+    vm.runInContext(`fbDb = null; cloudUser = null; cloudServerRole = null;`, sb);
+  }
+});

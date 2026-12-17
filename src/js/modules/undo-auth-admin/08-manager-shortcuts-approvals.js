@@ -1,6 +1,6 @@
 import { addDayActivityLog, blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 import { auditLog } from "./04-late-submits-audit-backup.js";
-import { countCkDvTxDuplicates, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
+import { countCkDvTxDuplicates, getCardPickItems, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
@@ -16,7 +16,7 @@ import { freezeAutoDebtMerge } from "../data-mutations/08-debt-split-month-cfg.j
 import { getDayStaffName } from "../pure/day-staff.js";
 import { renderApp, switchTab } from "../render-views/02-render-views.js";
 import { confirmManagerReceipt, getMgrReceiptSig, getMgrReceiptStatus, getStaffConfirmSig, renderMgrReceiptModal } from "../render-views/03-confirm-receipt-fab.js";
-import { managerDecideCardClaim, openCkDvDetailModal } from "../reports-import/11-card-claims.js";
+import { managerDecideCardClaim, openCardPickModal, openCkDvDetailModal } from "../reports-import/11-card-claims.js";
 import { maybeTriggerAutoEodOnLock } from "./09-gateway-notify.js";
 import { mgrTodoDay, setMgrTodoDay } from "../state/undo-auth-admin.js";
 import { openUploadModal } from "../reports-import/01-upload-parse-files.js";
@@ -94,6 +94,14 @@ export function getMgrTodoItems(dayNum) {
           ...(!locked && pendList.some(x => !x.dup) ? [{ lbl: `✓ Duyệt tất cả${dupN ? " (trừ khoản trùng)" : ""}`, cls: "btn-green", fn: `mgrTodoApproveAllCards(${dayNum})` }] : []),
           { lbl: "Xem", cls: "btn-white", fn: `closeMgrTodoModal(); openCardPickModal(${dayNum}, true)` }
         ] });
+    }
+    if (!locked) {
+      const unassignedPool = getCardPickItems(d).filter(x => x && x.poolOnly && !pend.byId[x.id]);
+      if (unassignedPool.length) {
+        out.push({ id: "cardpool", lv: "warn", ico: "💳", title: `${unassignedPool.length} khoản thẻ chưa gán vào bảng NV`,
+          sub: "Đã nạp từ báo cáo thẻ cuối ngày nhưng chưa gán cho nhân viên nào",
+          acts: [{ lbl: "Gán cho NV", cls: "btn-blue", fn: `closeMgrTodoModal(); openCardPickModal(${dayNum}, false, true)` }] });
+      }
     }
     // 2. CK DV: khoản 2 NV cùng chọn + dòng trùng mã giao dịch + lệch tổng
     const rep = d.ckDvReport && typeof d.ckDvReport === "object" ? d.ckDvReport : null;
