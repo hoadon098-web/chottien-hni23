@@ -85,6 +85,12 @@ jobs:
         working-directory: tests/e2e
         run: npm ci --no-audit --no-fund
 
+      # V19.5: cài tools/lint (espree, ESLint, TypeScript, c8) TRƯỚC bước build — unit test trong build.py
+      # (tests/core.test.js "M4 Defect 1") so bộ đọc dự phòng esbuild với espree của tools/lint.
+      - name: Install tools/lint (espree + ESLint + TypeScript)
+        working-directory: tools/lint
+        run: npm ci --no-audit --no-fund
+
       - name: Run Automated Build + Unit Tests + E2E + Package
         env:
           # V18.4: unit test chạy kèm đo độ phủ; bước kiểm tra bên dưới đọc kết quả (không chạy test lần 2).
@@ -103,7 +109,6 @@ jobs:
       - name: ESLint + kiến trúc + kiểu dữ liệu (TypeScript/JSDoc) + độ phủ unit test
         working-directory: tools/lint
         run: |
-          npm ci --no-audit --no-fund
           node lint.mjs
           node architecture.mjs
           node css-guard.mjs
@@ -429,9 +434,13 @@ jobs:
     # V18.2: kiểm tra Rules ĐANG CHẠY trên Firebase thật — NV chỉ sửa số hôm nay (V19.0: trước 23h giờ VN).
     # Dùng cửa hàng thử stores/zz-rulecheck-<ngẫu nhiên> + 2 tài khoản thử tạm, xong xóa sạch; không đụng stores/HNI23.
     # PR: kiểm tra Rules đang chạy; push master: chạy sau khi deploy Rules.
-    needs: [deploy-firebase]
+    # V19.5: push/chạy tay chỉ kiểm khi build + rules-test đạt (deploy-firebase không bị bỏ qua vì job trước lỗi),
+    # tránh kiểm Rules cũ chưa deploy rồi báo sai.
+    needs: [build-and-test, rules-test, deploy-firebase]
     if: |
       always() && needs.deploy-firebase.result != 'failure' &&
+      (github.event_name == 'pull_request' ||
+       (needs.build-and-test.result == 'success' && needs.rules-test.result == 'success')) &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login != 'dependabot[bot]'))
