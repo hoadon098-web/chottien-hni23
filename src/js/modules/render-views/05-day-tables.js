@@ -556,9 +556,9 @@ export function renderDayDepositGridHtml(dv) {
 `;
 }
 
-// Màn hình ngày — phần cuối chỉ Quản lý thấy: công nợ, tiền nộp N-1, ghi chú, chia mệnh giá & in giấy nộp MB.
+// Màn hình ngày — phần cuối chỉ Quản lý thấy: công nợ, tiền nộp trong ngày, ghi chú, chia mệnh giá & in giấy nộp MB.
 export function renderDayManagerBottomHtml(dv) {
-  return `    <!-- CÔNG NỢ CUỐI NGÀY & TIỀN NỘP N-1 & GHI CHÚ (ẨN VỚI TÀI KHOẢN NHÂN VIÊN QUẦY) -->
+  return `    <!-- CÔNG NỢ CUỐI NGÀY & TIỀN NỘP TRONG NGÀY & GHI CHÚ (ẨN VỚI TÀI KHOẢN NHÂN VIÊN QUẦY) -->
     ${dv.isStaffRole ? "" : `
     <div class="sec45-grid">
     <div class="sec45-left no-print">
@@ -589,8 +589,7 @@ export function renderDayManagerBottomHtml(dv) {
 
       <div class="card" id="sec4-card">
         <div class="card-title">
-          <span>IV. Công nợ cuối ngày, tiền nộp N-1 &amp; ghi chú</span>
-          <button type="button" class="btn-white btn-sm admin-only-ui" style="border:1px solid #93c5fd; color:#1d4ed8;" ${dv.mgrDisAttr} data-act-click="fillNopN1FromPrevDay(${dv.dayNum})" title="Tự điền Tiền nộp N-1 ERP &amp; DV 098 bằng tổng công nợ cuối ngày hôm qua">⚡ Điền nộp N-1 từ hôm qua</button>
+          <span>IV. Công nợ cuối ngày, tiền nộp trong ngày &amp; ghi chú</span>
         </div>
         ${(() => {
           const renderDebtCell = (fieldKey, val, isManual, autoVal) => {
@@ -619,14 +618,14 @@ export function renderDayManagerBottomHtml(dv) {
               <td>${fmt(dv.c.tongBM)}</td>
               ${renderDebtCell("n1_erp", dv.c.n1_erp, dv.c.debtManual.n1_erp, dv.c.autoDebt.n1_erp)}
               ${renderDebtCell("n2_erp", dv.c.n2_erp, dv.c.debtManual.n2_erp, dv.c.autoDebt.n2_erp)}
-              <td class="row-total">${fmt(dv.c.totalDebtERP)}</td>
+              <td class="row-total">${fmt(dv.c.totalDebtERP)}${dv.c.nopDayERP ? `<div class="debt-nopday-sub">đã trừ nộp ${fmt(dv.c.nopDayERP)}</div>` : ""}</td>
             </tr>
             <tr>
               <td class="left"><strong>DV 098</strong></td>
               <td>${fmt(dv.c.tongDV)}</td>
               ${renderDebtCell("n1_dv", dv.c.n1_dv, dv.c.debtManual.n1_dv, dv.c.autoDebt.n1_dv)}
               ${renderDebtCell("n2_dv", dv.c.n2_dv, dv.c.debtManual.n2_dv, dv.c.autoDebt.n2_dv)}
-              <td class="row-total">${fmt(dv.c.totalDebtDV)}</td>
+              <td class="row-total">${fmt(dv.c.totalDebtDV)}${dv.c.nopDayDV ? `<div class="debt-nopday-sub">đã trừ nộp ${fmt(dv.c.nopDayDV)}</div>` : ""}</td>
             </tr>
           </tbody>
         </table>`;
@@ -635,14 +634,15 @@ export function renderDayManagerBottomHtml(dv) {
 
         <div class="debt-nop-grid">
           <div>
-            <label>Tiền nộp N-1 ERP:</label>
-            <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(dv.d.nopN1_ERP)||0)}" draggable="false" data-fid="meta-${dv.dayNum}-nopN1_ERP" placeholder="0" ${dv.mgrDisAttr} class="yellow-input calc-input" value="${fmt(dv.d.nopN1_ERP)}" data-act-change="updDayMeta(${dv.dayNum},'nopN1_ERP',this.value,this)" />
+            <label>Tiền nộp trong ngày ERP:</label>
+            <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(dv.d.nopDay_ERP)||0)}" draggable="false" data-fid="meta-${dv.dayNum}-nopDay_ERP" placeholder="0" ${dv.mgrDisAttr} class="yellow-input calc-input" value="${fmt(dv.d.nopDay_ERP || 0)}" data-act-change="updDayMeta(${dv.dayNum},'nopDay_ERP',this.value,this)" />
           </div>
           <div>
-            <label>Tiền nộp N-1 DV 098:</label>
-            <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(dv.d.nopN1_DV)||0)}" draggable="false" data-fid="meta-${dv.dayNum}-nopN1_DV" placeholder="0" ${dv.mgrDisAttr} class="yellow-input calc-input" value="${fmt(dv.d.nopN1_DV)}" data-act-change="updDayMeta(${dv.dayNum},'nopN1_DV',this.value,this)" />
+            <label>Tiền nộp trong ngày 098:</label>
+            <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(dv.d.nopDay_DV)||0)}" draggable="false" data-fid="meta-${dv.dayNum}-nopDay_DV" placeholder="0" ${dv.mgrDisAttr} class="yellow-input calc-input" value="${fmt(dv.d.nopDay_DV || 0)}" data-act-change="updDayMeta(${dv.dayNum},'nopDay_DV',this.value,this)" />
           </div>
         </div>
+        <p class="debt-nopday-hint">💡 Hôm nào đi nộp tiền 2 lần: nhập số tiền <strong>đã nộp trước</strong> trong ngày vào 2 ô trên (ERP và 098). App trừ số này vào <strong>Tổng công nợ</strong> của ngày đó. Ngày nộp 1 lần thì để trống.</p>
 
         ${dv.c.meta.isSat ? `
           <div style="margin-top:8px; padding:8px; background:var(--warn-bg); border-radius:6px;">

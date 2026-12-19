@@ -222,15 +222,15 @@ export function renderAuditView() {
       <td class="center ${ckCls}">${ckLabel}</td>
       <td class="center ${spCls}">${spLabel}</td>
       <td class="left audit-note-cell">${(() => {
-        // ghi chú QL (bỏ dòng chép trùng) + mỗi NV 1 dòng "- Tên (±lệch): lý do", giống báo cáo Telegram.
+        // V20.1: Quản lý/Admin chỉ thấy ghi chú của Quản lý (bỏ dòng chép trùng), không hiện ghi chú NV.
+        // Tài khoản NV không xem được ghi chú QL nên vẫn chỉ thấy dòng ghi chú của chính mình.
         const isStAudit = isStaffCloudAccount();
         const myStAuditIdx = isStAudit ? getActiveStaffSelfEditIdx(getMonthKey(), i) : -1;
         if (isStAudit && myStAuditIdx < 0) return "";
         const sum = buildDayNoteSummary(m, i, d, isStAudit ? myStAuditIdx : -1);
+        if (!isStAudit) return sum.mgrLines.length ? escXml(sum.mgrLines.join("\n")) : "";
         const snParts = sum.staff.map(formatStaffNoteLine);
-        const mgrTxt = (!isStAudit && sum.mgrLines.length) ? escXml(sum.mgrLines.join("\n")) : "";
-        const snHtml = snParts.length ? `<div class="${mgrTxt ? 'audit-staff-notes-sub' : ''}" style="${mgrTxt ? '' : 'color:#0369a1; font-size:11.5px;'}">${escXml(snParts.join("\n"))}</div>` : "";
-        return mgrTxt + snHtml;
+        return snParts.length ? `<div style="color:#0369a1; font-size:11.5px;">${escXml(snParts.join("\n"))}</div>` : "";
       })()}</td>
     </tr>`;
   }

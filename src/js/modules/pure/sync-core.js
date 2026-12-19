@@ -233,6 +233,11 @@ export function extractDayForCloud(dayObj) {
   [...BM_ROWS, ...DV_ROWS].forEach(r => {
     clean.vals[r.key] = Array.from({ length: 9 }, (_, s) => clampMoneyInt(dayObj.vals?.[r.key]?.[s]));
   });
+  // V20.1: tiền nộp trong ngày — chỉ ghi khi khác 0 để ngày cũ không đổi dữ liệu (tránh đẩy lại cả tháng lên Cloud).
+  const nopDayERP = clampMoneyInt(dayObj.nopDay_ERP);
+  const nopDayDV = clampMoneyInt(dayObj.nopDay_DV);
+  if (nopDayERP !== 0) /** @type {any} */ (clean).nopDay_ERP = nopDayERP;
+  if (nopDayDV !== 0) /** @type {any} */ (clean).nopDay_DV = nopDayDV;
   return clean;
 }
 
@@ -581,6 +586,8 @@ export function scrubDayForStaffRole(dayRaw, allowedSlot) {
   d.splitDV = null;
   d.nopN1_ERP = 0;
   d.nopN1_DV = 0;
+  delete d.nopDay_ERP;
+  delete d.nopDay_DV;
   d.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null };
   d.note = "";
   d.mgrReceipt = null;

@@ -187,7 +187,7 @@ export function indexMonthSearchDay(sx, day) {
   // 1. Chi tiết 12 nhóm Thanh toán Thẻ / QR (cardItems)
   indexMonthSearchDayCardsCk(sx, d, day, dateShort, mySearchStaffIdx);
 
-  // 3. Các ô số liệu Bảng I (vals) + Lịch sử tính nhanh (calcLog) + Tiền nộp N-1
+  // 3. Các ô số liệu Bảng I (vals) + Lịch sử tính nhanh (calcLog) + Tiền nộp trong ngày
   [...BM_ROWS, ...DV_ROWS].forEach(r => {
     const arr = d.vals && Array.isArray(d.vals[r.key]) ? d.vals[r.key] : [];
     arr.forEach((rawV, sIdx) => {
@@ -243,28 +243,28 @@ export function indexMonthSearchDay(sx, day) {
   }
 
   if (!sx.isStaffSearch) {
-    if (Math.round(Number(d.nopN1_ERP) || 0) !== 0) {
-      const amt = Math.round(Number(d.nopN1_ERP) || 0);
+    if (Math.round(Number(d.nopDay_ERP) || 0) !== 0) {
+      const amt = Math.round(Number(d.nopDay_ERP) || 0);
       sx.pushIndexed({
-        day, dateShort, cat: "val", subType: "nop_n1",
-        badgeCls: "ms-src-val", badgeTxt: "📊 Nộp N-1",
+        day, dateShort, cat: "val", subType: "nop_day",
+        badgeCls: "ms-src-val", badgeTxt: "📊 Nộp trong ngày",
         staffIdx: -1, staffName: "",
-        title: "Tiền nộp N-1 ERP",
-        detail: `Mục IV • Tiền nộp N-1 ERP: ${fmt(amt)} đ`,
+        title: "Tiền nộp trong ngày ERP",
+        detail: `Mục IV • Tiền nộp trong ngày ERP: ${fmt(amt)} đ`,
         amount: amt,
-        metaField: "nopN1_ERP"
+        metaField: "nopDay_ERP"
       });
     }
-    if (Math.round(Number(d.nopN1_DV) || 0) !== 0) {
-      const amt = Math.round(Number(d.nopN1_DV) || 0);
+    if (Math.round(Number(d.nopDay_DV) || 0) !== 0) {
+      const amt = Math.round(Number(d.nopDay_DV) || 0);
       sx.pushIndexed({
-        day, dateShort, cat: "val", subType: "nop_n1",
-        badgeCls: "ms-src-val", badgeTxt: "📊 Nộp N-1",
+        day, dateShort, cat: "val", subType: "nop_day",
+        badgeCls: "ms-src-val", badgeTxt: "📊 Nộp trong ngày",
         staffIdx: -1, staffName: "",
-        title: "Tiền nộp N-1 DV 098",
-        detail: `Mục IV • Tiền nộp N-1 DV 098: ${fmt(amt)} đ`,
+        title: "Tiền nộp trong ngày 098",
+        detail: `Mục IV • Tiền nộp trong ngày 098: ${fmt(amt)} đ`,
         amount: amt,
-        metaField: "nopN1_DV"
+        metaField: "nopDay_DV"
       });
     }
   }
@@ -714,7 +714,7 @@ export function jumpToMonthSearchResult(idx) {
       openCkDvDetailModal(item.day, item.jumpQuery || "");
     } else if (item.subType === "val") {
       flashElementByFid(`v-${item.day}-${item.key}-${item.staffIdx}`);
-    } else if (item.subType === "nop_n1") {
+    } else if (item.subType === "nop_day") {
       flashElementByFid(`meta-${item.day}-${item.metaField}`);
     } else if (item.subType === "note") {
       flashElementByFid(`meta-${item.day}-note`);

@@ -149,6 +149,7 @@ export function startDeviceStatusReporter(storeId) {
   setDevSessionLoginAt(Date.now());
   setDevStatusRef(fbDb.ref(`stores/${storeId}/devices/${HNI_DEVICE_ID}`));
   cleanupOldDeviceRecords(storeId);
+  recordLastLogin(storeId);
   try {
     devStatusRef.onDisconnect().update({
       online: false,
@@ -192,6 +193,17 @@ export function startDeviceStatusReporter(storeId) {
   setDevStatusTickFn(tick);
   tick();
   setDevStatusTimer(setInterval(tick, 15000));
+}
+
+// V20.1: ghi lần đăng nhập/vào app cuối của tài khoản (Admin xem ở Cấu hình & Phân quyền). Lỗi (Rules cũ) thì bỏ qua.
+export function recordLastLogin(storeId) {
+  try {
+    if (!fbDb || !cloudUser || !cloudUser.uid || !cloudUser.email || !window.firebase) return;
+    fbDb.ref(`stores/${storeId}/lastLogin/${cloudUser.uid}`).set({
+      at: window.firebase.database.ServerValue.TIMESTAMP,
+      by: cloudUser.email
+    }).catch(() => {});
+  } catch {}
 }
 
 export function isDeviceRecordOnline(cid, rec, nowMsOpt) {

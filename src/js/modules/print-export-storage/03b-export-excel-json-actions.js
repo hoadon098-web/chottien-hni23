@@ -100,9 +100,9 @@ export function exportExcelOfflineVerified() {
     }
     if (!isStaffCloudAccount()) {
       rows += `<Row></Row>`;
-      rows += `<Row>${xmlCell("CÔNG NỢ CUỐI NGÀY","String","H")}${xmlCell("Trong ngày","String","H")}${xmlCell("N-1","String","H")}${xmlCell("N-2","String","H")}${xmlCell("Tổng công nợ","String","H")}${xmlCell("Tiền nộp N-1","String","H")}</Row>`;
-      rows += `<Row>${xmlCell("ERP (Bán máy)","String","H")}${xmlCell(c.tongBM,"Number","N")}${xmlCell(c.n1_erp,"Number","N")}${xmlCell(c.n2_erp,"Number","N")}${xmlCell(c.totalDebtERP,"Number","N")}${xmlCell(d.nopN1_ERP||0,"Number","N")}</Row>`;
-      rows += `<Row>${xmlCell("DV 098","String","H")}${xmlCell(c.tongDV,"Number","N")}${xmlCell(c.n1_dv,"Number","N")}${xmlCell(c.n2_dv,"Number","N")}${xmlCell(c.totalDebtDV,"Number","N")}${xmlCell(d.nopN1_DV||0,"Number","N")}</Row>`;
+      rows += `<Row>${xmlCell("CÔNG NỢ CUỐI NGÀY","String","H")}${xmlCell("Trong ngày","String","H")}${xmlCell("N-1","String","H")}${xmlCell("N-2","String","H")}${xmlCell("Tổng công nợ","String","H")}${xmlCell("Đã nộp trong ngày","String","H")}</Row>`;
+      rows += `<Row>${xmlCell("ERP (Bán máy)","String","H")}${xmlCell(c.tongBM,"Number","N")}${xmlCell(c.n1_erp,"Number","N")}${xmlCell(c.n2_erp,"Number","N")}${xmlCell(c.totalDebtERP,"Number","N")}${xmlCell(d.nopDay_ERP||0,"Number","N")}</Row>`;
+      rows += `<Row>${xmlCell("DV 098","String","H")}${xmlCell(c.tongDV,"Number","N")}${xmlCell(c.n1_dv,"Number","N")}${xmlCell(c.n2_dv,"Number","N")}${xmlCell(c.totalDebtDV,"Number","N")}${xmlCell(d.nopDay_DV||0,"Number","N")}</Row>`;
       if (d.note && d.note.trim()) {
         rows += `<Row>${xmlCell("Ghi chú cuối ca (QL)","String","H")}${xmlCell(d.note,"String","Wrap")}</Row>`;
       }

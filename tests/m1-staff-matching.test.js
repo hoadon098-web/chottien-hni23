@@ -235,7 +235,7 @@ test("19. Month-wide Search (buildMonthSearchCorpus, parseSearchAmountToken, doe
     excludedTotal: 2500000
   };
   d.bccsCcqItems = [{ id: "ccq_ms", label: "CCQ không cấp SIM", amount: 55000, hintStaffIdx: 1, assignedStaffIdx: 1, status: "applied", applied: true }];
-  d.nopN1_ERP = 9000000;
+  d.nopDay_ERP = 9000000;
   d.note = "Ghi chú mật quản lý";
   d.staffNotes[0] = "Ghi chú riêng Phương";
   d.staffNotes[2] = "Ghi chú riêng Trang";
@@ -246,7 +246,7 @@ test("19. Month-wide Search (buildMonthSearchCorpus, parseSearchAmountToken, doe
   assert.equal(sb.parseSearchAmountToken("2tr5"), 2500000);
 
   const mgrCorpus = sb.buildMonthSearchCorpus();
-  assert.ok(mgrCorpus.some(it => it.subType === "nop_n1"));
+  assert.ok(mgrCorpus.some(it => it.subType === "nop_day"));
   assert.ok(mgrCorpus.some(it => it.subType === "note"));
   assert.ok(mgrCorpus.some(it => it.subType === "staff_note" && it.staffIdx === 2));
 
@@ -273,7 +273,7 @@ test("19. Month-wide Search (buildMonthSearchCorpus, parseSearchAmountToken, doe
   // Staff isolation in buildMonthSearchCorpus
   vm.runInContext(`cloudUser = { uid: "u0", email: "phuong@hni23.vn" }; cloudServerRole = "staff"; cloudStaffPinnedSlot = 0; monthSearchCorpusCache = null;`, sb);
   const staffCorpus = sb.buildMonthSearchCorpus();
-  assert.equal(staffCorpus.some(it => it.subType === "nop_n1"), false);
+  assert.equal(staffCorpus.some(it => it.subType === "nop_day"), false);
   assert.equal(staffCorpus.some(it => it.subType === "note"), false);
   assert.equal(staffCorpus.some(it => it.subType === "staff_note" && it.staffIdx === 2), false);
   assert.equal(staffCorpus.some(it => it.subType === "staff_note" && it.staffIdx === 0), true);
@@ -334,7 +334,7 @@ test("30. buildMonthSearchCorpus cacheKey isolates Manager vs Staff/Preview/ActA
     { id: "ccq0", label: "CCQ Phuong", amount: 50000, hintStaffIdx: 0, assignedStaffIdx: 0, status: "applied", applied: true },
     { id: "ccq1", label: "CCQ Toan", amount: 60000, hintStaffIdx: 1, assignedStaffIdx: 1, status: "applied", applied: true }
   ];
-  d.nopN1_ERP = 900000;
+  d.nopDay_ERP = 900000;
   d.note = "Mật khẩu quản lý nội bộ";
   d.staffNotes[0] = "Note của Phương";
   d.staffNotes[1] = "Note bí mật của Toán";
@@ -348,7 +348,7 @@ test("30. buildMonthSearchCorpus cacheKey isolates Manager vs Staff/Preview/ActA
   // Switch directly to Staff slot 0 WITHOUT clearing cache or calling saveDB
   vm.runInContext(`cloudUser = { uid: "u0", email: "phuong@hni23.vn" }; cloudServerRole = "staff"; cloudStaffPinnedSlot = 0;`, sb);
   const staffCorpus = sb.buildMonthSearchCorpus();
-  assert.equal(staffCorpus.some(it => it.subType === "note" || it.subType === "nop_n1" || it.subType === "ck_dv" || it.subType === "day_log"), false);
+  assert.equal(staffCorpus.some(it => it.subType === "note" || it.subType === "nop_day" || it.subType === "ck_dv" || it.subType === "day_log"), false);
   assert.equal(staffCorpus.some(it => it.staffIdx === 1 || it.staffIdx === 2), false, "Colleague items must be excluded");
   assert.ok(staffCorpus.some(it => it.subType === "val" && it.staffIdx === 0));
   assert.ok(staffCorpus.some(it => it.subType === "card" && it.staffIdx === 0));

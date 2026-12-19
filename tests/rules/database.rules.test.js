@@ -490,6 +490,18 @@ describe("Cấu hình bảo mật, thiết bị, nhật ký, sao lưu", () => {
     await assertSucceeds(db("manager").ref(`${S}/lateSubmitsDone/${key}`).remove());
   });
 
+  it("lastLogin: mỗi TK chỉ ghi lần đăng nhập của chính mình; chỉ Manager/Region đọc & xóa", async () => {
+    const { uid } = USERS.staff2;
+    await assertSucceeds(db("staff2").ref(`${S}/lastLogin/${uid}`).set({ by: USERS.staff2.email, at: Date.now() }));
+    await assertFails(db("staff2").ref(`${S}/lastLogin/${USERS.manager.uid}`).set({ by: USERS.staff2.email, at: Date.now() }));
+    await assertFails(db("staff2").ref(`${S}/lastLogin/${uid}`).set({ by: USERS.manager.email, at: Date.now() }));
+    await assertFails(db("staff2").ref(`${S}/lastLogin/${uid}`).set({ by: USERS.staff2.email, at: Date.now(), x: 1 }));
+    await assertFails(db("staff2").ref(`${S}/lastLogin`).once("value"));
+    await assertFails(db("staff2").ref(`${S}/lastLogin/${uid}`).remove());
+    await assertSucceeds(db("manager").ref(`${S}/lastLogin`).once("value"));
+    await assertSucceeds(db("manager").ref(`${S}/lastLogin/${uid}`).remove());
+  });
+
   it("devices: mọi vai trò ghi thiết bị với by = email; chỉ Manager/Region xóa", async () => {
     await assertSucceeds(db("staff2").ref(`${S}/devices/d1`).set({ by: USERS.staff2.email, at: Date.now() }));
     await assertFails(db("staff2").ref(`${S}/devices/d2`).set({ by: USERS.manager.email, at: Date.now() }));

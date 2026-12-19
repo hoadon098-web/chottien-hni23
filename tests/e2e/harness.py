@@ -449,7 +449,7 @@ class MockRTDBNamespace:
             return (role == "region", "PERMISSION_DENIED")
         if branch in ("notifySecrets", "notifyQueue", "notifySent"):
             return role in ("manager", "region"), "PERMISSION_DENIED"
-        if branch in ("security", "devices", "lateSubmits", "lateSubmitsDone", "audit", "clientErrors", "conflicts", "history"):
+        if branch in ("security", "devices", "lastLogin", "lateSubmits", "lateSubmitsDone", "audit", "clientErrors", "conflicts", "history"):
             return (role in ("manager", "region"), "PERMISSION_DENIED")
         if branch in ("securityPublic", "appVersion", "backupIndex"):
             if branch == "backupIndex":
@@ -591,6 +591,17 @@ class MockRTDBNamespace:
             if role not in ("manager", "region"):
                 return False, "PERMISSION_DENIED"
             if not isinstance(new_val, dict) or not isinstance(new_val.get("version"), str):
+                return False, "PERMISSION_DENIED"
+            return True, ""
+        if branch == "lastLogin" and len(sub) == 2:
+            # V20.1: mỗi TK chỉ ghi lần đăng nhập của chính mình; QL/Admin được xóa
+            if new_val is None:
+                return (role in ("manager", "region"), "PERMISSION_DENIED")
+            if role not in ("manager", "region", "staff") or sub[1] != uid:
+                return False, "PERMISSION_DENIED"
+            if not isinstance(new_val, dict) or set(new_val.keys()) != {"at", "by"} or new_val.get("by") != email:
+                return False, "PERMISSION_DENIED"
+            if not _is_num(new_val.get("at")) or new_val["at"] > now_ms + 5000:
                 return False, "PERMISSION_DENIED"
             return True, ""
         if branch == "devices" and len(sub) == 2:

@@ -148,6 +148,16 @@
             ".validate": "newData.hasChildren(['by','at']) && newData.child('by').isString() && newData.child('by').val().length <= 120 && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000"
           }
         },
+        "lastLogin": {
+          ".read": "{{authMgrOrRegion}}",
+          "$uid": {
+            ".write": "({{authAnyRole}} && auth.uid === $uid && newData.exists()) || ({{authMgrOrRegion}} && !newData.exists())",
+            ".validate": "newData.hasChildren(['at','by']) && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000 && newData.child('by').isString() && newData.child('by').val() === auth.token.email",
+            "at": { ".validate": true },
+            "by": { ".validate": true },
+            "$other": { ".validate": false }
+          }
+        },
         "lateSubmits": {
           ".read": "{{authMgrOrRegion}}",
           "$k": {

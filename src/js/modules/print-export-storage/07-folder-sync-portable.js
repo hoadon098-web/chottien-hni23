@@ -129,6 +129,7 @@ export function hasSingleDayMeaningfulData(d) {
   if (d.dayStaffOverrides && Object.keys(d.dayStaffOverrides).length > 0) return true;
   if (Array.isArray(d.cardItems) && d.cardItems.length > 0) return true;
   if ((Number(d.nopN1_ERP) || 0) !== 0 || (Number(d.nopN1_DV) || 0) !== 0) return true;
+  if ((Number(d.nopDay_ERP) || 0) !== 0 || (Number(d.nopDay_DV) || 0) !== 0) return true;
   if (d.debtOverride && Object.values(d.debtOverride).some(v => v !== null && v !== undefined && v !== "")) return true;
   if (d.vals && typeof d.vals === "object") {
     for (const k of Object.keys(d.vals)) {

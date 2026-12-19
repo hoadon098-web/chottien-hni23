@@ -48,6 +48,9 @@ interface HniDay {
   splitDV: number[] | null;
   nopN1_ERP: number;
   nopN1_DV: number;
+  /** V20.1: tiền đã nộp trong ngày (trừ vào tổng công nợ ngày đó); chỉ có khi khác 0 */
+  nopDay_ERP?: number;
+  nopDay_DV?: number;
   debtOverride: Record<string, number | null>;
   satSubmit: string;
   debtMerge: string;

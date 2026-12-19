@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V20.0` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V20.1` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ kèm theo ghi chú ở **Mục VII**.
 
@@ -134,9 +134,10 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 ### 4. Nhận tiền, Công nợ, Chia mệnh giá MB & Khóa ngày
 - **Nhận tiền từng nhân viên & duyệt gửi muộn:** Theo dõi thanh thông báo/nút nổi nhận tiền để nắm ai đã bấm **`Xác nhận đã chốt tiền`**, số tiền thừa/thiếu và lý do của từng bạn. Nếu có huy hiệu **`Số NV gửi sau khi khóa sổ`**, mở ra để kiểm tra, duyệt nhận từng bạn hoặc dùng nút **`✓ Đã xử lý tất cả`**.
 - **Mục III (`Bảng kê chốt tiền tổng`):** Tự động cộng tổng số tờ từng mệnh giá của cả quầy, đối chiếu tổng tiền mặt đếm được và tổng chênh lệch toàn cửa hàng.
-- **Mục IV (`Công nợ cuối ngày, tiền nộp N-1 & ghi chú`):**
+- **Mục IV (`Công nợ cuối ngày, tiền nộp trong ngày & ghi chú`):**
   - Tự tính công nợ trong ngày (`ERP` và `DV 098`), cuốn chiếu `N-1` / `N-2` (tự động xử lý ngày Thứ 7 nộp/không nộp, Chủ nhật nghỉ, và ngày lễ theo cài đặt đầu tháng).
-  - Bấm **`⚡ Điền nộp N-1 từ hôm qua`** để kéo nhanh số tồn hôm qua, hoặc bấm trực tiếp vào ô `N-1` / `N-2` để chỉnh tay (nếu đã chỉnh tay sẽ hiện nút **`↺`** để trả về tự động khi cần).
+  - Bấm trực tiếp vào ô `N-1` / `N-2` để chỉnh tay (nếu đã chỉnh tay sẽ hiện nút **`↺`** để trả về tự động khi cần).
+  - **Tiền nộp trong ngày ERP / 098** (từ V20.1): hôm nào đi nộp tiền 2 lần thì nhập số tiền đã nộp trước vào 2 ô này. App trừ số đó vào **Tổng công nợ** của ngày đó (dưới ô tổng hiện dòng *đã trừ nộp …*). Ngày nộp 1 lần thì để trống. Nếu hôm sau là ngày nghỉ (Thứ 7 không nộp, Chủ nhật, ngày lễ) thì ô `N-1` của ngày nghỉ cũng chỉ dồn phần chưa nộp. Phần chia mệnh giá và giấy nộp ở Mục V không đổi.
 - **Mục V (`Giấy nộp tiền Ngân hàng MB — Mẫu 1111`):**
   - Hệ thống tự chia tối ưu từng mệnh giá giữa 2 phiếu **Bán máy (ERP)** và **Dịch vụ (DV)**.
   - Có thể sửa tay số tờ từng phiếu, bấm **`⇄ Bù phần còn lại → DV`** để dồn nốt số tờ thừa sang phiếu Dịch vụ, hoặc **`Đặt lại mặc định`** để tính lại theo công thức tối ưu.
@@ -188,7 +189,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 2. **Tạo tài khoản & đặt lại mật khẩu trực tiếp không cần mở Console Firebase:**
    - Nhập **Tên đăng nhập** (ví dụ `nv.lan`), **Mật khẩu (≥ 6 ký tự)**, **Họ tên**, chọn quyền (`👤 Nhân viên` / `👑 Quản lý`), loại TK NV (`🌐 Máy chung` hoặc `📌 Cá nhân — STT 1..9`), tích/bỏ **`Bắt buộc đổi mật khẩu ở lần đăng nhập đầu`** rồi bấm **`🆕 Tạo & cấp quyền`**. Nếu đã gắn **Cloud Gateway**, hệ thống tạo tài khoản trực tiếp ngay cả khi Firebase Console đang tắt self sign-up (`Enable create (sign-up)` = OFF).
    - Khi nhân sự quên mật khẩu: ngay tại danh sách tài khoản (`#regionRolesList`), bấm **`🔑 Đặt lại MK`** để nhập hoặc bấm **`🎲 Tạo ngẫu nhiên`** đặt mật khẩu mới cho đúng UID đó (không làm mất quyền, tự đăng xuất phiên cũ và có tùy chọn bắt buộc đổi MK khi đăng nhập lại). Nếu chưa triển khai Worker Gateway, Admin vẫn có thể bấm **`🎲 Mã tạm`** cho tài khoản tên đăng nhập.
-3. **Quản lý quyền & theo dõi online:** Admin theo dõi nhãn **`🟢 Đang online`**, đổi cột gắn cố định, bấm **`⎋ Đăng xuất mọi máy`** (hoặc **`⎋ Đăng xuất từ xa`**; từ V15.3 Firebase cũng chặn ngay phiên cũ, kể cả khi app bị chỉnh sửa), hoặc bấm **`Thu quyền`** để chặn truy cập ngay lập tức.
+3. **Quản lý quyền & theo dõi online:** Admin theo dõi nhãn **`🟢 Đang online`** và dòng **`🕒 Đăng nhập lần cuối`** (từ V20.1) dưới tên từng tài khoản, đổi cột gắn cố định, bấm **`⎋ Đăng xuất mọi máy`** (hoặc **`⎋ Đăng xuất từ xa`**; từ V15.3 Firebase cũng chặn ngay phiên cũ, kể cả khi app bị chỉnh sửa), hoặc bấm **`Thu quyền`** để chặn truy cập ngay lập tức.
 4. **Giám sát, Khôi phục & Pipeline CI/CD:**
    - **`📜 Nhật ký thao tác`**, **`🗂 Sao lưu Cloud 7 ngày`**, **`Xóa dữ liệu tháng`**.
    - **`Tải bộ file đưa lên Web (web + app)`** & **`📋 Copy Rules Firebase`** (bao gồm các nhánh mới `notifySecrets`, `notifyQueue`, `notifySent`).
@@ -247,6 +248,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V20.1` | 12/2026 | **Kiểm tra nhanh 31 ngày**: cột Ghi chú ca của Quản lý/Admin chỉ hiện ghi chú Quản lý (không hiện ghi chú NV). **Cấu hình & Phân quyền**: danh sách tài khoản hiện thêm **🕒 Đăng nhập lần cuối** của từng người. **Mục IV**: đổi 2 ô *Tiền nộp N-1* thành **Tiền nộp trong ngày ERP / 098**, số nhập vào được trừ vào Tổng công nợ ngày đó (dùng cho hôm nộp tiền 2 lần); bỏ nút *⚡ Điền nộp N-1 từ hôm qua*. Sửa lỗi đồng bộ: NV sửa 1 ô 2 lần liên tiếp đúng lúc Quản lý đang gộp số không còn bị mất lần sửa thứ 2. |
 | `V20.0` | 12/2026 | Bổ sung chức năng cho **Quản lý**: thanh **`📄 BC mới nhất`** dưới khu upload để xem & áp trực tiếp báo cáo cuối ngày (`ERP`, `Thẻ`, `BCCS2`, `CK DV`, không giới hạn 15 phút); trong chi tiết **Thanh toán Thẻ (`#cardPickModal`)** thêm gán nhanh **`＋ Nạp cho <NV>`**, **`📥 Nạp nhanh … khoản theo tên thu ngân`**, **`＋ Gán NV…` / `⇄ Chuyển NV…`**, **`✕ Gỡ`**, bộ lọc **`Chỉ hiện chưa vào bảng`**, tự giữ danh sách khoản Thẻ chờ gán kể cả khi chưa khớp nhân sự nào và nhắc việc trong `mgrTodo`; trong chi tiết **`CK DV` (`#ckDvDetailModal`)** thêm badge **`X khoản`** từng ô, nút **`👤 Gán NV`**, lọc **`Chỉ hiện khoản chưa gán / trùng`**, tìm theo **tên NV đã gán** và hỗ trợ đủ 9 ô `NV1..NV9`; mở rộng đồng bộ Cloud `dayShared`. |
 | `V19.5` | 12/2026 | Đồng bộ tài liệu hướng dẫn (`HUONG_DAN_SU_DUNG.md`, `HUONG_DAN_NHAN_VIEN.md`, `README.md`, `worker/README.md`): chuẩn hóa quy tắc NV chỉ sửa hôm nay trước **23:00** giờ VN, bộ **13 file Web PWA** (`10` file nền + `3` gói JS tải lười vẫn chạy offline `file://`), **10 dòng mở**, in PDF trên điện thoại từ `V19.1`, tách lịch sử bản cũ sang `CHANGELOG.md`, thêm hướng dẫn bootstrap & bảo mật Firebase HTTP Referrer / App Check / tra cứu mã đăng nhập qua Gateway. |
 | `V19.4` | 12/2026 | Không đổi cách dùng (sửa unit test hỏng trong khung 23h–24h giờ VN). |
