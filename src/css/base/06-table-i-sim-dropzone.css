@@ -468,6 +468,8 @@
       gap: 2px;
     }
     #sec1-table .cell-with-detail input {
+      /* V20.1: khung xếp dọc -> flex: 1 (gốc 0) làm ô nhập dòng CK DV co còn 22px; giữ đúng chiều cao ô nhập */
+      flex: 0 0 auto;
       width: 100%;
       min-width: 78px;
     }
