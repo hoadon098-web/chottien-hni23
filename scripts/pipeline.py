@@ -20,6 +20,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# V20.5: 8 bài Tier 10 (V19.5) chạy trên mỗi PR — mỗi nhóm F32–F36 1 bài chính + CSP + 1 bài phối hợp (~30 giây).
+# Không chọn bài gắn nhãn F24 vì bước smoke F24 ở trên đã chạy 5 bài đó. Đủ 58 bài Tier 10 vẫn chạy hằng tuần.
+E2E_SMOKE_TIER10_IDS = (
+    "T10-F32-T1-01",  # cài SW sạch, không tải trước toroi.b64 / html2canvas
+    "T10-F33-T1-01",  # web_V* đủ 13 file PWA + chunk
+    "T10-F34-T1-02",  # máy ở giờ Mỹ: NV vẫn vào đúng ngày theo giờ VN
+    "T10-F35-T1-04",  # bật App Check: tải SDK và gắn header X-Firebase-AppCheck hợp lệ
+    "T10-F36-T1-01",  # gói JS tải lười chạy được khi online
+    "T10-F36-T1-02",  # gói JS tải lười chạy được khi offline
+    "T10-F36-T2-04",  # CSP chặt, không lỗi securitypolicyviolation
+    "T10-T3-01",      # SW + gói tải lười sống sót sau khi tải lại offline
+)
+
 
 def read_app_version() -> str:
     txt = (ROOT / "src" / "js" / "app-version.js").read_text(encoding="utf-8")
@@ -126,7 +139,7 @@ def package_release_zips(version: str, out_dir: Path, root: Path | None = None) 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Chốt Tiền HNI23 Automated CI/CD Pipeline")
     parser.add_argument("--skip-e2e", action="store_true", help="Bỏ qua bước E2E Playwright (chỉ chạy build + unit tests)")
-    parser.add_argument("--e2e-smoke", action="store_true", help="Chạy nhóm E2E smoke nhanh (T2-F21-02 + F24 + Tiers 5–9)")
+    parser.add_argument("--e2e-smoke", action="store_true", help="Chạy nhóm E2E smoke nhanh (T2-F21-02 + F24 + Tiers 5–9 + 8 bài Tier 10 + Tier 11)")
     parser.add_argument("--e2e-filter", default=None, help="Lọc check cụ thể theo --filter của run_e2e.py")
     parser.add_argument("--e2e-feature", default=None, help="Lọc theo feature F1..F36 cho run_e2e.py")
     parser.add_argument("--workers", type=int, default=1, help="Số browser workers khi chạy E2E")
@@ -167,6 +180,9 @@ def main() -> int:
             run_step("E2E Smoke (Tier 7 nhân viên thay đổi / phát sinh)", [sys.executable, e2e_runner, "--tier", "7"])
             run_step("E2E Smoke (Tier 8 V15: Tổng tháng khoảng ngày, Đối chiếu số liệu)", [sys.executable, e2e_runner, "--tier", "8"])
             run_step("E2E Smoke (Tier 9 khung điện thoại: NV & QL)", [sys.executable, e2e_runner, "--tier", "9"])
+            run_step("E2E Smoke (Tier 10 V19.5: SW, 13 file PWA, giờ VN, đăng xuất từ xa, gói JS tải lười, CSP)",
+                     [sys.executable, e2e_runner, "--tier", "10", "--ids", ",".join(E2E_SMOKE_TIER10_IDS)])
+            run_step("E2E Smoke (Tier 11 V20.x: gán Thẻ/CK DV, BC mới nhất, nộp 2 lần, 2 máy QL)", [sys.executable, e2e_runner, "--tier", "11"])
         else:
             run_step("E2E Full Suite", [sys.executable, e2e_runner, "--tier", "all", "--workers", str(max(1, args.workers))])
 
