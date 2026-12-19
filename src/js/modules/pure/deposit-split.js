@@ -79,6 +79,15 @@ export function optimalSplit(avail, target) {
   return best;
 }
 
+// V20.1: tách số tiền đã nộp trước trong ngày (hôm nộp 2 lần) ra khỏi tổng tờ trước khi chia giấy nộp phần còn lại.
+/** @param {number[]} pool @param {number} amt @returns {number[]} */
+export function removeDepositedFromPool(pool, amt) {
+  const a = Math.round(Number(amt) || 0);
+  if (!(a > 0)) return pool;
+  const dep = autoSplit(pool, a);
+  return pool.map((t, k) => t - (dep[k] || 0));
+}
+
 /** @param {number} diffBM @param {number} diffDV @param {unknown} remDenoms @returns {{ cls: "ok" | "err", text: string }} */
 export function getSplitStatusBanner(diffBM, diffDV, remDenoms) {
   const arr = Array.isArray(remDenoms) ? remDenoms : [Number(remDenoms) || 0];

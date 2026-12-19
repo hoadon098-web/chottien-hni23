@@ -141,3 +141,75 @@ test("V20.1 nopDay: số 0 không ghi vào dữ liệu đồng bộ, số khác 
   assert.equal(r.cl, 0);
   assert.equal(r.st, 0);
 });
+
+// ---------- Giấy nộp MB chỉ in phần còn lại (V20.1) ----------
+const DEN = [500000, 200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000];
+function denomsFor(amount) {
+  const out = Array(9).fill(0); let r = amount;
+  DEN.forEach((v, k) => { out[k] = Math.floor(r / v); r -= out[k] * v; });
+  return out;
+}
+function setCashDay(m, n, opts) {
+  setDay(m, n, opts);
+  m.days[n].staffDenoms[0] = denomsFor((opts.erp || 0) + (opts.dv || 0));
+}
+function calcSlip(m, n) {
+  sb.__m6Month = m;
+  return JSON.parse(sb.$eval(`(() => { const c = calcDay(${n}, { m: __m6Month, year: ${Y}, month: ${M} }); return JSON.stringify({ t: c.totalDebtERP, tdv: c.totalDebtDV, tBM: c.splitTargetBM, tDV: c.splitTargetDV, sBM: c.sumSplitBM, sDV: c.sumSplitDV, dBM: c.diffSplitBM, dDV: c.diffSplitDV, rem: c.remDenoms, dep: c.depositedBeforeAmt, merged: c.debtMerged, ok: getSplitStatusBanner(c.diffSplitBM, c.diffSplitDV, c.remDenoms).cls }); })()`));
+}
+
+test("V20.1 giấy nộp: ngày thường nộp 2 lần -> giấy nộp = phần còn lại, chia tờ khớp, không báo lệch", () => {
+  const m = newMonth();
+  setCashDay(m, 9, { erp: 12_000_000, dv: 3_000_000, nopE: 5_000_000, nopD: 1_000_000 });
+  const c = calcSlip(m, 9);
+  assert.equal(c.tBM, 7_000_000);
+  assert.equal(c.tDV, 2_000_000);
+  assert.equal(c.tBM, c.t, "Giấy nộp BM = Tổng công nợ ERP");
+  assert.equal(c.tDV, c.tdv, "Giấy nộp DV = Tổng công nợ 098");
+  assert.equal(c.sBM, 7_000_000);
+  assert.equal(c.sDV, 2_000_000);
+  assert.deepEqual(c.rem, Array(9).fill(0));
+  assert.equal(c.dep, 6_000_000);
+  assert.equal(c.ok, "ok");
+});
+
+test("V20.1 giấy nộp: không nhập thì chia tờ như cũ", () => {
+  const m = newMonth();
+  setCashDay(m, 9, { erp: 12_000_000, dv: 3_000_000 });
+  const c = calcSlip(m, 9);
+  assert.equal(c.tBM, 12_000_000);
+  assert.equal(c.sBM + c.sDV, 15_000_000);
+  assert.equal(c.dep, 0);
+  assert.equal(c.ok, "ok");
+});
+
+test("V20.1 giấy nộp: chuỗi gộp T6 (nộp 2 lần) -> T7 không nộp -> CN: phiếu CN = tổng công nợ CN, khớp tờ", () => {
+  const m = newMonth();
+  setCashDay(m, 11, { erp: 8_000_000, dv: 2_000_000, nopE: 5_000_000, nopD: 500_000 });
+  setCashDay(m, 12, { erp: 3_000_000, dv: 1_000_000, sat: "Không" });
+  setCashDay(m, 13, { erp: 1_000_000, dv: 200_000 });
+  const c13 = calcSlip(m, 13);
+  assert.equal(c13.merged, true);
+  assert.equal(c13.tBM, c13.t);
+  assert.equal(c13.tDV, c13.tdv);
+  assert.equal(c13.sBM, c13.t);
+  assert.equal(c13.sDV, c13.tdv);
+  assert.equal(c13.dep, 5_500_000, "Tách đúng số T6 đã nộp trước khỏi tổng tờ của chuỗi");
+  assert.deepEqual(c13.rem, Array(9).fill(0));
+  assert.equal(c13.ok, "ok");
+});
+
+test("V20.1 đối chiếu sao kê: lần nộp trước trong ngày là 1 khoản riêng, khớp với tiền vào cùng ngày", () => {
+  const m = newMonth();
+  setCashDay(m, 9, { erp: 12_000_000, dv: 3_000_000, nopE: 5_000_000 });
+  sb.__m6Month = m;
+  const r = JSON.parse(sb.$eval(`(() => {
+    const ctx = { m: __m6Month, year: ${Y}, month: ${M} };
+    const slips = buildBankDepositSlips(x => calcDay(x, ctx), x => getDayMeta(x, ctx), ${Y}, ${M});
+    const s9 = slips.filter(s => s.day === 9);
+    const rec = reconcileBankDeposits(s9, { items: [ { a: "bm", d: 9, t: "14:00", ref: "FT1", amt: 5000000 }, { a: "bm", d: 10, t: "08:00", ref: "FT2", amt: 7000000 }, { a: "dv", d: 10, t: "08:05", ref: "FT3", amt: 3000000 } ], cov: {} }, { daysInMonth: 31, todayAbs: 31 });
+    return JSON.stringify({ s9: s9.map(s => [s.acc, s.amt, !!s.inDay]), st: rec.rows.map(x => [x.acc, x.amt, x.st]) });
+  })()`));
+  assert.deepEqual(r.s9.sort(), [["bm", 5_000_000, true], ["bm", 7_000_000, false], ["dv", 3_000_000, false]].sort());
+  r.st.forEach(([acc, amt, st]) => assert.ok(String(st).startsWith("ok"), `${acc} ${amt} -> ${st}`));
+});

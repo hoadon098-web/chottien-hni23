@@ -11,7 +11,7 @@ import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, cleanTextCap, hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { autoSplit } from "../pure/deposit-split.js";
+import { autoSplit, removeDepositedFromPool } from "../pure/deposit-split.js";
 import { fmt } from "../pure/format-vn.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
@@ -347,14 +347,16 @@ export function autoFillMergeRemainingToDV(f, t) {
   const hi = Math.max(lo, Math.min(maxDay, Math.max(fN, tN)));
   pushUndoState(`Bù phần còn lại gộp → DV`, null, "meta");
   const m = ensureMonth();
-  const avail = Array(9).fill(0);
-  let targetBM = 0;
+  let avail = Array(9).fill(0);
+  let targetBM = 0, nopDaySum = 0;
   for (let i = lo; i <= hi; i++) {
     const c = calcDay(i);
     if (!c.meta.valid) continue;
-    targetBM += c.tongBM;
+    targetBM += c.tongBM - (c.nopDayERP || 0);
+    nopDaySum += (c.nopDayERP || 0) + (c.nopDayDV || 0);
     for (let k = 0; k < 9; k++) avail[k] += c.totalDenoms[k];
   }
+  avail = removeDepositedFromPool(avail, nopDaySum);
   const bm = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9)
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM[i]))
     : autoSplit(avail, targetBM);
@@ -370,14 +372,16 @@ export function updMergeSplit(side, idx, val) {
   const maxDay = new Date(currentYear, currentMonth, 0).getDate();
   const f = Math.max(1, Math.min(maxDay, Number(m.mergeFrom) || 1));
   const t = Math.max(f, Math.min(maxDay, Number(m.mergeTo) || f));
-  const avail = Array(9).fill(0);
-  let targetBM = 0;
+  let avail = Array(9).fill(0);
+  let targetBM = 0, nopDaySum = 0;
   for (let i = f; i <= t; i++) {
     const c = calcDay(i);
     if (!c.meta.valid) continue;
-    targetBM += c.tongBM;
+    targetBM += c.tongBM - (c.nopDayERP || 0);
+    nopDaySum += (c.nopDayERP || 0) + (c.nopDayDV || 0);
     for (let k = 0; k < 9; k++) avail[k] += c.totalDenoms[k];
   }
+  avail = removeDepositedFromPool(avail, nopDaySum);
   const bmArr = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9) ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM[i])) : autoSplit(avail, targetBM);
   const dvArr = (Array.isArray(m.mergeSplitDV) && m.mergeSplitDV.length === 9) ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitDV[i])) : avail.map((v, i) => clampDenomQty(v - bmArr[i]));
   const parsed = parseDenomQtyInput(val);

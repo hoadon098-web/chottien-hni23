@@ -703,6 +703,7 @@ export function renderDayManagerBottomHtml(dv) {
       </div>
 
       ${renderDebtMergeSlipNote(dv.dayNum, dv.c)}
+      ${dv.c.depositedBeforeAmt > 0 ? `<div class="no-print debt-nopday-slip-note">💡 Hôm nay đã nộp trước <strong>${fmt(dv.c.depositedBeforeAmt)}đ</strong> (ô Tiền nộp trong ngày ở Mục IV). Giấy nộp dưới đây chỉ in <strong>phần còn lại</strong>; app đã tách sẵn các tờ đã nộp trước ra khỏi tổng tờ: ${escXml(DENOMS.map((den, k) => dv.c.depositedDenoms[k] ? `${fmt(den)}đ × ${dv.c.depositedDenoms[k]}` : "").filter(Boolean).join(", ") || "—")}.</div>` : ""}
       ${(!dv.isStaffRole && typeof renderBankDepositDayBadgeCore === "function") ? renderBankDepositDayBadgeCore(dv.dayNum) : ""}
       ${renderDepositorSelectorBar()}
 

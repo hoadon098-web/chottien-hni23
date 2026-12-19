@@ -202,6 +202,11 @@ export function buildBankDepositSlips(calcFn, metaFn, year, month) {
       if (amt <= 0) return;
       slips.push({ day: x, acc, amt, fromTarget: !(split > 0), chain: Array.isArray(c.debtChainDays) && c.debtMerged ? c.debtChainDays.slice() : [x], exp });
     });
+    // V20.1: hôm nộp 2 lần — lần nộp trước (ô Tiền nộp trong ngày) là 1 khoản nộp riêng, nộp ngay trong ngày đó.
+    [["bm", c.nopDayERP], ["dv", c.nopDayDV]].forEach(([acc, v]) => {
+      const amt = Math.round(Number(v) || 0);
+      if (amt > 0) slips.push({ day: x, acc, amt, fromTarget: false, chain: [x], exp: x, inDay: true });
+    });
   }
   return slips;
 }
@@ -217,9 +222,9 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
   const crm = deps.filter(x => x.crm);
   const rows = [];
   ["bm", "dv"].forEach(acc => {
-    const ss = slips.filter(s => s.acc === acc).sort((a, b) => a.day - b.day).map(s => ({ ...s, st: "", deps: [], groupDays: null, crmAmt: 0 }));
+    const ss = slips.filter(s => s.acc === acc).sort((a, b) => (a.day - b.day) || ((b.inDay ? 1 : 0) - (a.inDay ? 1 : 0))).map(s => ({ ...s, st: "", deps: [], groupDays: null, crmAmt: 0 }));
     const pool = tt.filter(x => x.a === acc).sort((a, b) => (a.abs - b.abs) || String(a.t).localeCompare(String(b.t)));
-    const inWin = (s, x) => x.abs > s.day && x.abs <= Math.max(s.exp, s.day + 1) + BANK_DEP_WINDOW_DAYS - 1;
+    const inWin = (s, x) => (x.abs > s.day || (s.inDay && x.abs === s.day)) && x.abs <= Math.max(s.exp, s.day + 1) + BANK_DEP_WINDOW_DAYS - 1;
     // CRM nộp trong khoảng (giấy nộp trước, ngày nộp của phiếu này]; giấy nộp CUỐI tháng còn được tính CRM đầu tháng sau
     // (n: true) tới ngày nộp dự kiến của nó (vì không còn giấy nộp nào khác trong tháng nhận các khoản này).
     const crmFor = (s, prevDay, isLast) => crm.filter(x => x.a === acc && !x.used && x.abs > prevDay
@@ -470,7 +475,7 @@ export function renderBankReconcileBody() {
           return `<tr data-bank-rec-st="${r.st}" style="background:${s.bg};">
             <td><strong>${r.day}</strong>${chainTxt}</td>
             <td>${bankAccLabel(r.acc)}</td>
-            <td>${fmt(r.amt)}${r.fromTarget ? `<br><small title="Ngày này chưa chia mệnh giá, tạm lấy số công nợ phải nộp">(theo công nợ)</small>` : ""}</td>
+            <td>${fmt(r.amt)}${r.fromTarget ? `<br><small title="Ngày này chưa chia mệnh giá, tạm lấy số công nợ phải nộp">(theo công nợ)</small>` : ""}${r.inDay ? `<br><small title="Số ở ô Tiền nộp trong ngày (Mục IV)">(nộp trước trong ngày)</small>` : ""}</td>
             <td class="left">${depCell(r)}</td>
             <td style="color:${r.diff ? "#b45309" : "inherit"}; font-weight:${r.diff ? 700 : 400};">${r.st === "diff" ? fmtSigned(r.diff) : (r.st.startsWith("ok") ? "0" : "")}</td>
             <td style="color:${s.cls}; font-weight:600;">${s.ico} ${s.txt}${expTxt}</td>
