@@ -37,6 +37,18 @@
   html body header.nav-header .nav-right-cluster > #btnHeaderSummary { min-width: 0; }
   html body header.nav-header #btnHeaderSummary { white-space: normal; }
 
+  /* V20.4: ô chọn tháng / năm / Lịch gọn trên điện thoại — bỏ khung ngoài, số căn giữa, cao bằng khung logo (44px). */
+  html body header.nav-header .nav-date-pill { background: transparent; border: 0; box-shadow: none; padding: 0; gap: 6px; min-height: 44px; }
+  html body header.nav-header .nav-date-pill select,
+  html body header.nav-header .nav-date-pill input[type="number"],
+  html body header.nav-header .nav-date-pill .btn-sm { height: 44px; border-radius: 10px; }
+  html body header.nav-header .nav-date-pill #selMonth {
+    -webkit-appearance: none; appearance: none; text-align: center; text-align-last: center; padding: 0 16px 0 6px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center;
+  }
+  html body header.nav-header .nav-date-pill #inpYear { -moz-appearance: textfield; }
+  html body header.nav-header .nav-center-logo .vs-brand-badge { min-height: 44px; box-sizing: border-box; }
+
   /* ---------- 2. Thông báo nổi ---------- */
   html body #hniToast.hni-toast {
     left: 10px; right: 10px; bottom: auto; top: calc(8px + env(safe-area-inset-top, 0px)) !important;
