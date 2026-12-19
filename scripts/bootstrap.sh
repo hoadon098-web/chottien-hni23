@@ -39,7 +39,7 @@ fi
 if command -v java >/dev/null 2>&1; then
   echo "    java: $(java -version 2>&1 | head -n 1)"
 else
-  echo "    cảnh báo: chưa thấy Java 11+ (cần Java 21 để chạy Firebase Emulator trong tests/rules)" >&2
+  echo "    cảnh báo: chưa thấy Java 11+ (cần Java 25 để chạy Firebase Emulator trong tests/rules)" >&2
 fi
 if command -v python3 >/dev/null 2>&1 && python3 -c "import playwright" >/dev/null 2>&1; then
   echo "    playwright: $(python3 -m playwright --version 2>&1)"

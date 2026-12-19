@@ -30,7 +30,7 @@ Cài đặt dependencies 1 lần cho cả 4 thư mục Node (`tools/minify`, `to
 ./scripts/bootstrap.sh
 ```
 
-*(Hoặc chạy thủ công `npm ci` lần lượt tại 4 thư mục `tools/minify`, `tools/lint`, `tests/e2e`, `tests/rules`; để chạy E2E Playwright cần cài thêm Python `playwright` + Chromium `python3 -m playwright install --with-deps chromium`, và chạy `tests/rules` cần Java 21 cho Firebase Emulator.)*
+*(Hoặc chạy thủ công `npm ci` lần lượt tại 4 thư mục `tools/minify`, `tools/lint`, `tests/e2e`, `tests/rules`; để chạy E2E Playwright cần cài thêm Python `playwright` + Chromium `python3 -m playwright install --with-deps chromium`, và chạy `tests/rules` cần Java 25 cho Firebase Emulator.)*
 
 Các lệnh build và kiểm tra chất lượng:
 
@@ -48,7 +48,7 @@ python3 scripts/release_tools.py release-notes --version V21.0
 # 3. Kiểm tra tĩnh, kiến trúc (luật A–I), CSS guard, kiểu dữ liệu (TypeScript/JSDoc) & độ phủ unit test
 (cd tools/lint && node lint.mjs && node architecture.mjs && node css-guard.mjs && node typecheck.mjs && node coverage.mjs)
 
-# 4. Kiểm thử Firebase Realtime Database Rules trên Emulator (cần Java 21)
+# 4. Kiểm thử Firebase Realtime Database Rules trên Emulator (cần Java 25)
 (cd tests/rules && npm test)
 
 # 5. Chạy E2E Playwright & pipeline đầy đủ (build minify + E2E smoke + đóng gói ZIP vào dist/)
@@ -119,7 +119,7 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
 
 - **Sửa lượt E2E đầy đủ hằng tuần bị hỏng:** khi chạy song song nhiều worker (`--workers 2`), `run_e2e.py` thiếu Tier 11 trong bảng tra nên báo `KeyError: 11` sau khi 388 bài Tier 1–10 đã đạt. Danh sách tier giờ khai báo một chỗ (`TIER_MODULES`) dùng chung cho chạy tuần tự và song song.
 - **Firebase JS SDK 13.5.1** (từ 13.4.0); test Rules trên Emulator dùng cùng bản.
-- **Thư viện dùng cho test không còn cảnh báo bảo mật:** `tests/rules` lên `firebase-tools` 16.0.1, `firebase` 13.5.1; `tests/rules` và `tools/lint` ép `glob` 15 / `minimatch` 11 (`npm audit` = 0). Các thư viện này không nằm trong app.
+- **Thư viện dùng cho test không còn cảnh báo bảo mật:** `tests/rules` lên `firebase-tools` 16.0.1 (cần Java 25 cho Emulator, CI đã đổi), `firebase` 13.5.1; `tests/rules` và `tools/lint` ép `glob` 15 / `minimatch` 11 (`npm audit` = 0). Các thư viện này không nằm trong app.
 - **Gateway bật Firebase App Check chế độ mềm** (`APP_CHECK_ENFORCE = "soft"`, `FIREBASE_PROJECT_NUMBER` trong `worker/wrangler.toml`): yêu cầu không kèm mã App Check vẫn được phục vụ, kèm mã sai thì bị chặn. Bật bắt buộc sau khi app đã có Site Key và mọi máy gửi mã hợp lệ.
 
 ## Điểm mới V20.5
