@@ -19,6 +19,10 @@ DEFAULT_STORE_ID = "HNI23"
 ALLOWED_ORIGINS = "https://chottien.hni23.workers.dev,https://hni23.netlify.app"
 EOD_CRON_HOUR_VN = "22"
 EOD_CRON_MINUTE_VN = "30"
+# V21.0: Firebase App Check ở chế độ "mềm" — máy chưa có mã App Check vẫn dùng được, mã sai thì bị chặn.
+# Đổi thành "true" (bắt buộc) khi mọi máy đã gửi mã App Check hợp lệ.
+FIREBASE_PROJECT_NUMBER = "243356878311"
+APP_CHECK_ENFORCE = "soft"
 
 [triggers]
 # Chạy định kỳ mỗi 15 phút để tự kiểm tra giờ chốt cuối ngày UTC+7 (Việt Nam)

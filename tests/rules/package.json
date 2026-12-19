@@ -1,14 +1,18 @@
 {
   "name": "hni23-firebase-rules-tests",
   "private": true,
-  "description": "Ki\u1ec3m th\u1eed Firebase Realtime Database Rules th\u1eadt (src/firebase.rules.json) tr\u00ean Firebase Emulator.",
+  "description": "Kiểm thử Firebase Realtime Database Rules thật (src/firebase.rules.json) trên Firebase Emulator.",
   "scripts": {
     "test": "firebase emulators:exec --project demo-hni23 --config firebase.json --only database,auth \"node --test --test-concurrency=1 database.rules.test.js sdk-compat.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
-    "firebase": "13.5.0",
-    "firebase-tools": "15.39.0",
-    "firebase-web-sdk": "npm:firebase@13.4.0"
+    "firebase": "13.5.1",
+    "firebase-tools": "16.0.1",
+    "firebase-web-sdk": "npm:firebase@13.5.1"
+  },
+  "overrides": {
+    "glob": "^15.0.9",
+    "minimatch": "^11.0.19"
   }
 }

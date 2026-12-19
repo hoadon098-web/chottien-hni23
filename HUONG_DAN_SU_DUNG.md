@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V20.5` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V21.0` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ kèm theo ghi chú ở **Mục VII**.
 
@@ -248,6 +248,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V21.0` | 12/2026 | Không đổi cách dùng: sửa công cụ kiểm thử, nâng Firebase SDK 13.5.1, chuẩn bị bật App Check. |
 | `V20.5` | 12/2026 | Tờ rơi SP trọng điểm đọc được nội dung KM của bảng định giá mẫu mới (cột "Nội dung KM hiển thị"), không còn để trống cột Nội dung, dồn KM nhiều máy Samsung vào một máy, hay bỏ sót máy trong ô KM gộp (bảng CT nội bộ, nhóm iPhone Burgundy). Nút **Đang đăng nhập** trong bảng Cloud hiện chấm xanh đúng trên máy tính cũ. |
 | `V20.4` | 12/2026 | Trên điện thoại, ô chọn tháng / năm / Lịch ở đầu trang gọn hơn: bỏ khung ngoài, số tháng căn giữa, cao bằng khung logo. |
 | `V20.3` | 12/2026 | Sửa lỗi mở cùng lúc 2 máy Quản lý (máy tính + điện thoại) bị đồng bộ liên tục ("Đang gửi…" và thông báo *Cập nhật trực tiếp Báo cáo* hiện lại mỗi 2 giây). Nút trạng thái Cloud trên điện thoại hiện đủ chữ "Đã đồng bộ". Chấm xanh "online" hiện đúng trên trình duyệt máy tính cũ. |

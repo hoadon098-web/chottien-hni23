@@ -1038,7 +1038,7 @@ def build_mock_firebase_sdk_files(base_url: str, ns: str) -> dict[str, str]:
 (function() {{
   if (!window.firebase) window.firebase = {{}};
   var apps = [];
-  window.firebase.SDK_VERSION = "13.4.0";
+  window.firebase.SDK_VERSION = "13.5.1";
   window.firebase.apps = apps;
   window.firebase.__authFactories = window.firebase.__authFactories || [];
   window.firebase.__dbFactories = window.firebase.__dbFactories || [];
