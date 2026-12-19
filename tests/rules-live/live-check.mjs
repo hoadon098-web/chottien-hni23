@@ -22,13 +22,15 @@ try {
   // V19.0: từ 23h giờ VN Rules tự khóa NV sửa ngày hôm nay, bỏ quyền sửa hôm qua.
   // PR đổi Rules mà chưa deploy (Firebase đang chạy Rules cũ: hôm nay + hôm qua) -> chỉ kiểm phần chung của 2 bản.
   // V19.1: tự so Rules đang chạy với Rules của nhánh (trước đây PR nào cũng coi là "Rules cũ" -> báo sai sau khi V19.0 đã deploy).
-  const { newRules, note } = await expectNewRules(adb);
+  // V20.1: Rules V19.0 (khóa 23h, bỏ quyền sửa hôm qua) đã chạy trên Firebase thật, nên bản đang chạy và bản của nhánh
+  // (kể cả PR đổi Rules ở nhánh khác như lastLogin) đều phải: hôm nay ghi được trước 23h, hôm qua bị chặn.
+  const { note } = await expectNewRules(adb);
   ses.results.push(`ℹ ${note}`);
   const beforeCutoff = (Date.now() + 7 * 3600000) % 86400000 < 82800000;
   const cutLabel = beforeCutoff ? "trước 23h" : "sau 23h";
-  const todayOk = newRules ? beforeCutoff : true;
+  const todayOk = beforeCutoff;
   await expectWrite(nv, slotPath(T), sNV(), todayOk, `NV sửa số HÔM NAY ${cutLabel} (${T.label})`);
-  await expectWrite(nv, slotPath(Y), sNV(), !newRules, `NV sửa số HÔM QUA (${Y.label})${newRules ? "" : " — Rules cũ (PR chưa deploy)"}`);
+  await expectWrite(nv, slotPath(Y), sNV(), false, `NV sửa số HÔM QUA (${Y.label})`);
   await expectWrite(nv, slotPath(O), sNV(), false, `NV sửa số HÔM KIA (${O.label})`);
   await expectWrite(nv, slotPath(F), sNV(), false, `NV sửa số NGÀY MAI (${F.label})`);
   await expectWrite(nv, slotPath(OLD), sNV(), false, `NV sửa số 40 ngày trước (${OLD.label})`);
