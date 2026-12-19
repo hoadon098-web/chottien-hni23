@@ -13,7 +13,7 @@ import { closePreLockGuardModal, confirmPreLockAndLockDay, lockAllPastDays, open
 import { previewDenomRow } from "./data-mutations/05-money-calc-input.js";
 import { appendStaffNotesToManagerNote, clearStaffDenoms, updStaffDenom, updStaffNote, updVal } from "./data-mutations/06-value-updates.js";
 import { closeClearDataModal, executeClearDataAction, onClearStaffDayChange, onClearStaffScopeChange, openClearDataModal, renderClearDataPreview, switchClearDataTab } from "./data-mutations/07-clear-data.js";
-import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, fillNopN1FromPrevDay, requestEditAutoDebt, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
+import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, requestEditAutoDebt, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
 import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLatestStaffSwap, updStaffCfg } from "./data-mutations/09-staff-slots.js";
 import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
 import { closeStaffSlipModal, exportStaffSlipExcel, onStaffSlipManagerChange, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal, printStaffSlipSheet, renderStaffSlipPreview } from "./print-export-storage/01-staff-slip-print.js";
@@ -146,7 +146,6 @@ export const ACTIONS = Object.freeze({
   exportStaffSlipExcel,
   exportWebNetlifyHTML,
   fillCurrentEmailAsManager,
-  fillNopN1FromPrevDay,
   fillRandomResetPw,
   forgetRememberedHandle,
   goBackTab,

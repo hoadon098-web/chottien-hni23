@@ -1626,7 +1626,6 @@ test("M3-PROTO-1: mutators reject prototype keys & invalid indices, normalize '0
       await sb.clearStaffDenoms(badDay, 0);
       await sb.requestEditAutoDebt(badDay, "n1_erp", mockInp);
       sb.resetDebtOverride(badDay, "n1_erp");
-      sb.fillNopN1FromPrevDay(badDay);
       sb.resetSplit(badDay);
     }
     await sb.clearStaffDenoms(5, "__proto__");
@@ -1689,8 +1688,8 @@ test("M3-PROTO-1: mutators reject prototype keys & invalid indices, normalize '0
     sb.toggleDayLock("05");
     assert.equal(m.days[5].locked, false);
 
-    sb.fillNopN1FromPrevDay("05");
-    assert.equal(m.days[5].nopN1_ERP, 500000);
+    sb.updDayMeta("05", "nopDay_ERP", 500000);
+    assert.equal(m.days[5].nopDay_ERP, 500000);
 
     m.days[5].splitBM = [1, 0, 0, 0, 0, 0, 0, 0, 0];
     sb.resetSplit("05");

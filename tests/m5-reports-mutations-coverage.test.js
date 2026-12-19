@@ -132,7 +132,7 @@ test("M5-CKDV-1: 12-ckdv-claims.js covers managerDedupeCkDv, managerAssignCk, to
   });
 });
 
-test("M5-DEBT-1: 08-debt-split-month-cfg.js covers autoDebt edit, debtOverride, fillNopN1, autoPullPrevMonth, updDayMeta, splits & merge", async () => {
+test("M5-DEBT-1: 08-debt-split-month-cfg.js covers autoDebt edit, debtOverride, nopDay, autoPullPrevMonth, updDayMeta, splits & merge", async () => {
   resetSandboxDayEnv(sb, { year: 2026, month: 12, day: 10 });
   sb.$eval(`{
     db["2026-11"] = {
@@ -176,13 +176,15 @@ test("M5-DEBT-1: 08-debt-split-month-cfg.js covers autoDebt edit, debtOverride, 
     sb.resetDebtOverride(2, "n1_erp");
     assert.equal(sb.$eval(`ensureMonth().days[2].debtOverride.n1_erp`), null);
 
-    // fillNopN1FromPrevDay (day 1 from prevERP & day 2 from day 1) + autoPullPrevMonthDebt
+    // autoPullPrevMonthDebt + V20.1 tiền nộp trong ngày trừ vào tổng công nợ
     sb.autoPullPrevMonthDebt();
     assert.equal(sb.$eval(`ensureMonth().prevERP`), 400000);
-    sb.fillNopN1FromPrevDay(1);
-    assert.equal(sb.$eval(`ensureMonth().days[1].nopN1_ERP`), 400000);
-    sb.fillNopN1FromPrevDay(2);
-    assert.ok(sb.$eval(`ensureMonth().days[2].nopN1_ERP`) >= 0);
+    const debtBefore = sb.$eval(`calcDay(2).totalDebtERP`);
+    sb.updDayMeta(2, "nopDay_ERP", "150000");
+    assert.equal(sb.$eval(`ensureMonth().days[2].nopDay_ERP`), 150000);
+    assert.equal(sb.$eval(`calcDay(2).totalDebtERP`), debtBefore - 150000);
+    sb.updDayMeta(2, "nopDay_ERP", "0");
+    assert.equal(sb.$eval(`ensureMonth().days[2].nopDay_ERP`), undefined);
 
     // updDayMeta: note, satSubmit, nopN1_ERP
     sb.updDayMeta(2, "note", "Ghi chu QL test");
@@ -451,7 +453,6 @@ test("M5-EDGE-REPORTS-FAB: 12-ckdv-claims error guards, 08-debt/split validation
     dTest.locked = true;
     sb.updDebtOverride(td, "n1_erp", 100);
     sb.resetDebtOverride(td, "n1_erp");
-    sb.fillNopN1FromPrevDay(td);
     sb.updDayMeta(td, "note", "blocked");
     sb.updSplit(td, "bm", 0, 1);
     sb.autoFillRemainingToDV(td);
@@ -611,7 +612,6 @@ test("M5-BRANCH-CKDV-DEBT-FAB: 12-ckdv-claims, 08-debt-split, 09-staff-slots & 0
     // 2. 08-debt-split-month-cfg.js: staff blocks & invalid args & unchanged sync
     sb.updDebtOverride(td, "n1_erp", 500);
     sb.resetDebtOverride(td, "n1_erp");
-    sb.fillNopN1FromPrevDay(td);
     sb.autoPullPrevMonthDebt();
     sb.updDayMeta(td, "note", "blocked");
     sb.updSplit(td, "bm", 0, 1);

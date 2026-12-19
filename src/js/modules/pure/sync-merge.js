@@ -240,7 +240,7 @@ export function mergeDayDebtShiftCkConfirm(mctx) {
 export function mergeDayAdminAndSplit(mctx) {
   // 5. Gộp các trường Quản trị (CHỈ Quản lý)
   if (!mctx.hasStrictStaffSlot) {
-    ["nopN1_ERP", "nopN1_DV", "satSubmit", "debtMerge", "locked", "autoLocked"].forEach(f => {
+    ["nopN1_ERP", "nopN1_DV", "nopDay_ERP", "nopDay_DV", "satSubmit", "debtMerge", "locked", "autoLocked"].forEach(f => {
       if ((mctx.local[f] ?? "") !== (mctx.base[f] ?? "")) {
         mctx.merged[f] = mctx.local[f];
         mctx.anyLocalDiffApplied = true;

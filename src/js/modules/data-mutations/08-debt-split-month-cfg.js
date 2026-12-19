@@ -123,33 +123,6 @@ export function resetDebtOverride(day, field) {
   });
 }
 
-export function fillNopN1FromPrevDay(day) {
-  const dayN = parseStrictIntIndex(day);
-  if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
-  if (blockIfDayLockedUI(dayN)) return;
-  if (blockIfStaffCloudAccount("Điền Tiền nộp N-1 từ hôm qua")) return;
-  const m = ensureMonth();
-  const d = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
-  if (!d) return;
-  let erpAmt = 0, dvAmt = 0, srcLabel = "";
-  if (dayN > 1) {
-    const prev = calcDay(dayN - 1);
-    erpAmt = clampMoneyInt(prev.totalDebtERP || 0);
-    dvAmt = clampMoneyInt(prev.totalDebtDV || 0);
-    srcLabel = `Ngày ${dayN - 1}/${currentMonth}`;
-  } else {
-    erpAmt = clampMoneyInt(m.prevERP || 0);
-    dvAmt = clampMoneyInt(m.prevDV || 0);
-    srcLabel = "Tồn tháng trước";
-  }
-  pushUndoState(`Điền Tiền nộp N-1 từ ${srcLabel} (Ngày ${dayN})`, null, dayN);
-  d.nopN1_ERP = erpAmt;
-  d.nopN1_DV = dvAmt;
-  saveDB(`${getMonthKey()}/day/${dayN}`);
-  renderApp();
-  showQuickToast(`⚡ Đã điền Tiền nộp N-1 từ ${srcLabel}: ERP ${fmt(erpAmt)}đ • DV ${fmt(dvAmt)}đ`);
-}
-
 export function autoPullPrevMonthDebt() {
   if (blockIfStaffCloudAccount("Tự lấy tồn đầu tháng từ tháng trước")) return;
   if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) { uiAlert("Cài đặt đầu tháng đang khóa — hãy bấm Mở khóa sửa trước!"); return; }
@@ -177,13 +150,13 @@ export function autoPullPrevMonthDebt() {
 export function updDayMeta(day, field, val, el) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
-  if (field !== "note" && field !== "satSubmit" && field !== "nopN1_ERP" && field !== "nopN1_DV") return;
+  if (field !== "note" && field !== "satSubmit" && field !== "nopN1_ERP" && field !== "nopN1_DV" && field !== "nopDay_ERP" && field !== "nopDay_DV") return;
   if (blockIfDayLockedUI(dayN)) return;
-  if (isStaffCloudAccount()) { blockIfStaffCloudAccount("Chỉnh sửa Mục IV (Công nợ / Tiền nộp N-1 / Ghi chú Quản lý)"); renderApp(); return; }
+  if (isStaffCloudAccount()) { blockIfStaffCloudAccount("Chỉnh sửa Mục IV (Công nợ / Tiền nộp trong ngày / Ghi chú Quản lý)"); renderApp(); return; }
   const m = ensureMonth();
   const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!dRec) return;
-  const fieldLabels = { note: "Ghi chú cuối ca", satSubmit: "Nộp tiền Thứ 7", nopN1_ERP: "Tiền nộp N-1 ERP", nopN1_DV: "Tiền nộp N-1 DV" };
+  const fieldLabels = { note: "Ghi chú cuối ca", satSubmit: "Nộp tiền Thứ 7", nopN1_ERP: "Tiền nộp N-1 ERP", nopN1_DV: "Tiền nộp N-1 DV", nopDay_ERP: "Tiền nộp trong ngày ERP", nopDay_DV: "Tiền nộp trong ngày 098" };
   if (field === "note") {
     if ((typeof val === "object" && val !== null) || typeof val === "function" || typeof val === "symbol") return;
     let rawStr = "";
@@ -203,7 +176,8 @@ export function updDayMeta(day, field, val, el) {
     if (!parsed.changed) { setPendingFocusFid(null); return; }
     if (oldMetaVal === parsed.value) { consumePendingFocusIfNoRender(); return; }
     pushUndoState(`Sửa ${fieldLabels[field] || field} (Ngày ${dayN})`, `meta-${dayN}-${field}`);
-    dRec[field] = parsed.value;
+    if ((field === "nopDay_ERP" || field === "nopDay_DV") && parsed.value === 0) delete dRec[field];
+    else dRec[field] = parsed.value;
   }
   saveDB(`${getMonthKey()}/day/${dayN}`); if (field === "satSubmit") renderTabs(); safeRenderApp();
 }

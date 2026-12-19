@@ -1777,9 +1777,14 @@ def t1_f20_02(h: HNI23Harness) -> None:
         assert parse_money_vn(s.page.locator("input[data-fid='debt-1-n1_erp']").input_value()) == 4000000
         s.enter_sec1_cell(1, "erp", 0, "2000000")
         s.select_date(2026, 11, 2)
-        s.page.locator("#sec4-card button:has-text('Điền nộp N-1')").click()
-        s.page.wait_for_timeout(80)
-        assert parse_money_vn(s.page.locator("input[data-fid='meta-2-nopN1_ERP']").input_value()) == 6000000
+        # V20.1: ô Tiền nộp trong ngày ERP trừ vào Tổng công nợ của ngày đó
+        nop = s.page.locator("input[data-fid='meta-2-nopDay_ERP']")
+        nop.click()
+        nop.fill("500000")
+        nop.press("Enter")
+        s.page.wait_for_timeout(120)
+        assert parse_money_vn(s.page.locator("input[data-fid='meta-2-nopDay_ERP']").input_value()) == 500000
+        assert "đã trừ nộp 500.000" in s.page.locator("#sec4-card .debt-summary-table").inner_text()
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -2572,7 +2577,7 @@ def get_checks() -> list[CheckTuple]:
         ("T1-F19-05", "F19", "Nộp gộp merge optimalSplit matches image.png parity", t1_f19_05),
         # F20
         ("T1-F20-01", "F20", "Weekend rolling debt Sat Không nộp + Sun off -> Mon N-2", t1_f20_01),
-        ("T1-F20-02", "F20", "autoPullPrevMonthDebt & fillNopN1FromPrevDay", t1_f20_02),
+        ("T1-F20-02", "F20", "autoPullPrevMonthDebt & tiền nộp trong ngày trừ công nợ", t1_f20_02),
         ("T1-F20-03", "F20", "Manual debt override & reset back to auto", t1_f20_03),
         ("T1-F20-04", "F20", "Add custom depositor & render dual MB Form 1111 slips", t1_f20_04),
         ("T1-F20-05", "F20", "Vietnamese amount-in-words rendering on MB Form 1111", t1_f20_05),

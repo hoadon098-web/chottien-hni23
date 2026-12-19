@@ -352,6 +352,10 @@ export function calcDay(dayNum, optCtx) {
   const n2_erp = debtManual.n2_erp ? clampMoneyInt(ov.n2_erp) : auto_n2_erp;
   const n2_dv  = debtManual.n2_dv  ? clampMoneyInt(ov.n2_dv)  : auto_n2_dv;
 
+  // V20.1: tiền đã nộp trong ngày (hôm đi nộp 2 lần) — trừ vào tổng công nợ cuối ngày.
+  const nopDayERP = clampMoneyInt(d.nopDay_ERP);
+  const nopDayDV = clampMoneyInt(d.nopDay_DV);
+
   // GỘP CÔNG NỢ N-1/N-2 VÀO PHIẾU NỘP. Ngày "không nộp" (CN, lễ, T7 không nộp) cộng dồn công nợ ngày trước;
   // tiền mặt của các ngày đó vẫn nằm trong két -> khi chia mệnh giá & in giấy nộp của ngày cuối chuỗi, lấy TỔNG tờ tiền
   // của cả chuỗi ngày và chia theo TỔNG công nợ (ERP / DV 098). debtMerge: "" = tự động, "on" = luôn gộp, "off" = chỉ tiền trong ngày.
@@ -403,8 +407,9 @@ export function calcDay(dayNum, optCtx) {
     meta, bmCash, dvCash, staffChot, staffNop, staffDiff,
     totalDenoms, tongBM, tongDV, tongChot, tongNopNV, tongDiffNV,
     n1_erp, n1_dv, n2_erp, n2_dv, autoDebt, debtManual,
-    totalDebtERP: tongBM + n1_erp + n2_erp,
-    totalDebtDV: tongDV + n1_dv + n2_dv,
+    nopDayERP, nopDayDV,
+    totalDebtERP: tongBM + n1_erp + n2_erp - nopDayERP,
+    totalDebtDV: tongDV + n1_dv + n2_dv - nopDayDV,
     splitBM, splitDV, remDenoms, sumSplitBM, sumSplitDV, diffSplitBM, diffSplitDV,
     splitPool, splitTargetBM, splitTargetDV,
     debtMerged, debtMergeMode, debtMergeAuto, hasCarriedDebt,
