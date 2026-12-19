@@ -2854,6 +2854,9 @@ class HNI23Harness:
                         cfg = {}
                     if mode == "fast_cloud_no_gate":
                         cfg["requireCloudLogin"] = False
+                    # V21.0: bản build gắn sẵn Site Key App Check thật; E2E mặc định bỏ đi (như trước V21.0)
+                    # để Firebase giả không phải chờ mã App Check. Bài nào cần App Check thì tự đặt qua cloud_config_overrides.
+                    cfg.pop("appCheckSiteKey", None)
                 if cloud_config_overrides:
                     for k, v in cloud_config_overrides.items():
                         if v is None:
@@ -2960,7 +2963,7 @@ class HNI23Harness:
 
             if url.startswith(base_url):
                 parsed = urllib.parse.urlparse(url)
-                if (mode in ("offline", "fast_cloud_no_gate") or cloud_config_overrides is not None) and parsed.path in ("/", "/index.html") and "vcheck" not in parsed.query:
+                if parsed.path in ("/", "/index.html") and "vcheck" not in parsed.query:
                     html = _rewrite_index_html((self.web_dir / "index.html").read_text(encoding="utf-8"))
                     route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html)
                     return
