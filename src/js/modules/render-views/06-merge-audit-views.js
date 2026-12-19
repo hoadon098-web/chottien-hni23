@@ -7,7 +7,7 @@ import { escXml } from "../print-export-storage/03-export-excel-json.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { autoSplit, getSplitStatusBanner } from "../pure/deposit-split.js";
+import { autoSplit, getSplitStatusBanner, removeDepositedFromPool } from "../pure/deposit-split.js";
 import { buildDayNoteSummary, fmt, fmtSigned, formatStaffNoteLine, getDiffClass } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -77,15 +77,17 @@ export function renderMergeView() {
   const tRaw = parseStrictIntIndex(m.mergeTo);
   const t = Math.max(f, Math.min(maxDay, Number.isInteger(tRaw) ? tRaw : f));
 
-  const avail = Array(9).fill(0);
-  let targetBM = 0, targetDV = 0;
+  let avail = Array(9).fill(0);
+  let targetBM = 0, targetDV = 0, nopDaySum = 0;
   for (let i = f; i <= t; i++) {
     const c = calcDay(i);
     if (!c.meta.valid) continue;
-    targetBM += c.tongBM;
-    targetDV += c.tongDV;
+    targetBM += c.tongBM - (c.nopDayERP || 0);
+    targetDV += c.tongDV - (c.nopDayDV || 0);
+    nopDaySum += (c.nopDayERP || 0) + (c.nopDayDV || 0);
     for (let k = 0; k < 9; k++) avail[k] += c.totalDenoms[k];
   }
+  avail = removeDepositedFromPool(avail, nopDaySum);
 
   const splitBM = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9)
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM[i]))

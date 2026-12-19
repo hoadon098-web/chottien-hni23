@@ -1,4 +1,4 @@
-# HNI23 Cloudflare Worker Gateway (`V20.1`)
+# HNI23 Cloudflare Worker Gateway (`V20.2`)
 
 Worker miễn phí chạy trên Cloudflare Workers (đã cài sẵn cấu hình mặc định của project `chot-tien-hni23`, cửa hàng `HNI23`, tổng kết Ca 1 `16:00` và tổng kết cuối ngày `22:30` giờ Việt Nam `UTC+7`), đóng vai trò lớp trung gian bảo mật cho **Chốt Tiền HNI23**:
 

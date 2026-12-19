@@ -129,6 +129,9 @@ export function renderSummaryViewCore(rangeOpt) {
     sumBM += c.tongBM;
     sumDV += c.tongDV;
     sumNop += c.tongNopNV;
+    // V20.1: tiền đã nộp trước trong ngày (hôm nộp 2 lần) — giấy nộp chỉ in phần còn lại nên cộng riêng.
+    sumNopBM += c.nopDayERP || 0;
+    sumNopDV += c.nopDayDV || 0;
     // tiền nộp thực tế tách theo bảng chia mệnh giá nộp Bán máy / Dịch vụ của từng ngày
     // ngày đã gộp vào giấy nộp của ngày sau (công nợ N-1) không cộng lần 2.
     // kiểm tra mọi ngày sau trong khoảng đang xem để tránh cộng lặp khi chuỗi gộp kết thúc ngoài khoảng.

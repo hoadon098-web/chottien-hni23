@@ -377,6 +377,7 @@ export function calcDay(dayNum, optCtx) {
   const debtMergeAuto = hasCarriedDebt && debtChainDays.length > 1 && !debtChainHitsPrevMonth && !d.locked && !hasManualSplit;
   const debtMerged = debtChainDays.length > 1 && hasCarriedDebt && (debtMergeMode === "on" || (debtMergeMode === "" && debtMergeAuto));
   let splitPool = totalDenoms;
+  let depositedBeforeAmt = 0; // tiền đã nộp trước trong ngày của các ngày trong chuỗi gộp (không kể ngày này)
   const debtChainShown = [dN]; // các ngày trong chuỗi CÓ tiền (để hiển thị; ngày trống không ghi ra)
   if (debtChainDays.length > 1) {
     if (debtMerged) splitPool = totalDenoms.slice();
@@ -384,11 +385,22 @@ export function calcDay(dayNum, optCtx) {
       const pc = calcDay(pd, optCtx);
       const hasMoney = pc.tongBM !== 0 || pc.tongDV !== 0 || pc.totalDenoms.some(x => x);
       if (hasMoney) debtChainShown.push(pd);
-      if (debtMerged) for (let k = 0; k < 9; k++) splitPool[k] += (Number(pc.totalDenoms[k]) || 0);
+      if (debtMerged) {
+        for (let k = 0; k < 9; k++) splitPool[k] += (Number(pc.totalDenoms[k]) || 0);
+        depositedBeforeAmt += (pc.nopDayERP || 0) + (pc.nopDayDV || 0);
+      }
     });
   }
-  const splitTargetBM = debtMerged ? (tongBM + n1_erp + n2_erp) : tongBM;
-  const splitTargetDV = debtMerged ? (tongDV + n1_dv + n2_dv) : tongDV;
+  // V20.1: hôm nộp 2 lần — giấy nộp cuối ngày chỉ in PHẦN CÒN LẠI. Tờ tiền NV đã đếm vẫn gồm cả số đã nộp trước,
+  // nên tách bớt đúng số đã nộp trước (của ngày này + các ngày trong chuỗi gộp) khỏi tổng tờ rồi mới chia BM / DV.
+  depositedBeforeAmt += nopDayERP + nopDayDV;
+  let depositedDenoms = Array(9).fill(0);
+  if (depositedBeforeAmt > 0) {
+    depositedDenoms = autoSplit(splitPool, depositedBeforeAmt);
+    splitPool = splitPool.map((t, k) => t - depositedDenoms[k]);
+  }
+  const splitTargetBM = (debtMerged ? (tongBM + n1_erp + n2_erp) : tongBM) - nopDayERP;
+  const splitTargetDV = (debtMerged ? (tongDV + n1_dv + n2_dv) : tongDV) - nopDayDV;
 
   // Chia mệnh giá BM / DV
   const splitBM = (Array.isArray(d.splitBM) && d.splitBM.length === 9)
@@ -412,7 +424,7 @@ export function calcDay(dayNum, optCtx) {
     totalDebtERP: tongBM + n1_erp + n2_erp - nopDayERP,
     totalDebtDV: tongDV + n1_dv + n2_dv - nopDayDV,
     splitBM, splitDV, remDenoms, sumSplitBM, sumSplitDV, diffSplitBM, diffSplitDV,
-    splitPool, splitTargetBM, splitTargetDV,
+    splitPool, splitTargetBM, splitTargetDV, depositedDenoms, depositedBeforeAmt,
     debtMerged, debtMergeMode, debtMergeAuto, hasCarriedDebt,
     debtChainDays: debtChainShown.sort((a, b) => a - b), debtChainAll: debtChainDays.slice().sort((a, b) => a - b), debtChainHitsPrevMonth
   };
