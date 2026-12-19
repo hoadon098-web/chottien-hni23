@@ -137,7 +137,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - **Mục IV (`Công nợ cuối ngày, tiền nộp trong ngày & ghi chú`):**
   - Tự tính công nợ trong ngày (`ERP` và `DV 098`), cuốn chiếu `N-1` / `N-2` (tự động xử lý ngày Thứ 7 nộp/không nộp, Chủ nhật nghỉ, và ngày lễ theo cài đặt đầu tháng).
   - Bấm trực tiếp vào ô `N-1` / `N-2` để chỉnh tay (nếu đã chỉnh tay sẽ hiện nút **`↺`** để trả về tự động khi cần).
-  - **Tiền nộp trong ngày ERP / 098** (từ V20.1): hôm nào đi nộp tiền 2 lần thì nhập số tiền đã nộp trước vào 2 ô này. App trừ số đó vào **Tổng công nợ** của ngày đó (dưới ô tổng hiện dòng *đã trừ nộp …*). Ngày nộp 1 lần thì để trống. Phần chia mệnh giá và giấy nộp ở Mục V không đổi.
+  - **Tiền nộp trong ngày ERP / 098** (từ V20.1): hôm nào đi nộp tiền 2 lần thì nhập số tiền đã nộp trước vào 2 ô này. App trừ số đó vào **Tổng công nợ** của ngày đó (dưới ô tổng hiện dòng *đã trừ nộp …*). Ngày nộp 1 lần thì để trống. Nếu hôm sau là ngày nghỉ (Thứ 7 không nộp, Chủ nhật, ngày lễ) thì ô `N-1` của ngày nghỉ cũng chỉ dồn phần chưa nộp. Phần chia mệnh giá và giấy nộp ở Mục V không đổi.
 - **Mục V (`Giấy nộp tiền Ngân hàng MB — Mẫu 1111`):**
   - Hệ thống tự chia tối ưu từng mệnh giá giữa 2 phiếu **Bán máy (ERP)** và **Dịch vụ (DV)**.
   - Có thể sửa tay số tờ từng phiếu, bấm **`⇄ Bù phần còn lại → DV`** để dồn nốt số tờ thừa sang phiếu Dịch vụ, hoặc **`Đặt lại mặc định`** để tính lại theo công thức tối ưu.

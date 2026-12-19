@@ -185,6 +185,25 @@ test("M5-DEBT-1: 08-debt-split-month-cfg.js covers autoDebt edit, debtOverride, 
     assert.equal(sb.$eval(`calcDay(2).totalDebtERP`), debtBefore - 150000);
     sb.updDayMeta(2, "nopDay_ERP", "0");
     assert.equal(sb.$eval(`ensureMonth().days[2].nopDay_ERP`), undefined);
+    // Ngày nghỉ (CN) sau ngày có nộp trong ngày: N-1 chỉ dồn phần chưa nộp
+    const offInfo = JSON.parse(sb.$eval(`(() => {
+      const m = ensureMonth();
+      for (let dd = 2; dd <= 28; dd++) {
+        if (getDayMeta(dd).isOff && !getDayMeta(dd - 1).isOff) {
+          if (!m.days[dd - 1]) m.days[dd - 1] = createEmptyDay();
+          const before = calcDay(dd).n1_erp;
+          return JSON.stringify({ dd, before, prevBM: calcDay(dd - 1).tongBM });
+        }
+      }
+      return "null";
+    })()`));
+    assert.ok(offInfo, "Tháng thử có ngày nghỉ sau ngày làm việc");
+    {
+      sb.updDayMeta(offInfo.dd - 1, "nopDay_ERP", "70000");
+      assert.equal(sb.$eval(`calcDay(${offInfo.dd}).n1_erp`), offInfo.prevBM - 70000);
+      sb.updDayMeta(offInfo.dd - 1, "nopDay_ERP", "0");
+      assert.equal(sb.$eval(`calcDay(${offInfo.dd}).n1_erp`), offInfo.before);
+    }
 
     // updDayMeta: note, satSubmit, nopN1_ERP
     sb.updDayMeta(2, "note", "Ghi chu QL test");

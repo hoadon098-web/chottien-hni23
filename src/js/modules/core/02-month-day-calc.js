@@ -325,8 +325,9 @@ export function calcDay(dayNum, optCtx) {
       auto_n1_dv = clampMoneyInt(m.prevDV);
     } else {
       const prev = calcDay(dN - 1, optCtx);
-      auto_n1_erp = prev.tongBM;
-      auto_n1_dv = prev.tongDV;
+      // V20.1: hôm trước đã nộp bớt trong ngày (nộp 2 lần) -> phần dồn sang ngày nghỉ chỉ còn số chưa nộp.
+      auto_n1_erp = prev.tongBM - (prev.nopDayERP || 0);
+      auto_n1_dv = prev.tongDV - (prev.nopDayDV || 0);
       if (prev.meta.isOff && dN >= 2) {
         auto_n2_erp = prev.n1_erp + prev.n2_erp;
         auto_n2_dv = prev.n1_dv + prev.n2_dv;
