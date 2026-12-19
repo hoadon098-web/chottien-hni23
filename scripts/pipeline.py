@@ -21,12 +21,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # V20.5: 8 bài Tier 10 (V19.5) chạy trên mỗi PR — mỗi nhóm F32–F36 1 bài chính + CSP + 1 bài phối hợp (~30 giây).
-# Đủ 58 bài Tier 10 vẫn chạy ở lần E2E đầy đủ hằng tuần.
+# Không chọn bài gắn nhãn F24 vì bước smoke F24 ở trên đã chạy 5 bài đó. Đủ 58 bài Tier 10 vẫn chạy hằng tuần.
 E2E_SMOKE_TIER10_IDS = (
     "T10-F32-T1-01",  # cài SW sạch, không tải trước toroi.b64 / html2canvas
     "T10-F33-T1-01",  # web_V* đủ 13 file PWA + chunk
     "T10-F34-T1-02",  # máy ở giờ Mỹ: NV vẫn vào đúng ngày theo giờ VN
-    "T10-F35-T1-01",  # đăng xuất từ xa có hiệu lực ở SDK, REST và Gateway
+    "T10-F35-T1-04",  # bật App Check: tải SDK và gắn header X-Firebase-AppCheck hợp lệ
     "T10-F36-T1-01",  # gói JS tải lười chạy được khi online
     "T10-F36-T1-02",  # gói JS tải lười chạy được khi offline
     "T10-F36-T2-04",  # CSP chặt, không lỗi securitypolicyviolation

@@ -106,6 +106,9 @@ class SmokeSelectionTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)), "ID smoke Tier 10 bị trùng")
         missing = [i for i in ids if i not in all_ids]
         self.assertEqual(missing, [], f"ID smoke Tier 10 không có trong tier10_v195.py: {missing}")
+        f24 = set(re.findall(r'\(\s*"(T10-[A-Z0-9-]+)"\s*,\s*"[^"]*\bF24\b', src))
+        self.assertTrue(f24, "Không tìm thấy bài Tier 10 gắn F24")
+        self.assertEqual(sorted(set(ids) & f24), [], "Bài F24 đã chạy ở bước smoke F24, đừng chạy lại")
 
 
 if __name__ == "__main__":

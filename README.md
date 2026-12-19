@@ -14,8 +14,8 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/firebase.rules.src.json` → `src/firebase.rules.json` — Nguồn macro và bản Rules bảo mật chuẩn cho Firebase Realtime Database (`scripts/gen_firebase_rules.py` sinh đồng bộ vào `src/firebase.rules.json` + `firebase.rules.json`, và `build.py` tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
 - `worker/` — **Cloudflare Worker Gateway (`V20.4`)** (`hni23-gateway.js`, `wrangler.toml`) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
-- `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 15 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
-- `tests/*.test.js` — Bộ **15 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
+- `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 17 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
+- `tests/*.test.js` — Bộ **17 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
 - `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **13 file PWA** (10 file nền gồm `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` kèm bản nén gzip dự phòng để chạy 100% offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js`), kiểm tra CSP, kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 15 bộ Node unit test.
 - `firebase.rules.json` — Bản Rules xuất ra ở thư mục gốc để tiện copy/publish lên Firebase Console (đã bổ sung `notifySecrets`, `notifyQueue`, `notifySent`).
 - `HUONG_DAN_SU_DUNG.md` — Tài liệu hướng dẫn sử dụng chi tiết cho Nhân viên quầy, Quản lý cửa hàng và Admin (*tài liệu sống*: luôn cập nhật kèm mỗi khi thay đổi giao diện, nút bấm, phân quyền hoặc cách dùng).
@@ -35,7 +35,7 @@ Cài đặt dependencies 1 lần cho cả 4 thư mục Node (`tools/minify`, `to
 Các lệnh build và kiểm tra chất lượng:
 
 ```bash
-# 1. Build gói web_<APP_VERSION>/, gom worker/hni23-gateway.js, kiểm tra cú pháp/CSP & chạy 15 bộ Node unit test
+# 1. Build gói web_<APP_VERSION>/, gom worker/hni23-gateway.js, kiểm tra cú pháp/CSP & chạy 17 bộ Node unit test
 python3 build.py
 python3 build.py --minify   # Bản phát hành thu gọn JS bằng esbuild
 TZ=Asia/Ho_Chi_Minh node --test tests/*.test.js
@@ -118,7 +118,7 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
 ## Điểm mới V20.5
 
 - **E2E Tier 11 cho các tính năng V20.0–V20.3** (`tests/e2e/tier11_v20.py`, 9 bài, chạy trên giao diện thật): QL gán / chuyển / gỡ khoản Thẻ chưa vào bảng, nút `＋ Nạp cho <NV>` và `Nạp nhanh theo tên thu ngân`, gán khoản `CK DV` + lọc chưa gán / trùng + tìm theo tên NV, thanh `📄 BC mới nhất` áp báo cáo ERP đã đẩy quá 15 phút, Kiểm tra 31 ngày chỉ hiện ghi chú QL, `Đăng nhập lần cuối` trong Phân quyền, hôm nộp 2 lần (giấy nộp chỉ chia phần còn lại), 2 máy QL cùng mở không còn vòng đồng bộ liên tục (bài này báo lỗi ngay nếu bỏ bản sửa V20.3), chip Cloud trên điện thoại hiện trọn chữ.
-- **E2E rút gọn trên mỗi PR chạy thêm 8 bài Tier 10** (SW, 13 file PWA, giờ VN, đăng xuất từ xa, gói JS tải lười online/offline, CSP) và **toàn bộ Tier 11** (~2 phút). Danh sách ở `E2E_SMOKE_TIER10_IDS` trong `scripts/pipeline.py`; `run_e2e.py` có thêm tham số `--ids` chạy đúng danh sách ID.
+- **E2E rút gọn trên mỗi PR chạy thêm 8 bài Tier 10** (SW, 13 file PWA, giờ VN, App Check, gói JS tải lười online/offline, CSP — ngoài 5 bài F24 vốn đã chạy) và **toàn bộ Tier 11** (~2 phút). Danh sách ở `E2E_SMOKE_TIER10_IDS` trong `scripts/pipeline.py`; `run_e2e.py` có thêm tham số `--ids` chạy đúng danh sách ID.
 - **Test không còn ghi cứng số phiên bản:** `tests/core.test.js` và `tests/worker-gateway.test.js` đọc số từ `src/js/app-version.js` (`readAppVersion()` trong `tests/helpers/src-files.js`). Nâng phiên bản không phải sửa test nữa; việc khớp số giữa app / Worker / package.json vẫn do `release_tools.py check-version` kiểm.
 - **Nút `Đang đăng nhập` trong bảng Cloud dùng chấm xanh vẽ bằng CSS** thay emoji 🟢 (sót từ V20.3), máy tính cũ không còn hiện ô vuông.
 

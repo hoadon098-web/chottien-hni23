@@ -10,7 +10,9 @@ Tier 11: tính năng V20.0–V20.3 qua giao diện thật (V20.5).
 from __future__ import annotations
 
 import json
+import re
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from harness import HNI23Harness, make_in_memory_xlsx, parse_money_vn
@@ -247,7 +249,8 @@ def t11_f37_04(h: HNI23Harness) -> None:
         mgr.select_date(2026, 12, 6)
         pill = mgr.page.locator(".mgr-latest-reps-wrap button:has-text('BC ERP')")
         pill.wait_for(state="visible", timeout=8000)
-        assert "07:00" in pill.inner_text(), pill.inner_text()
+        hhmm = datetime.fromtimestamp(old_ts / 1000, timezone(timedelta(hours=7))).strftime("%H:%M")
+        assert hhmm in pill.inner_text(), (hhmm, pill.inner_text())
         pill.click()
         mgr.drain_dialogs()
         mgr.page.wait_for_timeout(400)
@@ -311,8 +314,7 @@ def t11_f38_02(h: HNI23Harness) -> None:
         admin.page.wait_for_function("() => (document.getElementById('regionRolesList')?.innerText || '').includes('nv.phuong')", timeout=8000)
         row_mgr = admin.page.locator("#regionRolesList tr:has-text('ql.toan')").first.inner_text()
         row_st = admin.page.locator("#regionRolesList tr:has-text('nv.phuong')").first.inner_text()
-        import re as _re
-        assert _re.search(r"Đăng nhập lần cuối: \d{2}:\d{2} \d{2}/\d{2}/\d{4}", row_mgr), row_mgr
+        assert re.search(r"Đăng nhập lần cuối: \d{2}:\d{2} \d{2}/\d{2}/\d{4}", row_mgr), row_mgr
         assert "Đăng nhập lần cuối: chưa có dữ liệu" in row_st, row_st
         admin.assert_no_runtime_errors()
         mgr.assert_no_runtime_errors()
@@ -431,8 +433,8 @@ def t11_f40_02(h: HNI23Harness) -> None:
         assert m["right"] <= m["vw"] + 0.5, m
         s.page.locator("#btnCloudSync").click()
         s.page.wait_for_timeout(400)
-        html = s.page.evaluate("() => document.body.innerHTML")
-        assert "🟢" not in html, "Còn emoji chấm xanh (máy cũ hiện ô vuông)"
+        html = s.page.evaluate("() => (document.querySelector('header')?.innerHTML || '') + (document.getElementById('cloudSyncModal')?.innerHTML || '')")
+        assert html and "🟢" not in html, "Còn emoji chấm xanh (máy cũ hiện ô vuông)"
         assert s.page.locator(".st-dot").count() >= 1
         s.assert_no_runtime_errors()
     finally:
