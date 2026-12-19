@@ -2564,8 +2564,10 @@ test("V13.2 ghi chú trong ngày: gộp 1 chỗ, lý do lệch không lặp, b�
   })()`, sb));
   assert.deepEqual(r.mgr, ["Máy POS lỗi buổi sáng"]);
   assert.deepEqual(r.staff, ["- Toán (-4.852đ): Thiếu tiền lẻ", "- Dũng (+5.977đ): Ghi chú cũ của Dũng; Chênh lệch tiền lẻ"]);
-  assert.ok(r.audit.includes("- Dũng (+5.977đ): Ghi chú cũ của Dũng; Chênh lệch tiền lẻ"));
-  assert.equal(r.audit.split("Chênh lệch tiền lẻ").length - 1, 1, "Lý do lệch chỉ hiện 1 lần trong Kiểm tra 31 ngày");
+  // V20.1: Kiểm tra nhanh 31 ngày của Quản lý chỉ hiện ghi chú Quản lý, không hiện ghi chú NV.
+  assert.ok(r.audit.includes("Máy POS lỗi buổi sáng"));
+  assert.ok(!r.audit.includes("- Dũng (+5.977đ)"), "Không hiện ghi chú NV trong Kiểm tra 31 ngày");
+  assert.equal(r.audit.split("Chênh lệch tiền lẻ").length - 1, 0, "Lý do lệch của NV không hiện trong Kiểm tra 31 ngày");
   const renderSrc = readModuleDir(ROOT, "render-views");
   assert.ok(!renderSrc.includes("data-act-change=\"updStaffNote("), "Ô ghi chú tự do của NV đã bỏ");
 });

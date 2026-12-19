@@ -123,6 +123,22 @@
             ".validate": "newData.hasChildren(['by','at']) && newData.child('by').isString() && newData.child('by').val().length <= 120 && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000"
           }
         },
+        "lastLogin": {
+          ".read": "auth != null && !(root.child('stores').child($storeId).child('kick').child(auth.uid).exists() && root.child('stores').child($storeId).child('kick').child(auth.uid).val() > auth.token.auth_time * 1000) && (root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'manager' || root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'region')",
+          "$uid": {
+            ".write": "(auth != null && !(root.child('stores').child($storeId).child('kick').child(auth.uid).exists() && root.child('stores').child($storeId).child('kick').child(auth.uid).val() > auth.token.auth_time * 1000) && (root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'manager' || root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'region' || root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'staff') && auth.uid === $uid && newData.exists()) || (auth != null && !(root.child('stores').child($storeId).child('kick').child(auth.uid).exists() && root.child('stores').child($storeId).child('kick').child(auth.uid).val() > auth.token.auth_time * 1000) && (root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'manager' || root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'region') && !newData.exists())",
+            ".validate": "newData.hasChildren(['at','by']) && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000 && newData.child('by').isString() && newData.child('by').val() === auth.token.email",
+            "at": {
+              ".validate": true
+            },
+            "by": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "lateSubmits": {
           ".read": "auth != null && !(root.child('stores').child($storeId).child('kick').child(auth.uid).exists() && root.child('stores').child($storeId).child('kick').child(auth.uid).val() > auth.token.auth_time * 1000) && (root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'manager' || root.child('stores').child($storeId).child('roles').child(auth.uid).val() === 'region')",
           "$k": {

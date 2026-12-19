@@ -129,6 +129,15 @@ export async function regionCreateAccountFromUIInner() {
   loadRegionRolesList();
 }
 
+// "08:15 19/12/2026" theo giờ Việt Nam.
+export function formatLastLoginTime(ts) {
+  const t = Number(ts) || 0;
+  if (!(t > 0)) return "";
+  const d = new Date(t + 7 * 3600000);
+  const p2 = (/** @type {number} */ n) => String(n).padStart(2, "0");
+  return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+
 export function cleanUidInput(v) { return String(v || "").trim(); }
 export function isValidFirebaseUid(uid) { return /^[A-Za-z0-9_-]{6,128}$/.test(uid); }
 
@@ -140,21 +149,36 @@ export async function loadRegionRolesList() {
   const storeId = getCloudStoreId(getSavedCloudConfig());
   setHtml(box, `<span class="cfg-muted">⏳ Đang tải danh sách quyền...</span>`);
   try {
-    const [rs, ns, ss, ds] = await Promise.all([
+    const [rs, ns, ss, ds, ls] = await Promise.all([
       fbDb.ref(`stores/${storeId}/roles`).once("value"),
       fbDb.ref(`stores/${storeId}/roleNames`).once("value").catch(() => null),
       fbDb.ref(`stores/${storeId}/staffSlots`).once("value").catch(() => null),
-      fbDb.ref(`stores/${storeId}/devices`).once("value").catch(() => null)
+      fbDb.ref(`stores/${storeId}/devices`).once("value").catch(() => null),
+      fbDb.ref(`stores/${storeId}/lastLogin`).once("value").catch(() => null)
     ]);
     const roles = rs.val() || {};
     const names = (ns && ns.val()) || {};
     const staffSlots = (ss && ss.val()) || {};
     const devs = (ds && ds.val()) || {};
+    const lastLogins = (ls && ls.val()) || {};
     const adjNow = Date.now() + (Number(typeof cloudServerTimeOffsetMs !== "undefined" ? cloudServerTimeOffsetMs : 0) || 0);
     const onlineUids = new Set();
     const onlineLogins = new Set();
+    // Lần đăng nhập cuối: lấy từ lastLogin/<uid>; bản cũ chưa ghi thì lấy loginAt lớn nhất trong devices (giữ 7 ngày).
+    const lastLoginByUid = {};
+    const lastLoginByLogin = {};
+    Object.keys(lastLogins).forEach(uid => {
+      const at = Number(lastLogins[uid] && lastLogins[uid].at) || 0;
+      if (at > 0) lastLoginByUid[uid] = at;
+    });
     Object.keys(devs).forEach(cid => {
       const rec = devs[cid];
+      const lAt = Number(rec && (rec.loginAt || rec.at)) || 0;
+      if (rec && lAt > 0) {
+        if (rec.uid) lastLoginByUid[String(rec.uid)] = Math.max(lastLoginByUid[String(rec.uid)] || 0, lAt);
+        const lgL = displayLoginName(rec.by || "").toLowerCase();
+        if (lgL) lastLoginByLogin[lgL] = Math.max(lastLoginByLogin[lgL] || 0, lAt);
+      }
       if (typeof isDeviceRecordOnline === "function" && isDeviceRecordOnline(cid, rec, adjNow)) {
         if (rec.uid) onlineUids.add(String(rec.uid));
         const lg = displayLoginName(rec.by || "").toLowerCase();
@@ -195,6 +219,8 @@ export async function loadRegionRolesList() {
       const canTmp = /^[a-z0-9][a-z0-9._-]{2,29}$/.test(uname);
       const isOnlineNow = onlineUids.has(uid) || (uname && onlineLogins.has(uname.toLowerCase()));
       const onBadge = isOnlineNow ? ` <span class="rr-online-badge">🟢 Đang online</span>` : "";
+      const lastAt = Math.max(lastLoginByUid[uid] || 0, (uname && lastLoginByLogin[uname.toLowerCase()]) || 0);
+      const lastLoginHtml = `<div class="rr-last-login">🕒 Đăng nhập lần cuối: ${lastAt > 0 ? escXml(formatLastLoginTime(lastAt)) : "chưa có dữ liệu"}</div>`;
       rrAccountMetaCache[uid] = { uid, role: r, displayName: String(names[uid] || uid), uname };
       const act = locked ? `<span class="cfg-muted fs-min12">${r === "region" ? "Chỉ đổi trên Firebase Console" : ""}</span>`
         : `<div class="rr-acts">`
@@ -205,7 +231,7 @@ export async function loadRegionRolesList() {
           + `<button type="button" class="btn-white btn-sm" data-rr-uid="${escXml(uid)}" data-act-click="regionKickSessions(this.dataset.rrUid)">⎋ Đăng xuất mọi máy</button>`
           + (canTmp ? `<button type="button" class="btn-white btn-sm" data-rr-uid="${escXml(uid)}" data-act-click="regionIssueTempCode(this.dataset.rrUid)">🎲 Mã tạm</button>` : "")
           + `<button type="button" class="btn-white btn-sm cfg-danger" data-rr-uid="${escXml(uid)}" data-act-click="regionRevokeRole(this.dataset.rrUid)">🗑️ Thu quyền</button></div>`;
-      return `<tr${isOff ? ' class="rr-off"' : ""}><td><div>${nm}${me}${onBadge}${isOff ? ' <span class="rr-off-badge">⏸ Đang tạm khóa</span>' : ""}</div><div class="rr-uid">${escXml(uid)}</div></td><td>${roleCell}</td><td>${act}</td></tr>`;
+      return `<tr${isOff ? ' class="rr-off"' : ""}><td><div>${nm}${me}${onBadge}${isOff ? ' <span class="rr-off-badge">⏸ Đang tạm khóa</span>' : ""}</div>${lastLoginHtml}<div class="rr-uid">${escXml(uid)}</div></td><td>${roleCell}</td><td>${act}</td></tr>`;
     }).join("");
     setHtml(box, `<table class="rr-table"><thead><tr><th>Tài khoản</th><th>Quyền</th><th></th></tr></thead><tbody>${rows}</tbody></table>`);
   } catch (err) {
@@ -296,6 +322,7 @@ export async function regionRevokeRole(uid) {
     await fbDb.ref(`stores/${storeId}/roles/${uid}`).remove();
     try { await fbDb.ref(`stores/${storeId}/roleNames/${uid}`).remove(); } catch {}
     try { await fbDb.ref(`stores/${storeId}/staffSlots/${uid}`).remove(); } catch {}
+    try { await fbDb.ref(`stores/${storeId}/lastLogin/${uid}`).remove(); } catch {}
     showQuickToast("✅ Đã thu quyền");
     try { auditLog("Thu quyền", uid); } catch {}
   } catch (err) { uiAlert("✖ Firebase không cho thu quyền: " + (err && err.message ? err.message : err)); }

@@ -168,13 +168,6 @@
       color: #ffffff;
       flex-shrink: 0;
     }
-    .audit-staff-notes-sub {
-      margin-top: 4px;
-      padding-top: 4px;
-      border-top: 1px dashed #cbd5e1;
-      font-size: 11.5px;
-      color: #0369a1;
-    }
 
     .f11-screen-head {
       display: flex;
