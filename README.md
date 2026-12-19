@@ -120,6 +120,7 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
 - **Sửa lượt E2E đầy đủ hằng tuần bị hỏng:** khi chạy song song nhiều worker (`--workers 2`), `run_e2e.py` thiếu Tier 11 trong bảng tra nên báo `KeyError: 11` sau khi 388 bài Tier 1–10 đã đạt. Danh sách tier giờ khai báo một chỗ (`TIER_MODULES`) dùng chung cho chạy tuần tự và song song.
 - **Firebase JS SDK 13.5.1** (từ 13.4.0); test Rules trên Emulator dùng cùng bản.
 - **Thư viện dùng cho test không còn cảnh báo bảo mật:** `tests/rules` lên `firebase-tools` 16.0.1 (cần Java 25 cho Emulator, CI đã đổi), `firebase` 13.5.1; `tests/rules` và `tools/lint` ép `glob` 15 / `minimatch` 11 (`npm audit` = 0). Các thư viện này không nằm trong app.
+- **Bật Firebase App Check bằng Fraud Defense (reCAPTCHA Enterprise):** Firebase đã ngừng nhận khóa reCAPTCHA v3 mới, nên app mặc định dùng `ReCaptchaEnterpriseProvider` (khóa v3 cũ vẫn dùng được với `appCheckProvider: "v3"`). Site Key đã gắn sẵn trong `src/config/cloud-config.json`. Firebase đang ở chế độ theo dõi (chưa Enforce).
 - **Gateway bật Firebase App Check chế độ mềm** (`APP_CHECK_ENFORCE = "soft"`, `FIREBASE_PROJECT_NUMBER` trong `worker/wrangler.toml`): yêu cầu không kèm mã App Check vẫn được phục vụ, kèm mã sai thì bị chặn. Bật bắt buộc sau khi app đã có Site Key và mọi máy gửi mã hợp lệ.
 
 ## Điểm mới V20.5
