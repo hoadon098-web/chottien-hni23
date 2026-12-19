@@ -118,6 +118,7 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
 ## Điểm mới V20.3
 
 - **Sửa lỗi đồng bộ liên tục khi mở 2 máy Quản lý cùng lúc** (VD máy tính + điện thoại): bản `dayShared` do máy QL ghi cho NV (`byManager: true`) không còn được máy QL khác gộp vào (dữ liệu gốc đã có ở `days/$dk`). Trước đây mỗi lần gộp làm đổi `sharedMergedAt` → máy đó đẩy lại → ghi `dayShared` mới → máy kia lại gộp… thành vòng "Đang gửi… / ☁️ Cập nhật trực tiếp Báo cáo Ngày …" cứ 2 giây một lần. Test `tests/m6-manager-shared-loop.test.js`.
+- **Chấm xanh "N online" / "Đang online"** vẽ bằng CSS (`.st-dot`) thay emoji 🟢🟠⚪ — trình duyệt máy tính cũ không có font emoji màu nên hiện ô vuông.
 - **Nút trạng thái Cloud trên điện thoại** luôn đủ rộng để hiện trọn "Đã đồng bộ / Đang gửi… / Chờ gửi N" (trước bị cắt còn "Đã đồng b"); "Tổng tháng" và "Chuyển sang NV" tự xuống dòng để nhường chỗ.
 
 ## Điểm mới V20.2

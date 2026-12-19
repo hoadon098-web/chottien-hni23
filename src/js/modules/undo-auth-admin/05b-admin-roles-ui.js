@@ -218,7 +218,7 @@ export async function loadRegionRolesList() {
       const uname = String(names[uid] || "").split(" — ")[0].trim();
       const canTmp = /^[a-z0-9][a-z0-9._-]{2,29}$/.test(uname);
       const isOnlineNow = onlineUids.has(uid) || (uname && onlineLogins.has(uname.toLowerCase()));
-      const onBadge = isOnlineNow ? ` <span class="rr-online-badge">🟢 Đang online</span>` : "";
+      const onBadge = isOnlineNow ? ` <span class="rr-online-badge"><span class="st-dot" aria-hidden="true"></span>Đang online</span>` : "";
       const lastAt = Math.max(lastLoginByUid[uid] || 0, (uname && lastLoginByLogin[uname.toLowerCase()]) || 0);
       const lastLoginHtml = `<div class="rr-last-login">🕒 Đăng nhập lần cuối: ${lastAt > 0 ? escXml(formatLastLoginTime(lastAt)) : "chưa có dữ liệu"}</div>`;
       rrAccountMetaCache[uid] = { uid, role: r, displayName: String(names[uid] || uid), uname };

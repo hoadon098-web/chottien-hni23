@@ -389,7 +389,7 @@ export function refreshActiveSessionsUI(opts) {
       const moreTxt = sum.onlineList.length > 8 ? `<span class="cls-chip">+${sum.onlineList.length - 8} thiết bị khác…</span>` : "";
       setHtml(inlineBox, `
         <div class="cls-head">
-          <span>🟢 Đang đăng nhập Cloud: <strong>${sum.uniqueAccountCount} tài khoản</strong> (${sum.onlineDeviceCount} thiết bị)</span>
+          <span><span class="st-dot" aria-hidden="true"></span>Đang đăng nhập Cloud: <strong>${sum.uniqueAccountCount} tài khoản</strong> (${sum.onlineDeviceCount} thiết bị)</span>
           <button type="button" class="btn-white btn-sm fs-min12" data-act-click="openActiveSessionsModal()">Xem chi tiết ▸</button>
         </div>
         <div class="cls-chips">${chips || '<span class="cfg-muted fs-min12">Chưa có thiết bị trực tuyến nào được ghi nhận.</span>'}${moreTxt}</div>`);
