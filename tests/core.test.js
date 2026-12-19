@@ -8,8 +8,9 @@ const vm = require("node:vm");
 const { loadMainScriptSource } = require("./helpers/main-script.js");
 const crypto = require("node:crypto");
 
-const { readModuleDir, readCss, listCssFiles } = require("./helpers/src-files.js");
+const { readModuleDir, readCss, listCssFiles, readAppVersion } = require("./helpers/src-files.js");
 const ROOT = process.env.HNI23_ROOT || path.resolve(__dirname, "..");
+const APP_VER = readAppVersion(ROOT);
 
 function createStorageMock() {
   const m = new Map();
@@ -520,7 +521,7 @@ test("extractUnknownStaffInfo extracts 6-digit erpCode without \\x08 regex corru
 
 test("version numbering enforces V<major>.<0..5> rollover to next major (V10.5 -> V11.0)", () => {
   const appVer = vm.runInContext("APP_VERSION", sb);
-  assert.equal(appVer, "V20.4");
+  assert.equal(appVer, APP_VER);
   assert.match(appVer, /^V\d+\.[0-5]$/);
   assert.equal(sb.nextHniAppVersion("V10.0"), "V10.1");
   assert.equal(sb.nextHniAppVersion("V10.1"), "V10.2");
@@ -1115,17 +1116,17 @@ test("V11.0 STAFF_ALWAYS_OPEN_KEYS keeps exact 9 staff rows open and blocks dire
   }
 });
 
-test("V20.4 APP_VERSION is V20.4 and built index.html/sw.js match when provided", () => {
-  assert.equal(vm.runInContext("APP_VERSION", sb), "V20.4");
+test("APP_VERSION khớp src/js/app-version.js và built index.html/sw.js match when provided", () => {
+  assert.equal(vm.runInContext("APP_VERSION", sb), APP_VER);
   const swPath = process.env.HNI23_BUILD_SW;
   const htmlPath = process.env.HNI23_BUILD_HTML;
   if (swPath && fs.existsSync(swPath)) {
     const swTxt = fs.readFileSync(swPath, "utf8");
-    assert.ok(swTxt.includes("V20.4"), "Built sw.js should include V20.4");
+    assert.ok(swTxt.includes(APP_VER), `Built sw.js should include ${APP_VER}`);
   }
   if (htmlPath && fs.existsSync(htmlPath)) {
     const htmlTxt = fs.readFileSync(htmlPath, "utf8");
-    assert.ok(htmlTxt.includes("V20.4"), "Built index.html should include V20.4");
+    assert.ok(htmlTxt.includes(APP_VER), `Built index.html should include ${APP_VER}`);
   }
 });
 
@@ -2179,7 +2180,7 @@ test("M4 Phase 3.2: chunk-loader.js deduplicates concurrent loads, cleans up & r
   const embeddedMap = new Map();
 
   try {
-    globalThis.APP_VERSION = "V20.4";
+    globalThis.APP_VERSION = APP_VER;
     globalThis.location = { protocol: "https:", href: "https://app.test/" };
     globalThis.document = {
       fonts: { size: 0 },

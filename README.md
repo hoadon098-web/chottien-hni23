@@ -43,7 +43,7 @@ TZ=Asia/Ho_Chi_Minh node --test tests/*.test.js
 # 2. Kiểm tra công cụ phát hành Python (đọc ghi chú từ README.md / CHANGELOG.md, kiểm tra đồng bộ phiên bản)
 python3 -m unittest discover -s tests/scripts -v
 python3 scripts/release_tools.py check-version
-python3 scripts/release_tools.py release-notes --version V20.4
+python3 scripts/release_tools.py release-notes --version V20.5
 
 # 3. Kiểm tra tĩnh, kiến trúc (luật A–I), CSS guard, kiểu dữ liệu (TypeScript/JSDoc) & độ phủ unit test
 (cd tools/lint && node lint.mjs && node architecture.mjs && node css-guard.mjs && node typecheck.mjs && node coverage.mjs)
@@ -58,7 +58,7 @@ python3 scripts/pipeline.py --minify --e2e-smoke --package --out-dir dist
 
 `build.py` (cả khi có và không có `--minify`) dùng `esbuild` trong `tools/minify/` để gom module ES (`src/js/modules/`) và Worker (`worker/src/`); riêng `--minify` thu gọn thêm JS nội tuyến (chỉ bỏ khoảng trắng & chú thích, giữ nguyên tên hàm/biến, giảm ~10% dung lượng) dùng cho bản phát hành CI. Khi cần gỡ lỗi theo số dòng, build không có `--minify`.
 
-Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V20.4/`), gồm đúng **13 file PWA**:
+Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V20.5/`), gồm đúng **13 file PWA**:
 `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`.
 
 Có thể mở trực tiếp `web_<APP_VERSION>/index.html` trên máy (qua `file://`) hoặc đưa cả thư mục lên Cloudflare Workers Assets / Cloudflare Pages / Netlify Drop / hosting HTTPS.
@@ -114,6 +114,13 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
 2. **Firebase App Check (tùy chọn, tương thích ngược):**
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
+
+## Điểm mới V20.5
+
+- **E2E Tier 11 cho các tính năng V20.0–V20.3** (`tests/e2e/tier11_v20.py`, 9 bài, chạy trên giao diện thật): QL gán / chuyển / gỡ khoản Thẻ chưa vào bảng, nút `＋ Nạp cho <NV>` và `Nạp nhanh theo tên thu ngân`, gán khoản `CK DV` + lọc chưa gán / trùng + tìm theo tên NV, thanh `📄 BC mới nhất` áp báo cáo ERP đã đẩy quá 15 phút, Kiểm tra 31 ngày chỉ hiện ghi chú QL, `Đăng nhập lần cuối` trong Phân quyền, hôm nộp 2 lần (giấy nộp chỉ chia phần còn lại), 2 máy QL cùng mở không còn vòng đồng bộ liên tục (bài này báo lỗi ngay nếu bỏ bản sửa V20.3), chip Cloud trên điện thoại hiện trọn chữ.
+- **E2E rút gọn trên mỗi PR chạy thêm 8 bài Tier 10** (SW, 13 file PWA, giờ VN, đăng xuất từ xa, gói JS tải lười online/offline, CSP) và **toàn bộ Tier 11** (~2 phút). Danh sách ở `E2E_SMOKE_TIER10_IDS` trong `scripts/pipeline.py`; `run_e2e.py` có thêm tham số `--ids` chạy đúng danh sách ID.
+- **Test không còn ghi cứng số phiên bản:** `tests/core.test.js` và `tests/worker-gateway.test.js` đọc số từ `src/js/app-version.js` (`readAppVersion()` trong `tests/helpers/src-files.js`). Nâng phiên bản không phải sửa test nữa; việc khớp số giữa app / Worker / package.json vẫn do `release_tools.py check-version` kiểm.
+- **Nút `Đang đăng nhập` trong bảng Cloud dùng chấm xanh vẽ bằng CSS** thay emoji 🟢 (sót từ V20.3), máy tính cũ không còn hiện ô vuông.
 
 ## Điểm mới V20.4
 

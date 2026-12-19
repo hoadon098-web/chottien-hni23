@@ -96,5 +96,17 @@ class PipelinePackagingTests(unittest.TestCase):
         self.assertNotIn("pages", cmd_custom)
 
 
+class SmokeSelectionTests(unittest.TestCase):
+    def test_smoke_tier10_ids_exist_and_are_unique(self):
+        import re
+        src = (ROOT / "tests" / "e2e" / "tier10_v195.py").read_text(encoding="utf-8")
+        all_ids = set(re.findall(r'\(\s*"(T10-[A-Z0-9-]+)"\s*,', src))
+        self.assertGreaterEqual(len(all_ids), 50)
+        ids = list(pl.E2E_SMOKE_TIER10_IDS)
+        self.assertEqual(len(ids), len(set(ids)), "ID smoke Tier 10 bị trùng")
+        missing = [i for i in ids if i not in all_ids]
+        self.assertEqual(missing, [], f"ID smoke Tier 10 không có trong tier10_v195.py: {missing}")
+
+
 if __name__ == "__main__":
     unittest.main()

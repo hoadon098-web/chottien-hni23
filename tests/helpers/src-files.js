@@ -30,4 +30,13 @@ function listCssFiles(root) {
   return out;
 }
 
-module.exports = { readModuleDir, readCss, listCssFiles };
+// V20.5: số phiên bản lấy từ src/js/app-version.js — nâng phiên bản không phải sửa tay trong test.
+// Khớp số giữa app / Worker / package.json đã do scripts/release_tools.py check-version kiểm.
+function readAppVersion(root) {
+  const txt = fs.readFileSync(path.join(root, "src/js/app-version.js"), "utf8");
+  const m = txt.match(/APP_VERSION\s*=\s*"(V\d+\.\d+)"/);
+  if (!m) throw new Error("Không đọc được APP_VERSION trong src/js/app-version.js");
+  return m[1];
+}
+
+module.exports = { readAppVersion, readModuleDir, readCss, listCssFiles };
