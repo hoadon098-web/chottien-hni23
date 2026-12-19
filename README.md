@@ -13,7 +13,7 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, `html2canvas.min.js`, 4 biểu tượng `.png`)
   - `src/firebase.rules.src.json` → `src/firebase.rules.json` — Nguồn macro và bản Rules bảo mật chuẩn cho Firebase Realtime Database (`scripts/gen_firebase_rules.py` sinh đồng bộ vào `src/firebase.rules.json` + `firebase.rules.json`, và `build.py` tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
-- `worker/` — **Cloudflare Worker Gateway (`V20.2`)** (`hni23-gateway.js`, `wrangler.toml`) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
+- `worker/` — **Cloudflare Worker Gateway (`V20.3`)** (`hni23-gateway.js`, `wrangler.toml`) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
 - `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 15 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 - `tests/*.test.js` — Bộ **15 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
 - `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **13 file PWA** (10 file nền gồm `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` kèm bản nén gzip dự phòng để chạy 100% offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js`), kiểm tra CSP, kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 15 bộ Node unit test.
@@ -43,7 +43,7 @@ TZ=Asia/Ho_Chi_Minh node --test tests/*.test.js
 # 2. Kiểm tra công cụ phát hành Python (đọc ghi chú từ README.md / CHANGELOG.md, kiểm tra đồng bộ phiên bản)
 python3 -m unittest discover -s tests/scripts -v
 python3 scripts/release_tools.py check-version
-python3 scripts/release_tools.py release-notes --version V20.2
+python3 scripts/release_tools.py release-notes --version V20.3
 
 # 3. Kiểm tra tĩnh, kiến trúc (luật A–I), CSS guard, kiểu dữ liệu (TypeScript/JSDoc) & độ phủ unit test
 (cd tools/lint && node lint.mjs && node architecture.mjs && node css-guard.mjs && node typecheck.mjs && node coverage.mjs)
@@ -58,14 +58,14 @@ python3 scripts/pipeline.py --minify --e2e-smoke --package --out-dir dist
 
 `build.py` (cả khi có và không có `--minify`) dùng `esbuild` trong `tools/minify/` để gom module ES (`src/js/modules/`) và Worker (`worker/src/`); riêng `--minify` thu gọn thêm JS nội tuyến (chỉ bỏ khoảng trắng & chú thích, giữ nguyên tên hàm/biến, giảm ~10% dung lượng) dùng cho bản phát hành CI. Khi cần gỡ lỗi theo số dòng, build không có `--minify`.
 
-Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V20.2/`), gồm đúng **13 file PWA**:
+Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V20.3/`), gồm đúng **13 file PWA**:
 `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`.
 
 Có thể mở trực tiếp `web_<APP_VERSION>/index.html` trên máy (qua `file://`) hoặc đưa cả thư mục lên Cloudflare Workers Assets / Cloudflare Pages / Netlify Drop / hosting HTTPS.
 
 ## Thứ tự triển khai bản mới không gián đoạn
 
-1. Đưa thư mục `web_<APP_VERSION>/` (VD `web_V20.2/`) lên web/hosting (hoặc chạy pipeline tự động `.github/workflows/ci-deploy.yml`).
+1. Đưa thư mục `web_<APP_VERSION>/` (VD `web_V20.3/`) lên web/hosting (hoặc chạy pipeline tự động `.github/workflows/ci-deploy.yml`).
 2. Rules Firebase được **deploy tự động** bởi job `deploy-firebase` trong `.github/workflows/ci-deploy.yml` mỗi khi push lên `master` có thay đổi `src/firebase.rules.json` / `firebase.json` (cần secret `FIREBASE_SERVICE_ACCOUNT`, xem mục *Tự động deploy Firebase* bên dưới). Cách thủ công: vào **Firebase Console → Realtime Database → Rules**, bấm nút **📋 Copy Rules Firebase** trong app (hoặc copy từ `firebase.rules.json`) rồi dán đè & **Publish** (bổ sung nhánh `notifySecrets`, `notifyQueue`, `notifySent` và `mustChangePw`).
 3. *(Tùy chọn khuyến nghị)* Deploy `worker/hni23-gateway.js` lên Cloudflare Workers theo hướng dẫn `worker/README.md`, sau đó dán URL Worker vào **Cấu hình & Phân quyền → ⚡ Cloud Gateway & Thông báo tự động** để bật tạo/đặt lại MK không cần Console và Cron báo cáo cuối ngày UTC+7.
 
@@ -114,6 +114,11 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
 2. **Firebase App Check (tùy chọn, tương thích ngược):**
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
+
+## Điểm mới V20.3
+
+- **Sửa lỗi đồng bộ liên tục khi mở 2 máy Quản lý cùng lúc** (VD máy tính + điện thoại): bản `dayShared` do máy QL ghi cho NV (`byManager: true`) không còn được máy QL khác gộp vào (dữ liệu gốc đã có ở `days/$dk`). Trước đây mỗi lần gộp làm đổi `sharedMergedAt` → máy đó đẩy lại → ghi `dayShared` mới → máy kia lại gộp… thành vòng "Đang gửi… / ☁️ Cập nhật trực tiếp Báo cáo Ngày …" cứ 2 giây một lần. Test `tests/m6-manager-shared-loop.test.js`.
+- **Nút trạng thái Cloud trên điện thoại** luôn đủ rộng để hiện trọn "Đã đồng bộ / Đang gửi… / Chờ gửi N" (trước bị cắt còn "Đã đồng b"); "Tổng tháng" và "Chuyển sang NV" tự xuống dòng để nhường chỗ.
 
 ## Điểm mới V20.2
 

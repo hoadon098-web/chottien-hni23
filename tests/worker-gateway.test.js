@@ -3443,7 +3443,7 @@ describe("M2 Parity: worker/src/index.js khớp worker/hni23-gateway.js", () => 
     const rHealth = await bundleGw.handleGatewayRequest(new Request("https://gw.example/api/health"), makeEnv({ FIREBASE_PROJECT_NUMBER: "243356878311" }), null, { now: () => FIXED_NOW_MS });
     assert.equal(rHealth.status, 200);
     const hj = await rHealth.json();
-    assert.equal(hj.version, "V20.2");
+    assert.equal(hj.version, "V20.3");
     assert.equal(hj.hasAppCheck, true);
 
     const mock = createMockBackend({ stores: { hni23: { loginAlias: { "nv,test": { email: "nv.test@hni23.local", at: 1 } } } } });

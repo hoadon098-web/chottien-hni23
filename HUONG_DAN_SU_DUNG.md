@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V20.2` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V20.3` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ kèm theo ghi chú ở **Mục VII**.
 
@@ -248,6 +248,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V20.3` | 12/2026 | Sửa lỗi mở cùng lúc 2 máy Quản lý (máy tính + điện thoại) bị đồng bộ liên tục ("Đang gửi…" và thông báo *Cập nhật trực tiếp Báo cáo* hiện lại mỗi 2 giây). Nút trạng thái Cloud trên điện thoại hiện đủ chữ "Đã đồng bộ". |
 | `V20.2` | 12/2026 | Hôm nộp tiền 2 lần: **giấy nộp MB (Mục V) chỉ in phần còn lại**, tự tách tờ đã nộp trước khỏi tổng tờ (cả khi gộp công nợ T7/CN/lễ và ở Nộp gộp nhiều ngày); Tổng tháng và Đối chiếu sao kê ngân hàng tính thêm lần nộp trước. |
 | `V20.1` | 12/2026 | **Kiểm tra nhanh 31 ngày**: cột Ghi chú ca của Quản lý/Admin chỉ hiện ghi chú Quản lý (không hiện ghi chú NV). **Cấu hình & Phân quyền**: danh sách tài khoản hiện thêm **🕒 Đăng nhập lần cuối** của từng người. **Mục IV**: đổi 2 ô *Tiền nộp N-1* thành **Tiền nộp trong ngày ERP / 098**, số nhập vào được trừ vào Tổng công nợ ngày đó (dùng cho hôm nộp tiền 2 lần); bỏ nút *⚡ Điền nộp N-1 từ hôm qua*. Sửa lỗi đồng bộ: NV sửa 1 ô 2 lần liên tiếp đúng lúc Quản lý đang gộp số không còn bị mất lần sửa thứ 2. |
 | `V20.0` | 12/2026 | Bổ sung chức năng cho **Quản lý**: thanh **`📄 BC mới nhất`** dưới khu upload để xem & áp trực tiếp báo cáo cuối ngày (`ERP`, `Thẻ`, `BCCS2`, `CK DV`, không giới hạn 15 phút); trong chi tiết **Thanh toán Thẻ (`#cardPickModal`)** thêm gán nhanh **`＋ Nạp cho <NV>`**, **`📥 Nạp nhanh … khoản theo tên thu ngân`**, **`＋ Gán NV…` / `⇄ Chuyển NV…`**, **`✕ Gỡ`**, bộ lọc **`Chỉ hiện chưa vào bảng`**, tự giữ danh sách khoản Thẻ chờ gán kể cả khi chưa khớp nhân sự nào và nhắc việc trong `mgrTodo`; trong chi tiết **`CK DV` (`#ckDvDetailModal`)** thêm badge **`X khoản`** từng ô, nút **`👤 Gán NV`**, lọc **`Chỉ hiện khoản chưa gán / trùng`**, tìm theo **tên NV đã gán** và hỗ trợ đủ 9 ô `NV1..NV9`; mở rộng đồng bộ Cloud `dayShared`. |

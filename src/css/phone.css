@@ -24,13 +24,18 @@
   html body header.nav-header #btnHeaderActAs .actas-ico { display: none; }
   html body header.nav-header .nav-right-cluster .nav-dropdown-wrap { min-width: 0; }
   html body header.nav-header .nav-right-cluster .nav-tool-btn > svg.ui-ico { display: none; }
-  html body header.nav-header #btnCloudSync .cloud-chip-txt { align-items: center; text-align: center; }
+  html body header.nav-header #btnCloudSync .cloud-chip-txt { align-items: center; text-align: center; overflow: visible; max-width: none; }
   html body header.nav-header #btnCloudSync .cloud-chip-txt small { display: none; }
   /* V19.1: chip Cloud 2 dòng "HNI23 / Đã đồng bộ" thay vì cắt "HNI2…" */
   html body header.nav-header #btnCloudSync { gap: 5px; padding: 3px 6px; }
   html body header.nav-header #btnCloudSync .cloud-chip-txt b { font-size: 12px !important; display: flex; flex-direction: column; align-items: center; white-space: nowrap; line-height: 1.15; overflow: visible; }
   html body header.nav-header #btnCloudSync .cloud-chip-txt b > svg.ui-ico, html body header.nav-header #btnCloudSync .cloud-sep { display: none; }
   html body header.nav-header #btnCloudSync .cloud-st-txt { display: block; font-size: 11px; font-weight: 600; }
+  /* V20.3: chip Cloud luôn đủ rộng để hiện trọn "Đã đồng bộ / Đang gửi…" (trước bị cắt còn "Đã đồng b");
+     nhường chỗ bằng cách cho "Tổng tháng" / "Chuyển sang NV" xuống 2 dòng khi màn hẹp. */
+  html body header.nav-header .nav-right-cluster > #btnCloudSync { flex: 0 0 auto; width: auto; min-width: max-content; }
+  html body header.nav-header .nav-right-cluster > #btnHeaderSummary { min-width: 0; }
+  html body header.nav-header #btnHeaderSummary { white-space: normal; }
 
   /* ---------- 2. Thông báo nổi ---------- */
   html body #hniToast.hni-toast {
