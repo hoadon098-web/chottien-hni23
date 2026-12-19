@@ -161,8 +161,14 @@ export async function activateAppCheckOnInstance(cfgOpt) {
   if (typeof fbApp.appCheck === "function") {
     try {
       const ac = fbApp.appCheck();
-      if (window.firebase && window.firebase.appCheck && typeof window.firebase.appCheck.ReCaptchaV3Provider === "function") {
-        ac.activate(new window.firebase.appCheck.ReCaptchaV3Provider(siteKey), true);
+      // V21.0: mặc định dùng Fraud Defense (reCAPTCHA Enterprise) vì Firebase đã ngừng nhận khóa reCAPTCHA v3 mới.
+      // Khóa v3 cũ vẫn dùng được khi đặt appCheckProvider = "v3" trong cấu hình Cloud.
+      const acNs = window.firebase && window.firebase.appCheck;
+      const wantV3 = String((cfg && cfg.appCheckProvider) || "").trim().toLowerCase() === "v3";
+      if (acNs && !wantV3 && typeof acNs.ReCaptchaEnterpriseProvider === "function") {
+        ac.activate(new acNs.ReCaptchaEnterpriseProvider(siteKey), true);
+      } else if (acNs && typeof acNs.ReCaptchaV3Provider === "function") {
+        ac.activate(new acNs.ReCaptchaV3Provider(siteKey), true);
       } else {
         ac.activate(siteKey, true);
       }
