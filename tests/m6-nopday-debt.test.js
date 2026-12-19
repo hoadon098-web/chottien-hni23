@@ -1,0 +1,143 @@
+"use strict";
+// V20.1: Tiền nộp trong ngày (nopDay_ERP / nopDay_DV) trừ vào công nợ — rà mọi tình huống công nợ T7 / CN / lễ / đầu-cuối tháng.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createM5Sandbox } = require("./helpers/m5-sandbox.js");
+
+const sb = createM5Sandbox();
+const Y = 2026, M = 12; // 01/12/2026 là Thứ Ba; T7: 5,12,19,26; CN: 6,13,20,27
+
+function newMonth(opts = {}) {
+  const m = JSON.parse(sb.$eval(`JSON.stringify(ensureMonth())`));
+  m.days = {};
+  m.holidays = opts.holidays || [];
+  m.defaultSatSubmit = opts.defaultSat || "Có";
+  m.prevERP = opts.prevERP || 0;
+  m.prevDV = opts.prevDV || 0;
+  return m;
+}
+function setDay(m, n, { erp = 0, dv = 0, nopE = 0, nopD = 0, sat = "", ov = null } = {}) {
+  const d = JSON.parse(sb.$eval(`JSON.stringify(createEmptyDay())`));
+  d.vals.erp[0] = erp;
+  d.vals.dv098[0] = dv;
+  if (nopE) d.nopDay_ERP = nopE;
+  if (nopD) d.nopDay_DV = nopD;
+  if (sat) d.satSubmit = sat;
+  if (ov) d.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null, ...ov };
+  m.days[n] = d;
+}
+function calc(m, n) {
+  sb.__m6Month = m;
+  return JSON.parse(sb.$eval(`(() => { const c = calcDay(${n}, { m: __m6Month, year: ${Y}, month: ${M} }); return JSON.stringify({ tongBM: c.tongBM, tongDV: c.tongDV, n1_erp: c.n1_erp, n1_dv: c.n1_dv, n2_erp: c.n2_erp, n2_dv: c.n2_dv, totalDebtERP: c.totalDebtERP, totalDebtDV: c.totalDebtDV, isOff: c.meta.isOff }); })()`));
+}
+
+test("V20.1 nopDay: ngày thường — trừ vào tổng công nợ chính ngày đó, ngày sau không đổi", () => {
+  const m = newMonth();
+  setDay(m, 9, { erp: 10_000_000, dv: 3_000_000, nopE: 4_000_000, nopD: 1_000_000 });
+  setDay(m, 10, { erp: 2_000_000, dv: 500_000 });
+  const c9 = calc(m, 9), c10 = calc(m, 10);
+  assert.equal(c9.totalDebtERP, 6_000_000);
+  assert.equal(c9.totalDebtDV, 2_000_000);
+  assert.equal(c10.n1_erp, 0);
+  assert.equal(c10.totalDebtERP, 2_000_000);
+  assert.equal(c10.totalDebtDV, 500_000);
+});
+
+test("V20.1 nopDay: không nhập thì kết quả y như công thức cũ (tổng = trong ngày + N-1 + N-2)", () => {
+  const m = newMonth({ defaultSat: "Không" });
+  for (let n = 1; n <= 31; n++) setDay(m, n, { erp: 1_000_000 * n, dv: 100_000 * n });
+  for (let n = 1; n <= 31; n++) {
+    const c = calc(m, n);
+    assert.equal(c.totalDebtERP, c.tongBM + c.n1_erp + c.n2_erp, `ngày ${n}`);
+    assert.equal(c.totalDebtDV, c.tongDV + c.n1_dv + c.n2_dv, `ngày ${n}`);
+  }
+});
+
+test("V20.1 nopDay: T6 nộp 2 lần -> T7 không nộp & CN chỉ dồn phần chưa nộp", () => {
+  const m = newMonth();
+  setDay(m, 11, { erp: 8_000_000, dv: 2_000_000, nopE: 5_000_000, nopD: 500_000 });
+  setDay(m, 12, { erp: 3_000_000, dv: 1_000_000, sat: "Không" });
+  setDay(m, 13, { erp: 1_000_000, dv: 200_000 });
+  const c11 = calc(m, 11), c12 = calc(m, 12), c13 = calc(m, 13);
+  assert.equal(c11.totalDebtERP, 3_000_000);
+  assert.equal(c12.isOff, true);
+  assert.equal(c12.n1_erp, 3_000_000, "T7 N-1 = tiền T6 còn lại sau khi nộp");
+  assert.equal(c12.n1_dv, 1_500_000);
+  assert.equal(c12.totalDebtERP, 6_000_000);
+  assert.equal(c13.n1_erp, 3_000_000, "CN N-1 = tiền T7");
+  assert.equal(c13.n2_erp, 3_000_000, "CN N-2 = phần T6 còn lại");
+  assert.equal(c13.totalDebtERP, 7_000_000);
+  assert.equal(c13.totalDebtERP, c12.totalDebtERP + c13.tongBM, "CN = tổng T7 + tiền CN");
+  assert.equal(c13.totalDebtDV, c12.totalDebtDV + c13.tongDV);
+});
+
+test("V20.1 nopDay: T7 có nộp (nộp 2 lần) -> CN chỉ dồn phần chưa nộp", () => {
+  const m = newMonth();
+  setDay(m, 19, { erp: 6_000_000, dv: 1_000_000, nopE: 2_000_000 });
+  setDay(m, 20, { erp: 500_000 });
+  const c19 = calc(m, 19), c20 = calc(m, 20);
+  assert.equal(c19.isOff, false);
+  assert.equal(c19.totalDebtERP, 4_000_000);
+  assert.equal(c20.n1_erp, 4_000_000);
+  assert.equal(c20.n1_dv, 1_000_000);
+  assert.equal(c20.n2_erp, 0);
+  assert.equal(c20.totalDebtERP, 4_500_000);
+});
+
+test("V20.1 nopDay: nhập trên ngày nghỉ (CN) rồi ngày lễ kế tiếp -> tổng luôn cộng dồn đúng", () => {
+  const m = newMonth({ holidays: [21] });
+  setDay(m, 19, { erp: 6_000_000 });
+  setDay(m, 20, { erp: 1_000_000, nopE: 4_000_000 }); // CN đi nộp bớt
+  setDay(m, 21, { erp: 2_000_000 }); // Thứ Hai nghỉ lễ
+  setDay(m, 22, { erp: 500_000 });
+  const c20 = calc(m, 20), c21 = calc(m, 21), c22 = calc(m, 22);
+  assert.equal(c20.totalDebtERP, 6_000_000 + 1_000_000 - 4_000_000);
+  assert.equal(c21.isOff, true);
+  assert.equal(c21.totalDebtERP, c20.totalDebtERP + 2_000_000, "Lễ = tổng CN (đã trừ) + tiền lễ");
+  assert.equal(c22.isOff, false);
+  assert.equal(c22.totalDebtERP, 500_000);
+});
+
+test("V20.1 nopDay: ô N-1 / N-2 chỉnh tay vẫn giữ đúng số nhập tay", () => {
+  const m = newMonth();
+  setDay(m, 11, { erp: 8_000_000, nopE: 5_000_000 });
+  setDay(m, 12, { erp: 3_000_000, sat: "Không", ov: { n1_erp: 7_777_000 } });
+  const c12 = calc(m, 12);
+  assert.equal(c12.n1_erp, 7_777_000);
+  assert.equal(c12.totalDebtERP, 3_000_000 + 7_777_000);
+});
+
+test("V20.1 nopDay: đầu tháng (ngày 1 nghỉ) lấy tồn tháng trước; cuối tháng tổng đã trừ để chuyển sang tháng sau", () => {
+  const m = newMonth({ holidays: [1], prevERP: 9_000_000, prevDV: 1_000_000 });
+  setDay(m, 1, { erp: 1_000_000, nopE: 2_000_000 });
+  const c1 = calc(m, 1);
+  assert.equal(c1.n1_erp, 9_000_000);
+  assert.equal(c1.totalDebtERP, 9_000_000 + 1_000_000 - 2_000_000);
+  setDay(m, 31, { erp: 5_000_000, dv: 700_000, nopE: 1_500_000, nopD: 700_000 });
+  const c31 = calc(m, 31);
+  assert.equal(c31.totalDebtERP, 3_500_000);
+  assert.equal(c31.totalDebtDV, 0);
+});
+
+test("V20.1 nopDay: số 0 không ghi vào dữ liệu đồng bộ, số khác 0 được giữ qua đồng bộ & gộp 3 chiều", () => {
+  const r = JSON.parse(sb.$eval(`(() => {
+    const d0 = createEmptyDay();
+    const c0 = extractDayForCloud(d0);
+    const d1 = createEmptyDay(); d1.nopDay_ERP = 1200000; d1.nopDay_DV = 300000;
+    const c1 = extractDayForCloud(d1);
+    // QL nhập trên máy (base chưa có, Cloud chưa có) -> bản gộp giữ số mới
+    const merged = mergeDayThreeWay(c0, c1, c0, false, -1).merged;
+    // QL xóa về 0 trên máy trong khi Cloud vẫn còn số cũ -> bản gộp xóa theo máy
+    const cleared = extractDayForCloud(mergeDayThreeWay(c1, c0, c1, false, -1).merged);
+    // NV quầy (chỉ ghi ô của mình) không được sửa ô này
+    const staffTry = mergeDayThreeWay(c0, c1, c0, true, 0).merged;
+    return JSON.stringify({ has0: Object.prototype.hasOwnProperty.call(c0, "nopDay_ERP"), e: c1.nopDay_ERP, d: c1.nopDay_DV, me: merged.nopDay_ERP, md: merged.nopDay_DV, cl: cleared.nopDay_ERP ?? 0, st: staffTry.nopDay_ERP ?? 0 });
+  })()`));
+  assert.equal(r.has0, false);
+  assert.equal(r.e, 1_200_000);
+  assert.equal(r.d, 300_000);
+  assert.equal(r.me, 1_200_000);
+  assert.equal(r.md, 300_000);
+  assert.equal(r.cl, 0);
+  assert.equal(r.st, 0);
+});
