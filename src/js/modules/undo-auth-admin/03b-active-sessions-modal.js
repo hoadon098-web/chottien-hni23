@@ -80,12 +80,12 @@ export function renderActiveSessionsModalBody() {
     ? sum.onlineList.map(it => renderCard(it, true)).join("")
     : `<div class="v67-empty" style="color:#475569; background:#f8fafc; border-color:#e2e8f0;">Hiện chưa ghi nhận thiết bị nào đang hoạt động.</div>`;
   const offlineHtml = sum.offlineList.length
-    ? `<details class="as-off-details"><summary>⚪ Thiết bị đã đăng xuất / mất kết nối gần đây (${sum.offlineList.length})</summary><div class="as-list" style="margin-top:8px;">${sum.offlineList.slice(0, 20).map(it => renderCard(it, false)).join("")}</div></details>`
+    ? `<details class="as-off-details"><summary><span class="st-dot st-dot--off" aria-hidden="true"></span>Thiết bị đã đăng xuất / mất kết nối gần đây (${sum.offlineList.length})</summary><div class="as-list" style="margin-top:8px;">${sum.offlineList.slice(0, 20).map(it => renderCard(it, false)).join("")}</div></details>`
     : "";
   setHtml(wrap, `
     <div class="as-summary-bar">
       <div class="as-kpis">
-        <span class="as-kpi-pill is-online">🟢 ${sum.onlineDeviceCount} đang online (${sum.uniqueAccountCount} tài khoản)</span>
+        <span class="as-kpi-pill is-online"><span class="st-dot" aria-hidden="true"></span>${sum.onlineDeviceCount} đang online (${sum.uniqueAccountCount} tài khoản)</span>
         <span class="as-kpi-pill is-mgr">👑 Quản lý/Admin: ${mgrAndAdminCnt}</span>
         <span class="as-kpi-pill is-staff">👤 Nhân viên: ${sum.roleCounts.staff || 0}</span>
       </div>
@@ -145,7 +145,7 @@ export async function openActiveSessionsModal() {
   if (isRealStaffAccount()) { blockIfStaffCloudAccount("Xem danh sách tài khoản đang đăng nhập"); return; }
   openV751Modal(
     "activeSessionsModal",
-    "🟢 Tài khoản & thiết bị đang đăng nhập",
+    '<span class="st-dot" aria-hidden="true"></span>Tài khoản & thiết bị đang đăng nhập',
     `<div id="activeSessionsModalBody"><div class="cfg-muted">⏳ Đang tải...</div></div>`,
     820
   );

@@ -111,7 +111,7 @@ export function renderCloudSetupSummary() {
   if (sumEl) {
     if (cfg && (cfg.projectId || cfg.databaseURL)) {
       const online = !!(cloudUser && cloudConnected && navigator.onLine);
-      setHtml(sumEl, `<b>Trạng thái</b><span>${online ? "🟢 Đang kết nối" : (cloudUser ? "🟠 Mất mạng, lưu tạm trên máy" : "⚪ Chưa đăng nhập")}</span>`
+      setHtml(sumEl, `<b>Trạng thái</b><span>${online ? '<span class="st-dot" aria-hidden="true"></span>Đang kết nối' : (cloudUser ? '<span class="st-dot st-dot--warn" aria-hidden="true"></span>Mất mạng, lưu tạm trên máy' : '<span class="st-dot st-dot--off" aria-hidden="true"></span>Chưa đăng nhập')}</span>`
         + `<b>Dự án</b><span>${escXml(cfg.projectId || "(chưa có)")}</span>`
         + `<b>Mã kho</b><span>${escXml(storeId)}</span>`
         + (cloudUser && cloudUser.email ? `<b>Tài khoản</b><span>${escXml(cloudUser.email)}</span>` : ""));
@@ -140,7 +140,7 @@ export function cloudChipHtml(st, pendingCnt, roleTag, sending, storeIdOpt, stal
   let onlinePart = "";
   if (typeof isStaffCloudAccount === "function" && !isStaffCloudAccount() && typeof getActiveSessionsSummary === "function") {
     const sum = getActiveSessionsSummary();
-    if (sum && sum.onlineDeviceCount > 0) onlinePart = ` · 🟢 ${sum.onlineDeviceCount} online`;
+    if (sum && sum.onlineDeviceCount > 0) onlinePart = ` · <span class="st-dot" aria-hidden="true"></span>${sum.onlineDeviceCount} online`;
   }
   return `<span class="cloud-dot" aria-hidden="true"></span><span class="cloud-chip-txt"><b>☁️ ${sid ? `<span class="cloud-sid">${escXml(sid)}</span><span class="cloud-sep"> · </span>` : ""}<span class="cloud-st-txt">${label}</span></b><small>Đăng nhập: ${roleTag}${onlinePart}</small></span>`;
 }
@@ -254,8 +254,8 @@ export function updateCloudStatusUI(modeText) {
       const projDisp = hideSecrets ? "•••••••• (đã ẩn bảo mật)" : (cfg.projectId || cfg.databaseURL);
       const emailDisp = hideSecrets ? maskEmailForDisplay(cloudUser.email || "") : (cloudUser.email || "");
       setHtml(card, isOnlineNow
-        ? `🟢 <strong>Đang đồng bộ thời gian thực</strong> &nbsp; ${rolePill}<br/>• Kho dữ liệu: <strong>${escXml(storeId)}</strong> &nbsp;|&nbsp; Dự án: <strong>${escXml(projDisp)}</strong><br/>• Tài khoản đang đăng nhập: <strong>${escXml(emailDisp)}</strong>${cloudLastSyncTimeStr ? `<br/>• Lần đồng bộ gần nhất: <strong>${escXml(cloudLastSyncTimeStr)}</strong>` : ""}${isStaffRole ? `<br/><span style="color:#0369a1; font-weight:600;">🛡️ Quyền Nhân viên quầy: Sau khi xác nhận Mã NV ERP, chỉ chỉnh sửa được cột của mình ở Bảng I và chỉ hiển thị Bảng kê tiền nộp của riêng bạn ở Mục II (đã ẩn Mục III–V &amp; các nút Quản trị).</span>` : ""}`
-        : `🟠 <strong>Đã đăng nhập (${escXml(emailDisp)}) — Đang chờ kết nối Internet</strong> ${rolePill}<br/>Bạn cứ nhập liệu bình thường, dữ liệu đang được lưu tạm trên máy và sẽ tự đẩy lên Cloud khi có mạng.`);
+        ? `<span class="st-dot" aria-hidden="true"></span><strong>Đang đồng bộ thời gian thực</strong> &nbsp; ${rolePill}<br/>• Kho dữ liệu: <strong>${escXml(storeId)}</strong> &nbsp;|&nbsp; Dự án: <strong>${escXml(projDisp)}</strong><br/>• Tài khoản đang đăng nhập: <strong>${escXml(emailDisp)}</strong>${cloudLastSyncTimeStr ? `<br/>• Lần đồng bộ gần nhất: <strong>${escXml(cloudLastSyncTimeStr)}</strong>` : ""}${isStaffRole ? `<br/><span style="color:#0369a1; font-weight:600;">🛡️ Quyền Nhân viên quầy: Sau khi xác nhận Mã NV ERP, chỉ chỉnh sửa được cột của mình ở Bảng I và chỉ hiển thị Bảng kê tiền nộp của riêng bạn ở Mục II (đã ẩn Mục III–V &amp; các nút Quản trị).</span>` : ""}`
+        : `<span class="st-dot st-dot--warn" aria-hidden="true"></span><strong>Đã đăng nhập (${escXml(emailDisp)}) — Đang chờ kết nối Internet</strong> ${rolePill}<br/>Bạn cứ nhập liệu bình thường, dữ liệu đang được lưu tạm trên máy và sẽ tự đẩy lên Cloud khi có mạng.`);
     }
     const dzBox = document.getElementById("cloudProfileDropZone");
     if (dzBox) dzBox.style.display = "none";

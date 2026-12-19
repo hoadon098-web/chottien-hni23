@@ -11,7 +11,7 @@ import { detachStaffActiveSlotListeners } from "./08-staff-active-slot.js";
 import { invalidatePerfCaches } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { getChunkFnSync } from "../core/chunk-loader.js";
-import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isAuthenticatedCloudManager, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { noteRemoteStaffSlotArrival } from "../undo-auth-admin/01-undo-redo.js";
 import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { getMetaPseudoBase, setMetaPseudoBase } from "./03-conflict-backup.js";
@@ -425,6 +425,10 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   const day = extractDayForCloud(dayRaw);
   if (!sharedNode || typeof sharedNode.payload !== "string") return { day, applied: false, updatedAt: 0 };
   if (day.locked) return { day, applied: false, updatedAt: 0 };
+  // V20.3: bản dayShared do máy QUẢN LÝ khác ghi (byManager) chỉ là bản chiếu cho NV — dữ liệu gốc đã nằm trong
+  // nhánh days/$dk mà máy QL này nhận riêng. Nếu áp vào, sharedMergedAt đổi -> máy này đẩy lại -> ghi dayShared mới
+  // -> máy QL kia lại áp... thành vòng "Đang gửi / Cập nhật trực tiếp Báo cáo" vô tận khi mở 2 máy QL cùng lúc.
+  if (sharedNode.byManager && isAuthenticatedCloudManager()) return { day, applied: false, updatedAt: 0 };
   const nodeTs = Math.max(1, Math.round(Number(sharedNode.updatedAt) || 0));
   const mergedTs = Math.max(0, Math.round(Number(day.sharedMergedAt) || 0));
   if (nodeTs <= mergedTs) return { day, applied: false, updatedAt: nodeTs };

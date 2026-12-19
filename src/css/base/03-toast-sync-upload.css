@@ -627,3 +627,8 @@
       border-bottom-color: #fcd34d;
     }
 
+
+/* V20.3: chấm trạng thái vẽ bằng CSS thay emoji 🟢/🟠/⚪ — trình duyệt máy tính cũ không có font emoji màu nên hiện ô vuông. */
+.st-dot { display: inline-block; width: .72em; height: .72em; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 1.5px rgba(34, 197, 94, .28); margin: 0 .35em 0 .1em; vertical-align: -.05em; flex: 0 0 auto; }
+.st-dot--warn { background: #f59e0b; box-shadow: 0 0 0 1.5px rgba(245, 158, 11, .28); }
+.st-dot--off { background: #cbd5e1; box-shadow: 0 0 0 1.5px rgba(148, 163, 184, .35); }
