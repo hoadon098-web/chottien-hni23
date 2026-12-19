@@ -87,7 +87,11 @@ after(async () => {
 describe(`Firebase JS SDK compat ${APP_SDK_VER} trên Emulator`, () => {
   it("bộ test dùng đúng phiên bản SDK mà app nạp (FIREBASE_SDK_VER)", () => {
     assert.ok(APP_SDK_VER, "không đọc được FIREBASE_SDK_VER");
-    assert.equal(firebase.SDK_VERSION, APP_SDK_VER, "Hãy cập nhật alias firebase-web-sdk trong tests/rules/package.json cho khớp FIREBASE_SDK_VER");
+    // V21.0: so số phiên bản của gói npm (firebase@13.5.1 vẫn báo SDK_VERSION "13.5.0" do @firebase/app không đổi trong bản vá),
+    // còn SDK_VERSION chỉ cần cùng số lớn.số phụ.
+    const pkgVer = JSON.parse(fs.readFileSync(path.join(__dirname, "node_modules", "firebase-web-sdk", "package.json"), "utf8")).version;
+    assert.equal(pkgVer, APP_SDK_VER, "Hãy cập nhật alias firebase-web-sdk trong tests/rules/package.json cho khớp FIREBASE_SDK_VER");
+    assert.equal(String(firebase.SDK_VERSION).split(".").slice(0, 2).join("."), APP_SDK_VER.split(".").slice(0, 2).join("."));
   });
 
   it("Auth: setPersistence, signIn, getIdToken/getIdTokenResult, reauthenticate + updatePassword, onAuthStateChanged", async () => {

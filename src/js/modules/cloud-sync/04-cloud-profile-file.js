@@ -91,7 +91,7 @@ export function parseCloudProfileText(rawText) {
       ? parsedJson.firebaseConfig
       : parsedJson;
     storeId = String(parsedJson.storeId || cfgSrc.storeId || "HNI23").trim().replace(/[^a-zA-Z0-9_-]/g, "") || "HNI23";
-    const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "appCheckSiteKey", "gatewayUrl"];
+    const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "appCheckSiteKey", "appCheckProvider", "gatewayUrl"];
     const extracted = {};
     keys.forEach(k => {
       if (cfgSrc[k] && typeof cfgSrc[k] === "string") extracted[k] = cfgSrc[k].trim();

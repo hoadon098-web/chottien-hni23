@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unified E2E runner for Chốt Tiền HNI23 (388 checks across 10 tiers: Tiers 1..9 + Tier 10 V19.5 Phases 1..3).
+Unified E2E runner for Chốt Tiền HNI23 (11 tiers: Tiers 1..9 + Tier 10 V19.5 + Tier 11 V20.x).
 Usage:
   python3 tests/e2e/run_e2e.py --tier all
   python3 tests/e2e/run_e2e.py --tier 1 --feature F14
@@ -39,22 +39,18 @@ import tier11_v20
 
 CheckTuple = tuple[str, str, str, Callable[[HNI23Harness], None]]
 
+# Một danh sách tier duy nhất, dùng chung cho chạy tuần tự lẫn chạy nhiều worker
+# (trước đây 2 nơi khai báo riêng, quên thêm Tier 11 ở nơi chạy song song làm hỏng lượt E2E đầy đủ).
+TIER_MODULES = {
+    1: tier1_features, 2: tier2_boundaries, 3: tier3_combinations, 4: tier4_scenarios,
+    5: tier5_v123, 6: tier6_sync, 7: tier7_staff, 8: tier8_v15, 9: tier9_mobile,
+    10: tier10_v195, 11: tier11_v20,
+}
+
 
 def collect_checks(tier: str, feature: str | None, filt: str | None) -> list[tuple[int, CheckTuple]]:
-    tiers_map: dict[int, list[CheckTuple]] = {
-        1: tier1_features.get_checks(),
-        2: tier2_boundaries.get_checks(),
-        3: tier3_combinations.get_checks(),
-        4: tier4_scenarios.get_checks(),
-        5: tier5_v123.get_checks(),
-        6: tier6_sync.get_checks(),
-        7: tier7_staff.get_checks(),
-        8: tier8_v15.get_checks(),
-        9: tier9_mobile.get_checks(),
-        10: tier10_v195.get_checks(),
-        11: tier11_v20.get_checks(),
-    }
-    selected_tiers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] if tier == "all" else [int(tier)]
+    tiers_map: dict[int, list[CheckTuple]] = {t: mod.get_checks() for t, mod in TIER_MODULES.items()}
+    selected_tiers = list(TIER_MODULES) if tier == "all" else [int(tier)]
     out: list[tuple[int, CheckTuple]] = []
     feat_re = re.compile(rf"\b{re.escape(feature.upper())}\b") if feature else None
     filt_low = filt.lower() if filt else ""
@@ -86,18 +82,7 @@ def _run_check_with_recovery(harness: HNI23Harness, fn: Callable[[HNI23Harness],
 def _run_worker_chunk(web_dir_str: str, items: list[tuple[int, int, str]], prog_q=None) -> list[dict]:
     if str(E2E_DIR) not in sys.path:
         sys.path.insert(0, str(E2E_DIR))
-    tiers_lookup = {
-        1: {c[0]: c for c in tier1_features.get_checks()},
-        2: {c[0]: c for c in tier2_boundaries.get_checks()},
-        3: {c[0]: c for c in tier3_combinations.get_checks()},
-        4: {c[0]: c for c in tier4_scenarios.get_checks()},
-        5: {c[0]: c for c in tier5_v123.get_checks()},
-        6: {c[0]: c for c in tier6_sync.get_checks()},
-        7: {c[0]: c for c in tier7_staff.get_checks()},
-        8: {c[0]: c for c in tier8_v15.get_checks()},
-        9: {c[0]: c for c in tier9_mobile.get_checks()},
-        10: {c[0]: c for c in tier10_v195.get_checks()},
-    }
+    tiers_lookup = {t: {c[0]: c for c in mod.get_checks()} for t, mod in TIER_MODULES.items()}
     out: list[dict] = []
     with HNI23Harness(web_dir=Path(web_dir_str)) as harness:
         for order_idx, tnum, cid in items:
@@ -136,7 +121,7 @@ def _run_worker_chunk(web_dir_str: str, items: list[tuple[int, int, str]], prog_
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run Chốt Tiền HNI23 Playwright E2E suite")
-    parser.add_argument("--tier", choices=["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "all"], default="all")
+    parser.add_argument("--tier", choices=[str(t) for t in TIER_MODULES] + ["all"], default="all")
     parser.add_argument("--feature", default=None, help="Filter by feature tag e.g. F1..F36, SYNC, STAFF, V195")
     parser.add_argument("--filter", default=None, help="Case-insensitive substring filter on ID/description")
     parser.add_argument("--ids", default=None, help="V20.5: danh sách ID chính xác, cách nhau bằng dấu phẩy (vd T10-F36-T1-01,T10-F36-T2-04)")

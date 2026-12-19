@@ -182,7 +182,7 @@ export function buildWebAppHtmlForExport(cfg) {
     managerEmails: []
   };
   const webCfg = { requireCloudLogin: true };
-  ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "storeId", "appCheckSiteKey", "gatewayUrl"].forEach(k => {
+  ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "storeId", "appCheckSiteKey", "appCheckProvider", "gatewayUrl"].forEach(k => {
     if (cfg && cfg[k]) webCfg[k] = cfg[k];
   });
   return buildCleanPortableHTMLString(blankSnap, webCfg);

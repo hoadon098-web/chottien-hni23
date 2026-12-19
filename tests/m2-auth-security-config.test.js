@@ -925,7 +925,8 @@ test("M4-1: App Check conditional loading + Gateway X-Firebase-AppCheck retry + 
       window.__loadedScripts.push(sc.src);
       if (String(sc.src).includes("firebase-app-check-compat.js")) {
         window.firebase.appCheck = Object.assign(() => fbApp.appCheck(), {
-          ReCaptchaV3Provider: function(k) { this.siteKey = k; }
+          ReCaptchaV3Provider: function(k) { this.siteKey = k; this.kind = "v3"; },
+          ReCaptchaEnterpriseProvider: function(k) { this.siteKey = k; this.kind = "enterprise"; }
         });
       }
       if (sc.onload) sc.onload();
@@ -937,6 +938,7 @@ test("M4-1: App Check conditional loading + Gateway X-Firebase-AppCheck retry + 
   assert.equal(loadedScripts.some(u => u.includes("firebase-app-check-compat.js")), true);
   assert.equal(acCalls.length, 1);
   assert.equal(acCalls[0].prov.siteKey, "6LeSiteKeyTest");
+  assert.equal(acCalls[0].prov.kind, "enterprise", "V21.0: mặc định Fraud Defense (reCAPTCHA Enterprise)");
   assert.equal(sb.$eval(`typeof self.FIREBASE_APPCHECK_DEBUG_TOKEN`), "undefined", "Debug token must NOT be set on public hostname");
 
   sb.$eval(`location = { protocol: "http:", hostname: "localhost", href: "http://localhost/" }; cloudAppCheckActivatedKey = "";`);

@@ -154,7 +154,7 @@ export const CLOUD_BASE_MAP_PREFIX = "hni23_cloud_base_v1_";
 
 export const CLOUD_CLIENT_ID = "cli_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
 
-export const FIREBASE_SDK_VER = "13.4.0";
+export const FIREBASE_SDK_VER = "13.5.1";
 
 export const PENDING_MONTH_RESETS_KEY = "hni23_pending_month_resets_v1";
 
