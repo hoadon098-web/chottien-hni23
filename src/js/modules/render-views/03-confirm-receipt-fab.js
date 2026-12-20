@@ -22,7 +22,7 @@ import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { finishDayDeviceCheck } from "../undo-auth-admin/03-device-presence.js";
 import { endStaffSession, ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffDayEditRestriction, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { addDayActivityLog, blockIfStaffCloudAccount, isManagerActingAsStaff } from "../undo-auth-admin/07-act-as-staff.js";
-import { commitManagerReceiptSilent, ensureV67ModalEl, isStaffDiffApproved } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
+import { commitManagerReceiptSilent, ensureV67ModalEl, isStaffDiffApproved } from "../core/ports.js";
 import { maybeTriggerStaffCloseNotification } from "../undo-auth-admin/09-gateway-notify.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";

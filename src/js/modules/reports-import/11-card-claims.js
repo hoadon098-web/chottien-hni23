@@ -16,7 +16,7 @@ import { currentMonth, currentYear } from "../state/core.js";
 import { fmt } from "../pure/format-vn.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { getCkAssignableSlots, renderCkDvDetailModal } from "./12-ckdv-claims.js";
-import { resolvePoolCardSuggestedSlot } from "./11b-manager-report-assign.js";
+import { resolvePoolCardSuggestedSlot } from "../core/ports.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { setHtml } from "../core/safe-html.js";

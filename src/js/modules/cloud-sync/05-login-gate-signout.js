@@ -7,7 +7,7 @@ import { ensureStaffIdentityVerifiedOnView, isPinnedPersonalStaffAccount, isReal
 import { clearSessionLoginPwForAlias, signInWithLoginId, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
 import { stopActiveDevicesWatcher, stopDeviceStatusReporter } from "../undo-auth-admin/03-device-presence.js";
 import { stopLateSubmitWatcher } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { checkForNewVersionNow } from "../print-export-storage/08-auto-update.js";
+import { attachCloudAuthStateListener, attachCloudRealtimeListeners, checkForNewVersionNow, onCloudAuthenticated } from "../core/ports.js";
 import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { resetConflictLoaderState } from "./12-conflict-history.js";
@@ -15,7 +15,6 @@ import { getAuthConfig, invalidateAuthConfigCache, lockAppNow, resetIdleTimer, u
 import { renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
 import { applySafeFirebasePersistence, formatFirebaseAuthErrorVN, getCloudStoreId, getSavedCloudConfig, syncCloudSharedMachineCheckboxes } from "./02-firebase-sdk-session.js";
 import { pushDirtyChangesToCloud } from "./11-push-dirty.js";
-import { attachCloudAuthStateListener } from "./14-push-manager-day-boot.js";
 import { auditLogCachedRows, cloudAccountLocked, cloudServerRole, cloudServerRoleChecked, managerActAsStaffSlot, managerPreviewStaffMode, previewSavedRealDbJson, previewSavedRedoStack, previewSavedUndoStack, setAuditLogCachedRows, setCloudAccountLocked, setCloudRoleFetchFailed, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown, setManagerActAsStaffSlot, setManagerPreviewStaffMode, setPreviewDeferredCloudPull, setPreviewSavedNav, setPreviewSavedRealDbJson, setPreviewSavedRedoStack, setPreviewSavedUndoStack, setRedoHistoryStack, setUndoHistoryStack } from "../state/undo-auth-admin.js";
 import { clearCloudProjWriteCache } from "./07-staff-projections.js";
 import { clearPersistedCloudBaseMap, initFirebaseInstance, loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
@@ -24,9 +23,7 @@ import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudForceOverwriteKeys,
 import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear, setCurrentTab, setDb } from "../state/core.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { getCloudServerTimestamp } from "./01-cloud-config-core.js";
-import { onCloudAuthenticated } from "./10-pull-auth.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { toroiApi } from "../core/toroi-bridge.js";

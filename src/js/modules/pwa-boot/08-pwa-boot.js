@@ -1,4 +1,4 @@
-import { buildWebServiceWorkerJs } from "../boot/boot.js";
+import { buildWebServiceWorkerJs } from "../core/ports.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { openCloudSyncModal, requireStaffPwForCloud, switchCloudModalTab, updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
 import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";

@@ -115,6 +115,17 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V21.5
+
+Bản tái cấu trúc phụ thuộc giữa các module (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **Gỡ hết vòng phụ thuộc import:** trước đó 86 trên 120 module import vòng lẫn nhau (lõi import giao diện, giao diện import lõi…). Giờ đồ thị import **không còn vòng nào**. Thứ tự tầng được chọn sao cho phải cắt ít import nhất. Chỉ cần cắt 123 trên 1.802 câu import.
+- **Cổng gọi ngược `src/js/modules/core/ports.js`:** 128 hàm mà tầng dưới cần gọi lên tầng trên (vd `renderApp`, `pushDirtyChangesToCloud`, `requireStaffPwForCloud`) đi qua cổng. Cổng là module lá, không import gì, mỗi cổng có kiểu theo hàm thật. `ports-bind.js` (main.js import đầu tiên) gắn hàm thật vào cổng lúc nạp app. Cổng chưa gắn thì báo lỗi rõ tên. Cả hai file do `node tools/lint/gen-app-api.mjs` sinh; CI báo lỗi khi lệch.
+- **Luật J chặt nhất:** cấm mọi vòng import. Số cổng khóa trong `architecture-baseline.json` (mục `ports`) và chỉ được giảm. Muốn gọi thêm hàm tầng trên thì phải đưa hàm dùng chung xuống tầng dưới.
+- Bỏ vòng nhỏ trong module thuần (`format-vn` → `day-staff` → `data-sanitize` → `format-vn`): tách `buildDayNoteSummary` sang `pure/day-note-summary.js`.
+- Unit test: bộ gom test (`tests/helpers/bundle-test.mjs`) bỏ qua cổng khi gắn tên lên sandbox, nên điểm thay hàm của test vẫn trỏ tới hàm thật.
+- Dung lượng: `index.html` +10 KB gzip (597,7 / 610 KB) do bảng cổng.
+
 ## Điểm mới V21.4
 
 Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền). Kiểm tra tự động chặt hơn:
@@ -131,18 +142,6 @@ Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ l
 - **Biết khi nào bật bắt buộc App Check được:** Gateway đếm theo ngày (giờ VN) số yêu cầu tới các API được bảo vệ (`/api/auth/resolve-alias`, `/api/notify`, tạo / đặt lại tài khoản, bật lệnh Telegram) có mã App Check **hợp lệ / thiếu / sai** (`gatewayStats/appCheck/<yyyy-mm-dd>`, giữ 14 ngày, `worker/src/14-appcheck-stats.js`). Nút **🔍 Kiểm tra Gateway** trong app hiện thêm dòng *App Check (theo dõi) 7 ngày: …% hợp lệ / N yêu cầu* và báo **✓ đủ điều kiện bật bắt buộc** khi có từ 20 yêu cầu và ≥ 99% hợp lệ. `/api/health?appcheck=1` trả `appCheckMode` + `appCheckStats`.
 - **Cách bật bắt buộc khi đã đủ điều kiện:** (1) đổi `APP_CHECK_ENFORCE = "strict"` trong `worker/wrangler.toml` (CI deploy lại Gateway); (2) Firebase Console → App Check → APIs → **Realtime Database** và **Authentication** → **Enforce**. Lỗi thì đổi lại `"soft"` và bấm **Unenforce**, không mất dữ liệu.
 - Unit test: thống kê App Check (cộng dồn CAS theo ETag, giữ 14 ngày, ngày theo giờ VN, đánh giá sẵn sàng, `/api/health?appcheck=1`, yêu cầu chế độ mềm được đếm).
-
-## Điểm mới V21.2
-
-Bản làm gọn mã và vận hành (không đổi dữ liệu, không đổi cách tính tiền):
-
-- **Tóm tắt lỗi trên các máy qua Telegram / Zalo mỗi sáng (tùy chọn, mặc định tắt):** Cấu hình & Phân quyền → ⚡ Cloud Gateway & Thông báo tự động → **🐞 Tóm tắt lỗi trên các máy mỗi sáng 08:00**. Worker Cron (`worker/src/13-cron-client-errors.js`) đọc `clientErrors` 24 giờ qua, gộp lỗi giống nhau (tối đa 8 loại), che bớt tên tài khoản (`tra…`), chỉ gửi khi có lỗi, mỗi ngày 1 lần (`notifySent/cron_err_<năm>_<tháng>_d<ngày>`), thử lại tới 12:00. Xem đủ chi tiết vẫn ở nút **🐞 Lỗi trên các máy**.
-- **Tách 6 file dài nhất** (không đổi hành vi): `pure/sync-core.js` → thêm `pure/sync-slot-projection.js`; `pure/sync-merge.js` → thêm `pure/sync-merge-slices.js`; `pure/ckdv-merge.js` → thêm `pure/ckdv-merge-tokens.js`; `render-views/05-day-tables.js` → thêm `05b-day-deposit-bottom.js`; `reports-import/10-month-search-card-detail.js` → thêm `10b-month-search-modal.js`; `cloud-sync/11-push-dirty.js` → thêm `11b-push-batch.js`.
-- **Luật E chặt hơn** (`tools/lint/architecture.mjs`): không file JS nào trong `src/js` hay `worker/src` quá 700 dòng (trước 900); file mới tối đa 500 dòng; 38 file cũ dài hơn 500 dòng bị khóa mức trong `architecture-baseline.json` (mục `files`), chỉ được ngắn đi.
-- **Bỏ file Worker gom sẵn khỏi repo:** `worker/hni23-gateway.js` thành file tự sinh (`.gitignore`). `wrangler deploy` (CI và tay) đọc thẳng `worker/src/index.js`; `release_tools.py check-version` đọc số phiên bản ở `worker/src/index.js`. File 1 khối để dán vào Cloudflare Dashboard: chạy `python3 build.py` hoặc lấy trong `CPY_<phiên bản>.zip` của bản phát hành.
-- **Ngân sách dung lượng:** `build.py --minify` báo lỗi khi `index.html`, 3 gói JS tải lười, `sw.js`, `hni-fonts.css` (tính sau nén gzip) hoặc `toroi.b64`, `html2canvas.min.js` vượt mức trong `tools/size-budget.json`.
-- **Độ phủ nhánh unit test 76,3% → 80,0%** (dòng 87,4% → 88,9%, hàm 88,6% → 89,9%; mốc mới khóa trong `tools/lint/coverage-baseline.json`): bộ mới `tests/m7-pure-robustness.test.js` gọi **mọi** hàm export của module thuần và các hàm dựng tin nhắn của Worker với dữ liệu hỏng (Cloud / file / localStorage ghi sai kiểu) và kiểm không làm vỡ app; thêm bài cho tách / ghép lát NV, gộp báo cáo đẩy lên, khoản CCQ, thông tin tháng, tổng kết ca 1 và báo cáo tuần với ngày đầy đủ; 8 bài cho Cron tóm tắt lỗi.
-- **README chỉ giữ 3 bản gần nhất**, phần cũ chuyển sang `CHANGELOG.md`. `HUONG_DAN_NHAN_VIEN.md` có mục **Có gì mới** ngắn cho nhân viên.
 
 ## Lịch sử phiên bản cũ hơn
 

@@ -12,7 +12,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { setHtml } from "../core/safe-html.js";
 import { ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
+import { clearCloudStaffSlotOverlay } from "../core/ports.js";
 import { getActiveStaffSelfEditIdx, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { escXml } from "../core/ui-toast.js";
 import { lsGet, lsSetStrict, swallow } from "../core/diag.js";

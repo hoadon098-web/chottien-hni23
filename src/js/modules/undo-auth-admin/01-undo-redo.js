@@ -13,7 +13,7 @@ import { focusByFid } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { isEffectiveReportRowsLocked, isManagerActingAsStaff } from "./07-act-as-staff.js";
 import { isUndoRedoApplying, redoHistoryStack, setIsUndoRedoApplying, setRedoHistoryStack, undoHistoryStack, undoStaffSlotArrivalAt } from "../state/undo-auth-admin.js";
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { attachCloudRealtimeListeners } from "../core/ports.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { uiAlert } from "../core/ui-dialogs.js";

@@ -14,7 +14,7 @@ import { getAppVersion, getMonthKey } from "../core/01-core-dialogs-state.js";
 import { callChunkFn, getChunkFnSync } from "../core/chunk-loader.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { pullAllCloudToLocal } from "../cloud-sync/10-pull-auth.js";
+import { pullAllCloudToLocal } from "../core/ports.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { setHtml } from "../core/safe-html.js";
 import { lsSetStrict, swallow } from "../core/diag.js";

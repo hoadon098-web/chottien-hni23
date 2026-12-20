@@ -1,14 +1,15 @@
 import { HNI_GATEWAY_PUBLIC_KEY, NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY } from "../pure/app-keys.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
 import { getCloudAppCheckSiteKey, getCloudStoreId, getFirebaseAppCheckToken, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { buildDayNoteSummary, fmt, fmtSigned, formatStaffNoteLine } from "../pure/format-vn.js";
+import { fmt, fmtSigned, formatStaffNoteLine } from "../pure/format-vn.js";
+import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { getMonthKey, safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab.js";
+import { getMgrReceiptStatus } from "../core/ports.js";
 import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, gwSecretsLoadedKey, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId, setGwSecretsLoadedKey } from "../state/undo-auth-admin.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { lsGet, lsSetStrict, swallow } from "../core/diag.js";

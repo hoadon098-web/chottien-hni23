@@ -4,10 +4,9 @@ import { getMonthKey, refreshStorageEngineBadge } from "../core/01-core-dialogs-
 import { callChunkFn } from "../core/chunk-loader.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
-import { fallbackCopyText } from "../data-mutations/08-debt-split-month-cfg.js";
+import { fallbackCopyText, getStaffAuthConfig, isStaffProtected, verifyStaffPasswordHash } from "../core/ports.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
-import { getStaffAuthConfig, isStaffProtected, verifyStaffPasswordHash } from "../print-export-storage/06-staff-password.js";
 import { cloudConnected, cloudInFlightKeys, cloudLastSyncTimeStr, cloudPushInFlight, cloudPushNeedsRetry, cloudSetupManualHide, cloudSetupUnlocked, cloudUser, pendingCloudPwAllowSession, pendingCloudPwCallback, setCloudSetupManualHide, setCloudSetupUnlocked, setPendingCloudPwAllowSession, setPendingCloudPwCallback } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { cloudServerRole, cloudServerRoleChecked, managerPreviewStaffMode } from "../state/undo-auth-admin.js";

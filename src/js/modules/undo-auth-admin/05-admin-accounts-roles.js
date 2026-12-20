@@ -7,7 +7,7 @@ import { cloudAuthAttemptSeq, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { fallbackCopyText } from "../data-mutations/08-debt-split-month-cfg.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { readCloudStoreBranches } from "../cloud-sync/10-pull-auth.js";
+import { readCloudStoreBranches } from "../core/ports.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
 import { uiAlert } from "../core/ui-dialogs.js";

@@ -3,11 +3,9 @@ import { safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { blockIfStaffCloudAccount, lockManagerSessionNow, updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff.js";
 import { lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { cachedAuthConfig, idleTimer, isUnlockingAnim, lastIdleResetTs, pwRateLimitBuckets, setCachedAuthConfig, setIdleTimer, setIsUnlockingAnim, setLastIdleResetTs } from "../state/print-export-storage.js";
-import { closeCloudActionPwModal, requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { closeCloudActionPwModal, getStaffAuthConfig, hashStaffPassword, markLocalUpdatedAndSync, requireStaffPwForCloud, saveStaffAuthConfig } from "../core/ports.js";
 import { closeFeatureMenu } from "../core/ui-toast.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, hashPassword, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-staff-password.js";
-import { markLocalUpdatedAndSync } from "./07-folder-sync-portable.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 

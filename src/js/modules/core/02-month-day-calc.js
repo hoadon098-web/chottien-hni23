@@ -10,10 +10,7 @@ import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { fmt } from "../pure/format-vn.js";
 import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
 import { getInheritedTemplateForNewMonth, getMonthKey, saveDB } from "./01-core-dialogs-state.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
+import { invalidateMergeSplitIfInRange, isDayLocked, renderApp, renderTabs, setMetaPseudoBase } from "./ports.js";
 import { showQuickToast } from "./ui-toast.js";
 import { swallow } from "./diag.js";
 

@@ -2,13 +2,14 @@
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { renderDepositorSelectorBar, renderMBDepositSlip } from "../core/03-depositors-mb-slip.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
+import { getDebtMergeCarriedMap } from "../core/ports.js";
 import { escXml } from "../core/ui-toast.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit, getSplitStatusBanner, removeDepositedFromPool } from "../pure/deposit-split.js";
-import { buildDayNoteSummary, fmt, fmtSigned, formatStaffNoteLine, getDiffClass } from "../pure/format-vn.js";
+import { fmt, fmtSigned, formatStaffNoteLine, getDiffClass } from "../pure/format-vn.js";
+import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 
