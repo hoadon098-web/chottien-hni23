@@ -70,8 +70,9 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 - **D.** Không hàm nào dài quá 200 dòng (kể cả callback).
 - **E.** (V18.4, V21.2, V21.4) Đếm dòng code (không tính dòng `import`): không file nào quá 650; file mới tối đa 450; file cũ
   dài hơn bị khóa mức trong `architecture-baseline.json` (mục `files`), chỉ được ngắn đi.
-- **J.** (V21.4) Không module mới nào nằm trong vòng import (A → B → … → A); số cạnh import trong vòng chỉ được giảm
-  (mục `cycles`). Hàm dùng ở nhiều nơi đặt trong module lá (`core/diag.js`, `core/ui-toast.js`).
+- **J.** (V21.4, V21.5) Không có vòng import nào (A → B → … → A). Tầng dưới gọi hàm tầng trên qua cổng `core/ports.js`
+  (module lá; `ports-bind.js` gắn hàm thật lúc nạp, cả hai do `gen-app-api.mjs` sinh). Số cổng chỉ được giảm (mục `ports`).
+  Hàm dùng ở nhiều nơi đặt trong module lá (`core/diag.js`, `core/ui-toast.js`).
 - **ESLint** (V21.4): `no-empty` cấm khối rỗng kể cả `catch {}` (module app + `worker/src`); cấm gọi `localStorage` trực tiếp
   trong module (dùng `core/diag.js`).
 - **H.** (V18.4) Không gán `.innerHTML` / `.outerHTML`, không `insertAdjacentHTML` / `document.write` ngoài `core/safe-html.js`.

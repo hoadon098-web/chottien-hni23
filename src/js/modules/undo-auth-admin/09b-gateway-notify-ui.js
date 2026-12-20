@@ -11,7 +11,7 @@ import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear } from "..
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { rrAccountMetaCache } from "../state/undo-auth-admin.js";
-import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
+import { loadRegionRolesList } from "../core/ports.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { pushCloudSecNode } from "../cloud-sync/03-conflict-backup.js";
 import { aliasLoginBaseName, regionRewriteLoginAliasForNewPw } from "./02-roles-login-session.js";

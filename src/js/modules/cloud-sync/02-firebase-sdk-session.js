@@ -2,12 +2,10 @@ import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
 import { CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, CLOUD_SHARED_MACHINE_KEY, FIREBASE_SDK_VER } from "../pure/app-keys.js";
 import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, cloudUser, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
 import { decodeCloudCfgFromStorage, saveCloudCfgToStorage } from "./01-cloud-config-core.js";
-import { getManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
+import { getGatewayPublicConfig, getManagerEmailsList, getStaffAuthConfig } from "../core/ports.js";
 import { isPinnedPersonalStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { isReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
 import { getAuthConfig } from "../print-export-storage/05-file-password.js";
-import { getStaffAuthConfig } from "../print-export-storage/06-staff-password.js";
-import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 

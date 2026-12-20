@@ -1,17 +1,14 @@
 // Tổng hợp tháng, cài đặt Nhân viên/tháng, hỏi lại nhân sự khi sang tháng mới.
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData, isStaffProtected, renderApp, renderTabs, requireStaffPwForCloud } from "../core/ports.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
-import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { DIFF_WARN_THRESHOLD, STAFF_REVIEW_SNOOZE_KEY } from "../pure/app-keys.js";
 import { autoSplit } from "../pure/deposit-split.js";
 import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
-import { renderApp, renderTabs } from "./02-render-views.js";
 import { cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { setStaffConfigUnlocked, staffConfigUnlocked } from "../state/print-export-storage.js";

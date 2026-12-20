@@ -1,6 +1,5 @@
 // Định dạng số tiền, giờ Việt Nam, đọc số thành chữ, ghi chú nhân viên. Module thuần.
 
-import { getDayStaffName } from "./day-staff.js";
 
 // giờ Việt Nam (UTC+7, không đổi giờ mùa hè) không phụ thuộc múi giờ cài trên máy.
 // Điện thoại đặt sai múi giờ trước đây sẽ ghi sai giờ xác nhận và tự đoán sai Ca 1 / Ca 2.
@@ -196,31 +195,6 @@ export function splitStaffNoteParts(noteStr, cf) {
   });
   if (reason && !parts.some(x => x.toLowerCase().includes(reason.toLowerCase()))) parts.push(reason);
   return parts;
-}
-
-/** @param {any} m @param {number} dayNum @param {any} d @param {number} [onlySlot] */
-export function buildDayNoteSummary(m, dayNum, d, onlySlot) {
-  const dd = (d && typeof d === "object") ? d : {};
-  /** @type {{ s: number, name: string, diff: number, text: string }[]} */
-  const staff = [];
-  for (let s = 0; s < 9; s++) {
-    if (typeof onlySlot === "number" && Number.isInteger(onlySlot) && onlySlot >= 0 && s !== onlySlot) continue;
-    const cf = Array.isArray(dd.staffConfirms) ? dd.staffConfirms[s] : null;
-    const parts = splitStaffNoteParts(Array.isArray(dd.staffNotes) ? dd.staffNotes[s] : "", cf);
-    if (!parts.length) continue;
-    const diff = Math.round(Number(cf && cf.ts ? cf.diff : 0) || 0);
-    staff.push({ s, name: getDayStaffName(m, dayNum, s), diff, text: parts.join("; ") });
-  }
-  /** @type {Set<string>} */
-  const known = new Set();
-  staff.forEach(x => x.text.split("; ").forEach(p => known.add(p.trim().toLowerCase())));
-  const mgrLines = String(typeof dd.note === "string" ? dd.note : "").split("\n").map(l => l.trim()).filter(l => {
-    if (!l) return false;
-    if (/^📝\s*Lý do lệch/u.test(l)) return false;
-    const core = l.replace(/^[•\-]\s*[^:]{1,60}:\s*/u, "").trim().toLowerCase();
-    return !(core && known.has(core));
-  });
-  return { mgrLines, staff };
 }
 
 /** @param {{ name: string, diff: number, text: string }} x @returns {string} */

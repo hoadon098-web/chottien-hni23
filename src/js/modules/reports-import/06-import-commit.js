@@ -4,7 +4,7 @@ import { CARD_RULES } from "../pure/app-constants.js";
 import { clampImportMoneyInt, isConfiguredSlot, stripAccentsVN } from "../pure/report-text.js";
 import { clearMgrTouchedStaffOverlays } from "./00-reports-core-helpers.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
-import { commitImportPayload } from "./17-import-commit-rows.js";
+import { commitImportPayload } from "../core/ports.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";

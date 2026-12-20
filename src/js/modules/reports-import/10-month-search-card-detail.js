@@ -6,7 +6,8 @@ import { getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-adm
 import { escXml } from "../core/ui-toast.js";
 import { getCkClaimantsMap } from "./00-reports-core-helpers.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
-import { buildDayNoteSummary, fmt, fmtSigned } from "../pure/format-vn.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { currentMonth, currentYear, dbDataRevision } from "../state/core.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { managerActAsStaffSlot, managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";

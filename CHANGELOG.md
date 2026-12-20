@@ -2,6 +2,18 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ (`V21.0` trở về trước). 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V21.2
+
+Bản làm gọn mã và vận hành (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Tóm tắt lỗi trên các máy qua Telegram / Zalo mỗi sáng (tùy chọn, mặc định tắt):** Cấu hình & Phân quyền → ⚡ Cloud Gateway & Thông báo tự động → **🐞 Tóm tắt lỗi trên các máy mỗi sáng 08:00**. Worker Cron (`worker/src/13-cron-client-errors.js`) đọc `clientErrors` 24 giờ qua, gộp lỗi giống nhau (tối đa 8 loại), che bớt tên tài khoản (`tra…`), chỉ gửi khi có lỗi, mỗi ngày 1 lần (`notifySent/cron_err_<năm>_<tháng>_d<ngày>`), thử lại tới 12:00. Xem đủ chi tiết vẫn ở nút **🐞 Lỗi trên các máy**.
+- **Tách 6 file dài nhất** (không đổi hành vi): `pure/sync-core.js` → thêm `pure/sync-slot-projection.js`; `pure/sync-merge.js` → thêm `pure/sync-merge-slices.js`; `pure/ckdv-merge.js` → thêm `pure/ckdv-merge-tokens.js`; `render-views/05-day-tables.js` → thêm `05b-day-deposit-bottom.js`; `reports-import/10-month-search-card-detail.js` → thêm `10b-month-search-modal.js`; `cloud-sync/11-push-dirty.js` → thêm `11b-push-batch.js`.
+- **Luật E chặt hơn** (`tools/lint/architecture.mjs`): không file JS nào trong `src/js` hay `worker/src` quá 700 dòng (trước 900); file mới tối đa 500 dòng; 38 file cũ dài hơn 500 dòng bị khóa mức trong `architecture-baseline.json` (mục `files`), chỉ được ngắn đi.
+- **Bỏ file Worker gom sẵn khỏi repo:** `worker/hni23-gateway.js` thành file tự sinh (`.gitignore`). `wrangler deploy` (CI và tay) đọc thẳng `worker/src/index.js`; `release_tools.py check-version` đọc số phiên bản ở `worker/src/index.js`. File 1 khối để dán vào Cloudflare Dashboard: chạy `python3 build.py` hoặc lấy trong `CPY_<phiên bản>.zip` của bản phát hành.
+- **Ngân sách dung lượng:** `build.py --minify` báo lỗi khi `index.html`, 3 gói JS tải lười, `sw.js`, `hni-fonts.css` (tính sau nén gzip) hoặc `toroi.b64`, `html2canvas.min.js` vượt mức trong `tools/size-budget.json`.
+- **Độ phủ nhánh unit test 76,3% → 80,0%** (dòng 87,4% → 88,9%, hàm 88,6% → 89,9%; mốc mới khóa trong `tools/lint/coverage-baseline.json`): bộ mới `tests/m7-pure-robustness.test.js` gọi **mọi** hàm export của module thuần và các hàm dựng tin nhắn của Worker với dữ liệu hỏng (Cloud / file / localStorage ghi sai kiểu) và kiểm không làm vỡ app; thêm bài cho tách / ghép lát NV, gộp báo cáo đẩy lên, khoản CCQ, thông tin tháng, tổng kết ca 1 và báo cáo tuần với ngày đầy đủ; 8 bài cho Cron tóm tắt lỗi.
+- **README chỉ giữ 3 bản gần nhất**, phần cũ chuyển sang `CHANGELOG.md`. `HUONG_DAN_NHAN_VIEN.md` có mục **Có gì mới** ngắn cho nhân viên.
+
 ## Điểm mới V21.1
 
 - **E2E không dùng Site Key App Check thật:** từ V21.0 bản build gắn sẵn Site Key, làm 3 bài trong lượt E2E đầy đủ lỗi (`T10-F35-T1-03` thấy App Check vẫn nạp khi "chưa có khóa"; `T1-F18-01`, `T2-F13-03` chậm vì Firebase giả phải chờ mã App Check). `harness.py` giờ luôn viết lại cấu hình Cloud nhúng và bỏ `appCheckSiteKey`; bài nào cần App Check tự đặt khóa giả qua `cloud_config_overrides`. App không đổi.

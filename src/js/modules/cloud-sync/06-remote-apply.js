@@ -9,14 +9,12 @@ import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey, sanitize
 import { clearPendingDirtyMetaMonth, deleteRecentlyResetMetaBase, getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
 import { cloudApplyingRemote, cloudConnRef, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDayStaffRef, cloudMonthDaysRef, cloudMonthMetaRef, cloudPendingRemoteRender, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudSelfDeletedDayNodes, cloudServerTimeOffsetRef, cloudStaffSlotPushBackKeys, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudApplyingRemote, setCloudConnRef, setCloudMonthDaySharedRef, setCloudMonthDayStaffRef, setCloudMonthDaysRef, setCloudMonthMetaRef, setCloudPendingRemoteRender, setCloudQueuedRemoteNodes, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudVersionRef } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { detachStaffActiveSlotListeners } from "./08-staff-active-slot.js";
+import { detachStaffActiveSlotListeners, getMetaPseudoBase, noteRemoteStaffSlotArrival, setMetaPseudoBase } from "../core/ports.js";
 import { invalidatePerfCaches } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { getChunkFnSync } from "../core/chunk-loader.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isAuthenticatedCloudManager, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { noteRemoteStaffSlotArrival } from "../undo-auth-admin/01-undo-redo.js";
 import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { getMetaPseudoBase, setMetaPseudoBase } from "./03-conflict-backup.js";
 import { isCrmDepositAcc } from "../pure/report-text.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { showQuickToast } from "../core/ui-toast.js";

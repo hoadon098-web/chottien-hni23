@@ -3,7 +3,7 @@ import { closeDepositorManagerModal, getCustomDepositors, saveCustomDepositors }
 import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
-import { closeClearDataModal } from "../data-mutations/07-clear-data.js";
+import { closeClearDataModal, pushDirtyChangesToCloud } from "../core/ports.js";
 import { closePwModal, invalidateAuthConfigCache } from "../print-export-storage/05-file-password.js";
 import { closeStaffPwModal } from "../print-export-storage/06-staff-password.js";
 import { downloadBlobFile, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
@@ -21,7 +21,6 @@ import { applyGatewayPublicConfigFromCloud } from "../undo-auth-admin/09-gateway
 import { addPendingDirtyMetaMonth, buildInheritedMetaBaselineForMonth, getRecentlyResetMetaBase, hasMonthCustomMeta, readPendingResetMetaBaselines } from "./01-cloud-config-core.js";
 import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, ensureFirebaseSDKLoaded, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
-import { pushDirtyChangesToCloud } from "./11-push-dirty.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 

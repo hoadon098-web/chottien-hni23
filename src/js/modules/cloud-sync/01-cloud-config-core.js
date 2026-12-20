@@ -2,14 +2,11 @@ import { CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, CLOUD_CLIENT_ID, PENDING_D
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { getInheritedTemplateForNewMonth, safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { clearStaffPendingSlots, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { recordCloudMonthSize } from "../print-export-storage/00-export-core-helpers.js";
+import { ensureRemoteMonthContainer, hasSingleDayMeaningfulData, persistCloudBaseMap, recordCloudMonthSize, saveCloudConflictBackup, setMetaPseudoBase } from "../core/ports.js";
 import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRecentlyResetMetaBases, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSelfDeletedDayNodes, cloudServerTimeOffsetMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudUser, setCloudApplyingRemote } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
-import { persistCloudBaseMap, saveCloudConflictBackup, setMetaPseudoBase } from "./03-conflict-backup.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";

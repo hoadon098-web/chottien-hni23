@@ -1,20 +1,15 @@
 // Lõi (tách từ 01-core-dialogs-state.js, V18.4): người nộp tiền (chọn / thêm / sửa / xóa), phiếu nộp tiền MB,
 // thu gọn / mở rộng từng mục của bảng ngày.
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount, ensureMonth, layoutSec2Grid, markLocalUpdatedAndSync, pushUndoState, renderApp, requireStaffPwForCloud } from "./ports.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
 import { currentMonth, currentTab, currentYear, secCollapseDayKey, secCollapseMem, setSecCollapseDayKey } from "../state/core.js";
 import { CUSTOM_DEPOSITORS_STORAGE_KEY, MB_SLIP_DETAIL, MB_SLIP_LOGO_SRC } from "../pure/app-keys.js";
 import { DEFAULT_HNI23_FULL_ADDR, DEPOSITOR_PRESETS, MAX_CUSTOM_DEPOSITORS, isExactSafeDepositorId, normalizeCustomDepositorsList } from "../pure/deposit-split.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { getMonthKey, safeStorageSet, saveDB } from "./01-core-dialogs-state.js";
-import { ensureMonth } from "./02-month-day-calc.js";
 import { escXml, showQuickToast } from "./ui-toast.js";
 import { fmt, fmtSigned, formatDateHeadingVN, normalizeIssuedDateVN, numberToVietnameseWords, toTitleCaseVN } from "../pure/format-vn.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { layoutSec2Grid, renderApp } from "../render-views/02-render-views.js";
-import { markLocalUpdatedAndSync } from "../print-export-storage/07-folder-sync-portable.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { setHtml } from "./safe-html.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { uiAlert, uiConfirm } from "./ui-dialogs.js";

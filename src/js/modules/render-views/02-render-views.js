@@ -1,18 +1,14 @@
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { attachCloudRealtimeListeners, closeMgrReceiptModal, closeMgrTodoModal, flushActiveInputBeforeAction, isStaffProtected, renderDay, renderMgrReceiptFab, renderMgrReceiptModal, renderMgrTodoModal, renderStaffConfirmFab, updateFabBodyPadding } from "../core/ports.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { SEC2_CARD_MAX, SEC2_CARD_MIN, SEC2_GAP } from "../pure/app-keys.js";
 import { hasOwn, normalizeAppYear } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot } from "../pure/report-text.js";
-import { closeMgrReceiptModal, renderMgrReceiptFab, renderMgrReceiptModal, renderStaffConfirmFab, updateFabBodyPadding } from "./03-confirm-receipt-fab.js";
-import { renderDay } from "./04-day-view.js";
 import { renderAuditView, renderMergeView } from "./06-merge-audit-views.js";
 import { renderMonthSettingsContent, renderStaffPopupContent, renderStaffSettingsView, renderSummaryPopupContent, renderSummaryView, scheduleMonthStaffReview } from "./07-summary-settings-views.js";
 import { cloudUser } from "../state/cloud-sync.js";
@@ -22,7 +18,6 @@ import { __lastSoftUiTab, expandPaymentGroups, fabTouchTimer, sec2LastW, sec2Lay
 import { pingDeviceStatusNow } from "../undo-auth-admin/03-device-presence.js";
 import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
-import { closeMgrTodoModal, renderMgrTodoModal } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
 import { swallow } from "../core/diag.js";
 

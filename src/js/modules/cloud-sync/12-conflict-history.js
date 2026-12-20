@@ -11,7 +11,7 @@ import { extractDayForCloud } from "../pure/sync-core.js";
 import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
 import { getCloudNowMs, getCloudServerTimestamp, readPendingResetMonths } from "./01-cloud-config-core.js";
 import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { getCloudConflictBackups } from "./03-conflict-backup.js";
+import { getCloudConflictBackups } from "../core/ports.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, cloudUser, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";

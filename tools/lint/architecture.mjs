@@ -16,7 +16,7 @@
 //   I. (V18.4) Module không gắn / đọc biến riêng của app trên window: chỉ dùng API có sẵn của trình duyệt (window.matchMedia,
 //      window.addEventListener, ...) và vài tên ngoài khối module trong WINDOW_APP_ALLOW (Firebase SDK, cờ đổi cửa hàng của
 //      00-store-switch-guard.js). Dữ liệu dùng chung giữa module → kho trạng thái (luật C); công cụ tờ rơi → core/toroi-bridge.js.
-//   J. (V21.4) Không module mới nào được nằm trong vòng import; số cạnh import trong vòng chỉ được giảm.
+//   J. (V21.4, V21.5) Không có vòng import nào; gọi ngược lên tầng trên qua cổng core/ports.js, số cổng chỉ được giảm.
 //   E. (V18.4, V21.2, V21.4) Đếm dòng code (không tính các dòng import ở đầu file). Không file JS nào trong src/js hay
 //      worker/src quá 650 dòng code; file mới tối đa 450, file cũ dài hơn 450 chỉ được ngắn đi (architecture-baseline.json,
 //      mục "files").
@@ -270,10 +270,10 @@ for (const t of fileLengthTargets) {
   if (t.lines > NEW_FILE_MAX_LINES) longFiles[t.rel] = t.lines;
 }
 
-// ---- J. Vòng phụ thuộc import (V21.4) ----
-// Các module import vòng lẫn nhau (A → B → … → A) khó sửa an toàn và dễ lỗi "chưa khởi tạo" khi đổi thứ tự nạp.
-// Mức hiện tại ghi trong architecture-baseline.json (mục "cycles"): danh sách module đang nằm trong vòng và số cạnh
-// import bên trong vòng. Module mới KHÔNG được vào vòng; số cạnh chỉ được giảm.
+// ---- J. Không vòng phụ thuộc import (V21.4, V21.5) ----
+// Module import vòng lẫn nhau (A → B → … → A) khó sửa an toàn và dễ lỗi "chưa khởi tạo" khi đổi thứ tự nạp.
+// V21.5: KHÔNG cho phép vòng nào. Tầng dưới cần gọi hàm tầng trên thì đi qua cổng core/ports.js (ports-bind.js gắn
+// hàm thật lúc nạp). Số cổng ghi trong architecture-baseline.json (mục "ports") và chỉ được giảm.
 const importGraph = new Map();
 for (const m of modules) {
   const outs = [];
@@ -303,10 +303,12 @@ const sccList = [];
   };
   for (const v of [...importGraph.keys()].sort()) if (!index.has(v)) strong(v);
 }
-const sccOf = new Map(); sccList.forEach((c, i) => c.forEach((f) => sccOf.set(f, i)));
-const cyclicModules = [...sccOf.keys()].sort();
-let cyclicEdges = 0;
-for (const [f, outs] of importGraph) for (const t of outs) if (sccOf.has(f) && sccOf.get(f) === sccOf.get(t)) cyclicEdges++;
+const PORTS_SRC = path.join(MODULES_DIR, "core/ports.js");
+const portCount = fs.existsSync(PORTS_SRC) ? [...fs.readFileSync(PORTS_SRC, "utf8").matchAll(/^export const [A-Za-z_$][\w$]* = port\(/gm)].length : 0;
+{
+  const portsMod = modules.find((m) => m.rel === "modules/core/ports.js");
+  if (portsMod && portsMod.ast.body.some((st) => st.type === "ImportDeclaration")) errors.push("[J] core/ports.js phải là module lá (không import gì)");
+}
 
 // ---- D. Độ dài hàm ----
 const lengths = {};
@@ -331,7 +333,7 @@ if (process.argv.includes("--update-baseline")) {
     _comment: `Hàm cũ dài hơn ${MAX_FN_LINES} dòng và file cũ dài hơn ${NEW_FILE_MAX_LINES} dòng code, không tính import (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.`,
     functions: sorted,
     files: sortedFiles,
-    cycles: { _comment: "Luật J: module đang nằm trong vòng import và số cạnh import trong vòng. Chỉ được giảm.", edges: cyclicEdges, modules: cyclicModules }
+    ports: portCount
   }, null, 2) + "\n");
   console.log(`Đã ghi ${Object.keys(sorted).length} hàm và ${Object.keys(sortedFiles).length} file vào ${path.relative(ROOT, BASELINE_PATH)}`);
 } else {
@@ -342,11 +344,10 @@ if (process.argv.includes("--update-baseline")) {
     if (!(rel in baseFiles)) errors.push(`[E] ${rel} dài ${n} dòng (> ${NEW_FILE_MAX_LINES}, file mới / chưa có mức cũ) — hãy tách theo nhóm việc sang file mới cùng thư mục`);
     else if (n > baseFiles[rel]) errors.push(`[E] ${rel} dài ${n} dòng, vượt mức cũ ${baseFiles[rel]} — không được làm file dài thêm, hãy đưa phần mới sang file khác`);
   }
-  const baseCycles = baseAll.cycles || { edges: 0, modules: [] };
-  const baseCyclic = new Set(baseCycles.modules || []);
-  for (const f of cyclicModules) if (!baseCyclic.has(f)) errors.push(`[J] ${f} nằm trong vòng import (A → B → … → A) — module mới/không còn vòng không được import ngược vào nhóm đang import nó; tách phần dùng chung sang module lá`);
-  if (cyclicEdges > (baseCycles.edges || 0)) errors.push(`[J] số cạnh import trong vòng tăng ${baseCycles.edges || 0} → ${cyclicEdges} — import mới đang tạo/đóng vòng; đưa hàm dùng chung sang module lá (vd core/diag.js, core/ui-toast.js)`);
-  if (cyclicEdges < (baseCycles.edges || 0) || cyclicModules.length < baseCyclic.size) console.log(`ℹ️ Vòng import đã giảm (${baseCyclic.size} → ${cyclicModules.length} module, ${baseCycles.edges} → ${cyclicEdges} cạnh) — chạy "node architecture.mjs --update-baseline" để khóa mức mới.`);
+  for (const c of sccList) errors.push(`[J] vòng import: ${c.join(" → ")} — tầng dưới không import thẳng tầng trên; dùng cổng core/ports.js (thêm dòng export const tên = port("tên"); rồi chạy node tools/lint/gen-app-api.mjs) hoặc đưa hàm dùng chung xuống module lá`);
+  const basePorts = typeof baseAll.ports === "number" ? baseAll.ports : portCount;
+  if (portCount > basePorts) errors.push(`[J] số cổng gọi ngược tăng ${basePorts} → ${portCount} (core/ports.js) — hãy đưa hàm dùng chung xuống tầng dưới thay vì thêm cổng`);
+  if (portCount < basePorts) console.log(`ℹ️ Số cổng gọi ngược đã giảm ${basePorts} → ${portCount} — chạy "node architecture.mjs --update-baseline" để khóa mức mới.`);
   const shrunkFiles = Object.entries(baseFiles).filter(([k, v]) => !(k in longFiles) || longFiles[k] < v);
   if (shrunkFiles.length) console.log(`ℹ️ ${shrunkFiles.length} file đã ngắn lại so với architecture-baseline.json — chạy "node architecture.mjs --update-baseline" để khóa mức mới.`);
   for (const [k, v] of Object.entries(lengths)) {

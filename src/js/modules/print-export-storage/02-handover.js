@@ -10,7 +10,7 @@ import { closeChunkModal } from "../core/chunk-loader.js";
 import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
 import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
 import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
-import { closeStaffSlipModal } from "./01-staff-slip-print.js";
+import { closeStaffSlipModal } from "../core/ports.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
 import { fmt, vnClockOf } from "../pure/format-vn.js";

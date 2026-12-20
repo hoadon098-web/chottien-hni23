@@ -1,6 +1,6 @@
 import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { clearMgrTouchedStaffOverlays, fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
-import { pullMySharedReports, readReportFileToText } from "./03-smart-import.js";
+import { pullMySharedReports, readReportFileToText } from "../core/ports.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";

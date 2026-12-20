@@ -9,7 +9,7 @@ import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaf
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { getMonthKey, invalidatePerfCaches, persistDbToLocalStorage, safeStorageSet } from "../core/01-core-dialogs-state.js";
 import { getActiveStaffSelfEditIdx, isRealStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { retryCloudRoleFetchIfNeeded } from "../undo-auth-admin/05-admin-accounts-roles.js";
+import { retryCloudRoleFetchIfNeeded } from "../core/ports.js";
 import { hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
 import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";

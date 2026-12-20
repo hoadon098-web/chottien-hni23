@@ -23,7 +23,11 @@ const listJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
 const files = listJs(MODS).filter((f) => path.basename(f) !== "main.js").sort();
 
 const exportsOf = new Map();
+// V21.5: core/ports.js chỉ chứa cổng trùng tên hàm thật — không tính là export (để điểm thay hàm và cầu nối test
+// trỏ tới hàm thật; lời gọi qua cổng vẫn tới hàm thật vì ports-bind.js gắn lúc nạp).
+const isPortsFile = (f) => /[\\/]core[\\/]ports\.js$/.test(f);
 for (const f of files) {
+  if (isPortsFile(f)) continue;
   for (const m of fs.readFileSync(f, "utf8").matchAll(/^export (?:async )?(function|const|let|class) ([A-Za-z_$][\w$]*)/gm)) {
     exportsOf.set(m[2], m[1]);
   }
@@ -63,7 +67,7 @@ const chunkOf = (r) => {
 const stateFiles = files.filter((f) => f.includes(`${path.sep}state${path.sep}`));
 const entry = [
   ...files.map((f, i) => `import * as m${i} from ${JSON.stringify(rel(f))};`),
-  `const NS = [${files.map((f, i) => (stateFiles.includes(f) ? null : `m${i}`)).filter(Boolean).join(", ")}];`,
+  `const NS = [${files.map((f, i) => (stateFiles.includes(f) || isPortsFile(f) ? null : `m${i}`)).filter(Boolean).join(", ")}];`,
   `const STATE = [${files.map((f, i) => (stateFiles.includes(f) ? `m${i}` : null)).filter(Boolean).join(", ")}];`,
   `const SETTER_EXCEPTIONS = { monthSearchCategory: "setMonthSearchCategoryValue" };`,
   `const setterName = (n) => SETTER_EXCEPTIONS[n] || ("set" + n.replace(/^_+/, "")[0].toUpperCase() + n.replace(/^_+/, "").slice(1));`,
