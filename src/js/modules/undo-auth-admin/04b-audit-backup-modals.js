@@ -42,17 +42,17 @@ export function openLateSubmitModal() {
   const keys = visibleLateSubmitKeys().sort();
   const rows = keys.map(k => {
     const it = lateSubItems[k] || {};
-    return `<tr><td style="white-space:nowrap;">${escXml(it.ts ? new Date(Number(it.ts)).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")}</td>
-      <td style="word-break:break-word;">${escXml(displayLoginName(it.by || ""))}</td>
-      <td style="white-space:normal; word-break:break-word; line-height:1.45;"><strong>Ngày ${escXml(String(it.dk || ""))}/${escXml(String(it.mk || "").slice(5))}</strong><div style="font-size:12.5px; margin-top:2px;">${escXml(lateSubmitSummary(it))}</div><div class="cfg-muted" style="font-size:12px; margin-top:2px;">${escXml(it.reason || "")}</div></td>
-      <td style="text-align:right; white-space:nowrap;"><div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;"><button type="button" class="btn-white btn-sm" style="min-height:30px; font-size:12.5px;" data-k="${escXml(cleanIdStr(k))}" data-act-click="downloadLateSubmit(this.dataset.k)">⬇ Tải</button>
-      <button type="button" class="btn-green btn-sm" style="min-height:30px; font-size:12.5px;" data-k="${escXml(cleanIdStr(k))}" data-act-click="resolveLateSubmit(this.dataset.k)">✓ Đã xử lý</button></div></td></tr>`;
+    return `<tr><td class="u-ws-nowrap">${escXml(it.ts ? new Date(Number(it.ts)).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")}</td>
+      <td class="u-wb-break-word">${escXml(displayLoginName(it.by || ""))}</td>
+      <td class="u-ws-normal_wb-break-word_lh-1_45"><strong>Ngày ${escXml(String(it.dk || ""))}/${escXml(String(it.mk || "").slice(5))}</strong><div class="u-fs-12_5px_mt-2px">${escXml(lateSubmitSummary(it))}</div><div class="cfg-muted u-fs-12px_mt-2px">${escXml(it.reason || "")}</div></td>
+      <td class="u-ta-right_ws-nowrap"><div class="u-d-inline-flex_g-6px_fw-w-2c11"><button type="button" class="btn-white btn-sm u-mh-30px_fs-12_5px" data-k="${escXml(cleanIdStr(k))}" data-act-click="downloadLateSubmit(this.dataset.k)">⬇ Tải</button>
+      <button type="button" class="btn-green btn-sm u-mh-30px_fs-12_5px" data-k="${escXml(cleanIdStr(k))}" data-act-click="resolveLateSubmit(this.dataset.k)">✓ Đã xử lý</button></div></td></tr>`;
   }).join("");
   const bulkBar = keys.length >= 2
-    ? `<div style="display:flex; justify-content:flex-end; margin-bottom:8px;"><button type="button" class="btn-green btn-sm" style="min-height:32px; font-size:12.5px;" data-act-click="resolveAllLateSubmits()">✓ Đã xử lý tất cả (${keys.length})</button></div>`
+    ? `<div class="u-d-flex_jc-flex-end_mb-8px"><button type="button" class="btn-green btn-sm u-mh-32px_fs-12_5px" data-act-click="resolveAllLateSubmits()">✓ Đã xử lý tất cả (${keys.length})</button></div>`
     : "";
-  openV751Modal("lateSubmitModal", "📨 Số NV gửi sau khi khóa sổ / bị Cloud từ chối", `<div class="cfg-muted" style="font-size:13px; margin-bottom:8px;">Các số này KHÔNG vào bảng chính vì ngày đã khóa sổ. Xem số NV kê, nếu đúng thì mở khóa ngày và nhập lại (hoặc nhờ NV gửi lại). Bấm "Đã xử lý" để xóa khỏi danh sách.</div>
-    ${bulkBar}${keys.length ? `<div style="overflow:auto;"><table class="rr-table"><thead><tr><th>Lúc</th><th>Tài khoản</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="cfg-muted">Không còn mục nào.</div>`}`, 820);
+  openV751Modal("lateSubmitModal", "📨 Số NV gửi sau khi khóa sổ / bị Cloud từ chối", `<div class="cfg-muted u-fs-13px_mb-8px">Các số này KHÔNG vào bảng chính vì ngày đã khóa sổ. Xem số NV kê, nếu đúng thì mở khóa ngày và nhập lại (hoặc nhờ NV gửi lại). Bấm "Đã xử lý" để xóa khỏi danh sách.</div>
+    ${bulkBar}${keys.length ? `<div class="tbl-scroll u-o-auto"><table class="rr-table"><thead><tr><th>Lúc</th><th>Tài khoản</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="cfg-muted">Không còn mục nào.</div>`}`, 820);
 }
 
 export function downloadLateSubmit(k) {
@@ -184,12 +184,12 @@ export function renderAuditLogTable() {
     return;
   }
   if (!filtered.length) {
-    setHtml(wrap, `<div class="cfg-muted" style="padding:12px 0;">Không có dòng nhật ký nào khớp bộ lọc hiện tại.</div>`);
+    setHtml(wrap, `<div class="cfg-muted u-p-12px-0">Không có dòng nhật ký nào khớp bộ lọc hiện tại.</div>`);
     return;
   }
-  setHtml(wrap, `<div style="overflow:auto; max-height:58vh;"><table class="rr-table"><thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Thao tác</th><th>Chi tiết</th></tr></thead><tbody>${filtered.map(v => {
+  setHtml(wrap, `<div class="tbl-scroll u-o-auto_mh-58vh"><table class="rr-table"><thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Thao tác</th><th>Chi tiết</th></tr></thead><tbody>${filtered.map(v => {
     const warn = isAuditWarnRow(v);
-    return `<tr${warn ? ' style="background:#fef2f2;"' : ""}><td style="white-space:nowrap;">${escXml(v.ts ? new Date(Number(v.ts)).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")}</td><td>${escXml(displayLoginName(v.by))}<div class="cfg-muted" style="font-size:12px;">${escXml(roleLbl(v.role || ""))}</div></td><td><strong>${escXml(v.action || "")}</strong></td><td style="white-space:normal; word-break:break-word;">${escXml(v.detail || "")}</td></tr>`;
+    return `<tr${warn ? ' class="u-b-fef2f2"' : ""}><td class="u-ws-nowrap">${escXml(v.ts ? new Date(Number(v.ts)).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")}</td><td>${escXml(displayLoginName(v.by))}<div class="cfg-muted u-fs-12px">${escXml(roleLbl(v.role || ""))}</div></td><td><strong>${escXml(v.action || "")}</strong></td><td class="u-ws-normal_wb-break-word">${escXml(v.detail || "")}</td></tr>`;
   }).join("")}</tbody></table></div>`);
 }
 
@@ -259,7 +259,7 @@ export async function openCloudAuditLog() {
     setHtml(bd.querySelector(".v751-body"), barHtml);
     renderAuditLogTable();
   } catch (err) {
-    setHtml(bd.querySelector(".v751-body"), `<div style="color:#b91c1c;">✖ Không đọc được nhật ký: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã dán Rules mới nhất lên Firebase chưa (Admin: Cấu hình &amp; Phân quyền → 📋 Copy Rules Firebase).</div>`);
+    setHtml(bd.querySelector(".v751-body"), `<div class="u-c-b91c1c">✖ Không đọc được nhật ký: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã dán Rules mới nhất lên Firebase chưa (Admin: Cấu hình &amp; Phân quyền → 📋 Copy Rules Firebase).</div>`);
   }
 }
 
@@ -286,15 +286,15 @@ export async function openCloudBackupList() {
     const keys = Object.keys(idx).sort().reverse();
     const rows = keys.map(k => {
       const v = idx[k] || {};
-      return `<tr><td><strong>${escXml(k.split("-").reverse().join("/"))}</strong><div class="cfg-muted" style="font-size:12px;">${escXml(v.createdAt ? new Date(Number(v.createdAt)).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")} • ${escXml(displayLoginName(v.by || ""))}</div></td>
-        <td style="font-size:12.5px;">${escXml(String(v.months || "").split(",").map(x => x.slice(5) + "/" + x.slice(0, 4)).join(", "))}<div class="cfg-muted" style="font-size:12px;">${escXml(fmtBytesVN(Number(v.size) || 0))}</div></td>
-        <td style="text-align:right;"><button type="button" class="btn-amber btn-sm" data-bk="${escXml(cleanIdStr(k, 20))}" data-act-click="restoreCloudBackup(this.dataset.bk, this)">↩ Khôi phục</button></td></tr>`;
+      return `<tr><td><strong>${escXml(k.split("-").reverse().join("/"))}</strong><div class="cfg-muted u-fs-12px">${escXml(v.createdAt ? new Date(Number(v.createdAt)).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")} • ${escXml(displayLoginName(v.by || ""))}</div></td>
+        <td class="u-fs-12_5px">${escXml(String(v.months || "").split(",").map(x => x.slice(5) + "/" + x.slice(0, 4)).join(", "))}<div class="cfg-muted u-fs-12px">${escXml(fmtBytesVN(Number(v.size) || 0))}</div></td>
+        <td class="u-ta-right"><button type="button" class="btn-amber btn-sm" data-bk="${escXml(cleanIdStr(k, 20))}" data-act-click="restoreCloudBackup(this.dataset.bk, this)">↩ Khôi phục</button></td></tr>`;
     }).join("");
-    setHtml(bd.querySelector(".v751-body"), `<div class="cfg-muted" style="font-size:13px; margin-bottom:8px;">Mỗi ngày, máy Quản lý / Admin đầu tiên mở web sẽ tự lưu 1 bản toàn bộ số liệu lên Cloud. Giữ 7 bản gần nhất. Chỉ Admin khôi phục được.</div>
-      ${keys.length ? `<div style="overflow:auto;"><table class="rr-table"><thead><tr><th>Ngày</th><th>Các tháng</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="cfg-muted">Chưa có bản sao lưu nào.</div>`}
-      <div class="cfg-btn-row" style="margin-top:8px;"><button type="button" class="btn-white btn-sm" data-act-click="triggerManualCloudBackupNow(this)">💾 Sao lưu ngay bây giờ</button></div>`);
+    setHtml(bd.querySelector(".v751-body"), `<div class="cfg-muted u-fs-13px_mb-8px">Mỗi ngày, máy Quản lý / Admin đầu tiên mở web sẽ tự lưu 1 bản toàn bộ số liệu lên Cloud. Giữ 7 bản gần nhất. Chỉ Admin khôi phục được.</div>
+      ${keys.length ? `<div class="tbl-scroll u-o-auto"><table class="rr-table"><thead><tr><th>Ngày</th><th>Các tháng</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="cfg-muted">Chưa có bản sao lưu nào.</div>`}
+      <div class="cfg-btn-row u-mt-8px"><button type="button" class="btn-white btn-sm" data-act-click="triggerManualCloudBackupNow(this)">💾 Sao lưu ngay bây giờ</button></div>`);
   } catch (err) {
-    setHtml(bd.querySelector(".v751-body"), `<div style="color:#b91c1c;">✖ Không đọc được danh sách sao lưu: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã dán Rules mới nhất lên Firebase chưa (Admin: Cấu hình &amp; Phân quyền → 📋 Copy Rules Firebase).</div>`);
+    setHtml(bd.querySelector(".v751-body"), `<div class="u-c-b91c1c">✖ Không đọc được danh sách sao lưu: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã dán Rules mới nhất lên Firebase chưa (Admin: Cấu hình &amp; Phân quyền → 📋 Copy Rules Firebase).</div>`);
   }
 }
 
@@ -337,10 +337,10 @@ export function groupClientErrors(rows) {
 // V21.4: lỗi bị bỏ qua có chủ đích trên CHÍNH máy này (swallow trong core/diag.js) — không gửi lên Cloud, chỉ để chẩn đoán.
 export function renderSwallowedErrorsHtml() {
   const list = getSwallowedErrors().sort((a, b) => b.last - a.last).slice(0, 30);
-  if (!list.length) return `<div class="cfg-muted" style="margin-top:10px;">Máy này: chưa có lỗi nào bị bỏ qua.</div>`;
-  return `<details style="margin-top:10px;"><summary>🔎 Máy này: ${list.length} lỗi đã bỏ qua (không ảnh hưởng dữ liệu, dùng để chẩn đoán)</summary>
-    <div style="overflow:auto; max-height:30vh;"><table class="rr-table"><thead><tr><th>Chỗ</th><th>Số lần</th><th>Lỗi</th></tr></thead><tbody>${
-      list.map(it => `<tr><td style="font-size:12px;">${escXml(it.where)}</td><td class="center">${it.count}</td><td style="white-space:normal; word-break:break-word; font-size:12px;">${escXml(it.msg)}</td></tr>`).join("")
+  if (!list.length) return `<div class="cfg-muted u-mt-10px">Máy này: chưa có lỗi nào bị bỏ qua.</div>`;
+  return `<details class="u-mt-10px"><summary>🔎 Máy này: ${list.length} lỗi đã bỏ qua (không ảnh hưởng dữ liệu, dùng để chẩn đoán)</summary>
+    <div class="tbl-scroll u-o-auto_mh-30vh"><table class="rr-table"><thead><tr><th>Chỗ</th><th>Số lần</th><th>Lỗi</th></tr></thead><tbody>${
+      list.map(it => `<tr><td class="u-fs-12px">${escXml(it.where)}</td><td class="center">${it.count}</td><td class="u-ws-normal_wb-break-word_fs-12px">${escXml(it.msg)}</td></tr>`).join("")
     }</tbody></table></div></details>`;
 }
 
@@ -360,16 +360,16 @@ export async function openClientErrorLog() {
       return;
     }
     setHtml(body, `
-      <div class="cfg-muted" style="margin-bottom:8px;">Lỗi chương trình tự ghi lại từ máy NV / Quản lý (gộp các lỗi giống nhau). Gửi ảnh màn hình mục này cho người phát triển để sửa nhanh.</div>
-      <div style="overflow:auto; max-height:58vh;"><table class="rr-table"><thead><tr><th>Lần cuối</th><th>Số lần</th><th>Lỗi</th><th>Máy / bản</th></tr></thead><tbody>${
-        groups.map(g => `<tr><td style="white-space:nowrap;">${escXml(g.last ? new Date(g.last).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")}</td>
+      <div class="cfg-muted u-mb-8px">Lỗi chương trình tự ghi lại từ máy NV / Quản lý (gộp các lỗi giống nhau). Gửi ảnh màn hình mục này cho người phát triển để sửa nhanh.</div>
+      <div class="tbl-scroll u-o-auto_mh-58vh"><table class="rr-table"><thead><tr><th>Lần cuối</th><th>Số lần</th><th>Lỗi</th><th>Máy / bản</th></tr></thead><tbody>${
+        groups.map(g => `<tr><td class="u-ws-nowrap">${escXml(g.last ? new Date(g.last).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "")}</td>
           <td class="center"><strong>${g.count}</strong></td>
-          <td style="white-space:normal; word-break:break-word;"><strong>${escXml(g.msg)}</strong>${g.where ? `<div class="cfg-muted" style="font-size:12px;">${escXml(g.where)}</div>` : ""}${g.stack ? `<details><summary style="font-size:12px;">Chi tiết</summary><pre style="white-space:pre-wrap; font-size:11px;">${escXml(g.stack)}</pre></details>` : ""}</td>
-          <td style="white-space:normal; font-size:12px;">${escXml(Array.from(g.users).join(", "))}<div class="cfg-muted">${escXml(Array.from(g.vers).join(", "))}</div></td></tr>`).join("")
+          <td class="u-ws-normal_wb-break-word"><strong>${escXml(g.msg)}</strong>${g.where ? `<div class="cfg-muted u-fs-12px">${escXml(g.where)}</div>` : ""}${g.stack ? `<details><summary class="u-fs-12px">Chi tiết</summary><pre class="u-ws-pre-wrap_fs-11px">${escXml(g.stack)}</pre></details>` : ""}</td>
+          <td class="u-ws-normal_fs-12px">${escXml(Array.from(g.users).join(", "))}<div class="cfg-muted">${escXml(Array.from(g.vers).join(", "))}</div></td></tr>`).join("")
       }</tbody></table></div>
-      <div style="margin-top:10px; display:flex; justify-content:flex-end;"><button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" data-act-click="clearClientErrorLog()">🗑 Xóa hết (đã xử lý)</button></div>${renderSwallowedErrorsHtml()}`);
+      <div class="u-mt-10px_d-flex_jc-flex-end"><button type="button" class="btn-white btn-sm u-b-1px-solid-fca5a5_c-b91c1c" data-act-click="clearClientErrorLog()">🗑 Xóa hết (đã xử lý)</button></div>${renderSwallowedErrorsHtml()}`);
   } catch (err) {
-    setHtml(body, `<div style="color:#b91c1c;">✖ Không đọc được danh sách lỗi: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã đưa Rules mới nhất lên Firebase chưa.</div>`);
+    setHtml(body, `<div class="u-c-b91c1c">✖ Không đọc được danh sách lỗi: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã đưa Rules mới nhất lên Firebase chưa.</div>`);
   }
 }
 

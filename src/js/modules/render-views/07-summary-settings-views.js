@@ -79,20 +79,20 @@ export function renderSummaryRangeBar(r) {
   const t = summaryVnToday();
   const isCur = t.year === currentYear && t.month === currentMonth;
   return `
-    <div class="card summary-range-bar" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px;">
-      <strong style="font-size:13px;">📅 Xem tổng:</strong>
-      <label style="display:inline-flex; align-items:center; gap:4px; font-size:13px;">Từ ngày
-        <select id="summaryRangeFrom" style="width:auto; min-width:64px;" data-act-change="onSummaryRangeSelect('from', this.value)">${opts(r.from)}</select>
+    <div class="card summary-range-bar u-d-flex_fw-wrap_ai-center-856e">
+      <strong class="u-fs-13px">📅 Xem tổng:</strong>
+      <label class="u-ai-center_g-4px_fs-13px" style="display:inline-flex;">Từ ngày
+        <select id="summaryRangeFrom" class="u-w-auto_mw-64px" data-act-change="onSummaryRangeSelect('from', this.value)">${opts(r.from)}</select>
       </label>
-      <label style="display:inline-flex; align-items:center; gap:4px; font-size:13px;">đến ngày
-        <select id="summaryRangeTo" style="width:auto; min-width:64px;" data-act-change="onSummaryRangeSelect('to', this.value)">${opts(r.to)}</select>
+      <label class="u-ai-center_g-4px_fs-13px" style="display:inline-flex;">đến ngày
+        <select id="summaryRangeTo" class="u-w-auto_mw-64px" data-act-change="onSummaryRangeSelect('to', this.value)">${opts(r.to)}</select>
       </label>
-      <span style="display:inline-flex; flex-wrap:wrap; gap:6px;">
-        ${isCur ? `<button type="button" class="btn-white btn-sm fs-min12${isOn(1, def.to)}" style="border:1px solid var(--border);" data-act-click="setSummaryRangePreset('todate')">Lũy kế đến hôm nay</button>
-        <button type="button" class="btn-white btn-sm fs-min12${isOn(def.to, def.to)}" style="border:1px solid var(--border);" data-act-click="setSummaryRangePreset('today')">Hôm nay</button>` : ""}
-        <button type="button" class="btn-white btn-sm fs-min12${isOn(1, dim)}" style="border:1px solid var(--border);" data-act-click="setSummaryRangePreset('month')">Cả tháng</button>
+      <span class="u-d-inline-flex_fw-wrap_g-6px">
+        ${isCur ? `<button type="button" class="btn-white btn-sm fs-min12${isOn(1, def.to)} u-b-1px-solid-border" data-act-click="setSummaryRangePreset('todate')">Lũy kế đến hôm nay</button>
+        <button type="button" class="btn-white btn-sm fs-min12${isOn(def.to, def.to)} u-b-1px-solid-border" data-act-click="setSummaryRangePreset('today')">Hôm nay</button>` : ""}
+        <button type="button" class="btn-white btn-sm fs-min12${isOn(1, dim)} u-b-1px-solid-border" data-act-click="setSummaryRangePreset('month')">Cả tháng</button>
       </span>
-      <span style="font-size:12px; color:var(--muted);">Đang xem: <strong id="summaryRangeLabel">${summaryRangeLabel(r)}</strong> (${r.to - r.from + 1} ngày)</span>
+      <span class="u-fs-12px_c-muted">Đang xem: <strong id="summaryRangeLabel">${summaryRangeLabel(r)}</strong> (${r.to - r.from + 1} ngày)</span>
     </div>`;
 }
 export function renderSummaryView() {
@@ -105,7 +105,7 @@ export function renderSummaryView() {
     const diSafe = (di && di.note !== undefined && typeof di.note !== "string") ? { ...di, note: "" } : di;
     if (hasSingleDayMeaningfulData(diSafe)) { monthHas = true; break; }
   }
-  if (!monthHas) html = html.replace(/<div class="sk-val"([^>]*)>[^<]*đ<\/div>/g, '<div class="sk-val k-empty">Chưa có số liệu</div>');
+  if (!monthHas) html = html.replace(/<div class="sk-val(?: [^"]*)?"([^>]*)>[^<]*đ<\/div>/g, '<div class="sk-val k-empty">Chưa có số liệu</div>');
   return renderSummaryRangeBar(range) + html; // bỏ biểu đồ tiền mặt theo ngày theo yêu cầu
 }
 export function renderSummaryViewCore(rangeOpt) {
@@ -188,39 +188,39 @@ export function renderSummaryViewCore(rangeOpt) {
     <div class="card">
       <div class="card-title">
         <span>📈 Chỉ số tổng hợp — ${summaryRangeLabel(range)}</span>
-        <button type="button" class="btn-white btn-sm admin-only-ui" style="border:1px solid var(--border);" data-act-click="closeSummaryPopup(); openMonthSettingsModal()">⚙️ Cài đặt đầu tháng</button>
+        <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-border" data-act-click="closeSummaryPopup(); openMonthSettingsModal()">⚙️ Cài đặt đầu tháng</button>
       </div>
-      <div class="summary-kpi-grid" style="margin-top:0;">
-        <div class="summary-kpi-item" style="background:#f0fdf4; border-color:#86efac;">
+      <div class="summary-kpi-grid u-mt-0">
+        <div class="summary-kpi-item u-b-f0fdf4_bc-86efac">
           <div class="sk-lbl">Tiền mặt nộp bán máy</div>
-          <div class="sk-val" style="color:#15803d;">${fmt(sumNopBM)} đ</div>
+          <div class="sk-val u-c-15803d">${fmt(sumNopBM)} đ</div>
         </div>
-        <div class="summary-kpi-item" style="background:#f0fdf4; border-color:#86efac;">
+        <div class="summary-kpi-item u-b-f0fdf4_bc-86efac">
           <div class="sk-lbl">Tiền mặt nộp dịch vụ</div>
-          <div class="sk-val" style="color:#15803d;">${fmt(sumNopDV)} đ</div>
+          <div class="sk-val u-c-15803d">${fmt(sumNopDV)} đ</div>
         </div>
         <div class="summary-kpi-item">
           <div class="sk-lbl">Tổng doanh thu ERP</div>
           <div class="sk-val">${fmt(catSums.erp)} đ</div>
         </div>
-        <div class="summary-kpi-item" style="background:#faf5ff; border-color:#e9d5ff;">
+        <div class="summary-kpi-item u-b-faf5ff_bc-e9d5ff">
           <div class="sk-lbl">Trả Góp (ONEPAY + Tài chính)</div>
-          <div class="sk-val" style="color:#7e22ce;">${fmt(totalTraGop)} đ</div>
+          <div class="sk-val u-c-7e22ce">${fmt(totalTraGop)} đ</div>
         </div>
-        <div class="summary-kpi-item" style="background:#eff6ff; border-color:#bfdbfe;">
+        <div class="summary-kpi-item u-b-eff6ff_bc-bfdbfe">
           <div class="sk-lbl">VNPay (+ VNP-ONLINE)</div>
-          <div class="sk-val" style="color:#1d4ed8;">${fmt((catSums.vnpay || 0) + (catSums.vnp_online || 0))} đ</div>
+          <div class="sk-val u-c-1d4ed8">${fmt((catSums.vnpay || 0) + (catSums.vnp_online || 0))} đ</div>
         </div>
-        <div class="summary-kpi-item" style="background:#eff6ff; border-color:#bfdbfe;">
+        <div class="summary-kpi-item u-b-eff6ff_bc-bfdbfe">
           <div class="sk-lbl">Payoo (+ Trả góp Payoo Online)</div>
-          <div class="sk-val" style="color:#1d4ed8;">${fmt((catSums.payoo || 0) + (catSums.tragop_payoo_online || 0))} đ</div>
+          <div class="sk-val u-c-1d4ed8">${fmt((catSums.payoo || 0) + (catSums.tragop_payoo_online || 0))} đ</div>
         </div>
-        <div class="summary-kpi-item" style="background:#eff6ff; border-color:#bfdbfe;">
+        <div class="summary-kpi-item u-b-eff6ff_bc-bfdbfe">
           <div class="sk-lbl">MB QR Code (+ Online)</div>
-          <div class="sk-val" style="color:#1d4ed8;">${fmt((catSums.mb_qr_code || 0) + (catSums.mb_qr_online || 0))} đ</div>
+          <div class="sk-val u-c-1d4ed8">${fmt((catSums.mb_qr_code || 0) + (catSums.mb_qr_online || 0))} đ</div>
         </div>
       </div>
-      ${Math.abs(sumNop - sumNopBM - sumNopDV) > 0 ? `<div class="diff-warn-bar" style="margin-top:8px;">⚠️ Còn <strong>${fmt(sumNop - sumNopBM - sumNopDV)} đ</strong> tiền NV nộp chưa chia vào Bán máy / Dịch vụ (cột "Còn lại" ở bảng chia mệnh giá các ngày).</div>` : ""}
+      ${Math.abs(sumNop - sumNopBM - sumNopDV) > 0 ? `<div class="diff-warn-bar u-mt-8px">⚠️ Còn <strong>${fmt(sumNop - sumNopBM - sumNopDV)} đ</strong> tiền NV nộp chưa chia vào Bán máy / Dịch vụ (cột "Còn lại" ở bảng chia mệnh giá các ngày).</div>` : ""}
     </div>
 
     <div class="card">
@@ -229,7 +229,7 @@ export function renderSummaryViewCore(rangeOpt) {
         <thead>
           <tr>
             <th class="left">Hạng mục</th>
-            <th style="width:180px;">Tổng tiền (VNĐ)</th>
+            <th class="u-w-180px">Tổng tiền (VNĐ)</th>
           </tr>
         </thead>
         <tbody>
@@ -285,7 +285,7 @@ export function renderStaffSettingsView() {
     <div class="card">
       <div class="card-title">
         <span>Nhân sự (đồng bộ 31 ngày &amp; nạp báo cáo tự động)</span>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <div class="u-d-flex_g-6px_fw-wrap">
           ${(!isStaffCloudAccount() && isStaffProtected()) ? (
             (staffConfigUnlocked || isManagerSessionActive())
               ? `<button class="btn-dark btn-sm" data-act-click="lockStaffConfig()">🔒 Khóa sửa</button>`
@@ -295,24 +295,24 @@ export function renderStaffSettingsView() {
         </div>
       </div>
       ${locked ? `
-        <div style="margin-bottom:10px; padding:8px 12px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:6px; font-size:13px; font-weight:600;">
+        <div class="u-mb-10px_p-8px-12px_b-fef-4102">
           ${isStaffCloudAccount()
             ? "🛡️ Đang ở chế độ <strong>Nhân viên quầy</strong> (chỉ xem danh sách nhân sự). Đăng nhập bằng tài khoản Firebase Quản lý để chỉnh sửa."
             : "🔒 Đang khóa chỉnh sửa danh sách nhân sự. Bấm <strong>[🔓 Mở khóa sửa]</strong> (hoặc nút <strong>🔑 Mở khóa QL 15p</strong>) để chỉnh sửa tên, mã NV ERP hoặc User BCCS2. Nút <strong>👥</strong> xem ai làm ngày nào trong tháng."}
         </div>
       ` : `
-        <div style="margin-bottom:10px; padding:8px 12px; background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; border-radius:6px; font-size:13px;">
+        <div class="u-mb-10px_p-8px-12px_b-eff-9129">
           💡 Danh sách nhân sự được <strong>lưu riêng độc lập theo từng tháng</strong> (đang chỉnh riêng cho <strong>Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}</strong> — đổi nhân sự tháng này hoàn toàn KHÔNG ảnh hưởng tên hay số liệu tra soát của các tháng trước; các tháng sau sẽ tự kế thừa danh sách mới nhất). Có người <strong>nghỉ / người mới vào thay giữa tháng</strong>: bấm nút <strong>👥</strong> ở STT đó.
         </div>
       `}
       <table>
         <thead>
           <tr>
-            <th style="width:52px;">STT</th>
-            <th style="width:155px;">Tên trên bảng</th>
-            <th style="width:130px;">Mã NV ERP (6 số)</th>
+            <th class="u-w-52px">STT</th>
+            <th class="u-w-155px">Tên trên bảng</th>
+            <th class="u-w-130px">Mã NV ERP (6 số)</th>
             <th class="left">User / Tên BCCS2</th>
-            <th style="width:64px;" title="Đổi người giữa tháng / xem ai làm ngày nào">Đổi người</th>
+            <th class="u-w-64px" title="Đổi người giữa tháng / xem ai làm ngày nào">Đổi người</th>
           </tr>
         </thead>
         <tbody>

@@ -75,8 +75,8 @@ export function renderMBDepositSlip({
         <tbody>
           <tr>
             <td>
-              <div><strong>Bằng số</strong> <em>(in figures):</em> &nbsp;<strong style="font-size:12px;" class="f11-live-sum">${sumFormattedComma} VND</strong> <span style="font-size:11px; color:#64748b;">(= tổng các mệnh giá đã nhập ở bảng dưới)</span></div>
-              <div style="margin-top:2px;"><strong>Bằng chữ</strong> <em>(in words):</em> &nbsp;<span class="f11-live-words">${escXml(amountWords)}</span></div>
+              <div><strong>Bằng số</strong> <em>(in figures):</em> &nbsp;<strong class="f11-live-sum u-fs-12px">${sumFormattedComma} VND</strong> <span class="u-fs-11px_c-64748b">(= tổng các mệnh giá đã nhập ở bảng dưới)</span></div>
+              <div class="u-mt-2px"><strong>Bằng chữ</strong> <em>(in words):</em> &nbsp;<span class="f11-live-words">${escXml(amountWords)}</span></div>
             </td>
           </tr>
           <tr>
@@ -87,13 +87,13 @@ export function renderMBDepositSlip({
         </tbody>
       </table>
 
-      <div class="f11-sec-title" style="margin-bottom:2px;">BẢNG KÊ TIỀN NỘP <span>(LIST OF CURRENCY)</span></div>
+      <div class="f11-sec-title u-mb-2px">BẢNG KÊ TIỀN NỘP <span>(LIST OF CURRENCY)</span></div>
       <table class="f11-denom-table">
         <colgroup>
           <col class="col-f11-mg" style="width:${isBM ? '34%' : '31%'};" />
           <col class="col-f11-qty" style="width:${isBM ? '28%' : '24%'};" />
           <col class="col-f11-amt" style="width:${isBM ? '38%' : '33%'};" />
-          ${!isBM ? `<col class="no-print" style="width:12%;" />` : ""}
+          ${!isBM ? `<col class="no-print u-w-12pct" />` : ""}
         </colgroup>
         <thead>
           <tr>
@@ -115,7 +115,7 @@ export function renderMBDepositSlip({
             return `
               <tr>
                 <td>${denFormatted}</td>
-                <td class="center"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" draggable="false" data-qty="1" data-fid="${fid}" data-denom="${den}" data-en-fmt="1" placeholder="0" ${disAttr || ""} class="yellow-input qty-input" style="text-align:center;" value="${qtyVal}" data-act-input="previewDenomRow(this)" ${onChangeAttr} /></td>
+                <td class="center"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" draggable="false" data-qty="1" data-fid="${fid}" data-denom="${den}" data-en-fmt="1" placeholder="0" ${disAttr || ""} class="yellow-input qty-input u-ta-center" value="${qtyVal}" data-act-input="previewDenomRow(this)" ${onChangeAttr} /></td>
                 <td class="denom-sub-cell">${subFormatted}</td>
                 ${!isBM ? `<td class="no-print center ${remDenoms[i]===0?'ok':'err'}">${remDenoms[i]}</td>` : ""}
               </tr>
@@ -130,7 +130,7 @@ export function renderMBDepositSlip({
         </tbody>
       </table>
 
-      <div class="no-print" style="margin-top:6px; font-size:12.5px; border-top:1px dashed #cbd5e1; padding-top:4px;">
+      <div class="no-print u-mt-6px_fs-12_5px_bt-1px-1d6d">
         Tổng phải nộp ${isBM ? "BM" : "DV"}: <strong>${fmt(targetAmount)} đ</strong> |
         Chênh lệch: <strong class="${Math.abs(diffAmount)<=10000?'ok':'err'}">${fmtSigned(diffAmount)} đ</strong>
       </div>

@@ -168,9 +168,9 @@ export function renderMgrTodoModal() {
     ? `<ul class="v67-list">${items.map(it => `<li class="v67-item lv-${it.lv}"><span class="v67-ico" aria-hidden="true">${it.ico}</span><div class="v67-txt"><strong>${escXml(it.title)}</strong>${it.sub ? `<small>${escXml(it.sub)}</small>` : ""}</div><div class="v67-acts">${it.acts.map(a => `<button type="button" class="${a.cls} btn-sm" data-act-click="${a.fn}">${escXml(a.lbl)}</button>`).join("")}</div></li>`).join("")}</ul>`
     : `<div class="v67-empty">✓ Ngày ${ds} không còn việc nào cần duyệt</div>`;
   setHtml(bd, `<div class="modal v67-modal">
-    <h3 id="mgrTodoTitle" style="margin:0;">🔔 Việc cần duyệt — Ngày ${ds}</h3>
+    <h3 id="mgrTodoTitle" class="u-m-0">🔔 Việc cần duyệt — Ngày ${ds}</h3>
     ${list}
-    <div class="modal-footer" style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+    <div class="modal-footer u-mt-12px_d-flex_g-8px_jc-935b">
       <button type="button" class="btn-white" data-act-click="closeMgrTodoModal()">Đóng</button>
       ${(() => { const dd = ensureMonth().days[dayNum]; return (dd && !dd.locked && getMgrReceiptStatus(dayNum).list.length) ? `<button type="button" class="btn-blue" data-act-click="mgrTodoOpenReceipt(${dayNum})">📥 Đã nhận tiền &amp; khóa sổ</button>` : ""; })()}
     </div></div>`);

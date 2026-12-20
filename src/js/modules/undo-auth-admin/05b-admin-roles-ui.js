@@ -214,7 +214,7 @@ export async function loadRegionRolesList() {
           return `<option value="${i}"${pinnedRaw === String(i) ? " selected" : ""}>STT ${i + 1}: ${escXml(stName)}</option>`;
         })).join("");
       const slotSelect = (!locked && r === "staff")
-        ? `<div style="margin-top:4px;"><select data-rr-uid="${escXml(uid)}" data-act-change="regionChangeStaffSlot(this.dataset.rrUid, this.value)" title="Khóa tài khoản này chỉ ghi đúng 1 cột nhân viên trên Cloud">${slotOpts}</select></div>`
+        ? `<div class="u-mt-4px"><select data-rr-uid="${escXml(uid)}" data-act-change="regionChangeStaffSlot(this.dataset.rrUid, this.value)" title="Khóa tài khoản này chỉ ghi đúng 1 cột nhân viên trên Cloud">${slotOpts}</select></div>`
         : "";
       const roleCell = locked
         ? `<span class="role-badge-pill ${r === "region" ? "is-region" : (r === "staff" ? "is-staff" : "is-manager")}">${RR_ROLE_LABEL[r] || escXml(r)}</span>`
@@ -239,7 +239,7 @@ export async function loadRegionRolesList() {
     }).join("");
     setHtml(box, `<table class="rr-table"><thead><tr><th>Tài khoản</th><th>Quyền</th><th></th></tr></thead><tbody>${rows}</tbody></table>`);
   } catch (err) {
-    setHtml(box, `<span style="color:#b91c1c;">✖ Không đọc được danh sách quyền: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã dán Rules mới nhất lên Firebase chưa (Admin: Cấu hình &amp; Phân quyền → 📋 Copy Rules Firebase).</span>`);
+    setHtml(box, `<span class="u-c-b91c1c">✖ Không đọc được danh sách quyền: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã dán Rules mới nhất lên Firebase chưa (Admin: Cấu hình &amp; Phân quyền → 📋 Copy Rules Firebase).</span>`);
   }
 }
 

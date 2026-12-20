@@ -198,7 +198,7 @@ export function renderClearDataPreview() {
           <div>• Khoản Thẻ/QR: <strong>${cardCnt} khoản</strong></div>
           <div>• Ghi chú riêng NV: <strong>${hasNote ? "Có (sẽ xóa)" : "Không"}</strong></div>
         </div>
-        ${ccqCnt > 0 ? `<div style="margin-top:4px;">• Có <strong>${ccqCnt}</strong> khoản CCQ không cấp SIM đã gán cho ${escXml(stName)} → sẽ tự trả về trạng thái <strong>Chưa chọn NV</strong> để gán lại nếu cần.</div>` : ""}
+        ${ccqCnt > 0 ? `<div class="u-mt-4px">• Có <strong>${ccqCnt}</strong> khoản CCQ không cấp SIM đã gán cho ${escXml(stName)} → sẽ tự trả về trạng thái <strong>Chưa chọn NV</strong> để gán lại nếu cần.</div>` : ""}
       `);
       btn.disabled = false;
       btn.textContent = `🗑️ Xóa dữ liệu [${stName}] — Ngày ${dayNum}`;
@@ -226,9 +226,9 @@ export function renderClearDataPreview() {
       box.className = "clear-preview-box";
       setHtml(box, `
         <div><strong>⚠️ Sẽ xóa dữ liệu của [${escXml(stName)}] trên ${unlockDays.length} ngày chưa khóa trong Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}:</strong></div>
-        <div style="margin-top:5px;">• Các ngày sẽ xóa: <strong>Ngày ${unlockDays.join(", ")}</strong></div>
+        <div class="u-mt-5px">• Các ngày sẽ xóa: <strong>Ngày ${unlockDays.join(", ")}</strong></div>
         <div>• Tổng tiền nộp Mục II sẽ xóa: <strong>${fmt(totalNopMonth)} đ</strong> (cùng toàn bộ cột Bảng I, khoản Thẻ &amp; ghi chú riêng của ${escXml(stName)})</div>
-        ${lockedDays.length ? `<div style="margin-top:4px; color:#92400e;">🔒 Tự động giữ nguyên <strong>${lockedDays.length} ngày đã khóa sổ</strong> (Ngày ${lockedDays.join(", ")}).</div>` : ""}
+        ${lockedDays.length ? `<div class="u-mt-4px_c-92400e">🔒 Tự động giữ nguyên <strong>${lockedDays.length} ngày đã khóa sổ</strong> (Ngày ${lockedDays.join(", ")}).</div>` : ""}
       `);
       btn.disabled = false;
       btn.textContent = `🗑️ Xóa [${stName}] (${unlockDays.length} ngày trong tháng)`;
@@ -270,7 +270,7 @@ export function renderClearDataPreview() {
       <div>• Báo cáo CK DV: <strong>${hasCk ? fmt(d.ckDvReport.total) + " đ" : "Chưa nạp"}</strong></div>
       <div>• Ghi chú &amp; CCQ: <strong>${(typeof d.note === "string" && d.note.trim() ? "Ghi chú QL + " : "")}${stNoteCnt} GC NV • ${ccqCnt} CCQ</strong></div>
     </div>
-    <div style="margin-top:4px;">Bao gồm cả bảng kê Mục I–V, tiền nộp N-1, công nợ chỉnh tay &amp; chia mệnh giá MB của ngày này.</div>
+    <div class="u-mt-4px">Bao gồm cả bảng kê Mục I–V, tiền nộp N-1, công nợ chỉnh tay &amp; chia mệnh giá MB của ngày này.</div>
   `);
   btn.disabled = false;
   btn.textContent = `🗑️ Xóa toàn bộ Ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}`;

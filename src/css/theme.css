@@ -132,7 +132,7 @@
       html body main#app table td, html body .modal table td { border-color: var(--ui-line) !important; }
       html body main#app table tbody tr { transition: background-color .12s; }
       html body main#app #sec1-table tbody tr:hover > td:not(.row-total) { background-color: #fafcff; }
-      html body main#app .sec1-scroll, html body .modal div[style*="overflow"] { border-radius: 12px; }
+      html body main#app .sec1-scroll, html body .modal div.tbl-scroll { border-radius: 12px; }
 
       /* ---------- Ô nhập ---------- */
       html body main#app input[type="text"], html body main#app input[type="number"], html body main#app select, html body main#app textarea,
@@ -178,10 +178,6 @@
       @keyframes v64DropIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
       html body .nav-dd-item { border-radius: 10px; }
       html body .nav-dd-item:hover { background: var(--ui-primary-soft); }
-
-      /* ---------- Chữ phụ xám đủ tương phản (≥4.5:1) ---------- */
-      html body main#app [style*="color:#94a3b8"], html body main#app [style*="color: #94a3b8"],
-      html body .modal [style*="color:#94a3b8"], html body .modal [style*="color: #94a3b8"] { color: #64748b; }
 
       /* ---------- Điện thoại: thanh trên gọn (logo + tháng 1 hàng, các nút 2 cột) ---------- */
       @media (max-width: 640px) {

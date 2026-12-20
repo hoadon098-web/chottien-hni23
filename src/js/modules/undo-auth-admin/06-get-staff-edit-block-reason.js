@@ -106,7 +106,7 @@ export function openStaffErpUnlockModal(isMandatory) {
     if (desc) {
       setHtml(desc, managerPreviewStaffMode
         ? `<strong>Chế độ xem thử Nhân viên quầy:</strong> Nhập <strong>Mã NV ERP (6 số)</strong> của bất kỳ nhân viên nào (VD: <code>123456</code>...) để xem đúng giao diện nhân viên đó thấy.`
-        : `${staffSelfEditCtx.endNote ? `<div style="background:#ecfdf5; border:1px solid #86efac; color:#166534; border-radius:7px; padding:6px 9px; margin-bottom:8px; font-weight:600;">${escXml(staffSelfEditCtx.endNote)}</div>` : ""}Máy này dùng chung: mỗi người <strong>tự nhập Mã nhân viên ERP</strong> của mình để bắt đầu phiên. Bạn chỉ thấy số liệu của chính mình.`);
+        : `${staffSelfEditCtx.endNote ? `<div class="u-b-ecfdf5_b-1px-solid-86e-6edd">${escXml(staffSelfEditCtx.endNote)}</div>` : ""}Máy này dùng chung: mỗi người <strong>tự nhập Mã nhân viên ERP</strong> của mình để bắt đầu phiên. Bạn chỉ thấy số liệu của chính mình.`);
     }
     if (cancelBtn) cancelBtn.style.display = "none";
     if (altBtn) {

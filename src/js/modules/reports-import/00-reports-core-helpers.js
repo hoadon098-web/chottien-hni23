@@ -126,7 +126,7 @@ export function renderManagerLatestReportsBar(dayNum, disAttr) {
   });
 
   if (!btns.length) return "";
-  return `<div class="mgr-latest-reps-wrap admin-only-ui" style="display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap;"><span style="font-size:12px; color:#475569; font-weight:600;">📄 BC mới nhất:</span>${btns.join("")}</div>`;
+  return `<div class="mgr-latest-reps-wrap admin-only-ui u-d-inline-flex_g-5px_ai-c-cea9"><span class="u-fs-12px_c-475569_fw-600">📄 BC mới nhất:</span>${btns.join("")}</div>`;
 }
 
 export function fmtCrmK(amt) {

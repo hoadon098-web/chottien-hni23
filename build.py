@@ -33,6 +33,7 @@ CSS_FILES = [
     ("features.css", ' id="css-features"'),  # màn hình/tính năng (FAB, báo cáo, thẻ...)
     ("phone.css", ' id="css-phone"'),  # tinh chỉnh riêng điện thoại
     ("sync.css", ' id="css-sync"'),  # xung đột đồng bộ & lịch sử sửa
+    ("utilities.css", ' id="css-utilities"'),  # V22.4: lớp thay style="..." nội tuyến — PHẢI nạp sau cùng
 ]
 
 # V18.0: app la module ES (src/js/modules, diem vao main.js) + 1 script thuong khai bao APP_VERSION.

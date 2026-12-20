@@ -30,7 +30,7 @@
       "duplicates": 0
     },
     "base/08-compact-menu-mobile.css": {
-      "important": 64,
+      "important": 61,
       "duplicates": 9
     },
     "features.css": {
@@ -52,6 +52,11 @@
     "theme.css": {
       "important": 45,
       "duplicates": 0
+    },
+    "utilities.css": {
+      "important": 0,
+      "duplicates": 0
     }
-  }
+  },
+  "inlineStyles": 115
 }

@@ -347,7 +347,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
       <div class="reconcile-kpi-card is-ok"><div class="rk-lbl">Khớp hoàn toàn</div><div class="rk-val">✓ ${cntOk} NV</div></div>
       <div class="reconcile-kpi-card ${cntDiff > 0 ? "is-err" : "is-ok"}"><div class="rk-lbl">Lệch số liệu</div><div class="rk-val">${cntDiff > 0 ? "⚠️ " + cntDiff + " NV" : "0 NV"}</div></div>
       <div class="reconcile-kpi-card is-new"><div class="rk-lbl">Chưa nhập (Mới)</div><div class="rk-val">🆕 ${cntNew} NV</div></div>
-      <div class="reconcile-kpi-card ${totalDiff === 0 ? "is-ok" : "is-err"}"><div class="rk-lbl">Tổng bảng → Tổng BC</div><div class="rk-val" style="font-size:13px;">${fmt(sumCur)} → ${fmt(sumInc)}</div></div>
+      <div class="reconcile-kpi-card ${totalDiff === 0 ? "is-ok" : "is-err"}"><div class="rk-lbl">Tổng bảng → Tổng BC</div><div class="rk-val u-fs-13px">${fmt(sumCur)} → ${fmt(sumInc)}</div></div>
     `);
   }
 
@@ -357,10 +357,10 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
       const rowCls = r.status === "diff" ? "rec-row-diff" : (r.status === "new" ? "rec-row-new" : "rec-row-ok");
       const statusHtml = r.status === "ok"
         ? (r.missingCardDetail
-            ? `<span class="qc-pill ok">✓ Khớp tiền 0đ</span> <span style="font-size:11.5px; color:#1d4ed8;">(Tích để gắn thêm chi tiết khoản thẻ)</span>`
+            ? `<span class="qc-pill ok">✓ Khớp tiền 0đ</span> <span class="u-fs-11_5px_c-1d4ed8">(Tích để gắn thêm chi tiết khoản thẻ)</span>`
             : `<span class="qc-pill ok">✓ Khớp hoàn toàn 0đ</span>`)
         : (r.status === "new"
-            ? `<span class="qc-pill" style="background:#dbeafe; color:#1e40af;">🆕 NV chưa nhập — tự động tích bổ sung</span>`
+            ? `<span class="qc-pill u-b-dbeafe_c-1e40af">🆕 NV chưa nhập — tự động tích bổ sung</span>`
             : `<span class="qc-pill err">⚠️ Lệch so với số NV nhập</span>`);
       const detailHtml = r.subDiffs.length
         ? `<div class="rec-sub-list">${r.subDiffs.map(x => `• ${escXml(x)}`).join("<br/>")}</div>`
@@ -371,9 +371,9 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
           <td class="center"><input type="checkbox" class="mgr-reconcile-chk" data-sidx="${r.sIdx}" data-status="${r.status}" ${r.defaultChecked ? "checked" : ""} ${disChk} data-act-change="updateManagerReconcileBtnLabel()" aria-label="Chọn ${escXml(String(r.dispName || ""))}" /></td>
           <td class="left"><strong>${escXml(r.dispName)}</strong></td>
           <td><strong>${fmt(r.curTotal)}</strong></td>
-          <td><strong style="color:#1d4ed8;">${fmt(r.incTotal)}</strong></td>
+          <td><strong class="u-c-1d4ed8">${fmt(r.incTotal)}</strong></td>
           <td class="${r.diff === 0 ? "ok" : (r.status === "new" ? "" : "err")}">${r.diff === 0 ? "0" : fmtSigned(r.diff)}</td>
-          <td class="left" style="white-space:normal;">${statusHtml}${detailHtml}</td>
+          <td class="left u-ws-normal">${statusHtml}${detailHtml}</td>
         </tr>
       `;
     }).join(""));

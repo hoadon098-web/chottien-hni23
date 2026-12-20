@@ -752,8 +752,10 @@ test("M3-UI-CSS-5: FAB hover/focus/open chip lifting, non-FAB bottom padding, co
   assert.match(baseCss, /\.ck-txdup-box button\s*\{[^}]*background:\s*#c2410c/);
   assert.match(baseCss, /\.act-as-banner\s*\{[^}]*linear-gradient\(90deg,\s*#9a3412,\s*#c2410c\)/);
   assert.match(baseCss, /\.ccq-dv-badge\.is-applied \.ccq-chk-box\s*\{[^}]*background:\s*#15803d/);
-  assert.equal(viewsJs.includes("background:#f1f5f9; color:#64748b"), false);
-  assert.ok(viewsJs.includes("background:#f1f5f9; color:#475569"));
+  // V22.4: kiểu nội tuyến chuyển sang lớp tiện ích src/css/utilities.css
+  const utilCss = fs.readFileSync(path.join(ROOT, "src/css/utilities.css"), "utf8");
+  assert.equal((viewsJs + utilCss).includes("background:#f1f5f9; color:#64748b"), false);
+  assert.ok((viewsJs + utilCss).includes("background:#f1f5f9; color:#475569"));
   assert.match(v751Css, /\.ck-excl-btn\s*\{[^}]*font-size:\s*12px(?:(?:\s*!important)?)?/);
   assert.match(v751Css, /\.ck-excl-act-btn\s*\{[^}]*font-size:\s*12px/);
   assert.match(v751Css, /\.staff-acct-badge\s*\{[^}]*font-size:\s*12px/);

@@ -256,10 +256,10 @@ export function renderHd098Preview() {
     const e = amt / 1.1, d = qty ? e / qty : 0, t = e / 10;
     sumE += e; sumG += t; sumH += amt;
     const hasGoc = g && g.qtyGoc != null && Number.isFinite(Number(g.qtyGoc));
-    return `<tr><td>${i + 1}</td><td class="left">${escXml(g && g.name ? g.name : "")}</td><td>Cái</td><td>${fmt(qty)}${hasGoc ? `<br><small style="color:#b45309;" title="Số lượng gốc trong BCCS">(BCCS: ${fmt(Number(g.qtyGoc))})</small>` : ""}</td><td>${f0(d)}</td><td>${f0(e)}</td><td>10</td><td>${f0(t)}</td><td><strong>${fmt(amt)}</strong></td></tr>`;
+    return `<tr><td>${i + 1}</td><td class="left">${escXml(g && g.name ? g.name : "")}</td><td>Cái</td><td>${fmt(qty)}${hasGoc ? `<br><small class="u-c-b45309" title="Số lượng gốc trong BCCS">(BCCS: ${fmt(Number(g.qtyGoc))})</small>` : ""}</td><td>${f0(d)}</td><td>${f0(e)}</td><td>10</td><td>${f0(t)}</td><td><strong>${fmt(amt)}</strong></td></tr>`;
   }).join("");
   setHtml(wrap, `<table><thead><tr><th>#</th><th class="left">Tên Sản phẩm</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá chưa VAT</th><th>Thành tiền chưa VAT</th><th>Thuế suất</th><th>Tiền thuế</th><th>Thành tiền có VAT</th></tr></thead><tbody>${body}</tbody>`
-    + `<tfoot><tr style="background:#f1f5f9; font-weight:700;"><td></td><td class="left">TỔNG CỘNG</td><td></td><td></td><td></td><td>${f0(sumE)}</td><td></td><td>${f0(sumG)}</td><td>${fmt(sumH)}</td></tr></tfoot></table>`);
+    + `<tfoot><tr class="u-b-f1f5f9_fw-700"><td></td><td class="left">TỔNG CỘNG</td><td></td><td></td><td></td><td>${f0(sumE)}</td><td></td><td>${f0(sumG)}</td><td>${fmt(sumH)}</td></tr></tfoot></table>`);
 }
 
 export function downloadHd098Excel() {

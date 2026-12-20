@@ -123,7 +123,7 @@ export function updateCloudStatusUI(modeText) {
         bar.style.display = "flex";
         bar.className = "no-print cloud-banner-bar " + (isOnlineNow ? "is-live" : "is-offline");
         barTxt.textContent = modeText || `🟠 Đang mất mạng — Lưu tạm trên máy [${storeId}], tự đồng bộ khi có Internet`;
-        setHtml(barAct, `<button type="button" class="btn-white btn-sm" style="border:1px solid #cbd5e1;" data-act-click="openCloudSyncModal()">⚙️ Quản lý Cloud</button>`);
+        setHtml(barAct, `<button type="button" class="btn-white btn-sm u-b-1px-solid-cbd5e1" data-act-click="openCloudSyncModal()">⚙️ Quản lý Cloud</button>`);
       }
     }
     if (card) {
@@ -135,7 +135,7 @@ export function updateCloudStatusUI(modeText) {
       const projDisp = hideSecrets ? "•••••••• (đã ẩn bảo mật)" : (cfg.projectId || cfg.databaseURL);
       const emailDisp = hideSecrets ? maskEmailForDisplay(cloudUser.email || "") : (cloudUser.email || "");
       setHtml(card, isOnlineNow
-        ? `<span class="st-dot" aria-hidden="true"></span><strong>Đang đồng bộ thời gian thực</strong> &nbsp; ${rolePill}<br/>• Kho dữ liệu: <strong>${escXml(storeId)}</strong> &nbsp;|&nbsp; Dự án: <strong>${escXml(projDisp)}</strong><br/>• Tài khoản đang đăng nhập: <strong>${escXml(emailDisp)}</strong>${cloudLastSyncTimeStr ? `<br/>• Lần đồng bộ gần nhất: <strong>${escXml(cloudLastSyncTimeStr)}</strong>` : ""}${isStaffRole ? `<br/><span style="color:#0369a1; font-weight:600;">🛡️ Quyền Nhân viên quầy: Sau khi xác nhận Mã NV ERP, chỉ chỉnh sửa được cột của mình ở Bảng I và chỉ hiển thị Bảng kê tiền nộp của riêng bạn ở Mục II (đã ẩn Mục III–V &amp; các nút Quản trị).</span>` : ""}`
+        ? `<span class="st-dot" aria-hidden="true"></span><strong>Đang đồng bộ thời gian thực</strong> &nbsp; ${rolePill}<br/>• Kho dữ liệu: <strong>${escXml(storeId)}</strong> &nbsp;|&nbsp; Dự án: <strong>${escXml(projDisp)}</strong><br/>• Tài khoản đang đăng nhập: <strong>${escXml(emailDisp)}</strong>${cloudLastSyncTimeStr ? `<br/>• Lần đồng bộ gần nhất: <strong>${escXml(cloudLastSyncTimeStr)}</strong>` : ""}${isStaffRole ? `<br/><span class="u-c-0369a1_fw-600">🛡️ Quyền Nhân viên quầy: Sau khi xác nhận Mã NV ERP, chỉ chỉnh sửa được cột của mình ở Bảng I và chỉ hiển thị Bảng kê tiền nộp của riêng bạn ở Mục II (đã ẩn Mục III–V &amp; các nút Quản trị).</span>` : ""}`
         : `<span class="st-dot st-dot--warn" aria-hidden="true"></span><strong>Đã đăng nhập (${escXml(emailDisp)}) — Đang chờ kết nối Internet</strong> ${rolePill}<br/>Bạn cứ nhập liệu bình thường, dữ liệu đang được lưu tạm trên máy và sẽ tự đẩy lên Cloud khi có mạng.`);
     }
     const dzBox = document.getElementById("cloudProfileDropZone");

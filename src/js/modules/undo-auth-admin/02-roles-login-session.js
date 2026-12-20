@@ -285,11 +285,11 @@ export async function checkMustChangePassword(storeId) {
 export function showForceChangePwModal() {
   // Đã mở rồi (checkMustChangePassword có thể chạy lại khi đồng bộ lại) -> giữ nguyên, không xóa mật khẩu người dùng đang gõ.
   if (document.querySelector("#forceChangePwModal.open")) return;
-  const bd = openV751Modal("forceChangePwModal", "🔑 Đặt mật khẩu mới", `<p style="margin:0 0 10px;">Bạn vừa đăng nhập bằng <strong>mật khẩu tạm / mật khẩu mới</strong> do Admin cấp. Hãy đặt mật khẩu cá nhân mới (≥ 6 ký tự) để tiếp tục làm việc.</p>
+  const bd = openV751Modal("forceChangePwModal", "🔑 Đặt mật khẩu mới", `<p class="u-m-0-0-10px">Bạn vừa đăng nhập bằng <strong>mật khẩu tạm / mật khẩu mới</strong> do Admin cấp. Hãy đặt mật khẩu cá nhân mới (≥ 6 ký tự) để tiếp tục làm việc.</p>
     <div class="pw-field-group"><label for="fcpNew">Mật khẩu mới</label><input type="password" id="fcpNew" autocomplete="new-password" /></div>
     <div class="pw-field-group"><label for="fcpNew2">Nhập lại mật khẩu mới</label><input type="password" id="fcpNew2" autocomplete="new-password" data-act-keydown="@enter submitForceChangePw()" /></div>
-    <div id="fcpErr" style="color:#b91c1c; font-weight:600; min-height:18px; margin-bottom:6px;"></div>
-    <button type="button" class="btn-blue" style="min-height:44px; width:100%;" data-act-click="submitForceChangePw()">💾 Lưu mật khẩu mới</button>`, 420);
+    <div id="fcpErr" class="u-c-b91c1c_fw-600_mh-18px_mb-6px"></div>
+    <button type="button" class="btn-blue u-mh-44px_w-100pct" data-act-click="submitForceChangePw()">💾 Lưu mật khẩu mới</button>`, 420);
   bd.classList.add("v751-locked");
   const closeBtn = bd.querySelector(".modal > div > button.btn-white");
   if (closeBtn) closeBtn.remove();

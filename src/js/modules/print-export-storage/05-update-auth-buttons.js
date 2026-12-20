@@ -54,7 +54,7 @@ export function updateAuthButtons() {
   const btnLock = document.getElementById("btnLockNow");
   if (cfg && cfg.hash) {
     if (pwTitle) pwTitle.textContent = "Đổi mật khẩu mở file";
-    if (btnLock) btnLock.style.display = "inline-block";
+    if (btnLock) btnLock.style.display = "inline-flex";
   } else {
     if (pwTitle) pwTitle.textContent = "Đặt mật khẩu mở file";
     if (btnLock) btnLock.style.display = "none";

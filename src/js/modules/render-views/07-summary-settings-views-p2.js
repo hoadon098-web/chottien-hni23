@@ -35,35 +35,35 @@ export function renderMonthSettingsView() {
   const dis = locked ? "disabled" : "";
   return `
     ${locked ? `
-      <div style="margin-bottom:10px; padding:8px 10px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:6px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div class="u-mb-10px_p-8px-10px_b-fef-0d75">
         <span>🔒 Đang khóa để tránh sửa nhầm tồn đầu tháng &amp; ngày lễ làm lệch công nợ cả 31 ngày.</span>
         <button type="button" class="btn-blue btn-sm" data-act-click="unlockMonthSettingsEdit()">🔓 Mở khóa sửa</button>
       </div>
     ` : ""}
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-      <div class="pw-field-group" style="margin-bottom:0;">
+    <div class="u-d-grid_gtc-repeat-auto-f-aaef">
+      <div class="pw-field-group u-mb-0">
         <label>Mặc định sáng Thứ 7 có nộp tiền?</label>
         <select class="${cls}" ${dis} data-act-change="updMonthCfg('defaultSatSubmit',this.value)">
           <option value="Có" ${m.defaultSatSubmit==="Có"?"selected":""}>Có nộp</option>
           <option value="Không" ${m.defaultSatSubmit==="Không"?"selected":""}>Không nộp (dồn công nợ sang CN)</option>
         </select>
       </div>
-      <div class="pw-field-group" style="margin-bottom:0;">
+      <div class="pw-field-group u-mb-0">
         <label>Ngày nghỉ lễ trong tháng (cách nhau dấu phẩy):</label>
         <input type="text" class="${cls}" ${dis} value="${escXml(m.holidays.join(', '))}" placeholder="VD: 1, 2, 30" data-act-change="updHolidays(this.value)" />
       </div>
-      <div class="pw-field-group" style="margin-bottom:0;">
+      <div class="pw-field-group u-mb-0">
         <label>Tồn tháng trước ERP:</label>
         <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(m.prevERP)||0)}" draggable="false" class="${cls} calc-input" ${dis} placeholder="0" value="${fmt(m.prevERP)}" data-act-change="updMonthCfgMoney('prevERP',this.value,this)" />
       </div>
-      <div class="pw-field-group" style="margin-bottom:0;">
+      <div class="pw-field-group u-mb-0">
         <label>Tồn tháng trước DV 098:</label>
         <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(m.prevDV)||0)}" draggable="false" class="${cls} calc-input" ${dis} placeholder="0" value="${fmt(m.prevDV)}" data-act-change="updMonthCfgMoney('prevDV',this.value,this)" />
       </div>
     </div>
-    <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+    <div class="u-mt-10px_d-flex_ai-center-f193">
       <button type="button" class="btn-amber btn-sm" ${dis} data-act-click="autoPullPrevMonthDebt()" title="Tự động đọc tổng công nợ ngày cuối cùng của tháng trước để điền vào Tồn tháng trước ERP &amp; DV 098">⚡ Tự lấy tồn cuối tháng trước</button>
-      <span style="font-size:11.5px; color:var(--muted);">Áp dụng cho cả <strong>Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}</strong></span>
+      <span class="u-fs-11_5px_c-muted">Áp dụng cho cả <strong>Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}</strong></span>
     </div>
   `;
 }
@@ -178,16 +178,16 @@ export function openMonthStaffReviewModal() {
     el = document.createElement("div"); el.id = "monthStaffReviewModal"; el.className = "modal-backdrop no-print";
     document.body.appendChild(el);
   }
-  setHtml(el, `<div class="modal" style="max-width:560px;">
-    <h3 style="margin:0 0 4px; color:#1d4ed8;">🗓️ Sang tháng ${+cm}/${cy} — Nhân sự có thay đổi không?</h3>
-    <p style="margin:0 0 10px; font-size:13px; color:#475569;">App đã ${diffCount ? "chép" : "tự chép"} danh sách nhân sự từ <strong>tháng ${+pm}/${py}</strong>. Kiểm tra nhanh rồi chọn bên dưới.${diffCount ? ` <span style="color:#b45309; font-weight:700;">⚠ ${diffCount} người đang khác tháng ${+pm}.</span>` : ""}</p>
-    <div style="max-height:46vh; overflow:auto; border:1px solid var(--border); border-radius:8px;">
-      <table class="msr-table"><thead><tr><th>#</th><th>Tên</th><th>Mã ERP</th><th>User BCCS2</th></tr></thead><tbody>${rows.join("") || `<tr><td colspan="4" style="text-align:center; color:#94a3b8;">Chưa có nhân sự</td></tr>`}</tbody></table>
+  setHtml(el, `<div class="modal u-mw-560px">
+    <h3 class="u-m-0-0-4px_c-1d4ed8">🗓️ Sang tháng ${+cm}/${cy} — Nhân sự có thay đổi không?</h3>
+    <p class="u-m-0-0-10px_fs-13px_c-475569">App đã ${diffCount ? "chép" : "tự chép"} danh sách nhân sự từ <strong>tháng ${+pm}/${py}</strong>. Kiểm tra nhanh rồi chọn bên dưới.${diffCount ? ` <span class="u-c-b45309_fw-700">⚠ ${diffCount} người đang khác tháng ${+pm}.</span>` : ""}</p>
+    <div class="u-mh-46vh_o-auto_b-1px-sol-e90d">
+      <table class="msr-table"><thead><tr><th>#</th><th>Tên</th><th>Mã ERP</th><th>User BCCS2</th></tr></thead><tbody>${rows.join("") || `<tr><td colspan="4" class="u-ta-center_c-94a3b8">Chưa có nhân sự</td></tr>`}</tbody></table>
     </div>
     <div class="msr-actions">
       <button type="button" class="btn-green" data-act-click="confirmMonthStaffSame()">✅ ${diffCount ? `Dùng lại đúng nhân sự tháng ${+pm}` : `Không đổi — dùng như tháng ${+pm}`}</button>
       <button type="button" class="btn-blue" data-act-click="confirmMonthStaffEdit()">✏️ Có thay đổi — sửa nhân sự</button>
-      <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="snoozeMonthStaffReview()">Để sau</button>
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="snoozeMonthStaffReview()">Để sau</button>
     </div>
   </div>`);
   el.classList.add("open");

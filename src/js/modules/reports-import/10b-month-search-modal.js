@@ -156,10 +156,10 @@ export function renderMonthSearchResults() {
 
     setHtml(sumBar, `<span>📊 Dữ liệu sẵn sàng tra soát Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}: <strong>${cntCard}</strong> khoản Thẻ/QR • <strong>${cntCkDv}</strong> bút toán CK DV • <strong>${cntVal}</strong> ô số liệu • <strong>${cntNote}</strong> ghi chú/nhật ký</span>`);
     setHtml(box, `
-      <div style="padding:26px 18px; text-align:center; color:#475569;">
-        <div style="font-size:32px; margin-bottom:6px;">🔍</div>
-        <div style="font-size:13px; font-weight:700; color:#0f172a; margin-bottom:4px;">Nhập số tiền, mã bút toán, tên nhân viên hoặc nội dung cần tìm ở ô phía trên</div>
-        <div style="font-size:13px; color:#64748b;">Hỗ trợ gõ nhanh: <strong>500k</strong>, <strong>1.5tr</strong>, <strong>2tr5</strong>, <strong>FT26...</strong> hoặc chọn bộ lọc 1 chạm bên dưới:</div>
+      <div class="u-p-26px-18px_ta-center_c-475569">
+        <div class="u-fs-32px_mb-6px">🔍</div>
+        <div class="u-fs-13px_fw-700_c-0f172a_mb-4px">Nhập số tiền, mã bút toán, tên nhân viên hoặc nội dung cần tìm ở ô phía trên</div>
+        <div class="u-fs-13px_c-64748b">Hỗ trợ gõ nhanh: <strong>500k</strong>, <strong>1.5tr</strong>, <strong>2tr5</strong>, <strong>FT26...</strong> hoặc chọn bộ lọc 1 chạm bên dưới:</div>
         <div class="ms-quick-presets">
           <button type="button" class="btn-amber btn-sm" data-act-click="applyMonthSearchQuickPreset('high10m')">💰 Giao dịch ≥ 10 triệu</button>
           <button type="button" class="btn-purple btn-sm" data-act-click="applyMonthSearchQuickPreset('all_ckdv')">🏦 Tất cả bút toán CK DV (${cntCkDv})</button>
@@ -205,17 +205,17 @@ export function renderMonthSearchResults() {
     <span>🔎 Tìm thấy <strong>${filtered.length}</strong> kết quả trên <strong>${distinctDays}</strong> ngày${presetLabel}</span>
     ${hasAmtItems
       ? (hasMixedValAndDetail
-          ? `<span style="font-size:11.5px; color:#475569;">💡 Chọn 1 nguồn cụ thể (Thẻ / CK DV / Bảng I) để cộng tổng không trùng lặp</span>`
-          : `<span>Tổng số tiền khớp: <strong style="color:#15803d;">${fmt(totalAmt)} đ</strong></span>`)
+          ? `<span class="u-fs-11_5px_c-475569">💡 Chọn 1 nguồn cụ thể (Thẻ / CK DV / Bảng I) để cộng tổng không trùng lặp</span>`
+          : `<span>Tổng số tiền khớp: <strong class="u-c-15803d">${fmt(totalAmt)} đ</strong></span>`)
       : ""}
   `);
 
   if (!filtered.length) {
     setHtml(box, `
-      <div style="padding:28px 16px; text-align:center; color:#64748b;">
-        <div style="font-size:26px; margin-bottom:5px;">😕</div>
+      <div class="u-p-28px-16px_ta-center_c-64748b">
+        <div class="u-fs-26px_mb-5px">😕</div>
         <div>Không tìm thấy giao dịch hay ghi chú nào khớp với "<strong>${escXml(rawQuery)}</strong>" trong khoảng Ngày ${fromD}–${toD}/${currentMonth}.</div>
-        <div style="font-size:11.5px; margin-top:4px;">Mẹo: thử bỏ tick <em>"Khớp chính xác số tiền"</em> hoặc đổi bộ lọc về <strong>Tất cả</strong>.</div>
+        <div class="u-fs-11_5px_mt-4px">Mẹo: thử bỏ tick <em>"Khớp chính xác số tiền"</em> hoặc đổi bộ lọc về <strong>Tất cả</strong>.</div>
       </div>
     `);
     return;
@@ -229,12 +229,12 @@ export function renderMonthSearchResults() {
     <table class="ms-results-table">
       <thead>
         <tr>
-          <th style="width:66px;">Ngày</th>
-          <th style="width:108px;">Nguồn</th>
-          <th class="left" style="width:170px;">Mục / Nhân viên</th>
+          <th class="u-w-66px">Ngày</th>
+          <th class="u-w-108px">Nguồn</th>
+          <th class="left u-w-170px">Mục / Nhân viên</th>
           <th class="left">Nội dung chi tiết</th>
-          <th style="width:112px;">Số tiền (VNĐ)</th>
-          <th style="width:74px;">Đi tới</th>
+          <th class="u-w-112px">Số tiền (VNĐ)</th>
+          <th class="u-w-74px">Đi tới</th>
         </tr>
       </thead>
       <tbody>
@@ -242,15 +242,15 @@ export function renderMonthSearchResults() {
           <tr>
             <td class="center"><strong>${escXml(item.dateShort)}</strong></td>
             <td class="center"><span class="ms-src-badge ${item.badgeCls}">${item.badgeTxt}</span></td>
-            <td class="left" style="white-space:normal; font-weight:600; color:#0f172a;">${highlightSearchText(item.title, rawQuery, hlTokens)}</td>
-            <td class="left" style="white-space:normal; word-break:break-word; color:#334155;">${highlightSearchText(item.detail, rawQuery, hlTokens)}</td>
+            <td class="left u-ws-normal_fw-600_c-0f172a">${highlightSearchText(item.title, rawQuery, hlTokens)}</td>
+            <td class="left u-ws-normal_wb-break-word_c-334155">${highlightSearchText(item.detail, rawQuery, hlTokens)}</td>
             <td style="font-weight:700; color:${item.amount !== null && item.amount < 0 ? '#b91c1c' : '#0f172a'};">${item.amount !== null ? fmt(item.amount) : "—"}</td>
             <td class="center"><button type="button" class="btn-blue btn-sm" data-act-click="jumpToMonthSearchResult(${idx})">➜ Mở</button></td>
           </tr>
         `).join("")}
       </tbody>
     </table>
-    ${remCount > 0 ? `<div class="ms-loadmore-bar"><button type="button" class="btn-white btn-sm" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="loadMoreMonthSearchResults()">⬇️ Xem thêm (+${Math.min(200, remCount)} / còn ${remCount} kết quả)</button></div>` : ""}
+    ${remCount > 0 ? `<div class="ms-loadmore-bar"><button type="button" class="btn-white btn-sm u-b-1px-solid-93c5fd_c-1d4ed8" data-act-click="loadMoreMonthSearchResults()">⬇️ Xem thêm (+${Math.min(200, remCount)} / còn ${remCount} kết quả)</button></div>` : ""}
   `);
 }
 export function flashElementByFid(fid) {

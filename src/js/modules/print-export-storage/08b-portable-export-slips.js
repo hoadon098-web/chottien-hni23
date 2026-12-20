@@ -206,7 +206,7 @@ export function resetPortableCloneVisibility(px) {
 
   ["#clearTabStaffPanel", "#btnManualImportReport", "#btnStaffIdentityCancel", "#btnApplyBccsCcq", "#btnCloudTabConn", "#btnCloudTabSetup"]
     .forEach(s => px.setDisp(s, ""));
-  px.setDisp("#btnLockNow", (px.snap && px.snap.auth && px.snap.auth.hash) ? "inline-block" : "none");
+  px.setDisp("#btnLockNow", (px.snap && px.snap.auth && px.snap.auth.hash) ? "inline-flex" : "none");
 }
 
 export function resetPortableCloneTextsAndInputs(px) {

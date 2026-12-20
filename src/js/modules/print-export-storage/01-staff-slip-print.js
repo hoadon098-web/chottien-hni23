@@ -213,53 +213,53 @@ export function renderStaffSlipPreview() {
   let stt = 0;
   const bmRowsHtml = info.bmItems.length
     ? info.bmItems.map(it => {
-        if (it.isSub) return `<tr class="ss-item-sub"><td></td><td style="text-align:right; font-weight:700; font-style:italic;">${escXml(it.label)}:</td><td style="text-align:right; font-weight:700; border-top:1px solid #64748b;">${fmt(it.amount)}</td></tr>`;
+        if (it.isSub) return `<tr class="ss-item-sub"><td></td><td class="u-ta-right_fw-700_fs-italic">${escXml(it.label)}:</td><td class="u-ta-right_fw-700_bt-1px-s-f618">${fmt(it.amount)}</td></tr>`;
         stt++;
         return `<tr>
-          <td style="text-align:center;">${stt}</td>
-          <td style="text-align:left;">${escXml(it.label)}</td>
-          <td style="text-align:right; font-weight:${it.key === "erp" ? "700" : "400"};">${fmt(it.amount)}</td>
-        </tr>${(it.details || []).map(x => `<tr class="ss-detail-row"><td></td><td style="text-align:left; padding-left:14px; font-size:10px; color:#334155;">↳ ${escXml(x.text)}</td><td style="text-align:right; font-size:10px; color:#334155;">${fmt(x.amount)}</td></tr>`).join("")}`;
+          <td class="u-ta-center">${stt}</td>
+          <td class="u-ta-left">${escXml(it.label)}</td>
+          <td class="u-ta-right" style="font-weight:${it.key === "erp" ? "700" : "400"};">${fmt(it.amount)}</td>
+        </tr>${(it.details || []).map(x => `<tr class="ss-detail-row"><td></td><td class="u-ta-left_pl-14px_fs-10px_c-334155">↳ ${escXml(x.text)}</td><td class="u-ta-right_fs-10px_c-334155">${fmt(x.amount)}</td></tr>`).join("")}`;
       }).join("")
-    : `<tr><td colspan="3" style="text-align:center; font-style:italic; color:#475569;">Không có phát sinh Bán máy (ERP) trong ca</td></tr>`;
+    : `<tr><td colspan="3" class="u-ta-center_fs-italic_c-475569">Không có phát sinh Bán máy (ERP) trong ca</td></tr>`;
 
   stt = 0; // phần Dịch vụ đánh STT lại từ 1
   const dvRowsHtml = info.dvItems.length
     ? info.dvItems.map(it => {
-        if (it.isSub) return `<tr class="ss-item-sub"><td></td><td style="text-align:right; font-weight:700; font-style:italic;">${escXml(it.label)}:</td><td style="text-align:right; font-weight:700; border-top:1px solid #64748b;">${fmt(it.amount)}</td></tr>`;
+        if (it.isSub) return `<tr class="ss-item-sub"><td></td><td class="u-ta-right_fw-700_fs-italic">${escXml(it.label)}:</td><td class="u-ta-right_fw-700_bt-1px-s-f618">${fmt(it.amount)}</td></tr>`;
         stt++;
         return `<tr>
-          <td style="text-align:center;">${stt}</td>
-          <td style="text-align:left;">${escXml(it.label)}</td>
+          <td class="u-ta-center">${stt}</td>
+          <td class="u-ta-left">${escXml(it.label)}</td>
           <td style="text-align:right; font-weight:${it.key === "dv098" && !it.split ? "700" : "400"};">${fmt(it.amount)}</td>
-        </tr>${(it.details || []).map(x => `<tr class="ss-detail-row"><td></td><td style="text-align:left; padding-left:14px; font-size:10px; color:#334155;">↳ ${escXml(x.text)}</td><td style="text-align:right; font-size:10px; color:#334155;">${fmt(x.amount)}</td></tr>`).join("")}`;
+        </tr>${(it.details || []).map(x => `<tr class="ss-detail-row"><td></td><td class="u-ta-left_pl-14px_fs-10px_c-334155">↳ ${escXml(x.text)}</td><td class="u-ta-right_fs-10px_c-334155">${fmt(x.amount)}</td></tr>`).join("")}`;
       }).join("")
-    : `<tr><td colspan="3" style="text-align:center; font-style:italic; color:#475569;">Không có phát sinh Dịch vụ (DV 098) trong ca</td></tr>`;
+    : `<tr><td colspan="3" class="u-ta-center_fs-italic_c-475569">Không có phát sinh Dịch vụ (DV 098) trong ca</td></tr>`;
 
   const denomRowsHtml = info.denoms.length
     ? info.denoms.map((row, idx) => `
         <tr class="${row.qty > 0 ? "ss-denom-active" : ""}">
-          <td style="text-align:center;">${idx + 1}</td>
-          <td style="text-align:right;">${fmt(row.denom)} đ</td>
-          <td style="text-align:center;">${row.qty > 0 ? row.qty : ""}</td>
-          <td style="text-align:right;">${row.qty > 0 ? fmt(row.subtotal) : ""}</td>
+          <td class="u-ta-center">${idx + 1}</td>
+          <td class="u-ta-right">${fmt(row.denom)} đ</td>
+          <td class="u-ta-center">${row.qty > 0 ? row.qty : ""}</td>
+          <td class="u-ta-right">${row.qty > 0 ? fmt(row.subtotal) : ""}</td>
         </tr>
       `).join("")
-    : `<tr><td colspan="4" style="text-align:center; font-style:italic;">Chưa nhập số lượng tờ mệnh giá</td></tr>`;
+    : `<tr><td colspan="4" class="u-ta-center_fs-italic">Chưa nhập số lượng tờ mệnh giá</td></tr>`;
 
   const diffColor = info.staffDiff === 0 ? "#15803d" : (info.staffDiff > 0 ? "#047857" : "#b91c1c");
   const diffText = info.staffDiff === 0 ? "Khớp 0 đ" : (info.staffDiff > 0 ? `Thừa ${fmt(Math.abs(info.staffDiff))} đ` : `Thiếu ${fmt(Math.abs(info.staffDiff))} đ`);
 
   setHtml(box, `
     <div class="ss-head-row">
-      <div style="display:flex; align-items:center; gap:8px;">
+      <div class="u-d-flex_ai-center_g-8px">
         <img class="ss-logo-img" src="${VIETTEL_LOGO_DATA_URI}" alt="Viettel Store" />
-        <div style="font-size:11px; line-height:1.25;">
-          <div style="font-weight:700;">SIÊU THỊ VIETTEL STORE HNI23</div>
+        <div class="u-fs-11px_lh-1_25">
+          <div class="u-fw-700">SIÊU THỊ VIETTEL STORE HNI23</div>
           <div>282 Minh Khai, P. Tương Mai, Hà Nội</div>
         </div>
       </div>
-      <div style="text-align:right; font-size:10.5px; line-height:1.25;">
+      <div class="u-ta-right_fs-10_5px_lh-1_25">
         <div><strong>Ngày:</strong> ${escXml(info.dateStr)} (${escXml(info.dowText)})</div>
         <div><strong>Ca:</strong> ${escXml(info.shiftLabel)} &nbsp;|&nbsp; <strong>Giờ in:</strong> ${escXml(info.printedAt)}</div>
       </div>
@@ -281,27 +281,27 @@ export function renderStaffSlipPreview() {
     <table class="ss-table">
       <thead>
         <tr>
-          <th style="width:36px;">STT</th>
+          <th class="u-w-36px">STT</th>
           <th>Hạng mục phát sinh</th>
-          <th style="width:125px;">Số tiền (VNĐ)</th>
+          <th class="u-w-125px">Số tiền (VNĐ)</th>
         </tr>
       </thead>
       <tbody>
         <tr class="ss-group-hdr"><td colspan="3">A. BÁN MÁY (ERP)</td></tr>
         ${bmRowsHtml}
         <tr class="ss-sub-tot">
-          <td colspan="2" style="text-align:right;">Tiền mặt Bán máy (ERP) phải nộp:</td>
-          <td style="text-align:right;">${fmt(info.bmCash)}</td>
+          <td colspan="2" class="u-ta-right">Tiền mặt Bán máy (ERP) phải nộp:</td>
+          <td class="u-ta-right">${fmt(info.bmCash)}</td>
         </tr>
         <tr class="ss-group-hdr"><td colspan="3">B. DỊCH VỤ (DV 098)</td></tr>
         ${dvRowsHtml}
         <tr class="ss-sub-tot">
-          <td colspan="2" style="text-align:right;">Tiền mặt Dịch vụ (DV 098) phải nộp:</td>
-          <td style="text-align:right;">${fmt(info.dvCash)}</td>
+          <td colspan="2" class="u-ta-right">Tiền mặt Dịch vụ (DV 098) phải nộp:</td>
+          <td class="u-ta-right">${fmt(info.dvCash)}</td>
         </tr>
         <tr class="ss-grand-tot">
-          <td colspan="2" style="text-align:right;">TỔNG TIỀN MẶT PHẢI NỘP (CHỐT CA):</td>
-          <td style="text-align:right;">${fmt(info.staffChot)} đ</td>
+          <td colspan="2" class="u-ta-right">TỔNG TIỀN MẶT PHẢI NỘP (CHỐT CA):</td>
+          <td class="u-ta-right">${fmt(info.staffChot)} đ</td>
         </tr>
       </tbody>
     </table>
@@ -310,22 +310,22 @@ export function renderStaffSlipPreview() {
     <table class="ss-table">
       <thead>
         <tr>
-          <th style="width:36px;">STT</th>
-          <th style="width:110px;">Mệnh giá</th>
-          <th style="width:76px;">Số lượng tờ</th>
+          <th class="u-w-36px">STT</th>
+          <th class="u-w-110px">Mệnh giá</th>
+          <th class="u-w-76px">Số lượng tờ</th>
           <th>Thành tiền (VNĐ)</th>
         </tr>
       </thead>
       <tbody>
         ${denomRowsHtml}
         <tr class="ss-grand-tot">
-          <td colspan="2" style="text-align:center;">TỔNG BÀN GIAO</td>
-          <td style="text-align:center;">${info.totalBills} tờ</td>
-          <td style="text-align:right;">${fmt(info.staffNop)} đ</td>
+          <td colspan="2" class="u-ta-center">TỔNG BÀN GIAO</td>
+          <td class="u-ta-center">${info.totalBills} tờ</td>
+          <td class="u-ta-right">${fmt(info.staffNop)} đ</td>
         </tr>
       </tbody>
     </table>
-    <div style="font-size:11px; margin:3px 0 6px; font-style:italic;">
+    <div class="u-fs-11px_m-3px-0-6px_fs-italic">
       <strong>Bằng chữ:</strong> ${escXml(info.amountWords)}
     </div>
 
@@ -336,7 +336,7 @@ export function renderStaffSlipPreview() {
       </div>
       <div class="ss-sum-cell">
         <div class="ss-sum-lbl">Tiền mặt bàn giao</div>
-        <div class="ss-sum-val" style="color:#1d4ed8;">${fmt(info.staffNop)} đ</div>
+        <div class="ss-sum-val u-c-1d4ed8">${fmt(info.staffNop)} đ</div>
       </div>
       <div class="ss-sum-cell">
         <div class="ss-sum-lbl">Chênh lệch</div>
@@ -344,20 +344,20 @@ export function renderStaffSlipPreview() {
       </div>
     </div>
 
-    ${info.slipNote ? `<div style="font-size:11px; margin-top:4px;"><strong>Ghi chú:</strong> ${escXml(info.slipNote)}</div>` : ""}
+    ${info.slipNote ? `<div class="u-fs-11px_mt-4px"><strong>Ghi chú:</strong> ${escXml(info.slipNote)}</div>` : ""}
 
     <div class="ss-sign-grid">
       <div>
-        <div style="font-weight:700;">NHÂN VIÊN BÀN GIAO</div>
-        <div style="font-style:italic; font-size:10.5px;">(Ký, ghi rõ họ tên)</div>
+        <div class="u-fw-700">NHÂN VIÊN BÀN GIAO</div>
+        <div class="u-fs-italic_fs-10_5px">(Ký, ghi rõ họ tên)</div>
         <div class="ss-sign-space"></div>
-        <div style="font-weight:700;">${escXml(info.fullName)}</div>
+        <div class="u-fw-700">${escXml(info.fullName)}</div>
       </div>
       <div>
-        <div style="font-weight:700;">QUẢN LÝ CA NHẬN TIỀN</div>
-        <div style="font-style:italic; font-size:10.5px;">(Ký, ghi rõ họ tên)</div>
+        <div class="u-fw-700">QUẢN LÝ CA NHẬN TIỀN</div>
+        <div class="u-fs-italic_fs-10_5px">(Ký, ghi rõ họ tên)</div>
         <div class="ss-sign-space"></div>
-        <div style="font-weight:700;">${escXml(info.managerName || "")}</div>
+        <div class="u-fw-700">${escXml(info.managerName || "")}</div>
       </div>
     </div>
   `);

@@ -217,7 +217,7 @@ export function renderCkDvDetailModal() {
 
   if (!rep) {
     subEl.textContent = "Chưa nạp file Báo cáo CK DV cho ngày này.";
-    setHtml(tbody, `<tr><td colspan="7" class="center" style="padding:18px; color:var(--muted);">Chưa có dữ liệu. Bấm hoặc kéo thả file vào nút [⬆ Upload CK DV] để nạp báo cáo.</td></tr>`);
+    setHtml(tbody, `<tr><td colspan="7" class="center u-p-18px_c-muted">Chưa có dữ liệu. Bấm hoặc kéo thả file vào nút [⬆ Upload CK DV] để nạp báo cáo.</td></tr>`);
     const exb = document.getElementById("ckDvExcludedBox");
     if (exb) { exb.style.display = "none"; setHtml(exb, ""); }
     setHtml(footEl, "");
@@ -283,18 +283,18 @@ export function renderCkDvDetailModal() {
     const exclBtn = (!locked && who.length === 0)
       ? `<div><button type="button" class="ck-excl-btn" data-act-click="managerExcludeCkItem(${dayNum},'${id}')" title="Ghi chú lý do và bỏ khoản không có ai nhận này ra khỏi danh sách CK DV">🚫 Bỏ khỏi DS</button></div>`
       : "";
-    return (who.length ? `${who.length > 1 ? '<div class="ck-dup-flag">⚠ Trùng</div>' : ""}${chips(who)}` : (locked ? `<span style="color:#94a3b8;">—</span>` : "")) + (assignSel ? `<div>${assignSel}</div>` : "") + exclBtn;
+    return (who.length ? `${who.length > 1 ? '<div class="ck-dup-flag">⚠ Trùng</div>' : ""}${chips(who)}` : (locked ? `<span class="u-c-94a3b8">—</span>` : "")) + (assignSel ? `<div>${assignSel}</div>` : "") + exclBtn;
   };
   if (items.length === 0) {
-    setHtml(tbody, `<tr><td colspan="7" class="center" style="padding:18px; color:var(--muted);">${allItems.length === 0 ? "Tất cả khoản trong ngày đã được loại trừ khỏi danh sách." : "Không có giao dịch chuyển khoản Ghi có nào khớp từ khóa tìm kiếm."}</td></tr>`);
+    setHtml(tbody, `<tr><td colspan="7" class="center u-p-18px_c-muted">${allItems.length === 0 ? "Tất cả khoản trong ngày đã được loại trừ khỏi danh sách." : "Không có giao dịch chuyển khoản Ghi có nào khớp từ khóa tìm kiếm."}</td></tr>`);
   } else {
     setHtml(tbody, items.map((it, idx) => `
       <tr class="${(claimsBy[idMap.get(it)] || []).length > 1 ? "ck-row-dup" : ((isStaffViewer && (claimsBy[idMap.get(it)] || []).includes(mySlotCk)) ? "ck-row-mine" : "")}">
         <td class="center">${idx + 1}</td>
-        <td class="center" style="font-size:11.5px;">${escXml(it.date || "")}</td>
-        <td class="center" style="font-size:11.5px;">${escXml(it.counterAcc || "—")}</td>
-        <td class="center" style="font-size:11.5px;">${escXml(it.ref || "")}</td>
-        <td class="left" style="white-space:normal; word-break:break-word; font-size:11.5px;">${escXml(it.desc || "")}</td>
+        <td class="center u-fs-11_5px">${escXml(it.date || "")}</td>
+        <td class="center u-fs-11_5px">${escXml(it.counterAcc || "—")}</td>
+        <td class="center u-fs-11_5px">${escXml(it.ref || "")}</td>
+        <td class="left u-ws-normal_wb-break-word-08a3">${escXml(it.desc || "")}</td>
         <td><strong>${fmt(it.amount)}</strong></td>
         <td class="left">${claimCell(it)}</td>
       </tr>
@@ -334,9 +334,9 @@ export function renderCkDvDetailModal() {
     const myClaimSum = allItems.filter(it => myIdSet.has(idMap.get(it))).reduce((a, it) => a + (Number(it.amount) || 0), 0);
     setHtml(footEl, `
       <span>Danh sách: <strong>${allItems.length} GD</strong></span>
-      <span>Bạn đã chọn ${myIds.length} khoản: <strong style="font-size:13px; color:#15803d;">${fmt(myClaimSum)} đ</strong></span>
-      <span>Ô CK DV của bạn: <strong style="font-size:13px;">${fmt(mine)} đ</strong></span>
-      <span style="color:#64748b;">Tích "Của tôi" sẽ tự cộng vào ô CK DV; vẫn sửa tay được ở Bảng I.</span>`);
+      <span>Bạn đã chọn ${myIds.length} khoản: <strong class="u-fs-13px_c-15803d">${fmt(myClaimSum)} đ</strong></span>
+      <span>Ô CK DV của bạn: <strong class="u-fs-13px">${fmt(mine)} đ</strong></span>
+      <span class="u-c-64748b">Tích "Của tôi" sẽ tự cộng vào ô CK DV; vẫn sửa tay được ở Bảng I.</span>`);
     return;
   }
   const manualSum = (d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -345,10 +345,10 @@ export function renderCkDvDetailModal() {
   const unclaimedCount = allItems.filter(it => !(claimsBy[idMap.get(it)] || []).length).length;
   const isMatch = (diff === 0);
   setHtml(footEl, `
-    <span>🔒 Tổng Ghi có (File BC — ${allItems.length} GD): <strong style="color:#6d28d9; font-size:13px;">${fmt(rep.total)} đ</strong></span>
-    <span>Tổng NV nhập tay: <strong style="font-size:13px;">${fmt(manualSum)} đ</strong></span>
-    <span class="${isMatch ? 'ok' : 'err'}" style="padding:3px 8px; border-radius:5px;">${isMatch ? '✓ Khớp 0 đ' : '⚠ Lệch: ' + fmtSigned(diff) + ' đ'}</span>
-    ${dupCount ? `<span class="err" style="padding:3px 8px; border-radius:5px;">⚠ ${dupCount} khoản bị 2 NV cùng chọn — bấm ✕ để bỏ khỏi người không đúng</span>` : ""}
-    ${unclaimedCount ? `<span style="color:#b45309;">${unclaimedCount} khoản chưa NV nào chọn</span>` : ""}
+    <span>🔒 Tổng Ghi có (File BC — ${allItems.length} GD): <strong class="u-c-6d28d9_fs-13px">${fmt(rep.total)} đ</strong></span>
+    <span>Tổng NV nhập tay: <strong class="u-fs-13px">${fmt(manualSum)} đ</strong></span>
+    <span class="${isMatch ? 'ok' : 'err'} u-p-3px-8px_br-5px">${isMatch ? '✓ Khớp 0 đ' : '⚠ Lệch: ' + fmtSigned(diff) + ' đ'}</span>
+    ${dupCount ? `<span class="err u-p-3px-8px_br-5px">⚠ ${dupCount} khoản bị 2 NV cùng chọn — bấm ✕ để bỏ khỏi người không đúng</span>` : ""}
+    ${unclaimedCount ? `<span class="u-c-b45309">${unclaimedCount} khoản chưa NV nào chọn</span>` : ""}
   `);
 }

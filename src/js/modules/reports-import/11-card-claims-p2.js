@@ -54,7 +54,7 @@ export function renderCardPickModal() {
   const items = getCardPickItems(d);
   const nameOf = s => (s >= 0 && s <= 8) ? getDayStaffName(m, dayNum, s) : "?";
   const ownerLabel = it => it.poolOnly
-    ? `${escXml((it.staffIdx >= 0 ? nameOf(it.staffIdx) : "") || it.ownerName || "Chưa rõ NV")}<br><small style="color:#b45309;">(chưa nạp vào bảng)</small>`
+    ? `${escXml((it.staffIdx >= 0 ? nameOf(it.staffIdx) : "") || it.ownerName || "Chưa rõ NV")}<br><small class="u-c-b45309">(chưa nạp vào bảng)</small>`
     : escXml(nameOf(Number(it.staffIdx)));
   const labelOf = k => (BM_ROWS.find(r => r.key === k) || {}).label || k;
 
@@ -111,22 +111,22 @@ export function renderCardPickModal() {
     return `<tr class="${rowCls}">
       <td class="center">${i + 1}</td>
       <td class="left">${escXml(labelOf(it.key))}</td>
-      <td class="left" style="white-space:normal; word-break:break-word;">${escXml(it.detail || "(Không có mô tả)")}</td>
+      <td class="left u-ws-normal_wb-break-word">${escXml(it.detail || "(Không có mô tả)")}</td>
       <td><strong>${fmt(it.amount)}</strong></td>
       <td class="left">${ownerLabel(it)}</td>
       <td class="left">${act}</td>
     </tr>`;
-  }).join("") : `<tr><td colspan="6" class="center" style="padding:16px; color:var(--muted);">${items.length ? "Không có khoản phù hợp." : "Chưa nạp báo cáo thanh toán thẻ cho ngày này."}</td></tr>`);
+  }).join("") : `<tr><td colspan="6" class="center u-p-16px_c-muted">${items.length ? "Không có khoản phù hợp." : "Chưa nạp báo cáo thanh toán thẻ cho ngày này."}</td></tr>`);
   const foot = document.getElementById("cardPickFooter");
   if (isStaff && mySlot >= 0) {
     const myClaims = st.list.filter(c => c.slot === mySlot);
     const sum = myClaims.filter(c => c.counted).reduce((a, c) => a + Math.round(Number(c.item.amount) || 0), 0);
-    setHtml(foot, `<span>Bạn đang xin nhận <strong>${myClaims.length}</strong> khoản: <strong style="color:#1d4ed8;">${fmt(sum)} đ</strong> (đã tính tạm vào chốt tiền của bạn)</span><span style="color:#b45309;">⏳ Chờ Quản lý duyệt</span>`);
+    setHtml(foot, `<span>Bạn đang xin nhận <strong>${myClaims.length}</strong> khoản: <strong class="u-c-1d4ed8">${fmt(sum)} đ</strong> (đã tính tạm vào chốt tiền của bạn)</span><span class="u-c-b45309">⏳ Chờ Quản lý duyệt</span>`);
   } else {
     const ids = Object.keys(st.byId);
     const dup = Object.values(st.byId).filter(a => a.length > 1).length;
     const unassCnt = poolOnlyItems.length;
-    setHtml(foot, `<span>⏳ Yêu cầu chờ duyệt: <strong>${ids.length}</strong> khoản${unassCnt ? ` • Chưa vào bảng: <strong style="color:#b45309;">${unassCnt}</strong>` : ""}${dup ? ` • <span style="color:#b91c1c;">⚠ ${dup} khoản bị 2 NV cùng xin</span>` : ""}</span><span>Tổng ${items.length} khoản thẻ trong ngày</span>`);
+    setHtml(foot, `<span>⏳ Yêu cầu chờ duyệt: <strong>${ids.length}</strong> khoản${unassCnt ? ` • Chưa vào bảng: <strong class="u-c-b45309">${unassCnt}</strong>` : ""}${dup ? ` • <span class="u-c-b91c1c">⚠ ${dup} khoản bị 2 NV cùng xin</span>` : ""}</span><span>Tổng ${items.length} khoản thẻ trong ngày</span>`);
   }
 }
 export async function toggleMyCardClaim(dayNum, id, el) {

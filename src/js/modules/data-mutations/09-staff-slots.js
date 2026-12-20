@@ -167,36 +167,36 @@ export function openStaffSlotModal(idx) {
   const latest = findLatestStaffSwap(m, idxN);
   const mm = String(currentMonth).padStart(2, "0");
   const hist = runs.length
-    ? `<table class="rr-table" style="width:100%;"><thead><tr><th>Ngày</th><th class="left">Người làm</th><th>Số ngày có số liệu</th></tr></thead><tbody>${
-        runs.map(r => `<tr><td class="center" style="white-space:nowrap;">${r.from === r.to ? `${r.from}/${mm}` : `${r.from}–${r.to}/${mm}`}</td><td class="left"><strong>${escXml(r.name)}</strong>${r.kept ? ` <span class="cfg-muted" style="font-size:12px;">(người trước)</span>` : ""}</td><td class="center">${r.days.length}</td></tr>`).join("")
+    ? `<table class="rr-table u-w-100pct"><thead><tr><th>Ngày</th><th class="left">Người làm</th><th>Số ngày có số liệu</th></tr></thead><tbody>${
+        runs.map(r => `<tr><td class="center u-ws-nowrap">${r.from === r.to ? `${r.from}/${mm}` : `${r.from}–${r.to}/${mm}`}</td><td class="left"><strong>${escXml(r.name)}</strong>${r.kept ? ` <span class="cfg-muted u-fs-12px">(người trước)</span>` : ""}</td><td class="center">${r.days.length}</td></tr>`).join("")
       }</tbody></table>`
     : `<div class="cfg-muted">Tháng này STT ${idxN + 1} chưa có số liệu ngày nào.</div>`;
   const defDay = staffSwapDefaultDay();
   const editHtml = canEdit ? `
-    <div style="margin-top:14px; padding:10px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:8px;">
-      <div style="font-weight:700; margin-bottom:6px;">🔁 Người mới vào thay</div>
-      <div class="cfg-muted" style="font-size:12px; margin-bottom:8px;">Các ngày trước ngày bắt đầu vẫn ghi tên ${escXml(st.name || "")}. Từ ngày bắt đầu, số liệu STT ${idxN + 1} tính cho người mới.</div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px;">
-        <label style="font-size:13px;">Tên người mới<input type="text" id="ssmName" maxlength="40" class="yellow-input" style="width:100%;" /></label>
-        <label style="font-size:13px;">Mã NV ERP<input type="text" id="ssmErp" maxlength="60" class="yellow-input" style="width:100%;" /></label>
-        <label style="font-size:13px;">User BCCS2<input type="text" id="ssmBccs" maxlength="180" class="yellow-input" style="width:100%;" /></label>
-        <label style="font-size:13px;">Bắt đầu từ ngày<input type="number" id="ssmFrom" min="1" max="31" value="${defDay}" class="yellow-input" style="width:100%;" /></label>
+    <div class="u-mt-14px_p-10px_b-1px-sol-2c9f">
+      <div class="u-fw-700_mb-6px">🔁 Người mới vào thay</div>
+      <div class="cfg-muted u-fs-12px_mb-8px">Các ngày trước ngày bắt đầu vẫn ghi tên ${escXml(st.name || "")}. Từ ngày bắt đầu, số liệu STT ${idxN + 1} tính cho người mới.</div>
+      <div class="u-d-grid_gtc-repeat-auto-f-baf0">
+        <label class="u-fs-13px">Tên người mới<input type="text" id="ssmName" maxlength="40" class="yellow-input u-w-100pct" /></label>
+        <label class="u-fs-13px">Mã NV ERP<input type="text" id="ssmErp" maxlength="60" class="yellow-input u-w-100pct" /></label>
+        <label class="u-fs-13px">User BCCS2<input type="text" id="ssmBccs" maxlength="180" class="yellow-input u-w-100pct" /></label>
+        <label class="u-fs-13px">Bắt đầu từ ngày<input type="number" id="ssmFrom" min="1" max="31" value="${defDay}" class="yellow-input u-w-100pct" /></label>
       </div>
-      <div style="margin-top:8px; text-align:right;"><button type="button" class="btn-blue btn-sm" data-act-click="submitStaffSlotSwap(${idxN})">✅ Đổi người</button></div>
+      <div class="u-mt-8px_ta-right"><button type="button" class="btn-blue btn-sm" data-act-click="submitStaffSlotSwap(${idxN})">✅ Đổi người</button></div>
     </div>
-    <div style="margin-top:10px; padding:10px; border:1px solid #fde68a; background:#fffbeb; border-radius:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <span style="font-weight:700;">🚪 ${escXml(st.name || "")} nghỉ từ ngày</span>
-      <input type="number" id="ssmLeaveFrom" aria-label="Nghỉ từ ngày" min="1" max="31" value="${defDay}" class="yellow-input" style="width:70px;" />
-      <span class="cfg-muted" style="font-size:12px;">(STT ${idxN + 1} để trống, các ngày trước vẫn ghi tên ${escXml(st.name || "")})</span>
-      <button type="button" class="btn-amber btn-sm" style="margin-left:auto;" data-act-click="submitStaffSlotLeave(${idxN})">Xác nhận nghỉ</button>
+    <div class="u-mt-10px_p-10px_b-1px-sol-b8c0">
+      <span class="u-fw-700">🚪 ${escXml(st.name || "")} nghỉ từ ngày</span>
+      <input type="number" id="ssmLeaveFrom" aria-label="Nghỉ từ ngày" min="1" max="31" value="${defDay}" class="yellow-input u-w-70px" />
+      <span class="cfg-muted u-fs-12px">(STT ${idxN + 1} để trống, các ngày trước vẫn ghi tên ${escXml(st.name || "")})</span>
+      <button type="button" class="btn-amber btn-sm u-ml-auto" data-act-click="submitStaffSlotLeave(${idxN})">Xác nhận nghỉ</button>
     </div>
-    ${latest ? `<div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-      <span class="cfg-muted" style="font-size:12px;">Lần đổi gần nhất: ${escXml(latest.snap.name)} → ${escXml(st.name || "")}</span>
-      <button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" data-act-click="undoLatestStaffSwap(${idxN})">↩️ Hoàn tác lần đổi gần nhất</button>
+    ${latest ? `<div class="u-mt-10px_d-flex_jc-space-6a80">
+      <span class="cfg-muted u-fs-12px">Lần đổi gần nhất: ${escXml(latest.snap.name)} → ${escXml(st.name || "")}</span>
+      <button type="button" class="btn-white btn-sm u-b-1px-solid-fca5a5_c-b91c1c" data-act-click="undoLatestStaffSwap(${idxN})">↩️ Hoàn tác lần đổi gần nhất</button>
     </div>` : ""}
-  ` : `<div class="cfg-muted" style="margin-top:12px;">🔒 Chỉ Quản lý (đã mở khóa Nhân sự) mới đổi người được.</div>`;
+  ` : `<div class="cfg-muted u-mt-12px">🔒 Chỉ Quản lý (đã mở khóa Nhân sự) mới đổi người được.</div>`;
   openV751Modal("staffSlotModal", `👥 STT ${idxN + 1}: ${escXml(st.name || "")} — tháng ${mm}/${currentYear}`, `
-    <div style="font-weight:700; margin-bottom:6px;">Lịch sử trong tháng</div>
+    <div class="u-fw-700_mb-6px">Lịch sử trong tháng</div>
     ${hist}
     ${editHtml}`, 640);
 }

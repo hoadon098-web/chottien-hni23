@@ -1463,7 +1463,7 @@ test("Tier-5 Loop-9 (C18 REPRO-1, C17 REPRO-4, C18 REPRO-4B): tổng tháng kho�
   m.days[4].vals.erp[0] = 100000; m.days[4].staffDenoms[0] = [0,0,1,0,0,0,0,0,0];
   m.days[6].vals.erp[0] = 200000; m.days[6].staffDenoms[0] = [0,1,0,0,0,0,0,0,0];
   sb.$eval(`dbDataRevision++; calcDayRenderCache = null;`);
-  const extractBm = (html) => html.match(/Tiền mặt nộp bán máy<\/div>\s*<div class="sk-val"[^>]*>([^<]*)/)?.[1] || "";
+  const extractBm = (html) => html.match(/Tiền mặt nộp bán máy<\/div>\s*<div class="sk-val[^"]*"[^>]*>([^<]*)/)?.[1] || "";
 
   const h1a = sb.renderSummaryViewCore({ from: 1, to: 5 });
   assert.equal(extractBm(h1a), "100.000 đ");
@@ -1576,8 +1576,8 @@ test("Tier-5 Loop-9 (C18 REPRO-1, C17 REPRO-4, C18 REPRO-4B): tổng tháng kho�
 });
 
 test("Tier-5 Loop-10 (C20 REPRO-1 & REPRO-3A): tổng tháng khoảng cắt từ giữa/cuối chuỗi gộp N-1 (và Hôm nay cuối tuần) không cộng tiền ngày trước, và hd098Modal openSeq hủy đọc file cũ khi mở lại cùng ngày", async () => {
-  const extractBm = (html) => html.match(/Tiền mặt nộp bán máy<\/div>\s*<div class="sk-val"[^>]*>([^<]*)/)?.[1] || "";
-  const extractDv = (html) => html.match(/Tiền mặt nộp dịch vụ<\/div>\s*<div class="sk-val"[^>]*>([^<]*)/)?.[1] || "";
+  const extractBm = (html) => html.match(/Tiền mặt nộp bán máy<\/div>\s*<div class="sk-val[^"]*"[^>]*>([^<]*)/)?.[1] || "";
+  const extractDv = (html) => html.match(/Tiền mặt nộp dịch vụ<\/div>\s*<div class="sk-val[^"]*"[^>]*>([^<]*)/)?.[1] || "";
 
   // 1. C20 REPRO-1: 2-day weekend Hôm nay (06->06) with defaultSatSubmit = "Có"
   const mWk = resetSandboxDayEnv(sb, { day: 6, month: 12, year: 2026 });

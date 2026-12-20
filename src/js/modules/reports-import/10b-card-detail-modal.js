@@ -88,7 +88,7 @@ export function renderCardDetailModal() {
 
   const tbody = document.getElementById("cardDetailTbody");
   if (items.length === 0) {
-    setHtml(tbody, `<tr><td colspan="4" class="center" style="padding:18px; color:var(--muted);">Không còn khoản chi tiết nào của ${escXml(staffName)} trong mục ${escXml(label)}.</td></tr>`);
+    setHtml(tbody, `<tr><td colspan="4" class="center u-p-18px_c-muted">Không còn khoản chi tiết nào của ${escXml(staffName)} trong mục ${escXml(label)}.</td></tr>`);
   } else {
     setHtml(tbody, items.map((it, i) => {
       const options = m.staff.map((_, sIdx) => {
@@ -99,10 +99,10 @@ export function renderCardDetailModal() {
       return `
         <tr>
           <td class="center">${i + 1}</td>
-          <td class="left" style="white-space:normal; word-break:break-word; font-size:11.5px;">${escXml(it.detail || "(Không có mô tả)")}</td>
+          <td class="left u-ws-normal_wb-break-word-08a3">${escXml(it.detail || "(Không có mô tả)")}</td>
           <td><strong>${fmt(it.amount)}</strong></td>
           <td>
-            <div style="display:flex; gap:4px; align-items:center;">
+            <div class="u-d-flex_g-4px_ai-center">
               <select id="sel-reassign-${escXml(cleanIdStr(it.id))}" class="yellow-input" style="min-width:120px;" ${locked ? "disabled" : ""}>${options}</select>
               <button type="button" class="btn-blue btn-sm" ${locked ? "disabled" : ""} data-act-click="reassignCardItem('${escXml(cleanIdStr(it.id))}')">Gán</button>
             </div>
@@ -113,7 +113,7 @@ export function renderCardDetailModal() {
   }
 
   setHtml(document.getElementById("cardDetailFooterInfo"), `
-    <span>Số khoản hiện tại: <strong>${items.length}</strong> | Tổng các khoản: <strong style="color:#1d4ed8;">${fmt(sumItems)} đ</strong></span>
+    <span>Số khoản hiện tại: <strong>${items.length}</strong> | Tổng các khoản: <strong class="u-c-1d4ed8">${fmt(sumItems)} đ</strong></span>
     <span>Giá trị ô trên bảng: <strong>${fmt(d.vals[key][staffIdx])} đ</strong></span>
   `);
 }

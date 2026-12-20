@@ -43,7 +43,7 @@ export function renderDayDepositGridHtml(dv) {
       ];
       const cardsHtml = sec2StaffIndices.length === 0
         ? `<div class="staff-verify-empty-box">
-             <div style="margin-bottom:8px;">🔐 Vui lòng nhập đúng <strong>Mã nhân viên ERP</strong> của bạn để hiển thị Bảng kê tiền nộp cá nhân.</div>
+             <div class="u-mb-8px">🔐 Vui lòng nhập đúng <strong>Mã nhân viên ERP</strong> của bạn để hiển thị Bảng kê tiền nộp cá nhân.</div>
              <button type="button" class="btn-blue btn-sm" data-act-click="openStaffErpUnlockModal(true)">🔑 Nhập Mã nhân viên</button>
            </div>`
         : sec2StaffIndices.map(sIdx => {
@@ -81,24 +81,24 @@ export function renderDayDepositGridHtml(dv) {
                   </div>
                 </div>
                 <div class="staff-amt-right">
-                  <div style="display:flex; align-items:center; gap:5px;">
+                  <div class="u-d-flex_ai-center_g-5px">
                     <span class="staff-total-pill ${diffCls}">${fmt(dv.c.staffNop[sIdx])} đ</span>
                     ${!sec2ReadOnly && dv.c.staffNop[sIdx] > 0 ? `<button type="button" class="btn-clear-denom" data-act-click="clearStaffDenoms(${dv.dayNum},${sIdx})" title="Xóa trắng toàn bộ số tờ đã nhập của ${escXml(st.name)}">✕</button>` : ""}
                   </div>
-                  <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+                  <div class="u-d-flex_ai-center_g-5px_f-410e">
                     <span class="staff-diff-tag ${diffCls}">${diffLabel}</span>
                     ${!dv.isStaffRole && hasRealDiff ? (isDiffAppr
-                      ? `<span class="fs-min12" style="color:#15803d; font-weight:700; background:#dcfce7; border:1px solid #86efac; padding:2px 7px; border-radius:999px;" title="Quản lý đã duyệt khoản chênh lệch này">✓ Đã duyệt</span>`
-                      : (!dv.isLocked ? `<button type="button" class="btn-green btn-sm fs-min12" style="padding:2px 8px; min-height:24px;" data-act-click="mgrTodoApproveDiff(${dv.dayNum},${sIdx},true)" title="Duyệt khoản chênh lệch tiền mặt của ${escXml(st.name)}">✓ Duyệt lệch</button>` : "")) : ""}
+                      ? `<span class="fs-min12 u-c-15803d_fw-700_b-dcfce7-cfc8" title="Quản lý đã duyệt khoản chênh lệch này">✓ Đã duyệt</span>`
+                      : (!dv.isLocked ? `<button type="button" class="btn-green btn-sm fs-min12 u-p-2px-8px_mh-24px" data-act-click="mgrTodoApproveDiff(${dv.dayNum},${sIdx},true)" title="Duyệt khoản chênh lệch tiền mặt của ${escXml(st.name)}">✓ Duyệt lệch</button>` : "")) : ""}
                     <button type="button" class="btn-print-staff-slip" data-act-click="openStaffSlipModal(${dv.dayNum},${sIdx})" title="Xem trước &amp; In phiếu chốt tiền ca của ${escXml(fullName)} (gồm các mục phát sinh, tiền mặt bàn giao &amp; mệnh giá)">🖨 In phiếu</button>
                   </div>
                 </div>
               </div>
               <table>
                 <colgroup>
-                  <col style="width:34%;" />
-                  <col style="width:24%;" />
-                  <col style="width:42%;" />
+                  <col class="u-w-34pct" />
+                  <col class="u-w-24pct" />
+                  <col class="u-w-42pct" />
                 </colgroup>
                 <thead><tr><th>Mệnh giá</th><th>Số tờ</th><th>Thành tiền</th></tr></thead>
                 <tbody>
@@ -121,7 +121,7 @@ export function renderDayDepositGridHtml(dv) {
                 if (!stParts.length) return "";
                 return `
                   <div class="staff-card-note-box">
-                    <div style="font-size:12px; color:#92400e; white-space:pre-wrap;">📝 ${escXml(stParts.join("; "))}</div>
+                    <div class="u-fs-12px_c-92400e_ws-pre-wrap">📝 ${escXml(stParts.join("; "))}</div>
                   </div>
                 `;
               })()}
@@ -155,9 +155,9 @@ export function renderDayManagerBottomHtml(dv) {
         <div class="card-title"><span>III. Bảng kê chốt tiền tổng<span class="collapse-sum"> — ${fmt(dv.c.tongNopNV)} đ • lệch ${fmtSigned(dv.c.tongDiffNV)}</span></span>${secCollapseBtnHtml("sec3")}</div>
         <table>
           <colgroup>
-            <col style="width:36%;" />
-            <col style="width:26%;" />
-            <col style="width:38%;" />
+            <col class="u-w-36pct" />
+            <col class="u-w-26pct" />
+            <col class="u-w-38pct" />
           </colgroup>
           <thead><tr><th>Mệnh giá</th><th>Tổng tờ</th><th>Thành tiền</th></tr></thead>
           <tbody>
@@ -234,9 +234,9 @@ export function renderDayManagerBottomHtml(dv) {
         <p class="debt-nopday-hint">💡 Hôm nào đi nộp tiền 2 lần: nhập số tiền <strong>đã nộp trước</strong> trong ngày vào 2 ô trên (ERP và 098). App trừ số này vào <strong>Tổng công nợ</strong> của ngày đó. Ngày nộp 1 lần thì để trống.</p>
 
         ${dv.c.meta.isSat ? `
-          <div style="margin-top:8px; padding:8px; background:var(--warn-bg); border-radius:6px;">
-            <label style="font-weight:700;">Sáng Thứ 7 có nộp tiền không?</label>
-            <select ${dv.mgrDisAttr} class="yellow-input" style="margin-top:4px;" data-act-change="updDayMeta(${dv.dayNum},'satSubmit',this.value)">
+          <div class="u-mt-8px_p-8px_b-warn-bg_br-6px">
+            <label class="u-fw-700">Sáng Thứ 7 có nộp tiền không?</label>
+            <select ${dv.mgrDisAttr} class="yellow-input u-mt-4px" data-act-change="updDayMeta(${dv.dayNum},'satSubmit',this.value)">
               <option value="" ${dv.d.satSubmit===""?"selected":""}>Theo mặc định (${escXml(dv.m.defaultSatSubmit)})</option>
               <option value="Có" ${dv.d.satSubmit==="Có"?"selected":""}>Có nộp (không dồn N-2)</option>
               <option value="Không" ${dv.d.satSubmit==="Không"?"selected":""}>Không nộp (dồn nợ sang CN)</option>
@@ -258,23 +258,23 @@ export function renderDayManagerBottomHtml(dv) {
             <div class="mgr-staff-notes-panel">
               <div class="mgr-staff-notes-head">
                 <span>📋 Tổng hợp ghi chú của nhân viên trong ca (${stNotesList.length})</span>
-                ${stNotesList.length > 0 && !dv.isLocked ? `<button type="button" class="btn-white btn-sm" style="border:1px solid #7dd3fc; color:#0369a1;" data-act-click="appendStaffNotesToManagerNote(${dv.dayNum})" title="Gộp nhanh toàn bộ ghi chú của nhân viên vào khung Ghi chú cuối ca của Quản lý">⬇ Chép vào ghi chú ca</button>` : ""}
+                ${stNotesList.length > 0 && !dv.isLocked ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-7dd3fc_c-0369a1" data-act-click="appendStaffNotesToManagerNote(${dv.dayNum})" title="Gộp nhanh toàn bộ ghi chú của nhân viên vào khung Ghi chú cuối ca của Quản lý">⬇ Chép vào ghi chú ca</button>` : ""}
               </div>
               ${stNotesList.length === 0
-                ? `<div style="font-size:11.5px; color:#475569; font-style:italic;">Chưa có nhân viên nào ghi chú riêng trong ca này.</div>`
+                ? `<div class="u-fs-11_5px_c-475569_fs-italic">Chưa có nhân viên nào ghi chú riêng trong ca này.</div>`
                 : stNotesList.map(item => `
                     <div class="mgr-staff-note-row">
                       <span class="mgr-staff-note-tag" style="background:${item.color};">${escXml(item.name)}</span>
-                      <span style="flex:1; color:#0f172a; white-space:pre-wrap;">${escXml(item.text)}</span>
-                      ${!dv.isLocked ? `<button type="button" class="btn-white btn-sm" style="border:1px solid #fecaca; color:#b91c1c; padding:2px 8px; min-height:28px; font-size:12px; flex-shrink:0;" data-act-click="updStaffNote(${dv.dayNum},${item.sIdx},'')" title="Xóa ghi chú của ${escXml(item.name)} (hỗ trợ Ctrl+Z hoàn tác)">✕ Xóa</button>` : ""}
+                      <span class="u-f-1_c-0f172a_ws-pre-wrap">${escXml(item.text)}</span>
+                      ${!dv.isLocked ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-fecaca_c-b91-0f16" data-act-click="updStaffNote(${dv.dayNum},${item.sIdx},'')" title="Xóa ghi chú của ${escXml(item.name)} (hỗ trợ Ctrl+Z hoàn tác)">✕ Xóa</button>` : ""}
                     </div>
                   `).join("")}
             </div>
           `;
         })()}
 
-        <div style="margin-top:10px;">
-          <label style="font-weight:600;">Ghi chú cuối ca của Quản lý:</label>
+        <div class="u-mt-10px">
+          <label class="u-fw-600">Ghi chú cuối ca của Quản lý:</label>
           <textarea class="note-textarea" rows="4" aria-label="Ghi chú ngày (lý do chênh lệch, bàn giao ca)" data-fid="meta-${dv.dayNum}-note" ${dv.disAttr} placeholder="Nhập lý do chênh lệch, bàn giao ca hoặc ghi chú nhiều dòng..." data-act-change="updDayMeta(${dv.dayNum},'note',this.value)">${escXml(typeof dv.d.note === "string" ? dv.d.note : "")}</textarea>
         </div>
       </div>
@@ -284,9 +284,9 @@ export function renderDayManagerBottomHtml(dv) {
     <div class="card print-a5-portrait" id="print-zone">
       <div class="card-title no-print">
         <span>V. Chia mệnh giá &amp; in giấy nộp tiền ngân hàng MB</span>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <div class="u-d-flex_g-6px_fw-wrap">
           <button class="btn-blue btn-sm admin-only-ui" ${dv.mgrDisAttr} data-act-click="autoFillRemainingToDV(${dv.dayNum})" title="Tự động điền toàn bộ số tờ còn lại vào phiếu Dịch vụ">⇄ Bù phần còn lại → DV</button>
-          <button class="btn-white btn-sm admin-only-ui" ${dv.mgrDisAttr} style="border:1px solid var(--border);" data-act-click="resetSplit(${dv.dayNum})">Đặt lại mặc định</button>
+          <button class="btn-white btn-sm admin-only-ui u-b-1px-solid-border" ${dv.mgrDisAttr} data-act-click="resetSplit(${dv.dayNum})">Đặt lại mặc định</button>
           <button class="btn-dark btn-sm" data-act-click="printSlips()">🖨 In giấy nộp tiền</button>
         </div>
       </div>

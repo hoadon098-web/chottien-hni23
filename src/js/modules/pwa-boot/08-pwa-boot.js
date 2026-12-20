@@ -419,10 +419,10 @@ export function installSingleWriterTabGuard() {
         el.id = "otherTabOverlay";
         el.setAttribute("role", "alertdialog");
         el.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:16px;";
-        setHtml(el, '<div style="background:#fff;border-radius:12px;max-width:420px;padding:20px;text-align:center;font-size:15px;line-height:1.5;">'
-          + '<div style="font-size:34px;">🗂️</div><strong>Ứng dụng đang mở ở tab khác</strong>'
-          + '<p style="margin:8px 0 14px;color:#475569;">Để không ghi đè số liệu của nhau, mỗi trình duyệt chỉ sửa ở 1 tab. Tab này tạm khóa, mọi thay đổi ở đây sẽ không được lưu.</p>'
-          + '<button type="button" class="btn-blue" style="min-height:44px;width:100%;" id="otherTabTakeOverBtn">Dùng tab này (tải lại)</button></div>');
+        setHtml(el, '<div class="u-b-fff_br-12px_mw-420px_p-e1d0">'
+          + '<div class="u-fs-34px">🗂️</div><strong>Ứng dụng đang mở ở tab khác</strong>'
+          + '<p class="u-m-8px-0-14px_c-475569">Để không ghi đè số liệu của nhau, mỗi trình duyệt chỉ sửa ở 1 tab. Tab này tạm khóa, mọi thay đổi ở đây sẽ không được lưu.</p>'
+          + '<button type="button" class="btn-blue u-mh-44px_w-100pct" id="otherTabTakeOverBtn">Dùng tab này (tải lại)</button></div>');
         document.body.appendChild(el);
         const btn = document.getElementById("otherTabTakeOverBtn");
         if (btn) btn.addEventListener("click", function () { try { location.reload(); } catch (e) { swallow(e, "08-pwa-boot:424"); } });

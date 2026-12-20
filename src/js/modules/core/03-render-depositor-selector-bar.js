@@ -64,21 +64,21 @@ export function renderDepositorManagerList() {
   const curDep = getSelectedDepositor();
   setHtml(box, all.map(dep => `
     <div class="dep-list-item">
-      <div style="min-width:0;">
+      <div class="u-mw-0">
         <div>
           <strong>${escXml(dep.fullNameVN)}</strong>
           <span class="${dep.isCustom ? "dep-badge-custom" : "dep-badge-default"}">${dep.isCustom ? "Tùy chỉnh" : "Mặc định sẵn"}</span>
         </div>
-        <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
+        <div class="u-fs-11_5px_c-64748b_mt-2px">
           CCCD: <strong>${escXml(dep.idNo || "—")}</strong> • Cấp: ${escXml(dep.issuedDate || "—")} (${escXml(dep.placeVN || "—")}) • SĐT: ${escXml(dep.phone || "—")}
         </div>
       </div>
-      <div style="display:flex; gap:5px; flex-shrink:0;">
-        <button type="button" class="btn-white btn-sm" style="border:1px solid #93c5fd; color:#1d4ed8;" data-dep-id="${escXml(dep.id)}" data-act-click="editCustomDepositor(this.dataset.depId)">${dep.isCustom || dep.hasSavedInfo ? "✏️ Sửa" : "✏️ Bổ sung"}</button>
-        ${dep.isCustom ? `<button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" data-dep-id="${escXml(dep.id)}" data-act-click="deleteCustomDepositor(this.dataset.depId)">🗑️ Xóa</button>` : ""}
+      <div class="u-d-flex_g-5px_fs-0">
+        <button type="button" class="btn-white btn-sm u-b-1px-solid-93c5fd_c-1d4ed8" data-dep-id="${escXml(dep.id)}" data-act-click="editCustomDepositor(this.dataset.depId)">${dep.isCustom || dep.hasSavedInfo ? "✏️ Sửa" : "✏️ Bổ sung"}</button>
+        ${dep.isCustom ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-fca5a5_c-b91c1c" data-dep-id="${escXml(dep.id)}" data-act-click="deleteCustomDepositor(this.dataset.depId)">🗑️ Xóa</button>` : ""}
         ${curDep && curDep.id === dep.id
           ? `<button type="button" class="btn-green btn-sm" disabled>✓ Đang chọn</button>`
-          : `<button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-dep-id="${escXml(dep.id)}" data-act-click="updDepositor(this.dataset.depId); closeDepositorManagerModal()">Chọn</button>`}
+          : `<button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-dep-id="${escXml(dep.id)}" data-act-click="updDepositor(this.dataset.depId); closeDepositorManagerModal()">Chọn</button>`}
       </div>
     </div>
   `).join(""));
@@ -191,7 +191,7 @@ export function renderDepositorSelectorBar() {
       <select id="selDepositor" ${depDis} data-act-change="updDepositor(this.value)">
         ${allDeps.map(item => `<option value="${escXml(item.id)}" ${dep.id === item.id ? "selected" : ""}>${escXml(item.fullNameVN)}</option>`).join("")}
       </select>
-      <button type="button" class="btn-white btn-sm admin-only-ui" style="border:1px solid #cbd5e1; color:#1d4ed8;" data-act-click="openDepositorManagerModal(true)" title="Nhập / sửa CCCD, ngày cấp, nơi cấp, SĐT, địa chỉ của người nộp tiền">✏️ Thêm / Sửa</button>
+      <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-cbd5e1_c-1d4ed8" data-act-click="openDepositorManagerModal(true)" title="Nhập / sửa CCCD, ngày cấp, nơi cấp, SĐT, địa chỉ của người nộp tiền">✏️ Thêm / Sửa</button>
       ${idSummary}
     </div>
   `;
@@ -256,7 +256,7 @@ export function renderMbSlipPrintPage({ kind, dateStr, splitArr, sumAmount }) {
         <div class="mbx-ln">${escXml(MB_SLIP_DETAIL[kind] || "")}</div>
         <div class="mbx-list-title">BẢNG KÊ TIỀN NỘP (LIST OF CURRENCY)</div>
         <table class="mbx-tbl">
-          <colgroup><col style="width:37%"><col style="width:26%"><col style="width:37%"></colgroup>
+          <colgroup><col class="u-w-37pct"><col class="u-w-26pct"><col class="u-w-37pct"></colgroup>
           <thead><tr><th>Mệnh giá<br/>Denomination</th><th>Số lượng<br/>Quantity</th><th>Thành tiền<br/>Amount</th></tr></thead>
           <tbody>
             ${DENOMS.map((den, i) => {

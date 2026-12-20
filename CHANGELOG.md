@@ -2,6 +2,17 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V22.1
+
+Bản tái cấu trúc tầng (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **Bỏ hẳn cổng gọi ngược (121 → 0):** xóa `core/ports.js` và `ports-bind.js`. Mọi module giờ import thẳng nhau và đồ thị import vẫn **không có vòng nào**. Kiểu của mọi lời gọi đi thẳng theo hàm thật, không còn lớp gắn hàm lúc nạp app.
+- **Đợt 1, hàm dữ liệu xuống tầng lõi:** các hàm hỏi trạng thái được nhiều nơi dùng chuyển vào `core/`: vai trò phiên (`core/session-role.js`: `isRealStaffAccount`, `isStaffCloudAccount`, `isManagerActingAsStaff`…), NV đang sửa (`core/staff-self-edit.js`: `getActiveStaffSelfEditIdx`, `getStaffWriterSlots`…), cấu hình Cloud (`core/cloud-config.js`: `getSavedCloudConfig`, `getCloudStoreId`, `safeStorageSet`…), và `isDayLocked` vào `core/02-month-day-calc.js`.
+- **Đợt 2, 10 tín hiệu thay cho gọi ngược (`core/signals.js`):** tầng dưới (dữ liệu, đồng bộ, phiên đăng nhập) không gọi thẳng hàm vẽ giao diện / đẩy Cloud nữa mà phát tín hiệu: `render`, `renderTabs`, `cloudStatus`, `cloudPushNow`, `cloudPushSoon`, `localChanged`, `staffDirty`, `cloudVersion`, `cloudReconnected`, `storageFull`. Module tầng trên tự đăng ký nghe (`onSignal`) ngay trong file của mình. Tín hiệu chạy đồng bộ, nên thứ tự làm việc y như trước.
+- **Đợt 3, tách file nhiều tầng:** file vừa có hàm tầng thấp (hỏi trạng thái, tính toán) vừa có hàm tầng cao (hộp thoại, vẽ lại) được tách thành các file nhỏ cùng thư mục, mỗi file một tầng (tên file theo hàm chính, vd `undo-auth-admin/06-end-staff-session.js`). Hàm nhỏ bị kẹp giữa hai tầng được chuyển sang file cùng thư mục mà nó làm việc cùng nhiều nhất. Tổng cộng 42 file mới.
+- **Khối tải lười tự khai báo:** mỗi file thuộc khối tải lười ghi `// @chunk reports|export|admin` ở dòng đầu (`bundle-modules.mjs`, `bundle-test.mjs` đọc dòng này), không còn danh sách tên file trong công cụ build.
+- **Luật J mới:** cấm vòng import, cấm dùng lại `core/ports.js` / `ports-bind.js`; tên tín hiệu phải nằm trong danh sách của `core/signals.js`, mỗi tín hiệu được phát phải có nơi nghe và mỗi tín hiệu trong danh sách phải còn nơi phát.
+
 ## Điểm mới V22.0
 
 Bản nâng chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):

@@ -33,7 +33,7 @@ export function renderCloudSetupSummary() {
         + `<b>Mã kho</b><span>${escXml(storeId)}</span>`
         + (cloudUser && cloudUser.email ? `<b>Tài khoản</b><span>${escXml(cloudUser.email)}</span>` : ""));
     } else {
-      setHtml(sumEl, `<span style="grid-column:1/-1; color:#b45309; font-weight:600;">⚠️ Máy này chưa kết nối Firebase. Bấm "Thay đổi kết nối" để dán mã.</span>`);
+      setHtml(sumEl, `<span class="u-gc-1--1_c-b45309_fw-600">⚠️ Máy này chưa kết nối Firebase. Bấm "Thay đổi kết nối" để dán mã.</span>`);
     }
   }
   const editBox = document.getElementById("cloudSetupEditBox");
@@ -162,9 +162,9 @@ export function renderCloudSetupLockState() {
           <span class="cls-pill">🔑 apiKey: ••••••••••••</span>
           <span class="cls-pill">🌐 Database URL: ••••••••••••</span>
         </div>
-        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+        <div class="u-d-flex_g-8px_jc-center_fw-wrap">
           <button type="button" class="btn-amber" data-act-click="openStaffPwModal()">🔒 Đặt Mật khẩu Quản lý ngay (Khuyên dùng)</button>
-          <button type="button" class="btn-white" style="border:1px solid #cbd5e1; color:#334155;" data-act-click="unlockCloudSetupPanel()">👁️ Tạm hiện cấu hình (chỉ lần này)</button>
+          <button type="button" class="btn-white u-b-1px-solid-cbd5e1_c-334155" data-act-click="unlockCloudSetupPanel()">👁️ Tạm hiện cấu hình (chỉ lần này)</button>
         </div>
       `);
     }
