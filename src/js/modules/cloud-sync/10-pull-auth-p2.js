@@ -150,7 +150,7 @@ export function applyCloudBranchesToLocal(branches) {
 }
 /**
  * @param {boolean} silent
- * @param {any} [opts]
+ * @param {{ recentOnly?: boolean }} [opts]
  */
 export async function pullAllCloudToLocal(silent, opts) {
   if (!fbDb || !cloudUser) return false;

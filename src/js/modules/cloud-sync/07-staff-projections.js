@@ -28,7 +28,7 @@ export function cloudProjCacheGet(key) {
 }
 /**
  * @param {string} [mk]
- * @param {any} [dk]
+ * @param {string} [dk]
  */
 export function clearCloudProjWriteCache(mk, dk) {
   if (!mk) { cloudProjWriteCache.clear(); return; }
@@ -42,11 +42,11 @@ export function clearCloudProjWriteCache(mk, dk) {
 
 /**
  * @param {string} storeId
- * @param {any} mk
+ * @param {string} mk
  * @param {any} metaObjOpt
  * @param {Record<string, any>} dayMapOpt
- * @param {any[]} deletedDksOpt
- * @param {any} whoOpt
+ * @param {string[] | null} deletedDksOpt
+ * @param {string} whoOpt
  */
 export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, dayMapOpt, deletedDksOpt, whoOpt) {
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode || !isValidMonthKey(mk)) return false;
@@ -259,8 +259,8 @@ export function scrubLegacyMonthsForStaff(rawMonths) {
 }
 
 /**
- * @param {any} mk
- * @param {any} metaStaffNode
+ * @param {string} mk
+ * @param {CloudPayloadNode | null} metaStaffNode
  */
 export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
   if (!isValidMonthKey(mk) || !metaStaffNode || typeof metaStaffNode.payload !== "string") return { changed: false, needsPushBack: false };
@@ -282,7 +282,7 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
 }
 
 /**
- * @param {any} mk
+ * @param {string} mk
  * @param {string | number} dk
  * @param {HniDay} remoteDayRaw
  * @param {HniDay} baseDayObj
@@ -290,7 +290,7 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
  * @param {HniDay} localClean
  * @param {string} localCleanStr
  * @param {any} localUndo
- * @param {any} keepSlot
+ * @param {number} keepSlot
  * @param {any[]} writerSlots
  */
 export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocalChanges, localClean, localCleanStr, localUndo, keepSlot, writerSlots, remoteSlotKnown = true, hasBase = true) {
@@ -312,7 +312,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
             ? Math.max(0, Math.round(slotProjNode.slotMergedAt))
             : (Number(slotProjNode.updatedAt) || 0);
           if (!stNodeCached || projTs >= stTs) {
-            sp.ccqApplied.forEach((/** @type {any} */ c) => {
+            sp.ccqApplied.forEach((/** @type {Record<string, any>} */ c) => {
               const it = c && c.id ? ccqById.get(c.id) : null;
               const amt = clampMoneyInt(c?.amount);
               if (it && ((it.status === "applied" && it.assignedStaffIdx !== keepSlot) || it.status === "skipped")
@@ -381,9 +381,9 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
 }
 
 /**
- * @param {any} mk
- * @param {any} dk
- * @param {any} pubNode
+ * @param {string} mk
+ * @param {string} dk
+ * @param {CloudPayloadNode | null} pubNode
  */
 export function applyRemoteDayPublicNode(mk, dk, pubNode) {
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !pubNode || typeof pubNode.payload !== "string") return { changed: false, needsPushBack: false };
@@ -419,8 +419,8 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     const pendArr = (typeof readStaffPendingSlots === "function") ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : [];
     const hasLocalChanges = (!baseDayStr && hasSingleDayMeaningfulData(localClean))
       || (!!baseDayStr && localCleanStr !== baseDayStr)
-      || pendArr.some((/** @type {any} */ s) => hasStaffSlotMeaningfulDiff(localClean, remoteDay, s));
-    const remoteSlotKnown = !!baseDayStr || writerSlots.every((/** @type {any} */ ws) => {
+      || pendArr.some((/** @type {number} */ s) => hasStaffSlotMeaningfulDiff(localClean, remoteDay, s));
+    const remoteSlotKnown = !!baseDayStr || writerSlots.every((/** @type {number} */ ws) => {
       const pn = cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(ws)];
       return !!(pn && typeof pn.payload === "string");
     });
@@ -431,10 +431,10 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
 }
 
 /**
- * @param {any} mk
- * @param {any} dk
- * @param {any} slot
- * @param {any} slotNode
+ * @param {string} mk
+ * @param {string} dk
+ * @param {number} slot
+ * @param {CloudPayloadNode | null} slotNode
  */
 export function applyRemoteDaySlotProjectionNode(mk, dk, slot, slotNode) {
   const s = Number(slot);

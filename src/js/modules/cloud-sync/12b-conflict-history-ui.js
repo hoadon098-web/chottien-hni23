@@ -29,7 +29,7 @@ let centerTab = "conflicts";
 const storeIdNow = () => { try { return getCloudStoreId(getSavedCloudConfig()) || ""; } catch { return ""; } };
 const canUseCloud = () => !!(fbDb && cloudUser && !managerPreviewStaffMode);
 const isManagerLike = () => { try { return !isStaffCloudAccount(); } catch { return false; } };
-const vnTime = (/** @type {any} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+const vnTime = (/** @type {number | string} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
 const dayLabel = (/** @type {string} */ mk, /** @type {string} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
 /**
  * @param {string | number} mk
@@ -160,13 +160,13 @@ function renderRecord(rec, idx) {
   const who = rec.who ? escXml(displayLoginName(rec.who)) : "máy này";
   const labelA = rec.kind === "conflict" ? `Số máy ${who}` : "Bản đã cất";
   const labelB = "Số máy khác (Cloud)";
-  const opt = (/** @type {any} */ ri, /** @type {string} */ side, /** @type {string} */ label, /** @type {HniDayCell} */ c, /** @type {any} */ val, /** @type {any} */ cur) => {
+  const opt = (/** @type {number} */ ri, /** @type {string} */ side, /** @type {string} */ label, /** @type {HniDayCell} */ c, /** @type {any} */ val, /** @type {any} */ cur) => {
     const isCur = val === cur;
     const act = isCur ? `<span class="cf-cur">✓ đang dùng</span>`
       : (locked ? "" : `<button type="button" class="btn-white btn-sm" data-act-click="applyConflictCell(${idx}, ${ri}, '${side}')">Dùng số này</button>`);
     return `<div class="cf-opt${isCur ? " is-cur" : ""}"><small>${label}</small><b>${escXml(formatDayCellValue(c, val))}</b>${act}</div>`;
   };
-  const body = rows.length ? rows.map((/** @type {any} */ r, /** @type {any} */ ri) => `<div class="cf-row">
+  const body = rows.length ? rows.map((/** @type {{ c: HniDayCell, now: any, a: any, b: any }} */ r, /** @type {any} */ ri) => `<div class="cf-row">
       <div class="cf-row-label"><b>${escXml(describeDayCell(r.c, names))}</b><span>Hiện tại: <b>${escXml(formatDayCellValue(r.c, r.now))}</b></span></div>
       <div class="cf-opts">${opt(ri, "a", labelA, r.c, r.a, r.now)}${rec.kind === "conflict" ? opt(ri, "b", labelB, r.c, r.b, r.now) : ""}</div>
     </div>`).join("") : `<p class="cf-empty">Không còn ô nào khác với số hiện tại.</p>`;
@@ -211,7 +211,7 @@ export function renderConflictCenter() {
 
 /**
  * @param {string | number} mk
- * @param {any} dk
+ * @param {string} dk
  * @param {HniDayCell} c
  * @param {any} value
  * @param {string} why
@@ -231,8 +231,8 @@ function setDayCellAndSave(mk, dk, c, value, why) {
 }
 
 /**
- * @param {any} idx
- * @param {any} rowIdx
+ * @param {number} idx
+ * @param {number} rowIdx
  * @param {string} side
  */
 export function applyConflictCell(idx, rowIdx, side) {
@@ -247,7 +247,7 @@ export function applyConflictCell(idx, rowIdx, side) {
 }
 
 /**
- * @param {any} idx
+ * @param {number} idx
  */
 export async function dismissConflictRecord(idx) {
   const rec = getAllConflictRecords()[Number(idx)];
@@ -263,7 +263,7 @@ export async function dismissConflictRecord(idx) {
 }
 
 /**
- * @param {any} i
+ * @param {number} i
  */
 export function undoHistoryEntry(i) {
   const h = historyView;

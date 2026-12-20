@@ -249,6 +249,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V22.2` | 12/2026 | Bản bổ sung kiểu dữ liệu cho mã đồng bộ Cloud bên trong, không đổi cách dùng. |
 | `V22.1` | 12/2026 | Bản sắp lại cấu trúc mã nguồn bên trong, không đổi cách dùng. |
 | `V22.0` | 12/2026 | Bản nâng chất lượng mã nguồn bên trong, không đổi cách dùng. |
 | `V21.5` | 12/2026 | Bản tái cấu trúc mã nguồn bên trong, không đổi cách dùng. |

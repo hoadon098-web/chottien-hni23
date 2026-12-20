@@ -13,7 +13,7 @@ import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.
 import { clearPendingDirtyMetaMonth, getRecentlyResetMetaBase, readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMetaBaselines, readPendingResetMonths, readRecentlyResetMetaBasesObj } from "./01-cloud-config-core.js";
 
 /**
- * @param {any} mk
+ * @param {string} mk
  * @param {string} valStr
  */
 export function setRecentlyResetMetaBase(mk, valStr) {
@@ -27,7 +27,7 @@ export function setRecentlyResetMetaBase(mk, valStr) {
   } catch (e) { swallow(e, "01-cloud-config-core:85"); }
 }
 /**
- * @param {string} mk
+ * @param {string | number} mk
  */
 export function deleteRecentlyResetMetaBase(mk) {
   cloudRecentlyResetMetaBases.delete(mk);
@@ -41,7 +41,7 @@ export function deleteRecentlyResetMetaBase(mk) {
   } catch (e) { swallow(e, "01-cloud-config-core:96"); }
 }
 /**
- * @param {any} mk
+ * @param {string | number} mk
  */
 export function addPendingDirtyMetaMonth(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -53,7 +53,7 @@ export function addPendingDirtyMetaMonth(mk) {
   }
 }
 /**
- * @param {any} mk
+ * @param {string} mk
  */
 export function markMonthRecentlyReset(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -68,7 +68,7 @@ export function markMonthRecentlyReset(mk) {
   clearPendingDirtyMetaMonth(mk);
 }
 /**
- * @param {string} mk
+ * @param {string | number} mk
  */
 export function buildInheritedMetaBaselineForMonth(mk) {
   const tpl = (typeof getInheritedTemplateForNewMonth === "function")
@@ -88,7 +88,7 @@ export function buildInheritedMetaBaselineForMonth(mk) {
   });
 }
 /**
- * @param {any} mk
+ * @param {string | number} mk
  * @param {any} m
  */
 export function hasMonthCustomMeta(mk, m) {
@@ -128,7 +128,7 @@ export function hasAnyCustomMetaOrDirtyStaff(dbObj) {
   return false;
 }
 /**
- * @param {any} mk
+ * @param {string} mk
  */
 export function markMonthResetPendingForCloud(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -146,7 +146,7 @@ export function markMonthResetPendingForCloud(mk) {
   } catch (e) { swallow(e, "01-cloud-config-core:199"); }
 }
 /**
- * @param {any} mk
+ * @param {string} mk
  */
 export function markMonthPrunePendingForCloud(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -156,7 +156,7 @@ export function markMonthPrunePendingForCloud(mk) {
 /**
  * @param {string | number} mk
  * @param {string | number} dk
- * @param {any} [opts]
+ * @param {{ keepDayBase?: boolean }} [opts]
  */
 export function clearCloudDayCaches(mk, dk, opts) {
   const dStr = String(dk);

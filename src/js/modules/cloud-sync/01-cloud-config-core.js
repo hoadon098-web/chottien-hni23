@@ -33,7 +33,7 @@ export function readRecentlyResetMetaBasesObj() {
   } catch { return {}; }
 }
 /**
- * @param {string} mk
+ * @param {string | number} mk
  */
 export function getRecentlyResetMetaBase(mk) {
   if (cloudRecentlyResetMetaBases.has(mk)) return cloudRecentlyResetMetaBases.get(mk);
@@ -54,7 +54,7 @@ export function readPendingDirtyMetaMonths() {
   try { const a = JSON.parse(lsGet(PENDING_DIRTY_META_MONTHS_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
 }
 /**
- * @param {any} mk
+ * @param {string | number} mk
  */
 export function clearPendingDirtyMetaMonth(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -83,7 +83,7 @@ export function readPendingPruneMonths() {
   try { const a = JSON.parse(lsGet(PENDING_MONTH_PRUNES_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
 }
 /**
- * @param {any} mk
+ * @param {string | number} mk
  */
 export function clearPendingMonthPruneForCloud(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -91,7 +91,7 @@ export function clearPendingMonthPruneForCloud(mk) {
   try { if (arr.length) lsSetStrict(PENDING_MONTH_PRUNES_KEY, JSON.stringify(arr)); else lsRemove(PENDING_MONTH_PRUNES_KEY); } catch (e) { swallow(e, "01-cloud-config-core:224"); }
 }
 /**
- * @param {any} mk
+ * @param {string} mk
  */
 export function isMonthPendingPruneOrPruned(mk) {
   if (!isValidMonthKey(mk)) return false;
@@ -99,8 +99,8 @@ export function isMonthPendingPruneOrPruned(mk) {
   return readPendingPruneMonths().includes(mk);
 }
 /**
- * @param {any} dKey
- * @param {any} meta
+ * @param {string} dKey
+ * @param {{ clientId?: string, updatedAt?: number, payload?: string, allowPayloadMatch?: boolean } | null} meta
  */
 export function recordSelfDeletedDayNode(dKey, meta) {
   if (!dKey || !meta || typeof meta !== "object") return null;
@@ -120,8 +120,8 @@ export function recordSelfDeletedDayNode(dKey, meta) {
   return entry;
 }
 /**
- * @param {any} dKey
- * @param {any} entry
+ * @param {string} dKey
+ * @param {CloudSelfDeletedEntry | null} entry
  */
 export function removeSelfDeletedDayEntry(dKey, entry) {
   if (!dKey || !entry) return;
@@ -145,7 +145,7 @@ export function clearAllowPayloadMatchSelfDeletes(dKey) {
 }
 /**
  * @param {string} dKey
- * @param {any} val
+ * @param {CloudPayloadNode | null} val
  */
 export function isSelfDeletedDayEcho(dKey, val) {
   const prev = cloudSelfDeletedDayNodes.get(dKey);

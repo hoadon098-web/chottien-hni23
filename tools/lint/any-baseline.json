@@ -1,0 +1,32 @@
+{
+  "total": 128,
+  "files": {
+    "cloud-sync/01-has-month-custom-meta.js": 2,
+    "cloud-sync/02-firebase-sdk-session.js": 3,
+    "cloud-sync/03-apply-cloud-security-payload-obj.js": 3,
+    "cloud-sync/03-apply-parsed-cloud-base-map.js": 2,
+    "cloud-sync/03-conflict-backup.js": 1,
+    "cloud-sync/03-persist-cloud-base-map.js": 2,
+    "cloud-sync/04-cloud-profile-file.js": 4,
+    "cloud-sync/05-login-gate-signout.js": 1,
+    "cloud-sync/06-schedule-safe-remote-uirefresh.js": 5,
+    "cloud-sync/07-staff-projections.js": 11,
+    "cloud-sync/08-staff-active-slot.js": 4,
+    "cloud-sync/10-on-cloud-authenticated.js": 1,
+    "cloud-sync/10-pull-auth-p2.js": 1,
+    "cloud-sync/10-pull-auth.js": 5,
+    "cloud-sync/11-push-dirty.js": 9,
+    "cloud-sync/12-conflict-history.js": 5,
+    "cloud-sync/12b-conflict-history-ui.js": 11,
+    "cloud-sync/13-push-staff-p2.js": 2,
+    "cloud-sync/13-push-staff.js": 7,
+    "cloud-sync/14-push-manager-day-boot-p2.js": 1,
+    "cloud-sync/14-push-manager-day-boot.js": 9,
+    "state/cloud-sync.js": 5,
+    "state/core.js": 3,
+    "state/print-export-storage.js": 2,
+    "state/pwa-boot.js": 1,
+    "state/reports-import.js": 15,
+    "state/undo-auth-admin.js": 13
+  }
+}

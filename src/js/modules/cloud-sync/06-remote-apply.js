@@ -13,7 +13,9 @@ import { detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-li
 
 // chạy fn trong lúc bật cờ "đang áp dữ liệu từ Cloud" (không đánh dấu bẩn / không đẩy ngược), luôn tắt cờ khi xong.
 /**
- * @param {any} fn
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
  */
 export function withCloudApplyingRemote(fn) {
   const prev = cloudApplyingRemote;
@@ -83,8 +85,8 @@ export function ensureRemoteMonthContainer(mk) {
 }
 
 /**
- * @param {any} mk
- * @param {any} metaNode
+ * @param {string} mk
+ * @param {CloudPayloadNode | null} metaNode
  */
 export function applyRemoteMetaNode(mk, metaNode) {
   if (!isValidMonthKey(mk) || !metaNode || typeof metaNode.payload !== "string") return { changed: false, needsPushBack: false };

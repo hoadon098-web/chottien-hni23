@@ -43,7 +43,7 @@ export function renderCloudSetupSummary() {
 }
 
 /**
- * @param {any} email
+ * @param {string} email
  */
 export function maskEmailForDisplay(email) {
   const s = String(email || "").trim();

@@ -22,6 +22,8 @@
     "../../src/js/09-ui-polish.js",
     "../../src/toroi/host.js",
     "types/app-globals.d.ts",
+    "types/firebase-compat.d.ts",
+    "types/cloud-sync.d.ts",
     "types/data.d.ts",
     "types/dom-loose.d.ts",
     "types/hni.d.ts"

@@ -7,20 +7,20 @@ import { lsGet, swallow } from "../core/diag.js";
 /** @type {any[]} */
 export let undoHistoryStack = [];
 /**
- * @param {any[]} v
+ * @param {typeof undoHistoryStack} v
  */
 export function setUndoHistoryStack(v) { return (undoHistoryStack = v); }
 
 /** @type {any[]} */
 export let redoHistoryStack = [];
 /**
- * @param {any[]} v
+ * @param {typeof redoHistoryStack} v
  */
 export function setRedoHistoryStack(v) { return (redoHistoryStack = v); }
 
 export let isUndoRedoApplying = false;
 /**
- * @param {boolean} v
+ * @param {typeof isUndoRedoApplying} v
  */
 export function setIsUndoRedoApplying(v) { return (isUndoRedoApplying = v); }
 
@@ -30,294 +30,294 @@ export function setIsUndoRedoApplying(v) { return (isUndoRedoApplying = v); }
 /** @type {string | null} */
 export let cloudServerRole = null; // "region" (V7.5 Admin) | "manager" | "staff" | null (chưa được cấp quyền)
 /**
- * @param {string | null} v
+ * @param {typeof cloudServerRole} v
  */
 export function setCloudServerRole(v) { return (cloudServerRole = v); }
 
 export let cloudServerRoleChecked = false;
 /**
- * @param {boolean} v
+ * @param {typeof cloudServerRoleChecked} v
  */
 export function setCloudServerRoleChecked(v) { return (cloudServerRoleChecked = v); }
 
 /** @type {any} */
 export let cloudStaffPinnedSlot = null; // null = chưa gắn, "*" = mọi cột (máy chung), 0..8 = gắn cố định 1 cột NV
 /**
- * @param {string | number | null} v
+ * @param {typeof cloudStaffPinnedSlot} v
  */
 export function setCloudStaffPinnedSlot(v) { return (cloudStaffPinnedSlot = v); }
 
 export let cloudStaffPinnedSlotKnown = false; // đã đọc được staffSlots (phân biệt "chưa gắn cột" với "đọc lỗi mạng")
 /**
- * @param {boolean} v
+ * @param {typeof cloudStaffPinnedSlotKnown} v
  */
 export function setCloudStaffPinnedSlotKnown(v) { return (cloudStaffPinnedSlotKnown = v); }
 
 export let cloudAccountLocked = false; // Admin tạm khóa (quyền dạng "off:...")
 /**
- * @param {boolean} v
+ * @param {typeof cloudAccountLocked} v
  */
 export function setCloudAccountLocked(v) { return (cloudAccountLocked = v); }
 
 export let cloudRoleFetchFailed = false;
 /**
- * @param {boolean} v
+ * @param {typeof cloudRoleFetchFailed} v
  */
 export function setCloudRoleFetchFailed(v) { return (cloudRoleFetchFailed = v); }
 
-/** @type {any} */
+/** @type {FbReference | null} */
 export let acctWatchRoleRef = null;
 /**
- * @param {any} v
+ * @param {typeof acctWatchRoleRef} v
  */
 export function setAcctWatchRoleRef(v) { return (acctWatchRoleRef = v); }
 
-/** @type {any} */
+/** @type {FbReference | null} */
 export let acctWatchKickRef = null;
 /**
- * @param {any} v
+ * @param {typeof acctWatchKickRef} v
  */
 export function setAcctWatchKickRef(v) { return (acctWatchKickRef = v); }
 
 export let acctLoginTimeMs = 0;
 /**
- * @param {number} v
+ * @param {typeof acctLoginTimeMs} v
  */
 export function setAcctLoginTimeMs(v) { return (acctLoginTimeMs = v); }
 
 /** @type {string | null} */
 export let acctWatchBaselineRole = null;
 /**
- * @param {string | null} v
+ * @param {typeof acctWatchBaselineRole} v
  */
 export function setAcctWatchBaselineRole(v) { return (acctWatchBaselineRole = v); }
 
 export let acctWatchRoleFailed = false;
 /**
- * @param {boolean} v
+ * @param {typeof acctWatchRoleFailed} v
  */
 export function setAcctWatchRoleFailed(v) { return (acctWatchRoleFailed = v); }
 
 export let regionIssueTempCodeBusy = false; // chống bấm đúp tạo 2 mã tạm / 2 user song song
 /**
- * @param {boolean} v
+ * @param {typeof regionIssueTempCodeBusy} v
  */
 export function setRegionIssueTempCodeBusy(v) { return (regionIssueTempCodeBusy = v); }
 
 /** @type {number | null} */
 export let devStatusTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof devStatusTimer} v
  */
 export function setDevStatusTimer(v) { return (devStatusTimer = v); }
 
-/** @type {any} */
+/** @type {FbReference | null} */
 export let devStatusRef = null;
 /**
- * @param {any} v
+ * @param {typeof devStatusRef} v
  */
 export function setDevStatusRef(v) { return (devStatusRef = v); }
 
 export let devStatusLastSig = "";
 /**
- * @param {string} v
+ * @param {typeof devStatusLastSig} v
  */
 export function setDevStatusLastSig(v) { return (devStatusLastSig = v); }
 
 export let devStatusLastAt = 0;
 /**
- * @param {number} v
+ * @param {typeof devStatusLastAt} v
  */
 export function setDevStatusLastAt(v) { return (devStatusLastAt = v); }
 
 export let devSessionLoginAt = 0;
 /**
- * @param {number} v
+ * @param {typeof devSessionLoginAt} v
  */
 export function setDevSessionLoginAt(v) { return (devSessionLoginAt = v); }
 
 /** @type {Function | null} */
 export let devStatusTickFn = null;
 /**
- * @param {Function | null} v
+ * @param {typeof devStatusTickFn} v
  */
 export function setDevStatusTickFn(v) { return (devStatusTickFn = v); }
 
 /** @type {number | null} */
 export let devPingDebounce = null;
 /**
- * @param {number | null} v
+ * @param {typeof devPingDebounce} v
  */
 export function setDevPingDebounce(v) { return (devPingDebounce = v); }
 
-/** @type {any} */
+/** @type {FbReference | null} */
 export let activeDevicesRef = null;
 /**
- * @param {any} v
+ * @param {typeof activeDevicesRef} v
  */
 export function setActiveDevicesRef(v) { return (activeDevicesRef = v); }
 
 /** @type {Record<string, any>} */
 export let activeDevicesMap = {};
 /**
- * @param {any} v
+ * @param {typeof activeDevicesMap} v
  */
 export function setActiveDevicesMap(v) { return (activeDevicesMap = v); }
 
 /** @type {number | null} */
 export let activeDevicesUiTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof activeDevicesUiTimer} v
  */
 export function setActiveDevicesUiTimer(v) { return (activeDevicesUiTimer = v); }
 
 /** @type {Record<string, any>} */
 export let activeRoleNamesCache = {};
 /**
- * @param {any} v
+ * @param {typeof activeRoleNamesCache} v
  */
 export function setActiveRoleNamesCache(v) { return (activeRoleNamesCache = v); }
 
 export let lastActiveOnlineCountRendered = -1;
 /**
- * @param {number} v
+ * @param {typeof lastActiveOnlineCountRendered} v
  */
 export function setLastActiveOnlineCountRendered(v) { return (lastActiveOnlineCountRendered = v); }
 
 // QL / Admin mở web -> xóa các dòng máy không hoạt động quá 7 ngày (Rules cho QL / Admin xóa)
 export let deviceCleanupDone = false;
 /**
- * @param {boolean} v
+ * @param {typeof deviceCleanupDone} v
  */
 export function setDeviceCleanupDone(v) { return (deviceCleanupDone = v); }
 
-/** @type {any} */
+/** @type {FbReference | null} */
 export let lateSubRef = null;
 /**
- * @param {any} v
+ * @param {typeof lateSubRef} v
  */
 export function setLateSubRef(v) { return (lateSubRef = v); }
 
 /** @type {Record<string, any>} */
 export let lateSubItems = {};
 /**
- * @param {any} v
+ * @param {typeof lateSubItems} v
  */
 export function setLateSubItems(v) { return (lateSubItems = v); }
 
 export let lateSubmitBusy = false;
 /**
- * @param {boolean} v
+ * @param {typeof lateSubmitBusy} v
  */
 export function setLateSubmitBusy(v) { return (lateSubmitBusy = v); }
 
 // danh sách chữ ký nội dung QL đã bấm "Đã xử lý" — lưu trên Cloud nên mọi máy QL / Admin cùng thấy.
-/** @type {any} */
+/** @type {FbReference | null} */
 export let lateSubDoneRef = null;
 /**
- * @param {any} v
+ * @param {typeof lateSubDoneRef} v
  */
 export function setLateSubDoneRef(v) { return (lateSubDoneRef = v); }
 
 export let lateSubDoneKeys = new Set();
 /**
- * @param {Set<any>} v
+ * @param {typeof lateSubDoneKeys} v
  */
 export function setLateSubDoneKeys(v) { return (lateSubDoneKeys = v); }
 
 export let lateSubDoneLoaded = false;
 /**
- * @param {boolean} v
+ * @param {typeof lateSubDoneLoaded} v
  */
 export function setLateSubDoneLoaded(v) { return (lateSubDoneLoaded = v); }
 
 /** @type {any[]} */
 export let auditLogCachedRows = [];
 /**
- * @param {any[]} v
+ * @param {typeof auditLogCachedRows} v
  */
 export function setAuditLogCachedRows(v) { return (auditLogCachedRows = v); }
 
 export let cloudBackupDoneDay = "";
 /**
- * @param {string} v
+ * @param {typeof cloudBackupDoneDay} v
  */
 export function setCloudBackupDoneDay(v) { return (cloudBackupDoneDay = v); }
 
 export let cloudBackupRunning = false;
 /**
- * @param {boolean} v
+ * @param {typeof cloudBackupRunning} v
  */
 export function setCloudBackupRunning(v) { return (cloudBackupRunning = v); }
 
 /** @type {number | null} */
 export let clientErrFlushTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof clientErrFlushTimer} v
  */
 export function setClientErrFlushTimer(v) { return (clientErrFlushTimer = v); }
 
 export let regionCreateAccountBusy = false;
 /**
- * @param {boolean} v
+ * @param {typeof regionCreateAccountBusy} v
  */
 export function setRegionCreateAccountBusy(v) { return (regionCreateAccountBusy = v); }
 
 export let retryRoleFetchInFlight = false;
 /**
- * @param {boolean} v
+ * @param {typeof retryRoleFetchInFlight} v
  */
 export function setRetryRoleFetchInFlight(v) { return (retryRoleFetchInFlight = v); }
 
 export let regionGrantBusy = false;
 /**
- * @param {boolean} v
+ * @param {typeof regionGrantBusy} v
  */
 export function setRegionGrantBusy(v) { return (regionGrantBusy = v); }
 
 export let managerPreviewStaffMode = false;
 /**
- * @param {boolean} v
+ * @param {typeof managerPreviewStaffMode} v
  */
 export function setManagerPreviewStaffMode(v) { return (managerPreviewStaffMode = v); }
 
 /** @type {string | null} */
 export let previewSavedRealDbJson = null;
 /**
- * @param {string | null} v
+ * @param {typeof previewSavedRealDbJson} v
  */
 export function setPreviewSavedRealDbJson(v) { return (previewSavedRealDbJson = v); }
 
 /** @type {any} */
 export let previewSavedUndoStack = null;
 /**
- * @param {any[] | null} v
+ * @param {typeof previewSavedUndoStack} v
  */
 export function setPreviewSavedUndoStack(v) { return (previewSavedUndoStack = v); }
 
 /** @type {any} */
 export let previewSavedRedoStack = null;
 /**
- * @param {any[] | null} v
+ * @param {typeof previewSavedRedoStack} v
  */
 export function setPreviewSavedRedoStack(v) { return (previewSavedRedoStack = v); }
 
 /** @type {any} */
 export let previewSavedNav = null;
 /**
- * @param {any} v
+ * @param {typeof previewSavedNav} v
  */
 export function setPreviewSavedNav(v) { return (previewSavedNav = v); }
 
 export let previewDeferredCloudPull = false;
 /**
- * @param {boolean} v
+ * @param {typeof previewDeferredCloudPull} v
  */
 export function setPreviewDeferredCloudPull(v) { return (previewDeferredCloudPull = v); }
 
 export let managerActAsStaffSlot = -1;
 /**
- * @param {number} v
+ * @param {typeof managerActAsStaffSlot} v
  */
 export function setManagerActAsStaffSlot(v) { return (managerActAsStaffSlot = v); }
 
@@ -325,51 +325,51 @@ export function setManagerActAsStaffSlot(v) { return (managerActAsStaffSlot = v)
 // chỉ mở cho đúng ngày đang xem, trong phiên này (đổi ngày / tải lại trang là tự khóa lại).
 export let reportUnlockTagMem = ""; // chỉ trong bộ nhớ – tải lại trang là tự khóa
 /**
- * @param {string} v
+ * @param {typeof reportUnlockTagMem} v
  */
 export function setReportUnlockTagMem(v) { return (reportUnlockTagMem = v); }
 
 export let managerSessionUntil = 0;
 /**
- * @param {number} v
+ * @param {typeof managerSessionUntil} v
  */
 export function setManagerSessionUntil(v) { return (managerSessionUntil = v); }
 
 /** @type {number | null} */
 export let managerSessionTick = null;
 /**
- * @param {number | null} v
+ * @param {typeof managerSessionTick} v
  */
 export function setManagerSessionTick(v) { return (managerSessionTick = v); }
 
 export let monthSettingsUnlocked = false;
 /**
- * @param {boolean} v
+ * @param {typeof monthSettingsUnlocked} v
  */
 export function setMonthSettingsUnlocked(v) { return (monthSettingsUnlocked = v); }
 
 export let mgrTodoDay = 0;
 /**
- * @param {number} v
+ * @param {typeof mgrTodoDay} v
  */
 export function setMgrTodoDay(v) { return (mgrTodoDay = v); }
 
 export let gwSecretsLoadedKey = "";
 /**
- * @param {string} v
+ * @param {typeof gwSecretsLoadedKey} v
  */
 export function setGwSecretsLoadedKey(v) { return (gwSecretsLoadedKey = v); }
 
-/** @type {any} */
+/** @type {FbReference | null} */
 export let gwNotifyQueueRef = null;
 /**
- * @param {any} v
+ * @param {typeof gwNotifyQueueRef} v
  */
 export function setGwNotifyQueueRef(v) { return (gwNotifyQueueRef = v); }
 
 export let gwNotifyQueueStoreId = "";
 /**
- * @param {string} v
+ * @param {typeof gwNotifyQueueStoreId} v
  */
 export function setGwNotifyQueueStoreId(v) { return (gwNotifyQueueStoreId = v); }
 
@@ -383,7 +383,7 @@ export let staffSelfEditCtx = {
   lockUntil: 0
 };
 /**
- * @param {any} v
+ * @param {typeof staffSelfEditCtx} v
  */
 export function setStaffSelfEditCtx(v) { return (staffSelfEditCtx = v); }
 
@@ -392,7 +392,7 @@ export function setStaffSelfEditCtx(v) { return (staffSelfEditCtx = v); }
 /** @type {Record<string, any>} */
 export let undoStaffSlotArrivalAt = {};
 /**
- * @param {any} v
+ * @param {typeof undoStaffSlotArrivalAt} v
  */
 export function setUndoStaffSlotArrivalAt(v) { return (undoStaffSlotArrivalAt = v); }
 
@@ -406,13 +406,13 @@ export let lateSubmitSent = (() => {
   return new Set();
 })();
 /**
- * @param {Set<any>} v
+ * @param {typeof lateSubmitSent} v
  */
 export function setLateSubmitSent(v) { return (lateSubmitSent = v); }
 
 export let gwProcessedQueueKeys = new Set();
 /**
- * @param {Set<any>} v
+ * @param {typeof gwProcessedQueueKeys} v
  */
 export function setGwProcessedQueueKeys(v) { return (gwProcessedQueueKeys = v); }
 

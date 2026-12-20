@@ -18,21 +18,21 @@ import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
 // Bước 0b: chia việc của lượt đẩy. Mục ghi đè cứng (làm lại tháng, khôi phục, xóa trắng ngày) gom vào 1 lệnh update
 // (pushCtx.batch*); còn lại trả về để ghi từng mục bằng transaction có gộp 3 chiều.
 /**
- * @param {any} pushCtx
- * @param {any[]} dirtyMetas
- * @param {any[]} dirtyDays
- * @param {Set<any>} pendingResetSet
+ * @param {CloudPushCtx} pushCtx
+ * @param {CloudDirtyMetaItem[]} dirtyMetas
+ * @param {CloudDirtyDayItem[]} dirtyDays
+ * @param {Set<string>} pendingResetSet
  * @param {boolean} staffOnlyWrite
  */
 export function planCloudPushBatch(pushCtx, dirtyMetas, dirtyDays, pendingResetSet, staffOnlyWrite) {
-  /** @type {any[]} */
+  /** @type {CloudDirtyMetaItem[]} */
   const txMetas = [];
-  /** @type {any[]} */
+  /** @type {CloudDirtyDayItem[]} */
   const txDays = [];
   pushCtx.pendingResets.forEach((/** @type {string} */ rmk) => {
     Object.assign(pushCtx.batchUpdates, buildMonthClearUpdates(rmk));
   });
-  dirtyMetas.forEach((/** @type {any} */ item) => {
+  dirtyMetas.forEach((item) => {
     if (pushCtx.allowForceBatch && item.forceOverwrite) {
       pushCtx.batchUpdates[`months/${item.mk}/meta`] = { payload: item.localStr, updatedAt: pushCtx.srvTs, updatedBy: pushCtx.who, clientId: CLOUD_CLIENT_ID };
       pushCtx.batchMetaItems.push(item);
@@ -40,7 +40,7 @@ export function planCloudPushBatch(pushCtx, dirtyMetas, dirtyDays, pendingResetS
       txMetas.push(item);
     }
   });
-  dirtyDays.forEach((/** @type {any} */ item) => {
+  dirtyDays.forEach((item) => {
     const inPendingReset = pendingResetSet.has(item.mk);
     // ngày trống do xóa số (không phải khôi phục / làm lại tháng) KHÔNG xóa thẳng cả ngày trên Cloud nữa:
     // đi qua transaction để không đè ngày máy khác vừa khóa sổ và không xóa số NV khác vừa gửi mà máy này chưa nhận.
@@ -69,12 +69,12 @@ export function planCloudPushBatch(pushCtx, dirtyMetas, dirtyDays, pendingResetS
 }
 // Bước 1: gửi gộp 1 lệnh update cho các mục ghi đè cứng (khôi phục / làm lại tháng / xóa trắng ngày).
 /**
- * @param {any} pushCtx
+ * @param {CloudPushCtx} pushCtx
  */
 export async function pushBatchUpdatesToCloud(pushCtx) {
   if (Object.keys(pushCtx.batchUpdates).length > 0) {
     await fbDb.ref(`stores/${pushCtx.storeId}`).update(pushCtx.batchUpdates);
-    pushCtx.batchMetaItems.forEach((/** @type {any} */ item) => {
+    pushCtx.batchMetaItems.forEach((item) => {
       cloudLastSyncedMap[item.key] = item.localStr;
       if (typeof getMetaPseudoBase === "function" && getMetaPseudoBase(item.mk)) setMetaPseudoBase(item.mk, null);
       cloudForceOverwriteKeys.delete(item.key);
@@ -85,7 +85,7 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
         cloudPendingDirtyKeys.delete(item.key);
       }
     });
-    pushCtx.batchDayItems.forEach((/** @type {any} */ item) => {
+    pushCtx.batchDayItems.forEach((item) => {
       clearAllowPayloadMatchSelfDeletes(item.key);
       cloudLastSyncedMap[item.key] = item.localStr;
       cloudForceOverwriteKeys.delete(item.key);
@@ -104,7 +104,7 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
         cloudPendingDirtyKeys.delete(item.key);
       }
     });
-    pushCtx.batchDeletedDayItems.forEach((/** @type {any} */ item) => {
+    pushCtx.batchDeletedDayItems.forEach((item) => {
       if (typeof item.baseStr === "string" && item.baseStr) {
         recordSelfDeletedDayNode(item.key, {
           clientId: CLOUD_CLIENT_ID,
@@ -121,8 +121,8 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
         cloudPendingDirtyKeys.delete(item.key);
       }
     });
-    pushCtx.pendingResets.forEach((/** @type {any} */ rmk) => {
-      if (!pushCtx.batchMetaItems.some((/** @type {any} */ it) => it.mk === rmk) && (rmk in pushCtx.pendingResetMetaBases)) {
+    pushCtx.pendingResets.forEach((rmk) => {
+      if (!pushCtx.batchMetaItems.some((it) => it.mk === rmk) && (rmk in pushCtx.pendingResetMetaBases)) {
         setRecentlyResetMetaBase(rmk, pushCtx.pendingResetMetaBases[rmk]);
       }
       clearPendingMonthResetForCloud(rmk);
@@ -132,15 +132,15 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
 }
 // Bước 2: đẩy cấu hình 1 tháng (meta) bằng transaction gộp 3 bên.
 /**
- * @param {any} pushCtx
- * @param {any} item
+ * @param {CloudPushCtx} pushCtx
+ * @param {CloudDirtyMetaItem} item
  */
 export async function pushManagerMetaItemToCloud(pushCtx, item) {
   const ref = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/meta`);
   let finalMergedMetaStr = item.localStr;
   let mergedDiffersFromLocal = false;
 
-  const txRes = await ref.transaction((/** @type {any} */ remoteNode) => {
+  const txRes = await ref.transaction((remoteNode) => {
     if ((pushCtx.allowForceBatch && item.forceOverwrite) || !remoteNode || typeof remoteNode.payload !== "string") {
       finalMergedMetaStr = item.localStr;
       mergedDiffersFromLocal = false;
@@ -233,7 +233,7 @@ export function hasRetryablePendingPruneMonths() {
 // Hoàn tất nén tháng cũ bị gián đoạn mạng trước đó: sau khi mọi ngày của tháng đã đẩy gộp 3 chiều xong,
 // dọn nhánh dayStaff / dayShared cũ, đóng dấu prunedAt và đồng bộ meta lên Cloud.
 /**
- * @param {any} pushCtx
+ * @param {CloudPushCtx} pushCtx
  * @param {string} storeId
  * @param {boolean} staffOnlyWrite
  */

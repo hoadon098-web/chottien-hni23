@@ -21,6 +21,8 @@
     "../../src/js/modules/cloud-sync/**/*.js",
     "../../src/js/modules/state/**/*.js",
     "types/app-globals.d.ts",
+    "types/firebase-compat.d.ts",
+    "types/cloud-sync.d.ts",
     "types/data.d.ts",
     "types/dom-loose.d.ts"
   ]

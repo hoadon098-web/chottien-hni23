@@ -21,8 +21,8 @@ import { buildStaffSlotCkDvOpt, fetchFreshStaffSlotProjection, pushStaffSharedSl
 // Bước 3b (TK Nhân viên): đẩy 1 ngày = phần chung dayShared + từng cột NV mình được ghi (dayStaff/<ngày>/<cột>).
 // Cloud từ chối (khóa sổ / quá hạn / sai cột) -> lưu bản xung đột và gửi vào "📨 Số gửi sau khóa sổ" cho Quản lý.
 /**
- * @param {any} pushCtx
- * @param {any} item
+ * @param {CloudPushCtx} pushCtx
+ * @param {CloudDirtyDayItem} item
  */
 export async function pushStaffDayItemToCloud(pushCtx, item) {
   const myVerifiedStaffSlot = getStaffWriterSlots(item.mk, item.dk);
@@ -113,9 +113,9 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
 }
 // Bước 3b.2: 1 cột NV (dayStaff/<ngày>/<cột>) — transaction gộp 3 bên với bản Cloud / bản chiếu daySlots.
 /**
- * @param {any} dayCtx
- * @param {any} item
- * @param {any} pushCtx
+ * @param {CloudStaffDayCtx} dayCtx
+ * @param {CloudDirtyDayItem} item
+ * @param {CloudPushCtx} pushCtx
  * @param {number} s
  */
 export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
@@ -154,7 +154,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   }
   const slotPath = `stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${s}`;
   const lastCommittedSlotTs = Number(cloudLastSlotCommittedTsMap[slotKey]) || 0;
-  const getProjMergedTs = (/** @type {any} */ node) => (node && typeof node.slotMergedAt === "number")
+  const getProjMergedTs = (/** @type {Record<string, any> | null} */ node) => (node && typeof node.slotMergedAt === "number")
     ? Math.max(0, Math.round(node.slotMergedAt))
     : (Number(node?.updatedAt) || 0);
   let fallbackSlotProjNode = cloudRemoteDaySlotProjCache?.[item.mk]?.[item.dk]?.[String(s)] || null;
@@ -178,10 +178,10 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   let finalSlotStr = sliceStr;
   let txReadFailed = false;
   let txNoChangeNeeded = false;
-  /** @type {any} */
+  /** @type {CloudPayloadNode | null} */
   let txRemoteNodeObj = null;
   let txSawRemoteSlot = false;
-  const txRes = await fbDb.ref(slotPath).transaction((/** @type {any} */ remoteNode) => {
+  const txRes = await fbDb.ref(slotPath).transaction((remoteNode) => {
     txReadFailed = false;
     txNoChangeNeeded = false;
     txRemoteNodeObj = null;

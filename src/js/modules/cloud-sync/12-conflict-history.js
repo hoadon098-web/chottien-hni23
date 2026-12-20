@@ -34,11 +34,11 @@ export function newConflictRecordId() {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-z0-9_]/g, "");
 }
 const vnTime = (/** @type {number} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
-const dayLabel = (/** @type {any} */ mk, /** @type {any} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
+const dayLabel = (/** @type {string} */ mk, /** @type {string | number} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
 
 // ---------- Bản ghi trên máy ----------
 /**
- * @param {any[]} list
+ * @param {CloudConflictRecord[]} list
  */
 export function writeLocalConflictList(list) {
   while (list.length > CONFLICT_LOCAL_KEEP) list.shift();
@@ -47,7 +47,7 @@ export function writeLocalConflictList(list) {
 
 // Gửi 1 bản ghi xung đột / bản cất lên Cloud để Quản lý xem được từ máy khác (lỗi mạng thì chỉ giữ trên máy).
 /**
- * @param {any} rec
+ * @param {CloudConflictRecord} rec
  */
 export function uploadConflictRecordToCloud(rec) {
   if (!canUseCloud() || !rec || !isValidMonthKey(rec.mk) || !isValidDayKey(String(rec.dk))) return null;
@@ -63,12 +63,12 @@ export function uploadConflictRecordToCloud(rec) {
     const dayStr = JSON.stringify(rec.day);
     if (dayStr.length <= 490000) node.day = dayStr;
   }
-  return fbDb.ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).set(node).catch((/** @type {any} */ err) => console.warn("Không gửi được bản xung đột lên Cloud:", err));
+  return fbDb.ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).set(node).catch((err) => console.warn("Không gửi được bản xung đột lên Cloud:", err));
 }
 
 // Gọi ngay sau khi 1 bản ghi được lưu trên máy (saveCloudConflictBackup / recordDayCellConflicts).
 /**
- * @param {any} rec
+ * @param {CloudConflictRecord} rec
  */
 export function afterConflictRecordSaved(rec) {
   try { uploadConflictRecordToCloud(rec); } catch (e) { console.warn(e); }
@@ -83,9 +83,9 @@ export function afterConflictRecordSaved(rec) {
 
 // Xung đột THẬT phát hiện lúc gộp 3 chiều (xem findDayCellConflicts).
 /**
- * @param {any} mk
- * @param {any} dk
- * @param {any} cells
+ * @param {string} mk
+ * @param {string} dk
+ * @param {HniDayCell[]} cells
  * @param {string} reason
  */
 export function recordDayCellConflicts(mk, dk, cells, reason) {
@@ -107,13 +107,13 @@ export function recordDayCellConflicts(mk, dk, cells, reason) {
 
 // Bộ nghe realtime vừa gộp bản Cloud mới vào ngày máy này đang sửa dở (base -> local và base -> remote).
 /**
- * @param {any} mk
- * @param {any} dk
- * @param {any} baseObj
- * @param {any} localObj
- * @param {any} remoteObj
- * @param {any} staffSlotsOpt
- * @param {any} remoteBy
+ * @param {string} mk
+ * @param {string} dk
+ * @param {unknown} baseObj
+ * @param {unknown} localObj
+ * @param {unknown} remoteObj
+ * @param {number | number[] | null | undefined} staffSlotsOpt
+ * @param {string | null | undefined} remoteBy
  */
 export function noteRemoteMergeConflicts(mk, dk, baseObj, localObj, remoteObj, staffSlotsOpt, remoteBy) {
   try {
@@ -184,9 +184,9 @@ export async function loadCloudConflictRecords() {
 // ---------- Lịch sử sửa từng ngày ----------
 // changes: danh sách ô đã đổi (diffDayCells). kind: "ql" (Quản lý ghi ngày) | "nv<cột>" (NV gửi cột của mình).
 /**
- * @param {any} mk
- * @param {any} dk
- * @param {any} changes
+ * @param {string} mk
+ * @param {string} dk
+ * @param {HniDayCell[]} changes
  * @param {string} kind
  */
 export function appendDayHistoryEntry(mk, dk, changes, kind) {
@@ -198,11 +198,11 @@ export function appendDayHistoryEntry(mk, dk, changes, kind) {
   return ref.push(entry).then(() => {
     if (isManagerLike()) return pruneDayHistory(ref);
     return null;
-  }).catch((/** @type {any} */ err) => console.warn("Không ghi được lịch sử sửa:", err));
+  }).catch((err) => console.warn("Không ghi được lịch sử sửa:", err));
 }
 
 /**
- * @param {any} ref
+ * @param {FbReference} ref
  */
 export async function pruneDayHistory(ref) {
   const snap = await ref.once("value");
@@ -217,7 +217,7 @@ export async function pruneDayHistory(ref) {
 
 // Ghi lịch sử sau khi Quản lý ghi xong 1 ngày: chỉ những ô máy này đổi (base -> local) và bản gộp giữ đúng số đó.
 /**
- * @param {any} item
+ * @param {CloudDirtyDayItem} item
  * @param {string} finalMergedStr
  */
 export function noteManagerDayCommitted(item, finalMergedStr) {
@@ -230,8 +230,8 @@ export function noteManagerDayCommitted(item, finalMergedStr) {
   } catch (e) { console.warn("noteManagerDayCommitted", e); }
 }
 /**
- * @param {any} item
- * @param {any} baseObj
+ * @param {CloudDirtyDayItem} item
+ * @param {unknown} baseObj
  * @param {number} s
  */
 export function noteStaffSlotCommitted(item, baseObj, s) {
@@ -261,7 +261,7 @@ export function pendingCloudCount() {
 }
 // Gọi mỗi lần cập nhật thanh trạng thái Cloud: trả về số phút đã chờ nếu quá 5 phút (0 nếu chưa quá).
 /**
- * @param {any} [nowOpt]
+ * @param {number} [nowOpt]
  */
 export function trackPendingAge(nowOpt) {
   const now = Number(nowOpt) || Date.now();
@@ -284,7 +284,7 @@ export function trackPendingAge(nowOpt) {
 // Thanh trạng thái tự vẽ lại mỗi 30 giây khi còn thay đổi chờ gửi (để kịp chuyển đỏ sau 5 phút).
 const pendingTimer = { id: 0 };
 /**
- * @param {any} fn
+ * @param {() => void} fn
  */
 export function schedulePendingRecheck(fn) {
   if (pendingTimer.id || !pendingCloudCount()) return;
@@ -380,7 +380,7 @@ async function deleteBranchAgedMonthLeaves(storeId, branch, agedMonths, cutoffMs
 }
 /**
  * @param {string} storeIdOpt
- * @param {any} [optsOpt]
+ * @param {{ keepMonths?: number, nowMs?: number }} [optsOpt]
  */
 export async function pruneAgedCloudHistoryAndConflicts(storeIdOpt, optsOpt) {
   if (!canUseCloud() || !isManagerLike()) return { conflictsRemoved: 0, historyRemoved: 0 };

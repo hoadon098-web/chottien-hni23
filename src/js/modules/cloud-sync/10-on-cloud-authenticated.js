@@ -50,7 +50,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
   }
   try {
     await Promise.race([
-      fbDb.ref(".info/serverTimeOffset").once("value").then((/** @type {any} */ sn) => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); }),
+      fbDb.ref(".info/serverTimeOffset").once("value").then((sn) => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); }),
       new Promise(r => setTimeout(r, 1200))
     ]);
   } catch (e) { swallow(e, "10-pull-auth:453"); }
