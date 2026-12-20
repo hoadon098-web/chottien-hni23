@@ -13,7 +13,8 @@ import { checkMustChangePassword, startAccountWatchers, stopAccountWatchers } fr
 import { fetchCloudServerRole, getCloudUidHelpText } from "../undo-auth-admin/05-admin-accounts-roles.js";
 import { startActiveDevicesWatcher, startDeviceStatusReporter } from "../undo-auth-admin/03-device-presence.js";
 import { startNotifyQueueWatcher } from "../undo-auth-admin/09-gateway-notify.js";
-import { autoSwitchToRestoredMonthIfNeeded, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { autoSwitchToRestoredMonthIfNeeded } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { buildFullSnapshot, downloadBlobFile, flushActiveInputBeforeAction, hasMeaningfulData, hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
 import { maybeAutoPruneOldMonthsOnBoot, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
 import { backfillStaffProjectionsIfNeeded, scrubLegacyMonthsForStaff, syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
@@ -31,6 +32,7 @@ import { updateAuthButtons } from "../print-export-storage/05-file-password.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 export async function pushAllLocalToCloud() {
   if (managerPreviewStaffMode) return;
@@ -183,7 +185,7 @@ export async function readCloudStoreBranches(storeId, opts) {
           try {
             const slotMonthMap = (await fbDb.ref(`stores/${storeId}/months/${mk}/daySlots/${mySlot}`).once("value")).val();
             if (slotMonthMap && typeof slotMonthMap === "object") mProj.daySlots[String(mySlot)] = slotMonthMap;
-          } catch {}
+          } catch (e) { swallow(e, "10-pull-auth:186"); }
           const dks = new Set(Object.keys(dayShared || {}).filter(isValidDayKey));
           const curOpenDay = (mk === getMonthKey() && currentTab && currentTab.startsWith("day-")) ? Number(currentTab.replace("day-", "")) : 0;
           if (curOpenDay >= 1 && curOpenDay <= 31) dks.add(String(curOpenDay));
@@ -200,7 +202,7 @@ export async function readCloudStoreBranches(storeId, opts) {
                 if (!mProj.dayStaff[dk]) mProj.dayStaff[dk] = {};
                 mProj.dayStaff[dk][String(mySlot)] = sNode;
               }
-            } catch {}
+            } catch (e) { swallow(e, "10-pull-auth:203"); }
           }
         }
         projMonths[mk] = mProj;
@@ -239,7 +241,7 @@ export async function readCloudStoreBranches(storeId, opts) {
       try {
         const rv = String((await fbDb.ref(`stores/${storeId}/roles/${cloudUser.uid}`).once("value")).val() || "").trim().toLowerCase();
         if (rv === "staff" || rv === "manager" || rv === "region") verifiedRole = rv;
-      } catch {}
+      } catch (e) { swallow(e, "10-pull-auth:242"); }
       out.months = {};
       out.queriedMonths = verifiedRole ? mks : null;
       out.anyCloudMonth = false;
@@ -278,7 +280,7 @@ export async function readCloudStoreBranches(storeId, opts) {
       }
     }
     if (out.months && typeof out.months === "object" && !isRealStaffAccount()) {
-      try { Object.keys(out.months).forEach(mk => recordCloudMonthSize(mk, out.months[mk])); } catch {}
+      try { Object.keys(out.months).forEach(mk => recordCloudMonthSize(mk, out.months[mk])); } catch (e) { swallow(e, "10-pull-auth:281"); }
     }
     if (out.months && typeof out.months === "object" && Object.keys(out.months).length) {
       out.anyCloudMonth = true;
@@ -307,7 +309,7 @@ export function applyCloudBranchesToLocal(branches) {
           applyCloudSecurityPayloadObj(JSON.parse(node.payload), secKey);
           cloudLastSyncedMap[secKey] = node.payload;
           anyApplied = true;
-        } catch {}
+        } catch (e) { swallow(e, "10-pull-auth:310"); }
       }
     });
     if (branches.months && typeof branches.months === "object") {
@@ -428,7 +430,7 @@ export function showCloudNoRoleWarning() {
   const msg = "⛔ TÀI KHOẢN NÀY CHƯA ĐƯỢC CẤP QUYỀN TRÊN CLOUD\n\n" + getCloudUidHelpText() +
     "\n\nTrong lúc chờ cấp quyền, số liệu vẫn được lưu an toàn trên máy này và sẽ tự đồng bộ khi đăng nhập lại.";
   setCloudModalMsg(msg.replace(/\n/g, " "), true);
-  try { uiAlert(msg); } catch {}
+  try { uiAlert(msg); } catch (e) { swallow(e, "10-pull-auth:431"); }
 }
 
 export async function onCloudAuthenticated(isInteractiveLogin) {
@@ -440,7 +442,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
   const cfg = getSavedCloudConfig();
   const storeId = getCloudStoreId(cfg);
   if (cfg && cfg.appCheckSiteKey) {
-    try { await activateAppCheckOnInstance(cfg); } catch {}
+    try { await activateAppCheckOnInstance(cfg); } catch (e) { swallow(e, "10-pull-auth:443"); }
   }
   if (Object.keys(cloudLastSyncedMap || {}).length === 0) {
     loadPersistedCloudBaseMap();
@@ -450,7 +452,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
       fbDb.ref(".info/serverTimeOffset").once("value").then(sn => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); }),
       new Promise(r => setTimeout(r, 1200))
     ]);
-  } catch {}
+  } catch (e) { swallow(e, "10-pull-auth:453"); }
   if (isStaleAuth()) return { ok: false, aborted: true };
   await fetchCloudServerRole(storeId);
   if (isStaleAuth()) return { ok: false, aborted: true };
@@ -460,7 +462,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
     if (shouldRequireCloudLoginGate()) showCloudLoginGate(false, "⏸ Tài khoản này đang bị ADMIN TẠM KHÓA. Liên hệ Admin để mở lại.");
     return { ok: false, locked: true };
   }
-  try { await enforcePersonalStaffSessionPersistence(); } catch {}
+  try { await enforcePersonalStaffSessionPersistence(); } catch (e) { swallow(e, "10-pull-auth:463"); }
   if (isStaleAuth()) return { ok: false, aborted: true };
 
   let branches = { security: null, securityPublic: null, months: null, monthsDenied: false, anyCloudMonth: false };
@@ -489,7 +491,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
     clearStoredCloudVerifiedUid();
     const uidTxt = (cloudUser && cloudUser.uid) ? cloudUser.uid : "";
     if (shouldRequireCloudLoginGate()) {
-      try { if (fbAuth) await fbAuth.signOut(); } catch {}
+      try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "10-pull-auth:492"); }
       detachCloudListeners();
       stopAccountWatchers();
       setCloudUser(null);
@@ -507,14 +509,14 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
     setStoredCloudVerifiedUid(cloudUser.uid, storeId, cloudServerRole || "");
   }
   startAccountWatchers(storeId);
-  try { startDeviceStatusReporter(storeId); startLateSubmitWatcher(storeId); if (typeof startActiveDevicesWatcher === "function") startActiveDevicesWatcher(storeId); if (typeof startNotifyQueueWatcher === "function") startNotifyQueueWatcher(storeId); } catch {}
+  try { startDeviceStatusReporter(storeId); startLateSubmitWatcher(storeId); if (typeof startActiveDevicesWatcher === "function") startActiveDevicesWatcher(storeId); if (typeof startNotifyQueueWatcher === "function") startNotifyQueueWatcher(storeId); } catch (e) { swallow(e, "10-pull-auth:510"); }
   checkMustChangePassword(storeId);
   if (!cloudServerRole && !cloudRoleFetchFailed && !noRoleWarned) {
     setNoRoleWarned(true);
     setTimeout(() => {
       try {
         uiAlert("⚠️ TÀI KHOẢN CHƯA ĐƯỢC CẤP QUYỀN THEO UID\n\nTài khoản đang tạm chạy chế độ NHÂN VIÊN QUẦY (quyền thấp nhất).\n\n" + getCloudUidHelpText() + "\n\nNhớ dán Rules mới nhất (Admin: Phân quyền → 📋 Copy Rules Firebase) để Firebase thật sự chặn tài khoản lạ.");
-      } catch {}
+      } catch (e) { swallow(e, "10-pull-auth:517"); }
     }, 300);
   }
   const isStaffRole = isStaffCloudAccount();
@@ -544,7 +546,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
   if (!isRealStaffAccount() && !managerPreviewStaffMode && typeof backfillStaffProjectionsIfNeeded === "function") {
     setTimeout(() => { backfillStaffProjectionsIfNeeded(storeId).catch(() => {}); }, 1800);
   }
-  setTimeout(() => { try { if (typeof maybeAutoPruneOldMonthsOnBoot === "function") maybeAutoPruneOldMonthsOnBoot(); } catch {} }, 15000);
+  setTimeout(() => { try { if (typeof maybeAutoPruneOldMonthsOnBoot === "function") maybeAutoPruneOldMonthsOnBoot(); } catch (e) { swallow(e, "10-pull-auth:547"); } }, 15000);
   if (localNeedsPushAfterMerge || pendingResets.length > 0 || pendingPrunes.length > 0) {
     // Đẩy những ô còn khác bản gốc Cloud bằng Transaction gộp 3 chiều (NV quầy chỉ đẩy đúng cột của mình)
     cloudPendingDirtyKeys.add("__ALL__");
@@ -556,7 +558,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
 export function manualCloudPushAll() {
   if (blockIfStaffCloudAccount("Đẩy ghi đè toàn bộ dữ liệu lên Cloud")) return;
   if (blockIfNotRegion("Đẩy ghi đè toàn bộ dữ liệu máy này lên Cloud")) return;
-  try { auditLog("Đẩy ghi đè toàn bộ Cloud", "Từ máy " + CLOUD_CLIENT_ID); } catch {}
+  try { auditLog("Đẩy ghi đè toàn bộ Cloud", "Từ máy " + CLOUD_CLIENT_ID); } catch (e) { swallow(e, "10-pull-auth:559"); }
   if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Firebase Cloud trước!"); return; }
   requireStaffPwForCloud("Đẩy toàn bộ dữ liệu máy này lên Cloud", async () => {
     flushActiveInputBeforeAction();
@@ -567,7 +569,7 @@ export function manualCloudPushAll() {
       const vp = vnDateParts(getCloudNowMs());
       const stamp = `${vp.isoDate}-${String(vp.h).padStart(2, "0")}-${String(vp.m).padStart(2, "0")}-${String(vp.s).padStart(2, "0")}`;
       downloadBlobFile(JSON.stringify(buildFullSnapshot(), null, 2), `Truoc_Khi_Ghi_De_Cloud_${stamp}.json`, "application/json;charset=utf-8");
-    } catch {}
+    } catch (e) { swallow(e, "10-pull-auth:570"); }
     try {
       setCloudModalMsg("⏳ Đang đẩy dữ liệu lên Cloud...", false);
       await pushAllLocalToCloud();

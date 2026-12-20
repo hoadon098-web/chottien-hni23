@@ -23,11 +23,12 @@ import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, buildCloudSec
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { pushDirtyChangesToCloud } from "./11-push-dirty.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
+import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 
 // ==================== SAO LƯU XUNG ĐỘT CLOUD (không còn mất trắng số liệu nhập trên máy khi Cloud thay thế) ====================
 export function getCloudConflictBackups() {
   try {
-    const arr = JSON.parse(localStorage.getItem(CLOUD_CONFLICT_STORAGE_KEY) || "[]");
+    const arr = JSON.parse(lsGet(CLOUD_CONFLICT_STORAGE_KEY) || "[]");
     return Array.isArray(arr) ? arr : [];
   } catch { return []; }
 }
@@ -64,13 +65,13 @@ export async function exportCloudConflictBackups() {
   const out = list.map(x => ({ time: x.time, thang: x.mk, ngay: x.dk, loai: x.kind === "conflict" ? "xung đột" : "bản cất", lyDo: x.reason, taiKhoan: x.who, oXungDot: x.cells || undefined, duLieuNgay: x.day }));
   downloadBlobFile(JSON.stringify(out, null, 2), `Sao_Luu_Xung_Dot_Cloud_${new Date().toISOString().slice(0, 10)}.json`, "application/json;charset=utf-8");
   if ((await uiConfirm(`Đã tải ${list.length} bản sao lưu xung đột.\n\nXóa danh sách này khỏi máy (sau khi đã cất file)?`))) {
-    localStorage.removeItem(CLOUD_CONFLICT_STORAGE_KEY);
+    lsRemove(CLOUD_CONFLICT_STORAGE_KEY);
     updateConflictCountLabel();
   }
 }
 
 export function getMetaPseudoBaseMap() {
-  try { const o = JSON.parse(localStorage.getItem(META_PSEUDO_BASE_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
+  try { const o = JSON.parse(lsGet(META_PSEUDO_BASE_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
   catch { return {}; }
 }
 export function getMetaPseudoBase(mk) {
@@ -85,7 +86,7 @@ export function setMetaPseudoBase(mk, str) {
 
 export function buildCloudDayNode(payloadStr, nowTs, who) {
   let locked = false;
-  try { locked = !!(JSON.parse(payloadStr) || {}).locked; } catch {}
+  try { locked = !!(JSON.parse(payloadStr) || {}).locked; } catch (e) { swallow(e, "03-conflict-backup:88"); }
   // byStaff do Rules bắt buộc đúng (NV = true, QL/Admin = false) -> máy QL biết chắc lần ghi nào do NV
   return { payload: payloadStr, updatedAt: nowTs, updatedBy: who, clientId: CLOUD_CLIENT_ID, locked, byStaff: isRealStaffAccount() };
 }
@@ -125,7 +126,7 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   cloudLastSyncedMap[key] = finalStr;
   if (finalStr !== localStr) {
     setCloudApplyingRemote(true);
-    try { applyCloudSecurityPayloadObj(JSON.parse(finalStr), key); } catch {} finally { setCloudApplyingRemote(false); }
+    try { applyCloudSecurityPayloadObj(JSON.parse(finalStr), key); } catch (e) { swallow(e, "03-conflict-backup:128"); } finally { setCloudApplyingRemote(false); }
     // Sau khi gộp, so sánh lại bằng payload chuẩn của máy này để không đẩy lặp vô hạn
     cloudLastSyncedMap[key] = JSON.stringify(key === "security" ? buildCloudSecurityPayloadObj() : buildCloudSecurityPublicPayloadObj());
   }
@@ -134,10 +135,10 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
 export function applyCloudSecurityPayloadObj(sec, secKey) {
   if (!sec || typeof sec !== "object") return;
   if (sec.auth && sec.auth.hash) safeStorageSet(AUTH_STORAGE_KEY, JSON.stringify(sec.auth));
-  else if (sec.auth === null) localStorage.removeItem(AUTH_STORAGE_KEY);
+  else if (sec.auth === null) lsRemove(AUTH_STORAGE_KEY);
   invalidateAuthConfigCache();
   if (sec.staffAuth && sec.staffAuth.hash) safeStorageSet(STAFF_AUTH_STORAGE_KEY, JSON.stringify(sec.staffAuth));
-  else if (sec.staffAuth === null) localStorage.removeItem(STAFF_AUTH_STORAGE_KEY);
+  else if (sec.staffAuth === null) lsRemove(STAFF_AUTH_STORAGE_KEY);
   if (typeof sec.lockReportRows === "boolean") setReportRowsLocked(sec.lockReportRows, true);
   if (secKey === "securityPublic" && sec.toRoiPresets && toroiApi()) {
     // nhận mẫu Tờ rơi từ Cloud (máy Quản lý khác vừa lưu)
@@ -148,7 +149,7 @@ export function applyCloudSecurityPayloadObj(sec, secKey) {
     }
   }
   if (secKey === "securityPublic" && hasOwn(sec, "gatewayCfg") && typeof applyGatewayPublicConfigFromCloud === "function") {
-    try { applyGatewayPublicConfigFromCloud(sec.gatewayCfg || null); } catch {}
+    try { applyGatewayPublicConfigFromCloud(sec.gatewayCfg || null); } catch (e) { swallow(e, "03-conflict-backup:151"); }
   }
   if (secKey === "securityPublic") {
     // bản cũ còn để CCCD ở nút public -> chỉ dùng để chuyển dữ liệu 1 lần cho Quản lý; NV không giữ CCCD trong máy
@@ -156,7 +157,7 @@ export function applyCloudSecurityPayloadObj(sec, secKey) {
     else if (Array.isArray(sec.customDepositors)) {
       if (getCustomDepositors().length === 0) saveCustomDepositors(sec.customDepositors, true);
       // Đẩy ngay sang nút security & gỡ khỏi securityPublic
-      setTimeout(() => { try { if (fbDb && cloudUser && !isRealStaffAccount()) pushDirtyChangesToCloud(true); } catch {} }, 1500);
+      setTimeout(() => { try { if (fbDb && cloudUser && !isRealStaffAccount()) pushDirtyChangesToCloud(true); } catch (e) { swallow(e, "03-conflict-backup:159"); } }, 1500);
     }
   } else if (Array.isArray(sec.customDepositors)) saveCustomDepositors(sec.customDepositors, true);
   if (Array.isArray(sec.managerEmails)) saveManagerEmailsList(sec.managerEmails, true);
@@ -214,11 +215,11 @@ export function loadPersistedCloudBaseMap() {
   setCloudBaseMapLoadedOnce(true);
   cloudPersistedEqDbKeys.clear();
   try {
-    const raw = localStorage.getItem(getCloudBaseStorageKey());
+    const raw = lsGet(getCloudBaseStorageKey());
     if (raw) {
       return applyParsedCloudBaseMap(JSON.parse(raw));
     }
-  } catch {}
+  } catch (e) { swallow(e, "03-conflict-backup:221"); }
   return false;
 }
 
@@ -331,26 +332,26 @@ export function persistCloudBaseMap() {
     try {
       const scope = (typeof getActiveLocalStoreScopeId === "function") ? getActiveLocalStoreScopeId() : getCloudStoreId(getSavedCloudConfig());
       idbSetRecord(`cloud_base::${scope}`, { savedAt: Date.now(), map: out }).catch(() => {});
-    } catch {}
+    } catch (e) { swallow(e, "03-conflict-backup:334"); }
   }
   try {
-    localStorage.setItem(baseKey, jsonOut);
+    lsSetStrict(baseKey, jsonOut);
     syncTrackedEq();
   } catch (err) {
     try {
-      const cbRaw = localStorage.getItem(CLOUD_CONFLICT_STORAGE_KEY);
+      const cbRaw = lsGet(CLOUD_CONFLICT_STORAGE_KEY);
       if (cbRaw) {
         const cbArr = JSON.parse(cbRaw);
         if (Array.isArray(cbArr) && cbArr.length > 5) {
-          localStorage.setItem(CLOUD_CONFLICT_STORAGE_KEY, JSON.stringify(cbArr.slice(-5)));
+          lsSetStrict(CLOUD_CONFLICT_STORAGE_KEY, JSON.stringify(cbArr.slice(-5)));
         }
       }
-      localStorage.setItem(baseKey, jsonOut);
+      lsSetStrict(baseKey, jsonOut);
       syncTrackedEq();
       return;
-    } catch {}
+    } catch (e) { swallow(e, "03-conflict-backup:351"); }
     if (typeof indexedDB !== "undefined" && indexedDB) {
-      try { localStorage.removeItem(baseKey); } catch {}
+      try { lsRemove(baseKey); } catch (e) { swallow(e, "03-conflict-backup:353"); }
       syncTrackedEq();
       return;
     }
@@ -361,13 +362,13 @@ export function persistCloudBaseMap() {
 export function clearPersistedCloudBaseMap() {
   cloudPersistedEqDbKeys.clear();
   try {
-    localStorage.removeItem(getCloudBaseStorageKey());
-  } catch {}
+    lsRemove(getCloudBaseStorageKey());
+  } catch (e) { swallow(e, "03-conflict-backup:365"); }
   if (typeof idbDeleteRecord === "function" && typeof indexedDB !== "undefined" && indexedDB) {
     try {
       const scope = (typeof getActiveLocalStoreScopeId === "function") ? getActiveLocalStoreScopeId() : getCloudStoreId(getSavedCloudConfig());
       idbDeleteRecord(`cloud_base::${scope}`).catch(() => {});
-    } catch {}
+    } catch (e) { swallow(e, "03-conflict-backup:370"); }
   }
 }
 
@@ -417,10 +418,10 @@ export async function initFirebaseInstance(cfg, opts) {
   if (existing && fbActiveConfigKey && fbActiveConfigKey !== cfgKey) {
     detachCloudListeners();
     if (fbAuthUnsubscribe) {
-      try { fbAuthUnsubscribe(); } catch {}
+      try { fbAuthUnsubscribe(); } catch (e) { swallow(e, "03-conflict-backup:420"); }
       setFbAuthUnsubscribe(null);
     }
-    try { await existing.delete(); } catch {}
+    try { await existing.delete(); } catch (e) { swallow(e, "03-conflict-backup:423"); }
     setFbApp(null);
     setCloudAppCheckActivatedKey("");
   } else {

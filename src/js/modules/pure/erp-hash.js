@@ -20,7 +20,7 @@ function resolveErpHashStoreId(storeIdOpt) {
   if (storeIdOpt) return String(storeIdOpt).trim().toUpperCase() || "HNI23";
   try {
     if (erpHashStoreIdProvider) return String(erpHashStoreIdProvider() || "HNI23").trim().toUpperCase() || "HNI23";
-  } catch {}
+  } catch { /* bỏ qua có chủ đích: dữ liệu không hợp lệ thì dùng giá trị mặc định */ }
   return "HNI23";
 }
 

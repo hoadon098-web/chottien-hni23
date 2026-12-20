@@ -5,7 +5,7 @@ import { callChunkFn } from "../core/chunk-loader.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
 import { fallbackCopyText } from "../data-mutations/08-debt-split-month-cfg.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
 import { getStaffAuthConfig, isStaffProtected, verifyStaffPasswordHash } from "../print-export-storage/06-staff-password.js";
 import { cloudConnected, cloudInFlightKeys, cloudLastSyncTimeStr, cloudPushInFlight, cloudPushNeedsRetry, cloudSetupManualHide, cloudSetupUnlocked, cloudUser, pendingCloudPwAllowSession, pendingCloudPwCallback, setCloudSetupManualHide, setCloudSetupUnlocked, setPendingCloudPwAllowSession, setPendingCloudPwCallback } from "../state/cloud-sync.js";
@@ -18,6 +18,7 @@ import { applyCloudRoleBodyClass, blockIfStaffCloudAccount, grantManagerSession,
 import { renderGatewayAndNotifyConfigUI } from "../undo-auth-admin/09-gateway-notify.js";
 import { getCloudStoreId, getSavedCloudConfig, syncCloudSharedMachineCheckboxes } from "./02-firebase-sdk-session.js";
 import { ensureConflictRecordsLoaded, pendingCloudCount, schedulePendingRecheck, trackPendingAge } from "./12-conflict-history.js";
+import { swallow } from "../core/diag.js";
 
 export function setCloudModalMsg(text, isErr) {
   const el = document.getElementById("cloudModalMsg");
@@ -146,7 +147,7 @@ export function cloudChipHtml(st, pendingCnt, roleTag, sending, storeIdOpt, stal
 }
 
 export function updateCloudStatusUI(modeText) {
-  try { refreshCloudGuideTabVisibility(); } catch {}
+  try { refreshCloudGuideTabVisibility(); } catch (e) { swallow(e, "15-cloud-modal-ui:149"); }
   const btn = document.getElementById("btnCloudSync");
   const bar = document.getElementById("cloudStatusBar");
   const barTxt = document.getElementById("cloudStatusText");
@@ -170,8 +171,8 @@ export function updateCloudStatusUI(modeText) {
   applyCloudRoleBodyClass();
   updateManagerSessionUI();
   try { renderCloudSetupSummary(); } catch (e) { console.warn(e); }
-  try { if (typeof refreshStorageEngineBadge === "function") refreshStorageEngineBadge(); } catch {}
-  try { if (typeof renderGatewayAndNotifyConfigUI === "function") renderGatewayAndNotifyConfigUI(); } catch {}
+  try { if (typeof refreshStorageEngineBadge === "function") refreshStorageEngineBadge(); } catch (e) { swallow(e, "15-cloud-modal-ui:173"); }
+  try { if (typeof renderGatewayAndNotifyConfigUI === "function") renderGatewayAndNotifyConfigUI(); } catch (e) { swallow(e, "15-cloud-modal-ui:174"); }
 
   if (!cfg) {
     if (btn) {
@@ -187,7 +188,7 @@ export function updateCloudStatusUI(modeText) {
     if (dzBox0) dzBox0.style.display = "block";
     if (loginBox) loginBox.style.display = "block";
     if (actBox) actBox.style.display = "none";
-    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch {}
+    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:190"); }
     return;
   }
   const mgrList = getManagerEmailsList();
@@ -261,7 +262,7 @@ export function updateCloudStatusUI(modeText) {
     if (dzBox) dzBox.style.display = "none";
     if (loginBox) loginBox.style.display = "none";
     if (actBox) actBox.style.display = "block";
-    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch {}
+    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:264"); }
   } else {
     if (btn) {
       btn.className = "nav-tool-btn btn-cloud-warn";
@@ -282,7 +283,7 @@ export function updateCloudStatusUI(modeText) {
     if (dzBox) dzBox.style.display = "block";
     if (loginBox) loginBox.style.display = "block";
     if (actBox) actBox.style.display = "none";
-    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch {}
+    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:285"); }
   }
 }
 
@@ -480,14 +481,14 @@ export function refreshCloudGuideTabVisibility() {
   const btn = document.getElementById("btnCloudTabGuide");
   if (!btn) return;
   let need = true;
-  try { need = !getSavedCloudConfig() || !(cloudUser && cloudUser.email); } catch {}
+  try { need = !getSavedCloudConfig() || !(cloudUser && cloudUser.email); } catch (e) { swallow(e, "15-cloud-modal-ui:483"); }
   btn.style.display = need ? "" : "none";
   const g = document.getElementById("cloudTabGuide");
   if (!need && g && g.style.display !== "none") switchCloudModalTab("conn");
 }
 
 export function openCloudSyncModal() {
-  try { syncCloudSharedMachineCheckboxes(); } catch {}
+  try { syncCloudSharedMachineCheckboxes(); } catch (e) { swallow(e, "15-cloud-modal-ui:490"); }
   const cfg = getSavedCloudConfig();
   setCloudSetupManualHide(false);
   setCloudSetupUnlocked(false);

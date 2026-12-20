@@ -9,17 +9,18 @@ import { lockCloudSetupPanel, renderCloudSetupLockState, updateCloudStatusUI } f
 import { markLocalUpdatedAndSync } from "./07-folder-sync-portable.js";
 import { setStaffConfigUnlocked } from "../state/print-export-storage.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { showQuickToast } from "./03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { lsGet, lsRemove, swallow } from "../core/diag.js";
 
 // ==================== MẬT KHẨU RIÊNG CHO NHÂN SỰ ====================
 
 export function getStaffAuthConfig() {
-  try { return JSON.parse(localStorage.getItem(STAFF_AUTH_STORAGE_KEY)) || null; }
+  try { return JSON.parse(lsGet(STAFF_AUTH_STORAGE_KEY)) || null; }
   catch { return null; }
 }
 export function saveStaffAuthConfig(cfg) {
-  if (!cfg) localStorage.removeItem(STAFF_AUTH_STORAGE_KEY);
+  if (!cfg) lsRemove(STAFF_AUTH_STORAGE_KEY);
   else safeStorageSet(STAFF_AUTH_STORAGE_KEY, JSON.stringify(cfg));
   markLocalUpdatedAndSync();
 }
@@ -169,7 +170,7 @@ export function saveStaffPassword() {
     return;
   }
 
-  try { auditLog("Đổi Mật khẩu Nhân sự", ""); } catch {}
+  try { auditLog("Đổi Mật khẩu Nhân sự", ""); } catch (e) { swallow(e, "06-staff-password:172"); }
   const salt = generateSecureSalt();
   saveStaffAuthConfig({
     salt,

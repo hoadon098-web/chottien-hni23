@@ -13,6 +13,7 @@ import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sy
 import { getCloudServerTimestamp } from "./01-cloud-config-core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { saveCloudConflictBackup } from "./03-conflict-backup.js";
+import { swallow } from "../core/diag.js";
 
 export function cloudProjCacheGet(key) {
   const e = cloudProjWriteCache.get(key);
@@ -169,7 +170,7 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
         try {
           const dpSnap = await fbDb.ref(`stores/${storeId}/months/${mk}/dayPublic/${sampleDk}/updatedAt`).once("value");
           if (!dpSnap.val()) needsBackfill = true;
-        } catch {}
+        } catch (e) { swallow(e, "07-staff-projections:172"); }
       }
     }
     if (needsBackfill) {
@@ -196,7 +197,7 @@ export function scrubLegacyMonthsForStaff(rawMonths) {
       try {
         const metaParsed = JSON.parse(rm.meta.payload);
         cleanM.metaStaff = { ...rm.meta, payload: JSON.stringify(extractMonthMetaStaffForCloud(metaParsed)) };
-      } catch {}
+      } catch (e) { swallow(e, "07-staff-projections:199"); }
     }
     cleanM.__v101Projection = true;
     cleanM.dayPublic = {};
@@ -214,7 +215,7 @@ export function scrubLegacyMonthsForStaff(rawMonths) {
             if (!cleanM.daySlots[String(mySlot)]) cleanM.daySlots[String(mySlot)] = {};
             cleanM.daySlots[String(mySlot)][dk] = { ...rm.days[dk], payload: JSON.stringify(extractStaffSlotSlice(dParsed, mySlot)) };
           }
-        } catch {}
+        } catch (e) { swallow(e, "07-staff-projections:217"); }
       });
     }
     if (mySlot >= 0 && rm.dayStaff && typeof rm.dayStaff === "object") {
@@ -279,7 +280,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
             });
           }
         }
-      } catch {}
+      } catch (e) { swallow(e, "07-staff-projections:282"); }
     }
   }
   const anyCcqAdjusted = !!(ovRes.ccqAdjusted || slotCcqAdjusted);
@@ -300,7 +301,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
           && (!hasBase || hasStaffSlotMeaningfulDiff(localClean, baseDayObj, writerSlots))
           && hasStaffSlotMeaningfulDiff(localClean, remoteDay, writerSlots)) {
         saveCloudConflictBackup(mk, dk, localClean, "Ngày đã được KHÓA SỔ trên Cloud — số liệu nhập trên máy này chưa kịp đồng bộ");
-        try { sendLateSubmitToCloud(mk, dk, JSON.stringify(localClean), "Ngày đã khóa sổ trên Cloud trước khi máy này gửi kịp"); } catch {}
+        try { sendLateSubmitToCloud(mk, dk, JSON.stringify(localClean), "Ngày đã khóa sổ trên Cloud trước khi máy này gửi kịp"); } catch (e) { swallow(e, "07-staff-projections:303"); }
       }
       finalDay = scrubDayForStaffRole(remoteDay, keepSlot);
     }
@@ -350,7 +351,7 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     const slotProjNode = (mySlot >= 0) ? cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(mySlot)] : null;
     let slotRaw = null;
     if (slotProjNode && typeof slotProjNode.payload === "string") {
-      try { slotRaw = JSON.parse(slotProjNode.payload); } catch {}
+      try { slotRaw = JSON.parse(slotProjNode.payload); } catch (e) { swallow(e, "07-staff-projections:353"); }
     } else if (mySlot >= 0 && baseDayStr) {
       slotRaw = extractStaffSlotSlice(baseDayObj, mySlot);
     }

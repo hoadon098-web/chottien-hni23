@@ -10,7 +10,7 @@ import { getAppVersion, getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getChunkFnSync } from "../core/chunk-loader.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { isHniRunningAsApp } from "../pwa-boot/08-pwa-boot.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { extractSharedDaySlice, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isRealStaffAccount, isRegionManager, isStaffCloudAccount } from "./06-staff-code-unlock.js";
@@ -20,6 +20,7 @@ import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sy
 import { updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== TRẠNG THÁI TỪNG MÁY TRÊN CLOUD (mục 25) ====================
 export function countUnsyncedDaysThisMonth() {
@@ -62,7 +63,7 @@ export function countUnsyncedDaysThisMonth() {
         out.push(i);
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "03-device-presence:65"); }
   return out;
 }
 export function hniDeviceLabel() {
@@ -100,7 +101,7 @@ export function buildCurrentDevicePresenceMeta() {
         actAsName = String(nm || ("NV #" + (aSlot + 1))).slice(0, 60);
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "03-device-presence:103"); }
   const sharedMachine = !!(typeof isCloudSharedMachinePref === "function" && isCloudSharedMachinePref());
   return { uid, role, tab, pinnedSlot, staffSlot, staffName, actAsName, sharedMachine };
 }
@@ -111,7 +112,7 @@ export function pingDeviceStatusNow() {
   setDevPingDebounce(setTimeout(() => {
     setDevPingDebounce(null);
     setDevStatusLastSig("");
-    try { if (typeof devStatusTickFn === "function") devStatusTickFn(); } catch {}
+    try { if (typeof devStatusTickFn === "function") devStatusTickFn(); } catch (e) { swallow(e, "03-device-presence:114"); }
   }, 120));
 }
 
@@ -125,7 +126,7 @@ export function stopDeviceStatusReporter() {
   if (!ref || !window.firebase) return Promise.resolve();
   try {
     if (typeof ref.onDisconnect === "function") Promise.resolve(ref.onDisconnect().cancel()).catch(() => {});
-  } catch {}
+  } catch (e) { swallow(e, "03-device-presence:128"); }
   try {
     const role = (typeof getCloudRole === "function") ? getCloudRole() : "";
     if (!cloudUser || (typeof fbAuth !== "undefined" && fbAuth && !fbAuth.currentUser) || cloudAccountLocked || (role !== "staff" && role !== "manager" && role !== "region")) {
@@ -160,7 +161,7 @@ export function startDeviceStatusReporter(storeId) {
       at: window.firebase.database.ServerValue.TIMESTAMP,
       by: cloudUser.email
     });
-  } catch {}
+  } catch (e) { swallow(e, "03-device-presence:163"); }
   setDevStatusLastSig("");
   const tick = () => {
     if (!devStatusRef || !cloudUser) return;
@@ -204,7 +205,7 @@ export function recordLastLogin(storeId) {
       at: window.firebase.database.ServerValue.TIMESTAMP,
       by: cloudUser.email
     }).catch(() => {});
-  } catch {}
+  } catch (e) { swallow(e, "03-device-presence:207"); }
 }
 
 export function isDeviceRecordOnline(cid, rec, nowMsOpt) {
@@ -319,7 +320,7 @@ export function getActiveSessionsSummary(nowMsOpt) {
 }
 
 export function stopActiveDevicesWatcher() {
-  try { if (activeDevicesRef) activeDevicesRef.off(); } catch {}
+  try { if (activeDevicesRef) activeDevicesRef.off(); } catch (e) { swallow(e, "03-device-presence:322"); }
   if (activeDevicesUiTimer) { clearInterval(activeDevicesUiTimer); setActiveDevicesUiTimer(null); }
   setActiveDevicesRef(null);
   setActiveDevicesMap({});

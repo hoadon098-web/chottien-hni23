@@ -8,7 +8,7 @@ import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { clientErrQueue, cloudPendingDirtyKeys, db } from "../state/core.js";
 import { cloudLastSyncedMap, cloudPushInFlight, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { displayLoginName, getCloudRole } from "./02-roles-login-session.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { getAppVersion, getMonthKey } from "../core/01-core-dialogs-state.js";
 import { callChunkFn, getChunkFnSync } from "../core/chunk-loader.js";
@@ -17,6 +17,7 @@ import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-
 import { pullAllCloudToLocal } from "../cloud-sync/10-pull-auth.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { setHtml } from "../core/safe-html.js";
+import { lsSetStrict, swallow } from "../core/diag.js";
 
 // ==================== SỐ GỬI SAU KHÓA SỔ — QL / ADMIN THẤY ĐƯỢC (mục 26) ====================
 export function rememberLateSubmitSentSig(sig) {
@@ -28,8 +29,8 @@ export function rememberLateSubmitSentSig(sig) {
     lateSubmitSent.delete(first);
   }
   try {
-    localStorage.setItem(LATE_SUBMIT_SENT_KEY, JSON.stringify(Array.from(lateSubmitSent)));
-  } catch {}
+    lsSetStrict(LATE_SUBMIT_SENT_KEY, JSON.stringify(Array.from(lateSubmitSent)));
+  } catch (e) { swallow(e, "04-late-submits-audit-backup:32"); }
 }
 // CHỮ KÝ NỘI DUNG của 1 mục "số gửi sau khóa sổ" (tháng + ngày + phần số NV sở hữu của các ô).
 // Cùng nội dung -> cùng chữ ký trên MỌI máy: QL bấm "Đã xử lý" sẽ lưu chữ ký lên Cloud (lateSubmitsDone),
@@ -48,7 +49,7 @@ export function lateSubmitItemContentKey(it) {
   if (typeof it.__ck === "string") return it.__ck;
   const slots = String(it.slots || "").split(",").map(x => Number(x) - 1).filter(x => Number.isInteger(x) && x >= 0 && x <= 8);
   const ck = lateSubmitContentKey(String(it.mk || ""), String(it.dk || ""), slots, it.payload);
-  try { Object.defineProperty(it, "__ck", { value: ck, enumerable: false, configurable: true }); } catch {}
+  try { Object.defineProperty(it, "__ck", { value: ck, enumerable: false, configurable: true }); } catch (e) { swallow(e, "04-late-submits-audit-backup:51"); }
   return ck;
 }
 export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
@@ -71,7 +72,7 @@ export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
   if (lateSubmitSent.has(sig)) return;
   if (payloadStr.length > 480000) {
     // báo rõ thay vì bỏ qua im lặng (bản máy này vẫn nằm trong ⛑️ Sao lưu xung đột)
-    try { showQuickToast(`⚠️ Ngày ${dk}: số bị từ chối quá lớn để gửi cho Quản lý — hãy báo Quản lý, bản trên máy đã cất vào ⛑️ Sao lưu xung đột`); } catch {}
+    try { showQuickToast(`⚠️ Ngày ${dk}: số bị từ chối quá lớn để gửi cho Quản lý — hãy báo Quản lý, bản trên máy đã cất vào ⛑️ Sao lưu xung đột`); } catch (e) { swallow(e, "04-late-submits-audit-backup:74"); }
     return;
   }
   rememberLateSubmitSentSig(sig);
@@ -89,7 +90,7 @@ export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
       console.warn("Không gửi được số bị từ chối:", err);
       // gửi lỗi (không phải bị Rules chặn) -> quên chữ ký để lần sau gửi lại được
       lateSubmitSent.delete(sig);
-      try { localStorage.setItem(LATE_SUBMIT_SENT_KEY, JSON.stringify(Array.from(lateSubmitSent))); } catch {}
+      try { lsSetStrict(LATE_SUBMIT_SENT_KEY, JSON.stringify(Array.from(lateSubmitSent))); } catch (e) { swallow(e, "04-late-submits-audit-backup:92"); }
     }
   });
 }
@@ -139,7 +140,7 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
     let dayPayload = "";
     try {
       let slice = {};
-      try { slice = JSON.parse(keepNode.payload) || {}; } catch {}
+      try { slice = JSON.parse(keepNode.payload) || {}; } catch (e) { swallow(e, "04-late-submits-audit-backup:142"); }
       dayPayload = JSON.stringify(extractDayForCloud(buildDayWithSingleSlotSlice(s, slice)));
       const doneKey = lateSubmitContentKey(mk, dk, [s], dayPayload);
       if (doneKey && lateSubDoneKeys.has(doneKey)) {
@@ -161,7 +162,7 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
       try {
         const existingLate = (await fbDb.ref(`stores/${storeId}/lateSubmits/${lateKey}`).once("value")).val();
         saved = !!(existingLate && typeof existingLate.payload === "string" && (!dayPayload || existingLate.payload === dayPayload));
-      } catch {}
+      } catch (e) { swallow(e, "04-late-submits-audit-backup:164"); }
     }
     if (!saved) return; // Không chép được: giữ nguyên dayStaff, không xóa.
     rescued++;
@@ -171,17 +172,17 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
         if (Number(cur.updatedAt) === Number(keepNode.updatedAt) && cur.payload === keepNode.payload) return null;
         return;
       });
-    } catch {}
-    try { auditLog("Số NV gửi đúng lúc khóa sổ", `Ngày ${dk}/${mk} • STT ${s + 1}`); } catch {}
+    } catch (e) { swallow(e, "04-late-submits-audit-backup:174"); }
+    try { auditLog("Số NV gửi đúng lúc khóa sổ", `Ngày ${dk}/${mk} • STT ${s + 1}`); } catch (e) { swallow(e, "04-late-submits-audit-backup:175"); }
   }));
   if (rescued) {
-    try { showQuickToast(`📨 Ngày ${dk}: có ${rescued} ô NV gửi đúng lúc khóa sổ — đã chuyển vào "Số gửi sau khóa sổ" để bạn xem lại`); } catch {}
+    try { showQuickToast(`📨 Ngày ${dk}: có ${rescued} ô NV gửi đúng lúc khóa sổ — đã chuyển vào "Số gửi sau khóa sổ" để bạn xem lại`); } catch (e) { swallow(e, "04-late-submits-audit-backup:178"); }
   }
   return { removed, rescued };
 }
 export function stopLateSubmitWatcher() {
-  try { if (lateSubRef) lateSubRef.off(); } catch {}
-  try { if (lateSubDoneRef) lateSubDoneRef.off(); } catch {}
+  try { if (lateSubRef) lateSubRef.off(); } catch (e) { swallow(e, "04-late-submits-audit-backup:183"); }
+  try { if (lateSubDoneRef) lateSubDoneRef.off(); } catch (e) { swallow(e, "04-late-submits-audit-backup:184"); }
   setLateSubRef(null); setLateSubItems({});
   setLateSubDoneRef(null); setLateSubDoneKeys(new Set()); setLateSubDoneLoaded(false);
   renderLateSubmitChip();
@@ -198,7 +199,7 @@ export function sweepDoneLateSubmits() {
   Object.keys(lateSubItems).forEach(k => {
     if (!isLateSubmitItemDone(k, lateSubItems[k])) return;
     delete lateSubItems[k];
-    try { fbDb.ref(`stores/${storeId}/lateSubmits/${k}`).remove().catch(() => {}); } catch {}
+    try { fbDb.ref(`stores/${storeId}/lateSubmits/${k}`).remove().catch(() => {}); } catch (e) { swallow(e, "04-late-submits-audit-backup:201"); }
   });
 }
 export function startLateSubmitWatcher(storeId) {
@@ -216,7 +217,7 @@ export function startLateSubmitWatcher(storeId) {
       Object.keys(v || {}).forEach(k => {
         if ((Number(v[k] && v[k].ts) || 0) > 0 && Number(v[k].ts) < oldCut) fbDb.ref(`stores/${storeId}/lateSubmitsDone/${k}`).remove().catch(() => {});
       });
-    } catch {}
+    } catch (e) { swallow(e, "04-late-submits-audit-backup:219"); }
     sweepDoneLateSubmits();
     renderLateSubmitChip();
   }, () => { setLateSubDoneLoaded(false); });
@@ -328,7 +329,7 @@ export async function backupPayloadSig(str) {
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
       return "s256:" + Array.from(new Uint8Array(buf).slice(0, 16)).map(b => b.toString(16).padStart(2, "0")).join("");
     }
-  } catch {}
+  } catch (e) { swallow(e, "04-late-submits-audit-backup:331"); }
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return "fnv:" + str.length + ":" + h.toString(16);
@@ -377,7 +378,7 @@ export async function maybeRunDailyCloudBackup(force) {
           setCloudBackupDoneDay(today); // số liệu y hệt bản gần nhất -> không ghi thêm bản trùng
           return false;
         }
-      } catch {}
+      } catch (e) { swallow(e, "04-late-submits-audit-backup:380"); }
     }
     const TS = window.firebase.database.ServerValue.TIMESTAMP;
     const up = {};
@@ -391,9 +392,9 @@ export async function maybeRunDailyCloudBackup(force) {
       const keys = Object.keys(idx).sort();
       const old = keys.slice(0, Math.max(0, keys.length - CLOUD_BACKUP_KEEP));
       for (const k of old) {
-        try { await fbDb.ref(`stores/${storeId}`).update({ [`backups/${k}`]: null, [`backupIndex/${k}`]: null }); } catch {}
+        try { await fbDb.ref(`stores/${storeId}`).update({ [`backups/${k}`]: null, [`backupIndex/${k}`]: null }); } catch (e) { swallow(e, "04-late-submits-audit-backup:394"); }
       }
-    } catch {}
+    } catch (e) { swallow(e, "04-late-submits-audit-backup:396"); }
     return true;
   } catch (err) {
     console.warn("Sao lưu Cloud tự động lỗi:", err);
@@ -407,7 +408,7 @@ export async function maybeRunDailyCloudBackup(force) {
 export function flushClientErrors() {
   if (!clientErrQueue.length) return;
   if (!fbDb || !cloudUser || !cloudUser.email || !window.firebase || !window.firebase.database) {
-    if (!clientErrFlushTimer) setClientErrFlushTimer(setInterval(() => { try { flushClientErrors(); } catch {} }, 60000));
+    if (!clientErrFlushTimer) setClientErrFlushTimer(setInterval(() => { try { flushClientErrors(); } catch (e) { swallow(e, "04-late-submits-audit-backup:410"); } }, 60000));
     return;
   }
   const storeId = getCloudStoreId(getSavedCloudConfig());
@@ -425,7 +426,7 @@ export function flushClientErrors() {
         stack: it.stack || "",
         ua: it.ua || ""
       }).catch(() => {});
-    } catch {}
+    } catch (e) { swallow(e, "04-late-submits-audit-backup:428"); }
   });
   if (clientErrFlushTimer) { clearInterval(clientErrFlushTimer); setClientErrFlushTimer(null); }
 }

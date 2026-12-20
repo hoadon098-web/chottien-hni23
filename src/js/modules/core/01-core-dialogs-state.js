@@ -15,8 +15,9 @@ import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
 import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
 import { setHtml } from "./safe-html.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "./ui-toast.js";
 import { otherTabActive } from "../state/pwa-boot.js";
+import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";
 
 /* global APP_VERSION -- hằng trong src/js/app-version.js (script thường, nạp trước khối module) */
 export function getAppVersion() { return APP_VERSION; }
@@ -45,11 +46,11 @@ export function recordClientError(msg, where, stack) {
     };
     clientErrQueue.push(item);
     try {
-      const prev = JSON.parse(localStorage.getItem(CLIENT_ERR_LOCAL_KEY) || "[]");
+      const prev = JSON.parse(lsGet(CLIENT_ERR_LOCAL_KEY) || "[]");
       const list = (Array.isArray(prev) ? prev : []).concat([item]).slice(-30);
-      localStorage.setItem(CLIENT_ERR_LOCAL_KEY, JSON.stringify(list));
-    } catch {}
-    try { if (typeof flushClientErrors === "function") flushClientErrors(); } catch {}
+      lsSetStrict(CLIENT_ERR_LOCAL_KEY, JSON.stringify(list));
+    } catch (e) { swallow(e, "01-core-dialogs-state:51"); }
+    try { if (typeof flushClientErrors === "function") flushClientErrors(); } catch (e) { swallow(e, "01-core-dialogs-state:52"); }
     return true;
   } catch { return false; }
 }
@@ -131,7 +132,7 @@ export function buildCompactDbForStorage(dbObj) {
       if (typeof readPendingPruneMonths === "function") {
         pendingPruneSet = new Set(readPendingPruneMonths());
       }
-    } catch {}
+    } catch (e) { swallow(e, "01-core-dialogs-state:134"); }
   }
   const monthKeys = Object.keys(dbObj).filter(isValidMonthKey).sort();
   let prevTpl = {
@@ -226,7 +227,7 @@ export function getActiveLocalStoreScopeId() {
       const sid = String(getCloudStoreId(getSavedCloudConfig()) || "HNI23").trim().toUpperCase();
       return sid || "HNI23";
     }
-  } catch {}
+  } catch (e) { swallow(e, "01-core-dialogs-state:229"); }
   return "HNI23";
 }
 
@@ -249,7 +250,7 @@ export function refreshStorageEngineBadge() {
     el.textContent = st.idbReady
       ? `💾 Bộ nhớ cục bộ: IndexedDB (dung lượng lớn${mc ? " • " + mc + " tháng đang lưu" : ""})`
       : `💾 Bộ nhớ cục bộ: ${st.engine}`;
-  } catch {}
+  } catch (e) { swallow(e, "01-core-dialogs-state:252"); }
 }
 
 export function openHniIndexedDB() {
@@ -267,13 +268,13 @@ export function openHniIndexedDB() {
           if (conn && !conn.objectStoreNames.contains(HNI_IDB_STORE)) {
             conn.createObjectStore(HNI_IDB_STORE);
           }
-        } catch {}
+        } catch (e) { swallow(e, "01-core-dialogs-state:270"); }
       };
       req.onsuccess = () => {
         const conn = req.result;
         setHniIdbReady(!!conn);
         if (conn && typeof conn.onclose === "undefined") {
-          try { conn.onversionchange = () => { try { conn.close(); } catch {} setHniIdbConnPromise(null); setHniIdbReady(false); }; } catch {}
+          try { conn.onversionchange = () => { try { conn.close(); } catch (e) { swallow(e, "01-core-dialogs-state:276"); } setHniIdbConnPromise(null); setHniIdbReady(false); }; } catch (e) { swallow(e, "01-core-dialogs-state:276"); }
         }
         resolve(conn || null);
       };
@@ -382,24 +383,24 @@ export function persistDbToLocalStorage() {
   let mirroredOk = false;
   if (jsonStr.length <= LOCAL_MIRROR_MAX_BYTES) {
     try {
-      localStorage.setItem(STORAGE_KEY, jsonStr);
-      localStorage.setItem(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: jsonStr.length, isPrimaryStub: false }));
+      lsSetStrict(STORAGE_KEY, jsonStr);
+      lsSetStrict(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: jsonStr.length, isPrimaryStub: false }));
       mirroredOk = true;
-    } catch {}
+    } catch (e) { swallow(e, "01-core-dialogs-state:388"); }
   }
   if (!mirroredOk) {
     const stub = JSON.stringify({ __idbPrimary: true, savedAt: snapTs, storeId: scope });
     try {
-      localStorage.setItem(STORAGE_KEY, stub);
-      localStorage.setItem(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: stub.length, isPrimaryStub: true }));
+      lsSetStrict(STORAGE_KEY, stub);
+      lsSetStrict(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: stub.length, isPrimaryStub: true }));
     } catch {
       try {
         const baseKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
-        if (baseKey) localStorage.removeItem(baseKey);
-        localStorage.removeItem("hni23_cloud_conflict_backups_v1");
-        localStorage.setItem(STORAGE_KEY, stub);
-        localStorage.setItem(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: stub.length, isPrimaryStub: true }));
-      } catch {}
+        if (baseKey) lsRemove(baseKey);
+        lsRemove("hni23_cloud_conflict_backups_v1");
+        lsSetStrict(STORAGE_KEY, stub);
+        lsSetStrict(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: stub.length, isPrimaryStub: true }));
+      } catch (e) { swallow(e, "01-core-dialogs-state:402"); }
     }
   }
   refreshStorageEngineBadge();
@@ -408,7 +409,7 @@ export function persistDbToLocalStorage() {
 
 export function loadDB() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const parsed = JSON.parse(lsGet(STORAGE_KEY));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.__idbPrimary) return {};
     return parsed;
   } catch {
@@ -435,14 +436,14 @@ export async function hydrateDbFromIndexedDB() {
   let lsObj = null;
   let lsMeta = null;
   try {
-    lsRaw = localStorage.getItem(STORAGE_KEY);
+    lsRaw = lsGet(STORAGE_KEY);
     if (lsRaw) {
       const p = JSON.parse(lsRaw);
       if (p && typeof p === "object" && !Array.isArray(p)) lsObj = p;
     }
-    const mRaw = localStorage.getItem(LOCAL_STORAGE_META_KEY);
+    const mRaw = lsGet(LOCAL_STORAGE_META_KEY);
     if (mRaw) lsMeta = JSON.parse(mRaw);
-  } catch {}
+  } catch (e) { swallow(e, "01-core-dialogs-state:445"); }
 
   const lsIsReal = !!(lsObj && !lsObj.__idbPrimary);
   const lsWasExternalEdit = !!(lsIsReal && lsRaw && (!lsMeta || lsMeta.isPrimaryStub || lsMeta.len !== lsRaw.length));
@@ -470,13 +471,13 @@ export async function hydrateDbFromIndexedDB() {
     const jsonStr = JSON.stringify(compact);
     try {
       if (jsonStr.length <= LOCAL_MIRROR_MAX_BYTES) {
-        localStorage.setItem(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: jsonStr.length, isPrimaryStub: false }));
+        lsSetStrict(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: jsonStr.length, isPrimaryStub: false }));
       } else {
         const stub = JSON.stringify({ __idbPrimary: true, savedAt: snapTs, storeId: scope });
-        localStorage.setItem(STORAGE_KEY, stub);
-        localStorage.setItem(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: stub.length, isPrimaryStub: true }));
+        lsSetStrict(STORAGE_KEY, stub);
+        lsSetStrict(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: stub.length, isPrimaryStub: true }));
       }
-    } catch {}
+    } catch (e) { swallow(e, "01-core-dialogs-state:479"); }
     migrated = !idbHasDb;
     hydrated = true;
   } else if (!idbHasDb) {
@@ -491,7 +492,7 @@ export async function hydrateDbFromIndexedDB() {
     const cbIdbKey = `cloud_base::${scope}`;
     const cbRec = await idbGetRecord(cbIdbKey);
     const baseLsKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
-    const cbLsRaw = baseLsKey ? localStorage.getItem(baseLsKey) : null;
+    const cbLsRaw = baseLsKey ? lsGet(baseLsKey) : null;
     if (cbRec && cbRec.map && typeof cbRec.map === "object" && !Array.isArray(cbRec.map)) {
       if (typeof applyParsedCloudBaseMap === "function") applyParsedCloudBaseMap(cbRec.map);
     } else if (cbLsRaw) {
@@ -501,7 +502,7 @@ export async function hydrateDbFromIndexedDB() {
         if (typeof applyParsedCloudBaseMap === "function") applyParsedCloudBaseMap(parsedCb);
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "01-core-dialogs-state:504"); }
 
   refreshStorageEngineBadge();
   return { hydrated, migrated, engine: "IndexedDB" };
@@ -512,28 +513,28 @@ export function updateSaveIndicator() {
 
 export function safeStorageSet(key, val) {
   try {
-    localStorage.setItem(key, val);
+    lsSetStrict(key, val);
     return true;
   } catch (err) {
     try {
-      const cbRaw = localStorage.getItem("hni23_cloud_conflict_backups_v1");
+      const cbRaw = lsGet("hni23_cloud_conflict_backups_v1");
       if (cbRaw) {
         const cbArr = JSON.parse(cbRaw);
         if (Array.isArray(cbArr) && cbArr.length > 3) {
-          localStorage.setItem("hni23_cloud_conflict_backups_v1", JSON.stringify(cbArr.slice(-3)));
+          lsSetStrict("hni23_cloud_conflict_backups_v1", JSON.stringify(cbArr.slice(-3)));
         }
       }
-    } catch {}
+    } catch (e) { swallow(e, "01-core-dialogs-state:526"); }
     try {
       const baseKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
       if (baseKey && key !== baseKey && typeof persistCloudBaseMap === "function") {
         persistCloudBaseMap();
       }
-    } catch {}
+    } catch (e) { swallow(e, "01-core-dialogs-state:532"); }
     try {
-      localStorage.setItem(key, val);
+      lsSetStrict(key, val);
       return true;
-    } catch {}
+    } catch (e) { swallow(e, "01-core-dialogs-state:536"); }
     if (key === STORAGE_KEY && db && typeof db === "object") {
       try {
         let stripped = false;
@@ -565,21 +566,21 @@ export function safeStorageSet(key, val) {
           }
           val = JSON.stringify(compact2);
         }
-        localStorage.setItem(key, val);
+        lsSetStrict(key, val);
         return true;
-      } catch {}
+      } catch (e) { swallow(e, "01-core-dialogs-state:570"); }
       try {
         const baseKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
-        if (baseKey) localStorage.removeItem(baseKey);
-        localStorage.removeItem("hni23_cloud_conflict_backups_v1");
-        localStorage.setItem(key, val);
+        if (baseKey) lsRemove(baseKey);
+        lsRemove("hni23_cloud_conflict_backups_v1");
+        lsSetStrict(key, val);
         return true;
-      } catch {}
+      } catch (e) { swallow(e, "01-core-dialogs-state:577"); }
     }
     console.warn("localStorage.setItem failed for", key, err);
     try {
       showQuickToast("⚠️ Bộ nhớ trình duyệt sắp đầy — hãy tải Sao lưu (.json) hoặc bật Cloud!");
-    } catch {}
+    } catch (e) { swallow(e, "01-core-dialogs-state:582"); }
     return false;
   }
 }
@@ -607,8 +608,8 @@ export function saveDB(dirtyHint) {
   } else {
     cloudPendingDirtyKeys.add(String(dirtyHint));
   }
-  try { recordStaffPendingFromDirty(dirtyHint); } catch {}
-  try { if (typeof materializeCloudBaseForDirty === "function") materializeCloudBaseForDirty(dirtyHint); } catch {}
+  try { recordStaffPendingFromDirty(dirtyHint); } catch (e) { swallow(e, "01-core-dialogs-state:610"); }
+  try { if (typeof materializeCloudBaseForDirty === "function") materializeCloudBaseForDirty(dirtyHint); } catch (e) { swallow(e, "01-core-dialogs-state:611"); }
   persistDbToLocalStorage();
   updateSaveIndicator();
   markLocalUpdatedAndSync();

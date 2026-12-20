@@ -408,7 +408,7 @@ export async function runScheduledBackup(event, env, deps) {
             const liveMonths = await rtdbRequest(env, accessToken, `stores/${storeId}/months`, { shallow: true }, deps).catch(() => null);
             const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key: existingKey, live: live ? { months: liveMonths || {} } : null, vn, nowMs, deps });
             if (!drill.skipped) done.push(drill);
-          } catch {}
+          } catch (e) { console.warn("backup drill lỗi", storeId, e && e.message); }
         }
         continue;
       }
@@ -509,7 +509,7 @@ export async function runScheduledBackup(event, env, deps) {
           const liveObj = monthKeys.length ? { months: Object.fromEntries(monthKeys.map(mk => [mk, true])) } : null;
           const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key: manifestKey, live: liveObj, vn, nowMs, deps });
           if (!drill.skipped) done.push(drill);
-        } catch {}
+        } catch (e) { console.warn("backup drill lỗi", storeId, e && e.message); }
       }
     } catch (e) {
       done.push({ storeId, ok: false, key: manifestKey, error: e.message || String(e) });

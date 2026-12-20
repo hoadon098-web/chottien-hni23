@@ -11,7 +11,8 @@ import { autoSignOutPersonalStaffAfterPrint } from "../cloud-sync/05-login-gate-
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
 import { closeChunkModal, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
-import { closeDayActionMenus, closeFeatureMenu, escXml, xmlCell } from "./03-export-excel-json.js";
+import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
+import { closeFeatureMenu, escXml } from "../core/ui-toast.js";
 import { closeHandoverModal } from "./02-handover.js";
 import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
 import { currentMonth, currentYear } from "../state/core.js";
@@ -26,6 +27,7 @@ import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { writeTextToSyncedFolder } from "./08-auto-update.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== IN PHIẾU CHỐT TIỀN CÁ NHÂN TỪNG NHÂN VIÊN (MỤC II) ====================
 
@@ -138,12 +140,12 @@ export function openStaffSlipModal(dayNum, staffIdx) {
 }
 
 export function closeStaffSlipModal() {
-  try { flushActiveInputBeforeAction(); } catch {}
+  try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "01-staff-slip-print:141"); }
   document.body.classList.remove("printing-staff-slip");
   setActiveStaffSlipCtx(null);
   document.getElementById("staffSlipModal").classList.remove("open");
   setStaffSlipAfterPrint(null);
-  if (staffSlipOnClose) { const f = staffSlipOnClose; setStaffSlipOnClose(null); try { f(); } catch {} }
+  if (staffSlipOnClose) { const f = staffSlipOnClose; setStaffSlipOnClose(null); try { f(); } catch (e) { swallow(e, "01-staff-slip-print:146"); } }
 }
 
 // phiếu cá nhân in TỪNG KHOẢN phát sinh (không gộp)
@@ -486,7 +488,7 @@ export function blockStaffSlipIfMissing() {
   if (!miss.length) return false;
   uiAlert(`⚠️ Bạn chưa chọn ${miss.join(" và ")}.\nKhông thể in phiếu — hãy chọn ở phía trên phiếu rồi bấm In lại.`).then(() => {
     const el = document.getElementById(miss[0] === "Ca làm việc" ? "ssShiftSel" : (document.getElementById("ssManagerSel")?.value === "__CUSTOM__" ? "ssManagerCustom" : "ssManagerSel"));
-    if (el) { el.classList.add("ss-required-miss"); setTimeout(() => el.classList.remove("ss-required-miss"), 2500); try { el.focus(); } catch {} }
+    if (el) { el.classList.add("ss-required-miss"); setTimeout(() => el.classList.remove("ss-required-miss"), 2500); try { el.focus(); } catch (e) { swallow(e, "01-staff-slip-print:489"); } }
   });
   return true;
 }
@@ -508,7 +510,7 @@ export function printStaffSlipSheet() {
   ) {
     postPrintFn = () => {
       const nm = getDayStaffName(ensureMonth(), snapDay, snapSlot);
-      try { if (activeStaffSlipCtx) closeStaffSlipModal(); } catch {}
+      try { if (activeStaffSlipCtx) closeStaffSlipModal(); } catch (e) { swallow(e, "01-staff-slip-print:511"); }
       if (typeof autoSignOutPersonalStaffAfterPrint === "function") autoSignOutPersonalStaffAfterPrint(nm);
     };
   }

@@ -26,6 +26,7 @@ import { setErpHashStoreIdProvider } from "../pure/erp-hash.js";
 import { startDailyCloudBackupTimer } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { installUiActions } from "../core/ui-actions.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
+import { lsRemove, swallow } from "../core/diag.js";
 
 // ==================== KHỞI ĐỘNG APP ====================
 // Trước V18.0 phần này là code cũ chạy chung phạm vi toàn cục (01-core-dialogs-state.js + 08-pwa-boot.js).
@@ -46,7 +47,7 @@ export function runLoadTimeSetup() {
   ));
   setDb(loadDB());
 
-  try { localStorage.removeItem(SEC_COLLAPSE_KEY); } catch {}
+  try { lsRemove(SEC_COLLAPSE_KEY); } catch (e) { swallow(e, "boot:49"); }
   installSecCollapseClickListener();
   installRenderViewListeners();
   installMonthSearchPrefOnLoad();

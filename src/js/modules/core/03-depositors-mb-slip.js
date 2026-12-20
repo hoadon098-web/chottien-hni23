@@ -8,7 +8,7 @@ import { DEFAULT_HNI23_FULL_ADDR, DEPOSITOR_PRESETS, MAX_CUSTOM_DEPOSITORS, isEx
 import { DENOMS } from "../pure/app-constants.js";
 import { getMonthKey, safeStorageSet, saveDB } from "./01-core-dialogs-state.js";
 import { ensureMonth } from "./02-month-day-calc.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "./ui-toast.js";
 import { fmt, fmtSigned, formatDateHeadingVN, normalizeIssuedDateVN, numberToVietnameseWords, toTitleCaseVN } from "../pure/format-vn.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { layoutSec2Grid, renderApp } from "../render-views/02-render-views.js";
@@ -18,10 +18,11 @@ import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { setHtml } from "./safe-html.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { uiAlert, uiConfirm } from "./ui-dialogs.js";
+import { lsGet, swallow } from "./diag.js";
 
 export function getCustomDepositors() {
   try {
-    const arr = JSON.parse(localStorage.getItem(CUSTOM_DEPOSITORS_STORAGE_KEY) || "[]");
+    const arr = JSON.parse(lsGet(CUSTOM_DEPOSITORS_STORAGE_KEY) || "[]");
     return normalizeCustomDepositorsList(arr);
   } catch {
     return [];
@@ -32,7 +33,7 @@ export function saveCustomDepositors(list, skipSync) {
   const clean = normalizeCustomDepositorsList(list);
   try {
     safeStorageSet(CUSTOM_DEPOSITORS_STORAGE_KEY, JSON.stringify(clean));
-  } catch {}
+  } catch (e) { swallow(e, "03-depositors-mb-slip:35"); }
   if (!skipSync) markLocalUpdatedAndSync();
 }
 
@@ -91,7 +92,7 @@ export function openDepositorManagerModal(editSelected) {
       if (dep) {
         editCustomDepositor(dep.id);
         const f = document.getElementById("depInpIdNo");
-        if (f) { f.focus(); try { f.select(); } catch {} }
+        if (f) { f.focus(); try { f.select(); } catch (e) { swallow(e, "03-depositors-mb-slip:94"); } }
       }
     }
   });
@@ -149,7 +150,7 @@ export function renderDepositorManagerList() {
 export function editCustomDepositor(id) {
   const item = getCustomDepositors().find(x => x.id === id) || (hasOwn(DEPOSITOR_PRESETS, id) ? { ...DEPOSITOR_PRESETS[id] } : null);
   if (!item) return;
-  setTimeout(() => { try { document.getElementById("depFormHeading").scrollIntoView({ block: "start", behavior: "smooth" }); } catch {} }, 30);
+  setTimeout(() => { try { document.getElementById("depFormHeading").scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { swallow(e, "03-depositors-mb-slip:152"); } }, 30);
   document.getElementById("depEditId").value = item.id;
   document.getElementById("depInpName").value = item.signName || item.fullNameVN || "";
   document.getElementById("depInpIdNo").value = item.idNo || "";
@@ -354,7 +355,7 @@ export function renderMbSlipPrintPage({ kind, dateStr, splitArr, sumAmount }) {
 export function getSecCollapseState() {
   // mỗi khi sang ngày / tháng / năm khác -> thu nhỏ lại, chỉ mở khi bấm
   let k = "";
-  try { k = `${currentYear}-${currentMonth}-${currentTab}`; } catch {}
+  try { k = `${currentYear}-${currentMonth}-${currentTab}`; } catch (e) { swallow(e, "03-depositors-mb-slip:357"); }
   if (k !== secCollapseDayKey) { setSecCollapseDayKey(k); secCollapseMem.sec2 = true; secCollapseMem.sec3 = true; }
   return secCollapseMem;
 }
@@ -386,7 +387,7 @@ export function toggleSecCollapse(key) {
     b.title = lbl + " (hoặc bấm vào chỗ trống trên thanh tiêu đề)";
     b.setAttribute("aria-expanded", st[key] ? "false" : "true");
   });
-  if (key === "sec2" && !st[key]) { try { layoutSec2Grid(); } catch {} }
+  if (key === "sec2" && !st[key]) { try { layoutSec2Grid(); } catch (e) { swallow(e, "03-depositors-mb-slip:389"); } }
 }
 // bấm vào thanh tiêu đề mục (trừ các nút / ô nhập bên trong) để thu nhỏ hoặc mở rộng
 // Bấm tiêu đề thẻ để thu/mở mục — gọi từ modules/boot/boot.js lúc nạp trang.

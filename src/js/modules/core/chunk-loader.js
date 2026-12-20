@@ -1,3 +1,4 @@
+import { swallow } from "./diag.js";
 // Nạp lười (lazy-load) các khối module tách nhỏ (reports / export / admin) — V19.5.
 // Hỗ trợ 4 chế độ chạy: HTTP online, Service Worker offline, file:// giải nén thư mục, và file:// đơn lẻ (gzip+base64 -> blob:).
 
@@ -33,7 +34,7 @@ export function onChunkStateSync(fn) {
 export function notifyChunkStateSync() {
   if (!chunkStateSyncListeners.size) return;
   for (const fn of chunkStateSyncListeners) {
-    try { fn(); } catch {}
+    try { fn(); } catch (e) { swallow(e, "chunk-loader:36"); }
   }
 }
 
@@ -62,13 +63,13 @@ function loadChunkScriptTag(src, revokeOnDone) {
     s.dataset.dynamicChunk = "1";
     const cleanup = () => {
       if (revokeOnDone) {
-        try { URL.revokeObjectURL(src); } catch {}
+        try { URL.revokeObjectURL(src); } catch (e) { swallow(e, "chunk-loader:65"); }
       }
     };
     s.onload = () => { cleanup(); resolve(); };
     s.onerror = () => {
       cleanup();
-      try { s.remove(); } catch {}
+      try { s.remove(); } catch (e) { swallow(e, "chunk-loader:71"); }
       reject(new Error(`Không nạp được khối tính năng: ${src}`));
     };
     document.head.appendChild(s);

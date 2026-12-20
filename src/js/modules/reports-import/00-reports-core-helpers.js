@@ -14,7 +14,8 @@ import { ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
 import { getActiveStaffSelfEditIdx, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
+import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
 
 export function clearMgrTouchedStaffOverlays(mk, dayNum, slots) {
   if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;
@@ -55,13 +56,13 @@ export const SHARED_TYPE_LABEL = { erp: "ERP", bccs: "BCCS2", card: "Thẻ" };
 export function sharedPullKey(day, slot) { return `hni23_shared_pull_${getMonthKey()}_${day}_${slot}`; }
 export function readSharedPulled(day, slot) {
   try {
-    const raw = localStorage.getItem(sharedPullKey(day, slot)) ?? localStorage.getItem(`hni_shared_pull_${getMonthKey()}_${day}_${slot}`);
+    const raw = lsGet(sharedPullKey(day, slot)) ?? lsGet(`hni_shared_pull_${getMonthKey()}_${day}_${slot}`);
     const o = JSON.parse(raw || "{}");
     return (o && typeof o === "object") ? o : {};
   } catch (e) { return {}; }
 }
 export function markSharedReportPulled(day, slot, type, rep) {
-  try { const o = readSharedPulled(day, slot); o[type] = Number(rep && rep.uploadedAt) || 0; localStorage.setItem(sharedPullKey(day, slot), JSON.stringify(o)); } catch (e) {}
+  try { const o = readSharedPulled(day, slot); o[type] = Number(rep && rep.uploadedAt) || 0; lsSetStrict(sharedPullKey(day, slot), JSON.stringify(o)); } catch (e) { swallow(e, "00-reports-core-helpers:64"); }
 }
 export function getSharedReportsForDay(day) {
   const m = db && db[getMonthKey()];

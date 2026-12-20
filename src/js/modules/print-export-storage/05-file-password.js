@@ -4,18 +4,19 @@ import { blockIfStaffCloudAccount, lockManagerSessionNow, updateManagerSessionUI
 import { lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { cachedAuthConfig, idleTimer, isUnlockingAnim, lastIdleResetTs, pwRateLimitBuckets, setCachedAuthConfig, setIdleTimer, setIsUnlockingAnim, setLastIdleResetTs } from "../state/print-export-storage.js";
 import { closeCloudActionPwModal, requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
-import { closeFeatureMenu } from "./03-export-excel-json.js";
+import { closeFeatureMenu } from "../core/ui-toast.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, hashPassword, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
 import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-staff-password.js";
 import { markLocalUpdatedAndSync } from "./07-folder-sync-portable.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 
 // ==================== BẢO MẬT MẬT KHẨU MỞ FILE (100% OFFLINE) ====================
 
 export function invalidateAuthConfigCache() { setCachedAuthConfig(undefined); }
 export function getAuthConfig() {
   if (cachedAuthConfig !== undefined) return cachedAuthConfig;
-  try { setCachedAuthConfig(JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)) || null); }
+  try { setCachedAuthConfig(JSON.parse(lsGet(AUTH_STORAGE_KEY)) || null); }
   catch { setCachedAuthConfig(null); }
   return cachedAuthConfig;
 }
@@ -27,16 +28,16 @@ export function generateSecureSalt() {
       window.crypto.getRandomValues(buf);
       return Array.from(buf).map(b => b.toString(16).padStart(2, "0")).join("");
     }
-  } catch {}
+  } catch (e) { swallow(e, "05-file-password:30"); }
   return sha256Hex(Math.random() + "::" + Date.now() + "::" + Math.random()).slice(0, 32);
 }
 
 export function persistPwRateLimit() {
   try {
     const keys = Object.keys(pwRateLimitBuckets);
-    if (!keys.length) localStorage.removeItem(PW_RATE_LIMIT_KEY);
-    else localStorage.setItem(PW_RATE_LIMIT_KEY, JSON.stringify(pwRateLimitBuckets));
-  } catch {}
+    if (!keys.length) lsRemove(PW_RATE_LIMIT_KEY);
+    else lsSetStrict(PW_RATE_LIMIT_KEY, JSON.stringify(pwRateLimitBuckets));
+  } catch (e) { swallow(e, "05-file-password:39"); }
 }
 export function checkPwRateLimit(bucket) {
   const st = pwRateLimitBuckets[bucket];
@@ -64,7 +65,7 @@ export function resetPwFail(bucket) {
 
 export function saveAuthConfig(cfg) {
   setCachedAuthConfig(cfg || null);
-  if (!cfg) localStorage.removeItem(AUTH_STORAGE_KEY);
+  if (!cfg) lsRemove(AUTH_STORAGE_KEY);
   else safeStorageSet(AUTH_STORAGE_KEY, JSON.stringify(cfg));
   markLocalUpdatedAndSync();
 }
@@ -78,7 +79,7 @@ export function scheduleHashUpgrade(kind, pw, salt, oldHash) {
         const c = getStaffAuthConfig();
         if (c && c.hash === oldHash && c.salt === salt) { const ns = generateSecureSalt(); saveStaffAuthConfig({ ...c, salt: ns, hash: hashStaffPassword(pw, ns) }); }
       }
-    } catch {}
+    } catch (e) { swallow(e, "05-file-password:81"); }
   }, 80);
 }
 export function verifyPasswordHash(pw, salt, storedHash) {
@@ -100,7 +101,7 @@ export function todayDDMM(now) {
     const dd = (parts.find(x => x.type === "day") || {}).value;
     const mm = (parts.find(x => x.type === "month") || {}).value;
     if (dd && mm) return dd + mm;
-  } catch {}
+  } catch (e) { swallow(e, "05-file-password:103"); }
   const vn = new Date(d.getTime() + 7 * 3600 * 1000);
   return String(vn.getUTCDate()).padStart(2, "0") + String(vn.getUTCMonth() + 1).padStart(2, "0");
 }

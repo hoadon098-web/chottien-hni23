@@ -8,7 +8,7 @@ import { isSecCollapsed, toggleSecCollapse } from "../core/03-depositors-mb-slip
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
 import { cloudServerTimeOffsetMs, cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { fmt, fmtSigned, vnClockOf } from "../pure/format-vn.js";
 import { isDayLocked, renderPreLockGuardModalBody } from "../data-mutations/04-data-mutations.js";
@@ -24,6 +24,7 @@ import { pushUndoState } from "./01-undo-redo.js";
 import { triggerSmartMultiUpload } from "../reports-import/03-smart-import.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
 
 // ==================== RÚT GỌN BƯỚC CHO QUẢN LÝ ====================
 export function flashDayTarget(el, block) {
@@ -33,7 +34,7 @@ export function flashDayTarget(el, block) {
   setTimeout(() => el.classList.remove("v67-flash"), 2000);
 }
 export function expandSecIfCollapsed(secKey) {
-  try { if (typeof isSecCollapsed === "function" && isSecCollapsed(secKey) && typeof toggleSecCollapse === "function") toggleSecCollapse(secKey); } catch (e) {}
+  try { if (typeof isSecCollapsed === "function" && isSecCollapsed(secKey) && typeof toggleSecCollapse === "function") toggleSecCollapse(secKey); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:36"); }
 }
 // QL2: bấm từng bước của thanh tiến độ -> đi thẳng tới việc cần làm
 export function goChecklistStep(dayNum, step) {
@@ -163,16 +164,16 @@ export function mgrTodoSig(td) { return (td || []).map(x => String(x ? `${x.id |
 export function isMgrTodoUnseen(dayNum, td) {
   if (!td || !td.length) return false;
   let seen = [];
-  try { seen = JSON.parse(localStorage.getItem(mgrTodoSeenKey(dayNum)) || "[]"); } catch (e) {}
+  try { seen = JSON.parse(lsGet(mgrTodoSeenKey(dayNum)) || "[]"); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:166"); }
   const set = new Set(Array.isArray(seen) ? seen : []);
   return mgrTodoSig(td).split("|").some(k => k && !set.has(k));
 }
 export function markMgrTodoSeen(dayNum) {
   try {
     const sig = mgrTodoSig(getMgrTodoItems(dayNum));
-    localStorage.setItem(mgrTodoSeenKey(dayNum), JSON.stringify(sig ? sig.split("|") : []));
+    lsSetStrict(mgrTodoSeenKey(dayNum), JSON.stringify(sig ? sig.split("|") : []));
     document.querySelectorAll(".todo-bell.ringing").forEach(el => el.classList.remove("ringing"));
-  } catch (e) {}
+  } catch (e) { swallow(e, "08-manager-shortcuts-approvals:175"); }
 }
 export function openMgrTodoModal(dayNum) {
   if (blockIfStaffCloudAccount("Xem việc cần duyệt")) return;
@@ -356,13 +357,13 @@ export function commitManagerReceiptSilent(dayNum, src) {
   const now = new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
   const time = vnClockOf(now).hhmm;
   d.mgrReceipt = { ts: now.getTime(), time, who: (cloudUser && cloudUser.email) ? cloudUser.email : "", sig: getMgrReceiptSig(dayNum) };
-  try { freezeAutoDebtMerge(d, calcDay(dayNum)); } catch {} // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
+  try { freezeAutoDebtMerge(d, calcDay(dayNum)); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:359"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
   d.locked = true;
-  try { auditLog("Đã nhận tiền & khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch {} // V8.3.1
+  try { auditLog("Đã nhận tiền & khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:361"); } // V8.3.1
   addDayActivityLog(dayNum, `📥 Quản lý ${src === "manual" ? "xác nhận" : "hoàn tất ngày —"} đã nhận tiền lúc ${time} (${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ) • 🔒 Khóa sổ`);
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   if (typeof maybeTriggerAutoEodOnLock === "function") {
-    try { maybeTriggerAutoEodOnLock(dayNum, { trigger: "mgr_receipt" }); } catch {}
+    try { maybeTriggerAutoEodOnLock(dayNum, { trigger: "mgr_receipt" }); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:365"); }
   }
   return time;
 }

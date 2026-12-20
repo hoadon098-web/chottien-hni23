@@ -8,7 +8,7 @@ import { closeClearDataModal } from "../data-mutations/07-clear-data.js";
 import { getMonthKey, invalidatePerfCaches, safeStorageSet, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { closeDepositorManagerModal } from "../core/03-depositors-mb-slip.js";
-import { closeFeatureMenu, escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { closeMonthSettingsModal, renderMonthSettingsContent, renderStaffPopupContent } from "../render-views/07-summary-settings-views.js";
 import { closePwModal } from "../print-export-storage/05-file-password.js";
@@ -29,6 +29,7 @@ import { saveManagerEmailsList, showMgrSessionChip } from "./02-roles-login-sess
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { lsGet, lsRemove, swallow } from "../core/diag.js";
 
 // ==================== QUẢN LÝ "LÀM VIỆC THAY NV" (giao diện NV thật — số liệu LƯU & ĐỒNG BỘ thật) ====================
 export function isManagerActingAsStaff() { return managerActAsStaffSlot >= 0 && !isRealStaffAccount(); }
@@ -62,7 +63,7 @@ export function openActAsStaffPicker() {
 }
 export function enterActAsStaff(slot) {
   if (isRealStaffAccount() || managerPreviewStaffMode || !(slot >= 0 && slot <= 8)) return;
-  try { flushActiveInputBeforeAction(); } catch {}
+  try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-act-as-staff:65"); }
   const md = document.getElementById("actAsStaffModal"); if (md) md.classList.remove("open");
   setManagerActAsStaffSlot(slot);
   closeFeatureMenu();
@@ -77,18 +78,18 @@ export function enterActAsStaff(slot) {
   renderActAsBanner();
   applyCloudRoleBodyClass();
   renderTabs(); renderApp(); updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch {}
+  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:80"); }
   showQuickToast(`👤 Đang làm việc thay NV ${name} — số liệu được lưu & đồng bộ thật`);
 }
 export function exitActAsStaff(silent) {
   if (managerActAsStaffSlot < 0) return;
-  try { flushActiveInputBeforeAction(); } catch {}
+  try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-act-as-staff:85"); }
   setManagerActAsStaffSlot(-1);
   setUndoHistoryStack([]); setRedoHistoryStack([]);
   renderActAsBanner();
   applyCloudRoleBodyClass();
   renderTabs(); renderApp(); updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch {}
+  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:91"); }
   if (!silent) showQuickToast("👑 Đã về giao diện Quản lý");
 }
 export function renderActAsBanner() {
@@ -113,7 +114,7 @@ export function resetManagerStaffPreviewSandbox() {
   if (!managerPreviewStaffMode || previewSavedRealDbJson === null) return;
   try {
     setDb(JSON.parse(previewSavedRealDbJson));
-  } catch {}
+  } catch (e) { swallow(e, "07-act-as-staff:116"); }
   setUndoHistoryStack([]);
   setRedoHistoryStack([]);
   invalidatePerfCaches();
@@ -141,7 +142,7 @@ export function toggleManagerStaffPreview(enable) {
 
   if (next) {
     // Lưu hoàn tất mọi ô đang gõ dở vào dữ liệu thật TRƯỚC khi tách sang Sandbox test
-    try { flushActiveInputBeforeAction(); } catch {}
+    try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-act-as-staff:144"); }
     cancelScheduledCloudPush();
     if (folderSyncTimer) {
       clearTimeout(folderSyncTimer);
@@ -187,7 +188,7 @@ export function toggleManagerStaffPreview(enable) {
     closeChunkModal("export", "closeHandoverModal", "handoverModal");
 
     if (previewSavedRealDbJson !== null) {
-      try { setDb(JSON.parse(previewSavedRealDbJson)); } catch {}
+      try { setDb(JSON.parse(previewSavedRealDbJson)); } catch (e) { swallow(e, "07-act-as-staff:190"); }
       setPreviewSavedRealDbJson(null);
     }
     if (previewSavedUndoStack !== null) {
@@ -263,7 +264,7 @@ export function applyCloudRoleBodyClass() {
   if (ddCloudPw) ddCloudPw.style.display = (signedIn && !isStaff) ? "" : "none";
   if (signedIn && !region) {
     const sp = document.getElementById("cloudTabSetup");
-    if (sp && sp.style.display !== "none" && typeof switchCloudModalTab === "function") { try { switchCloudModalTab("conn"); } catch {} }
+    if (sp && sp.style.display !== "none" && typeof switchCloudModalTab === "function") { try { switchCloudModalTab("conn"); } catch (e) { swallow(e, "07-act-as-staff:266"); } }
   }
 }
 
@@ -339,14 +340,14 @@ export async function saveManagerEmailsFromUI() {
 }
 
 export function isReportRowsLocked() {
-  try { return localStorage.getItem(REPORT_LOCK_STORAGE_KEY) === "1"; }
+  try { return lsGet(REPORT_LOCK_STORAGE_KEY) === "1"; }
   catch { return false; }
 }
 export function setReportRowsLocked(flag, skipSync) {
   try {
     if (flag) safeStorageSet(REPORT_LOCK_STORAGE_KEY, "1");
-    else localStorage.removeItem(REPORT_LOCK_STORAGE_KEY);
-  } catch {}
+    else lsRemove(REPORT_LOCK_STORAGE_KEY);
+  } catch (e) { swallow(e, "07-act-as-staff:349"); }
   if (!skipSync) markLocalUpdatedAndSync();
 }
 export function toggleReportRowsLock(dayNum) {

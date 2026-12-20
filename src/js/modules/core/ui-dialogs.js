@@ -2,6 +2,7 @@
 // Không bị trình duyệt chặn, chữ to, nút to dễ bấm trên điện thoại; nhiều hộp liên tiếp thì hiện lần lượt.
 // V18.4: module riêng; mọi chỗ trong app import các hàm export dưới đây (không gắn lên window, không gọi alert()).
 import { setHtml } from "./safe-html.js";
+import { swallow } from "./diag.js";
 
 const Q = [];
 let dlgSeq = 0;
@@ -63,8 +64,8 @@ function show(job) {
     document.removeEventListener("keydown", onKey, true);
     bd.remove();
     busy = false;
-    try { if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus(); } catch (e) {}
-    try { job.resolve(val); } catch (e) {}
+    try { if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus(); } catch (e) { swallow(e, "ui-dialogs:66"); }
+    try { job.resolve(val); } catch (e) { swallow(e, "ui-dialogs:67"); }
     setTimeout(next, 0);
   }
   function ok() { done(job.kind === "confirm" ? true : (job.kind === "prompt" ? inp.value : undefined)); }
@@ -74,7 +75,7 @@ function show(job) {
   if (c) c.onclick = cancel;
   document.addEventListener("keydown", onKey, true);
   document.body.appendChild(bd);
-  setTimeout(() => { try { (inp || bd.querySelector(".hni-dlg-okbtn")).focus(); if (inp) inp.select(); } catch (e) {} }, 30);
+  setTimeout(() => { try { (inp || bd.querySelector(".hni-dlg-okbtn")).focus(); if (inp) inp.select(); } catch (e) { swallow(e, "ui-dialogs:77"); } }, 30);
 }
 function push(job) { return new Promise(r => { job.resolve = r; Q.push(job); next(); }); }
 
@@ -88,7 +89,7 @@ export function setAlertSink(fn) { alertSink = typeof fn === "function" ? fn : n
 
 /** Hộp thông báo (chỉ nút OK). @param {unknown} msg @param {object} [o] @returns {Promise<void>} */
 export function uiAlert(msg, o) {
-  if (alertSink) { try { alertSink(String(msg == null ? "" : msg)); } catch {} return Promise.resolve(); }
+  if (alertSink) { try { alertSink(String(msg == null ? "" : msg)); } catch (e) { swallow(e, "ui-dialogs:91"); } return Promise.resolve(); }
   return push(Object.assign({ kind: "alert", msg }, o || {}));
 }
 /** Hộp xác nhận. @param {unknown} msg @param {object} [o] @returns {Promise<boolean>} */

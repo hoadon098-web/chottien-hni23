@@ -5,7 +5,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
 import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffEditBlockReason, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { getDayStaffName } from "../pure/day-staff.js";
@@ -15,6 +15,7 @@ import { reportAutoImportTimer, setReportAutoImportTimer } from "../state/report
 import { setUploadContext, uploadContext } from "../state/core.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== UPLOAD / PARSE 3 BÁO CÁO OFFLINE ====================
 
@@ -441,7 +442,7 @@ export function parseXlsxWorkbookRels(rlx) {
           rlx.relWorksheetTargets.add(target);
         }
       }
-    } catch {}
+    } catch (e) { swallow(e, "01-upload-parse-files:444"); }
   }
 }
 
@@ -468,7 +469,7 @@ export function parseXlsxDateStyles(stx) {
           }
         }
       }
-    } catch {}
+    } catch (e) { swallow(e, "01-upload-parse-files:471"); }
   }
 }
 
@@ -500,7 +501,7 @@ export function parseXlsxWorkbookSheets(wbx) {
         if (st === "hidden" || st === "veryhidden") wbx.hiddenSheets.push(target);
         else wbx.visibleSheets.push(target);
       }
-    } catch {}
+    } catch (e) { swallow(e, "01-upload-parse-files:503"); }
   }
 }
 

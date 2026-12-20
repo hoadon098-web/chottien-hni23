@@ -2,7 +2,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { cardRecData, setCardRecData } from "../state/reports-import.js";
 import { clampMoneyInt } from "../pure/data-sanitize.js";
@@ -16,6 +16,7 @@ import { parseBankTxDateTime } from "./13-bank-deposit-reconcile.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ===== ĐỐI CHIẾU BÁO CÁO THANH TOÁN THẺ (file "BÁO CÁO THANH TOÁN THẺ" nhiều ngày ↔ số thẻ đã nhập từng ngày) =====
 // • Quản lý nạp 1 hoặc nhiều file báo cáo thẻ (xuất cả tháng / nhiều ngày cũng được).
@@ -532,7 +533,7 @@ export function applyCardRecParsedFiles(parsed) {
   const all = [...prev, ...parsed];
   setCardRecData(buildCardRecData(all, y, mo));
   cardRecData._parsed = all;
-  try { showQuickToast(`💳 Đã đọc ${cardRecData.rows.length} giao dịch thẻ tháng ${mo}/${y}`); } catch {}
+  try { showQuickToast(`💳 Đã đọc ${cardRecData.rows.length} giao dịch thẻ tháng ${mo}/${y}`); } catch (e) { swallow(e, "14-card-report-reconcile:535"); }
 }
 
 // nút bỏ báo cáo Thẻ vừa đọc.

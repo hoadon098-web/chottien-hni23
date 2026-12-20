@@ -8,7 +8,8 @@ import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
 import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
-import { closeDayActionMenus, closeFeatureMenu, escXml, showQuickToast, xmlCell } from "./03-export-excel-json.js";
+import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
+import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
 import { closeStaffSlipModal } from "./01-staff-slip-print.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
@@ -19,6 +20,7 @@ import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { writeTextToSyncedFolder } from "./08-auto-update.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== BIÊN BẢN BÀN GIAO CA TIỀN MẶT ====================
 
@@ -330,7 +332,7 @@ export function renderHandoverPreview() {
   // nhiều NV (từ 7 dòng số trở lên) -> dòng ghi tay thấp lại để biên bản vẫn vừa 1 trang A4 ngang
   const manyRows = (rows.length + (endShiftRow ? 1 : 0)) >= 7;
   const hwHeight = manyRows ? 30 : 44;
-  try { const hs = document.getElementById("handoverPrintSheet"); if (hs) hs.classList.toggle("ho-compact", manyRows); } catch {}
+  try { const hs = document.getElementById("handoverPrintSheet"); if (hs) hs.classList.toggle("ho-compact", manyRows); } catch (e) { swallow(e, "02-handover:333"); }
   const minDisplayRows = Math.max(usedCount, 6);
   const blankCount = minDisplayRows - usedCount;
 

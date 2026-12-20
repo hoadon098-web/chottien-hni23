@@ -4,7 +4,7 @@
 //   1. Toàn bộ app (tsconfig.json): mọi module + 3 script ngoài khối module (00-store-switch-guard, 09-ui-polish, tờ rơi).
 //      Bắt gọi hàm không tồn tại, sai số tham số, sai tên thuộc tính của kiểu đã khai báo (types/*.d.ts), HNI.x sai tên
 //      trong công cụ tờ rơi... DOM được nới (types/dom-loose.d.ts) để không phải ép kiểu từng ô input.
-//   2. Module thuần (tsconfig.strict.json): thêm strictNullChecks — bắt chỗ có thể đọc thuộc tính của null/undefined.
+//   2. Module thuần + kho trạng thái state/ + core/diag.js, core/ui-toast.js (tsconfig.strict.json, V21.4): thêm strictNullChecks — bắt chỗ có thể đọc thuộc tính của null/undefined.
 //   3. Module thuần đã chú thích đủ JSDoc (TYPED_FILES, tsconfig.typed.json): thêm noImplicitAny — mọi tham số /
 //      biến đều có kiểu. Thêm file vào TYPED_FILES khi đã chú thích xong (danh sách chỉ được dài thêm).
 import fs from "node:fs";
@@ -41,8 +41,8 @@ const pureSet = new Set(pureFiles);
 let failed = 0;
 const tiers = [
   ["tsconfig.json", "toàn bộ app", null],
-  ["tsconfig.strict.json", "module thuần + strictNullChecks", null],
-  ["tsconfig.typed.json", `module thuần chú thích đủ (${TYPED_FILES.length}/${pureFiles.length} file) + noImplicitAny`, null],
+  ["tsconfig.strict.json", "module thuần + kho trạng thái + core/diag, ui-toast + strictNullChecks", null],
+  ["tsconfig.typed.json", `module thuần chú thích đủ (${TYPED_FILES.length}/${pureFiles.length} file) + core/diag, ui-toast + noImplicitAny`, null],
   ["tsconfig.worker.json", "Cloudflare Worker (worker/src)", null]
 ];
 for (const [project, label, filter] of tiers) {

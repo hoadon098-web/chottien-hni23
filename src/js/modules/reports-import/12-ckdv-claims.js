@@ -7,7 +7,7 @@ import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
 import { getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { hasStaffDayData, renderApp } from "../render-views/02-render-views.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
@@ -21,6 +21,7 @@ import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { isConfiguredSlot, isCrmDepositAcc, stripAccentsVN } from "../pure/report-text.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== NV TÍCH CHỌN KHOẢN CK DV CỦA MÌNH ====================
 function getCkDvActionTargetMk() {
@@ -362,7 +363,7 @@ export async function managerExcludeCkItem(dayNum, id) {
     clearMgrTouchedStaffOverlays(targetMk, dayNum, res.remappedSlots);
   }
   addDayActivityLog(dayNum, `🚫 QL bỏ khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""}) — Ghi chú: ${res.item.reason} → BC ${fmt(d.ckDvReport.total)}đ`);
-  try { auditLog("Loại trừ khoản CK DV", `Ngày ${dayNum}/${getMonthKey()} • ${fmt(amt)}đ • ${it.ref || it.date || ""} • Lý do: ${res.item.reason}`); } catch {}
+  try { auditLog("Loại trừ khoản CK DV", `Ngày ${dayNum}/${getMonthKey()} • ${fmt(amt)}đ • ${it.ref || it.date || ""} • Lý do: ${res.item.reason}`); } catch (e) { swallow(e, "12-ckdv-claims:365"); }
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   renderApp();
   renderCkDvDetailModal();
@@ -427,7 +428,7 @@ export async function managerRestoreExcludedCkItem(dayNum, exclIdx) {
   const res = restoreExcludedCkDvItemToDay(d, realIdx);
   if (!res.ok) return;
   addDayActivityLog(dayNum, `↩ QL đưa lại khoản CK DV ${fmt(res.item.amount)}đ (${res.item.ref || res.item.date || ""}) vào danh sách → BC ${fmt(d.ckDvReport.total)}đ`);
-  try { auditLog("Khôi phục khoản CK DV", `Ngày ${dayNum}/${getMonthKey()} • ${fmt(res.item.amount)}đ • ${res.item.ref || res.item.date || ""}`); } catch {}
+  try { auditLog("Khôi phục khoản CK DV", `Ngày ${dayNum}/${getMonthKey()} • ${fmt(res.item.amount)}đ • ${res.item.ref || res.item.date || ""}`); } catch (e) { swallow(e, "12-ckdv-claims:430"); }
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   renderApp();
   renderCkDvDetailModal();

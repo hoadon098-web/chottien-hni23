@@ -6,7 +6,7 @@ import { getAllDepositorsMap } from "../core/03-depositors-mb-slip.js";
 import { isDayLocked, safeRenderApp } from "./04-data-mutations.js";
 import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseCalcDisplayToRaw, resolveCalcInput } from "./05-money-calc-input.js";
 import { parseDenomQtyInput } from "./06-value-updates.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, cleanTextCap, hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
@@ -21,6 +21,7 @@ import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { hasFullManagerPrivilege, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 export async function fallbackCopyText(text) {
   const ta = document.createElement("textarea");
@@ -248,7 +249,7 @@ export function setDebtMergeMode(day, mode) {
   pushUndoState(mode === "on" ? `Gộp công nợ N-1 vào giấy nộp (Ngày ${dayN})` : `Chỉ nộp tiền trong ngày (Ngày ${dayN})`, null, dayN);
   dRec.debtMerge = mode;
   dRec.splitBM = null; dRec.splitDV = null; // đổi kho tờ tiền -> chia lại tự động
-  try { addDayActivityLog(dayN, mode === "on" ? "🔗 Gộp công nợ N-1/N-2 vào chia mệnh giá & giấy nộp" : "✂️ Chỉ chia tiền trong ngày (không gộp công nợ)"); } catch {}
+  try { addDayActivityLog(dayN, mode === "on" ? "🔗 Gộp công nợ N-1/N-2 vào chia mệnh giá & giấy nộp" : "✂️ Chỉ chia tiền trong ngày (không gộp công nợ)"); } catch (e) { swallow(e, "08-debt-split-month-cfg:251"); }
   saveDB(`${getMonthKey()}/day/${dayN}`); renderApp();
   const c = calcDay(dayN);
   if (mode === "on" && c.debtMerged) showQuickToast(`🔗 Phiếu nộp Ngày ${dayN} = tiền ngày ${c.debtChainDays.join(", ")} • ERP ${fmt(c.splitTargetBM)}đ • DV ${fmt(c.splitTargetDV)}đ`);

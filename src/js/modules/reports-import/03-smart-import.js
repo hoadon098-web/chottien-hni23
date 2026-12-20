@@ -7,12 +7,13 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { parseSpreadsheetMLToTSV, parseXlsxToTSV, processReportFileObject } from "./01-upload-parse-files.js";
 import { processUploadedReport } from "./08-report-parsers.js";
-import { waitForBccsCcqModalResolution, waitForExtraStaffModalResolution, waitForManagerReconcileModalResolution } from "./06-import-commit.js";
+import { waitForManagerReconcileModalResolution } from "./06-import-commit.js";
+import { waitForBccsCcqModalResolution, waitForExtraStaffModalResolution } from "./06b-extra-staff-modal.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { getAlertSink, setAlertSink, uiAlert } from "../core/ui-dialogs.js";
 

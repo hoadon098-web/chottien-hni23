@@ -2,7 +2,7 @@ import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listener
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
@@ -24,6 +24,7 @@ import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, isStaffCl
 import { blockIfStaffCloudAccount, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
 import { closeMgrTodoModal, renderMgrTodoModal } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== RENDER TABS & VIEWS ====================
 export function renderTabs() {
@@ -270,7 +271,7 @@ export function switchTab(t, skipHistory) {
     }
   }
   setCurrentTab(nextTab); renderTabs(); renderApp();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch {}
+  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "02-render-views:273"); }
 }
 
 export function goBackTab() {
@@ -376,7 +377,7 @@ export function watchSec2GridWidth(el) {
       const w = Math.round(entries[entries.length - 1].contentRect.width);
       if (w === sec2LastW) return;
       setSec2LastW(w);
-      requestAnimationFrame(() => { try { layoutSec2Grid(); } catch {} });
+      requestAnimationFrame(() => { try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:379"); } });
     }));
   }
   if (sec2ObservedEl) sec2ResizeObs.unobserve(sec2ObservedEl);
@@ -420,9 +421,9 @@ export function renderApp() {
     if (isStaffCloudAccount()) closeMgrReceiptModal();
     else if (typeof renderMgrReceiptModal === "function") renderMgrReceiptModal();
   }
-  try { applySoftUiPolish(app); } catch (e) {}
-  try { layoutSec2Grid(); } catch {}
-  try { scheduleMonthStaffReview(); } catch {}
+  try { applySoftUiPolish(app); } catch (e) { swallow(e, "02-render-views:423"); }
+  try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:424"); }
+  try { scheduleMonthStaffReview(); } catch (e) { swallow(e, "02-render-views:425"); }
 }
 
 export function applySoftUiPolish(app) {
@@ -454,5 +455,5 @@ export function installRenderViewListeners() {
     f.classList.add("is-open");
     clearTimeout(fabTouchTimer); setFabTouchTimer(setTimeout(() => f.classList.remove("is-open"), 4000));
   }, true);
-  window.addEventListener("resize", () => { clearTimeout(sec2LayoutTimer); setSec2LayoutTimer(setTimeout(() => { try { layoutSec2Grid(); } catch {} }, 80)); });
+  window.addEventListener("resize", () => { clearTimeout(sec2LayoutTimer); setSec2LayoutTimer(setTimeout(() => { try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:457"); } }, 80)); });
 }

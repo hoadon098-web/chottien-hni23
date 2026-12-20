@@ -2,7 +2,7 @@
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { createEmptyDay, hasOwn } from "../pure/data-sanitize.js";

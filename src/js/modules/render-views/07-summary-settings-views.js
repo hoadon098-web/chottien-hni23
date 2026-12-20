@@ -3,7 +3,7 @@ import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
@@ -20,6 +20,7 @@ import { managerPreviewStaffMode, monthSettingsUnlocked, setMonthSettingsUnlocke
 import { hasFullManagerPrivilege, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
 import { setHtml } from "../core/safe-html.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== CẢNH BÁO CHÊNH LỆCH + BIỂU ĐỒ THÁNG ====================
 export function renderDiffWarnBar(c, dayHas) {
@@ -486,7 +487,7 @@ export function needMonthStaffReview() {
   if (mk < realNowMonthKey()) return false;            // không hỏi lại các tháng cũ
   const m = db[mk]; if (!m || Number(m.staffReviewedAt) > 0) return false;
   if (!getPrevMonthWithStaff(mk)) return false;        // tháng đầu tiên dùng app: không có gì để chép
-  try { if (sessionStorage.getItem(STAFF_REVIEW_SNOOZE_KEY) === mk) return false; } catch {}
+  try { if (sessionStorage.getItem(STAFF_REVIEW_SNOOZE_KEY) === mk) return false; } catch (e) { swallow(e, "07-summary-settings-views:489"); }
   return true;
 }
 export function scheduleMonthStaffReview() {
@@ -550,7 +551,7 @@ export function confirmMonthStaffEdit() {
   openStaffSettingsPopup();
 }
 export function snoozeMonthStaffReview() {
-  try { sessionStorage.setItem(STAFF_REVIEW_SNOOZE_KEY, getMonthKey()); } catch {}
+  try { sessionStorage.setItem(STAFF_REVIEW_SNOOZE_KEY, getMonthKey()); } catch (e) { swallow(e, "07-summary-settings-views:553"); }
   const el = document.getElementById("monthStaffReviewModal"); if (el) el.classList.remove("open");
   showQuickToast("⏰ Sẽ hỏi lại lần mở app sau — sửa nhân sự: 🛠️ Tính năng → Cài đặt tháng → Nhân sự");
 }

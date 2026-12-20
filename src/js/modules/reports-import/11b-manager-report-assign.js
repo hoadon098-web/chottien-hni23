@@ -6,7 +6,7 @@ import { ensureMonth } from "../core/02-month-day-calc.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { setUploadContext } from "../state/core.js";
 import { cardPickCtx } from "../state/reports-import.js";

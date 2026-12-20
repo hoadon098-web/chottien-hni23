@@ -27,7 +27,9 @@ Các thư mục module:
 - `modules/core/` — **lõi**: `01-core-dialogs-state.js` (lưu/nạp dữ liệu, IndexedDB), `ui-dialogs.js` (V18.4: hộp thoại
   `uiAlert` / `uiConfirm` / `uiPrompt` — import thẳng, không dùng `alert()`), `toroi-bridge.js` (V18.4: cầu nối tới công cụ tờ rơi), `02-month-day-calc.js`
   (tạo tháng, tính số 1 ngày), `03-depositors-mb-slip.js` (người nộp, phiếu nộp MB), `safe-html.js` (V18.4: cửa duy nhất
-  chèn chuỗi HTML — `setHtml` / `appendHtml` có bộ lọc).
+  chèn chuỗi HTML — `setHtml` / `appendHtml` có bộ lọc), `diag.js` (V21.4, module lá: `swallow(e, "chỗ")` thay `catch {}` rỗng;
+  `lsGet` / `lsSet` / `lsSetStrict` / `lsRemove` / `lsKeys` — cửa duy nhất tới `localStorage`), `ui-toast.js` (V21.4, module lá:
+  `showQuickToast`, `escXml`, `closeFeatureMenu`).
 - `modules/pwa-boot/` — **PWA / cài app / tải bộ file web** (`08`), phím tắt ô nhập số (`09`), kéo thả file (`10`).
 - `modules/undo-auth-admin/` — **hoàn tác / đăng nhập / quản trị**.
 - `modules/render-views/` — **hiển thị**.
@@ -66,13 +68,18 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 - **G.** Không module nào dùng `globalThis` (không còn cầu nối); chỉ `main.js` gắn `window.HNI`; `app-api.js` khớp đúng
   các tên `HNI.x` đang dùng, `action-registry.js` khớp các nút `data-act-*`, không còn thuộc tính `on...=`; trong `src/js` không có file code nào khác ngoài 3 script thường ở trên.
 - **D.** Không hàm nào dài quá 200 dòng (kể cả callback).
-- **E.** (V18.4) Không file JS nào dài quá 900 dòng.
+- **E.** (V18.4, V21.2, V21.4) Đếm dòng code (không tính dòng `import`): không file nào quá 650; file mới tối đa 450; file cũ
+  dài hơn bị khóa mức trong `architecture-baseline.json` (mục `files`), chỉ được ngắn đi.
+- **J.** (V21.4) Không module mới nào nằm trong vòng import (A → B → … → A); số cạnh import trong vòng chỉ được giảm
+  (mục `cycles`). Hàm dùng ở nhiều nơi đặt trong module lá (`core/diag.js`, `core/ui-toast.js`).
+- **ESLint** (V21.4): `no-empty` cấm khối rỗng kể cả `catch {}` (module app + `worker/src`); cấm gọi `localStorage` trực tiếp
+  trong module (dùng `core/diag.js`).
 - **H.** (V18.4) Không gán `.innerHTML` / `.outerHTML`, không `insertAdjacentHTML` / `document.write` ngoài `core/safe-html.js`.
 - **I.** (V18.4) Module không đặt / đọc biến riêng của app trên `window` (chỉ API trình duyệt + vài tên ngoài khối module
   có chủ đích: Firebase SDK, `window.HNI`, cờ đổi cửa hàng của `00-store-switch-guard.js`). ESLint `no-alert` chặn `alert()`.
 
 Kiểm tra kiểu (`tools/lint/typecheck.mjs`, V18.4 / V19.5): TypeScript đọc JSDoc trong code JS (không có file `.ts`, không đổi cách
-build) — toàn app, module thuần thêm `strictNullChecks`, cả 15 module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
+build) — toàn app, module thuần + kho trạng thái `state/` + `core/diag.js`, `core/ui-toast.js` thêm `strictNullChecks` (V21.4), cả 15 module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
 Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts` và `tools/lint/types/worker.d.ts`.
 Độ phủ unit test (`tools/lint/coverage.mjs`, V18.4 / V19.5): CI đo bằng c8 cho cả code app và `worker/src/`, mức tối thiểu ở `tools/lint/coverage-baseline.json`.
 

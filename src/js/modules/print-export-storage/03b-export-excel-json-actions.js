@@ -10,7 +10,8 @@ import { buildFullSnapshot, downloadBlobFile, flushActiveInputBeforeAction } fro
 import { getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
 import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./00-export-core-helpers.js";
-import { showQuickToast, xmlCell } from "./03-export-excel-json.js";
+import { xmlCell } from "./03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { getSplitStatusBanner } from "../pure/deposit-split.js";
 import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
@@ -20,6 +21,7 @@ import { writeTextToSyncedFolder } from "./08-auto-update.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 export function exportExcelOffline() {
   if (blockIfStaffCloudAccount("Xuất Excel (số liệu mọi nhân viên)")) return;
@@ -155,7 +157,7 @@ export function exportJSON(fromCtrlS) {
       const curMk = getMonthKey();
       Object.keys((snap && snap.db) || {}).filter(k => isValidMonthKey(k) && k < curMk && monthHasLocalData(k)).forEach(k => markMonthBackedUp(k));
       renderMonthBackupBanner();
-    } catch (e) {}
+    } catch (e) { swallow(e, "03b-export-excel-json-actions:158"); }
     if (syncedDirHandle) {
       writeTextToSyncedFolder(SYNC_DATA_FILENAME, content).catch(() => {});
     }

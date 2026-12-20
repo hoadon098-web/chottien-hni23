@@ -2,6 +2,7 @@
 // Mỗi biến chỉ đổi được qua hàm set... đi kèm (module khác không gán được biến export).
 // Module khác import để đọc; muốn đổi thì gọi hàm set... tương ứng (gán thẳng biến import là lỗi của ngôn ngữ).
 import { PW_RATE_LIMIT_KEY } from "../pure/app-keys.js";
+import { lsGet } from "../core/diag.js";
 
 export let activeStaffSlipCtx = null; // { dayNum, staffIdx }
 export function setActiveStaffSlipCtx(v) { return (activeStaffSlipCtx = v); }
@@ -12,8 +13,6 @@ export function setActiveHandoverDay(v) { return (activeHandoverDay = v); }
 export let activeHandoverShiftMode = "all"; // 'ca1' | 'ca2' | 'all'
 export function setActiveHandoverShiftMode(v) { return (activeHandoverShiftMode = v); }
 
-export let hniToastTimer = null;
-export function setHniToastTimer(v) { return (hniToastTimer = v); }
 
 export let monthBackupBannerTarget = "";
 export function setMonthBackupBannerTarget(v) { return (monthBackupBannerTarget = v); }
@@ -85,7 +84,7 @@ export function setMonthBackupCloudChecked(v) { return (monthBackupCloudChecked 
 
 export let pwRateLimitBuckets = (() => {
   try {
-    const o = JSON.parse(localStorage.getItem(PW_RATE_LIMIT_KEY) || "{}");
+    const o = JSON.parse(lsGet(PW_RATE_LIMIT_KEY) || "{}");
     const out = {};
     if (o && typeof o === "object") {
       Object.keys(o).forEach(k => {

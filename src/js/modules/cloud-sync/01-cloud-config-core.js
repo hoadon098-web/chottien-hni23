@@ -12,6 +12,7 @@ import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForC
 import { persistCloudBaseMap, saveCloudConflictBackup, setMetaPseudoBase } from "./03-conflict-backup.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 
 // ==================== HỆ THỐNG ĐỒNG BỘ CLOUD REAL-TIME (FIREBASE RTDB + AUTH) ====================
 export function cloudCfgKeyStream(len) {
@@ -43,10 +44,10 @@ export function saveCloudCfgToStorage(cfg) { return safeStorageSet(CLOUD_CFG_STO
 export const HNI_DEVICE_ID = (() => {
   const K = "hni23_device_id_v1";
   try {
-    const old = localStorage.getItem(K);
+    const old = lsGet(K);
     if (old && /^cli_[a-z0-9_]{4,40}$/.test(old)) return old;
     const id = "cli_d" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
-    localStorage.setItem(K, id);
+    lsSetStrict(K, id);
     return id;
   } catch { return CLOUD_CLIENT_ID; }
 })();
@@ -61,7 +62,7 @@ export function getCloudServerTimestamp() {
 }
 export function readRecentlyResetMetaBasesObj() {
   try {
-    const o = JSON.parse(localStorage.getItem(RECENTLY_RESET_META_BASE_KEY) || "{}");
+    const o = JSON.parse(lsGet(RECENTLY_RESET_META_BASE_KEY) || "{}");
     return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
   } catch { return {}; }
 }
@@ -82,7 +83,7 @@ export function setRecentlyResetMetaBase(mk, valStr) {
     const obj = readRecentlyResetMetaBasesObj();
     obj[mk] = v;
     safeStorageSet(RECENTLY_RESET_META_BASE_KEY, JSON.stringify(obj));
-  } catch {}
+  } catch (e) { swallow(e, "01-cloud-config-core:85"); }
 }
 export function deleteRecentlyResetMetaBase(mk) {
   cloudRecentlyResetMetaBases.delete(mk);
@@ -91,18 +92,18 @@ export function deleteRecentlyResetMetaBase(mk) {
     if (Object.prototype.hasOwnProperty.call(obj, mk)) {
       delete obj[mk];
       if (Object.keys(obj).length) safeStorageSet(RECENTLY_RESET_META_BASE_KEY, JSON.stringify(obj));
-      else localStorage.removeItem(RECENTLY_RESET_META_BASE_KEY);
+      else lsRemove(RECENTLY_RESET_META_BASE_KEY);
     }
-  } catch {}
+  } catch (e) { swallow(e, "01-cloud-config-core:96"); }
 }
 export function readPendingResetMonths() {
-  try { const a = JSON.parse(localStorage.getItem(PENDING_MONTH_RESETS_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
+  try { const a = JSON.parse(lsGet(PENDING_MONTH_RESETS_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
 }
 export function readPendingResetMetaBaselines() {
-  try { const o = JSON.parse(localStorage.getItem(PENDING_RESET_META_BASE_KEY) || "{}"); return (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; } catch { return {}; }
+  try { const o = JSON.parse(lsGet(PENDING_RESET_META_BASE_KEY) || "{}"); return (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; } catch { return {}; }
 }
 export function readPendingDirtyMetaMonths() {
-  try { const a = JSON.parse(localStorage.getItem(PENDING_DIRTY_META_MONTHS_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
+  try { const a = JSON.parse(lsGet(PENDING_DIRTY_META_MONTHS_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
 }
 export function addPendingDirtyMetaMonth(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -117,9 +118,9 @@ export function clearPendingDirtyMetaMonth(mk) {
   if (!isValidMonthKey(mk)) return;
   const arr = readPendingDirtyMetaMonths().filter(x => x !== mk);
   try {
-    if (arr.length) localStorage.setItem(PENDING_DIRTY_META_MONTHS_KEY, JSON.stringify(arr));
-    else localStorage.removeItem(PENDING_DIRTY_META_MONTHS_KEY);
-  } catch {}
+    if (arr.length) lsSetStrict(PENDING_DIRTY_META_MONTHS_KEY, JSON.stringify(arr));
+    else lsRemove(PENDING_DIRTY_META_MONTHS_KEY);
+  } catch (e) { swallow(e, "01-cloud-config-core:122"); }
 }
 export function markMonthRecentlyReset(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -196,22 +197,22 @@ export function markMonthResetPendingForCloud(mk) {
       bases[mk] = JSON.stringify(baseMetaObj);
       safeStorageSet(PENDING_RESET_META_BASE_KEY, JSON.stringify(bases));
     }
-  } catch {}
+  } catch (e) { swallow(e, "01-cloud-config-core:199"); }
 }
 export function clearPendingMonthResetForCloud(mk) {
   const arr = readPendingResetMonths().filter(x => x !== mk);
-  try { if (arr.length) localStorage.setItem(PENDING_MONTH_RESETS_KEY, JSON.stringify(arr)); else localStorage.removeItem(PENDING_MONTH_RESETS_KEY); } catch {}
+  try { if (arr.length) lsSetStrict(PENDING_MONTH_RESETS_KEY, JSON.stringify(arr)); else lsRemove(PENDING_MONTH_RESETS_KEY); } catch (e) { swallow(e, "01-cloud-config-core:203"); }
   try {
     const bases = readPendingResetMetaBaselines();
     if (mk in bases) {
       delete bases[mk];
-      if (Object.keys(bases).length) localStorage.setItem(PENDING_RESET_META_BASE_KEY, JSON.stringify(bases));
-      else localStorage.removeItem(PENDING_RESET_META_BASE_KEY);
+      if (Object.keys(bases).length) lsSetStrict(PENDING_RESET_META_BASE_KEY, JSON.stringify(bases));
+      else lsRemove(PENDING_RESET_META_BASE_KEY);
     }
-  } catch {}
+  } catch (e) { swallow(e, "01-cloud-config-core:211"); }
 }
 export function readPendingPruneMonths() {
-  try { const a = JSON.parse(localStorage.getItem(PENDING_MONTH_PRUNES_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
+  try { const a = JSON.parse(lsGet(PENDING_MONTH_PRUNES_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
 }
 export function markMonthPrunePendingForCloud(mk) {
   if (!isValidMonthKey(mk)) return;
@@ -221,7 +222,7 @@ export function markMonthPrunePendingForCloud(mk) {
 export function clearPendingMonthPruneForCloud(mk) {
   if (!isValidMonthKey(mk)) return;
   const arr = readPendingPruneMonths().filter(x => x !== mk);
-  try { if (arr.length) localStorage.setItem(PENDING_MONTH_PRUNES_KEY, JSON.stringify(arr)); else localStorage.removeItem(PENDING_MONTH_PRUNES_KEY); } catch {}
+  try { if (arr.length) lsSetStrict(PENDING_MONTH_PRUNES_KEY, JSON.stringify(arr)); else lsRemove(PENDING_MONTH_PRUNES_KEY); } catch (e) { swallow(e, "01-cloud-config-core:224"); }
 }
 export function isMonthPendingPruneOrPruned(mk) {
   if (!isValidMonthKey(mk)) return false;
@@ -244,7 +245,7 @@ export function clearCloudDayCaches(mk, dk, opts) {
   cloudDeniedKeys.delete(`${mk}/day/${dStr}`);
   cloudForceOverwriteKeys.delete(`${mk}/day/${dStr}`);
   cloudSoftForceKeys.delete(`${mk}/day/${dStr}`);
-  try { if (typeof clearStaffPendingSlots === "function") clearStaffPendingSlots(mk, dStr); } catch {}
+  try { if (typeof clearStaffPendingSlots === "function") clearStaffPendingSlots(mk, dStr); } catch (e) { swallow(e, "01-cloud-config-core:247"); }
 }
 export function clearCloudMonthStateLocal(mk) {
   delete cloudRemoteDayStaffCache[mk];
@@ -265,12 +266,12 @@ export function clearCloudMonthStateLocal(mk) {
     const sp = readStaffPendingSlots();
     let chg = false;
     Object.keys(sp).forEach(k => { if (k.startsWith(pfx)) { delete sp[k]; chg = true; } });
-    if (chg) localStorage.setItem(STAFF_PENDING_SLOTS_KEY, JSON.stringify(sp));
-  } catch {}
-  try { clearPendingDirtyMetaMonth(mk); } catch {}
-  try { clearPendingMonthPruneForCloud(mk); } catch {}
-  try { if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null); } catch {}
-  try { if (typeof recordCloudMonthSize === "function") recordCloudMonthSize(mk, null); } catch {}
+    if (chg) lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(sp));
+  } catch (e) { swallow(e, "01-cloud-config-core:269"); }
+  try { clearPendingDirtyMetaMonth(mk); } catch (e) { swallow(e, "01-cloud-config-core:270"); }
+  try { clearPendingMonthPruneForCloud(mk); } catch (e) { swallow(e, "01-cloud-config-core:271"); }
+  try { if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:272"); }
+  try { if (typeof recordCloudMonthSize === "function") recordCloudMonthSize(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:273"); }
 }
 export function recordSelfDeletedDayNode(dKey, meta) {
   if (!dKey || !meta || typeof meta !== "object") return null;
@@ -350,7 +351,7 @@ export function applyRemoteDayRemoval(mk, dk, skipPersist) {
     try {
       const curStr = JSON.stringify(extractDayForCloud(m.days[dk]));
       if (!baseBefore || curStr !== baseBefore) saveCloudConflictBackup(mk, dk, m.days[dk], "Ngày đã bị XÓA trên Cloud bởi máy khác trong khi máy này còn số liệu chưa đồng bộ");
-    } catch {}
+    } catch (e) { swallow(e, "01-cloud-config-core:353"); }
   }
   clearCloudDayCaches(mk, dk);
   if (localHas) {

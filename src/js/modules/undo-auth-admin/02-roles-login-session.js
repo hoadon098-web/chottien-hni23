@@ -5,7 +5,7 @@ import { auditLog, openV751Modal } from "./04-late-submits-audit-backup.js";
 import { clearStoredCloudVerifiedUid, signOutFirebaseCloud } from "../cloud-sync/05-login-gate-signout.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { deriveStretchedHashV2, sha256Hex } from "../pure/password-hash.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { getCloudAppCheckSiteKey, getCloudStoreId, getFirebaseAppCheckToken, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { retryCloudRoleFetchIfNeeded } from "./05-admin-accounts-roles.js";
 import { markLocalUpdatedAndSync } from "../print-export-storage/07-folder-sync-portable.js";
@@ -14,6 +14,7 @@ import { stopActiveDevicesWatcher } from "./03-device-presence.js";
 import { getGatewayPublicConfig, normalizeGatewayUrl, stopNotifyQueueWatcher } from "./09-gateway-notify.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
 
 // ==================== BẢO VỆ DÒNG SỐ LIỆU BÁO CÁO & PHIÊN QUẢN LÝ + NHẬT KÝ NGÀY ====================
 
@@ -21,7 +22,7 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 
 export function getManagerEmailsList() {
   try {
-    const raw = JSON.parse(localStorage.getItem(CLOUD_ROLES_STORAGE_KEY) || "null");
+    const raw = JSON.parse(lsGet(CLOUD_ROLES_STORAGE_KEY) || "null");
     const arr = (raw && Array.isArray(raw.managerEmails)) ? raw.managerEmails : [];
     return arr.map(e => String(e || "").trim().toLowerCase()).filter(Boolean);
   } catch {
@@ -35,7 +36,7 @@ export function saveManagerEmailsList(emails, skipSync) {
   ));
   try {
     safeStorageSet(CLOUD_ROLES_STORAGE_KEY, JSON.stringify({ managerEmails: clean }));
-  } catch {}
+  } catch (e) { swallow(e, "02-roles-login-session:38"); }
   applyCloudRoleBodyClass();
   if (!skipSync) markLocalUpdatedAndSync();
   return clean;
@@ -164,7 +165,7 @@ export async function resolveLoginEmail(v, pw) {
         }
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "02-roles-login-session:167"); }
   return { email: normalizeLoginId(u), legacyKeys: [] };
 }
 // Ghi khóa tra cứu p_ của CHÍNH MÌNH (Rules chỉ cho trỏ về email của người đang đăng nhập) và xóa các khóa cũ.
@@ -177,7 +178,7 @@ export async function writeOwnLoginAlias(username, pw, removeKeys) {
   if (!pKey || !/@hni23\.local$/.test(email)) return false;
   await fbDb.ref(`stores/${storeId}/loginAlias/${pKey}`).set({ email, at: window.firebase.database.ServerValue.TIMESTAMP });
   for (const k of (removeKeys || [])) {
-    if (k && k !== pKey) { try { await fbDb.ref(`stores/${storeId}/loginAlias/${k}`).remove(); } catch {} }
+    if (k && k !== pKey) { try { await fbDb.ref(`stores/${storeId}/loginAlias/${k}`).remove(); } catch (e) { swallow(e, "02-roles-login-session:180"); } }
   }
   return true;
 }
@@ -201,7 +202,7 @@ export function savePendingAliasKeyForForceChange(storeIdOpt, uidOpt, aliasKey) 
     const map = readPendingAliasKeyMap();
     map[scope] = String(aliasKey);
     sessionStorage.setItem(PENDING_ALIAS_KEY_STORAGE, JSON.stringify(map));
-  } catch {}
+  } catch (e) { swallow(e, "02-roles-login-session:204"); }
 }
 export function readPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
   try {
@@ -226,7 +227,7 @@ export function clearPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
       return;
     }
     sessionStorage.removeItem(PENDING_ALIAS_KEY_STORAGE);
-  } catch {}
+  } catch (e) { swallow(e, "02-roles-login-session:229"); }
 }
 // Sau khi TK mã tạm đổi mật khẩu: ghi khóa p_ theo mật khẩu mới, xóa khóa theo mật khẩu cũ (kể cả sau F5).
 export async function refreshOwnLoginAliasAfterPwChange(newPw, oldPwOpt) {
@@ -316,11 +317,11 @@ export async function signInWithLoginId(v, pw) {
   return cred;
 }
 export function stopAccountWatchers(keepActiveDevices) {
-  try { if (acctWatchRoleRef) acctWatchRoleRef.off(); } catch {}
-  try { if (acctWatchKickRef) acctWatchKickRef.off(); } catch {}
+  try { if (acctWatchRoleRef) acctWatchRoleRef.off(); } catch (e) { swallow(e, "02-roles-login-session:319"); }
+  try { if (acctWatchKickRef) acctWatchKickRef.off(); } catch (e) { swallow(e, "02-roles-login-session:320"); }
   if (!keepActiveDevices) {
-    try { if (typeof stopActiveDevicesWatcher === "function") stopActiveDevicesWatcher(); } catch {}
-    try { if (typeof stopNotifyQueueWatcher === "function") stopNotifyQueueWatcher(); } catch {}
+    try { if (typeof stopActiveDevicesWatcher === "function") stopActiveDevicesWatcher(); } catch (e) { swallow(e, "02-roles-login-session:322"); }
+    try { if (typeof stopNotifyQueueWatcher === "function") stopNotifyQueueWatcher(); } catch (e) { swallow(e, "02-roles-login-session:323"); }
   }
   setAcctWatchRoleRef(null); setAcctWatchKickRef(null);
   setAcctWatchBaselineRole(null); setAcctWatchRoleFailed(false);
@@ -337,13 +338,13 @@ export async function startAccountWatchers(storeId) {
   acctWatchRoleRef.on("value", snap => {
     const v = String(snap.val() || "").trim().toLowerCase();
     if (v.indexOf("off:") === 0) {
-      try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch {}
+      try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:340"); }
       signOutFirebaseCloud("⏸ Tài khoản của bạn vừa bị ADMIN TẠM KHÓA.\nĐã đăng xuất trên máy này.");
       return;
     }
     if (!v) {
       if (acctWatchBaselineRole) {
-        try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch {}
+        try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:346"); }
         signOutFirebaseCloud("⛔ Tài khoản của bạn vừa bị THU QUYỀN.\nĐã đăng xuất trên máy này.");
       } else if (acctWatchRoleFailed && typeof retryCloudRoleFetchIfNeeded === "function") {
         retryCloudRoleFetchIfNeeded();
@@ -372,7 +373,7 @@ export async function checkMustChangePassword(storeId) {
     const v = (await fbDb.ref(`stores/${storeId}/mustChangePw/${cloudUser.uid}`).once("value")).val();
     if (v) showForceChangePwModal();
     else clearPendingAliasKeyForForceChange(storeId, cloudUser.uid);
-  } catch {}
+  } catch (e) { swallow(e, "02-roles-login-session:375"); }
 }
 export function showForceChangePwModal() {
   // Đã mở rồi (checkMustChangePassword có thể chạy lại khi đồng bộ lại) -> giữ nguyên, không xóa mật khẩu người dùng đang gõ.
@@ -401,7 +402,7 @@ export async function submitForceChangePw() {
     clearSessionLoginPwForAlias();
     const storeId = getCloudStoreId(getSavedCloudConfig());
     await fbDb.ref(`stores/${storeId}/mustChangePw/${cloudUser.uid}`).remove();
-    try { auditLog("Đổi mật khẩu sau mã tạm", displayLoginName(cloudUser.email)); } catch {}
+    try { auditLog("Đổi mật khẩu sau mã tạm", displayLoginName(cloudUser.email)); } catch (e) { swallow(e, "02-roles-login-session:404"); }
     const m = document.getElementById("forceChangePwModal");
     if (m) m.classList.remove("open");
     uiAlert("✅ Đã đặt mật khẩu mới. Lần sau đăng nhập bằng mật khẩu này.");
@@ -412,10 +413,10 @@ export async function submitForceChangePw() {
 
 // ==================== NHỚ LỰA CHỌN CÁC Ô TÍCH ====================
 export function chkPrefGet(id, def) {
-  try { const o = JSON.parse(localStorage.getItem(CHK_PREF_KEY) || "{}"); return (o && typeof o[id] === "boolean") ? o[id] : def; } catch { return def; }
+  try { const o = JSON.parse(lsGet(CHK_PREF_KEY) || "{}"); return (o && typeof o[id] === "boolean") ? o[id] : def; } catch { return def; }
 }
 export function chkPrefSet(id, v) {
-  try { const o = JSON.parse(localStorage.getItem(CHK_PREF_KEY) || "{}") || {}; o[id] = !!v; localStorage.setItem(CHK_PREF_KEY, JSON.stringify(o)); } catch {}
+  try { const o = JSON.parse(lsGet(CHK_PREF_KEY) || "{}") || {}; o[id] = !!v; lsSetStrict(CHK_PREF_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "02-roles-login-session:418"); }
 }
 
 // ---------- Nút "Khóa ngay" khi đang mở khóa Quản lý (chế độ không Cloud) ----------
@@ -448,5 +449,5 @@ export function installMonthSearchPrefOnLoad() {
 export function lockManagerSessionFromChip() {
   lockManagerSessionNow();
   showMgrSessionChip(0);
-  try { updateManagerSessionUI(); } catch {}
+  try { updateManagerSessionUI(); } catch (e) { swallow(e, "02-roles-login-session:451"); }
 }

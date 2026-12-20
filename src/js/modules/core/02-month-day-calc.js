@@ -14,7 +14,8 @@ import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "./ui-toast.js";
+import { swallow } from "./diag.js";
 
 export function ensureMonth() {
   const mk = getMonthKey();
@@ -34,7 +35,7 @@ export function ensureMonth() {
       days: {}
     };
     for (let i = 1; i <= 31; i++) db[mk].days[i] = createEmptyDay();
-    try { setMetaPseudoBase(mk, JSON.stringify(extractMonthMetaForCloud(db[mk]))); } catch {}
+    try { setMetaPseudoBase(mk, JSON.stringify(extractMonthMetaForCloud(db[mk]))); } catch (e) { swallow(e, "02-month-day-calc:37"); }
     saveDB("local_only");
   }
   let migrated = false;

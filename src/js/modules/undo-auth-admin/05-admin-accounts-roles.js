@@ -4,13 +4,14 @@ import { closeStaffErpUnlockModal, isPinnedPersonalStaffAccount } from "./06-sta
 import { clearStoredCloudVerifiedUid, getStoredCloudVerifiedRole, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate, signOutFirebaseCloud } from "../cloud-sync/05-login-gate-signout.js";
 import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudStaffPinnedSlot, retryRoleFetchInFlight, setAcctWatchBaselineRole, setAcctWatchRoleFailed, setCloudAccountLocked, setCloudRoleFetchFailed, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown, setRetryRoleFetchInFlight } from "../state/undo-auth-admin.js";
 import { cloudAuthAttemptSeq, cloudUser, fbDb } from "../state/cloud-sync.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { fallbackCopyText } from "../data-mutations/08-debt-split-month-cfg.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { readCloudStoreBranches } from "../cloud-sync/10-pull-auth.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== QUYỀN TÀI KHOẢN & ĐỒNG BỘ VAI TRÒ ====================
 
@@ -26,7 +27,7 @@ export async function fetchCloudStaffPinnedSlot(storeId) {
     else if (v !== null && v !== undefined && /^[0-8]$/.test(String(v).trim())) {
       setCloudStaffPinnedSlot(Number(String(v).trim()));
     }
-  } catch {}
+  } catch (e) { swallow(e, "05-admin-accounts-roles:29"); }
   return cloudStaffPinnedSlot;
 }
 
@@ -55,7 +56,7 @@ export async function fetchCloudServerRole(storeId) {
     console.warn("Không đọc được quyền UID:", err);
     setCloudServerRole(null);
     setCloudRoleFetchFailed(true);
-    try { showQuickToast("⚠️ Chưa đọc được quyền tài khoản (mạng chập chờn?) — tạm dùng quyền Nhân viên, sẽ tự kiểm tra lại khi có mạng."); } catch {}
+    try { showQuickToast("⚠️ Chưa đọc được quyền tài khoản (mạng chập chờn?) — tạm dùng quyền Nhân viên, sẽ tự kiểm tra lại khi có mạng."); } catch (e) { swallow(e, "05-admin-accounts-roles:58"); }
   }
   setCloudServerRoleChecked(true);
   applyCloudRoleBodyClass();
@@ -112,7 +113,7 @@ export async function retryCloudRoleFetchIfNeeded() {
       if (typeof renderApp === "function") renderApp();
       showQuickToast("✅ Đã xác nhận lại quyền tài khoản sau khi có mạng!");
     }
-  } catch {} finally {
+  } catch (e) { swallow(e, "05-admin-accounts-roles:115"); } finally {
     setRetryRoleFetchInFlight(false);
   }
 }
@@ -144,7 +145,7 @@ export function installRoleRetryAndStoreSwitchListeners() {
       try {
         if (window.__hni23StoreSwitchError) uiAlert("⚠️ " + window.__hni23StoreSwitchError);
         else if (window.__hni23StoreSwitched) showQuickToast(`🔁 Đã chuyển sang cửa hàng ${window.__hni23StoreSwitched.to}` + (window.__hni23StoreSwitched.restored ? " (lấy lại số liệu đã cất trên máy)" : " — đang tải số liệu từ Cloud"));
-      } catch {}
+      } catch (e) { swallow(e, "05-admin-accounts-roles:147"); }
     }, 1200);
   });
 }

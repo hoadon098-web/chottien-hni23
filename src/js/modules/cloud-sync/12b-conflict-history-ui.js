@@ -9,7 +9,7 @@ import { cloudConflictRemoteList, cloudUser, fbDb, setCloudConflictRemoteList } 
 import { currentTab, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { getMonthKey, safeStorageSet, saveDB } from "../core/01-core-dialogs-state.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
@@ -17,6 +17,7 @@ import { safeRenderApp } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge, writeLocalConflictList } from "./12-conflict-history.js";
 import { setHtml } from "../core/safe-html.js";
+import { swallow } from "../core/diag.js";
 
 const MODAL_ID = "conflictCenterModal";
 let historyView = { mk: "", dk: "", rows: [], loading: false, err: "" };
@@ -190,7 +191,7 @@ function setDayCellAndSave(mk, dk, c, value, why) {
   const mergeInv = invalidateMergeSplitIfInRange(db?.[mk], Number(dk));
   saveDB(mergeInv ? [`${mk}/day/${dk}`, `${mk}/meta`] : `${mk}/day/${dk}`);
   safeRenderApp();
-  try { auditLog(why, `Ngày ${dk}/${mk} • ${describeDayCell(c, staffNamesFor(mk, dk))} = ${formatDayCellValue(c, value)}`); } catch {}
+  try { auditLog(why, `Ngày ${dk}/${mk} • ${describeDayCell(c, staffNamesFor(mk, dk))} = ${formatDayCellValue(c, value)}`); } catch (e) { swallow(e, "12b-conflict-history-ui:193"); }
   return true;
 }
 
@@ -237,7 +238,7 @@ export function undoHistoryEntry(i) {
   const mergeInv = invalidateMergeSplitIfInRange(db?.[h.mk], Number(h.dk));
   saveDB(mergeInv ? [`${h.mk}/day/${h.dk}`, `${h.mk}/meta`] : `${h.mk}/day/${h.dk}`);
   safeRenderApp();
-  try { auditLog("Hoàn tác lần sửa", `Ngày ${h.dk}/${h.mk} • ${done} ô • lần sửa lúc ${vnTime(r.ts)}`); } catch {}
+  try { auditLog("Hoàn tác lần sửa", `Ngày ${h.dk}/${h.mk} • ${done} ô • lần sửa lúc ${vnTime(r.ts)}`); } catch (e) { swallow(e, "12b-conflict-history-ui:240"); }
   showQuickToast(`↩ Đã hoàn tác ${done} ô${skipped ? ` (bỏ qua ${skipped} ô đã bị sửa tiếp)` : ""}.`);
   setTimeout(() => { loadDayHistory(h.mk, h.dk); }, 1500);
 }

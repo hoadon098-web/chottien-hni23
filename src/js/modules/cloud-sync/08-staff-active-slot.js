@@ -20,14 +20,15 @@ import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/u
 import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-conflict-backup.js";
 import { updateCloudStatusUI } from "./15-cloud-modal-ui.js";
 import { scheduleCloudDirtySync } from "./11-push-dirty.js";
+import { swallow } from "../core/diag.js";
 
 export function detachStaffActiveSlotListeners() {
   setStaffSlotSyncSeq(staffSlotSyncSeq + 1);
   cloudHydratingStaffSlots.clear();
   cloudHydratedFlushPending.clear();
-  if (cloudMonthDaySlotRef) { try { cloudMonthDaySlotRef.off(); } catch {} setCloudMonthDaySlotRef(null); }
+  if (cloudMonthDaySlotRef) { try { cloudMonthDaySlotRef.off(); } catch (e) { swallow(e, "08-staff-active-slot:28"); } setCloudMonthDaySlotRef(null); }
   if (Array.isArray(cloudStaffExtraRefs) && cloudStaffExtraRefs.length) {
-    cloudStaffExtraRefs.forEach(r => { try { r.off(); } catch {} });
+    cloudStaffExtraRefs.forEach(r => { try { r.off(); } catch (e) { swallow(e, "08-staff-active-slot:30"); } });
   }
   setCloudStaffExtraRefs([]);
   setCloudActiveListenStaffSlot(-1);
@@ -344,7 +345,7 @@ export function applyRemoteDayNode(mk, dk, node) {
           const slotChangedVsBase = !baseDayStr || hasStaffSlotMeaningfulDiff(localClean, effBaseObj, stSlots);
           if (slotChangedVsBase && hasStaffSlotMeaningfulDiff(localClean, remoteClean, stSlots)) {
             saveCloudConflictBackup(mk, dk, localClean, "Ngày đã được KHÓA SỔ trên Cloud — số liệu nhập trên máy này chưa kịp đồng bộ");
-            try { sendLateSubmitToCloud(mk, dk, JSON.stringify(localClean), "Ngày đã khóa sổ trên Cloud trước khi máy này gửi kịp"); } catch {} // V8.0 mục 26
+            try { sendLateSubmitToCloud(mk, dk, JSON.stringify(localClean), "Ngày đã khóa sổ trên Cloud trước khi máy này gửi kịp"); } catch (e) { swallow(e, "08-staff-active-slot:347"); } // V8.0 mục 26
           }
         } else if (localChangedBizVsBase && hasManagerBusinessDayDiff(localClean, remoteClean, pendingPruneMonth)) {
           saveCloudConflictBackup(mk, dk, localClean, "Ngày đã được KHÓA SỔ trên Cloud — số liệu nhập trên máy này chưa kịp đồng bộ");

@@ -3,7 +3,7 @@ import { monthSearchCategory, monthSearchDebounceTimer, monthSearchDisplayLimit,
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { blockIfStaffCloudAccount, openDayLogModal } from "../undo-auth-admin/07-act-as-staff.js";
 import { switchTab } from "../render-views/02-render-views.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { fmt } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
@@ -13,6 +13,7 @@ import { openCkDvDetailModal } from "./11-card-claims.js";
 import { openCardDetailModal } from "./10b-card-detail-modal.js";
 import { setHtml } from "../core/safe-html.js";
 import { buildMonthSearchCorpus, compileSearchTokens, doesItemMatchMonthSearch, highlightSearchText, prepareHighlightTokens } from "./10-month-search-card-detail.js";
+import { swallow } from "../core/diag.js";
 
 export function openMonthSearchModal(presetQuery) {
   if (blockIfStaffCloudAccount("Tìm kiếm giao dịch toàn tháng")) return;
@@ -258,7 +259,7 @@ export function flashElementByFid(fid) {
   void el.offsetWidth;
   el.classList.add("search-flash-hit");
   if (!el.disabled && !el.readOnly) {
-    try { el.focus({ preventScroll: true }); } catch {}
+    try { el.focus({ preventScroll: true }); } catch (e) { swallow(e, "10b-month-search-modal:261"); }
   }
   setTimeout(() => el.classList.remove("search-flash-hit"), 3400);
 }

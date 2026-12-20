@@ -9,7 +9,9 @@ import { applyConflictCell, closeConflictCenter, dismissConflictRecord, openConf
 import { closeCloudActionPwModal, closeCloudSyncModal, copyFirebaseRules, lockCloudSetupPanelNow, openCloudSyncModal, submitCloudActionPw, switchCloudModalTab, unlockCloudSetupPanel } from "./cloud-sync/15-cloud-modal-ui.js";
 import { runManualDataDedupeAndCleanup } from "./core/02-month-day-calc.js";
 import { closeDepositorManagerModal, deleteCustomDepositor, editCustomDepositor, openDepositorManagerModal, resetDepositorForm, saveCustomDepositorFromForm, toggleSecCollapse, updDepositor } from "./core/03-depositors-mb-slip.js";
-import { closePreLockGuardModal, confirmPreLockAndLockDay, lockAllPastDays, openPreLockGuardInspect, preLockQuickAcceptChanged, preLockQuickApproveCards, preLockQuickApproveDiffs, preLockQuickApproveSingleDiff, preLockQuickConfirmStaff, preLockQuickDedupeCkDv, preLockQuickFixMbSplit, preLockUnlockToEdit, renderPreLockGuardModalBody, toggleDayLock } from "./data-mutations/04-data-mutations.js";
+import { closeFeatureMenu } from "./core/ui-toast.js";
+import { closePreLockGuardModal, confirmPreLockAndLockDay, openPreLockGuardInspect, renderPreLockGuardModalBody, toggleDayLock } from "./data-mutations/04-data-mutations.js";
+import { lockAllPastDays, preLockQuickAcceptChanged, preLockQuickApproveCards, preLockQuickApproveDiffs, preLockQuickApproveSingleDiff, preLockQuickConfirmStaff, preLockQuickDedupeCkDv, preLockQuickFixMbSplit, preLockUnlockToEdit } from "./data-mutations/04b-day-lock-auto.js";
 import { previewDenomRow } from "./data-mutations/05-money-calc-input.js";
 import { appendStaffNotesToManagerNote, clearStaffDenoms, updStaffDenom, updStaffNote, updVal } from "./data-mutations/06-value-updates.js";
 import { closeClearDataModal, executeClearDataAction, onClearStaffDayChange, onClearStaffScopeChange, openClearDataModal, renderClearDataPreview, switchClearDataTab } from "./data-mutations/07-clear-data.js";
@@ -18,7 +20,7 @@ import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLate
 import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
 import { closeStaffSlipModal, exportStaffSlipExcel, onStaffSlipManagerChange, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal, printStaffSlipSheet, renderStaffSlipPreview } from "./print-export-storage/01-staff-slip-print.js";
 import { closeHandoverModal, exportHandoverExcel, onHandoverManagerChange, onHandoverTimeInput, openHandoverModal, printHandoverSheet, renderHandoverPreview, setAllHandoverStaffShift, setHandoverShiftMode, setHandoverStaffShift } from "./print-export-storage/02-handover.js";
-import { closeDayActionMenus, closeFeatureMenu, toggleDayActionMenu, toggleFeatureGroup, toggleFeatureMenu } from "./print-export-storage/03-export-excel-json.js";
+import { closeDayActionMenus, toggleDayActionMenu, toggleFeatureGroup, toggleFeatureMenu } from "./print-export-storage/03-export-excel-json.js";
 import { exportExcelOffline, exportJSON } from "./print-export-storage/03b-export-excel-json-actions.js";
 import { closeImportJsonModal, closeMonthBackupModal, closeResetMonthPwModal, downloadMonthBackup, importJSON, openImportJsonModal, openMonthBackupModal, pruneAllOldMonthsUI, pruneSingleOldMonthUI, resetCurrentMonth, submitResetMonthPw } from "./print-export-storage/04-month-backup-storage.js";
 import { closePwModal, lockAppNowAnimated, openPwModal, removePassword, savePasswordSettings, submitUnlock, syncPwDailyUI } from "./print-export-storage/05-file-password.js";
@@ -33,7 +35,8 @@ import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup, co
 import { closeUploadModal, openUploadModal } from "./reports-import/01-upload-parse-files.js";
 import { closeHd098Modal, downloadHd098Excel, downloadHd098ForDay, hd098DragLeave, hd098DragOver, hd098Drop, openHd098Modal, processHd098File } from "./reports-import/02-hd098-invoice.js";
 import { handleReportFile, handleSmartMultiFileInput, pullMySharedReports, triggerSmartMultiUpload } from "./reports-import/03-smart-import.js";
-import { applyManagerReconcileSelection, closeExtraStaffModal, closeManagerReconcileModal, confirmExtraStaffImport, toggleAllManagerReconcileDiffs, undoDayImport, updateManagerReconcileBtnLabel } from "./reports-import/06-import-commit.js";
+import { applyManagerReconcileSelection, closeManagerReconcileModal, toggleAllManagerReconcileDiffs, undoDayImport, updateManagerReconcileBtnLabel } from "./reports-import/06-import-commit.js";
+import { closeExtraStaffModal, confirmExtraStaffImport } from "./reports-import/06b-extra-staff-modal.js";
 import { applyBccsCcqSelection, closeBccsCcqModal, onBccsCcqChkToggle, openBccsCcqModal } from "./reports-import/07-bccs-ccq.js";
 import { processUploadedReport } from "./reports-import/08-report-parsers.js";
 import { closeCardDetailModal, debouncedRenderCardDetailModal, debouncedRenderCardPickModal, debouncedRenderCkDvDetailModal, openCardDetailModal, reassignCardItem } from "./reports-import/10b-card-detail-modal.js";

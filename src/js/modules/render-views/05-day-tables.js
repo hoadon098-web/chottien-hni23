@@ -1,7 +1,7 @@
 // Màn hình 1 ngày: bảng Nhân viên, lưới nộp tiền, phần Quản lý cuối trang.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { BM_ROWS, CARD_RULES, DV_MANAGER_ALWAYS_SHOW_KEYS, DV_ROWS } from "../pure/app-constants.js";
 import { REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";

@@ -3,7 +3,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { renderDepositorSelectorBar, renderMBDepositSlip } from "../core/03-depositors-mb-slip.js";
 import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";

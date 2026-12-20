@@ -1,11 +1,12 @@
 // Ô nhập tiền: xem trước mệnh giá, tính nhanh biểu thức (+ - × ÷) an toàn trong ô tiền.
 import { focusByFid, isDayLocked } from "./04-data-mutations.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { clampMoneyInt } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned, getDiffClass, numberToVietnameseWords } from "../pure/format-vn.js";
 import { pendingFocusFid, setPendingFocusFid } from "../state/data-mutations.js";
 import { setHtml } from "../core/safe-html.js";
+import { swallow } from "../core/diag.js";
 
 export function previewDenomRow(inp) {
   if (!inp) return;
@@ -69,7 +70,7 @@ export function previewDenomRow(inp) {
 // ==================== TÍNH NHANH TRONG Ô TIỀN CHUẨN XÁC TUYỆT ĐỐI ====================
 export function hasCalcOperator(raw) {
   let s = String(raw ?? "");
-  try { s = s.normalize("NFKC"); } catch {}
+  try { s = s.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:72"); }
   s = s.trim();
   if (!s) return false;
   // Số âm đơn thuần (VD: -50000 hoặc -50.000) là số thường, không phải phép tính
@@ -122,7 +123,7 @@ export function isCalcInputDirty(el) {
 
 export function normalizeCalcExpr(raw, prevVal) {
   let s = String(raw ?? "");
-  try { s = s.normalize("NFKC"); } catch {}
+  try { s = s.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:125"); }
   s = s.trim();
   if (!s) return { expr: "0", isRelative: false, forceAbsolute: false, isFormula: false, invalidReason: "" };
 
@@ -337,7 +338,7 @@ export function stripCurrencyTokens(str, suffixPad) {
 }
 export function cleanMoneyInputText(raw) {
   let t = String(raw ?? "");
-  try { t = t.normalize("NFKC"); } catch (e) {}          // chữ số toàn chiều rộng (１２３) từ bàn phím điện thoại
+  try { t = t.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:340"); }          // chữ số toàn chiều rộng (１２３) từ bàn phím điện thoại
   t = t.replace(/[\u00a0\u2007\u202f]/g, " ");          // khoảng trắng đặc biệt khi copy từ Excel / web
   t = stripCurrencyTokens(t, " ");                      // bỏ đơn vị tiền: 250.000đ, 50kđ, 1tr5đ, 500.000 VNĐ, đ50.000, ₫500.000
   t = t.trim();
@@ -433,7 +434,7 @@ export function updateCalcPreviewTip(el) {
 
 export function parseCalcDisplayToRaw(str) {
   let s = String(str ?? "");
-  try { s = s.normalize("NFKC"); } catch {}
+  try { s = s.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:436"); }
   s = s.trim();
   if (!s) return 0;
   let cleaned = stripCurrencyTokens(s.replace(/[−–—]/g, "-"), "")

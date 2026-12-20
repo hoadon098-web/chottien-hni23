@@ -249,6 +249,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V21.4` | 12/2026 | Bản làm chắc mã nguồn, không đổi cách dùng. Màn hình **🐞 Lỗi trên các máy** có thêm mục *Máy này: … lỗi đã bỏ qua* để chẩn đoán khi cần. |
 | `V21.3` | 12/2026 | Nút **🔍 Kiểm tra Gateway** hiện thêm tỷ lệ yêu cầu có App Check hợp lệ trong 7 ngày và báo khi đủ điều kiện bật bắt buộc. Nhân viên không đổi cách dùng. |
 | `V21.2` | 12/2026 | Cấu hình Gateway có ô mới **🐞 Tóm tắt lỗi trên các máy mỗi sáng 08:00** (mặc định tắt): bật thì nhóm Telegram / Zalo nhận 1 tin tóm tắt lỗi chương trình 24 giờ qua (chỉ khi có lỗi, tên tài khoản được che bớt). Nhân viên không đổi cách dùng. |
 | `V21.1` | 12/2026 | Không đổi cách dùng: sửa bộ kiểm thử E2E. |

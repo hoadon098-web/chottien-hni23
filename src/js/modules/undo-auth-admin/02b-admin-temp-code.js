@@ -7,12 +7,13 @@ import { blockIfNotRegion, isPinnedPersonalStaffAccount, isRealStaffAccount, isR
 import { cleanUsername, clearSessionLoginPwForAlias, displayLoginName, loginAliasPwKey, refreshOwnLoginAliasAfterPwChange, regionFindLoginAliasesFor } from "./02-roles-login-session.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
 import { openCloudSyncModal, requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 export function openCloudChangePwModal() {
   if ((typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())
@@ -175,14 +176,14 @@ export async function submitCloudChangePw() {
     try {
       const t = await u.getIdTokenResult(true);
       if (t && t.authTime) setAcctLoginTimeMs(Date.parse(t.authTime) || acctLoginTimeMs);
-    } catch {}
+    } catch (e) { swallow(e, "02b-admin-temp-code:178"); }
     try {
       if (fbDb) {
         const sid = getCloudStoreId(getSavedCloudConfig());
         await fbDb.ref(`stores/${sid}/mustChangePw/${u.uid}`).remove();
       }
-    } catch {}
-    try { auditLog("Đổi mật khẩu Cloud", displayLoginName(u.email || cloudUser.email)); } catch {}
+    } catch (e) { swallow(e, "02b-admin-temp-code:184"); }
+    try { auditLog("Đổi mật khẩu Cloud", displayLoginName(u.email || cloudUser.email)); } catch (e) { swallow(e, "02b-admin-temp-code:185"); }
     closeCloudChangePwModal();
     if (typeof showQuickToast === "function") showQuickToast("🔑 Đã cập nhật mật khẩu Cloud thành công!");
     uiAlert("✅ Đổi mật khẩu đăng nhập Cloud thành công!\n\n• Tài khoản hiện tại trên máy này vẫn giữ nguyên phiên làm việc.\n• Từ lần đăng nhập sau (hoặc trên máy khác), hãy dùng mật khẩu mới.");
@@ -220,7 +221,7 @@ export async function regionToggleLock(uid, lockIt) {
       ? `⏸ TẠM KHÓA tài khoản ${uid}?\nNgười này bị đăng xuất ngay trên mọi máy và không xem / sửa được số liệu cho tới khi mở khóa.`
       : `▶ MỞ KHÓA tài khoản ${uid}?`))) return;
     await ref.set(lockIt ? "off:" + base : base);
-    try { auditLog(lockIt ? "Tạm khóa tài khoản" : "Mở khóa tài khoản", uid); } catch {}
+    try { auditLog(lockIt ? "Tạm khóa tài khoản" : "Mở khóa tài khoản", uid); } catch (e) { swallow(e, "02b-admin-temp-code:223"); }
     showQuickToast(lockIt ? "⏸ Đã tạm khóa tài khoản" : "▶ Đã mở khóa tài khoản");
   } catch (err) { uiAlert("✖ Firebase không cho đổi: " + (err && err.message ? err.message : err) + "\n\n(Kiểm tra đã dán Rules mới nhất chưa — Admin: Phân quyền → 📋 Copy Rules Firebase.)"); }
   loadRegionRolesList();
@@ -232,7 +233,7 @@ export async function regionKickSessions(uid) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
     await fbDb.ref(`stores/${storeId}/kick/${uid}`).set(window.firebase.database.ServerValue.TIMESTAMP);
-    try { auditLog("Đăng xuất từ xa", uid); } catch {}
+    try { auditLog("Đăng xuất từ xa", uid); } catch (e) { swallow(e, "02b-admin-temp-code:235"); }
     showQuickToast("⎋ Đã yêu cầu đăng xuất trên mọi máy");
   } catch (err) { uiAlert("✖ Firebase không cho ghi: " + (err && err.message ? err.message : err) + "\n\n(Kiểm tra đã dán Rules mới nhất chưa — Admin: Phân quyền → 📋 Copy Rules Firebase.)"); }
 }
@@ -288,18 +289,18 @@ export async function regionIssueTempCodeInner(uid) {
     up[`kick/${uid}`] = TS;
     await base.update(up);
     createdUser = null;
-    try { await tmpApp.auth().signOut(); } catch {}
-    try { auditLog("Cấp mã tạm đăng nhập", username); } catch {}
+    try { await tmpApp.auth().signOut(); } catch (e) { swallow(e, "02b-admin-temp-code:291"); }
+    try { auditLog("Cấp mã tạm đăng nhập", username); } catch (e) { swallow(e, "02b-admin-temp-code:292"); }
     uiAlert(`✅ MÃ TẠM cho "${username}":\n\n      ${code}\n\nGửi riêng cho người đó. Đăng nhập: tên "${username}" + mã trên, sau đó web bắt đặt mật khẩu mới.`);
   } catch (err) {
-    if (createdUser) { try { await createdUser.delete(); } catch {} createdUser = null; }
+    if (createdUser) { try { await createdUser.delete(); } catch (e) { swallow(e, "02b-admin-temp-code:295"); } createdUser = null; }
     const ecode = err && err.code ? String(err.code) : "";
     if (ecode === "auth/admin-restricted-operation") uiAlert("✖ Firebase đang TẮT tạo tài khoản (sign-up) nên không cấp được mã tạm.\nVào Console → Authentication → Settings → User actions → tick \"Enable create (sign-up)\" → Save, rồi thử lại.");
     else uiAlert("✖ Không cấp được mã tạm: " + (err && err.message ? err.message : err) + "\n\n(Kiểm tra đã dán Rules mới nhất chưa — Admin: Phân quyền → 📋 Copy Rules Firebase.)");
   } finally {
     if (tmpApp) {
-      try { await tmpApp.auth().signOut(); } catch {}
-      try { await tmpApp.delete(); } catch {}
+      try { await tmpApp.auth().signOut(); } catch (e) { swallow(e, "02b-admin-temp-code:301"); }
+      try { await tmpApp.delete(); } catch (e) { swallow(e, "02b-admin-temp-code:302"); }
     }
   }
   loadRegionRolesList();
