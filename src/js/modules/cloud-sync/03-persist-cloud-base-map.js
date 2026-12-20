@@ -23,8 +23,8 @@ export function updateConflictCountLabel() {
   updateConflictBadge();
 }
 /**
- * @param {any} mk
- * @param {any} dk
+ * @param {string} mk
+ * @param {string | number} dk
  * @param {HniDay} dayObj
  * @param {string} reason
  */
@@ -192,8 +192,8 @@ export function seedCloudFingerprintsFromLocal() {
 }
 
 /**
- * @param {any} cfg
- * @param {any} [opts]
+ * @param {CloudConfig} cfg
+ * @param {{ skipAppCheck?: boolean }} [opts]
  */
 export async function initFirebaseInstance(cfg, opts) {
   const skipAc = !!(opts && opts.skipAppCheck);
@@ -202,7 +202,7 @@ export async function initFirebaseInstance(cfg, opts) {
   const authSid = (cfg && cfg.authStoreId) ? String(cfg.authStoreId).trim().replace(/[^a-zA-Z0-9_-]/g, "") : "";
   const appName = "hni23_" + (cfg.projectId || "default") + "_" + (authSid || getCloudStoreId(cfg));
   const cfgKey = `${cfg.apiKey}|${cfg.databaseURL}|${cfg.authDomain || ""}|${cfg.projectId || ""}|${getCloudStoreId(cfg)}|${String(cfg.appCheckSiteKey || "").trim()}`;
-  const existing = (window.firebase.apps || []).find((/** @type {any} */ a) => a.name === appName);
+  const existing = (window.firebase.apps || []).find((/** @type {FbApp} */ a) => a.name === appName);
   if (existing && fbActiveConfigKey && fbActiveConfigKey !== cfgKey) {
     detachCloudListeners();
     if (fbAuthUnsubscribe) {

@@ -6,7 +6,7 @@
 /** @type {any} */
 export let hniDeferredInstallPrompt = null;
 /**
- * @param {any} v
+ * @param {typeof hniDeferredInstallPrompt} v
  */
 export function setHniDeferredInstallPrompt(v) { return (hniDeferredInstallPrompt = v); }
 
@@ -16,9 +16,9 @@ export let otherTabActive = false;
  * @param {boolean} v
  */
 export function setOtherTabActive(v) { return (otherTabActive = !!v); }
-/** @type {any} */
+/** @type {BroadcastChannel | null} */
 export let singleTabChannel = null; // giữ tham chiếu để kênh không bị thu hồi
 /**
- * @param {any} v
+ * @param {typeof singleTabChannel} v
  */
 export function setSingleTabChannel(v) { return (singleTabChannel = v); }

@@ -36,8 +36,8 @@ export function getSummaryRange() {
   const mk = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
   if (!summaryRangeSel || summaryRangeSel.mk !== mk) return getSummaryDefaultRange();
   const dim = summaryDaysInMonth();
-  let from = Math.min(Math.max(parseInt(summaryRangeSel.from, 10) || 1, 1), dim);
-  let to = Math.min(Math.max(parseInt(summaryRangeSel.to, 10) || dim, 1), dim);
+  let from = Math.min(Math.max(parseInt(String(summaryRangeSel.from), 10) || 1, 1), dim);
+  let to = Math.min(Math.max(parseInt(String(summaryRangeSel.to), 10) || dim, 1), dim);
   if (from > to) { const x = from; from = to; to = x; }
   return { from, to };
 }

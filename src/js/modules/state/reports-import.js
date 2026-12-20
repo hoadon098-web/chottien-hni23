@@ -5,174 +5,174 @@
 /** @type {number | null} */
 export let reportAutoImportTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof reportAutoImportTimer} v
  */
 export function setReportAutoImportTimer(v) { return (reportAutoImportTimer = v); }
 
 export let reportUploadRunning = false;
 /**
- * @param {boolean} v
+ * @param {typeof reportUploadRunning} v
  */
 export function setReportUploadRunning(v) { return (reportUploadRunning = v); }
 
 /** @type {{ rows: any[], fileName: string, period: string, totalReport: any, targetMk?: string }} */
 export let hd098State = { rows: [], fileName: "", period: "", totalReport: null };
 /**
- * @param {any} v
+ * @param {typeof hd098State} v
  */
 export function setHd098State(v) { return (hd098State = v); }
 
 export let hd098ModalDay = 1;
 /**
- * @param {number} v
+ * @param {typeof hd098ModalDay} v
  */
 export function setHd098ModalDay(v) { return (hd098ModalDay = v); }
 
 export let smartUploadTargetDay = 1;
 /**
- * @param {number} v
+ * @param {typeof smartUploadTargetDay} v
  */
 export function setSmartUploadTargetDay(v) { return (smartUploadTargetDay = v); }
 
 export let sharedPullRunning = false;
 /**
- * @param {boolean} v
+ * @param {typeof sharedPullRunning} v
  */
 export function setSharedPullRunning(v) { return (sharedPullRunning = v); }
 
 // 1 hộp tổng kết duy nhất khi thả nhiều file báo cáo cùng lúc
 export let smartMultiImportRunning = false;
 /**
- * @param {boolean} v
+ * @param {typeof smartMultiImportRunning} v
  */
 export function setSmartMultiImportRunning(v) { return (smartMultiImportRunning = v); }
 
 /** @type {any} */
 export let pendingImportState = null;
 /**
- * @param {any} v
+ * @param {typeof pendingImportState} v
  */
 export function setPendingImportState(v) { return (pendingImportState = v); }
 
 export let lastUploadCommitOutcome = "none";
 /**
- * @param {string} v
+ * @param {typeof lastUploadCommitOutcome} v
  */
 export function setLastUploadCommitOutcome(v) { return (lastUploadCommitOutcome = v); }
 
 /** @type {any} */
 export let pendingManagerReconcileState = null;
 /**
- * @param {any} v
+ * @param {typeof pendingManagerReconcileState} v
  */
 export function setPendingManagerReconcileState(v) { return (pendingManagerReconcileState = v); }
 
 /** @type {any} */
 export let managerReconcileResolveFn = null;
 /**
- * @param {Function | null} v
+ * @param {typeof managerReconcileResolveFn} v
  */
 export function setManagerReconcileResolveFn(v) { return (managerReconcileResolveFn = v); }
 
 /** @type {any} */
 export let extraStaffModalResolveFn = null;
 /**
- * @param {Function | null} v
+ * @param {typeof extraStaffModalResolveFn} v
  */
 export function setExtraStaffModalResolveFn(v) { return (extraStaffModalResolveFn = v); }
 
 /** @type {any} */
 export let activeBccsCcqDay = null;
 /**
- * @param {any} v
+ * @param {typeof activeBccsCcqDay} v
  */
 export function setActiveBccsCcqDay(v) { return (activeBccsCcqDay = v); }
 
 /** @type {any} */
 export let bccsCcqModalResolveFn = null;
 /**
- * @param {Function | null} v
+ * @param {typeof bccsCcqModalResolveFn} v
  */
 export function setBccsCcqModalResolveFn(v) { return (bccsCcqModalResolveFn = v); }
 
 /** @type {any} */
 export let activeCardDetailCtx = null;
 /**
- * @param {any} v
+ * @param {typeof activeCardDetailCtx} v
  */
 export function setActiveCardDetailCtx(v) { return (activeCardDetailCtx = v); }
 
 export let monthSearchCategory = "all";
 /**
- * @param {string} v
+ * @param {typeof monthSearchCategory} v
  */
 export function setMonthSearchCategoryValue(v) { return (monthSearchCategory = v); }
 
 /** @type {any[]} */
 export let monthSearchLastResults = [];
 /**
- * @param {any[]} v
+ * @param {typeof monthSearchLastResults} v
  */
 export function setMonthSearchLastResults(v) { return (monthSearchLastResults = v); }
 
 export let monthSearchPresetMode = ""; // "" | "high10m" | "all_notes" | "all_ckdv" | "all_card"
 /**
- * @param {string} v
+ * @param {typeof monthSearchPresetMode} v
  */
 export function setMonthSearchPresetMode(v) { return (monthSearchPresetMode = v); }
 
-/** @type {any} */
+/** @type {{ key: string, items: any[] } | null} */
 export let monthSearchCorpusCache = null; // { key, items }
 /**
- * @param {any} v
+ * @param {typeof monthSearchCorpusCache} v
  */
 export function setMonthSearchCorpusCache(v) { return (monthSearchCorpusCache = v); }
 
 /** @type {number | null} */
 export let monthSearchDebounceTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof monthSearchDebounceTimer} v
  */
 export function setMonthSearchDebounceTimer(v) { return (monthSearchDebounceTimer = v); }
 
 export let monthSearchDisplayLimit = 200;
 /**
- * @param {number} v
+ * @param {typeof monthSearchDisplayLimit} v
  */
 export function setMonthSearchDisplayLimit(v) { return (monthSearchDisplayLimit = v); }
 
 /** @type {number | null} */
 export let cardDetailDebounceTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof cardDetailDebounceTimer} v
  */
 export function setCardDetailDebounceTimer(v) { return (cardDetailDebounceTimer = v); }
 
 /** @type {number | null} */
 export let ckDvDetailDebounceTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof ckDvDetailDebounceTimer} v
  */
 export function setCkDvDetailDebounceTimer(v) { return (ckDvDetailDebounceTimer = v); }
 
 /** @type {number | null} */
 export let cardPickDebounceTimer = null;
 /**
- * @param {number | null} v
+ * @param {typeof cardPickDebounceTimer} v
  */
 export function setCardPickDebounceTimer(v) { return (cardPickDebounceTimer = v); }
 
 /** @type {any} */
 export let activeCkDvDetailDay = null;
 /**
- * @param {any} v
+ * @param {typeof activeCkDvDetailDay} v
  */
 export function setActiveCkDvDetailDay(v) { return (activeCkDvDetailDay = v); }
 
 /** @type {any} */
 export let cardPickCtx = null; // { dayNum, onlyPending, onlyUnassigned }
 /**
- * @param {any} v
+ * @param {typeof cardPickCtx} v
  */
 export function setCardPickCtx(v) { return (cardPickCtx = v); }
 
@@ -185,14 +185,14 @@ export function setCkDvOnlyUnclaimedFilter(v) { return (ckDvOnlyUnclaimedFilter 
 /** @type {any[]} */
 export let bankRecPendingFiles = []; // các file vừa đọc, chờ Quản lý bấm Lưu
 /**
- * @param {any[]} v
+ * @param {typeof bankRecPendingFiles} v
  */
 export function setBankRecPendingFiles(v) { return (bankRecPendingFiles = v); }
 
 /** @type {any} */
 export let cardRecData = null; // { files: [], y, mo, rows: [...], fileTotal, otherMonth, unknownTypes }
 /**
- * @param {any} v
+ * @param {typeof cardRecData} v
  */
 export function setCardRecData(v) { return (cardRecData = v); }
 

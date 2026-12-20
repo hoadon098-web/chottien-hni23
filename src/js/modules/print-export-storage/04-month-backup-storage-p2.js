@@ -94,7 +94,7 @@ export function processJsonFileObject(file) {
       if (parsed.__hni23_cloud_profile || (parsed.firebaseConfig && parsed.firebaseConfig.apiKey) || (parsed.apiKey && parsed.databaseURL)) {
         closeImportJsonModal();
         openCloudSyncModal();
-        applyCloudProfileFromText(reader.result, file.name, "modal");
+        applyCloudProfileFromText(/** @type {string} */ (reader.result), file.name, "modal");
         return;
       }
       const hasValidStructure = (parsed.__hni23_snapshot && parsed.db && typeof parsed.db === "object")

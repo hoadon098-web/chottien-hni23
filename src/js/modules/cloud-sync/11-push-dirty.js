@@ -51,9 +51,9 @@ export function scheduleCloudDirtySync() {
 // Gom danh sách việc cần đẩy: tháng (meta) / ngày đã đổi so với bản Cloud đã biết, và các tháng chờ "xóa dữ liệu tháng".
 // Chỉ ĐỌC dữ liệu máy + bộ nhớ đồng bộ (và lấy hết hàng chờ cloudPendingDirtyKeys ra), không ghi Cloud.
 export function collectCloudDirtyWork() {
-  /** @type {any[]} */
+  /** @type {CloudDirtyMetaItem[]} */
   const dirtyMetas = [];
-  /** @type {any[]} */
+  /** @type {CloudDirtyDayItem[]} */
   const dirtyDays = [];
   const hadAll = cloudPendingDirtyKeys.has("__ALL__");
   const snapshotKeys = Array.from(cloudPendingDirtyKeys);
@@ -67,7 +67,7 @@ export function collectCloudDirtyWork() {
   const pendingResetSet = new Set(pendingResets);
   const pendingPrunes = (!isRealStaffAccount() && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
   const pendingResetMetaBases = pendingResetSet.size ? readPendingResetMetaBaselines() : {};
-  const checkMeta = (/** @type {any} */ mk, /** @type {any} */ m) => {
+  const checkMeta = (/** @type {string} */ mk, /** @type {any} */ m) => {
     if (!m || typeof m !== "object" || isRealStaffAccount() || pendingResetSet.has(mk)) return;
     const metaKey = `${mk}/meta`;
     const isForce = cloudForceOverwriteKeys.has(metaKey);
@@ -87,7 +87,7 @@ export function collectCloudDirtyWork() {
       });
     }
   };
-  const checkDay = (/** @type {any} */ mk, /** @type {any} */ m, /** @type {any} */ dk) => {
+  const checkDay = (/** @type {string} */ mk, /** @type {any} */ m, /** @type {any} */ dk) => {
     if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !m || !m.days || !m.days[dk]) return;
     const dKey = `${mk}/day/${dk}`;
     const dObj = extractDayForCloud(m.days[dk]);
@@ -254,11 +254,13 @@ export async function pushDirtyChangesToCloud(silent) {
   let pushDeferredToBackoff = false;
   let permStatusMsg = "";
   let pushRunActive = true;
+  /** @type {Set<string>} */
   const committedDayKeys = new Set();
+  /** @type {Map<string, Set<string>>} */
   const committedStaffPaths = new Map();
   const cleanedDayKeys = new Map();
   const uncommittedPruneMonths = new Set();
-  const addCommittedStaffPath = (/** @type {any} */ dKey, /** @type {any} */ pth) => {
+  const addCommittedStaffPath = (/** @type {string} */ dKey, /** @type {string} */ pth) => {
     if (!committedStaffPaths.has(dKey)) committedStaffPaths.set(dKey, new Set());
     committedStaffPaths.get(dKey).add(pth);
   };
@@ -266,11 +268,11 @@ export async function pushDirtyChangesToCloud(silent) {
   try {
     /** @type {Record<string, any>} */
     const batchUpdates = {};
-    /** @type {any[]} */
+    /** @type {CloudDirtyMetaItem[]} */
     const batchMetaItems = [];
-    /** @type {any[]} */
+    /** @type {CloudDirtyDayItem[]} */
     const batchDayItems = [];
-    /** @type {any[]} */
+    /** @type {CloudDirtyDayItem[]} */
     const batchDeletedDayItems = [];
     /** @type {Record<string, any>} */
     const syncedProjMetas = {};

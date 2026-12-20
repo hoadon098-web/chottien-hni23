@@ -12,6 +12,7 @@ import { addPendingDirtyMetaMonth, buildInheritedMetaBaselineForMonth, hasMonthC
 import { applyParsedCloudBaseMap } from "./03-apply-parsed-cloud-base-map.js";
 
 // ==================== SAO LƯU XUNG ĐỘT CLOUD (không còn mất trắng số liệu nhập trên máy khi Cloud thay thế) ====================
+/** @returns {CloudConflictRecord[]} */
 export function getCloudConflictBackups() {
   try {
     const arr = JSON.parse(lsGet(CLOUD_CONFLICT_STORAGE_KEY) || "[]");
@@ -42,8 +43,8 @@ export function setMetaPseudoBase(mk, str) {
 
 /**
  * @param {string} payloadStr
- * @param {any} nowTs
- * @param {any} who
+ * @param {number | FbServerTimestamp} nowTs
+ * @param {string} who
  */
 export function buildCloudDayNode(payloadStr, nowTs, who) {
   let locked = false;

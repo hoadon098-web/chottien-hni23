@@ -28,8 +28,8 @@ import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 // Bước 3a (Quản lý / Admin): đẩy 1 ngày đầy đủ (days/<ngày>) bằng transaction gộp 3 bên; tôn trọng khóa sổ của máy khác.
 /**
- * @param {any} pushCtx
- * @param {any} item
+ * @param {CloudPushCtx} pushCtx
+ * @param {CloudDirtyDayItem} item
  */
 export async function pushManagerDayItemToCloud(pushCtx, item) {
   const myAttemptGen = (dayPushAttemptGenMap.get(item.key) || 0) + 1;
@@ -46,7 +46,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
   let readFailedDay = false;
   let txPriorRemoteObj = null;
   let emptyNoRemote = false;
-  /** @type {any} */
+  /** @type {HniDayCell[]} */
   let txCellConflicts = [];
   let txConflictRemoteBy = "";
   const softForceTx = !!(pushCtx.allowForceBatch && item.forceOverwrite && item.softForce);
@@ -54,7 +54,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
 
   let txRes;
   try {
-  txRes = await ref.transaction((/** @type {any} */ remoteNode) => {
+  txRes = await ref.transaction((remoteNode) => {
     blockedByRemoteLock = false;
     readFailedDay = false;
     lockedRemoteObj = null;
@@ -227,7 +227,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
   }
 }
 /**
- * @param {any} [onFirstAuth]
+ * @param {(ok: boolean | null) => void} [onFirstAuth]
  */
 export function attachCloudAuthStateListener(onFirstAuth) {
   if (!fbAuth) return;
@@ -236,9 +236,9 @@ export function attachCloudAuthStateListener(onFirstAuth) {
     setFbAuthUnsubscribe(null);
   }
   let bootDone = false;
-  setFbAuthUnsubscribe(fbAuth.onAuthStateChanged(async (/** @type {any} */ user) => {
+  setFbAuthUnsubscribe(fbAuth.onAuthStateChanged(async (user) => {
     setCloudUser(user || null);
-    const notifyBoot = (/** @type {boolean} */ ok) => {
+    const notifyBoot = (/** @type {boolean | null} */ ok) => {
       if (!bootDone && typeof onFirstAuth === "function") {
         if (ok !== null) bootDone = true;
         onFirstAuth(ok);
@@ -317,7 +317,7 @@ export async function initCloudSyncOnBoot() {
           resolve(false);
         }
       }, 4500);
-      attachCloudAuthStateListener((/** @type {any} */ state) => {
+      attachCloudAuthStateListener((/** @type {boolean | null} */ state) => {
         if (bootWaitTimer) { clearTimeout(bootWaitTimer); bootWaitTimer = null; }
         if (state === null) return;
         if (!resolved) {

@@ -31,10 +31,10 @@ import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 // Áp dụng các thay đổi từ Cloud đã xếp hàng trong lúc lượt đẩy chạy (listener không áp ngay để tránh đè số đang gửi).
 // Trả về true nếu có nút cần đẩy ngược lại lên Cloud.
 /**
- * @param {any} storeId
- * @param {any} committedDayKeys
- * @param {any} committedStaffPaths
- * @param {any} cleanedDayKeysOpt
+ * @param {string} storeId
+ * @param {Set<string>} committedDayKeys
+ * @param {Map<string, Set<string>>} committedStaffPaths
+ * @param {Map<string, CloudCleanedDayInfo>} [cleanedDayKeysOpt]
  */
 export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths, cleanedDayKeysOpt) {
   const queuedKeys = Object.keys(cloudQueuedRemoteNodes);
@@ -72,7 +72,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
           } else if (committedDayKeys.has(dKey) && fbDb) {
             if (q.kind === "dayRemoved") {
               const pth = `stores/${storeId}/months/${q.mk}/days/${q.dk}`;
-              fbDb.ref(pth).once("value").then((/** @type {any} */ sn) => {
+              fbDb.ref(pth).once("value").then((sn) => {
                 if (!sn.val() && !cloudPendingDirtyKeys.has(dKey)) {
                   if (applyRemoteDayRemoval(q.mk, q.dk)) {
                     invalidatePerfCaches(); persistDbToLocalStorage(); persistCloudBaseMap(); syncLocalDiskOnly(); updateCloudStatusUI(); scheduleSafeRemoteUIRefresh();
@@ -88,7 +88,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
                 const actP = `stores/${storeId}/months/${q.mk}/dayStaff/${q.dk}/${actSlot}`;
                 if (!checkPaths.includes(actP)) checkPaths.push(actP);
               }
-              Promise.all(checkPaths.map(p => fbDb.ref(p).once("value").then((/** @type {any} */ sn) => !!sn.val())))
+              Promise.all(checkPaths.map(p => fbDb.ref(p).once("value").then((sn) => !!sn.val())))
                 .then(existsArr => {
                   const pubExists = !!existsArr[0];
                   const anyStaffExists = existsArr.slice(1).some(Boolean);
@@ -123,7 +123,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
             });
             if (Object.keys(filtered).length) {
               const pth = `stores/${storeId}/months/${q.mk}/dayStaff/${q.dk}`;
-              fbDb.ref(pth).once("value").then((/** @type {any} */ sn) => {
+              fbDb.ref(pth).once("value").then((sn) => {
                 const live = sn && typeof sn.val === "function" ? sn.val() : null;
                 if (!live || typeof live !== "object") return;
                 /** @type {Record<string, any>} */
@@ -190,9 +190,9 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
 
 // Bước 3b.1: phần chung của ngày (CCQ, ...) — transaction gộp 3 bên, khoản CCQ người khác đã nhận trước thì tự trừ khỏi DV 098.
 /**
- * @param {any} dayCtx
- * @param {any} item
- * @param {any} pushCtx
+ * @param {CloudStaffDayCtx} dayCtx
+ * @param {CloudDirtyDayItem} item
+ * @param {CloudPushCtx} pushCtx
  */
 export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
   const localSh = extractSharedDaySlice(item.localObj);
@@ -207,9 +207,9 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
     let shSkipped = false;
     /** @type {any} */
     let shMergeRes = null;
-    /** @type {any} */
+    /** @type {CloudPayloadNode | null} */
     let latestRemoteShNode = null;
-    const shTx = await shRef.transaction((/** @type {any} */ remoteShNode) => {
+    const shTx = await shRef.transaction((remoteShNode) => {
       shSkipped = false;
       if (!remoteShNode || typeof remoteShNode.payload !== "string") {
         const initRes = mergeSharedDaySliceThreeWay({}, localSh, {}, true, dayCtx.writerSet);
@@ -246,7 +246,7 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
     }
     if (shMergeRes && Array.isArray(shMergeRes.rejectedCcqClaims) && shMergeRes.rejectedCcqClaims.length) {
       const curDayLive = db?.[item.mk]?.days?.[item.dk];
-      shMergeRes.rejectedCcqClaims.forEach((/** @type {any} */ rej) => {
+      shMergeRes.rejectedCcqClaims.forEach((/** @type {{ id: string, amount: number, slot: number, winnerSlot: number }} */ rej) => {
         if (rej.slot >= 0 && rej.slot <= 8 && dayCtx.writerSet.has(rej.slot)) {
           dayCtx.rejectedCcqSlots.add(rej.slot);
           cloudStaffSlotPushBackKeys.add(`${item.mk}/dayStaff/${item.dk}/${rej.slot}`);
@@ -271,8 +271,8 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
 }
 
 /**
- * @param {any} dayCtx
- * @param {any} item
+ * @param {CloudStaffDayCtx} dayCtx
+ * @param {CloudDirtyDayItem} item
  */
 export function buildStaffSlotCkDvOpt(dayCtx, item) {
   const mk = item.mk, dk = String(item.dk);
@@ -305,10 +305,10 @@ export function buildStaffSlotCkDvOpt(dayCtx, item) {
 // Đọc lại bản chiếu daySlots/$s/$dk mới nhất từ Cloud (có giới hạn thời gian) để làm "bản Cloud dự phòng" khi gộp ô NV.
 // Cập nhật bộ đệm bản chiếu; trả về nút mới nhất (hoặc null nếu Cloud đã xóa), giữ nguyên node khi đọc lỗi/quá giờ.
 /**
- * @param {any} pushCtx
- * @param {any} item
- * @param {any} s
- * @param {any} node
+ * @param {CloudPushCtx} pushCtx
+ * @param {CloudDirtyDayItem} item
+ * @param {number} s
+ * @param {Record<string, any> | null} node
  */
 export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
   try {
@@ -319,7 +319,7 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
     let pTid = null;
     const pRes = await Promise.race([
       fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/daySlots/${s}/${item.dk}`).once("value")
-        .then((/** @type {any} */ sn) => {
+        .then((sn) => {
           if (pTid) clearTimeout(pTid);
           return { ok: true, val: (sn && typeof sn.val === "function") ? sn.val() : null };
         })
@@ -384,7 +384,7 @@ export function clearCloudMonthStateLocal(mk) {
   try { if (typeof recordCloudMonthSize === "function") recordCloudMonthSize(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:273"); }
 }
 /**
- * @param {any} mk
+ * @param {string} mk
  * @param {string | number} dk
  * @param {boolean} [skipPersist]
  */

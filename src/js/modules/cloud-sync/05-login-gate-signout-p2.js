@@ -94,8 +94,8 @@ export function clearWebBrowserCacheOnSignOut() {
   if (tabsEl) setHtml(tabsEl, "");
 }
 /**
- * @param {any} [forceMsg]
- * @param {any} [opts]
+ * @param {string} [forceMsg]
+ * @param {{ abortIfUnsynced?: boolean, clearLoginEmail?: boolean, silent?: boolean, skipFlush?: boolean, toastMsg?: string }} [opts]
  */
 export async function signOutFirebaseCloud(forceMsg, opts) {
   const o = (opts && typeof opts === "object") ? opts : {};
@@ -229,7 +229,7 @@ export async function autoSignOutPersonalStaffAfterPrint(staffName) {
   });
 }
 /**
- * @param {any} vStr
+ * @param {string} vStr
  */
 export function parseVersionNums(vStr) {
   const m = String(vStr || "").match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
@@ -253,7 +253,7 @@ export function publishCloudVersionIfNewer() {
   if (!cfg) return;
   const storeId = getCloudStoreId(cfg);
   const vRef = fbDb.ref(`stores/${storeId}/appVersion`);
-  vRef.transaction((/** @type {any} */ cur) => {
+  vRef.transaction((cur) => {
     if (cur && cur.version && compareVersionStrings(cur.version, getAppVersion()) >= 0) return;
     return { version: getAppVersion(), updatedAt: getCloudServerTimestamp(), updatedBy: cloudUser.email || "manager" };
   }).catch(() => {});

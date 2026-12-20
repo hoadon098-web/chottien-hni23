@@ -137,13 +137,13 @@ export async function pushAllLocalToCloud() {
 
 /**
  * @param {string} storeId
- * @param {any} opts
+ * @param {{ recentOnly?: boolean }} [opts]
  */
 export async function readCloudStoreBranches(storeId, opts) {
   const recentOnly = !!(opts && opts.recentOnly);
   /** @type {Record<string, any>} */
   const out = { security: null, securityPublic: null, months: null, monthsDenied: false, anyCloudMonth: false };
-  const isDenied = (/** @type {any} */ e) => /permission_denied/i.test(String(e && e.message ? e.message : e || ""));
+  const isDenied = (/** @type {{ message?: string } | null} */ e) => /permission_denied/i.test(String(e && e.message ? e.message : e || ""));
   if (!isRealStaffAccount()) {
     try { out.security = (await fbDb.ref(`stores/${storeId}/security`).once("value")).val(); } catch (e) { if (!isDenied(e)) throw e; }
   }
@@ -218,6 +218,7 @@ export async function readCloudStoreBranches(storeId, opts) {
 
     // Fallback tạm thời nếu cửa hàng đang dùng Rules V10.0 cũ (chưa cập nhật V10.1): đọc months rồi lọc sạch số liệu đồng nghiệp ngay lập tức
     try {
+      /** @type {FbQuery} */
       let q = fbDb.ref(`stores/${storeId}/months`);
       let startMk = "";
       if (recentOnly) {
@@ -250,6 +251,7 @@ export async function readCloudStoreBranches(storeId, opts) {
   }
 
   try {
+    /** @type {FbQuery} */
     let q = fbDb.ref(`stores/${storeId}/months`);
     let startMk = "";
     if (recentOnly) {

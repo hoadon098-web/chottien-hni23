@@ -21,11 +21,11 @@ import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 
 // ==================== FILE CẤU HÌNH ĐĂNG NHẬP NHANH FIREBASE CLOUD ====================
 /**
- * @param {any} bytes
+ * @param {Uint8Array} bytes
  */
 export function bytesToB64(bytes) { let bin = ""; bytes.forEach((/** @type {number} */ b) => { bin += String.fromCharCode(b); }); return btoa(bin); }
 /**
- * @param {any} b64
+ * @param {string} b64
  */
 export function b64ToBytes(b64) { const bin = atob(String(b64 || "")); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
 export const CLOUD_PIN_ITER_MIN = 10000;
@@ -39,7 +39,7 @@ export function clampCloudPinIter(iter) {
   return Math.max(CLOUD_PIN_ITER_MIN, Math.min(CLOUD_PIN_ITER_MAX, Math.round(n)));
 }
 /**
- * @param {any} pin
+ * @param {string} pin
  * @param {string} saltB64
  * @param {number} iter
  */
@@ -52,7 +52,7 @@ export async function deriveCloudPinKey(pin, saltB64, iter) {
   );
 }
 /**
- * @param {any} plainStr
+ * @param {string} plainStr
  * @param {string} pin
  */
 export async function encryptCloudSecretWithPinV2(plainStr, pin) {
@@ -90,7 +90,7 @@ export function unxorCloudSecretWithPin(b64Str, pin, salt) {
 }
 
 /**
- * @param {any} rawText
+ * @param {string} rawText
  */
 export function parseCloudProfileText(rawText) {
   const txt = String(rawText || "").trim();
@@ -148,7 +148,7 @@ export function parseCloudProfileText(rawText) {
       pinIter = (Number.isFinite(rawIter) && rawIter > 0) ? clampCloudPinIter(rawIter) : 0;
     }
     if (Array.isArray(parsedJson.managerEmails)) {
-      managerEmails = parsedJson.managerEmails.map((/** @type {any} */ e) => String(e || "").trim().toLowerCase()).filter((/** @type {any[]} */ e) => e.includes("@"));
+      managerEmails = parsedJson.managerEmails.map((/** @type {unknown} */ e) => String(e || "").trim().toLowerCase()).filter((/** @type {any[]} */ e) => e.includes("@"));
     }
   } else {
     // Hỗ trợ đọc trực tiếp file .txt / .js copy từ Firebase Console (có thể kèm dòng email / password)
@@ -241,7 +241,7 @@ export function exportCloudProfileFile() {
 }
 
 /**
- * @param {any} cfg
+ * @param {CloudConfig} cfg
  */
 export async function exportCloudProfileFileVerified(cfg) {
 
@@ -314,9 +314,9 @@ export async function exportCloudProfileFileVerified(cfg) {
 }
 
 /**
- * @param {any} actionLabel
- * @param {any} onVerified
- * @param {any} [opts]
+ * @param {string} actionLabel
+ * @param {() => void} onVerified
+ * @param {{ allowStaffSignOut?: boolean, allowStaffWithPw?: boolean, alwaysPrompt?: boolean, managerAccountOnly?: boolean }} [opts]
  */
 export function requireStaffPwForCloud(actionLabel, onVerified, opts) {
   // Admin đã xác thực bằng tài khoản Firebase -> không cần Mật khẩu Nhân sự (QL đổi mật khẩu cũng không khóa được Admin)

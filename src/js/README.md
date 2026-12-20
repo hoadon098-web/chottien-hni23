@@ -86,7 +86,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 
 Kiểm tra kiểu (`tools/lint/typecheck.mjs`, V18.4 / V19.5): TypeScript đọc JSDoc trong code JS (không có file `.ts`, không đổi cách
 build) — toàn app, module thuần + kho trạng thái `state/` + `core/diag.js`, `core/ui-toast.js` thêm `strictNullChecks` (V21.4), `cloud-sync/` + `state/` thêm `noImplicitAny` (`tsconfig.sync.json`, V22.0), cả 15 module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
-Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts` và `tools/lint/types/worker.d.ts`.
+Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts` và `tools/lint/types/worker.d.ts`. Kiểu Firebase compat ở `tools/lint/types/firebase-compat.d.ts`, kiểu luồng đồng bộ Cloud (`CloudPushCtx`, `CloudDirtyDayItem`, `CloudConflictRecord`…) ở `tools/lint/types/cloud-sync.d.ts`. Số `any` trong `cloud-sync/` + `state/` bị khóa bởi `tools/lint/any-baseline.json` (chỉ được giảm).
 Độ phủ unit test (`tools/lint/coverage.mjs`, V18.4 / V19.5): CI đo bằng c8 cho cả code app và `worker/src/`, mức tối thiểu ở `tools/lint/coverage-baseline.json`.
 
 ## Kho trạng thái theo nhóm sở hữu

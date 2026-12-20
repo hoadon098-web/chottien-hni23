@@ -44,7 +44,7 @@ export function parseFirebaseConfigInput(rawText, dbUrlOverride, storeIdInput) {
 
 /**
  * @param {string} inputId
- * @param {any} btnEl
+ * @param {HTMLElement | null} btnEl
  */
 export function togglePwVisibility(inputId, btnEl) {
   const inp = document.getElementById(inputId);
@@ -83,7 +83,7 @@ export function loadScriptOnce(url) {
 }
 
 /**
- * @param {any} [cfgOpt]
+ * @param {CloudConfig} [cfgOpt]
  */
 export function getCloudAppCheckSiteKey(cfgOpt) {
   const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
@@ -91,8 +91,8 @@ export function getCloudAppCheckSiteKey(cfgOpt) {
 }
 
 /**
- * @param {any} cfgOpt
- * @param {any} opts
+ * @param {CloudConfig} cfgOpt
+ * @param {{ withAppCheck?: boolean }} [opts]
  */
 export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
   const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
@@ -130,7 +130,7 @@ export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
 }
 
 /**
- * @param {any} cfgOpt
+ * @param {CloudConfig} cfgOpt
  */
 export async function activateAppCheckOnInstance(cfgOpt) {
   const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
@@ -204,7 +204,7 @@ export function syncCloudSharedMachineCheckboxes() {
   });
 }
 /**
- * @param {any} on
+ * @param {boolean} on
  */
 export function setCloudSharedMachinePref(on) {
   try {
@@ -248,7 +248,7 @@ export async function enforcePersonalStaffSessionPersistence() {
 }
 
 /**
- * @param {any} err
+ * @param {FbError | null | undefined} err
  */
 export function formatFirebaseAuthErrorVN(err) {
   const code = err && err.code ? String(err.code) : "";

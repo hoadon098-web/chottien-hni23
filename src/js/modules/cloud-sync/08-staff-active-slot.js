@@ -31,8 +31,8 @@ import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 // Trả { anyChanged } khi tải xong; null khi bị hủy giữa chừng (đổi cột/tháng), quá giờ hoặc lỗi — khi đó đánh dấu cần tải lại.
 /**
  * @param {string} storeId
- * @param {any} mk
- * @param {any} s
+ * @param {string} mk
+ * @param {number} s
  * @param {number} mySeq
  */
 export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
@@ -45,8 +45,8 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
     const fetchStaffDay = (/** @type {string | number} */ dk) => {
       if (cloudRemoteDayPublicCache?.[mk]?.[dk]?.locked) return Promise.resolve(null);
       return fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`).once("value")
-        .then((/** @type {any} */ sn) => ({ dk, sNode: sn ? sn.val() : null }))
-        .catch(() => /** @type {any} */ (null));
+        .then((sn) => ({ dk, sNode: sn ? sn.val() : null }))
+        .catch(() => /** @type {FbDataSnapshot | null} */ (null));
     };
     const isDisconn = (typeof cloudConnected === "boolean" && !cloudConnected)
       || (typeof navigator !== "undefined" && navigator.onLine === false);
@@ -60,7 +60,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
       ]);
     };
     const batchRes = await raceHyd(Promise.all([
-      fbDb.ref(`stores/${storeId}/months/${mk}/daySlots/${s}`).once("value").catch(() => /** @type {any} */ (null)),
+      fbDb.ref(`stores/${storeId}/months/${mk}/daySlots/${s}`).once("value").catch(() => /** @type {FbDataSnapshot | null} */ (null)),
       Promise.all(initialDks.map(fetchStaffDay))
     ]));
     if (mySeq !== staffSlotSyncSeq) return null;
@@ -134,7 +134,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
 /**
  * @param {any} mkOpt
  * @param {any} slotOpt
- * @param {any} opts
+ * @param {{ attachOnly?: boolean, force?: boolean }} [opts]
  */
 export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   if (!fbDb || !cloudUser || !isRealStaffAccount() || managerPreviewStaffMode) return false;
@@ -164,7 +164,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   setCloudActiveListenStaffSlot(s);
   setCloudActiveSlotHydratedOk(hydOk);
 
-  const handleSlotProjSnap = (/** @type {any} */ snap) => {
+  const handleSlotProjSnap = (/** @type {FbDataSnapshot} */ snap) => {
     const dk = snap.key;
     const val = snap.val();
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
@@ -192,7 +192,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
       emitSignal("cloudPushSoon");
     }
   };
-  const handleSlotProjRemoved = (/** @type {any} */ snap) => {
+  const handleSlotProjRemoved = (/** @type {FbDataSnapshot} */ snap) => {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
@@ -218,7 +218,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
 
   watchDays.forEach(dk => {
     const ref = fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`);
-    ref.on("value", (/** @type {any} */ snap) => {
+    ref.on("value", (snap) => {
       const val = snap.val();
       if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
       const dKey = `${mk}/day/${dk}`;
@@ -268,9 +268,9 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
 }
 
 /**
- * @param {any} mk
- * @param {any} dk
- * @param {any} node
+ * @param {string} mk
+ * @param {string} dk
+ * @param {CloudPayloadNode | null} node
  */
 export function applyRemoteDayNode(mk, dk, node) {
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !node || typeof node.payload !== "string") return { changed: false, needsPushBack: false };
@@ -374,14 +374,14 @@ export function applyRemoteDayNode(mk, dk, node) {
 }
 
 /**
- * @param {any} mk
+ * @param {string} mk
  * @param {any} cloudMonthVal
  */
 export function applyRemoteMonthObject(mk, cloudMonthVal) {
   if (!isValidMonthKey(mk) || !cloudMonthVal || typeof cloudMonthVal !== "object") return { changed: false, needsPushBack: false, pushBackKeys: [] };
   let changed = false;
   let needsPushBack = false;
-  /** @type {any} */
+  /** @type {string[]} */
   const pushBackKeys = [];
   ensureRemoteMonthContainer(mk);
   if (cloudMonthVal.dayStaff && typeof cloudMonthVal.dayStaff === "object") {

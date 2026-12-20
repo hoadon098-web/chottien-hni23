@@ -115,6 +115,17 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V22.2
+
+Bản nâng kiểu dữ liệu cho lớp đồng bộ (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **`any` trong lớp đồng bộ giảm từ 501 xuống 128 (−74%):** `cloud-sync/` và `state/` dùng kiểu thật thay cho `any`.
+- **Kiểu Firebase compat (`tools/lint/types/firebase-compat.d.ts`):** `FbApp`, `FbAuth`, `FbUser`, `FbDatabase`, `FbReference`, `FbQuery`, `FbDataSnapshot`, `FbOnDisconnect`, `FbTransactionResult`. Mọi biến tham chiếu Cloud (`cloudMonth*Ref`, `acctWatch*Ref`, `devStatusRef`…) có kiểu `FbReference | null`, nên gọi sai tên hàm Firebase bị bắt ngay lúc kiểm tra kiểu.
+- **Kiểu luồng đồng bộ (`tools/lint/types/cloud-sync.d.ts`):** `CloudPushCtx` (ngữ cảnh 1 lượt đẩy), `CloudDirtyMetaItem` / `CloudDirtyDayItem` (mục chờ gửi), `CloudStaffDayCtx` (ngày NV đang đẩy), `CloudConflictRecord` (bản xung đột / bản cất), `CloudConfig`, `CloudPayloadNode`, `CloudSelfDeletedEntry`, `FbError`.
+- **Setter trạng thái theo đúng kiểu biến:** 229 hàm `setX(v)` trong `state/` khai `@param {typeof x} v`, nên gán sai kiểu vào kho trạng thái bị báo lỗi. Bản đồ dấu vân tay (`cloudLastSyncedMap`…) là `Record<string, string>`, bản đồ mốc giờ là `Record<string, number>`.
+- **Khóa số `any` chỉ được giảm:** `tools/lint/typecheck.mjs` đếm chữ `any` trong JSDoc của từng file `cloud-sync/` + `state/` và so với `tools/lint/any-baseline.json`. File nào tăng thì CI báo lỗi. Đã giảm thì chạy `node typecheck.mjs --update-baseline` để khóa mức mới.
+- Phần `any` còn lại chủ yếu là nút JSON đọc thẳng từ Firebase (`Record<string, any>`) và vài biến trạng thái mang nhiều dạng giá trị (vd `cloudStaffPinnedSlot`: `null`, `"*"` hoặc số cột).
+
 ## Điểm mới V22.1
 
 Bản tái cấu trúc tầng (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
@@ -134,17 +145,6 @@ Bản nâng chất lượng mã (không đổi dữ liệu, không đổi cách 
 - **Tách 31 file dài:** mọi file có hơn 450 dòng code được tách thành `<tên>-p2.js`. Phần tách ra chỉ gồm các khai báo mà phần còn lại của file gốc không dùng, nên file `-p2` chỉ import từ file gốc, không có import ngược và không tạo vòng. File `-p2` thuộc cùng khối tải lười với file gốc (`bundle-modules.mjs`, `bundle-test.mjs`).
 - **Luật E đếm dòng code thật:** không tính dòng trống, chú thích (kể cả JSDoc kiểu) và import. Mức chặn hạ từ 650 xuống **450** dòng code; file mới tối đa **400**. File dài nhất hiện 450 dòng code; 16 file trên 400 bị khóa mức.
 - **Giảm cổng gọi ngược 128 → 121:** tính lại thứ tự tầng trên đồ thị import mới (sau khi tách file). Số cổng còn lại là các lời gọi thật từ dữ liệu / đồng bộ lên giao diện. Muốn giảm tiếp thì phải tách logic khỏi giao diện, không chuyển hàm máy móc.
-
-## Điểm mới V21.5
-
-Bản tái cấu trúc phụ thuộc giữa các module (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
-
-- **Gỡ hết vòng phụ thuộc import:** trước đó 86 trên 120 module import vòng lẫn nhau (lõi import giao diện, giao diện import lõi…). Giờ đồ thị import **không còn vòng nào**. Thứ tự tầng được chọn sao cho phải cắt ít import nhất. Chỉ cần cắt 123 trên 1.802 câu import.
-- **Cổng gọi ngược `src/js/modules/core/ports.js`:** 128 hàm mà tầng dưới cần gọi lên tầng trên (vd `renderApp`, `pushDirtyChangesToCloud`, `requireStaffPwForCloud`) đi qua cổng. Cổng là module lá, không import gì, mỗi cổng có kiểu theo hàm thật. `ports-bind.js` (main.js import đầu tiên) gắn hàm thật vào cổng lúc nạp app. Cổng chưa gắn thì báo lỗi rõ tên. Cả hai file do `node tools/lint/gen-app-api.mjs` sinh; CI báo lỗi khi lệch.
-- **Luật J chặt nhất:** cấm mọi vòng import. Số cổng khóa trong `architecture-baseline.json` (mục `ports`) và chỉ được giảm. Muốn gọi thêm hàm tầng trên thì phải đưa hàm dùng chung xuống tầng dưới.
-- Bỏ vòng nhỏ trong module thuần (`format-vn` → `day-staff` → `data-sanitize` → `format-vn`): tách `buildDayNoteSummary` sang `pure/day-note-summary.js`.
-- Unit test: bộ gom test (`tests/helpers/bundle-test.mjs`) bỏ qua cổng khi gắn tên lên sandbox, nên điểm thay hàm của test vẫn trỏ tới hàm thật.
-- Dung lượng: `index.html` +10 KB gzip (597,7 / 610 KB) do bảng cổng.
 
 ## Lịch sử phiên bản cũ hơn
 

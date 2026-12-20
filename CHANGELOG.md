@@ -2,6 +2,17 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V21.5
+
+Bản tái cấu trúc phụ thuộc giữa các module (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **Gỡ hết vòng phụ thuộc import:** trước đó 86 trên 120 module import vòng lẫn nhau (lõi import giao diện, giao diện import lõi…). Giờ đồ thị import **không còn vòng nào**. Thứ tự tầng được chọn sao cho phải cắt ít import nhất. Chỉ cần cắt 123 trên 1.802 câu import.
+- **Cổng gọi ngược `src/js/modules/core/ports.js`:** 128 hàm mà tầng dưới cần gọi lên tầng trên (vd `renderApp`, `pushDirtyChangesToCloud`, `requireStaffPwForCloud`) đi qua cổng. Cổng là module lá, không import gì, mỗi cổng có kiểu theo hàm thật. `ports-bind.js` (main.js import đầu tiên) gắn hàm thật vào cổng lúc nạp app. Cổng chưa gắn thì báo lỗi rõ tên. Cả hai file do `node tools/lint/gen-app-api.mjs` sinh; CI báo lỗi khi lệch.
+- **Luật J chặt nhất:** cấm mọi vòng import. Số cổng khóa trong `architecture-baseline.json` (mục `ports`) và chỉ được giảm. Muốn gọi thêm hàm tầng trên thì phải đưa hàm dùng chung xuống tầng dưới.
+- Bỏ vòng nhỏ trong module thuần (`format-vn` → `day-staff` → `data-sanitize` → `format-vn`): tách `buildDayNoteSummary` sang `pure/day-note-summary.js`.
+- Unit test: bộ gom test (`tests/helpers/bundle-test.mjs`) bỏ qua cổng khi gắn tên lên sandbox, nên điểm thay hàm của test vẫn trỏ tới hàm thật.
+- Dung lượng: `index.html` +10 KB gzip (597,7 / 610 KB) do bảng cổng.
+
 ## Điểm mới V21.4
 
 Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền). Kiểm tra tự động chặt hơn:

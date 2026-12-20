@@ -6,14 +6,14 @@ import { vnDateParts } from "../pure/format-vn.js";
 
 export let clientErrCount = 0;
 /**
- * @param {number} v
+ * @param {typeof clientErrCount} v
  */
 export function setClientErrCount(v) { return (clientErrCount = v); }
 
 /** @type {Record<string, any>} */
 export let db;
 /**
- * @param {any} v
+ * @param {typeof db} v
  */
 export function setDb(v) { return (db = v); }
 
@@ -21,94 +21,94 @@ const _vnBoot = vnDateParts();
 
 export let currentMonth = _vnBoot.month;
 /**
- * @param {number} v
+ * @param {typeof currentMonth} v
  */
 export function setCurrentMonth(v) { return (currentMonth = v); }
 
 export let currentYear = _vnBoot.year;
 /**
- * @param {number} v
+ * @param {typeof currentYear} v
  */
 export function setCurrentYear(v) { return (currentYear = v); }
 
 export let currentTab = "day-" + _vnBoot.day;
 /**
- * @param {string} v
+ * @param {typeof currentTab} v
  */
 export function setCurrentTab(v) { return (currentTab = v); }
 
 export let uploadContext = { day: 1, type: "erp" };
 /**
- * @param {any} v
+ * @param {typeof uploadContext} v
  */
 export function setUploadContext(v) { return (uploadContext = v); }
 
-/** @type {any} */
+/** @type {Promise<IDBDatabase | null> | null} */
 export let _hniIdbConnPromise = null;
 /**
- * @param {Promise<any> | null} v
+ * @param {typeof _hniIdbConnPromise} v
  */
 export function setHniIdbConnPromise(v) { return (_hniIdbConnPromise = v); }
 
 export let _hniIdbReady = false;
 /**
- * @param {boolean} v
+ * @param {typeof _hniIdbReady} v
  */
 export function setHniIdbReady(v) { return (_hniIdbReady = v); }
 
 export let _hniIdbAvailable = typeof indexedDB !== "undefined" && indexedDB !== null;
 /**
- * @param {boolean} v
+ * @param {typeof _hniIdbAvailable} v
  */
 export function setHniIdbAvailable(v) { return (_hniIdbAvailable = v); }
 
 export let _hniIdbLastWritePromise = Promise.resolve(true);
 /**
- * @param {Promise<any>} v
+ * @param {typeof _hniIdbLastWritePromise} v
  */
 export function setHniIdbLastWritePromise(v) { return (_hniIdbLastWritePromise = v); }
 
 export let _hniIdbLastPersistTs = 0;
 /**
- * @param {number} v
+ * @param {typeof _hniIdbLastPersistTs} v
  */
 export function setHniIdbLastPersistTs(v) { return (_hniIdbLastPersistTs = v); }
 
 export let dbDataRevision = 1;
 /**
- * @param {number} v
+ * @param {typeof dbDataRevision} v
  */
 export function setDbDataRevision(v) { return (dbDataRevision = v); }
 
 /** @type {any} */
 export let calcDayRenderCache = null;
 /**
- * @param {any} v
+ * @param {typeof calcDayRenderCache} v
  */
 export function setCalcDayRenderCache(v) { return (calcDayRenderCache = v); }
 
 export let secCollapseDayKey = "";
 /**
- * @param {string} v
+ * @param {typeof secCollapseDayKey} v
  */
 export function setSecCollapseDayKey(v) { return (secCollapseDayKey = v); }
 
 /** @type {any[]} */
 export let clientErrQueue = [];
 /**
- * @param {any[]} v
+ * @param {typeof clientErrQueue} v
  */
 export function setClientErrQueue(v) { return (clientErrQueue = v); }
 
 export let clientErrSeen = new Set();
 /**
- * @param {Set<any>} v
+ * @param {typeof clientErrSeen} v
  */
 export function setClientErrSeen(v) { return (clientErrSeen = v); }
 
 export let cloudPendingDirtyKeys = new Set();
 /**
- * @param {Set<any>} v
+ * @param {typeof cloudPendingDirtyKeys} v
  */
 export function setCloudPendingDirtyKeys(v) { return (cloudPendingDirtyKeys = v); }
 
@@ -116,13 +116,13 @@ export function setCloudPendingDirtyKeys(v) { return (cloudPendingDirtyKeys = v)
 // (Tết) làm calcDay gọi đệ quy lặp lại theo cấp số nhân. Mỗi lần gọi ngoài tạo optCtx mới nên không dùng nhầm số cũ.
 export let _calcDayCtxCache = new WeakMap();
 /**
- * @param {any} v
+ * @param {typeof _calcDayCtxCache} v
  */
 export function setCalcDayCtxCache(v) { return (_calcDayCtxCache = v); }
 
 // KHÔNG nhớ trạng thái nữa — mỗi lần mở web, mục II & III luôn ở dạng thu nhỏ
 export let secCollapseMem = { sec2: true, sec3: true };
 /**
- * @param {any} v
+ * @param {typeof secCollapseMem} v
  */
 export function setSecCollapseMem(v) { return (secCollapseMem = v); }

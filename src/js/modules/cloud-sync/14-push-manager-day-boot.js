@@ -33,8 +33,8 @@ export function collectSeenSlotMergedAt(localObj, priorRemoteObj) {
 // Sau khi Quản lý ghi xong nhánh days/$dk: ghi nhận ngày cho bản chiếu NV và xếp lịch dọn nhánh NV / dayShared
 // (ngày khóa sổ, ghi đè mềm, ngày trống, hoặc ô NV đã được gộp trong lần ghi này). Việc dọn chạy sau bước chiếu.
 /**
- * @param {any} pushCtx
- * @param {any} item
+ * @param {CloudPushCtx} pushCtx
+ * @param {CloudDirtyDayItem} item
  * @param {string} finalMergedStr
  * @param {boolean} softForceTx
  * @param {any} txPriorRemoteObj
@@ -72,7 +72,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
           // Chỉ xóa nút ngày khi trên Cloud vẫn đúng là bản trống máy này vừa ghi (chưa ai ghi thêm / khóa).
           /** @type {any} */
           let pendingSelfDelEntry = null;
-          await fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(/** @returns {any} */ (/** @type {any} */ cur) => {
+          await fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(/** @returns {any} */ (cur) => {
             if (pendingSelfDelEntry) {
               removeSelfDeletedDayEntry(fKey, pendingSelfDelEntry);
               pendingSelfDelEntry = null;
@@ -85,7 +85,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
               payload: cur.payload
             });
             return null;
-          }).then((/** @type {any} */ r) => {
+          }).then((r) => {
             if (r && r.committed && !(r.snapshot && r.snapshot.val())) {
               const sameBase = cloudLastSyncedMap[fKey] === fStr;
               const sameRunOrNotInFlight = pushCtx.isActive ? true : !cloudInFlightKeys.has(fKey);
@@ -132,11 +132,11 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
           delete cloudLastSlotSyncedMap[`${item.mk}/dayStaff/${item.dk}/${ks}`];
           const stRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${ks}`);
           pushCtx.deferredPostProjCleanups.push(() =>
-            stRef.transaction(/** @returns {any} */ (/** @type {any} */ cur) => {
+            stRef.transaction(/** @returns {any} */ (cur) => {
               if (!cur) return;
               if ((Number(cur.updatedAt) || 0) <= mergedSlotTs) return null;
               return;
-            }).catch(() => /** @type {any} */ (null))
+            }).catch(() => /** @type {FbDataSnapshot | null} */ (null))
           );
         }
       }
@@ -149,11 +149,11 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         delete cloudLastSharedSyncedMap[`${item.mk}/dayShared/${item.dk}`];
         const shRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
         pushCtx.deferredPostProjCleanups.push(() =>
-          shRef.transaction(/** @returns {any} */ (/** @type {any} */ cur) => {
+          shRef.transaction(/** @returns {any} */ (cur) => {
             if (!cur) return;
             if ((Number(cur.updatedAt) || 0) <= mergedSharedTs) return null;
             return;
-          }).catch(() => /** @type {any} */ (null))
+          }).catch(() => /** @type {FbDataSnapshot | null} */ (null))
         );
       }
     }
@@ -163,8 +163,8 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
 // Sau khi Quản lý ghi xong: nếu trong lúc đẩy máy này đã sửa tiếp thì gộp 3 chiều lại và hẹn đẩy lần nữa;
 // nếu Cloud gộp ra khác bản máy thì lấy bản đã gộp. Giữ nguyên undoSnapshot của máy.
 /**
- * @param {any} pushCtx
- * @param {any} item
+ * @param {CloudPushCtx} pushCtx
+ * @param {CloudDirtyDayItem} item
  * @param {string} finalMergedStr
  * @param {boolean} mergedDiffersFromLocal
  */

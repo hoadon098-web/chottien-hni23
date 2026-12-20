@@ -33,3 +33,9 @@ interface Error {
   /** Mã HTTP khi lỗi đến từ Gateway. */
   status?: number;
 }
+
+// File System Access API: lib.dom chưa có 2 hàm hỏi quyền (Chrome đã hỗ trợ).
+interface FileSystemHandle {
+  queryPermission(desc?: { mode?: "read" | "readwrite" }): Promise<PermissionState>;
+  requestPermission(desc?: { mode?: "read" | "readwrite" }): Promise<PermissionState>;
+}

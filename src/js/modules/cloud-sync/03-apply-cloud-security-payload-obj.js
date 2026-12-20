@@ -26,7 +26,7 @@ import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from
  * @param {string} key
  * @param {any} localObj
  * @param {number} nowTs
- * @param {any} who
+ * @param {string} who
  */
 export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   const localStr = JSON.stringify(localObj);
@@ -34,7 +34,7 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   let finalStr = localStr;
   let secReadFailed = false;
   const isEmptyVal = (/** @type {any[]} */ v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
-  const txRes = await fbDb.ref(`stores/${storeId}/${key}`).transaction((/** @type {any} */ remote) => {
+  const txRes = await fbDb.ref(`stores/${storeId}/${key}`).transaction((remote) => {
     finalStr = localStr;
     if (!remote || typeof remote.payload !== "string") {
       return { payload: localStr, updatedAt: nowTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };

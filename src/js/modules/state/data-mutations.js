@@ -4,25 +4,25 @@
 
 export let preLockGuardState = { dayNum: 0, inspectOnly: false };
 /**
- * @param {any} v
+ * @param {typeof preLockGuardState} v
  */
 export function setPreLockGuardState(v) { return (preLockGuardState = v); }
 
 /** @type {string | null} */
 export let pendingFocusFid = null;
 /**
- * @param {string | null} v
+ * @param {typeof pendingFocusFid} v
  */
 export function setPendingFocusFid(v) { return (pendingFocusFid = v); }
 
 export let deferRenderForBtn = false;
 /**
- * @param {boolean} v
+ * @param {typeof deferRenderForBtn} v
  */
 export function setDeferRenderForBtn(v) { return (deferRenderForBtn = v); }
 
 export let activeClearDataTab = "staff";
 /**
- * @param {string} v
+ * @param {typeof activeClearDataTab} v
  */
 export function setActiveClearDataTab(v) { return (activeClearDataTab = v); }

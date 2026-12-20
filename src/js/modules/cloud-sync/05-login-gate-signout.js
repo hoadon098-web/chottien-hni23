@@ -57,9 +57,9 @@ export function getStoredCloudVerifiedRole(storeIdOpt) {
   return (e && cloudUser && e.uid === cloudUser.uid) ? String(e.role || "") : "";
 }
 /**
- * @param {any} uid
+ * @param {string} uid
  * @param {string} storeIdOpt
- * @param {any} roleOpt
+ * @param {string} roleOpt
  */
 export function setStoredCloudVerifiedUid(uid, storeIdOpt, roleOpt) {
   if (!uid) return;

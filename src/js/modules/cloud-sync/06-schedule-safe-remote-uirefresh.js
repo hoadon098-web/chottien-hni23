@@ -26,8 +26,8 @@ import { getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } fr
 import { ensureRemoteMonthContainer, isUserCurrentlyTyping } from "./06-remote-apply.js";
 
 /**
- * @param {any} mk
- * @param {any} dk
+ * @param {string} mk
+ * @param {string} dk
  * @param {Record<string, any>} slotMap
  * @param {boolean} [isPartial]
  * @param {boolean} [forceSelfClientOpt]
@@ -150,9 +150,9 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   return { changed, needsPushBack };
 }
 /**
- * @param {any} mk
- * @param {any} dk
- * @param {any} shNode
+ * @param {string} mk
+ * @param {string} dk
+ * @param {CloudPayloadNode | null} shNode
  */
 export function applyRemoteDaySharedNode(mk, dk, shNode) {
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !shNode || typeof shNode.payload !== "string") {
@@ -226,8 +226,8 @@ export function scheduleSafeRemoteUIRefresh() {
 }
 
 /**
- * @param {any} mk
- * @param {any} dk
+ * @param {string} mk
+ * @param {string | number} dk
  * @param {HniDay} dayObj
  * @param {Set<any>} [protectedSlotsOpt]
  */
@@ -269,7 +269,7 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
 
 /**
  * @param {HniDay} dayRaw
- * @param {any} sharedNode
+ * @param {CloudPayloadNode | null} sharedNode
  * @param {string | number} mkOpt
  * @param {any} dkOpt
  */
@@ -366,7 +366,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
         try {
           const sp = JSON.parse(pStr);
           if (!Array.isArray(sp?.ccqApplied)) continue;
-          sp.ccqApplied.forEach((/** @type {any} */ c) => {
+          sp.ccqApplied.forEach((/** @type {Record<string, any>} */ c) => {
             const pIt = c && c.id ? prevCcqMap.get(c.id) : null;
             const nIt = c && c.id ? nextById.get(c.id) : null;
             const conflicting = !!(nIt && ((nIt.status === "applied" && nIt.assignedStaffIdx !== s) || nIt.status === "skipped"));
@@ -410,7 +410,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)
       && typeof upsertCrmNote === "function") {
     const excluded = Array.isArray(day.ckDvReport?.excludedItems) ? day.ckDvReport.excludedItems : [];
-    const crmItems = excluded.filter((/** @type {any} */ it) => it && (it.crm || (typeof isCrmDepositAcc === "function" && isCrmDepositAcc(it.counterAcc))));
+    const crmItems = excluded.filter((/** @type {Record<string, any>} */ it) => it && (it.crm || (typeof isCrmDepositAcc === "function" && isCrmDepositAcc(it.counterAcc))));
     if (crmItems.length) upsertCrmNote(day, crmItems);
   }
   return { day: extractDayForCloud(day), applied: true, updatedAt: nodeTs, ccqAdjusted, needsPushBack };

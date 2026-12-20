@@ -22,6 +22,8 @@
     "../../src/js/modules/core/diag.js",
     "../../src/js/modules/core/ui-toast.js",
     "types/app-globals.d.ts",
+    "types/firebase-compat.d.ts",
+    "types/cloud-sync.d.ts",
     "types/data.d.ts",
     "types/dom-loose.d.ts"
   ]

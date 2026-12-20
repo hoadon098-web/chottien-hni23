@@ -8,6 +8,8 @@
 //   2b. (V22.0) cloud-sync/ + state/ (tsconfig.sync.json): noImplicitAny — mọi tham số / biến có kiểu.
 //   3. Module thuần đã chú thích đủ JSDoc (TYPED_FILES, tsconfig.typed.json): thêm noImplicitAny — mọi tham số /
 //      biến đều có kiểu. Thêm file vào TYPED_FILES khi đã chú thích xong (danh sách chỉ được dài thêm).
+//   4. (V22.2) Số chữ `any` trong JSDoc của cloud-sync/ + state/ chỉ được giảm (any-baseline.json, theo từng file).
+//      Đã giảm thì chạy: node typecheck.mjs --update-baseline để khóa mức mới.
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -70,5 +72,41 @@ if (TYPED_FILES.length !== typedSet.size) {
   console.error(`✖ TYPED_FILES có tên trùng lặp (${TYPED_FILES.length} vs ${typedSet.size})`);
   failed++;
 }
+// ---------- (V22.2) Khóa số `any` trong lớp đồng bộ: chỉ được giảm ----------
+const SYNC_DIRS = ["cloud-sync", "state"];
+const MODULES = path.resolve(HERE, "../../src/js/modules");
+const ANY_BASELINE = path.join(HERE, "any-baseline.json");
+/** @returns {Record<string, number>} */
+function countSyncAny() {
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const d of SYNC_DIRS) {
+    for (const f of fs.readdirSync(path.join(MODULES, d)).filter((x) => x.endsWith(".js")).sort()) {
+      const src = fs.readFileSync(path.join(MODULES, d, f), "utf8");
+      let n = 0;
+      for (const c of src.match(/\/\*\*[\s\S]*?\*\//g) || []) n += (c.match(/\bany\b/g) || []).length;
+      if (n) out[`${d}/${f}`] = n;
+    }
+  }
+  return out;
+}
+const anyNow = countSyncAny();
+const anyTotal = Object.values(anyNow).reduce((a, b) => a + b, 0);
+if (process.argv.includes("--update-baseline")) {
+  fs.writeFileSync(ANY_BASELINE, JSON.stringify({ total: anyTotal, files: anyNow }, null, 2) + "\n");
+  console.log(`✓ Đã ghi any-baseline.json: ${anyTotal} chữ any trong cloud-sync/ + state/`);
+} else {
+  const base = fs.existsSync(ANY_BASELINE) ? JSON.parse(fs.readFileSync(ANY_BASELINE, "utf8")) : { total: 0, files: {} };
+  const grew = Object.entries(anyNow).filter(([f, n]) => n > (base.files[f] || 0));
+  if (grew.length) {
+    failed += grew.length;
+    console.error(`✖ Số \`any\` trong lớp đồng bộ tăng (chỉ được giảm — hãy dùng kiểu thật trong types/*.d.ts):`);
+    console.error(grew.map(([f, n]) => `  ${f}: ${base.files[f] || 0} → ${n}`).join("\n"));
+  } else {
+    const hint = anyTotal < base.total ? ` (đã giảm từ ${base.total} — chạy --update-baseline để khóa mức mới)` : "";
+    console.log(`✓ \`any\` trong cloud-sync/ + state/: ${anyTotal}, không tăng${hint}`);
+  }
+}
+
 if (failed) { console.error(`\nKiểm tra kiểu: ${failed} lỗi.`); process.exit(1); }
 console.log("Kiểm tra kiểu: đạt.");

@@ -22,8 +22,8 @@ import { setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 /**
- * @param {any} rawText
- * @param {any} fileName
+ * @param {string} rawText
+ * @param {string} fileName
  * @param {string} sourceMode
  */
 export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
@@ -200,7 +200,7 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
   return true;
 }
 /**
- * @param {any} file
+ * @param {File} file
  * @param {string} sourceMode
  */
 export function processCloudProfileFileObject(file, sourceMode) {
@@ -222,8 +222,8 @@ export function processCloudProfileFileObject(file, sourceMode) {
   reader.readAsText(file, "UTF-8");
 }
 /**
- * @param {any} e
- * @param {any} sourceMode
+ * @param {Event & { target: HTMLInputElement }} e
+ * @param {string} sourceMode
  */
 export function handleCloudProfileFileInput(e, sourceMode) {
   const file = e.target.files && e.target.files[0];
