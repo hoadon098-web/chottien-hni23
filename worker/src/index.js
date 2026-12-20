@@ -1,5 +1,5 @@
 /**
- * HNI23 Cloudflare Worker Gateway (V21.2)
+ * HNI23 Cloudflare Worker Gateway (V21.3)
  * Zero-dependency ES Module — runs on Cloudflare Workers & Node 22 tests.
  *
  * Tính năng:
@@ -15,13 +15,14 @@
  *                                       sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET),
  *                                       và (V21.2, khi bật) tóm tắt lỗi trên các máy lúc 08:00.
  */
-// Mã nguồn chia theo chức năng trong worker/src/ (V21.2). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
+// Mã nguồn chia theo chức năng trong worker/src/ (V21.3). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
 import { buildCorsHeaders, clearTokenCacheForTest as clearOAuthTokenCacheForTest, getNowMs, getProjectId, jsonResponse } from "./01-config-http.js";
 import { getDbBaseUrl } from "./02-google-auth-rtdb.js";
 import { handleCreateUser, handleResetPassword } from "./05-admin-users.js";
 import { handleNotify } from "./06-notify-endpoint.js";
 import { runScheduledEod } from "./07-cron-eod.js";
 import { runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
+import { classifyAppCheckResult, loadAppCheckSummary, recordAppCheckOutcome } from "./14-appcheck-stats.js";
 import { TG_WEBHOOK_PREFIX } from "./09-telegram-texts.js";
 import { handleTelegramWebhook, handleTelegramWebhookSetup } from "./10-telegram-bot.js";
 import { runScheduledBackup } from "./11-backup-r2.js";
@@ -41,6 +42,7 @@ export { isReservedNotifyDedupeKey } from "./06-notify-endpoint.js";
 export { buildCronEodReportText, buildCronRemindText, listPendingStaff, mergeCronDay, runScheduledEod, textFingerprint } from "./07-cron-eod.js";
 export { applyNotifyScheduleV2, buildCronShift1Text, buildWeeklyReportText } from "./08-cron-weekly-remind.js";
 export { buildClientErrorDigestText, groupClientErrorsForDigest, maskEmail, runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
+export { classifyAppCheckResult, recordAppCheckOutcome, summarizeAppCheckStats, vnDateKey } from "./14-appcheck-stats.js";
 export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayText, findStaffSlots, listHd098Days, parseDayArg, parseMonthArg, parseTelegramCommand } from "./09-telegram-texts.js";
 export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, handleTelegramWebhook, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
 export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildBackupDrillText, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes, verifyBackupRestorable } from "./11-backup-r2.js";
@@ -74,10 +76,13 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
     path = url.pathname.replace(/\/+$/, "") || "/";
 
     if (request.method === "GET" && (path === "/api/health" || path === "/health" || path === "/")) {
+      // V21.3: ?appcheck=1 -> kèm thống kê App Check 7 ngày (để biết khi nào bật bắt buộc được).
+      const wantStats = url.searchParams.get("appcheck") === "1" && isAppCheckEnabled(env);
+      const appCheckStats = wantStats ? await loadAppCheckSummary(env, deps) : undefined;
       return jsonResponse({
         ok: true,
         service: "hni23-gateway",
-        version: "V21.2",
+        version: "V21.3",
         hasServiceAccount: Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY),
         hasFirebaseDb: Boolean(getDbBaseUrl(env)),
         // Chỉ là Telegram DỰ PHÒNG cài trên Worker. Từ V13.3 Bot Token / Chat ID cài trong app được ưu tiên
@@ -88,6 +93,8 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
         hasZaloWebhook: Boolean(env && env.ZALO_WEBHOOK_URL),
         hasBackupBucket: Boolean(env && env.BACKUP_BUCKET),
         hasAppCheck: isAppCheckEnabled(env),
+        appCheckMode: isAppCheckEnabled(env) ? (String((env && env.APP_CHECK_ENFORCE) || "").trim().toLowerCase() === "soft" ? "soft" : "strict") : "off",
+        ...(appCheckStats ? { appCheckStats } : {}),
         serverTime: new Date(getNowMs(deps)).toISOString()
       }, 200, request, env);
     }
@@ -105,6 +112,10 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
     );
     if (isProtectedRoute) {
       const appCheckRes = await verifyAppCheckIfEnabled(request, env, deps);
+      if (isAppCheckEnabled(env)) {
+        const rec = recordAppCheckOutcome(env, classifyAppCheckResult(appCheckRes), deps);
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(rec); else await rec;
+      }
       if (!appCheckRes.ok) {
         return jsonResponse(
           { ok: false, error: appCheckRes.error, message: appCheckRes.message },

@@ -31,6 +31,9 @@ export async function testCloudGatewayFromUI() {
   if (stEl) { stEl.style.color = "#475569"; stEl.textContent = "⏳ Đang kiểm tra kết nối Worker..."; }
   try {
     const data = await callHniCloudGateway("/api/health", "GET", null, cleanUrl);
+    if (data && data.hasAppCheck) {
+      try { const st = await callHniCloudGateway("/api/health?appcheck=1", "GET", null, cleanUrl); if (st && st.appCheckStats) Object.assign(data, { appCheckMode: st.appCheckMode, appCheckStats: st.appCheckStats }); } catch {}
+    }
     if (stEl) {
       stEl.style.color = "#15803d";
       const parts = [
@@ -41,7 +44,7 @@ export async function testCloudGatewayFromUI() {
           : (data.hasTelegram ? "✓ Telegram (dự phòng trên Worker)" : "⚠️ Chưa cài Telegram"),
         (data.hasZaloBot || data.hasZaloWebhook) ? "✓ Zalo Secret" : ""
       ].filter(Boolean).join(" • ");
-      stEl.textContent = `✅ Gateway hoạt động (${data.version || getAppVersion()}): ${parts}`;
+      stEl.textContent = `✅ Gateway hoạt động (${data.version || getAppVersion()}): ${parts}${describeAppCheckStats(data)}`;
     }
   } catch (err) {
     if (stEl) {
@@ -49,6 +52,16 @@ export async function testCloudGatewayFromUI() {
       stEl.textContent = `✖ Không kết nối được Gateway: ${err && err.message ? err.message : err}`;
     }
   }
+}
+
+// V21.3: tóm tắt App Check 7 ngày từ /api/health?appcheck=1 — cho biết đã bật bắt buộc được chưa.
+export function describeAppCheckStats(data) {
+  if (!data || !data.hasAppCheck) return "";
+  const st = data.appCheckStats;
+  const mode = data.appCheckMode === "strict" ? "bắt buộc" : "theo dõi";
+  if (!st || !st.total) return ` • App Check (${mode}): chưa có số liệu 7 ngày`;
+  const tail = data.appCheckMode === "strict" ? "" : (st.readyForStrict ? " — ✓ đủ điều kiện bật bắt buộc" : " — chưa nên bật bắt buộc");
+  return ` • App Check (${mode}) 7 ngày: ${st.validPct}% hợp lệ / ${st.total} yêu cầu (thiếu ${st.missing}, sai ${st.invalid})${tail}`;
 }
 
 export async function saveGatewayAndNotifyConfigFromUI() {
