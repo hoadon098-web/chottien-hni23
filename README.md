@@ -13,14 +13,14 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, `html2canvas.min.js`, 4 biểu tượng `.png`)
   - `src/firebase.rules.src.json` → `src/firebase.rules.json` — Nguồn macro và bản Rules bảo mật chuẩn cho Firebase Realtime Database (`scripts/gen_firebase_rules.py` sinh đồng bộ vào `src/firebase.rules.json` + `firebase.rules.json`, và `build.py` tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
-- `worker/` — **Cloudflare Worker Gateway (`V21.2`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
+- `worker/` — **Cloudflare Worker Gateway (`V21.3`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
 - `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 18 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 - `tests/*.test.js` — Bộ **18 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `m7-pure-robustness`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
 - `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **13 file PWA** (10 file nền gồm `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` kèm bản nén gzip dự phòng để chạy 100% offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 18 bộ Node unit test.
 - `firebase.rules.json` — Bản Rules xuất ra ở thư mục gốc để tiện copy/publish lên Firebase Console (đã bổ sung `notifySecrets`, `notifyQueue`, `notifySent`).
 - `HUONG_DAN_SU_DUNG.md` — Tài liệu hướng dẫn sử dụng chi tiết cho Nhân viên quầy, Quản lý cửa hàng và Admin (*tài liệu sống*: luôn cập nhật kèm mỗi khi thay đổi giao diện, nút bấm, phân quyền hoặc cách dùng).
 - `HUONG_DAN_NHAN_VIEN.md` — Bản hướng dẫn nhanh 1 trang để in/dán tại quầy cho Nhân viên.
-- `CHANGELOG.md` — Lịch sử các phiên bản cũ (`V20.5` trở về trước); `README.md` chỉ giữ 3 bản mới nhất.
+- `CHANGELOG.md` — Lịch sử các phiên bản cũ (`V21.0` trở về trước); `README.md` chỉ giữ 3 bản mới nhất.
 
 ## Cách build & chạy kiểm thử
 
@@ -43,7 +43,7 @@ TZ=Asia/Ho_Chi_Minh node --test tests/*.test.js
 # 2. Kiểm tra công cụ phát hành Python (đọc ghi chú từ README.md / CHANGELOG.md, kiểm tra đồng bộ phiên bản)
 python3 -m unittest discover -s tests/scripts -v
 python3 scripts/release_tools.py check-version
-python3 scripts/release_tools.py release-notes --version V21.2
+python3 scripts/release_tools.py release-notes --version V21.3
 
 # 3. Kiểm tra tĩnh, kiến trúc (luật A–I), CSS guard, kiểu dữ liệu (TypeScript/JSDoc) & độ phủ unit test
 (cd tools/lint && node lint.mjs && node architecture.mjs && node css-guard.mjs && node typecheck.mjs && node coverage.mjs)
@@ -58,7 +58,7 @@ python3 scripts/pipeline.py --minify --e2e-smoke --package --out-dir dist
 
 `build.py` (cả khi có và không có `--minify`) dùng `esbuild` trong `tools/minify/` để gom module ES (`src/js/modules/`) và Worker (`worker/src/`); riêng `--minify` thu gọn thêm JS nội tuyến (chỉ bỏ khoảng trắng & chú thích, giữ nguyên tên hàm/biến, giảm ~10% dung lượng) dùng cho bản phát hành CI. Khi cần gỡ lỗi theo số dòng, build không có `--minify`.
 
-Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V21.2/`), gồm đúng **13 file PWA**:
+Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (hiện tại là `web_V21.3/`), gồm đúng **13 file PWA**:
 `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`.
 
 Có thể mở trực tiếp `web_<APP_VERSION>/index.html` trên máy (qua `file://`) hoặc đưa cả thư mục lên Cloudflare Workers Assets / Cloudflare Pages / Netlify Drop / hosting HTTPS.
@@ -115,6 +115,12 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V21.3
+
+- **Biết khi nào bật bắt buộc App Check được:** Gateway đếm theo ngày (giờ VN) số yêu cầu tới các API được bảo vệ (`/api/auth/resolve-alias`, `/api/notify`, tạo / đặt lại tài khoản, bật lệnh Telegram) có mã App Check **hợp lệ / thiếu / sai** (`gatewayStats/appCheck/<yyyy-mm-dd>`, giữ 14 ngày, `worker/src/14-appcheck-stats.js`). Nút **🔍 Kiểm tra Gateway** trong app hiện thêm dòng *App Check (theo dõi) 7 ngày: …% hợp lệ / N yêu cầu* và báo **✓ đủ điều kiện bật bắt buộc** khi có từ 20 yêu cầu và ≥ 99% hợp lệ. `/api/health?appcheck=1` trả `appCheckMode` + `appCheckStats`.
+- **Cách bật bắt buộc khi đã đủ điều kiện:** (1) đổi `APP_CHECK_ENFORCE = "strict"` trong `worker/wrangler.toml` (CI deploy lại Gateway); (2) Firebase Console → App Check → APIs → **Realtime Database** và **Authentication** → **Enforce**. Lỗi thì đổi lại `"soft"` và bấm **Unenforce**, không mất dữ liệu.
+- Unit test: thống kê App Check (cộng dồn CAS theo ETag, giữ 14 ngày, ngày theo giờ VN, đánh giá sẵn sàng, `/api/health?appcheck=1`, yêu cầu chế độ mềm được đếm).
+
 ## Điểm mới V21.2
 
 Bản làm gọn mã và vận hành (không đổi dữ liệu, không đổi cách tính tiền):
@@ -131,14 +137,6 @@ Bản làm gọn mã và vận hành (không đổi dữ liệu, không đổi c
 
 - **E2E không dùng Site Key App Check thật:** từ V21.0 bản build gắn sẵn Site Key, làm 3 bài trong lượt E2E đầy đủ lỗi (`T10-F35-T1-03` thấy App Check vẫn nạp khi "chưa có khóa"; `T1-F18-01`, `T2-F13-03` chậm vì Firebase giả phải chờ mã App Check). `harness.py` giờ luôn viết lại cấu hình Cloud nhúng và bỏ `appCheckSiteKey`; bài nào cần App Check tự đặt khóa giả qua `cloud_config_overrides`. App không đổi.
 
-## Điểm mới V21.0
-
-- **Sửa lượt E2E đầy đủ hằng tuần bị hỏng:** khi chạy song song nhiều worker (`--workers 2`), `run_e2e.py` thiếu Tier 11 trong bảng tra nên báo `KeyError: 11` sau khi 388 bài Tier 1–10 đã đạt. Danh sách tier giờ khai báo một chỗ (`TIER_MODULES`) dùng chung cho chạy tuần tự và song song.
-- **Firebase JS SDK 13.5.1** (từ 13.4.0); test Rules trên Emulator dùng cùng bản.
-- **Thư viện dùng cho test không còn cảnh báo bảo mật:** `tests/rules` lên `firebase-tools` 16.0.1 (cần Java 25 cho Emulator, CI đã đổi), `firebase` 13.5.1; `tests/rules` và `tools/lint` ép `glob` 15 / `minimatch` 11 (`npm audit` = 0). Các thư viện này không nằm trong app.
-- **Bật Firebase App Check bằng Fraud Defense (reCAPTCHA Enterprise):** Firebase đã ngừng nhận khóa reCAPTCHA v3 mới, nên app mặc định dùng `ReCaptchaEnterpriseProvider` (khóa v3 cũ vẫn dùng được với `appCheckProvider: "v3"`). Site Key đã gắn sẵn trong `src/config/cloud-config.json`. Firebase đang ở chế độ theo dõi (chưa Enforce).
-- **Gateway bật Firebase App Check chế độ mềm** (`APP_CHECK_ENFORCE = "soft"`, `FIREBASE_PROJECT_NUMBER` trong `worker/wrangler.toml`): yêu cầu không kèm mã App Check vẫn được phục vụ, kèm mã sai thì bị chặn. Bật bắt buộc sau khi app đã có Site Key và mọi máy gửi mã hợp lệ.
-
 ## Lịch sử phiên bản cũ hơn
 
-Lịch sử phát hành từ `V20.5` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.
+Lịch sử phát hành từ `V21.0` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.

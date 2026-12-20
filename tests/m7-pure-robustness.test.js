@@ -389,3 +389,96 @@ describe("V21.2 Gộp 3 chiều lát dùng chung: báo cáo đẩy lên và kho�
     assert.ok(Array.isArray(m.staff[1].erpHashes) && m.staff[1].erpHashes.length > 0);
   });
 });
+
+describe("V21.3 Thống kê App Check của Gateway (để biết khi nào bật bắt buộc)", () => {
+  const crypto = require("node:crypto");
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+  const env = { FIREBASE_PROJECT_ID: "p", FIREBASE_DB_URL: "https://p-default-rtdb.firebaseio.com", FIREBASE_CLIENT_EMAIL: "sa@p.iam.gserviceaccount.com", FIREBASE_PRIVATE_KEY: privateKey };
+  // RTDB giả tối giản: GET (kèm shallow, ETag), PUT có If-Match, DELETE.
+  function rtdbMock(db) {
+    let n = 0;
+    const get = (parts) => parts.reduce((c, p) => (c && typeof c === "object" ? c[p] : undefined), db);
+    const fetch = async (urlRaw, opts = {}) => {
+      const u = new URL(String(urlRaw));
+      if (u.origin === "https://oauth2.googleapis.com") return new Response(JSON.stringify({ access_token: "t", expires_in: 3600 }), { status: 200 });
+      const parts = u.pathname.replace(/\.json$/, "").split("/").filter(Boolean);
+      const method = (opts.method || "GET").toUpperCase();
+      const cur = get(parts);
+      const etag = `e${JSON.stringify(cur === undefined ? null : cur).length}_${n}`;
+      if (method === "GET") {
+        const val = u.searchParams.get("shallow") && cur && typeof cur === "object" ? Object.fromEntries(Object.keys(cur).map((k) => [k, true])) : (cur === undefined ? null : cur);
+        return new Response(JSON.stringify(val), { status: 200, headers: { ETag: etag } });
+      }
+      const parent = parts.slice(0, -1).reduce((c, p) => (c[p] = c[p] && typeof c[p] === "object" ? c[p] : {}), db);
+      if (method === "PUT") {
+        if (opts.headers && opts.headers["If-Match"] && opts.headers["If-Match"] !== etag) return new Response(JSON.stringify({ error: "etag" }), { status: 412 });
+        parent[parts[parts.length - 1]] = JSON.parse(opts.body); n++;
+        return new Response(opts.body, { status: 200, headers: { ETag: `new${n}` } });
+      }
+      if (method === "DELETE") { delete parent[parts[parts.length - 1]]; n++; return new Response("null", { status: 200 }); }
+      return new Response("{}", { status: 400 });
+    };
+    return { fetch, db };
+  }
+
+  it("phân loại kết quả, cộng dồn theo ngày giờ VN, giữ 14 ngày và đánh giá sẵn sàng", async () => {
+    const st = await import(pathToFileURL(path.resolve(__dirname, "../worker/src/14-appcheck-stats.js")).href);
+    assert.equal(st.classifyAppCheckResult({ ok: true }), "valid");
+    assert.equal(st.classifyAppCheckResult({ ok: true, skipped: true }), "missing");
+    assert.equal(st.classifyAppCheckResult({ ok: false }), "invalid");
+    assert.equal(st.classifyAppCheckResult(null), "invalid");
+    const now = Date.parse("2026-12-20T23:30:00+07:00");
+    assert.equal(st.vnDateKey(now), "2026-12-20");
+    assert.equal(st.vnDateKey(Date.parse("2026-12-20T17:30:00Z")), "2026-12-21", "00:30 giờ VN đã sang ngày mới");
+
+    const old = {};
+    for (let k = 1; k <= 15; k++) old[st.vnDateKey(now - k * 86400000)] = { valid: 1, missing: 0, invalid: 0 };
+    const mock = rtdbMock({ gatewayStats: { appCheck: old } });
+    const deps = { fetch: mock.fetch, now: () => now };
+    assert.equal(await st.recordAppCheckOutcome(env, "valid", deps), true);
+    assert.equal(await st.recordAppCheckOutcome(env, "valid", deps), true);
+    assert.equal(await st.recordAppCheckOutcome(env, "missing", deps), true);
+    assert.equal(await st.recordAppCheckOutcome(env, "invalid", deps), true);
+    const days = mock.db.gatewayStats.appCheck;
+    assert.deepEqual(days["2026-12-20"], { valid: 2, missing: 1, invalid: 1 });
+    assert.equal(Object.keys(days).length, 14, "chỉ giữ 14 ngày gần nhất");
+    assert.equal(await st.recordAppCheckOutcome({}, "valid", deps), false, "thiếu Service Account thì bỏ qua");
+    assert.equal(await st.recordAppCheckOutcome(env, "valid", { fetch: async () => { throw new Error("mạng"); }, now: () => now }), false);
+
+    const sum = st.summarizeAppCheckStats(days, now);
+    assert.equal(sum.total, 4 + 6);
+    assert.equal(sum.valid, 2 + 6);
+    assert.equal(sum.readyForStrict, false, "chưa đủ 20 yêu cầu");
+    const many = { [st.vnDateKey(now)]: { valid: 200, missing: 1, invalid: 0 }, x: null };
+    assert.equal(st.summarizeAppCheckStats(many, now).readyForStrict, true);
+    assert.equal(st.summarizeAppCheckStats({ [st.vnDateKey(now)]: { valid: 90, missing: 10 } }, now).readyForStrict, false);
+    assert.equal(st.summarizeAppCheckStats(null, now).total, 0);
+    assert.equal(st.summarizeAppCheckStats(null, now).validPct, 0);
+
+    const summary = await st.loadAppCheckSummary(env, deps);
+    assert.equal(summary.total, 10);
+    assert.equal(await st.loadAppCheckSummary({}, deps), null);
+    assert.equal(await st.loadAppCheckSummary(env, { fetch: async () => { throw new Error("x"); }, now: () => now }), null);
+  });
+
+  it("/api/health?appcheck=1 trả thống kê và chế độ; yêu cầu được bảo vệ được đếm", async () => {
+    const gw = await import(pathToFileURL(path.resolve(__dirname, "../worker/src/index.js")).href);
+    const now = Date.parse("2026-12-20T10:00:00+07:00");
+    const mock = rtdbMock({ gatewayStats: { appCheck: { "2026-12-20": { valid: 30, missing: 0, invalid: 0 } } } });
+    const deps = { fetch: mock.fetch, now: () => now };
+    const softEnv = { ...env, FIREBASE_PROJECT_NUMBER: "123456", APP_CHECK_ENFORCE: "soft" };
+    const r = await gw.handleGatewayRequest(new Request("https://gw.example/api/health?appcheck=1"), softEnv, null, deps);
+    const j = await r.json();
+    assert.equal(j.appCheckMode, "soft");
+    assert.equal(j.appCheckStats.readyForStrict, true);
+    const plain = await (await gw.handleGatewayRequest(new Request("https://gw.example/api/health"), softEnv, null, deps)).json();
+    assert.equal(plain.appCheckStats, undefined);
+    const off = await (await gw.handleGatewayRequest(new Request("https://gw.example/api/health?appcheck=1"), env, null, deps)).json();
+    assert.equal(off.appCheckMode, "off");
+    // Yêu cầu không kèm mã App Check ở chế độ mềm: vẫn phục vụ, được đếm là "missing".
+    const waited = [];
+    await gw.handleGatewayRequest(new Request("https://gw.example/api/notify", { method: "POST", body: "{}" }), softEnv, { waitUntil: (p) => waited.push(p) }, deps);
+    await Promise.all(waited);
+    assert.equal(mock.db.gatewayStats.appCheck["2026-12-20"].missing, 1);
+  });
+});
