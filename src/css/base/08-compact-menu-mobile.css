@@ -6,8 +6,8 @@
       padding: clamp(10px, 1.3vw, 18px);
     }
     #cardDetailModal > .modal > *, #ckDvDetailModal > .modal > * { flex: 0 0 auto; }
-    #cardDetailModal > .modal > div[style*="max-height"], #ckDvDetailModal > .modal > div[style*="max-height"] {
-      max-height: none !important; flex: 1 1 auto; min-height: 140px; overflow: auto;
+    #cardDetailModal > .modal > div.detail-scroll, #ckDvDetailModal > .modal > div.detail-scroll {
+      flex: 1 1 auto; min-height: 140px; overflow: auto;
     }
     #managerReconcileModal > .modal, #bccsCcqModal > .modal {
       width: min(96vw, 1180px); max-width: 96vw !important; max-height: 94vh !important;
@@ -453,7 +453,6 @@
       height: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       padding: 0 13px; border-radius: 10px !important; white-space: nowrap; line-height: 1.1; font-size: 13px;
     }
-    header.nav-header #btnLockNow[style*="inline-block"] { display: inline-flex !important; }
     header.nav-header .btn-actas-back { display: none; }
     body.acting-as-staff header.nav-header .btn-actas-back { display: inline-flex; }
     body.acting-as-staff header.nav-header .btn-actas-switch { display: none; }
@@ -484,7 +483,6 @@
       header.nav-header #btnCloudSync { padding: 4px 8px; }
       header.nav-header #btnCloudSync .cloud-chip-txt { min-width: 0; max-width: 100%; overflow: hidden; }
       header.nav-header #btnCloudSync .cloud-chip-txt b, header.nav-header #btnCloudSync .cloud-chip-txt small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      header.nav-header .nav-right-cluster > [style*="display: none"], header.nav-header .nav-right-cluster > [style*="display:none"] { display: none; }
       header.nav-header #featureDropdownWrap .nav-tool-btn { width: 100%; }
       header.nav-header #btnLockNow { grid-column: 1 / -1; }
       #featureDropdownMenu { right: 0; left: auto; width: min(92vw, 380px); }
@@ -548,7 +546,6 @@
     #app input.calc-input::placeholder, #app input.qty-input::placeholder { color: #64748b; opacity: 1; }
     .btn-amber { background: #b45309; color: #fff; }
     .btn-other-rows span { color: #64748b; }
-    #sec1-table td[style*="#94a3b8"] { color: #64748b !important; }
     .btn-amber:hover:not(:disabled) { background: #92400e; }
     /* Mục 7: biểu tượng SVG đồng bộ (thay emoji) */
     .ui-ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.2em; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-right: .28em; }

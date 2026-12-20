@@ -101,9 +101,9 @@ export function openExtraStaffModal(payload) {
 
     return `
       <tr>
-        <td class="center"><input type="checkbox" class="extra-staff-chk" data-idx="${idx}" checked style="width:auto; min-width:auto;" /></td>
-        <td class="left" style="white-space:normal; word-break:break-word;"><strong>${escXml(u.displayLabel)}</strong></td>
-        <td class="left" style="white-space:normal;">${detailText}</td>
+        <td class="center"><input type="checkbox" class="extra-staff-chk u-w-auto_mw-auto" data-idx="${idx}" checked /></td>
+        <td class="left u-ws-normal_wb-break-word"><strong>${escXml(u.displayLabel)}</strong></td>
+        <td class="left u-ws-normal">${detailText}</td>
         <td><select class="extra-staff-slot yellow-input" data-idx="${idx}">${slotOptions}</select></td>
         <td><input type="text" class="extra-slot-name-input yellow-input" data-idx="${idx}" value="${escXml(suggestedName)}" placeholder="Tên hiển thị..." title="Tên sẽ thay cho cột được gán chỉ trong riêng Ngày ${dateLbl}" /></td>
       </tr>

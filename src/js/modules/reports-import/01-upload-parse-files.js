@@ -89,7 +89,7 @@ export function openUploadModal(day, type) {
       const freshSharedHtml = (srObj && srObj.text && isSharedReportFresh(srObj))
         ? `<div class="upload-fresh-shared-tip">
             <div>⚡ <strong>Đã có báo cáo ${escXml(SHARED_TYPE_LABEL[type] || type.toUpperCase())} chung</strong> (nạp lúc ${escXml(fmtSharedTime(srObj.uploadedAt))}${srObj.by ? ` bởi ${escXml(srObj.by)}` : ""})! Bạn nên lấy trực tiếp thay vì nạp lại file (chỉ nạp file mới nếu báo cáo chung thiếu hoặc sai):</div>
-            <div style="margin-top:6px;"><button type="button" class="btn-green btn-sm" data-act-click="closeUploadModal(); pullMySharedReports(${day}, ['${type}'])">⚡ Lấy dữ liệu ${escXml(SHARED_TYPE_LABEL[type] || type.toUpperCase())} của tôi ngay</button></div>
+            <div class="u-mt-6px"><button type="button" class="btn-green btn-sm" data-act-click="closeUploadModal(); pullMySharedReports(${day}, ['${type}'])">⚡ Lấy dữ liệu ${escXml(SHARED_TYPE_LABEL[type] || type.toUpperCase())} của tôi ngay</button></div>
           </div>`
         : "";
       setHtml(staffNote, `${freshSharedHtml}🛡️ <strong>Chế độ Nhân viên (${escXml(myUploadName)}):</strong> File nạp lên sẽ <strong>CHỈ lấy &amp; cập nhật dữ liệu của riêng bạn (${escXml(myUploadName)})</strong>, tuyệt đối không ghi đè sang cột của nhân viên khác! (Chỉ nhận trực tiếp từ file Excel <code>.xlsx</code>, <code>.csv</code>, <code>.xls</code>).`);

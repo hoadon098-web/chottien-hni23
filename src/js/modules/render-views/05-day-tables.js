@@ -20,7 +20,7 @@ export function renderDayStaffTableHtml(dv) {
   return `    <!-- BẢNG CHỐT TIỀN NHÂN VIÊN (TỰ ĐỘNG ẨN/HIỆN NV1-NV3 THEO DỮ LIỆU) -->
     <div class="card no-print" id="sec1-card">
       <div class="card-title">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div class="u-d-flex_ai-center_g-8px_fw-wrap">
           <span>I. Bảng chốt tiền bán máy &amp; dịch vụ — ngày ${dv.c.meta.dateStr} (${dv.c.meta.dowText})</span>
           ${(() => {
             // 1 công tắc thống nhất "Dòng BC: Mở sửa / Đã khóa" (thay cho Toàn quyền QL / Đang khóa dòng BC)
@@ -34,11 +34,11 @@ export function renderDayStaffTableHtml(dv) {
               <span class="rs-state">${repLk ? "Đã khóa" : "Mở sửa"}</span>
             </button>`;
           })()}
-          <button type="button" class="btn-white btn-sm admin-only-ui" style="border:1px solid #cbd5e1; color:#334155;" data-act-click="openDayLogModal(${dv.dayNum})" title="Xem nhật ký thao tác trong ngày">🕒 Nhật ký (${Array.isArray(dv.d.dayLog) ? dv.d.dayLog.length : 0})</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-cbd5e1_c-334155" data-act-click="openDayLogModal(${dv.dayNum})" title="Xem nhật ký thao tác trong ngày">🕒 Nhật ký (${Array.isArray(dv.d.dayLog) ? dv.d.dayLog.length : 0})</button>
         </div>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <div class="u-d-flex_g-8px_ai-center_fw-wrap">
           
-          <button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-act-click="toggleAllPaymentGroups()">
+          <button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="toggleAllPaymentGroups()">
             ${(expandPaymentGroups.bm || expandPaymentGroups.dv) ? '▲ Thu gọn tất cả chi tiết' : '▼ Xem chi tiết tất cả hình thức TT'}
           </button>
           ${(() => {
@@ -47,11 +47,11 @@ export function renderDayStaffTableHtml(dv) {
               if (myPillIdx >= 0) {
                 const myD = dv.c.staffDiff[myPillIdx] || 0;
                 const myN = getDayStaffName(dv.m, dv.dayNum, myPillIdx);
-                return `<span class="${getDiffClass(myD)} sec1-diff-badge" style="padding:3px 8px; border-radius:4px;">${myD > 0 ? 'Thừa' : (myD < 0 ? 'Thiếu' : 'Khớp')} (${escXml(myN)}): ${fmtSigned(myD)} đ</span>`;
+                return `<span class="${getDiffClass(myD)} sec1-diff-badge u-p-3px-8px_br-4px">${myD > 0 ? 'Thừa' : (myD < 0 ? 'Thiếu' : 'Khớp')} (${escXml(myN)}): ${fmtSigned(myD)} đ</span>`;
               }
-              return `<span class="sec1-diff-badge" style="padding:3px 8px; border-radius:4px; background:#f1f5f9; color:#475569; font-weight:700;">Chưa xác nhận Mã NV</span>`;
+              return `<span class="sec1-diff-badge u-p-3px-8px_br-4px_b-f1f5f-5553">Chưa xác nhận Mã NV</span>`;
             }
-            return `<span class="${getDiffClass(dv.c.tongDiffNV)} sec1-diff-badge" style="padding:3px 8px; border-radius:4px;">${dv.c.tongDiffNV > 0 ? 'Thừa tổng' : (dv.c.tongDiffNV < 0 ? 'Thiếu tổng' : 'Thừa/Thiếu tổng')}: ${fmtSigned(dv.c.tongDiffNV)} đ</span>`;
+            return `<span class="${getDiffClass(dv.c.tongDiffNV)} sec1-diff-badge u-p-3px-8px_br-4px">${dv.c.tongDiffNV > 0 ? 'Thừa tổng' : (dv.c.tongDiffNV < 0 ? 'Thiếu tổng' : 'Thừa/Thiếu tổng')}: ${fmtSigned(dv.c.tongDiffNV)} đ</span>`;
           })()}
         </div>
       </div>
@@ -74,7 +74,7 @@ export function renderDayStaffTableHtml(dv) {
               if (!dv.isStaffRole) return `<th${tipAttr}>${escXml(effSt.name)}${tempBadge}</th>`;
               const isSelfCol = isStaffSelfEditActiveFor(idx);
               return isSelfCol
-                ? `<th class="col-self-unlocked" title="Cột của bạn — chỉ bạn được chỉnh sửa cột này">👤 ${escXml(effSt.name)}${tempBadge} <span style="font-size:11.5px; font-weight:700; color:#15803d;">(Bạn)</span></th>`
+                ? `<th class="col-self-unlocked" title="Cột của bạn — chỉ bạn được chỉnh sửa cột này">👤 ${escXml(effSt.name)}${tempBadge} <span class="u-fs-11_5px_fw-700_c-15803d">(Bạn)</span></th>`
                 : `<th${tipAttr}>${escXml(effSt.name)}${tempBadge}</th>`;
             }).join("")}
             <th>TỔNG</th>
@@ -102,18 +102,18 @@ export function renderDayStaffTableHtml(dv) {
             <td class="left"><strong>✅ NV xác nhận chốt</strong></td>
             ${dv.visibleStaffIndices.map(idx => {
               const cf = Array.isArray(dv.d.staffConfirms) ? dv.d.staffConfirms[idx] : null;
-              if (!cf || !cf.ts) return `<td style="color:#94a3b8;">—</td>`;
+              if (!cf || !cf.ts) return `<td class="u-c-64748b">—</td>`;
               const changed = cf.sig && cf.sig !== getStaffConfirmSig(dv.c, idx);
               // hiện lý do lệch NV ghi + trạng thái QL duyệt lệch
               const approved = Number(cf.apTs) > 0 && cf.apSig === getStaffConfirmSig(dv.c, idx);
               const tip = (cf.byMgr ? "QL xác nhận thay" : (cf.who || "")) + " • " + new Date(cf.ts).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + (cf.reason ? "\nLý do lệch: " + cf.reason : "") + (approved ? "\nQL đã duyệt lệch: " + (cf.apBy || "") : "");
-              return `<td title="${escXml(tip)}" style="font-weight:800; color:${changed ? "#b45309" : "#15803d"};">${changed ? "⚠️ " : "✓ "}${escXml(cf.time)}${cf.byMgr ? '<small style="font-weight:600; color:#64748b;"> (QL)</small>' : ""}${changed ? '<br><small style="font-weight:600;">sửa sau XN</small>' : ""}${cf.reason ? `<br><small class="cf-reason" style="font-weight:600; color:#9a3412; white-space:normal; display:inline-block; max-width:180px; text-align:right;">📝 ${escXml(cf.reason)}</small>` : ""}${approved ? '<br><small style="font-weight:700; color:#1d4ed8;">✓ QL duyệt lệch</small>' : ""}</td>`;
+              return `<td title="${escXml(tip)}" class="u-fw-800" style="color:${changed ? "#b45309" : "#15803d"};">${changed ? "⚠️ " : "✓ "}${escXml(cf.time)}${cf.byMgr ? '<small class="u-fw-600_c-64748b"> (QL)</small>' : ""}${changed ? '<br><small class="u-fw-600">sửa sau XN</small>' : ""}${cf.reason ? `<br><small class="cf-reason u-fw-600_c-9a3412_ws-norma-c5d9">📝 ${escXml(cf.reason)}</small>` : ""}${approved ? '<br><small class="u-fw-700_c-1d4ed8">✓ QL duyệt lệch</small>' : ""}</td>`;
             }).join("")}
             ${(() => {
               const rc = dv.d.mgrReceipt && dv.d.mgrReceipt.ts ? dv.d.mgrReceipt : null;
-              if (!rc) return `<td style="color:#64748b; font-size:11.5px;">QL chưa nhận</td>`;
+              if (!rc) return `<td class="u-c-64748b_fs-11_5px">QL chưa nhận</td>`;
               const changed = rc.sig && rc.sig !== getMgrReceiptSig(dv.dayNum);
-              return `<td title="${escXml((rc.who || "") + " • " + new Date(rc.ts).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))}" style="font-weight:800; color:${changed ? "#b45309" : "#1d4ed8"};">📥 ${escXml(rc.time)}<br><small style="font-weight:600;">${changed ? "sửa sau khi nhận" : "QL đã nhận"}</small></td>`;
+              return `<td title="${escXml((rc.who || "") + " • " + new Date(rc.ts).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))}" class="u-fw-800" style="color:${changed ? "#b45309" : "#1d4ed8"};">📥 ${escXml(rc.time)}<br><small class="u-fw-600">${changed ? "sửa sau khi nhận" : "QL đã nhận"}</small></td>`;
             })()}
           </tr>
         </tbody>
@@ -320,9 +320,9 @@ export function renderDayStaffTableBodyHtml(dv) {
     ? `${activeBmRows.length}/${bmDetailRows.length} phát sinh`
     : `${bmDetailRows.length}`;
   const bmZeroToggleHtml = hiddenBmZeroCount > 0
-    ? `<button type="button" class="btn-toggle-group" style="margin-left:4px; color:#1d4ed8; border-color:#93c5fd;" data-act-click="@stop toggleZeroPaymentRows()" title="Hiện thêm các hình thức thanh toán thẻ chưa phát sinh để nhập tay">👁️ +${hiddenBmZeroCount} trống</button>`
+    ? `<button type="button" class="btn-toggle-group u-ml-4px_c-1d4ed8_bc-93c5fd" data-act-click="@stop toggleZeroPaymentRows()" title="Hiện thêm các hình thức thanh toán thẻ chưa phát sinh để nhập tay">👁️ +${hiddenBmZeroCount} trống</button>`
     : (showZeroPaymentRows && activeBmRows.length > 0 && activeBmRows.length < bmDetailRows.length
-        ? `<button type="button" class="btn-toggle-group" style="margin-left:4px; color:#475569;" data-act-click="@stop toggleZeroPaymentRows()" title="Ẩn các hình thức thanh toán thẻ chưa phát sinh trong ngày">🙈 Ẩn mục = 0</button>`
+        ? `<button type="button" class="btn-toggle-group u-ml-4px_c-475569" data-act-click="@stop toggleZeroPaymentRows()" title="Ẩn các hình thức thanh toán thẻ chưa phát sinh trong ngày">🙈 Ẩn mục = 0</button>`
         : "");
 
   // Dữ liệu đã tính sẵn cho các phần HTML bên dưới (chỉ đọc).

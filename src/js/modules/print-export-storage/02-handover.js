@@ -264,26 +264,26 @@ export function renderHandoverPreview() {
 
   let bodyHtml = rows.map(r => `
     <tr>
-      <td style="text-align:center;">${escXml(r.dateStr)}</td>
-      <td style="text-align:center;">${escXml(r.timeStr)}</td>
-      <td style="text-align:center; font-weight:600;">${escXml(r.giver)}</td>
-      <td style="text-align:center; font-weight:600;">${escXml(r.receiver)}</td>
-      <td style="text-align:right;">${r.bm !== 0 ? fmt(r.bm) : "0"}</td>
-      <td style="text-align:right;">${r.dv !== 0 ? fmt(r.dv) : "0"}</td>
-      <td style="text-align:left;">${escXml(r.note)}</td>
+      <td class="u-ta-center">${escXml(r.dateStr)}</td>
+      <td class="u-ta-center">${escXml(r.timeStr)}</td>
+      <td class="u-ta-center_fw-600">${escXml(r.giver)}</td>
+      <td class="u-ta-center_fw-600">${escXml(r.receiver)}</td>
+      <td class="u-ta-right">${r.bm !== 0 ? fmt(r.bm) : "0"}</td>
+      <td class="u-ta-right">${r.dv !== 0 ? fmt(r.dv) : "0"}</td>
+      <td class="u-ta-left">${escXml(r.note)}</td>
     </tr>
   `).join("");
 
   if (endShiftRow) {
     bodyHtml += `
-      <tr style="background:#fffbeb; font-weight:700;">
-        <td style="text-align:center;">${escXml(endShiftRow.dateStr)}</td>
-        <td style="text-align:center;">${escXml(endShiftRow.timeStr)}</td>
-        <td style="text-align:center; font-weight:700;">${escXml(endShiftRow.giver)}</td>
-        <td style="text-align:center; font-weight:700;">${escXml(endShiftRow.receiver)}</td>
-        <td style="text-align:right;">${fmt(endShiftRow.bm)}</td>
-        <td style="text-align:right;">${fmt(endShiftRow.dv)}</td>
-        <td style="text-align:left;">${escXml(endShiftRow.note)}</td>
+      <tr class="u-b-fffbeb_fw-700">
+        <td class="u-ta-center">${escXml(endShiftRow.dateStr)}</td>
+        <td class="u-ta-center">${escXml(endShiftRow.timeStr)}</td>
+        <td class="u-ta-center_fw-700">${escXml(endShiftRow.giver)}</td>
+        <td class="u-ta-center_fw-700">${escXml(endShiftRow.receiver)}</td>
+        <td class="u-ta-right">${fmt(endShiftRow.bm)}</td>
+        <td class="u-ta-right">${fmt(endShiftRow.dv)}</td>
+        <td class="u-ta-left">${escXml(endShiftRow.note)}</td>
       </tr>
     `;
   }
@@ -304,7 +304,7 @@ export function renderHandoverPreview() {
   for (let i = 0; i < blankCount; i++) {
     bodyHtml += `
       <tr>
-        <td style="height:28px;">&nbsp;</td>
+        <td class="u-h-28px">&nbsp;</td>
         <td></td>
         <td></td>
         <td></td>
@@ -316,60 +316,60 @@ export function renderHandoverPreview() {
   }
 
   setHtml(document.getElementById("handoverPrintSheet"), `
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; font-size:13px;">
+    <div class="u-d-flex_jc-space-between-fcd2">
       <div>
-        <div style="font-weight:700;">TRUNG TÂM KINH DOANH THIẾT BỊ SỐ VIETTEL</div>
-        <div style="font-weight:700; margin-top:2px;">SIÊU THỊ: HNI23</div>
+        <div class="u-fw-700">TRUNG TÂM KINH DOANH THIẾT BỊ SỐ VIETTEL</div>
+        <div class="u-fw-700_mt-2px">SIÊU THỊ: HNI23</div>
       </div>
     </div>
 
-    <div style="text-align:center; margin:8px 0 12px;">
-      <div style="font-size:17px; font-weight:700; letter-spacing:0.4px;">SỔ BÀN GIAO TIỀN MẶT</div>
-      <div style="font-size:13.5px; font-style:italic; margin-top:3px;">
+    <div class="u-ta-center_m-8px-0-12px">
+      <div class="u-fs-17px_fw-700_ls-0_4px">SỔ BÀN GIAO TIỀN MẶT</div>
+      <div class="u-fs-13_5px_fs-italic_mt-3px">
         Ngày ${String(dayNum).padStart(2, "0")} Tháng ${String(currentMonth).padStart(2, "0")} Năm ${currentYear}${escXml(shiftLabel)}
       </div>
     </div>
 
-    <table style="width:100%; border-collapse:collapse;">
+    <table class="u-w-100pct_bc-collapse">
       <thead>
         <tr>
-          <th rowspan="2" style="width:92px;">Ngày tháng</th>
-          <th rowspan="2" style="width:58px;">Giờ</th>
-          <th style="width:215px;">Bên giao</th>
-          <th style="width:215px;">Bên nhận</th>
+          <th rowspan="2" class="u-w-92px">Ngày tháng</th>
+          <th rowspan="2" class="u-w-58px">Giờ</th>
+          <th class="u-w-215px">Bên giao</th>
+          <th class="u-w-215px">Bên nhận</th>
           <th colspan="2">Số tiền mặt kiểm kê và bàn giao</th>
           <th rowspan="2">Ghi chú</th>
         </tr>
         <tr>
-          <th style="font-weight:400; font-style:italic; font-size:12px;">Ký, ghi rõ họ tên</th>
-          <th style="font-weight:400; font-style:italic; font-size:12px;">Ký, ghi rõ họ tên</th>
-          <th style="width:115px;">Bán máy</th>
-          <th style="width:115px;">Dịch vụ</th>
+          <th class="u-fw-400_fs-italic_fs-12px">Ký, ghi rõ họ tên</th>
+          <th class="u-fw-400_fs-italic_fs-12px">Ký, ghi rõ họ tên</th>
+          <th class="u-w-115px">Bán máy</th>
+          <th class="u-w-115px">Dịch vụ</th>
         </tr>
       </thead>
       <tbody>
         ${bodyHtml}
-        <tr style="font-weight:700; background:#f8fafc;">
-          <td colspan="4" style="text-align:center;">Tổng</td>
-          <td style="text-align:right;">${fmt(totalBM)}</td>
-          <td style="text-align:right;">${fmt(totalDV)}</td>
+        <tr class="u-fw-700_b-f8fafc">
+          <td colspan="4" class="u-ta-center">Tổng</td>
+          <td class="u-ta-right">${fmt(totalBM)}</td>
+          <td class="u-ta-right">${fmt(totalDV)}</td>
           <td></td>
         </tr>
       </tbody>
     </table>
 
-    <div style="display:grid; grid-template-columns: 1fr 1fr; margin-top:18px; text-align:center; font-size:13.5px;">
+    <div class="u-d-grid_gtc-1fr-1fr_mt-18-ec4d">
       <div>
-        <div style="font-weight:700;">Kế toán</div>
-        <div style="font-style:italic; font-size:12px;">(Ký ghi rõ họ tên)</div>
-        <div style="height:64px;"></div>
-        <div style="font-weight:700; min-height:20px;">${escXml(managerName)}</div>
+        <div class="u-fw-700">Kế toán</div>
+        <div class="u-fs-italic_fs-12px">(Ký ghi rõ họ tên)</div>
+        <div class="u-h-64px"></div>
+        <div class="u-fw-700_mh-20px">${escXml(managerName)}</div>
       </div>
       <div>
-        <div style="font-weight:700;">Quản lý</div>
-        <div style="font-style:italic; font-size:12px;">(Ký ghi rõ họ tên)</div>
-        ${receipt ? `<div style="font-size:12px; margin-top:4px;">Đã nhận đủ tiền lúc <strong>${escXml(receipt.time)}</strong> ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}</div><div style="height:46px;"></div>` : `<div style="height:64px;"></div>`}
-        <div style="font-weight:700; min-height:20px;">${escXml(managerName)}</div>
+        <div class="u-fw-700">Quản lý</div>
+        <div class="u-fs-italic_fs-12px">(Ký ghi rõ họ tên)</div>
+        ${receipt ? `<div class="u-fs-12px_mt-4px">Đã nhận đủ tiền lúc <strong>${escXml(receipt.time)}</strong> ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}</div><div class="u-h-46px"></div>` : `<div class="u-h-64px"></div>`}
+        <div class="u-fw-700_mh-20px">${escXml(managerName)}</div>
       </div>
     </div>
   `);

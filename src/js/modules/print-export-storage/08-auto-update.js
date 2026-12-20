@@ -110,7 +110,7 @@ export function updateFolderStatusBar(text) {
       actHtml += `<button type="button" class="btn-reconnect-fast" data-act-click="reconnectRememberedHandle('file')">⚡ Kết nối lại file [${escXml(pendingFileHandle.name)}]</button>`;
     }
     if (!localServerActive || syncedDirHandle || syncedFileHandle) {
-      actHtml += `<button type="button" class="btn-white btn-sm" style="border:1px solid #86efac;" data-act-click="disconnectSyncFolder()">Ngắt kết nối</button>`;
+      actHtml += `<button type="button" class="btn-white btn-sm u-b-1px-solid-86efac" data-act-click="disconnectSyncFolder()">Ngắt kết nối</button>`;
     }
     setHtml(act, actHtml);
 
@@ -128,8 +128,8 @@ export function updateFolderStatusBar(text) {
       actHtml += `<button type="button" class="btn-reconnect-fast" data-act-click="reconnectRememberedHandle('file')">⚡ Kết nối lại file [${escXml(pendingFileHandle.name)}] (1 chạm)</button>`;
     }
     txt.textContent = `📁 Đã ghi nhớ ${parts.join(" & ")} — Bấm nút bên phải để bật lại tự động lưu (không cần chọn lại thư mục):`;
-    actHtml += `<button type="button" class="btn-white btn-sm" style="border:1px solid #fcd34d;" data-act-click="connectSyncFolder()">Đổi thư mục</button>`;
-    actHtml += `<button type="button" class="btn-white btn-sm" style="border:1px solid #cbd5e1;" data-act-click="forgetRememberedHandle('all')">Quên</button>`;
+    actHtml += `<button type="button" class="btn-white btn-sm u-b-1px-solid-fcd34d" data-act-click="connectSyncFolder()">Đổi thư mục</button>`;
+    actHtml += `<button type="button" class="btn-white btn-sm u-b-1px-solid-cbd5e1" data-act-click="forgetRememberedHandle('all')">Quên</button>`;
     setHtml(act, actHtml);
 
   } else {

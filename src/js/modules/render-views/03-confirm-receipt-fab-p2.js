@@ -216,36 +216,36 @@ export function renderMgrReceiptModal() {
     if (!x.confirmed) { st = "⛔ Chưa xác nhận"; cls = "lv-warn"; }
     else if (x.changed) { st = `✏️ Sửa số sau XN ${escXml(x.cf.time || "")}`; cls = "lv-warn"; }
     else { st = `✓ XN ${escXml(x.cf.time || "")}${x.cf.byMgr ? " (QL)" : ""}`; cls = "lv-ok"; }
-    const diffTxt = x.diff ? `<span style="color:${x.diff < 0 ? "#b91c1c" : "#b45309"};font-weight:700;">${fmtSigned(x.diff)}</span>` : `<span style="color:#15803d;">0</span>`;
-    const appr = x.diff && isStaffDiffApproved(x) ? ` <span style="color:#15803d;">✓ QL duyệt</span>` : "";
-    const reason = x.cf && x.cf.reason ? `<div style="font-size:12px;color:#475569;">📝 ${escXml(x.cf.reason)}</div>` : "";
+    const diffTxt = x.diff ? `<span style="color:${x.diff < 0 ? "#b91c1c" : "#b45309"};font-weight:700;">${fmtSigned(x.diff)}</span>` : `<span class="u-c-15803d">0</span>`;
+    const appr = x.diff && isStaffDiffApproved(x) ? ` <span class="u-c-15803d">✓ QL duyệt</span>` : "";
+    const reason = x.cf && x.cf.reason ? `<div class="u-fs-12px_c-475569">📝 ${escXml(x.cf.reason)}</div>` : "";
     const acts = locked ? "" : [
       !x.confirmed ? `<button type="button" class="btn-white btn-sm" data-act-click="mgrTodoConfirmForStaff(${dayNum}, ${x.s}, true)">✓ XN thay</button>` : "",
       x.changed ? `<button type="button" class="btn-white btn-sm" data-act-click="mgrTodoAcceptChanged(${dayNum}, ${x.s}, true)">✓ Nhận số mới</button>` : "",
       (x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x)) ? `<button type="button" class="btn-white btn-sm" data-act-click="mgrTodoApproveDiff(${dayNum}, ${x.s}, true)">✓ Duyệt lệch</button>` : ""
     ].join("");
-    return `<tr class="${cls}"><td><strong>${escXml(x.name)}</strong>${reason}</td><td style="text-align:right;">${fmt(x.chot)}</td><td style="text-align:right;">${fmt(x.nop)}</td><td style="text-align:right;">${diffTxt}${appr}</td><td>${st}</td><td style="white-space:nowrap;">${acts}</td></tr>`;
+    return `<tr class="${cls}"><td><strong>${escXml(x.name)}</strong>${reason}</td><td class="u-ta-right">${fmt(x.chot)}</td><td class="u-ta-right">${fmt(x.nop)}</td><td class="u-ta-right">${diffTxt}${appr}</td><td>${st}</td><td class="u-ws-nowrap">${acts}</td></tr>`;
   }).join("");
   const warn = [];
   if (notCf.length) warn.push(`Còn ${notCf.length} NV chưa bấm xác nhận chốt tiền: ${notCf.map(x => escXml(x.name)).join(", ")}. Có thể bấm <b>✓ XN thay</b> nếu đã kiểm tiền trực tiếp với NV.`);
   if (changed.length) warn.push(`${changed.length} NV đã sửa số sau khi xác nhận.`);
   if (diffPend.length) warn.push(`${diffPend.length} NV đang lệch tiền chưa được duyệt.`);
   const head = locked
-    ? `<div class="v67-warnbox" style="margin-top:10px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">${rc ? `📥 Đã nhận tiền lúc <b>${escXml(rc.time)}</b>${rc.who ? " (" + escXml(rc.who) + ")" : ""} • ` : ""}🔒 Ngày đã khóa sổ. Muốn sửa hoặc nhận lại, bấm <b>🔓 Mở khóa ngày</b>.</div>`
-    : (warn.length ? `<div class="v67-warnbox" style="margin-top:10px;">⚠️ ${warn.join("<br>⚠️ ")}</div>` : `<div class="v67-warnbox" style="margin-top:10px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46;">✓ Tất cả NV đã xác nhận, không còn lệch chưa duyệt. Có thể nhận tiền &amp; khóa sổ.</div>`);
+    ? `<div class="v67-warnbox u-mt-10px_b-ecfdf5_bc-a7f3-2a12">${rc ? `📥 Đã nhận tiền lúc <b>${escXml(rc.time)}</b>${rc.who ? " (" + escXml(rc.who) + ")" : ""} • ` : ""}🔒 Ngày đã khóa sổ. Muốn sửa hoặc nhận lại, bấm <b>🔓 Mở khóa ngày</b>.</div>`
+    : (warn.length ? `<div class="v67-warnbox u-mt-10px">⚠️ ${warn.join("<br>⚠️ ")}</div>` : `<div class="v67-warnbox u-mt-10px_b-ecfdf5_bc-a7f3-2a12">✓ Tất cả NV đã xác nhận, không còn lệch chưa duyệt. Có thể nhận tiền &amp; khóa sổ.</div>`);
   const bulk = locked ? "" : [
     notCf.length > 1 ? `<button type="button" class="btn-white" data-act-click="mgrTodoConfirmForStaff(${dayNum}, -1, true)">✓ XN thay tất cả (${notCf.length})</button>` : "",
     changed.length > 1 ? `<button type="button" class="btn-white" data-act-click="mgrTodoAcceptChanged(${dayNum}, -1, true)">✓ Nhận số mới tất cả (${changed.length})</button>` : "",
     diffPend.length > 1 ? `<button type="button" class="btn-white" data-act-click="mgrTodoApproveDiff(${dayNum}, -1, true)">✓ Duyệt lệch tất cả (${diffPend.length})</button>` : ""
   ].join("");
   setHtml(bd, `<div class="modal v67-modal" style="max-width:min(760px, calc(100vw - 16px)) !important;">
-    <h3 id="mgrReceiptTitle" style="margin:0;">📥 Quản lý nhận tiền — Ngày ${ds}</h3>
-    <p style="margin:6px 0 0;color:#475569;font-size:13px;">${okCount}/${list.length} NV đã xác nhận • Tổng tiền mặt nhận <strong>${fmt(totalNop)} đ</strong></p>
+    <h3 id="mgrReceiptTitle" class="u-m-0">📥 Quản lý nhận tiền — Ngày ${ds}</h3>
+    <p class="u-m-6px-0-0_c-475569_fs-13px">${okCount}/${list.length} NV đã xác nhận • Tổng tiền mặt nhận <strong>${fmt(totalNop)} đ</strong></p>
     ${head}
-    <div style="overflow-x:auto;margin-top:10px;"><table class="mgr-rc-table" style="width:100%;border-collapse:collapse;font-size:13px;">
-      <thead><tr style="background:#f1f5f9;"><th style="text-align:left;padding:5px;">Nhân viên</th><th style="text-align:right;padding:5px;">Phải nộp</th><th style="text-align:right;padding:5px;">Đã kê</th><th style="text-align:right;padding:5px;">Lệch</th><th style="text-align:left;padding:5px;">Trạng thái</th><th></th></tr></thead>
+    <div class="tbl-scroll u-ox-auto_mt-10px"><table class="mgr-rc-table u-w-100pct_bc-collapse_fs-13px">
+      <thead><tr class="u-b-f1f5f9"><th class="u-ta-left_p-5px">Nhân viên</th><th class="u-ta-right_p-5px">Phải nộp</th><th class="u-ta-right_p-5px">Đã kê</th><th class="u-ta-right_p-5px">Lệch</th><th class="u-ta-left_p-5px">Trạng thái</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <div class="modal-footer" style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+    <div class="modal-footer u-mt-12px_d-flex_g-8px_jc-935b">
       <button type="button" class="btn-white" data-act-click="closeMgrReceiptModal()">Đóng</button>
       <button type="button" class="btn-white" data-act-click="closeMgrReceiptModal(); openHandoverModal(${dayNum})" id="btnRcHandover">🧾 Biên bản bàn giao</button>
       ${bulk}

@@ -261,8 +261,8 @@ export function openV751Modal(id, title, bodyHtml, maxW, onClose) {
   }
   bd._onClose = (typeof onClose === "function") ? onClose : null;
   setHtml(bd, `<div class="modal" style="max-width:min(${maxW || 760}px, calc(100vw - 16px));">
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-      <h3 style="margin:0; font-size:17px;">${title}</h3>
+    <div class="u-d-flex_ai-center_jc-spac-75f5">
+      <h3 class="u-m-0_fs-17px">${title}</h3>
       <button type="button" class="btn-white btn-sm js-v751-close">✕ Đóng</button>
     </div>
     <div class="v751-body">${bodyHtml}</div>

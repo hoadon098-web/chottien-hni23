@@ -353,7 +353,7 @@ export function renderPreLockGuardModalBody() {
     : (res.errCount > 0 ? `⚠️ Vẫn khóa sổ (${res.errCount} lỗi, ${res.warnCount} lưu ý)` : `🔒 Vẫn khóa sổ (${res.warnCount} lưu ý)`);
 
   const lockedHintHtml = (isLocked && !res.allClear)
-    ? `<div class="plg-locked-hint" style="margin:0 0 10px; padding:8px 11px; border-radius:8px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; font-size:13px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+    ? `<div class="plg-locked-hint u-m-0-0-10px_p-8px-11px_br-115c">
         <span>🔒 <strong>Ngày ${escXml(res.dateStr)} đang KHÓA SỔ</strong> nên các nút Duyệt / Sửa nhanh đang tạm ẩn. Mở khóa để bật nút duyệt ngay tại đây:</span>
         <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="preLockUnlockToEdit(${dayNum})">🔓 Mở khóa để duyệt ngay</button>
       </div>`
@@ -364,7 +364,7 @@ export function renderPreLockGuardModalBody() {
     ${lockedHintHtml}
     <div class="plg-list">${rowsHtml}</div>
     ${eodOptHtml}
-    <div class="modal-footer" style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+    <div class="modal-footer u-mt-12px_d-flex_g-8px_jc-935b">
       <button type="button" class="btn-white fs-min12" data-act-click="renderPreLockGuardModalBody()">🔄 Kiểm tra lại</button>
       <button type="button" class="btn-white fs-min12" data-act-click="closePreLockGuardModal()">Đóng</button>
       ${isLocked

@@ -314,10 +314,10 @@ export function ensureCardReconcileModalEl() {
   el.id = "cardReconcileModal";
   el.addEventListener("click", e => { if (e.target === el) closeCardReconcileModal(); });
   setHtml(el, `
-    <div class="modal" style="max-width:1000px; max-height:92vh; overflow-y:auto;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-        <h3 id="cardReconcileTitle" style="margin:0; color:#1d4ed8;">💳 Đối chiếu báo cáo thanh toán thẻ</h3>
-        <button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-act-click="closeCardReconcileModal()">✕ Đóng</button>
+    <div class="modal u-mw-1000px_mh-92vh_oy-auto">
+      <div class="u-d-flex_jc-space-between-0122">
+        <h3 id="cardReconcileTitle" class="u-m-0_c-1d4ed8">💳 Đối chiếu báo cáo thanh toán thẻ</h3>
+        <button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeCardReconcileModal()">✕ Đóng</button>
       </div>
       <div id="cardReconcileBody"></div>
     </div>`);
@@ -337,21 +337,21 @@ export function cardRecDetailHtml(r) {
   if (r.st === "ok") return "";
   const parts = [];
   if (r.keyDiffs.length) {
-    parts.push(`<div><strong>Theo loại thẻ:</strong><ul style="margin:2px 0 4px 18px;">${r.keyDiffs.map(x =>
-      `<li>${escXml(x.label)}: báo cáo <strong>${fmt(x.rep)}</strong> • app <strong>${fmt(x.app)}</strong> • <span style="color:#b45309;">chênh ${fmtSigned(x.diff)}</span></li>`).join("")}</ul></div>`);
+    parts.push(`<div><strong>Theo loại thẻ:</strong><ul class="u-m-2px-0-4px-18px">${r.keyDiffs.map(x =>
+      `<li>${escXml(x.label)}: báo cáo <strong>${fmt(x.rep)}</strong> • app <strong>${fmt(x.app)}</strong> • <span class="u-c-b45309">chênh ${fmtSigned(x.diff)}</span></li>`).join("")}</ul></div>`);
   }
   if (r.cellDiffs && r.cellDiffs.length) {
-    parts.push(`<div><strong>Theo nhân viên × loại thẻ:</strong><ul style="margin:2px 0 4px 18px;">${r.cellDiffs.map(x =>
-      `<li>${escXml(x.name)}${x.s < 0 ? " <small>(không có trong danh sách NV của ngày)</small>" : ""} • ${escXml(cardRecLabel(x.key))}: báo cáo <strong>${fmt(x.rep)}</strong> • app <strong>${fmt(x.app)}</strong> • <span style="color:#b45309;">chênh ${fmtSigned(x.diff)}</span></li>`).join("")}</ul></div>`);
+    parts.push(`<div><strong>Theo nhân viên × loại thẻ:</strong><ul class="u-m-2px-0-4px-18px">${r.cellDiffs.map(x =>
+      `<li>${escXml(x.name)}${x.s < 0 ? " <small>(không có trong danh sách NV của ngày)</small>" : ""} • ${escXml(cardRecLabel(x.key))}: báo cáo <strong>${fmt(x.rep)}</strong> • app <strong>${fmt(x.app)}</strong> • <span class="u-c-b45309">chênh ${fmtSigned(x.diff)}</span></li>`).join("")}</ul></div>`);
   }
   if (r.repOnly && r.repOnly.length) {
-    parts.push(`<div><strong style="color:#b91c1c;">Có trong báo cáo, app chưa có (${r.repOnly.length}):</strong><ul style="margin:2px 0 4px 18px;">${r.repOnly.slice(0, 40).map(x =>
+    parts.push(`<div><strong class="u-c-b91c1c">Có trong báo cáo, app chưa có (${r.repOnly.length}):</strong><ul class="u-m-2px-0-4px-18px">${r.repOnly.slice(0, 40).map(x =>
       `<li>${escXml(x.typeLabel)} • <strong>${fmt(x.amt)}</strong> • ${escXml(x.maPhieu)}${x.hd ? ` • ${escXml(x.hd)}` : ""} • ${escXml(x._staffName || x.cashierName)}${x.cust ? ` • ${escXml(x.cust)}` : ""}</li>`).join("")}</ul></div>`);
   }
   if (r.appOnly && r.appOnly.length) {
-    parts.push(`<div><strong style="color:#b91c1c;">App có, báo cáo không có (${r.appOnly.length}):</strong><ul style="margin:2px 0 4px 18px;">${r.appOnly.slice(0, 40).map(x =>
+    parts.push(`<div><strong class="u-c-b91c1c">App có, báo cáo không có (${r.appOnly.length}):</strong><ul class="u-m-2px-0-4px-18px">${r.appOnly.slice(0, 40).map(x =>
       `<li>${escXml(cardRecLabel(x.key))} • <strong>${fmt(x.amt)}</strong> • <small>${escXml(x.detail.slice(0, 120))}</small></li>`).join("")}</ul></div>`);
   }
-  if (!r.hasItems && r.app && r.st !== "staff") parts.push(`<div style="color:#64748b;">Ngày này nhập tay (chưa nạp chi tiết khoản thẻ) nên chỉ so được tổng.</div>`);
-  return parts.length ? `<tr data-card-rec-detail="${r.day}"><td colspan="7" class="left" style="font-size:12.5px; background:#fff;">${parts.join("")}</td></tr>` : "";
+  if (!r.hasItems && r.app && r.st !== "staff") parts.push(`<div class="u-c-64748b">Ngày này nhập tay (chưa nạp chi tiết khoản thẻ) nên chỉ so được tổng.</div>`);
+  return parts.length ? `<tr data-card-rec-detail="${r.day}"><td colspan="7" class="left u-fs-12_5px_b-fff">${parts.join("")}</td></tr>` : "";
 }

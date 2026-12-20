@@ -340,10 +340,10 @@ export function ensureBankReconcileModalEl() {
   el.id = "bankReconcileModal";
   el.addEventListener("click", e => { if (e.target === el) closeBankReconcileModal(); });
   setHtml(el, `
-    <div class="modal" style="max-width:1000px; max-height:92vh; overflow-y:auto;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-        <h3 id="bankReconcileTitle" style="margin:0; color:#1d4ed8;">🏦 Đối chiếu tiền nộp ngân hàng</h3>
-        <button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-act-click="closeBankReconcileModal()">✕ Đóng</button>
+    <div class="modal u-mw-1000px_mh-92vh_oy-auto">
+      <div class="u-d-flex_jc-space-between-0122">
+        <h3 id="bankReconcileTitle" class="u-m-0_c-1d4ed8">🏦 Đối chiếu tiền nộp ngân hàng</h3>
+        <button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeBankReconcileModal()">✕ Đóng</button>
       </div>
       <div id="bankReconcileBody"></div>
     </div>`);

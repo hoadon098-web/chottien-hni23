@@ -51,13 +51,13 @@ export function openDayLogModal(dayNum) {
   const box = document.getElementById("dayLogContent");
   if (box) {
     if (!logs.length) {
-      setHtml(box, `<div style="padding:20px; text-align:center; color:var(--muted);">Chưa ghi nhận thao tác đặc biệt nào trong ngày này.</div>`);
+      setHtml(box, `<div class="u-p-20px_ta-center_c-muted">Chưa ghi nhận thao tác đặc biệt nào trong ngày này.</div>`);
     } else {
       setHtml(box, logs.map(item => `
         <div class="daylog-item">
           <span class="daylog-time">${escXml(item.time || "")}</span>
           <span class="daylog-who">[${escXml(item.who || "Máy quầy")}]</span>
-          <span style="color:#0f172a; font-weight:500;">${escXml(item.msg || "")}</span>
+          <span class="u-c-0f172a_fw-500">${escXml(item.msg || "")}</span>
         </div>
       `).join(""));
     }

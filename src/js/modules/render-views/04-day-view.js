@@ -67,7 +67,7 @@ export function buildStaffPrivateDayView(dayObj, slot) {
 export function renderDay(rawDayNum) {
   const dayNum = parseStrictIntIndex(rawDayNum);
   if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31) {
-    return `<div class="card err" style="text-align:center; padding:30px; font-size:15px;">
+    return `<div class="card err u-ta-center_p-30px_fs-15px">
       ⛔ NGÀY ${escXml(String(rawDayNum ?? ""))}/${currentMonth}/${currentYear} KHÔNG TỒN TẠI TRONG THÁNG — ĐÃ KHÓA NHẬP LIỆU.
     </div>`;
   }
@@ -79,7 +79,7 @@ export function renderDay(rawDayNum) {
   const c = (staffViewSlot === -2) ? calcDay(dayNum) : calcDay(dayNum, { m, year: currentYear, month: currentMonth });
 
   if (!c.meta.valid) {
-    return `<div class="card err" style="text-align:center; padding:30px; font-size:15px;">
+    return `<div class="card err u-ta-center_p-30px_fs-15px">
       ⛔ NGÀY ${escXml(String(dayNum))}/${currentMonth}/${currentYear} KHÔNG TỒN TẠI TRONG THÁNG — ĐÃ KHÓA NHẬP LIỆU.
     </div>`;
   }
@@ -141,19 +141,19 @@ export function renderDay(rawDayNum) {
     <div class="day-kpi-strip no-print">
       <div class="day-kpi-box">
         <div class="k-lbl">Tiền mặt bán máy (ERP) — cá nhân</div>
-        <div class="k-val" style="color:#64748b; font-size:13px;">Chưa xác nhận Mã NV</div>
+        <div class="k-val u-c-64748b_fs-13px">Chưa xác nhận Mã NV</div>
       </div>
       <div class="day-kpi-box">
         <div class="k-lbl">Tiền mặt dịch vụ (DV 098) — cá nhân</div>
-        <div class="k-val" style="color:#64748b; font-size:13px;">Chưa xác nhận Mã NV</div>
+        <div class="k-val u-c-64748b_fs-13px">Chưa xác nhận Mã NV</div>
       </div>
       <div class="day-kpi-box">
         <div class="k-lbl">Tiền nộp của bạn</div>
-        <div class="k-val" style="color:#64748b; font-size:13px;">Chưa xác nhận Mã NV</div>
+        <div class="k-val u-c-64748b_fs-13px">Chưa xác nhận Mã NV</div>
       </div>
       <div class="day-kpi-box">
         <div class="k-lbl">Thừa / thiếu của bạn</div>
-        <div class="k-val" style="color:#64748b; font-size:13px;">Chưa xác nhận Mã NV</div>
+        <div class="k-val u-c-64748b_fs-13px">Chưa xác nhận Mã NV</div>
       </div>
     </div>`;
       }
@@ -202,7 +202,7 @@ export function renderDayUploadBarHtml(dv) {
       <span class="day-toolbar-date">📅 Ngày ${dv.c.meta.dateStr} (${dv.c.meta.dowText})</span>
 
       <div class="day-action-dd-wrap">
-        <button type="button" class="btn-white btn-sm" style="border:1px solid #cbd5e1;" ${dv.toolbarDisAttr} data-act-click="toggleDayActionMenu('dayUploadMenu', event)" title="Chọn nạp từng loại báo cáo riêng lẻ (ERP, Thẻ, BCCS2, CK DV)">⬆ Nạp lẻ ▾</button>
+        <button type="button" class="btn-white btn-sm u-b-1px-solid-cbd5e1" ${dv.toolbarDisAttr} data-act-click="toggleDayActionMenu('dayUploadMenu', event)" title="Chọn nạp từng loại báo cáo riêng lẻ (ERP, Thẻ, BCCS2, CK DV)">⬆ Nạp lẻ ▾</button>
         <div class="day-action-menu" id="dayUploadMenu">
           <button type="button" class="day-dd-btn upload-drop-btn" data-upload-day="${dv.dayNum}" data-upload-type="erp" ${dv.toolbarDisAttr} data-act-click="closeDayActionMenus(); openUploadModal(${dv.dayNum},'erp')">
             <span>📱</span><div><strong>Báo cáo ERP (Bán máy)</strong><small>Cột Doanh số bán theo Mã NV 6 số</small></div>
@@ -225,7 +225,7 @@ export function renderDayUploadBarHtml(dv) {
       ${renderSharedPullButton(dv.dayNum, dv.toolbarDisAttr)}
       ${renderManagerLatestReportsBar(dv.dayNum, dv.disAttr)}
 
-      <div style="margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <div class="day-actions u-ml-auto_d-flex_g-6px_ai-33a2">
         <div class="day-action-dd-wrap admin-only-ui">
           <button type="button" class="btn-dark btn-sm" data-act-click="toggleDayActionMenu('dayPrintMenu', event)" title="In Biên bản bàn giao ca hoặc Giấy nộp tiền MB">🖨 In &amp; Báo cáo ▾</button>
           <div class="day-action-menu align-right" id="dayPrintMenu">
@@ -248,10 +248,10 @@ export function renderDayUploadBarHtml(dv) {
             </button>
           </div>
         </div>
-        <button type="button" class="btn-white btn-sm admin-only-ui" id="btnPreLockCheck" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="openPreLockGuardInspect(${dv.dayNum}, ${dv.isLocked ? 'true' : 'false'})" title="Chạy checklist 8 hạng mục kiểm tra trước khi khóa sổ">
+        <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-93c5fd_c-1d4ed8" id="btnPreLockCheck" data-act-click="openPreLockGuardInspect(${dv.dayNum}, ${dv.isLocked ? 'true' : 'false'})" title="Chạy checklist 8 hạng mục kiểm tra trước khi khóa sổ">
           🛡️ Kiểm tra sổ
         </button>
-        <button type="button" class="btn-white btn-sm admin-only-ui" id="btnSendEodNotify" style="border:1px solid #86efac; color:#15803d;" data-act-click="sendManualEndOfDayNotification(${dv.dayNum})" title="Gửi ngay báo cáo chốt tiền cuối ngày + ghi chú nhân viên qua Telegram / Zalo">
+        <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-15803d" id="btnSendEodNotify" data-act-click="sendManualEndOfDayNotification(${dv.dayNum})" title="Gửi ngay báo cáo chốt tiền cuối ngày + ghi chú nhân viên qua Telegram / Zalo">
           📤 Báo cáo
         </button>
         <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white'} btn-sm admin-only-ui" style="${dv.isLocked ? '' : 'border:1px solid #cbd5e1; color:#334155;'}" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
@@ -307,7 +307,7 @@ export function renderDayKpiProgressHtml(dv) {
 
       return `
       <div class="day-checklist-bar no-print">
-        <strong style="color:#475569; margin-right:2px;">📋 Tiến độ chốt ngày:</strong>
+        <strong class="u-c-475569_mr-2px">📋 Tiến độ chốt ngày:</strong>
         <button type="button" class="chk-pill ${repCls}" data-act-click="goChecklistStep(${dv.dayNum}, 1)" title="${repCls === "is-ok" ? "Xem Bảng I" : "Bấm để chọn file báo cáo ERP / BCCS2 nạp ngay"}">${pillHtml(repTxt)}</button>
         <button type="button" class="chk-pill ${cashCls}" data-act-click="goChecklistStep(${dv.dayNum}, 2)" title="Nhảy tới bảng đếm tiền mặt (mục II), tô sáng NV đang lệch">${pillHtml(cashTxt)}</button>
         <button type="button" class="chk-pill ${ckCls}" data-act-click="goChecklistStep(${dv.dayNum}, 3)" title="${hasCkRep ? "Mở bảng chi tiết CK DV" : "Bấm để nạp báo cáo CK DV"}">${pillHtml(ckTxt)}</button>
@@ -331,7 +331,7 @@ export function renderDayKpiProgressHtml(dv) {
     ${dv.isLocked ? `
       <div class="day-locked-banner no-print">
         <span>🔒 Ngày ${dv.dayNum} đã khóa chỉnh sửa — Đang ở chế độ chỉ xem để tránh xóa nhầm dữ liệu.</span>
-        <button class="btn-white btn-sm admin-only-ui" style="border:1px solid #86efac; color:#166534;" data-act-click="toggleDayLock(${dv.dayNum})">🔓 Mở khóa để sửa</button>
+        <button class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-166534" data-act-click="toggleDayLock(${dv.dayNum})">🔓 Mở khóa để sửa</button>
       </div>
     ` : ""}
 
@@ -386,17 +386,17 @@ export function renderDayKpiProgressHtml(dv) {
       const actionBtns = [];
       if (!dv.isLocked && dv.staffDateRestr.allowed) {
         if (dv.staffSoftLocked) {
-          actionBtns.push(`<button type="button" class="btn-white btn-sm" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="unlockMyStaffConfirmToEdit(${dv.dayNum})" title="Gỡ trạng thái đã chốt để sửa lại số liệu ngày ${dv.dayNum}">✏️ Mở sửa lại</button>`);
+          actionBtns.push(`<button type="button" class="btn-white btn-sm u-b-1px-solid-93c5fd_c-1d4ed8" data-act-click="unlockMyStaffConfirmToEdit(${dv.dayNum})" title="Gỡ trạng thái đã chốt để sửa lại số liệu ngày ${dv.dayNum}">✏️ Mở sửa lại</button>`);
           actionBtns.push(`<button type="button" class="btn-blue btn-sm" data-act-click="openStaffSlipModal(${dv.dayNum},${dv.staffViewSlot})" title="Xem trước &amp; In phiếu bàn giao tiền ca của bạn">🖨 In phiếu</button>`);
         } else {
           actionBtns.push(`<button type="button" class="btn-green btn-sm" data-act-click="confirmStaffCashClose()" title="Xác nhận số liệu chốt tiền &amp; tạm khóa sửa cột của bạn">✅ Xác nhận chốt</button>`);
         }
       }
       if (!dv.staffPinned) {
-        actionBtns.push(`<button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" data-act-click="endStaffSession('manual')">🚪 Đổi NV</button>`);
+        actionBtns.push(`<button type="button" class="btn-white btn-sm u-b-1px-solid-fca5a5_c-b91c1c" data-act-click="endStaffSession('manual')">🚪 Đổi NV</button>`);
       } else {
-        actionBtns.push(`<button type="button" class="btn-white btn-sm" style="border:1px solid #93c5fd; color:#1d4ed8;" data-act-click="openCloudChangePwModal()" title="Đổi mật khẩu tài khoản Cloud cá nhân của bạn">🔑 Đổi mật khẩu</button>`);
-        actionBtns.push(`<button type="button" class="btn-white btn-sm" style="border:1px solid #cbd5e1; color:#334155;" data-act-click="signOutFirebaseCloud()" title="Đăng xuất tài khoản Cloud cá nhân trên máy này">⎋ Đăng xuất</button>`);
+        actionBtns.push(`<button type="button" class="btn-white btn-sm u-b-1px-solid-93c5fd_c-1d4ed8" data-act-click="openCloudChangePwModal()" title="Đổi mật khẩu tài khoản Cloud cá nhân của bạn">🔑 Đổi mật khẩu</button>`);
+        actionBtns.push(`<button type="button" class="btn-white btn-sm u-b-1px-solid-cbd5e1_c-334155" data-act-click="signOutFirebaseCloud()" title="Đăng xuất tài khoản Cloud cá nhân trên máy này">⎋ Đăng xuất</button>`);
       }
 
       const subNotice = (!dv.isLocked && !dv.staffDateRestr.allowed)

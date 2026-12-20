@@ -239,27 +239,27 @@ export function ensureCardPickModalEl() {
   el.addEventListener("click", e => { if (e.target === el) closeCardPickModal(); });
   setHtml(el, `
     <div class="modal">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-        <h3 id="cardPickTitle" style="margin:0; color:#1d4ed8;">💳 Khoản thanh toán thẻ trong ngày</h3>
-        <button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-act-click="closeCardPickModal()">✕ Đóng</button>
+      <div class="u-d-flex_jc-space-between-cda5">
+        <h3 id="cardPickTitle" class="u-m-0_c-1d4ed8">💳 Khoản thanh toán thẻ trong ngày</h3>
+        <button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeCardPickModal()">✕ Đóng</button>
       </div>
-      <p id="cardPickSub" style="margin:0 0 8px; color:var(--muted); font-size:13px;"></p>
-      <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
-        <input type="text" id="cardPickSearch" placeholder="🔍 Tìm theo nội dung, mã giao dịch, số tiền hoặc tên NV..." data-act-input="debouncedRenderCardPickModal()" style="flex:1 1 260px; padding:6px 10px; border-radius:6px;" />
-        <label id="cardPickPendWrap" style="font-size:13px; display:flex; gap:5px; align-items:center;"><input type="checkbox" id="cardPickOnlyPending" data-act-change="setCardPickOnlyPending(this.checked)" /> Chỉ hiện yêu cầu chờ duyệt</label>
-        <label id="cardPickUnassignedWrap" style="font-size:13px; display:none; gap:5px; align-items:center;"><input type="checkbox" id="cardPickOnlyUnassigned" data-act-change="setCardPickOnlyUnassigned(this.checked)" /> Chỉ hiện chưa vào bảng</label>
+      <p id="cardPickSub" class="u-m-0-0-8px_c-muted_fs-13px"></p>
+      <div class="u-d-flex_g-8px_mb-8px_fw-w-dde9">
+        <input type="text" id="cardPickSearch" placeholder="🔍 Tìm theo nội dung, mã giao dịch, số tiền hoặc tên NV..." data-act-input="debouncedRenderCardPickModal()" class="u-f-1-1-260px_p-6px-10px_br-6px" />
+        <label id="cardPickPendWrap" class="u-fs-13px_g-5px_ai-center" style="display:flex;"><input type="checkbox" id="cardPickOnlyPending" data-act-change="setCardPickOnlyPending(this.checked)" /> Chỉ hiện yêu cầu chờ duyệt</label>
+        <label id="cardPickUnassignedWrap" class="u-fs-13px_g-5px_ai-center" style="display:none;"><input type="checkbox" id="cardPickOnlyUnassigned" data-act-change="setCardPickOnlyUnassigned(this.checked)" /> Chỉ hiện chưa vào bảng</label>
       </div>
-      <div id="cardPickBatchBar" style="display:none; margin-bottom:8px; padding:7px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; font-size:12.5px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
-      <div class="card-pick-scroll" style="max-height:52vh; overflow:auto; border:1px solid var(--border); border-radius:6px;">
+      <div id="cardPickBatchBar" class="u-mb-8px_p-7px-10px_b-eff6-93fe" style="display:none;"></div>
+      <div class="card-pick-scroll u-mh-52vh_o-auto_b-1px-sol-0ce6">
         <table>
-          <thead><tr><th style="width:38px;">STT</th><th style="width:150px;">Hình thức</th><th class="left">Nội dung / chi tiết giao dịch</th><th style="width:110px;">Số tiền</th><th style="width:130px;">NV đang giữ</th><th id="cardPickActTh" style="width:230px;">Nhận khoản / duyệt</th></tr></thead>
+          <thead><tr><th class="u-w-38px">STT</th><th class="u-w-150px">Hình thức</th><th class="left">Nội dung / chi tiết giao dịch</th><th class="u-w-110px">Số tiền</th><th class="u-w-130px">NV đang giữ</th><th id="cardPickActTh" class="u-w-230px">Nhận khoản / duyệt</th></tr></thead>
           <tbody id="cardPickTbody"></tbody>
         </table>
       </div>
-      <div id="cardPickFooter" style="margin-top:9px; padding:8px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:6px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
-      <div class="modal-footer" style="justify-content:space-between;">
+      <div id="cardPickFooter" class="u-mt-9px_p-8px-10px_b-f8fa-00a4"></div>
+      <div class="modal-footer u-jc-space-between">
         <button type="button" class="btn-blue" id="btnReuploadCard" data-act-click="reuploadCardFromModal()">⬆ Nạp file Thẻ mới</button>
-        <button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeCardPickModal()">Đóng</button>
+        <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeCardPickModal()">Đóng</button>
       </div>
     </div>`);
   document.body.appendChild(el);
@@ -281,8 +281,8 @@ export function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked
       + others.map(c => `<span class="ck-claim-chip">⏳ ${escXml(nameOf(c.slot))} xin nhận</span>`).join("");
   }
   const pendHtml = claims.map(c => `<div class="card-claim-req ${c.dup ? "is-dup" : ""}">⏳ <strong>${escXml(nameOf(c.slot))}</strong> xin nhận${c.dup ? (c.counted ? " (tính tạm)" : " (trùng)") : ""}
-          <span style="display:inline-flex; gap:3px;"><button type="button" class="btn-green btn-sm" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escId}', true)">✓ Duyệt</button><button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escId}', false)">✕ Từ chối</button></span></div>`).join("");
-  if (locked) return pendHtml || `<span style="color:#94a3b8;">—</span>`;
+          <span class="u-d-inline-flex_g-3px"><button type="button" class="btn-green btn-sm" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escId}', true)">✓ Duyệt</button><button type="button" class="btn-white btn-sm u-b-1px-solid-fca5a5_c-b91c1c" ${locked ? "disabled" : ""} data-act-click="managerDecideCardClaim(${dayNum}, ${c.slot}, '${escId}', false)">✕ Từ chối</button></span></div>`).join("");
+  if (locked) return pendHtml || `<span class="u-c-94a3b8">—</span>`;
 
   const sugSlot = it.poolOnly ? resolvePoolCardSuggestedSlot(m, dayNum, it) : -1;
   const quickBtn = (it.poolOnly && sugSlot >= 0 && sugSlot <= 8)
@@ -295,7 +295,7 @@ export function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked
     ? `<select class="ck-assign-sel card-assign-sel" aria-label="Gán khoản thẻ ${fmt(it.amount)} đồng cho nhân viên" data-act-change="managerAssignCard(${dayNum}, '${escId}', this)"><option value="">${selLbl}</option>${opts}</select>`
     : "";
   const unassignBtn = !it.poolOnly
-    ? `<button type="button" class="btn-white btn-sm" style="border:1px solid #cbd5e1; color:#475569;" data-act-click="managerUnassignCardItem(${dayNum}, '${escId}')" title="Gỡ khoản này khỏi ${escXml(nameOf(owner))} về lại danh sách chưa gán">✕ Gỡ</button>`
+    ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-cbd5e1_c-475569" data-act-click="managerUnassignCardItem(${dayNum}, '${escId}')" title="Gỡ khoản này khỏi ${escXml(nameOf(owner))} về lại danh sách chưa gán">✕ Gỡ</button>`
     : "";
   return `${pendHtml}<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;${pendHtml ? " margin-top:4px;" : ""}">${quickBtn}${selHtml}${unassignBtn}</div>`;
 }

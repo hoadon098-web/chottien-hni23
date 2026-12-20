@@ -164,19 +164,19 @@ export function openStaffDiffReasonModal(info) {
   const preKind = oldIsLe ? "le" : (oldReason ? "khac" : "");
   const optStyle = "display:flex; align-items:center; gap:8px; padding:9px 11px; border:1.5px solid #cbd5e1; border-radius:10px; cursor:pointer; font-size:14.5px; font-weight:600; background:#fff;";
   setHtml(bd, `<div class="modal v67-modal">
-    <h3 id="staffDiffReasonTitle" style="margin:0 0 6px; color:${isOver ? "#1d4ed8" : "#b91c1c"};">⚠️ Tiền mặt đang ${isOver ? "THỪA" : "THIẾU"} ${fmt(Math.abs(diff))} đ</h3>
-    <div class="v67-warnbox" style="margin-bottom:10px;">
+    <h3 id="staffDiffReasonTitle" class="u-m-0-0-6px" style="color:${isOver ? "#1d4ed8" : "#b91c1c"};">⚠️ Tiền mặt đang ${isOver ? "THỪA" : "THIẾU"} ${fmt(Math.abs(diff))} đ</h3>
+    <div class="v67-warnbox u-mb-10px">
       <b>${escXml(name)}</b> • Ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}<br>
       Phải nộp: <b>${fmt(chot)} đ</b> • Đã kê mệnh giá: <b>${fmt(nop)} đ</b> • Chênh lệch: <b>${fmtSigned(diff)} đ</b>
     </div>
-    <div style="font-weight:700; font-size:13px; margin-bottom:6px;">Lý do chênh lệch <span style="color:#dc2626;">*</span> (chọn 1 — Quản lý sẽ xem và duyệt)</div>
-    <div style="display:flex; flex-direction:column; gap:6px;">
-      <label class="sdr-opt" style="${optStyle}"><input type="radio" name="staffDiffReasonKind" value="le" ${preKind === "le" ? "checked" : ""} style="width:18px;height:18px;"> ${LE}</label>
-      <label class="sdr-opt" style="${optStyle}"><input type="radio" name="staffDiffReasonKind" value="khac" ${preKind === "khac" ? "checked" : ""} style="width:18px;height:18px;"> Khác (ghi rõ lý do)</label>
+    <div class="u-fw-700_fs-13px_mb-6px">Lý do chênh lệch <span class="u-c-dc2626">*</span> (chọn 1 — Quản lý sẽ xem và duyệt)</div>
+    <div class="u-d-flex_fd-column_g-6px">
+      <label class="sdr-opt" style="${optStyle}"><input type="radio" name="staffDiffReasonKind" value="le" ${preKind === "le" ? "checked" : ""} class="u-w-18px_h-18px"> ${LE}</label>
+      <label class="sdr-opt" style="${optStyle}"><input type="radio" name="staffDiffReasonKind" value="khac" ${preKind === "khac" ? "checked" : ""} class="u-w-18px_h-18px"> Khác (ghi rõ lý do)</label>
     </div>
     <textarea id="staffDiffReasonInput" rows="2" maxlength="280" style="width:100%; box-sizing:border-box; font-size:15px; padding:8px; margin-top:6px; height:76px !important; min-height:0 !important; resize:vertical; border:1.5px solid #cbd5e1; border-radius:10px; ${preKind === "khac" ? "" : "display:none;"}" placeholder="Ghi rõ lý do, VD: khách nợ 200.000đ hẹn mai trả...">${escXml(oldOther)}</textarea>
-    <div id="staffDiffReasonErr" style="color:#dc2626; font-size:12.5px; min-height:16px; margin-top:2px;"></div>
-    <div class="modal-footer" style="margin-top:8px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+    <div id="staffDiffReasonErr" class="u-c-dc2626_fs-12_5px_mh-16-83e4"></div>
+    <div class="modal-footer u-mt-8px_d-flex_g-8px_jc-f-f6e3">
       <button type="button" class="btn-white" data-act-click="closeEl('staffDiffReasonModal')">↩ Quay lại kiểm tra</button>
       <button type="button" class="btn-green" id="btnStaffDiffReasonOk" disabled>✅ Xác nhận chốt tiền &amp; in phiếu</button>
     </div></div>`);

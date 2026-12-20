@@ -1,0 +1,502 @@
+/* Lớp tiện ích thay cho style="..." viết thẳng trong HTML/JS (V22.4).
+ * Mỗi lớp giữ đúng quyền ưu tiên của kiểu nội tuyến cũ: nạp sau cùng và có độ ưu tiên 4 id (:not(#u-) ×4) để thắng mọi
+ * quy tắc thường; quy tắc !important vẫn thắng như trước. Đặt tên theo khai báo: u-<chữ đầu thuộc tính>-<giá trị>.
+ * Kiểu đổi theo dữ liệu (${...}) và thuộc tính JS tự gán (el.style.display...) vẫn để nội tuyến. */
+.u-ai-center_g-4px:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:4px; }
+.u-ai-center_g-4px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:4px; font-size:13px; }
+.u-ai-center_g-6px_c-pointe-2040:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:6px; cursor:pointer; font-weight:600; color:#0f172a; }
+.u-ai-center_g-6px_c-pointe-206b:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:6px; cursor:pointer; font-weight:600; color:#065f46; }
+.u-ai-center_g-6px_c-pointe-6972:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:6px; cursor:pointer; color:#475569; }
+.u-ai-center_g-6px_c-pointe-6c24:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:6px; cursor:pointer; font-weight:700; color:#1e40af; }
+.u-ai-center_g-6px_c-pointe-e4bc:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:6px; cursor:pointer; font-weight:700; color:#b45309; font-size:13px; }
+.u-ai-center_g-6px_c-pointe-ff84:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:6px; cursor:pointer; font-weight:600; font-size:12.5px; }
+.u-ai-center_g-6px_fs-13px-c410:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:6px; font-size:13px; color:#475569; cursor:pointer; margin:4px 0 8px; }
+.u-ai-center_g-8px_c-pointe-2775:not(#u-):not(#u-):not(#u-):not(#u-) { align-items:center; gap:8px; cursor:pointer; font-weight:700; color:#1d4ed8; }
+.u-b-1d4ed8_b-1px-solid-1d4-c3ed:not(#u-):not(#u-):not(#u-):not(#u-) { background:#1d4ed8; border:1px solid #1d4ed8; color:#fff; font-weight:700; }
+.u-b-1d4ed8_bc-1d4ed8_c-fff-f8d9:not(#u-):not(#u-):not(#u-):not(#u-) { background:#1d4ed8; border-color:#1d4ed8; color:#fff; font-size:11.5px; padding:1px 6px; margin-top:1px; }
+.u-b-1px-solid-7dd3fc_c-0369a1:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #7dd3fc; color:#0369a1; }
+.u-b-1px-solid-86efac:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #86efac; }
+.u-b-1px-solid-86efac_c-158-347c:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #86efac; color:#15803d; font-weight:700; }
+.u-b-1px-solid-86efac_c-15803d:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #86efac; color:#15803d; }
+.u-b-1px-solid-86efac_c-166534:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #86efac; color:#166534; }
+.u-b-1px-solid-93c5fd_c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #93c5fd; color:#1d4ed8; }
+.u-b-1px-solid-93c5fd_c-1e3a8a:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #93c5fd; color:#1e3a8a; }
+.u-b-1px-solid-border:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid var(--border); }
+.u-b-1px-solid-border_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid var(--border); color:#475569; }
+.u-b-1px-solid-border_ml-auto:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid var(--border); margin-left:auto; }
+.u-b-1px-solid-cbd5e1:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #cbd5e1; }
+.u-b-1px-solid-cbd5e1_c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #cbd5e1; color:#1d4ed8; }
+.u-b-1px-solid-cbd5e1_c-334155:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #cbd5e1; color:#334155; }
+.u-b-1px-solid-cbd5e1_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #cbd5e1; color:#475569; }
+.u-b-1px-solid-f59e0b_c-92400e:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #f59e0b; color:#92400e; }
+.u-b-1px-solid-fca5a5_c-b91c1c:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #fca5a5; color:#b91c1c; }
+.u-b-1px-solid-fcd34d:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #fcd34d; }
+.u-b-1px-solid-fcd34d_c-92400e:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #fcd34d; color:#92400e; }
+.u-b-1px-solid-fcd34d_c-b45309:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #fcd34d; color:#b45309; }
+.u-b-1px-solid-fecaca_c-b91-0f16:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #fecaca; color:#b91c1c; padding:2px 8px; min-height:28px; font-size:12px; flex-shrink:0; }
+.u-b-1px-solid-fecaca_c-b91c1c:not(#u-):not(#u-):not(#u-):not(#u-) { border:1px solid #fecaca; color:#b91c1c; }
+.u-b-b91c1c:not(#u-):not(#u-):not(#u-):not(#u-) { background:#b91c1c; }
+.u-b-dbeafe_c-1d4ed8_bc-93c5fd:not(#u-):not(#u-):not(#u-):not(#u-) { background:#dbeafe; color:#1d4ed8; border-color:#93c5fd; }
+.u-b-dbeafe_c-1e40af:not(#u-):not(#u-):not(#u-):not(#u-) { background:#dbeafe; color:#1e40af; }
+.u-b-dcfce7_bc-86efac:not(#u-):not(#u-):not(#u-):not(#u-) { background:#dcfce7; border-color:#86efac; }
+.u-b-ecfdf5_b-1px-solid-86e-6edd:not(#u-):not(#u-):not(#u-):not(#u-) { background:#ecfdf5; border:1px solid #86efac; color:#166534; border-radius:7px; padding:6px 9px; margin-bottom:8px; font-weight:600; }
+.u-b-eff6ff_b-1px-solid-bfd-b574:not(#u-):not(#u-):not(#u-):not(#u-) { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 10px; }
+.u-b-eff6ff_bc-bfdbfe:not(#u-):not(#u-):not(#u-):not(#u-) { background:#eff6ff; border-color:#bfdbfe; }
+.u-b-f0fdf4_bc-86efac:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f0fdf4; border-color:#86efac; }
+.u-b-f1f5f9:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f1f5f9; }
+.u-b-f1f5f9_fw-700:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f1f5f9; font-weight:700; }
+.u-b-f8fafc_b-1px-solid-bor-d07e:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:11px; }
+.u-b-f8fafc_b-1px-solid-bor-d9b3:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+.u-b-f8fafc_b-1px-solid-cbd-449d:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f8fafc; border:1px solid #cbd5e1; border-radius:9px; padding:11px 12px; }
+.u-b-f8fafc_b-1px-solid-cbd-99da:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; }
+.u-b-f8fafc_b-1px-solid-e2e-601d:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:13px; color:#334155; }
+.u-b-f8fafc_p-6px-10px_fw-7-ef70:not(#u-):not(#u-):not(#u-):not(#u-) { background:#f8fafc; padding:6px 10px; font-weight:700; font-size:13px; border-bottom:1px solid var(--border); color:#334155; }
+.u-b-faf5ff_bc-e9d5ff:not(#u-):not(#u-):not(#u-):not(#u-) { background:#faf5ff; border-color:#e9d5ff; }
+.u-b-fef2f2:not(#u-):not(#u-):not(#u-):not(#u-) { background:#fef2f2; }
+.u-b-fff_br-12px_mw-420px_p-e1d0:not(#u-):not(#u-):not(#u-):not(#u-) { background:#fff; border-radius:12px; max-width:420px; padding:20px; text-align:center; font-size:15px; line-height:1.5; }
+.u-b-fffbeb_b-1px-solid-fcd-af71:not(#u-):not(#u-):not(#u-):not(#u-) { background:#fffbeb; border:1px solid #fcd34d; color:#92400e; border-radius:8px; padding:8px 10px; font-size:12.5px; line-height:1.45; margin-bottom:10px; }
+.u-b-fffbeb_bc-fcd34d:not(#u-):not(#u-):not(#u-):not(#u-) { background:#fffbeb; border-color:#fcd34d; }
+.u-b-fffbeb_fw-700:not(#u-):not(#u-):not(#u-):not(#u-) { background:#fffbeb; font-weight:700; }
+.u-b-primary_bc-primary:not(#u-):not(#u-):not(#u-):not(#u-) { background:var(--primary); border-color:var(--primary); }
+.u-b-rgb-240-253-244_b-1px-8413:not(#u-):not(#u-):not(#u-):not(#u-) { background: rgb(240, 253, 244); border: 1px solid rgb(134, 239, 172); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+.u-b-rgb-248-250-252_b-1px-d295:not(#u-):not(#u-):not(#u-):not(#u-) { background: rgb(248, 250, 252); border: 1px solid rgb(203, 213, 225); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+.u-bl-1_5px-solid-e2e8f0_pl-9px:not(#u-):not(#u-):not(#u-):not(#u-) { border-left:1.5px solid #e2e8f0; padding-left:9px; }
+.u-c-0369a1_fs-11_5px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#0369a1; font-size:11.5px; }
+.u-c-0369a1_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { color:#0369a1; font-weight:600; }
+.u-c-0f172a:not(#u-):not(#u-):not(#u-):not(#u-) { color:#0f172a; }
+.u-c-0f172a_fw-500:not(#u-):not(#u-):not(#u-):not(#u-) { color:#0f172a; font-weight:500; }
+.u-c-15803d:not(#u-):not(#u-):not(#u-):not(#u-) { color:#15803d; }
+.u-c-15803d_fw-700_b-dcfce7-cfc8:not(#u-):not(#u-):not(#u-):not(#u-) { color:#15803d; font-weight:700; background:#dcfce7; border:1px solid #86efac; padding:2px 7px; border-radius:999px; }
+.u-c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { color:#1d4ed8; }
+.u-c-1d4ed8_m-0-0-6px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#1d4ed8; margin:0 0 6px; }
+.u-c-475569_b-f8fafc_bc-e2e8f0:not(#u-):not(#u-):not(#u-):not(#u-) { color:#475569; background:#f8fafc; border-color:#e2e8f0; }
+.u-c-475569_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { color:#475569; font-weight:600; }
+.u-c-475569_mr-2px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#475569; margin-right:2px; }
+.u-c-64748b:not(#u-):not(#u-):not(#u-):not(#u-) { color:#64748b; }
+.u-c-64748b_fs-11_5px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#64748b; font-size:11.5px; }
+.u-c-64748b_fs-12px_mb-8px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#64748b; font-size:12px; margin-bottom:8px; }
+.u-c-64748b_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#64748b; font-size:13px; }
+.u-c-6d28d9_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#6d28d9; font-size:13px; }
+.u-c-7e22ce:not(#u-):not(#u-):not(#u-):not(#u-) { color:#7e22ce; }
+.u-c-94a3b8:not(#u-):not(#u-):not(#u-):not(#u-) { color:#94a3b8; }
+.u-c-94a3b8_p-10px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#94a3b8; padding:10px; }
+.u-c-b45309:not(#u-):not(#u-):not(#u-):not(#u-) { color:#b45309; }
+.u-c-b45309_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { color:#b45309; font-weight:600; }
+.u-c-b45309_fw-700:not(#u-):not(#u-):not(#u-):not(#u-) { color:#b45309; font-weight:700; }
+.u-c-b91c1c:not(#u-):not(#u-):not(#u-):not(#u-) { color:#b91c1c; }
+.u-c-b91c1c_fs-13px_fw-600-3d3c:not(#u-):not(#u-):not(#u-):not(#u-) { color:#b91c1c; font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px; }
+.u-c-b91c1c_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { color:#b91c1c; font-weight:600; }
+.u-c-b91c1c_fw-600_mh-18px_mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { color:#b91c1c; font-weight:600; min-height:18px; margin-bottom:6px; }
+.u-c-cbd5e1:not(#u-):not(#u-):not(#u-):not(#u-) { color:#cbd5e1; }
+.u-c-dc2626:not(#u-):not(#u-):not(#u-):not(#u-) { color:#dc2626; }
+.u-c-dc2626_fs-12_5px_mh-16-83e4:not(#u-):not(#u-):not(#u-):not(#u-) { color:#dc2626; font-size:12.5px; min-height:16px; margin-top:2px; }
+.u-c-muted:not(#u-):not(#u-):not(#u-):not(#u-) { color:var(--muted); }
+.u-c-muted_fs-11_5px:not(#u-):not(#u-):not(#u-):not(#u-) { color:var(--muted); font-size:11.5px; }
+.u-c-muted_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { color:var(--muted); font-weight:600; }
+.u-c-pointer_ai-center_g-4px:not(#u-):not(#u-):not(#u-):not(#u-) { cursor:pointer; align-items:center; gap:4px; }
+.u-c-pointer_c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { cursor:pointer; color:#1d4ed8; }
+.u-c-pointer_fw-700_c-1d4ed-ae58:not(#u-):not(#u-):not(#u-):not(#u-) { cursor:pointer; font-weight:700; color:#1d4ed8; padding:4px 0; }
+.u-c-primary_td-none_fw-700:not(#u-):not(#u-):not(#u-):not(#u-) { color:var(--primary); text-decoration:none; font-weight:700; }
+.u-d-flex_ai-center_g-5px:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; align-items:center; gap:5px; }
+.u-d-flex_ai-center_g-5px_f-410e:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end; }
+.u-d-flex_ai-center_g-6px:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; align-items:center; gap:6px; }
+.u-d-flex_ai-center_g-8px:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; align-items:center; gap:8px; }
+.u-d-flex_ai-center_g-8px_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.u-d-flex_ai-center_jc-spac-75f5:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.u-d-flex_fd-column_g-6px:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; flex-direction:column; gap:6px; }
+.u-d-flex_fw-wrap_ai-center-856e:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; }
+.u-d-flex_fw-wrap_g-8px_ai-5f6c:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:4px 0; }
+.u-d-flex_fw-wrap_g-8px_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.u-d-flex_g-10px_ai-center-2aff:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+.u-d-flex_g-4px_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:4px; align-items:center; }
+.u-d-flex_g-5px_fs-0:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:5px; flex-shrink:0; }
+.u-d-flex_g-5px_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:5px; flex-wrap:wrap; }
+.u-d-flex_g-6px_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:6px; align-items:center; }
+.u-d-flex_g-6px_ai-center_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.u-d-flex_g-6px_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:6px; flex-wrap:wrap; }
+.u-d-flex_g-6px_fw-wrap_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.u-d-flex_g-6px_jc-flex-end_mt-6px:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:6px; justify-content:flex-end; margin-top:6px; }
+.u-d-flex_g-7px_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:7px; flex-wrap:wrap; }
+.u-d-flex_g-8px_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; align-items:center; }
+.u-d-flex_g-8px_ai-center_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.u-d-flex_g-8px_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; flex-wrap:wrap; }
+.u-d-flex_g-8px_fw-wrap_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.u-d-flex_g-8px_jc-center_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.u-d-flex_g-8px_jc-flex-end_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.u-d-flex_g-8px_mb-8px_fw-w-dde9:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:center; }
+.u-d-flex_g-8px_ml-auto:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; gap:8px; margin-left:auto; }
+.u-d-flex_jc-flex-end_mb-8px:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:flex-end; margin-bottom:8px; }
+.u-d-flex_jc-space-between-0122:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+.u-d-flex_jc-space-between-0725:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+.u-d-flex_jc-space-between-122d:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+.u-d-flex_jc-space-between-1e79:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+.u-d-flex_jc-space-between-7767:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px; }
+.u-d-flex_jc-space-between-995e:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; }
+.u-d-flex_jc-space-between-ae6e:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.u-d-flex_jc-space-between-c5f3:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.u-d-flex_jc-space-between-cda5:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+.u-d-flex_jc-space-between-fcd2:not(#u-):not(#u-):not(#u-):not(#u-) { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; font-size:13px; }
+.u-d-grid_gtc-100px-1fr_g-6-4ae2:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns:100px 1fr; gap:6px; margin-bottom:6px; }
+.u-d-grid_gtc-1fr-1fr_g-8px:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+.u-d-grid_gtc-1fr-1fr_mt-18-ec4d:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns: 1fr 1fr; margin-top:18px; text-align:center; font-size:13.5px; }
+.u-d-grid_gtc-repeat-auto-f-1137:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px; margin-top:8px; }
+.u-d-grid_gtc-repeat-auto-f-2aea:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; align-items:end; margin-top:9px; padding-top:9px; border-top:1px dashed #cbd5e1; }
+.u-d-grid_gtc-repeat-auto-f-8522:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; align-items:end; }
+.u-d-grid_gtc-repeat-auto-f-a211:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:8px; align-items:end; }
+.u-d-grid_gtc-repeat-auto-f-aaef:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; }
+.u-d-grid_gtc-repeat-auto-f-baf0:not(#u-):not(#u-):not(#u-):not(#u-) { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
+.u-d-inline-block_ml-6px_p-5895:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#fef3c7; color:#92400e; }
+.u-d-inline-block_ml-6px_p-7179:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#f1f5f9; color:#475569; }
+.u-d-inline-block_ml-6px_p-d984:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#dcfce7; color:#166534; }
+.u-d-inline-flex_ai-center-4fe4:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-flex; align-items:center; gap:4px; font-size:13px; }
+.u-d-inline-flex_fw-wrap_g-6px:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-flex; flex-wrap:wrap; gap:6px; }
+.u-d-inline-flex_g-3px:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-flex; gap:3px; }
+.u-d-inline-flex_g-4px_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-flex; gap:4px; align-items:center; }
+.u-d-inline-flex_g-5px_ai-c-cea9:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap; }
+.u-d-inline-flex_g-6px_fw-w-2c11:not(#u-):not(#u-):not(#u-):not(#u-) { display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.u-d-none:not(#u-):not(#u-):not(#u-):not(#u-) { display:none; }
+.u-f-1:not(#u-):not(#u-):not(#u-):not(#u-) { flex:1; }
+.u-f-1-1-260px_p-6px-10px_br-6px:not(#u-):not(#u-):not(#u-):not(#u-) { flex:1 1 260px; padding:6px 10px; border-radius:6px; }
+.u-f-1_c-0f172a_ws-pre-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { flex:1; color:#0f172a; white-space:pre-wrap; }
+.u-f-1_mh-120px_mh-46vh_oy-0469:not(#u-):not(#u-):not(#u-):not(#u-) { flex:1; min-height:120px; max-height:46vh; overflow-y:auto; border:1px solid var(--border); border-radius:7px; }
+.u-f-1_mw-220px:not(#u-):not(#u-):not(#u-):not(#u-) { flex:1; min-width:220px; }
+.u-f-1_mw-220px_p-6px-10px_br-6px:not(#u-):not(#u-):not(#u-):not(#u-) { flex:1; min-width:220px; padding:6px 10px; border-radius:6px; }
+.u-fs-11_5px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; }
+.u-fs-11_5px_c-0f172a_fw-90-dfa5:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#0f172a; font-weight:900; letter-spacing:0.4px; }
+.u-fs-11_5px_c-15803d_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#15803d; font-weight:600; }
+.u-fs-11_5px_c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#1d4ed8; }
+.u-fs-11_5px_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#475569; }
+.u-fs-11_5px_c-475569_fs-italic:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#475569; font-style:italic; }
+.u-fs-11_5px_c-475569_mb-8p-6284:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#475569; margin-bottom:8px; line-height:1.45; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:7px 9px; }
+.u-fs-11_5px_c-64748b_mb-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#64748b; margin-bottom:4px; }
+.u-fs-11_5px_c-64748b_mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#64748b; margin-bottom:6px; }
+.u-fs-11_5px_c-64748b_mt-2px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#64748b; margin-top:2px; }
+.u-fs-11_5px_c-64748b_mt-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#64748b; margin-top:4px; }
+.u-fs-11_5px_c-b45309:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:#b45309; }
+.u-fs-11_5px_c-muted:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; color:var(--muted); }
+.u-fs-11_5px_fw-700_c-15803d:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; font-weight:700; color:#15803d; }
+.u-fs-11_5px_fw-800_c-64748-d2e6:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; font-weight:800; color:#64748b; letter-spacing:0.5px; }
+.u-fs-11_5px_mb-8px_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { font-size: 11.5px; margin-bottom: 8px; font-weight: 600; }
+.u-fs-11_5px_mt-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11.5px; margin-top:4px; }
+.u-fs-11px_c-64748b:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11px; color:#64748b; }
+.u-fs-11px_lh-1_25:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11px; line-height:1.25; }
+.u-fs-11px_m-3px-0-6px_fs-italic:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11px; margin:3px 0 6px; font-style:italic; }
+.u-fs-11px_mt-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:11px; margin-top:4px; }
+.u-fs-12_5px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12.5px; }
+.u-fs-12_5px_b-fff:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12.5px; background:#fff; }
+.u-fs-12_5px_lh-1_6:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12.5px; line-height:1.6; }
+.u-fs-12_5px_mb-8px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12.5px; margin-bottom:8px; }
+.u-fs-12_5px_mt-2px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12.5px; margin-top:2px; }
+.u-fs-12px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; }
+.u-fs-12px_c-334155_mt-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; color:#334155; margin-top:4px; }
+.u-fs-12px_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; color:#475569; }
+.u-fs-12px_c-475569_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; color:#475569; font-weight:600; }
+.u-fs-12px_c-64748b_mt-8px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; color:#64748b; margin-top:8px; }
+.u-fs-12px_c-92400e_ws-pre-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; color:#92400e; white-space:pre-wrap; }
+.u-fs-12px_c-muted:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; color:var(--muted); }
+.u-fs-12px_mb-8px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; margin-bottom:8px; }
+.u-fs-12px_mt-2px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; margin-top:2px; }
+.u-fs-12px_mt-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:12px; margin-top:4px; }
+.u-fs-13_5px_fs-italic_mt-3px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13.5px; font-style:italic; margin-top:3px; }
+.u-fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; }
+.u-fs-13px_c-0f172a:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; color:#0f172a; }
+.u-fs-13px_c-15803d:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; color:#15803d; }
+.u-fs-13px_c-64748b:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; color:#64748b; }
+.u-fs-13px_fw-600_mh-18px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; font-weight:600; min-height:18px; }
+.u-fs-13px_fw-600_mh-18px_mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; font-weight:600; min-height:18px; margin-bottom:6px; }
+.u-fs-13px_fw-600_mh-18px_mt-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size: 13px; font-weight: 600; min-height: 18px; margin-top: 4px; }
+.u-fs-13px_fw-600_mh-18px_mt-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; font-weight:600; min-height:18px; margin-top:6px; }
+.u-fs-13px_fw-700_c-0f172a_mb-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; font-weight:700; color:#0f172a; margin-bottom:4px; }
+.u-fs-13px_g-5px_ai-center:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; gap:5px; align-items:center; }
+.u-fs-13px_g-5px_ai-center-cd13:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; gap:5px; align-items:center; white-space:nowrap; }
+.u-fs-13px_lh-1_55:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; line-height:1.55; }
+.u-fs-13px_lh-1_5_c-334155:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; line-height:1.5; color:#334155; }
+.u-fs-13px_mb-8px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:13px; margin-bottom:8px; }
+.u-fs-17px_fw-700_ls-0_4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:17px; font-weight:700; letter-spacing:0.4px; }
+.u-fs-21px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:21px; }
+.u-fs-26px_mb-5px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:26px; margin-bottom:5px; }
+.u-fs-32px_mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:32px; margin-bottom:6px; }
+.u-fs-34px:not(#u-):not(#u-):not(#u-):not(#u-) { font-size:34px; }
+.u-fs-italic_fs-10_5px:not(#u-):not(#u-):not(#u-):not(#u-) { font-style:italic; font-size:10.5px; }
+.u-fs-italic_fs-12px:not(#u-):not(#u-):not(#u-):not(#u-) { font-style:italic; font-size:12px; }
+.u-fw-400_c-64748b:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:400; color:#64748b; }
+.u-fw-400_fs-italic_fs-12px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:400; font-style:italic; font-size:12px; }
+.u-fw-500:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:500; }
+.u-fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:600; }
+.u-fw-600_c-0f172a:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:600; color:#0f172a; }
+.u-fw-600_c-64748b:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:600; color:#64748b; }
+.u-fw-600_c-9a3412_ws-norma-c5d9:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:600; color:#9a3412; white-space:normal; display:inline-block; max-width:180px; text-align:right; }
+.u-fw-600_mb-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:600; margin-bottom:4px; }
+.u-fw-600_mh-18px_mb-8px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:600; min-height:18px; margin-bottom:8px; font-size:13px; }
+.u-fw-700:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; }
+.u-fw-700_b-f8fafc:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; background:#f8fafc; }
+.u-fw-700_c-0f172a_mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; color:#0f172a; margin-bottom:6px; }
+.u-fw-700_c-0f766e:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; color:#0f766e; }
+.u-fw-700_c-166534_mb-4px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; color:#166534; margin-bottom:4px; }
+.u-fw-700_c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; color:#1d4ed8; }
+.u-fw-700_c-92400e:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; color:#92400e; }
+.u-fw-700_fs-13px_mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; font-size:13px; margin-bottom:6px; }
+.u-fw-700_m-10px-0-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; margin:10px 0 6px; }
+.u-fw-700_mb-4px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; margin-bottom:4px; font-size:13px; }
+.u-fw-700_mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; margin-bottom:6px; }
+.u-fw-700_mb-8px_c-0f172a:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; margin-bottom:8px; color:#0f172a; }
+.u-fw-700_mh-20px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; min-height:20px; }
+.u-fw-700_mt-2px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:700; margin-top:2px; }
+.u-fw-800:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:800; }
+.u-fw-800_c-0f172a_mb-8px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { font-weight:800; color:#0f172a; margin-bottom:8px; font-size:13px; }
+.u-gc-1--1_c-b45309_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { grid-column:1/-1; color:#b45309; font-weight:600; }
+.u-h-110px:not(#u-):not(#u-):not(#u-):not(#u-) { height:110px; }
+.u-h-28px:not(#u-):not(#u-):not(#u-):not(#u-) { height:28px; }
+.u-h-46px:not(#u-):not(#u-):not(#u-):not(#u-) { height:46px; }
+.u-h-64px:not(#u-):not(#u-):not(#u-):not(#u-) { height:64px; }
+.u-jc-space-between:not(#u-):not(#u-):not(#u-):not(#u-) { justify-content:space-between; }
+.u-jc-space-between_fw-wrap:not(#u-):not(#u-):not(#u-):not(#u-) { justify-content:space-between; flex-wrap:wrap; }
+.u-jc-space-between_fw-wrap_mt-10px:not(#u-):not(#u-):not(#u-):not(#u-) { justify-content:space-between; flex-wrap:wrap; margin-top:10px; }
+.u-jc-space-between_mt-10px:not(#u-):not(#u-):not(#u-):not(#u-) { justify-content:space-between; margin-top:10px; }
+.u-jc-space-between_mt-12px:not(#u-):not(#u-):not(#u-):not(#u-) { justify-content:space-between; margin-top:12px; }
+.u-m-0:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; }
+.u-m-0-0-10px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; }
+.u-m-0-0-10px_c-0f172a_fs-1-fb32:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; color:#0f172a; font-size:13px; line-height:1.45; }
+.u-m-0-0-10px_c-muted_fs-13-07f3:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.45; }
+.u-m-0-0-10px_c-muted_fs-13-245e:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.48; }
+.u-m-0-0-10px_c-muted_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; color:var(--muted); font-size:13px; }
+.u-m-0-0-10px_fs-12_5px_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; font-size:12.5px; color:#475569; }
+.u-m-0-0-10px_fs-13px_c-1e2-d06c:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; font-size:13px; color:#1e293b; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; line-height:1.45; }
+.u-m-0-0-10px_fs-13px_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; font-size:13px; color:#475569; }
+.u-m-0-0-10px_p-8px-11px_br-115c:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 10px; padding:8px 11px; border-radius:8px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; font-size:13px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.u-m-0-0-12px_c-muted_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 12px; color:var(--muted); font-size:13px; }
+.u-m-0-0-4px_c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 4px; color:#1d4ed8; }
+.u-m-0-0-6px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 6px; }
+.u-m-0-0-6px_c-c2410c:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 6px; color:#c2410c; }
+.u-m-0-0-8px_c-0f172a_fs-13-e849:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 8px; color:#0f172a; font-size:13px; line-height:1.45; }
+.u-m-0-0-8px_c-muted_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0 0 8px; color:var(--muted); font-size:13px; }
+.u-m-0_c-15803d:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; color:#15803d; }
+.u-m-0_c-1d4ed8:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; color:#1d4ed8; }
+.u-m-0_c-6d28d9:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; color:#6d28d9; }
+.u-m-0_c-b45309:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; color:#b45309; }
+.u-m-0_c-b91c1c:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; color:#b91c1c; }
+.u-m-0_c-primary:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; color:var(--primary); }
+.u-m-0_fs-15px_c-1d4ed8_d-f-5a9b:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; font-size:15px; color:#1d4ed8; display:flex; align-items:center; gap:8px; }
+.u-m-0_fs-15px_c-b45309_d-f-519c:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; font-size:15px; color:#b45309; display:flex; align-items:center; gap:8px; }
+.u-m-0_fs-17px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:0; font-size:17px; }
+.u-m-2px-0-4px-18px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:2px 0 4px 18px; }
+.u-m-4px-0-0-18px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:4px 0 0 18px; font-size:13px; }
+.u-m-6px-0-0:not(#u-):not(#u-):not(#u-):not(#u-) { margin:6px 0 0; }
+.u-m-6px-0-0-18px_p-0:not(#u-):not(#u-):not(#u-):not(#u-) { margin:6px 0 0 18px; padding:0; }
+.u-m-6px-0-0_c-475569_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:6px 0 0; color:#475569; font-size:13px; }
+.u-m-6px-0-8px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:6px 0 8px; }
+.u-m-6px-0_p-6px-10px_b-1px-9c09:not(#u-):not(#u-):not(#u-):not(#u-) { margin:6px 0; padding:6px 10px; border:1px solid #bfdbfe; background:#f8fbff; border-radius:6px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.u-m-8px-0-14px_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { margin:8px 0 14px; color:#475569; }
+.u-m-8px-0_d-flex_fd-column_g-6px:not(#u-):not(#u-):not(#u-):not(#u-) { margin:8px 0; display:flex; flex-direction:column; gap:6px; }
+.u-m-8px-0_p-10px_b-1px-sol-28df:not(#u-):not(#u-):not(#u-):not(#u-) { margin:8px 0; padding:10px; border:1px solid #93c5fd; background:#eff6ff; border-radius:8px; }
+.u-m-8px-0_p-10px_b-f8fafc-bc9e:not(#u-):not(#u-):not(#u-):not(#u-) { margin:8px 0; padding:10px; background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; font-size:13px; }
+.u-m-8px-0_p-10px_b-fffbeb-3255:not(#u-):not(#u-):not(#u-):not(#u-) { margin:8px 0; padding:10px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; font-size:13px; }
+.u-mb-0:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:0; }
+.u-mb-10px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:10px; }
+.u-mb-10px_b-1px-solid-bord-2a7c:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:10px; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#ffffff; }
+.u-mb-10px_p-8px-10px_b-fef-0d75:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:10px; padding:8px 10px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:6px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.u-mb-10px_p-8px-12px_b-eff-9129:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:10px; padding:8px 12px; background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; border-radius:6px; font-size:13px; }
+.u-mb-10px_p-8px-12px_b-fef-4102:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:10px; padding:8px 12px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:6px; font-size:13px; font-weight:600; }
+.u-mb-2px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:2px; }
+.u-mb-6px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:6px; }
+.u-mb-6px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:6px; font-size:13px; }
+.u-mb-8px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:8px; }
+.u-mb-8px_d-flex_jc-space-b-b831:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px; }
+.u-mb-8px_p-6px-10px_b-eff6-1b10:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:8px; padding:6px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; font-size:13px; }
+.u-mb-8px_p-6px-10px_b-f0fd-6a12:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:8px; padding:6px 10px; background:#f0fdf4; border:1px solid #86efac; border-radius:6px; font-size:13px; }
+.u-mb-8px_p-7px-10px_b-eff6-93fe:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:8px; padding:7px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; font-size:12.5px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+.u-mb-8px_p-7px-10px_fs-13px_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { margin-bottom:8px; padding:7px 10px; font-size:13px; font-weight:600; }
+.u-mh-290px_oy-auto_b-1px-s-102d:not(#u-):not(#u-):not(#u-):not(#u-) { max-height:290px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; }
+.u-mh-300px_oy-auto_b-1px-s-84eb:not(#u-):not(#u-):not(#u-):not(#u-) { max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; }
+.u-mh-30px_fs-12_5px:not(#u-):not(#u-):not(#u-):not(#u-) { min-height:30px; font-size:12.5px; }
+.u-mh-32px_fs-12_5px:not(#u-):not(#u-):not(#u-):not(#u-) { min-height:32px; font-size:12.5px; }
+.u-mh-42px:not(#u-):not(#u-):not(#u-):not(#u-) { min-height:42px; }
+.u-mh-44px_w-100pct:not(#u-):not(#u-):not(#u-):not(#u-) { min-height:44px; width:100%; }
+.u-mh-46vh_o-auto_b-1px-sol-e90d:not(#u-):not(#u-):not(#u-):not(#u-) { max-height:46vh; overflow:auto; border:1px solid var(--border); border-radius:8px; }
+.u-mh-52vh_o-auto_b-1px-sol-0ce6:not(#u-):not(#u-):not(#u-):not(#u-) { max-height:52vh; overflow:auto; border:1px solid var(--border); border-radius:6px; }
+.u-ml-4px_c-1d4ed8_bc-93c5fd:not(#u-):not(#u-):not(#u-):not(#u-) { margin-left:4px; color:#1d4ed8; border-color:#93c5fd; }
+.u-ml-4px_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { margin-left:4px; color:#475569; }
+.u-ml-auto:not(#u-):not(#u-):not(#u-):not(#u-) { margin-left:auto; }
+.u-ml-auto_ai-center_g-5px-003f:not(#u-):not(#u-):not(#u-):not(#u-) { margin-left:auto; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:#334155; cursor:pointer; }
+.u-ml-auto_b-1px-solid-border:not(#u-):not(#u-):not(#u-):not(#u-) { margin-left:auto; border:1px solid var(--border); }
+.u-ml-auto_d-flex_g-6px_ai-33a2:not(#u-):not(#u-):not(#u-):not(#u-) { margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.u-ml-auto_fs-11_5px_c-4755-467d:not(#u-):not(#u-):not(#u-):not(#u-) { margin-left:auto; font-size:11.5px; color:#475569; font-weight:600; }
+.u-mt-0:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:0; }
+.u-mt-10px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; }
+.u-mt-10px_b-ecfdf5_bc-a7f3-2a12:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
+.u-mt-10px_d-flex_ai-center-f193:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.u-mt-10px_d-flex_fd-column-9a7c:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; display:flex; flex-direction:column; gap:6px; font-size:13px; }
+.u-mt-10px_d-flex_g-7px_ai-3dec:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+.u-mt-10px_d-flex_jc-flex-end:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; display:flex; justify-content:flex-end; }
+.u-mt-10px_d-flex_jc-space-6a80:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.u-mt-10px_fw-wrap_g-8px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; flex-wrap:wrap; gap:8px; }
+.u-mt-10px_p-10px_b-1px-sol-2520:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; padding:10px; border:1px solid #86efac; background:#f0fdf4; border-radius:8px; color:#15803d; font-weight:600; }
+.u-mt-10px_p-10px_b-1px-sol-b8c0:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:10px; padding:10px; border:1px solid #fde68a; background:#fffbeb; border-radius:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.u-mt-12px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:12px; }
+.u-mt-12px_d-flex_g-8px_jc-935b:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.u-mt-12px_jc-space-between:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:12px; justify-content:space-between; }
+.u-mt-12px_p-8px_b-1px-soli-7dfd:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:12px; padding:8px; border:1px solid #fcd34d; background:#fffbeb; border-radius:8px; }
+.u-mt-14px_p-10px_b-1px-sol-2c9f:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:14px; padding:10px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:8px; }
+.u-mt-2px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:2px; }
+.u-mt-2px_fs-12px_c-64748b:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:2px; font-size:12px; color:#64748b; }
+.u-mt-4px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:4px; }
+.u-mt-4px_c-92400e:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:4px; color:#92400e; }
+.u-mt-4px_fs-12px_c-92400e:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:4px; font-size:12px; color:#92400e; }
+.u-mt-5px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:5px; }
+.u-mt-6px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:6px; }
+.u-mt-6px_fs-12_5px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:6px; font-size:12.5px; }
+.u-mt-6px_fs-12_5px_bt-1px-1d6d:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:6px; font-size:12.5px; border-top:1px dashed #cbd5e1; padding-top:4px; }
+.u-mt-6px_fs-13px_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:6px; font-size:13px; font-weight:600; }
+.u-mt-6px_p-6px-8px_b-1px-s-8938:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:6px; padding:6px 8px; border:1px solid #fcd34d; background:#fffbeb; border-radius:6px; font-size:12.5px; }
+.u-mt-8px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; }
+.u-mt-8px_d-flex_ai-center-4341:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px; }
+.u-mt-8px_d-flex_g-8px_jc-f-f6e3:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.u-mt-8px_fs-11_5px_c-47556-b927:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; font-size:11.5px; color:#475569; line-height:1.45; }
+.u-mt-8px_fs-11_5px_c-475569_lh-1_4:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; font-size:11.5px; color:#475569; line-height:1.4; }
+.u-mt-8px_fs-13px_fw-600_d-a208:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+.u-mt-8px_mb-0:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; margin-bottom:0; }
+.u-mt-8px_mb-8px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; margin-bottom:8px; }
+.u-mt-8px_mh-52vh_o-auto_b-eb89:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; max-height:52vh; overflow:auto; border:1px solid var(--border); border-radius:6px; }
+.u-mt-8px_p-8px-10px_b-1px-3d7f:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; padding:8px 10px; border:1px solid #86efac; background:#f0fdf4; border-radius:6px; font-size:13px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.u-mt-8px_p-8px-10px_b-1px-70c9:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; padding:8px 10px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:6px; font-size:13px; }
+.u-mt-8px_p-8px-10px_b-1px-97e7:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; padding:8px 10px; border:1px solid #fcd34d; background:#fffbeb; border-radius:6px; font-size:13px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.u-mt-8px_p-8px_b-warn-bg_br-6px:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; padding:8px; background:var(--warn-bg); border-radius:6px; }
+.u-mt-8px_ta-right:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:8px; text-align:right; }
+.u-mt-9px_d-flex_ai-center-7f81:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:9px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px; }
+.u-mt-9px_p-8px-10px_b-f8fa-00a4:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:9px; padding:8px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:6px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.u-mt-9px_p-8px-10px_b-f8fa-cb40:not(#u-):not(#u-):not(#u-):not(#u-) { margin-top:9px; padding:8px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:6px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+.u-mw-0:not(#u-):not(#u-):not(#u-):not(#u-) { min-width:0; }
+.u-mw-1000px_mh-92vh_oy-auto:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:1000px; max-height:92vh; overflow-y:auto; }
+.u-mw-380px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:380px; }
+.u-mw-400px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:400px; }
+.u-mw-410px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:410px; }
+.u-mw-435px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:435px; }
+.u-mw-440px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:440px; }
+.u-mw-480px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:480px; }
+.u-mw-520px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:520px; }
+.u-mw-560px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:560px; }
+.u-mw-620px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:620px; }
+.u-mw-640px_mh-92vh_oy-auto:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:640px; max-height:92vh; overflow-y:auto; }
+.u-mw-700px_mh-92vh_oy-auto:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:700px; max-height:92vh; overflow-y:auto; }
+.u-mw-720px_mh-90vh_oy-auto:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:720px; max-height:90vh; overflow-y:auto; }
+.u-mw-740px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:740px; }
+.u-mw-760px_mh-93vh_oy-auto:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:760px; max-height:93vh; overflow-y:auto; }
+.u-mw-780px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:780px; }
+.u-mw-860px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:860px; }
+.u-mw-900px_mh-92vh_oy-auto:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:900px; max-height:92vh; overflow-y:auto; }
+.u-mw-940px_mh-92vh_d-flex-4d28:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:940px; max-height:92vh; display:flex; flex-direction:column; }
+.u-mw-980px:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:980px; }
+.u-mw-980px_mh-92vh_d-flex-a2ea:not(#u-):not(#u-):not(#u-):not(#u-) { max-width:980px; max-height:92vh; display:flex; flex-direction:column; }
+.u-o-auto:not(#u-):not(#u-):not(#u-):not(#u-) { overflow:auto; }
+.u-o-auto_mh-30vh:not(#u-):not(#u-):not(#u-):not(#u-) { overflow:auto; max-height:30vh; }
+.u-o-auto_mh-58vh:not(#u-):not(#u-):not(#u-):not(#u-) { overflow:auto; max-height:58vh; }
+.u-ox-auto:not(#u-):not(#u-):not(#u-):not(#u-) { overflow-x:auto; }
+.u-ox-auto_mt-10px:not(#u-):not(#u-):not(#u-):not(#u-) { overflow-x:auto; margin-top:10px; }
+.u-oy-auto_b-1px-solid-bord-dbce:not(#u-):not(#u-):not(#u-):not(#u-) { overflow-y:auto; border:1px solid var(--border); border-radius:6px; }
+.u-p-12px-0:not(#u-):not(#u-):not(#u-):not(#u-) { padding:12px 0; }
+.u-p-14px_c-muted:not(#u-):not(#u-):not(#u-):not(#u-) { padding:14px; color:var(--muted); }
+.u-p-16px_c-muted:not(#u-):not(#u-):not(#u-):not(#u-) { padding:16px; color:var(--muted); }
+.u-p-18px_c-muted:not(#u-):not(#u-):not(#u-):not(#u-) { padding:18px; color:var(--muted); }
+.u-p-20px_ta-center_c-muted:not(#u-):not(#u-):not(#u-):not(#u-) { padding:20px; text-align:center; color:var(--muted); }
+.u-p-26px-18px_ta-center_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { padding:26px 18px; text-align:center; color:#475569; }
+.u-p-28px-16px_ta-center_c-64748b:not(#u-):not(#u-):not(#u-):not(#u-) { padding:28px 16px; text-align:center; color:#64748b; }
+.u-p-2px-8px_mh-24px:not(#u-):not(#u-):not(#u-):not(#u-) { padding:2px 8px; min-height:24px; }
+.u-p-3px-7px_fs-11_5px:not(#u-):not(#u-):not(#u-):not(#u-) { padding:3px 7px; font-size:11.5px; }
+.u-p-3px-8px_br-4px:not(#u-):not(#u-):not(#u-):not(#u-) { padding:3px 8px; border-radius:4px; }
+.u-p-3px-8px_br-4px_b-f1f5f-5553:not(#u-):not(#u-):not(#u-):not(#u-) { padding:3px 8px; border-radius:4px; background:#f1f5f9; color:#475569; font-weight:700; }
+.u-p-3px-8px_br-5px:not(#u-):not(#u-):not(#u-):not(#u-) { padding:3px 8px; border-radius:5px; }
+.u-p-3px-9px_br-5px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { padding:3px 9px; border-radius:5px; font-size:13px; }
+.u-p-6px-10px_br-6px:not(#u-):not(#u-):not(#u-):not(#u-) { padding:6px 10px; border-radius:6px; }
+.u-pl-18px_m-0:not(#u-):not(#u-):not(#u-):not(#u-) { padding-left:18px; margin:0; }
+.u-pl-18px_m-0-0-10px:not(#u-):not(#u-):not(#u-):not(#u-) { padding-left:18px; margin:0 0 10px; }
+.u-ta-center:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; }
+.u-ta-center_c-94a3b8:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; color:#94a3b8; }
+.u-ta-center_fs-italic:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; font-style:italic; }
+.u-ta-center_fs-italic_c-475569:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; font-style:italic; color:#475569; }
+.u-ta-center_fw-600:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; font-weight:600; }
+.u-ta-center_fw-700:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; font-weight:700; }
+.u-ta-center_m-8px-0-12px:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; margin:8px 0 12px; }
+.u-ta-center_p-26px_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; padding:26px; font-size:13px; }
+.u-ta-center_p-30px_fs-15px:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:center; padding:30px; font-size:15px; }
+.u-ta-left:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:left; }
+.u-ta-left_p-5px:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:left; padding:5px; }
+.u-ta-left_pl-14px_fs-10px_c-334155:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:left; padding-left:14px; font-size:10px; color:#334155; }
+.u-ta-right:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:right; }
+.u-ta-right_fs-10_5px_lh-1_25:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:right; font-size:10.5px; line-height:1.25; }
+.u-ta-right_fs-10px_c-334155:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:right; font-size:10px; color:#334155; }
+.u-ta-right_fw-700_bt-1px-s-f618:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:right; font-weight:700; border-top:1px solid #64748b; }
+.u-ta-right_fw-700_fs-italic:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:right; font-weight:700; font-style:italic; }
+.u-ta-right_p-5px:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:right; padding:5px; }
+.u-ta-right_ws-nowrap:not(#u-):not(#u-):not(#u-):not(#u-) { text-align:right; white-space:nowrap; }
+.u-w-100pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:100%; }
+.u-w-100pct_bc-collapse:not(#u-):not(#u-):not(#u-):not(#u-) { width:100%; border-collapse:collapse; }
+.u-w-100pct_bc-collapse_fs-13px:not(#u-):not(#u-):not(#u-):not(#u-) { width:100%; border-collapse:collapse; font-size:13px; }
+.u-w-100pct_p-10px_fs-13px_br-8px:not(#u-):not(#u-):not(#u-):not(#u-) { width:100%; padding:10px; font-size:13px; border-radius:8px; }
+.u-w-105px:not(#u-):not(#u-):not(#u-):not(#u-) { width:105px; }
+.u-w-108px:not(#u-):not(#u-):not(#u-):not(#u-) { width:108px; }
+.u-w-110px:not(#u-):not(#u-):not(#u-):not(#u-) { width:110px; }
+.u-w-110px_mw-110px_ta-right:not(#u-):not(#u-):not(#u-):not(#u-) { width:110px; min-width:110px; text-align:right; }
+.u-w-112px:not(#u-):not(#u-):not(#u-):not(#u-) { width:112px; }
+.u-w-115px:not(#u-):not(#u-):not(#u-):not(#u-) { width:115px; }
+.u-w-118px:not(#u-):not(#u-):not(#u-):not(#u-) { width:118px; }
+.u-w-120px:not(#u-):not(#u-):not(#u-):not(#u-) { width:120px; }
+.u-w-125px:not(#u-):not(#u-):not(#u-):not(#u-) { width:125px; }
+.u-w-128px:not(#u-):not(#u-):not(#u-):not(#u-) { width:128px; }
+.u-w-12pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:12%; }
+.u-w-130px:not(#u-):not(#u-):not(#u-):not(#u-) { width:130px; }
+.u-w-135px:not(#u-):not(#u-):not(#u-):not(#u-) { width:135px; }
+.u-w-150px:not(#u-):not(#u-):not(#u-):not(#u-) { width:150px; }
+.u-w-155px:not(#u-):not(#u-):not(#u-):not(#u-) { width:155px; }
+.u-w-158px:not(#u-):not(#u-):not(#u-):not(#u-) { width:158px; }
+.u-w-170px:not(#u-):not(#u-):not(#u-):not(#u-) { width:170px; }
+.u-w-180px:not(#u-):not(#u-):not(#u-):not(#u-) { width:180px; }
+.u-w-18px_h-18px:not(#u-):not(#u-):not(#u-):not(#u-) { width:18px; height:18px; }
+.u-w-210px:not(#u-):not(#u-):not(#u-):not(#u-) { width:210px; }
+.u-w-215px:not(#u-):not(#u-):not(#u-):not(#u-) { width:215px; }
+.u-w-230px:not(#u-):not(#u-):not(#u-):not(#u-) { width:230px; }
+.u-w-24pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:24%; }
+.u-w-26pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:26%; }
+.u-w-34pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:34%; }
+.u-w-36pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:36%; }
+.u-w-36px:not(#u-):not(#u-):not(#u-):not(#u-) { width:36px; }
+.u-w-37pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:37%; }
+.u-w-38pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:38%; }
+.u-w-38px:not(#u-):not(#u-):not(#u-):not(#u-) { width:38px; }
+.u-w-40px:not(#u-):not(#u-):not(#u-):not(#u-) { width:40px; }
+.u-w-42pct:not(#u-):not(#u-):not(#u-):not(#u-) { width:42%; }
+.u-w-48px:not(#u-):not(#u-):not(#u-):not(#u-) { width:48px; }
+.u-w-50px:not(#u-):not(#u-):not(#u-):not(#u-) { width:50px; }
+.u-w-52px:not(#u-):not(#u-):not(#u-):not(#u-) { width:52px; }
+.u-w-52px_mw-52px_ta-center:not(#u-):not(#u-):not(#u-):not(#u-) { width:52px; min-width:52px; text-align:center; }
+.u-w-54px:not(#u-):not(#u-):not(#u-):not(#u-) { width:54px; }
+.u-w-54px_mw-54px_ta-center:not(#u-):not(#u-):not(#u-):not(#u-) { width:54px; min-width:54px; text-align:center; }
+.u-w-56px:not(#u-):not(#u-):not(#u-):not(#u-) { width:56px; }
+.u-w-58px:not(#u-):not(#u-):not(#u-):not(#u-) { width:58px; }
+.u-w-60px:not(#u-):not(#u-):not(#u-):not(#u-) { width:60px; }
+.u-w-62px:not(#u-):not(#u-):not(#u-):not(#u-) { width:62px; }
+.u-w-62px_ta-center:not(#u-):not(#u-):not(#u-):not(#u-) { width:62px; text-align:center; }
+.u-w-64px:not(#u-):not(#u-):not(#u-):not(#u-) { width:64px; }
+.u-w-66px:not(#u-):not(#u-):not(#u-):not(#u-) { width:66px; }
+.u-w-70px:not(#u-):not(#u-):not(#u-):not(#u-) { width:70px; }
+.u-w-74px:not(#u-):not(#u-):not(#u-):not(#u-) { width:74px; }
+.u-w-74px_ta-center:not(#u-):not(#u-):not(#u-):not(#u-) { width:74px; text-align:center; }
+.u-w-76px:not(#u-):not(#u-):not(#u-):not(#u-) { width:76px; }
+.u-w-80px:not(#u-):not(#u-):not(#u-):not(#u-) { width:80px; }
+.u-w-92px:not(#u-):not(#u-):not(#u-):not(#u-) { width:92px; }
+.u-w-auto:not(#u-):not(#u-):not(#u-):not(#u-) { width:auto; }
+.u-w-auto_m-0:not(#u-):not(#u-):not(#u-):not(#u-) { width:auto; margin:0; }
+.u-w-auto_mw-138px:not(#u-):not(#u-):not(#u-):not(#u-) { width:auto; min-width:138px; }
+.u-w-auto_mw-64px:not(#u-):not(#u-):not(#u-):not(#u-) { width:auto; min-width:64px; }
+.u-w-auto_mw-auto:not(#u-):not(#u-):not(#u-):not(#u-) { width:auto; min-width:auto; }
+.u-w-auto_mw-auto_t-scale-1_15:not(#u-):not(#u-):not(#u-):not(#u-) { width:auto; min-width:auto; transform:scale(1.15); }
+.u-wb-break-word:not(#u-):not(#u-):not(#u-):not(#u-) { word-break:break-word; }
+.u-ws-normal:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; }
+.u-ws-normal_fs-12px:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; font-size:12px; }
+.u-ws-normal_fw-600_c-0f172a:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; font-weight:600; color:#0f172a; }
+.u-ws-normal_wb-break-word:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; word-break:break-word; }
+.u-ws-normal_wb-break-word-08a3:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; word-break:break-word; font-size:11.5px; }
+.u-ws-normal_wb-break-word_c-334155:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; word-break:break-word; color:#334155; }
+.u-ws-normal_wb-break-word_fs-12px:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; word-break:break-word; font-size:12px; }
+.u-ws-normal_wb-break-word_lh-1_45:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:normal; word-break:break-word; line-height:1.45; }
+.u-ws-nowrap:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:nowrap; }
+.u-ws-pre-wrap_fs-11px:not(#u-):not(#u-):not(#u-):not(#u-) { white-space:pre-wrap; font-size:11px; }

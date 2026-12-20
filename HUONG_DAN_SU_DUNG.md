@@ -249,6 +249,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V22.4` | 12/2026 | Dọn gọn phần giao diện bên trong. Màn hình, màu sắc, bản in giữ nguyên như cũ. Cách dùng không đổi. |
 | `V22.3` | 12/2026 | App tải nhẹ hơn khoảng 30% khi mở trên web. File `index.html` lấy từ nút **Tải bộ file đưa lên Web** vẫn mở được một mình qua `file://` như trước. Cách dùng không đổi. |
 | `V22.2` | 12/2026 | Bản bổ sung kiểu dữ liệu cho mã đồng bộ Cloud bên trong, không đổi cách dùng. |
 | `V22.1` | 12/2026 | Bản sắp lại cấu trúc mã nguồn bên trong, không đổi cách dùng. |

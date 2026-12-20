@@ -374,7 +374,7 @@ export function openBccsCcqModal(dayNum) {
   if (desc) {
     setHtml(desc, locked
       ? `🔒 <strong>Ngày ${dayNum} đang khóa sổ (chỉ xem).</strong> Phát hiện <strong>${list.length}</strong> mục (tổng <strong>${fmt(totalAmt)} đ</strong>) từ báo cáo BCCS2.`
-      : `Phát hiện <strong>${list.length}</strong> dòng <strong>"Chuyển chủ quyền không cấp SIM"</strong> (tổng <strong style="color:#1d4ed8;">${fmt(totalAmt)} đ</strong>) trong báo cáo BCCS2 không tự nhận diện vào nhân viên. Hãy tích chọn và chọn nhân viên thực hiện để <strong>cộng thêm vào ô DV 098</strong>:`);
+      : `Phát hiện <strong>${list.length}</strong> dòng <strong>"Chuyển chủ quyền không cấp SIM"</strong> (tổng <strong class="u-c-1d4ed8">${fmt(totalAmt)} đ</strong>) trong báo cáo BCCS2 không tự nhận diện vào nhân viên. Hãy tích chọn và chọn nhân viên thực hiện để <strong>cộng thêm vào ô DV 098</strong>:`);
   }
 
   const isStaffCcq = isStaffCloudAccount();
@@ -389,13 +389,13 @@ export function openBccsCcqModal(dayNum) {
         : (it.status === "pending" || it.status === "applied");
       const curSel = (it.status === "applied" && it.assignedStaffIdx >= 0) ? it.assignedStaffIdx : (isStaffCcq && myCcqIdx >= 0 ? myCcqIdx : -1);
       const hintTxt = (it.hintStaffIdx >= 0 && m.staff[it.hintStaffIdx])
-        ? `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">Gợi ý gần nhất trong file: <strong>${escXml(getDayStaffName(m, dayNum, it.hintStaffIdx))}</strong></div>`
+        ? `<div class="u-fs-11_5px_c-64748b_mt-2px">Gợi ý gần nhất trong file: <strong>${escXml(getDayStaffName(m, dayNum, it.hintStaffIdx))}</strong></div>`
         : "";
       const statusBadge = it.status === "applied" && it.assignedStaffIdx >= 0
-        ? `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#dcfce7; color:#166534;">✓ Đã cộng → ${escXml(getDayStaffName(m, dayNum, it.assignedStaffIdx))}</span>`
+        ? `<span class="u-d-inline-block_ml-6px_p-d984">✓ Đã cộng → ${escXml(getDayStaffName(m, dayNum, it.assignedStaffIdx))}</span>`
         : (it.status === "skipped"
-            ? `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#f1f5f9; color:#475569;">Đang bỏ qua</span>`
-            : `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#fef3c7; color:#92400e;">Chưa cộng</span>`);
+            ? `<span class="u-d-inline-block_ml-6px_p-7179">Đang bỏ qua</span>`
+            : `<span class="u-d-inline-block_ml-6px_p-5895">Chưa cộng</span>`);
 
       let staffOpts = "";
       if (isStaffCcq) {
@@ -420,12 +420,12 @@ export function openBccsCcqModal(dayNum) {
 
       return `
         <tr>
-          <td class="center"><input type="checkbox" class="bccs-ccq-chk" data-idx="${idx}" ${isChecked ? "checked" : ""} ${rowLocked ? "disabled" : ""} data-act-change="onBccsCcqChkToggle(${idx}, this.checked)" style="width:auto; min-width:auto; transform:scale(1.15);" /></td>
-          <td class="left" style="white-space:normal; word-break:break-word;">
+          <td class="center"><input type="checkbox" class="bccs-ccq-chk u-w-auto_mw-auto_t-scale-1_15" data-idx="${idx}" ${isChecked ? "checked" : ""} ${rowLocked ? "disabled" : ""} data-act-change="onBccsCcqChkToggle(${idx}, this.checked)" /></td>
+          <td class="left u-ws-normal_wb-break-word">
             <strong>${escXml(it.label || "Chuyển chủ quyền không cấp SIM")}</strong>${statusBadge}
             ${hintTxt}
           </td>
-          <td><strong style="color:#1d4ed8;">${fmt(it.amount)}</strong></td>
+          <td><strong class="u-c-1d4ed8">${fmt(it.amount)}</strong></td>
           <td><select class="bccs-ccq-staff yellow-input" data-idx="${idx}" ${rowLocked || !isChecked || isStaffCcq ? "disabled" : ""}>${staffOpts}</select></td>
         </tr>
       `;

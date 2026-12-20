@@ -28,20 +28,20 @@ export function renderDebtMergeBar(dayNum, c, d, disAttr, isStaffRole) {
   const btnOk = !isStaffRole && !d.locked;
   const laterDay = findDebtMergeTargetDay(dayNum);
   if (laterDay) {
-    return `<div class="debt-merge-bar is-carried" style="margin-top:8px; padding:8px 10px; border:1px solid #bfdbfe; background:#eff6ff; border-radius:6px; font-size:13px;">ℹ️ Công nợ ngày này chưa nộp, được <strong>gộp vào giấy nộp Ngày ${laterDay}</strong> (<a href="#" data-act-click="@prevent switchTab('day-${laterDay}')">mở Ngày ${laterDay}</a>).</div>`;
+    return `<div class="debt-merge-bar is-carried u-mt-8px_p-8px-10px_b-1px-70c9">ℹ️ Công nợ ngày này chưa nộp, được <strong>gộp vào giấy nộp Ngày ${laterDay}</strong> (<a href="#" data-act-click="@prevent switchTab('day-${laterDay}')">mở Ngày ${laterDay}</a>).</div>`;
   }
   const prevMonthNote = c.debtChainHitsPrevMonth
-    ? `<div style="margin-top:4px; font-size:12px; color:#92400e;">⚠️ Công nợ có phần <strong>tồn tháng trước</strong>: số tờ tiền của tháng trước không nằm trong tháng này, kiểm tra lại số tờ khi chia.</div>` : "";
+    ? `<div class="u-mt-4px_fs-12px_c-92400e">⚠️ Công nợ có phần <strong>tồn tháng trước</strong>: số tờ tiền của tháng trước không nằm trong tháng này, kiểm tra lại số tờ khi chia.</div>` : "";
   if (c.debtMerged) {
-    return `<div class="debt-merge-bar is-on" style="margin-top:8px; padding:8px 10px; border:1px solid #86efac; background:#f0fdf4; border-radius:6px; font-size:13px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    return `<div class="debt-merge-bar is-on u-mt-8px_p-8px-10px_b-1px-3d7f">
       <span>🔗 Mục V đang <strong>GỘP công nợ</strong>: chia tờ tiền của ngày <strong>${escXml(daysTxt)}</strong> theo tổng công nợ ERP <strong>${fmt(c.splitTargetBM)} đ</strong> • DV 098 <strong>${fmt(c.splitTargetDV)} đ</strong>${c.debtMergeMode === "" ? " (tự động)" : ""}.</span>
-      ${btnOk ? `<button type="button" class="btn-white btn-sm admin-only-ui" style="margin-left:auto; border:1px solid var(--border);" ${disAttr} data-act-click="setDebtMergeMode(${dayNum},'off')" title="Phiếu nộp chỉ chia tiền mặt của riêng ngày này">✂️ Chỉ nộp tiền trong ngày</button>` : ""}
+      ${btnOk ? `<button type="button" class="btn-white btn-sm admin-only-ui u-ml-auto_b-1px-solid-border" ${disAttr} data-act-click="setDebtMergeMode(${dayNum},'off')" title="Phiếu nộp chỉ chia tiền mặt của riêng ngày này">✂️ Chỉ nộp tiền trong ngày</button>` : ""}
       ${prevMonthNote}
     </div>`;
   }
-  return `<div class="debt-merge-bar is-off" style="margin-top:8px; padding:8px 10px; border:1px solid #fcd34d; background:#fffbeb; border-radius:6px; font-size:13px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+  return `<div class="debt-merge-bar is-off u-mt-8px_p-8px-10px_b-1px-97e7">
     <span>💡 Có công nợ N-1/N-2 chưa nộp (ngày ${escXml(daysTxt)}). Mục V đang chỉ chia tiền <strong>trong ngày</strong>.</span>
-    ${btnOk ? `<button type="button" class="btn-blue btn-sm admin-only-ui" style="margin-left:auto;" ${disAttr} data-act-click="setDebtMergeMode(${dayNum},'on')" title="Cộng tờ tiền các ngày chưa nộp và chia theo tổng công nợ">🔗 Gộp công nợ vào giấy nộp</button>` : ""}
+    ${btnOk ? `<button type="button" class="btn-blue btn-sm admin-only-ui u-ml-auto" ${disAttr} data-act-click="setDebtMergeMode(${dayNum},'on')" title="Cộng tờ tiền các ngày chưa nộp và chia theo tổng công nợ">🔗 Gộp công nợ vào giấy nộp</button>` : ""}
     ${prevMonthNote}
   </div>`;
 }
@@ -61,17 +61,17 @@ export function renderDebtMergeSlipNote(dayNum, c) {
   // Ngày này đã được gộp vào phiếu của ngày sau? (VD Thứ 7 không nộp -> gộp vào phiếu Chủ nhật)
   const nx = findDebtMergeTargetDay(dayNum);
   if (nx) {
-    return `<div class="no-print debt-merge-carried" style="margin-bottom:8px; padding:6px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; font-size:13px;">ℹ️ Tiền ngày này chưa nộp, đã được <strong>gộp vào giấy nộp Ngày ${nx}</strong> (<a href="#" data-act-click="@prevent switchTab('day-${nx}')">mở Ngày ${nx}</a>). Không cần in phiếu riêng ngày này.</div>`;
+    return `<div class="no-print debt-merge-carried u-mb-8px_p-6px-10px_b-eff6-1b10">ℹ️ Tiền ngày này chưa nộp, đã được <strong>gộp vào giấy nộp Ngày ${nx}</strong> (<a href="#" data-act-click="@prevent switchTab('day-${nx}')">mở Ngày ${nx}</a>). Không cần in phiếu riêng ngày này.</div>`;
   }
   if (c && c.debtMerged) {
-    return `<div class="no-print debt-merge-on" style="margin-bottom:8px; padding:6px 10px; background:#f0fdf4; border:1px solid #86efac; border-radius:6px; font-size:13px;">🔗 Giấy nộp gộp công nợ ngày <strong>${escXml(c.debtChainDays.join(", "))}</strong>: tổng tờ tiền các ngày này, chia theo ERP ${fmt(c.splitTargetBM)} đ • DV 098 ${fmt(c.splitTargetDV)} đ.</div>`;
+    return `<div class="no-print debt-merge-on u-mb-8px_p-6px-10px_b-f0fd-6a12">🔗 Giấy nộp gộp công nợ ngày <strong>${escXml(c.debtChainDays.join(", "))}</strong>: tổng tờ tiền các ngày này, chia theo ERP ${fmt(c.splitTargetBM)} đ • DV 098 ${fmt(c.splitTargetDV)} đ.</div>`;
   }
   return "";
 }
 
 export function renderMergeView() {
   if (isStaffCloudAccount()) {
-    return `<div class="card warn" style="text-align:center; padding:26px; font-size:13px;">🛡️ Mục <strong>Nộp gộp tiền nhiều ngày (Giấy nộp tiền MB)</strong> chỉ dành cho tài khoản Quản lý.</div>`;
+    return `<div class="card warn u-ta-center_p-26px_fs-13px">🛡️ Mục <strong>Nộp gộp tiền nhiều ngày (Giấy nộp tiền MB)</strong> chỉ dành cho tài khoản Quản lý.</div>`;
   }
   const m = ensureMonth();
   const maxDay = new Date(currentYear, currentMonth, 0).getDate();
@@ -113,17 +113,17 @@ export function renderMergeView() {
     <div class="card no-print">
       <div class="card-title">
         <span>Nộp gộp nhiều ngày — giấy nộp tiền ngân hàng MB</span>
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <div class="u-d-flex_g-6px_ai-center_fw-wrap">
           <label>Từ ngày:</label>
-          <input type="number" min="1" max="${maxDay}" data-no-smart-zero="1" data-fid="merge-from" class="yellow-input" style="width:62px;" value="${f}" data-act-change="updMergeRange('mergeFrom',this.value)" />
+          <input type="number" min="1" max="${maxDay}" data-no-smart-zero="1" data-fid="merge-from" class="yellow-input u-w-62px" value="${f}" data-act-change="updMergeRange('mergeFrom',this.value)" />
           <label>Đến ngày:</label>
-          <input type="number" min="1" max="${maxDay}" data-no-smart-zero="1" data-fid="merge-to" class="yellow-input" style="width:62px;" value="${t}" data-act-change="updMergeRange('mergeTo',this.value)" />
+          <input type="number" min="1" max="${maxDay}" data-no-smart-zero="1" data-fid="merge-to" class="yellow-input u-w-62px" value="${t}" data-act-change="updMergeRange('mergeTo',this.value)" />
           <button class="btn-blue btn-sm admin-only-ui" data-act-click="autoFillMergeRemainingToDV(${f},${t})" title="Tự động điền toàn bộ số tờ còn lại vào phiếu Dịch vụ">⇄ Bù phần còn lại → DV</button>
-          <button class="btn-white btn-sm admin-only-ui" style="border:1px solid var(--border);" data-act-click="resetMergeSplit()">Đặt lại mặc định</button>
+          <button class="btn-white btn-sm admin-only-ui u-b-1px-solid-border" data-act-click="resetMergeSplit()">Đặt lại mặc định</button>
           <button class="btn-dark btn-sm" data-act-click="printSlips()">🖨 In 2 Phiếu Gộp MB</button>
         </div>
       </div>
-      <div style="font-size:13px;">
+      <div class="u-fs-13px">
         Khoảng gộp: <strong>${rangeLabel}</strong> |
         Tổng phải nộp BM: <strong>${fmt(targetBM)} đ</strong> |
         Tổng phải nộp DV: <strong>${fmt(targetDV)} đ</strong> |
@@ -166,7 +166,7 @@ export function renderMergeView() {
 
 export function renderAuditView() {
   if (isStaffCloudAccount()) {
-    return `<div class="card"><div class="card-title"><span>🔒 Chỉ Quản lý / Admin</span></div><div style="padding:14px;color:var(--muted);">Chức năng Kiểm tra 31N chỉ dành cho Quản lý / Admin.</div></div>`;
+    return `<div class="card"><div class="card-title"><span>🔒 Chỉ Quản lý / Admin</span></div><div class="u-p-14px_c-muted">Chức năng Kiểm tra 31N chỉ dành cho Quản lý / Admin.</div></div>`;
   }
   const m = ensureMonth();
   let rows = "";
@@ -215,7 +215,7 @@ export function renderAuditView() {
     }
 
     rows += `<tr>
-      <td class="center"><a href="#" style="color:var(--primary); text-decoration:none; font-weight:700;" data-act-click="@prevent switchTab('day-${i}')">Ngày ${i}</a></td>
+      <td class="center"><a href="#" class="u-c-primary_td-none_fw-700" data-act-click="@prevent switchTab('day-${i}')">Ngày ${i}</a></td>
       <td class="center">${c.meta.dowText}</td>
       <td class="center"><span class="audit-lock-badge ${isLocked ? 'is-locked' : 'is-open'}">${isLocked ? '🔒 Khóa' : '🔓 Mở'}</span></td>
       <td>${fmt(c.tongBM)}</td>
@@ -235,7 +235,7 @@ export function renderAuditView() {
         const sum = buildDayNoteSummary(m, i, d, isStAudit ? myStAuditIdx : -1);
         if (!isStAudit) return sum.mgrLines.length ? escXml(sum.mgrLines.join("\n")) : "";
         const snParts = sum.staff.map(formatStaffNoteLine);
-        return snParts.length ? `<div style="color:#0369a1; font-size:11.5px;">${escXml(snParts.join("\n"))}</div>` : "";
+        return snParts.length ? `<div class="u-c-0369a1_fs-11_5px">${escXml(snParts.join("\n"))}</div>` : "";
       })()}</td>
     </tr>`;
   }
@@ -262,9 +262,9 @@ export function renderAuditView() {
     <div class="card">
       <div class="card-title">
         <span>✅ KIỂM TRA NHANH 31 NGÀY — THÁNG ${String(currentMonth).padStart(2, "0")}/${currentYear} (Ngưỡng TM 50.000đ • Đối soát CK DV &amp; Kê tiền nộp)</span>
-        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <div class="u-d-flex_g-8px_ai-center_fw-wrap">
           <button type="button" class="btn-green btn-sm admin-only-ui" data-act-click="lockAllPastDays()" title="Khóa sổ tất cả các ngày trước hôm nay trong tháng để nhân viên không sửa nhầm dữ liệu cũ">🔒 Khóa tất cả ngày trước hôm nay</button>
-          <span class="${getDiffClass(sumDiff)}" style="padding:3px 9px; border-radius:5px; font-size:13px;">Tổng thừa/thiếu tháng: ${fmtSigned(sumDiff)} đ</span>
+          <span class="${getDiffClass(sumDiff)} u-p-3px-9px_br-5px_fs-13px">Tổng thừa/thiếu tháng: ${fmtSigned(sumDiff)} đ</span>
         </div>
       </div>
       <table class="audit-table">

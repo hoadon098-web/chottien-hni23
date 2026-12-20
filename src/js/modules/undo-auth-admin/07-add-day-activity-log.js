@@ -59,12 +59,12 @@ export function openActAsStaffPicker() {
     el.addEventListener("click", ev => { if (ev.target === el) el.classList.remove("open"); });
     document.body.appendChild(el);
   }
-  setHtml(el, `<div class="modal" style="max-width:440px;">
-    <h3 style="margin:0 0 6px; color:#c2410c;">👤 Làm việc thay nhân viên — Ngày ${dayNum}/${currentMonth}/${currentYear}</h3>
-    <p style="margin:0 0 10px; font-size:12.5px; color:#475569;">Mở đúng giao diện nhân viên của người được chọn: nhập số, kê mệnh giá, nhận khoản lên hộ, xác nhận chốt tiền.
+  setHtml(el, `<div class="modal u-mw-440px">
+    <h3 class="u-m-0-0-6px_c-c2410c">👤 Làm việc thay nhân viên — Ngày ${dayNum}/${currentMonth}/${currentYear}</h3>
+    <p class="u-m-0-0-10px_fs-12_5px_c-475569">Mở đúng giao diện nhân viên của người được chọn: nhập số, kê mệnh giá, nhận khoản lên hộ, xác nhận chốt tiền.
       Khác <em>Xem thử</em>: <strong>số liệu được LƯU &amp; ĐỒNG BỘ thật</strong>, nhật ký ngày ghi rõ "QL làm thay".</p>
-    <div class="act-as-list">${list.length ? list.map(x => `<button type="button" class="act-as-item" data-act-click="enterActAsStaff(${x.i})"><strong>${escXml(x.name)}</strong><small>${x.code ? "Mã " + escXml(x.code) : "#" + (x.i + 1)}</small></button>`).join("") : `<div style="color:#94a3b8; padding:10px;">Chưa có nhân sự nào — vào ⚙️ Cài đặt tháng → Nhân sự.</div>`}</div>
-    <div class="modal-footer"><button type="button" class="btn-white" style="border:1px solid var(--border);" data-act-click="closeEl('actAsStaffModal')">Đóng</button></div>
+    <div class="act-as-list">${list.length ? list.map(x => `<button type="button" class="act-as-item" data-act-click="enterActAsStaff(${x.i})"><strong>${escXml(x.name)}</strong><small>${x.code ? "Mã " + escXml(x.code) : "#" + (x.i + 1)}</small></button>`).join("") : `<div class="u-c-94a3b8_p-10px">Chưa có nhân sự nào — vào ⚙️ Cài đặt tháng → Nhân sự.</div>`}</div>
+    <div class="modal-footer"><button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeEl('actAsStaffModal')">Đóng</button></div>
   </div>`);
   el.classList.add("open");
 }
@@ -112,7 +112,7 @@ export function renderActAsBanner() {
   const m = ensureMonth();
   const dayNum = String(currentTab).startsWith("day-") ? Number(String(currentTab).replace("day-", "")) : 1;
   setHtml(bar, `<span>👤 <strong>Quản lý đang làm việc thay NV ${escXml(getDayStaffName(m, dayNum, managerActAsStaffSlot))}</strong> — mọi số nhập <strong>được lưu &amp; đồng bộ thật</strong> như nhân viên tự nhập (nhật ký ghi "QL làm thay").</span>
-    <div style="display:flex; gap:6px; flex-wrap:wrap;"><button type="button" class="btn-white btn-sm" data-act-click="openActAsStaffPicker()"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span> Đổi NV khác</button><button type="button" class="btn-dark btn-sm" data-act-click="exitActAsStaff()"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span> Về Quản lý</button></div>`);
+    <div class="u-d-flex_g-6px_fw-wrap"><button type="button" class="btn-white btn-sm" data-act-click="openActAsStaffPicker()"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span> Đổi NV khác</button><button type="button" class="btn-dark btn-sm" data-act-click="exitActAsStaff()"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span> Về Quản lý</button></div>`);
   bar.style.display = "flex";
   document.body.classList.add("acting-as-staff");
 }

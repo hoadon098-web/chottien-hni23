@@ -29,7 +29,7 @@ export function renderActiveSessionsModalBody() {
       : (r === "manager" ? `<span class="role-badge-pill is-manager">👑 Quản lý</span>` : `<span class="role-badge-pill is-staff">👤 Nhân viên</span>`);
     const loginNm = displayLoginName(it.by || "?");
     const cachedFull = it.uid && activeRoleNamesCache[it.uid] ? String(activeRoleNamesCache[it.uid]) : "";
-    const fullSuffix = cachedFull && cachedFull.toLowerCase() !== loginNm.toLowerCase() ? ` <span class="cfg-muted" style="font-weight:500;">(${escXml(cachedFull)})</span>` : "";
+    const fullSuffix = cachedFull && cachedFull.toLowerCase() !== loginNm.toLowerCase() ? ` <span class="cfg-muted u-fw-500">(${escXml(cachedFull)})</span>` : "";
     const tags = [];
     if (r === "staff") {
       if (Number.isInteger(Number(it.staffSlot)) && Number(it.staffSlot) >= 0) {
@@ -65,7 +65,7 @@ export function renderActiveSessionsModalBody() {
             <span class="as-dot${isOn ? "" : " is-off"}" aria-hidden="true"></span>
             <span>${escXml(loginNm)}${fullSuffix}</span>
             ${rolePill}
-            ${it.isSelf ? `<span class="as-tag" style="background:#dbeafe; color:#1d4ed8; border-color:#93c5fd;">Máy này</span>` : ""}
+            ${it.isSelf ? `<span class="as-tag u-b-dbeafe_c-1d4ed8_bc-93c5fd">Máy này</span>` : ""}
           </div>
           ${kickBtn}
         </div>
@@ -80,9 +80,9 @@ export function renderActiveSessionsModalBody() {
   };
   const onlineHtml = sum.onlineList.length
     ? sum.onlineList.map(it => renderCard(it, true)).join("")
-    : `<div class="v67-empty" style="color:#475569; background:#f8fafc; border-color:#e2e8f0;">Hiện chưa ghi nhận thiết bị nào đang hoạt động.</div>`;
+    : `<div class="v67-empty u-c-475569_b-f8fafc_bc-e2e8f0">Hiện chưa ghi nhận thiết bị nào đang hoạt động.</div>`;
   const offlineHtml = sum.offlineList.length
-    ? `<details class="as-off-details"><summary><span class="st-dot st-dot--off" aria-hidden="true"></span>Thiết bị đã đăng xuất / mất kết nối gần đây (${sum.offlineList.length})</summary><div class="as-list" style="margin-top:8px;">${sum.offlineList.slice(0, 20).map(it => renderCard(it, false)).join("")}</div></details>`
+    ? `<details class="as-off-details"><summary><span class="st-dot st-dot--off" aria-hidden="true"></span>Thiết bị đã đăng xuất / mất kết nối gần đây (${sum.offlineList.length})</summary><div class="as-list u-mt-8px">${sum.offlineList.slice(0, 20).map(it => renderCard(it, false)).join("")}</div></details>`
     : "";
   setHtml(wrap, `
     <div class="as-summary-bar">
@@ -163,6 +163,6 @@ export async function openActiveSessionsModal() {
     refreshActiveSessionsUI();
   } catch (err) {
     const wrap = document.getElementById("activeSessionsModalBody");
-    if (wrap) setHtml(wrap, `<div style="color:#b91c1c;">✖ Không đọc được danh sách thiết bị đang đăng nhập: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra kết nối mạng hoặc Firebase Rules (nhánh <code>devices</code>).</div>`);
+    if (wrap) setHtml(wrap, `<div class="u-c-b91c1c">✖ Không đọc được danh sách thiết bị đang đăng nhập: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra kết nối mạng hoặc Firebase Rules (nhánh <code>devices</code>).</div>`);
   }
 }

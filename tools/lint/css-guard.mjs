@@ -3,6 +3,10 @@
 //  2. Số `!important` của từng file chỉ được giảm, không được tăng (so với css-baseline.json).
 //  3. Số nhóm selector lặp lại (cùng selector, cùng @media, trong 1 file) chỉ được giảm.
 //  4. Không dùng lại token cũ --v64-* / --v682-* (đã gộp thành --ui-*).
+//  5. V22.4: CSS không được bắt theo chuỗi kiểu nội tuyến ([style*=...]) — gắn lớp cho phần tử thay vì dò chuỗi style.
+//  6. V22.4: số thuộc tính style="..." viết thẳng trong src/html + src/js/modules chỉ được giảm (trừ file sinh Excel/XML
+//     và module thuần). Kiểu cố định đặt bằng lớp (src/css/utilities.css hoặc file CSS theo vai trò); chỉ để nội tuyến
+//     giá trị đổi theo dữ liệu (${...}) và thuộc tính JS tự gán.
 // Chạy: node css-guard.mjs            (kiểm tra)
 //       node css-guard.mjs --update   (ghi lại mốc sau khi đã dọn bớt)
 import fs from "node:fs";
@@ -13,6 +17,28 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
 const CSS_DIR = path.join(ROOT, "src/css");
 const BASELINE = path.join(HERE, "css-baseline.json");
+const INLINE_DIRS = [path.join(ROOT, "src/html"), path.join(ROOT, "src/js/modules")];
+const INLINE_SKIP = /(export-excel|upload-parse-files-p2|[\\/]pure[\\/])/;
+
+function listFiles(dir) {
+  const out = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const full = path.join(dir, name);
+    if (fs.statSync(full).isDirectory()) out.push(...listFiles(full));
+    else if (/\.(html|js)$/.test(name)) out.push(full);
+  }
+  return out;
+}
+
+// Đếm thuộc tính style="..." / style='...' (kể cả dạng \" trong chuỗi JS).
+export function countInlineStyles() {
+  let n = 0;
+  for (const dir of INLINE_DIRS) for (const f of listFiles(dir)) {
+    if (INLINE_SKIP.test(f)) continue;
+    n += (fs.readFileSync(f, "utf8").match(/\sstyle=\\?["']/g) || []).length;
+  }
+  return n;
+}
 
 function listCss(dir, rel = "") {
   const out = [];
@@ -77,7 +103,8 @@ export function measure(css) {
   }
   const duplicates = [...seen.values()].filter((n) => n > 1).length;
   const legacyTokens = (clean.match(/--v(64|682)-[\w-]+/g) || []).length;
-  return { important, duplicates, legacyTokens };
+  const styleAttrSelectors = (clean.match(/\[\s*style\s*[*^$|~]?=/gi) || []).length;
+  return { important, duplicates, legacyTokens, styleAttrSelectors };
 }
 
 function main() {
@@ -88,6 +115,7 @@ function main() {
   if (update) {
     const data = { _comment: "Mốc CSS: số !important và nhóm selector lặp của từng file chỉ được giảm. Cập nhật: node css-guard.mjs --update", files: {} };
     for (const f of files) data.files[f] = { important: now[f].important, duplicates: now[f].duplicates };
+    data.inlineStyles = countInlineStyles();
     fs.writeFileSync(BASELINE, JSON.stringify(data, null, 2) + "\n");
     console.log(`Đã ghi mốc cho ${files.length} file CSS.`);
     return;
@@ -101,13 +129,18 @@ function main() {
     if (m.important > b.important) errors.push(`${f}: !important tăng ${b.important} → ${m.important}. Hãy sửa đúng chỗ thay vì đè thêm.`);
     if (m.duplicates > b.duplicates) errors.push(`${f}: nhóm selector lặp tăng ${b.duplicates} → ${m.duplicates}. Gộp vào rule có sẵn.`);
     if (m.legacyTokens) errors.push(`${f}: còn ${m.legacyTokens} token cũ --v64-*/--v682-* — dùng --ui-*.`);
+    if (m.styleAttrSelectors) errors.push(`${f}: có ${m.styleAttrSelectors} selector dò chuỗi kiểu nội tuyến [style...] — gắn lớp cho phần tử thay vì dò style.`);
   }
+  const baseAll = JSON.parse(fs.readFileSync(BASELINE, "utf8"));
+  const inline = countInlineStyles();
+  const inlineBase = Number.isFinite(baseAll.inlineStyles) ? baseAll.inlineStyles : 0;
+  if (inline > inlineBase) errors.push(`style="..." nội tuyến tăng ${inlineBase} → ${inline}. Kiểu cố định hãy đặt bằng lớp CSS (src/css/utilities.css hoặc file CSS theo vai trò).`);
   const tot = Object.values(now).reduce((a, m) => ({ important: a.important + m.important, duplicates: a.duplicates + m.duplicates }), { important: 0, duplicates: 0 });
   if (errors.length) {
     console.error("CSS guard: LỖI\n - " + errors.join("\n - "));
     process.exit(1);
   }
-  console.log(`CSS guard: OK — ${files.length} file, ${tot.important} !important, ${tot.duplicates} nhóm selector lặp (không tăng so với mốc).`);
+  console.log(`CSS guard: OK — ${files.length} file, ${tot.important} !important, ${tot.duplicates} nhóm selector lặp, ${inline} style="..." nội tuyến (không tăng so với mốc), 0 selector [style...].`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

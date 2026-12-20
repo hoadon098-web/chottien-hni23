@@ -115,6 +115,26 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V22.4
+
+Bản dọn CSS / giao diện tận gốc (không đổi dữ liệu, không đổi cách tính tiền, giao diện và bản in giữ nguyên):
+
+- **Bỏ `style="..."` viết thẳng (1.065 → 115 chỗ):** kiểu cố định trong `src/html/body.html` và template JS chuyển sang lớp CSS trong file mới `src/css/utilities.css` (498 lớp, đặt tên theo khai báo, vd `u-fw-600_mb-4px`). 115 chỗ còn lại đều phải để nội tuyến:
+  - giá trị đổi theo dữ liệu (`${...}`: độ rộng thanh %, màu theo trạng thái, màu từng NV);
+  - thuộc tính JS tự gán lúc chạy (`el.style.display` bật/tắt, `color` của dòng báo lỗi…);
+  - nhãn `<label>` mà JS ẩn/hiện bằng cách xóa `display`.
+- **Lớp tiện ích giữ đúng quyền ưu tiên của kiểu nội tuyến cũ:** `utilities.css` nạp sau cùng và mỗi lớp có độ ưu tiên 4 id (`:not(#u-)` ×4), nên thắng mọi quy tắc thường như `style="..."` trước đây, còn quy tắc `!important` vẫn thắng như cũ.
+- **Gỡ gốc các luật CSS dò chuỗi `style` (16 → 0 selector `[style*=...]`):**
+  - Phần tử được gắn lớp có tên theo vai trò thay cho dò chuỗi: `.day-actions` (cụm nút thao tác ngày trên điện thoại), `.detail-scroll` (bảng chi tiết thẻ / CK DV), `.tbl-scroll` (khung cuộn bảng trong hộp thoại).
+  - Nút 🔒 khóa file: JS gán thẳng `inline-flex`, bỏ luật đổi `inline-block` → `inline-flex !important`.
+  - Ô "NV chưa xác nhận" ở bảng I ghi thẳng màu `#64748b`, bỏ luật `!important` đè màu.
+  - Xóa 2 luật không còn tác dụng (kiểu nội tuyến luôn thắng nên luật không bao giờ áp được): đổi màu chữ `#94a3b8` trong app và ẩn `display:none` trong cụm nút đầu trang.
+- **`!important` 269 → 266.** Phần còn lại vẫn cần thiết (đè thuộc tính JS gán, quy tắc in, trạng thái thao tác). Lớp tiện ích có độ ưu tiên như kiểu nội tuyến nên không làm `!important` nào thành thừa thêm.
+- **Cổng chặn mới trong `tools/lint/css-guard.mjs` (chạy trong CI):** cấm selector `[style...]`, và số `style="..."` nội tuyến trong `src/html` + `src/js/modules` chỉ được giảm (mốc `inlineStyles` trong `tools/lint/css-baseline.json`; trừ file sinh Excel/XML và module thuần).
+- **Cách kiểm giao diện giữ nguyên:** dựng bản V22.3 và V22.4, chạy cùng một luồng trên app thật (QL, nạp 4 file báo cáo mẫu, khổ 1366 và 390; ngày trống, bảng tổng hợp sau nạp, ngày có số liệu, menu tính năng; mỗi trạng thái thêm hộp thoại mở, nút nổi, vai trò NV, chế độ in), so toàn bộ `getComputedStyle` của khoảng 2.700 phần tử kể cả `::before` / `::after`. Kết quả khớp hết, chỉ lệch khung hình của hiệu ứng đang chạy (chuông rung, nút nhấp nháy). Bài axe-core T9-03 / T9-04 đạt.
+- **Dung lượng:** `index.html` 417 → 421 KB gzip (+4 KB cho `utilities.css`), vẫn dưới ngân sách 450 KB.
+- **CSP `style-src` vẫn để `'unsafe-inline'`:** bỏ được cần viết lại phần in (biên bản bàn giao tạo thẻ `<style>` theo khổ giấy, in PDF chép CSS vào khung in) và công cụ tờ rơi sang `CSSStyleSheet`, cùng 115 kiểu theo dữ liệu sang CSSOM. Rủi ro hỏng bản in cao, lợi ích bảo mật thấp vì `script-src` đã khóa chặt (không có `'unsafe-inline'`), nên để thành việc riêng.
+
 ## Điểm mới V22.3
 
 Bản giảm dung lượng và dọn mã (không đổi dữ liệu, không đổi cách tính tiền, giao diện giữ nguyên):
@@ -142,17 +162,6 @@ Bản nâng kiểu dữ liệu cho lớp đồng bộ (không đổi dữ liệu
 - **Khóa số `any` chỉ được giảm:** `tools/lint/typecheck.mjs` đếm chữ `any` trong JSDoc của từng file `cloud-sync/` + `state/` và so với `tools/lint/any-baseline.json`. File nào tăng thì CI báo lỗi. Đã giảm thì chạy `node typecheck.mjs --update-baseline` để khóa mức mới.
 - Phần `any` còn lại chủ yếu là nút JSON đọc thẳng từ Firebase (`Record<string, any>`) và vài biến trạng thái mang nhiều dạng giá trị (vd `cloudStaffPinnedSlot`: `null`, `"*"` hoặc số cột).
 
-## Điểm mới V22.1
-
-Bản tái cấu trúc tầng (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
-
-- **Bỏ hẳn cổng gọi ngược (121 → 0):** xóa `core/ports.js` và `ports-bind.js`. Mọi module giờ import thẳng nhau và đồ thị import vẫn **không có vòng nào**. Kiểu của mọi lời gọi đi thẳng theo hàm thật, không còn lớp gắn hàm lúc nạp app.
-- **Đợt 1, hàm dữ liệu xuống tầng lõi:** các hàm hỏi trạng thái được nhiều nơi dùng chuyển vào `core/`: vai trò phiên (`core/session-role.js`: `isRealStaffAccount`, `isStaffCloudAccount`, `isManagerActingAsStaff`…), NV đang sửa (`core/staff-self-edit.js`: `getActiveStaffSelfEditIdx`, `getStaffWriterSlots`…), cấu hình Cloud (`core/cloud-config.js`: `getSavedCloudConfig`, `getCloudStoreId`, `safeStorageSet`…), và `isDayLocked` vào `core/02-month-day-calc.js`.
-- **Đợt 2, 10 tín hiệu thay cho gọi ngược (`core/signals.js`):** tầng dưới (dữ liệu, đồng bộ, phiên đăng nhập) không gọi thẳng hàm vẽ giao diện / đẩy Cloud nữa mà phát tín hiệu: `render`, `renderTabs`, `cloudStatus`, `cloudPushNow`, `cloudPushSoon`, `localChanged`, `staffDirty`, `cloudVersion`, `cloudReconnected`, `storageFull`. Module tầng trên tự đăng ký nghe (`onSignal`) ngay trong file của mình. Tín hiệu chạy đồng bộ, nên thứ tự làm việc y như trước.
-- **Đợt 3, tách file nhiều tầng:** file vừa có hàm tầng thấp (hỏi trạng thái, tính toán) vừa có hàm tầng cao (hộp thoại, vẽ lại) được tách thành các file nhỏ cùng thư mục, mỗi file một tầng (tên file theo hàm chính, vd `undo-auth-admin/06-end-staff-session.js`). Hàm nhỏ bị kẹp giữa hai tầng được chuyển sang file cùng thư mục mà nó làm việc cùng nhiều nhất. Tổng cộng 42 file mới.
-- **Khối tải lười tự khai báo:** mỗi file thuộc khối tải lười ghi `// @chunk reports|export|admin` ở dòng đầu (`bundle-modules.mjs`, `bundle-test.mjs` đọc dòng này), không còn danh sách tên file trong công cụ build.
-- **Luật J mới:** cấm vòng import, cấm dùng lại `core/ports.js` / `ports-bind.js`; tên tín hiệu phải nằm trong danh sách của `core/signals.js`, mỗi tín hiệu được phát phải có nơi nghe và mỗi tín hiệu trong danh sách phải còn nơi phát.
-
 ## Lịch sử phiên bản cũ hơn
 
-Lịch sử phát hành từ `V21.0` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.
+Lịch sử phát hành từ `V22.1` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.

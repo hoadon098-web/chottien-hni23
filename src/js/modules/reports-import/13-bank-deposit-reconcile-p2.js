@@ -55,24 +55,24 @@ export function renderBankReconcileBody() {
     && (f.status === "all" || (f.status === "ok" ? r.st.startsWith("ok") : !r.st.startsWith("ok"))));
 
   const pendingHtml = bankRecPendingFiles.length ? `
-    <div style="margin:8px 0; padding:10px; border:1px solid #93c5fd; background:#eff6ff; border-radius:8px;">
-      <div style="font-weight:700; margin-bottom:6px;">Đã đọc ${bankRecPendingFiles.length} file — kiểm tra tài khoản rồi bấm Lưu:</div>
+    <div class="u-m-8px-0_p-10px_b-1px-sol-28df">
+      <div class="u-fw-700_mb-6px">Đã đọc ${bankRecPendingFiles.length} file — kiểm tra tài khoản rồi bấm Lưu:</div>
       ${bankRecPendingFiles.map((pf, i) => {
         const tt = pf.deposits.filter(x => !x.crm), cr = pf.deposits.filter(x => x.crm);
         const range = pf.fromP && pf.toP ? `${String(pf.fromP.d).padStart(2, "0")}/${String(pf.fromP.mo).padStart(2, "0")} → ${String(pf.toP.d).padStart(2, "0")}/${String(pf.toP.mo).padStart(2, "0")}/${pf.toP.y}` : "";
-        return `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:4px 0; border-top:${i ? "1px dashed #bfdbfe" : "0"};">
-          <span style="flex:1; min-width:220px;">📄 <strong>${escXml(pf.fileName)}</strong>${range ? ` • ${range}` : ""}<br>
+        return `<div class="u-d-flex_fw-wrap_g-8px_ai-5f6c" style="border-top:${i ? "1px dashed #bfdbfe" : "0"};">
+          <span class="u-f-1_mw-220px">📄 <strong>${escXml(pf.fileName)}</strong>${range ? ` • ${range}` : ""}<br>
             <small>${tt.length} lần nộp tại quầy (${fmt(tt.reduce((a, x) => a + x.amt, 0))} đ)${cr.length ? ` • ${cr.length} lần nộp CRM (${fmt(cr.reduce((a, x) => a + x.amt, 0))} đ)` : ""}${pf.otherCredits ? ` • bỏ qua ${pf.otherCredits} khoản khách chuyển khoản` : ""}</small></span>
-          <label style="display:inline-flex; align-items:center; gap:4px;">Tài khoản:
-            <select style="width:auto;" data-act-change="setBankRecPendingAccount(${i}, this.value)">
+          <label class="u-ai-center_g-4px" style="display:inline-flex;">Tài khoản:
+            <select class="u-w-auto" data-act-change="setBankRecPendingAccount(${i}, this.value)">
               <option value="bm" ${pf.account === "bm" ? "selected" : ""}>Bán máy (ERP)</option>
               <option value="dv" ${pf.account === "dv" ? "selected" : ""}>Dịch vụ (DV 098)</option>
             </select></label>
           <small style="color:${pf.uncertain ? "#b45309; font-weight:700" : "#64748b"};">${pf.uncertain ? "⚠️ " : ""}Tự nhận: ${escXml(pf.guessReason)}</small>
         </div>`;
       }).join("")}
-      <div style="display:flex; gap:6px; justify-content:flex-end; margin-top:6px;">
-        <button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-act-click="clearBankRecPendingFiles()">Hủy</button>
+      <div class="u-d-flex_g-6px_jc-flex-end_mt-6px">
+        <button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="clearBankRecPendingFiles()">Hủy</button>
         <button type="button" class="btn-blue btn-sm" data-act-click="saveBankRecPendingFiles()">💾 Lưu &amp; đối chiếu</button>
       </div>
     </div>` : "";
@@ -83,44 +83,44 @@ export function renderBankReconcileBody() {
     const d = x.tt + x.crm - x.slip;
     const showCrm = acc === "dv" || x.crm !== 0;
     return `<div class="summary-kpi-item"><div class="sk-lbl">TK ${bankAccLabel(acc)}</div>
-      <div style="font-size:12.5px; line-height:1.6;">Giấy nộp: <strong>${fmt(x.slip)}</strong> đ<br>Nộp tại quầy: <strong>${fmt(x.tt)}</strong> đ${showCrm ? `<br>Nộp CRM: <strong>${fmt(x.crm)}</strong> đ` : ""}<br>
+      <div class="u-fs-12_5px_lh-1_6">Giấy nộp: <strong>${fmt(x.slip)}</strong> đ<br>Nộp tại quầy: <strong>${fmt(x.tt)}</strong> đ${showCrm ? `<br>Nộp CRM: <strong>${fmt(x.crm)}</strong> đ` : ""}<br>
       <span style="color:${d === 0 ? "#15803d" : "#b45309"};">Chênh (tiền vào − giấy nộp): <strong>${fmtSigned(d)}</strong> đ</span></div></div>`;
   };
   const c = rec.counts;
   const summaryHtml = bd ? `
-    <div class="summary-kpi-grid" style="margin-top:6px;">
+    <div class="summary-kpi-grid u-mt-6px">
       ${totCard("bm")}${totCard("dv")}
       <div class="summary-kpi-item"><div class="sk-lbl">Trạng thái giấy nộp</div>
-        <div style="font-size:12.5px; line-height:1.6;">✅ Khớp: <strong>${c.ok}</strong><br>⚠️ Lệch: <strong>${c.diff}</strong><br>🚨 Chưa thấy tiền vào: <strong>${c.missing}</strong><br>⏳ Chờ sao kê: <strong>${c.pending + c.nodata}</strong></div></div>
+        <div class="u-fs-12_5px_lh-1_6">✅ Khớp: <strong>${c.ok}</strong><br>⚠️ Lệch: <strong>${c.diff}</strong><br>🚨 Chưa thấy tiền vào: <strong>${c.missing}</strong><br>⏳ Chờ sao kê: <strong>${c.pending + c.nodata}</strong></div></div>
     </div>
-    <div style="font-size:11.5px; color:#64748b; margin-top:4px;">Tổng chỉ tính tiền vào trong tháng này. Sao kê đã nạp: ${escXml(bd.files.join(", ") || "—")}${bd.cov.bm ? ` • TK Bán máy tới ngày ${Math.min(bd.cov.bm, 31)}` : ""}${bd.cov.dv ? ` • TK Dịch vụ tới ngày ${Math.min(bd.cov.dv, 31)}` : ""}</div>` : `
-    <div style="margin:8px 0; padding:10px; background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; font-size:13px;">
+    <div class="u-fs-11_5px_c-64748b_mt-4px">Tổng chỉ tính tiền vào trong tháng này. Sao kê đã nạp: ${escXml(bd.files.join(", ") || "—")}${bd.cov.bm ? ` • TK Bán máy tới ngày ${Math.min(bd.cov.bm, 31)}` : ""}${bd.cov.dv ? ` • TK Dịch vụ tới ngày ${Math.min(bd.cov.dv, 31)}` : ""}</div>` : `
+    <div class="u-m-8px-0_p-10px_b-f8fafc-bc9e">
       Chưa nạp sao kê cho tháng này. Tải <strong>Báo cáo chi tiết số dư tài khoản ngân hàng của siêu thị</strong> (chọn nhiều ngày cũng được) của <strong>TK Bán máy</strong> và <strong>TK Dịch vụ</strong>, rồi chọn cả 2 file ở nút bên dưới.
       App chỉ lấy tiền <strong>nộp tại quầy (mã TT…)</strong> và <strong>nộp CRM</strong>; tiền khách chuyển khoản vào TK Dịch vụ được bỏ qua.</div>`;
 
   const depCell = (r) => {
-    if (!r.deps.length) return `<span style="color:#94a3b8;">—</span>`;
+    if (!r.deps.length) return `<span class="u-c-94a3b8">—</span>`;
     return r.deps.map(x => `${x.crm ? "🏧 CRM " : ""}<strong>${fmt(x.amt)}</strong> <small>${bankDepDateLabel(x)}${x.ref ? ` • ${escXml(x.ref)}` : ""}</small>`).join("<br>")
       + (r.st === "ok_group" ? `<br><small>(nộp chung cho ngày ${r.groupDays.join(", ")})</small>` : "");
   };
   const tableHtml = bd || rec.rows.length ? `
-    <div class="msearch-toolbar" style="margin-top:10px; flex-wrap:wrap; gap:8px;">
-      <label>Tài khoản: <select style="width:auto;" data-act-change="setBankRecFilter('acc', this.value)">
+    <div class="msearch-toolbar u-mt-10px_fw-wrap_g-8px">
+      <label>Tài khoản: <select class="u-w-auto" data-act-change="setBankRecFilter('acc', this.value)">
         <option value="all" ${f.acc === "all" ? "selected" : ""}>Cả 2</option>
         <option value="bm" ${f.acc === "bm" ? "selected" : ""}>Bán máy</option>
         <option value="dv" ${f.acc === "dv" ? "selected" : ""}>Dịch vụ</option></select></label>
-      <label>Trạng thái: <select style="width:auto;" data-act-change="setBankRecFilter('status', this.value)">
+      <label>Trạng thái: <select class="u-w-auto" data-act-change="setBankRecFilter('status', this.value)">
         <option value="all" ${f.status === "all" ? "selected" : ""}>Tất cả</option>
         <option value="issue" ${f.status === "issue" ? "selected" : ""}>Cần xem (lệch / chưa thấy / chờ)</option>
         <option value="ok" ${f.status === "ok" ? "selected" : ""}>Đã khớp</option></select></label>
-      <span>Ngày: <input type="number" aria-label="Từ ngày" min="1" max="31" value="${lo}" data-no-smart-zero="1" style="width:52px; min-width:52px; text-align:center;" data-act-change="setBankRecFilter('from', this.value)">
-        – <input type="number" aria-label="Đến ngày" min="1" max="31" value="${hi}" data-no-smart-zero="1" style="width:52px; min-width:52px; text-align:center;" data-act-change="setBankRecFilter('to', this.value)"></span>
+      <span>Ngày: <input type="number" aria-label="Từ ngày" min="1" max="31" value="${lo}" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="setBankRecFilter('from', this.value)">
+        – <input type="number" aria-label="Đến ngày" min="1" max="31" value="${hi}" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="setBankRecFilter('to', this.value)"></span>
     </div>
-    <div style="overflow-x:auto;">
-    <table id="bankReconcileTable" style="margin-top:6px;">
+    <div class="tbl-scroll u-ox-auto">
+    <table id="bankReconcileTable" class="u-mt-6px">
       <thead><tr>
-        <th style="width:70px;">Giấy nộp ngày</th><th style="width:80px;">TK</th><th style="width:120px;">Số giấy nộp</th>
-        <th class="left">Tiền vào ngân hàng</th><th style="width:110px;">Chênh lệch</th><th style="width:150px;">Trạng thái</th><th style="width:60px;"></th>
+        <th class="u-w-70px">Giấy nộp ngày</th><th class="u-w-80px">TK</th><th class="u-w-120px">Số giấy nộp</th>
+        <th class="left">Tiền vào ngân hàng</th><th class="u-w-110px">Chênh lệch</th><th class="u-w-150px">Trạng thái</th><th class="u-w-60px"></th>
       </tr></thead>
       <tbody>
         ${rows.length ? rows.map(r => {
@@ -133,10 +133,10 @@ export function renderBankReconcileBody() {
             <td>${fmt(r.amt)}${r.fromTarget ? `<br><small title="Ngày này chưa chia mệnh giá, tạm lấy số công nợ phải nộp">(theo công nợ)</small>` : ""}${r.inDay ? `<br><small title="Số ở ô Tiền nộp trong ngày (Mục IV)">(nộp trước trong ngày)</small>` : ""}</td>
             <td class="left">${depCell(r)}</td>
             <td style="color:${r.diff ? "#b45309" : "inherit"}; font-weight:${r.diff ? 700 : 400};">${r.st === "diff" ? fmtSigned(r.diff) : (r.st.startsWith("ok") ? "0" : "")}</td>
-            <td style="color:${s.cls}; font-weight:600;">${s.ico} ${s.txt}${expTxt}</td>
-            <td><button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-act-click="closeBankReconcileModal(); switchTab('day-${r.day}')" title="Mở ngày ${r.day}">Mở</button></td>
+            <td class="u-fw-600" style="color:${s.cls};">${s.ico} ${s.txt}${expTxt}</td>
+            <td><button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeBankReconcileModal(); switchTab('day-${r.day}')" title="Mở ngày ${r.day}">Mở</button></td>
           </tr>`;
-        }).join("") : `<tr><td colspan="7" style="color:#64748b;">Không có giấy nộp nào khớp bộ lọc.</td></tr>`}
+        }).join("") : `<tr><td colspan="7" class="u-c-64748b">Không có giấy nộp nào khớp bộ lọc.</td></tr>`}
       </tbody>
     </table></div>` : "";
 
@@ -147,21 +147,21 @@ export function renderBankReconcileBody() {
   const crmAccs = ["dv", "bm"].filter(acc => crmList.some(x => x.acc === acc));
   const crmHtml = crmAccs.map(acc => {
     const items = crmList.filter(x => x.acc === acc);
-    return `<div style="margin-top:12px;"><div style="font-weight:700; color:#0f766e;">🏧 Nộp tiền qua máy CRM (TK ${bankAccLabel(acc)})</div>
-      <ul style="margin:4px 0 0 18px; font-size:13px;">${items.map(x => `<li>Ngày <strong>${x.n ? bankDepDateLabel({ d: x.d, n: true }) : x.d}</strong>: ${fmt(x.total)} đ${x.items.length > 1 ? ` (${x.items.map(i => fmt(i.amt)).join(" + ")})` : ""}${x.used ? " — đã tính vào giấy nộp" : ""}</li>`).join("")}</ul></div>`;
+    return `<div class="u-mt-12px"><div class="u-fw-700_c-0f766e">🏧 Nộp tiền qua máy CRM (TK ${bankAccLabel(acc)})</div>
+      <ul class="u-m-4px-0-0-18px_fs-13px">${items.map(x => `<li>Ngày <strong>${x.n ? bankDepDateLabel({ d: x.d, n: true }) : x.d}</strong>: ${fmt(x.total)} đ${x.items.length > 1 ? ` (${x.items.map(i => fmt(i.amt)).join(" + ")})` : ""}${x.used ? " — đã tính vào giấy nộp" : ""}</li>`).join("")}</ul></div>`;
   }).join("");
   const um = rec.unmatched.filter(x => (f.acc === "all" || x.a === f.acc));
   const umHtml = um.length ? `
-    <div style="margin-top:12px; padding:8px; border:1px solid #fcd34d; background:#fffbeb; border-radius:8px;">
-      <div style="font-weight:700; color:#92400e;">Tiền nộp vào ngân hàng chưa khớp giấy nộp nào (${um.length})</div>
-      <ul style="margin:4px 0 0 18px; font-size:13px;">${um.map(x => `<li>TK ${bankAccLabel(x.a)} • ${bankDepDateLabel(x)} • <strong>${fmt(x.amt)}</strong> đ${x.ref ? ` • ${escXml(x.ref)}` : ""}${x.prevMonthHint ? " <small>(có thể là tiền của cuối tháng trước)</small>" : ""}</li>`).join("")}</ul></div>` : "";
+    <div class="u-mt-12px_p-8px_b-1px-soli-7dfd">
+      <div class="u-fw-700_c-92400e">Tiền nộp vào ngân hàng chưa khớp giấy nộp nào (${um.length})</div>
+      <ul class="u-m-4px-0-0-18px_fs-13px">${um.map(x => `<li>TK ${bankAccLabel(x.a)} • ${bankDepDateLabel(x)} • <strong>${fmt(x.amt)}</strong> đ${x.ref ? ` • ${escXml(x.ref)}` : ""}${x.prevMonthHint ? " <small>(có thể là tiền của cuối tháng trước)</small>" : ""}</li>`).join("")}</ul></div>` : "";
 
   setHtml(box, `
-    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-      <label class="btn-blue btn-sm" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px;">📂 Chọn file sao kê (.xlsx)
-        <input type="file" id="bankReconcileFileInput" multiple accept=".xlsx,.xls,.csv,.tsv,.txt,.html,.htm" style="display:none;" data-act-change="@reset handleBankReconcileFiles(this.files)"></label>
-      ${bd ? `<button type="button" class="btn-white btn-sm" style="border:1px solid #fecaca; color:#b91c1c;" data-act-click="clearBankDepsForMonth()">🗑 Xóa sao kê đã nạp của tháng</button>` : ""}
-      <small style="color:#64748b;">Có thể chọn cùng lúc file TK Bán máy và TK Dịch vụ. Nạp lại file trùng không bị cộng 2 lần.</small>
+    <div class="u-d-flex_fw-wrap_g-8px_ai-center">
+      <label class="btn-blue btn-sm u-c-pointer_ai-center_g-4px" style="display:inline-flex;">📂 Chọn file sao kê (.xlsx)
+        <input type="file" id="bankReconcileFileInput" multiple accept=".xlsx,.xls,.csv,.tsv,.txt,.html,.htm" class="u-d-none" data-act-change="@reset handleBankReconcileFiles(this.files)"></label>
+      ${bd ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-fecaca_c-b91c1c" data-act-click="clearBankDepsForMonth()">🗑 Xóa sao kê đã nạp của tháng</button>` : ""}
+      <small class="u-c-64748b">Có thể chọn cùng lúc file TK Bán máy và TK Dịch vụ. Nạp lại file trùng không bị cộng 2 lần.</small>
     </div>
     ${pendingHtml}${summaryHtml}${tableHtml}${crmHtml}${umHtml}`);
 }
@@ -245,11 +245,11 @@ export function renderBankDepositDayBadge(dayNum) {
     const parts = rows.map(r => {
       const s = BANK_REC_STATUS[r.st] || BANK_REC_STATUS.pending;
       const extra = r.st === "diff" ? ` ${fmtSigned(r.diff)} đ` : (r.st.startsWith("ok") && r.deps[0] ? ` (${bankDepDateLabel(r.deps[0])})` : "");
-      return `<span style="color:${s.cls}; font-weight:600;">${s.ico} ${bankAccLabel(r.acc)}: ${s.txt}${extra}</span>`;
+      return `<span class="u-fw-600" style="color:${s.cls};">${s.ico} ${bankAccLabel(r.acc)}: ${s.txt}${extra}</span>`;
     });
-    return `<div class="no-print" data-bank-day-badge="${dayNum}" style="margin:6px 0; padding:6px 10px; border:1px solid #bfdbfe; background:#f8fbff; border-radius:6px; font-size:12.5px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-      <span>🏦 Ngân hàng:</span>${parts.join("<span style='color:#cbd5e1;'>•</span>")}
-      <button type="button" class="btn-white btn-sm" style="border:1px solid var(--border); margin-left:auto;" data-act-click="openBankReconcileModal()">Xem đối chiếu</button></div>`;
+    return `<div class="no-print u-m-6px-0_p-6px-10px_b-1px-9c09" data-bank-day-badge="${dayNum}">
+      <span>🏦 Ngân hàng:</span>${parts.join("<span class='u-c-cbd5e1'>•</span>")}
+      <button type="button" class="btn-white btn-sm u-b-1px-solid-border_ml-auto" data-act-click="openBankReconcileModal()">Xem đối chiếu</button></div>`;
   } catch {
     return "";
   }

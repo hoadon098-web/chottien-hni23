@@ -318,10 +318,10 @@ export function ensureMonthBackupModalEl() {
   el.id = "monthBackupModal";
   el.addEventListener("click", e => { if (e.target === el) closeMonthBackupModal(); });
   setHtml(el, `
-    <div class="modal" style="max-width:720px; max-height:90vh; overflow-y:auto;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-        <h3 style="margin:0; color:#1d4ed8;">🗓️ Sao lưu &amp; Dung lượng Firebase Cloud</h3>
-        <button type="button" class="btn-white btn-sm" style="border:1px solid var(--border);" data-act-click="closeMonthBackupModal()">✕ Đóng</button>
+    <div class="modal u-mw-720px_mh-90vh_oy-auto">
+      <div class="u-d-flex_jc-space-between-0122">
+        <h3 class="u-m-0_c-1d4ed8">🗓️ Sao lưu &amp; Dung lượng Firebase Cloud</h3>
+        <button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeMonthBackupModal()">✕ Đóng</button>
       </div>
       <div id="monthBackupModalBody"></div>
     </div>`);
@@ -356,21 +356,21 @@ export function renderMonthBackupModalBody() {
   const cloudLine = (fbDb && cloudUser)
     ? `<div>☁️ Firebase RTDB (gói miễn phí 1 GB): đã dùng khoảng <strong>${fmtBytesVN(est.total)}</strong> (${pct.toString().replace(".", ",")}%) cho ${est.monthCount} tháng${est.measuredCount < est.monthCount ? ` — ước tính từ ${est.measuredCount} tháng đã đo` : ""}.</div>
        <div class="mbk-usage ${usageCls}"><div style="width:${Math.max(1, pct)}%"></div></div>
-       <div style="margin-top:6px;">🗂️ Ngưỡng sao lưu Cloud hàng ngày (tối đa 9 MB): khoảng <strong>${fmtBytesVN(est.total)} / 9 MB</strong> (${bkPct.toString().replace(".", ",")}%).</div>
+       <div class="u-mt-6px">🗂️ Ngưỡng sao lưu Cloud hàng ngày (tối đa 9 MB): khoảng <strong>${fmtBytesVN(est.total)} / 9 MB</strong> (${bkPct.toString().replace(".", ",")}%).</div>
        <div class="mbk-usage ${bkCls}"><div style="width:${Math.max(1, bkPct)}%"></div></div>`
     : `<div>☁️ Chưa đăng nhập Cloud — chỉ sao lưu được dữ liệu đang có trên máy này.</div>`;
 
   setHtml(box, `
-    <div style="font-size:13px; line-height:1.5; color:#334155;">
+    <div class="u-fs-13px_lh-1_5_c-334155">
       ${cloudLine}
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
-        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; font-size:12.5px;">
+      <div class="u-d-flex_jc-space-between-995e">
+        <label class="u-ai-center_g-6px_c-pointe-ff84" style="display:inline-flex;">
           <input type="checkbox" ${autoPruneChecked ? "checked" : ""} data-act-change="setAutoPruneOldMonthsEnabled(this.checked)">
           <span>🤖 Tự động nén báo cáo thô các tháng cũ (&gt;3 tháng) ĐÃ sao lưu .json</span>
         </label>
         ${unprunedOldCnt ? `<button type="button" class="btn-amber btn-sm" data-act-click="pruneAllOldMonthsUI()">🧹 Nén ${unprunedOldCnt} tháng cũ (&gt;3 tháng)</button>` : ""}
       </div>
-      <div style="color:#64748b; font-size:12px; margin-bottom:8px;">Nén gọn chỉ xóa dữ liệu file thô (ERP/BCCS2/Thẻ, danh sách giao dịch chi tiết); toàn bộ <strong>số tiền chốt, mệnh giá, công nợ, ghi chú &amp; khóa sổ giữ nguyên 100%</strong>.</div>
+      <div class="u-c-64748b_fs-12px_mb-8px">Nén gọn chỉ xóa dữ liệu file thô (ERP/BCCS2/Thẻ, danh sách giao dịch chi tiết); toàn bộ <strong>số tiền chốt, mệnh giá, công nợ, ghi chú &amp; khóa sổ giữ nguyên 100%</strong>.</div>
     </div>
     <table class="mbk-table">
       <thead><tr><th>Tháng</th><th class="num">Dung lượng</th><th>Sao lưu / Trạng thái</th><th></th></tr></thead>
@@ -378,19 +378,19 @@ export function renderMonthBackupModalBody() {
         ${months.length ? months.map(mk => {
           const [y, m] = mk.split("-");
           const sz = Number(est.sizes[mk]) > 0 ? fmtBytesVN(est.sizes[mk]) : (est.keys.includes(mk) ? "chưa đo" : "chỉ trên máy");
-          const done = log[mk] ? new Date(log[mk]).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : `<span style="color:#b45309; font-weight:600;">Chưa tải</span>`;
+          const done = log[mk] ? new Date(log[mk]).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : `<span class="u-c-b45309_fw-600">Chưa tải</span>`;
           const isOld = monthAgeInMonths(mk) >= PRUNE_KEEP_RECENT_MONTHS;
           const isPruned = !!(db && db[mk] && Number(db[mk].prunedAt) > 0);
           const heavySz = (db && db[mk]) ? estimateMonthHeavyBytes(db[mk]) : 0;
           const pruneBadge = isPruned
-            ? `<div style="font-size:11.5px; color:#15803d; font-weight:600;">✓ Đã nén gọn</div>`
-            : (isOld ? `<div style="font-size:11.5px; color:#b45309;">${heavySz > 0 ? `Có thể giảm ~${fmtBytesVN(heavySz)}` : "Tháng cũ (>3 tháng)"}</div>` : "");
+            ? `<div class="u-fs-11_5px_c-15803d_fw-600">✓ Đã nén gọn</div>`
+            : (isOld ? `<div class="u-fs-11_5px_c-b45309">${heavySz > 0 ? `Có thể giảm ~${fmtBytesVN(heavySz)}` : "Tháng cũ (>3 tháng)"}</div>` : "");
           const pruneAction = isOld ? ` <button type="button" class="btn-white btn-sm" data-act-click="pruneSingleOldMonthUI('${mk}')" title="Nén gọn báo cáo thô của tháng cũ">${isPruned ? "🧹 Nén lại" : "🧹 Nén gọn"}</button>` : "";
-          return `<tr><td><strong>${m}/${y}</strong></td><td class="num">${sz}</td><td>${done}${pruneBadge}</td><td style="text-align:right; white-space:nowrap;"><button type="button" class="btn-blue btn-sm" data-act-click="downloadMonthBackup('${mk}')">⬇ Tải .json</button>${pruneAction}</td></tr>`;
-        }).join("") : `<tr><td colspan="4" style="color:#64748b;">Chưa có tháng nào có dữ liệu.</td></tr>`}
+          return `<tr><td><strong>${m}/${y}</strong></td><td class="num">${sz}</td><td>${done}${pruneBadge}</td><td class="u-ta-right_ws-nowrap"><button type="button" class="btn-blue btn-sm" data-act-click="downloadMonthBackup('${mk}')">⬇ Tải .json</button>${pruneAction}</td></tr>`;
+        }).join("") : `<tr><td colspan="4" class="u-c-64748b">Chưa có tháng nào có dữ liệu.</td></tr>`}
       </tbody>
     </table>
-    <div style="font-size:12px; color:#64748b; margin-top:8px;">Khôi phục: [🛠️ Tính năng → 📥 Khôi phục dữ liệu (.json)] → chọn file Sao_Luu_Thang_… — chỉ tháng trong file được thay, các tháng khác giữ nguyên.</div>
+    <div class="u-fs-12px_c-64748b_mt-8px">Khôi phục: [🛠️ Tính năng → 📥 Khôi phục dữ liệu (.json)] → chọn file Sao_Luu_Thang_… — chỉ tháng trong file được thay, các tháng khác giữ nguyên.</div>
   `);
 }
 

@@ -57,12 +57,12 @@ export function renderCloudChangePwModalInner() {
     ? "🌐 Admin"
     : (!isStaff ? "👑 Quản lý cửa hàng" : (isPinned ? "📌 Nhân viên (TK cá nhân)" : "🖥️ Nhân viên (TK máy chung)"));
   const sharedWarnHtml = isSharedStaff
-    ? `<div style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; border-radius:8px; padding:8px 10px; font-size:12.5px; line-height:1.45; margin-bottom:10px;">⚠️ Đây là tài khoản <strong>DÙNG CHUNG tại quầy</strong>. Sau khi đổi mật khẩu, các máy khác dùng chung tài khoản này sẽ cần nhập mật khẩu mới ở lần đăng nhập tiếp theo.</div>`
+    ? `<div class="u-b-fffbeb_b-1px-solid-fcd-af71">⚠️ Đây là tài khoản <strong>DÙNG CHUNG tại quầy</strong>. Sau khi đổi mật khẩu, các máy khác dùng chung tài khoản này sẽ cần nhập mật khẩu mới ở lần đăng nhập tiếp theo.</div>`
     : "";
   const bodyHtml = `
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:13px; color:#334155;">
+    <div class="u-b-f8fafc_b-1px-solid-e2e-601d">
       <div>Tài khoản: <strong>${escXml(dispLogin)}</strong></div>
-      <div style="margin-top:2px; font-size:12px; color:#64748b;">Quyền: <strong>${escXml(roleLabel)}</strong></div>
+      <div class="u-mt-2px_fs-12px_c-64748b">Quyền: <strong>${escXml(roleLabel)}</strong></div>
     </div>
     ${sharedWarnHtml}
     <div class="pw-field-group">
@@ -77,14 +77,14 @@ export function renderCloudChangePwModalInner() {
       <label for="ccpNewPw2">Nhập lại mật khẩu mới</label>
       <input type="password" id="ccpNewPw2" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" data-act-keydown="@enter submitCloudChangePw()" />
     </div>
-    <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#475569; cursor:pointer; margin:4px 0 8px;">
+    <label class="u-ai-center_g-6px_fs-13px-c410" style="display:inline-flex;">
       <input type="checkbox" id="ccpShowPwChk" data-act-change="toggleCloudChangePwVisibility(this.checked)" />
       Hiện mật khẩu đang gõ
     </label>
-    <div id="ccpErr" style="color:#b91c1c; font-weight:600; min-height:18px; margin-bottom:8px; font-size:13px;"></div>
-    <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
-      <button type="button" class="btn-white" style="min-height:42px;" data-act-click="closeCloudChangePwModal()">Hủy</button>
-      <button type="button" class="btn-blue" id="btnSubmitCloudChangePw" style="min-height:42px;" data-act-click="submitCloudChangePw()">💾 Lưu mật khẩu mới</button>
+    <div id="ccpErr" class="u-fw-600_mh-18px_mb-8px_fs-13px" style="color:#b91c1c;"></div>
+    <div class="u-d-flex_g-8px_jc-flex-end_fw-wrap">
+      <button type="button" class="btn-white u-mh-42px" data-act-click="closeCloudChangePwModal()">Hủy</button>
+      <button type="button" class="btn-blue u-mh-42px" id="btnSubmitCloudChangePw" data-act-click="submitCloudChangePw()">💾 Lưu mật khẩu mới</button>
     </div>`;
   const bd = openV751Modal("cloudChangePwModal", "🔑 Đổi mật khẩu đăng nhập Cloud", bodyHtml, 450, closeCloudChangePwModal);
   if (bd) bd.style.zIndex = "10050";
