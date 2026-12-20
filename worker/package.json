@@ -1,9 +1,9 @@
 {
   "name": "hni23-gateway-worker",
-  "version": "22.2.0",
+  "version": "22.3.0",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Worker Gateway cho Chốt Tiền HNI23 V22.2 — Auth Admin không cần Console Firebase, thông báo Telegram/Zalo và Cron tổng kết cuối ngày.",
+  "description": "Cloudflare Worker Gateway cho Chốt Tiền HNI23 V22.3 — Auth Admin không cần Console Firebase, thông báo Telegram/Zalo và Cron tổng kết cuối ngày.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"

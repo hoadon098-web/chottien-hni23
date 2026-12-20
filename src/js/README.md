@@ -1,7 +1,7 @@
 # Cấu trúc mã nguồn app (src/js)
 
 Từ V18.0 toàn bộ app là **module ES** trong `modules/` (có `import`/`export`, ranh giới do ngôn ngữ chặn).
-`build.py` gom chúng bằng esbuild (`tools/minify/bundle-modules.mjs --chunks-json`, điểm vào `modules/main.js`) thành phần lõi nội tuyến và 3 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, kèm bản nén gzip nhúng trong HTML để chạy 100% offline qua `file://`).
+`build.py` gom chúng bằng esbuild (`tools/minify/bundle-modules.mjs --chunks-json`, điểm vào `modules/main.js`) thành phần lõi nội tuyến và 3 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, từ V22.3 không nhúng lại trong `index.html`; file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng bản gzip để chạy offline qua `file://`).
 Ngoài thư mục `modules/` chỉ còn 3 script thường:
 
 - `app-version.js` — `const APP_VERSION = "..."` (build, release, CI và tính năng tự cập nhật dò dòng này). Module đọc

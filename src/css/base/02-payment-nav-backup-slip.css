@@ -54,7 +54,7 @@
       font-size: 13px;
     }
     .handover-sheet-box table th {
-      background: #f8fafc !important;
+      background: #f8fafc;
       text-align: center;
       font-weight: 700;
     }
@@ -272,7 +272,7 @@
     }
     .tabs-bar .day-pill.active {
       background: linear-gradient(180deg, #e00024 0%, #b3001d 100%);
-      border-color: #991b1b !important;
+      border-color: #991b1b;
       color: #ffffff;
       transform: translateY(-1px);
     }

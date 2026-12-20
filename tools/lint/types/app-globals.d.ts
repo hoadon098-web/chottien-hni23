@@ -5,8 +5,8 @@
 declare const APP_VERSION: string;
 
 interface Window {
-  /** Firebase SDK bản compat (script gstatic). */
-  firebase: any;
+  /** Firebase SDK bản compat (script gstatic). Module chỉ đọc qua core/app-globals.js. */
+  firebase?: FbNamespace;
   /** Danh sách khóa localStorage theo cửa hàng (00-store-switch-guard.js). */
   __HNI23_STORE_SWITCH_KEYS?: { PEND: string; STASH: string; GLOBAL_KEYS: Record<string, number> };
   /** Nội dung toroi.b64 khi nạp bằng thẻ script (chạy từ file://). */
@@ -16,6 +16,8 @@ interface Window {
   __hni23StoreSwitching?: boolean;
   __hni23StoreSwitchError?: string;
   __hni23BlockCloud?: boolean;
+  /** E2E đặt từ add_init_script để tắt tự khóa sổ 23h. */
+  __hni23NoAutoLock?: boolean;
   /** File System Access API (Chrome/Edge; Safari/Firefox không có). */
   showDirectoryPicker?: (opts?: any) => Promise<any>;
   showSaveFilePicker?: (opts?: any) => Promise<any>;

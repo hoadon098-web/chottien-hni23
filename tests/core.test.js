@@ -447,10 +447,8 @@ test("built HTML, SW, and Firebase Rules meet security and PWA hygiene requireme
       const cp = path.join(outDir, fn);
       assert.ok(fs.existsSync(cp) && fs.statSync(cp).size > 0, `Built output missing ${fn}`);
       const short = fn.replace(/^chunk-/, "").replace(/\.js$/, "");
-      const mEmb = htmlStr.match(new RegExp(`<script id="hni23-chunk-${short}" type="application\\/octet-stream">([^<]*)<\\/script>`));
-      assert.ok(mEmb, `Built index.html missing #hni23-chunk-${short}`);
-      const decoded = zlib.gunzipSync(Buffer.from(mEmb[1].trim(), "base64")).toString("utf8");
-      assert.equal(decoded, fs.readFileSync(cp, "utf8").replace(/\n+$/, ""), `#hni23-chunk-${short} must match ${fn}`);
+      // V22.3: index.html không nhúng lại khối tải lười (bản HTML đơn lẻ do nút xuất bộ file web tự nhúng).
+      assert.ok(!htmlStr.includes(`id="hni23-chunk-${short}"`), `Built index.html must NOT embed #hni23-chunk-${short}`);
     }
     const coreScripts = [...htmlStr.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
       .filter(m => !/type="application\//.test(m[1]))

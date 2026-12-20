@@ -8,8 +8,6 @@
     /* bấm nút không co/dịch nút nữa (co/dịch làm nhả chuột lệch ra ngoài nút -> mất cú bấm, ô bị nảy). Chỉ tối màu nhẹ. */
     button:not(:disabled):active {
     }
-    header.nav-header {
-    }
     .card {
       border-radius: 11px;
     }
@@ -71,8 +69,8 @@
       background: #dbeafe;
     }
     .cloud-profile-dz.is-dragover {
-      border-color: #16a34a !important;
-      background: #dcfce7 !important;
+      border-color: #16a34a;
+      background: #dcfce7;
       transform: scale(1.01);
       box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.24);
     }
@@ -104,12 +102,12 @@
     }
     .gate-profile-dz.is-dragover,
     #cloudGateCard.is-dragover {
-      border-color: #16a34a !important;
-      background: #dcfce7 !important;
-      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3) !important;
+      border-color: #16a34a;
+      background: #dcfce7;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3);
     }
     #btnCloudSync.btn-dragover {
-      outline: 3px dashed #fde047 !important;
+      outline: 3px dashed #fde047;
       outline-offset: 2px;
       transform: scale(1.05);
     }
@@ -294,7 +292,7 @@
       white-space: normal;
     }
     .ss-table th {
-      background: #f1f5f9 !important;
+      background: #f1f5f9;
       font-weight: 700;
       text-align: center;
     }
@@ -357,7 +355,7 @@
     input.staff-self-edit-cell {
       background: #fefce8;
       border: 1.5px solid #22c55e;
-      color: #0f172a !important;
+      color: #0f172a;
       font-weight: 700;
     }
     input.staff-self-edit-cell:focus {
@@ -400,13 +398,11 @@
     }
 
     /* Thanh Header 1 hàng gọn gàng, tông Xanh Navy dịu mắt thay màu đỏ gắt */
-    header.nav-header {
-      flex-direction: row;
+    header.nav-header { ; flex-direction: row;
       justify-content: space-between;
       flex-wrap: wrap;
       box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16) !important;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-    }
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
     .nav-left-cluster {
     }
     .nav-right-cluster {
@@ -452,8 +448,8 @@
       background: rgba(255, 255, 255, 0.25);
     }
     .btn-summary-compact.is-open {
-      background: #ffffff !important;
-      color: #1e3a8a !important;
+      background: #ffffff;
+      color: #1e3a8a;
       box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.65);
     }
 

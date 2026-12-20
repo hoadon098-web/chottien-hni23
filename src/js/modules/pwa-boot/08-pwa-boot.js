@@ -15,7 +15,7 @@ import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
-import { buildCleanPortableHTMLString } from "../print-export-storage/08b-portable-export-slips.js";
+import { buildCleanPortableHTMLString, embedChunksForStandalone } from "../print-export-storage/08b-portable-export-slips.js";
 import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { hniDeferredInstallPrompt, otherTabActive, setHniDeferredInstallPrompt, setOtherTabActive, setSingleTabChannel } from "../state/pwa-boot.js";
@@ -280,7 +280,7 @@ export function exportWebNetlifyHTML() {
     try {
       const prep = await prepPromise;
       if (prep.err) throw prep.err;
-      files = buildWebAppBundleFiles(buildWebAppHtmlForExport(cfg), toroiFallback, prep.iconFiles, prep.fontsCss, prep.html2canvasJs, prep.chunkFiles, { allowEmptyToroi: toroiConfirmedEmpty });
+      files = buildWebAppBundleFiles(await embedChunksForStandalone(buildWebAppHtmlForExport(cfg), prep.chunkFiles), toroiFallback, prep.iconFiles, prep.fontsCss, prep.html2canvasJs, prep.chunkFiles, { allowEmptyToroi: toroiConfirmedEmpty });
     } catch (err) {
       uiAlert("Không tạo được bộ file web: " + (err && err.message ? err.message : err));
       return;

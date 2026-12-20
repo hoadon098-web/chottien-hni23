@@ -12,11 +12,12 @@ import { cloudLastSyncedMap, cloudPushInFlight, cloudUser, fbDb } from "../state
 import { cloudPendingDirtyKeys } from "../state/core.js";
 import { cloudBackupDoneDay, cloudBackupRunning, managerPreviewStaffMode, setCloudBackupDoneDay, setCloudBackupRunning } from "../state/undo-auth-admin.js";
 import { backupPayloadSig, localDateKey } from "./04-late-submits-audit-backup.js";
+import { firebaseSdk, isCloudBlockedByStoreSwitch } from "../core/app-globals.js";
 
 export async function maybeRunDailyCloudBackup(force) {
   try {
-    if (cloudBackupRunning || !fbDb || !cloudUser || !cloudUser.email || !window.firebase) return false;
-    if (managerPreviewStaffMode || window.__hni23BlockCloud || isRealStaffAccount()) return false;
+    if (cloudBackupRunning || !fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return false;
+    if (managerPreviewStaffMode || isCloudBlockedByStoreSwitch() || isRealStaffAccount()) return false;
     const r = getCloudRole();
     if (r !== "manager" && r !== "region") return false;
     if (!navigator.onLine || cloudPendingDirtyKeys.size > 0 || cloudPushInFlight) {
@@ -59,7 +60,7 @@ export async function maybeRunDailyCloudBackup(force) {
         }
       } catch (e) { swallow(e, "04-late-submits-audit-backup:380"); }
     }
-    const TS = window.firebase.database.ServerValue.TIMESTAMP;
+    const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
     const up = {};
     up[`backups/${today}`] = { payload, createdAt: TS, by: cloudUser.email, size: payload.length, version: getAppVersion() };
     up[`backupIndex/${today}`] = { createdAt: TS, by: cloudUser.email, size: payload.length, sig, months: Object.keys(snap.db || {}).sort().join(",").slice(0, 300) };

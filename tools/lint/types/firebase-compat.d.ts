@@ -91,3 +91,26 @@ interface FbApp {
   appCheck(): FbAppCheck;
   delete?(): Promise<void>;
 }
+
+/** window.firebase — Firebase compat SDK do script gstatic gắn (chỉ đọc qua core/app-globals.js: firebaseSdk()). */
+interface FbAuthNamespace {
+  (app?: FbApp): FbAuth;
+  Auth: { Persistence: Record<"LOCAL" | "SESSION" | "NONE" | string, string> };
+  EmailAuthProvider: { credential(email: string, password: string): FbJson };
+}
+interface FbDatabaseNamespace {
+  (app?: FbApp): FbDatabase;
+  ServerValue: { TIMESTAMP: FbServerTimestamp };
+}
+interface FbAppCheckNamespace {
+  (app?: FbApp): FbAppCheck;
+  ReCaptchaEnterpriseProvider?: new (siteKey: string) => FbJson;
+  ReCaptchaV3Provider?: new (siteKey: string) => FbJson;
+}
+interface FbNamespace {
+  apps: FbApp[];
+  initializeApp(config: Record<string, unknown>, name?: string): FbApp;
+  auth: FbAuthNamespace;
+  database: FbDatabaseNamespace;
+  appCheck?: FbAppCheckNamespace;
+}

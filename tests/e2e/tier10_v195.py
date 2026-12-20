@@ -15,6 +15,8 @@ Strictly opaque-box browser UI, HTTP, Cache Storage, and DOM interactions.
 
 from __future__ import annotations
 
+import base64
+import gzip
 import json
 import re
 import shutil
@@ -301,6 +303,17 @@ def _make_standalone_offline_html(web_dir: Path, dest_dir: Path, *, filename: st
         count=1,
         flags=re.S,
     )
+    # V22.3: index.html bản web không nhúng 3 khối tải lười; file HTML đơn lẻ được nhúng lại giống nút xuất bộ file web
+    # (embedChunksForStandalone trong print-export-storage/08b-portable-export-slips.js).
+    tags = ""
+    for cp in sorted(web_dir.glob("chunk-*.js")):
+        short = cp.stem.removeprefix("chunk-")
+        if f'id="hni23-chunk-{short}"' in html:
+            continue
+        code = cp.read_text(encoding="utf-8").rstrip("\n").encode("utf-8")
+        tags += f'<script id="hni23-chunk-{short}" type="application/octet-stream">{base64.b64encode(gzip.compress(code, mtime=0)).decode("ascii")}</script>'
+    if tags:
+        html = html.replace('<script id="hni23-cloud-config"', tags + '<script id="hni23-cloud-config"', 1)
     dest = dest_dir / filename
     dest.write_text(html, encoding="utf-8")
     return dest

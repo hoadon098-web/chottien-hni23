@@ -4,6 +4,7 @@ import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { cloudForceOverwriteKeys, cloudRecentlyResetMetaBases, cloudSelfDeletedDayNodes, cloudServerTimeOffsetMs, cloudSoftForceKeys, cloudUser } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 // mã MÁY cố định theo trình duyệt (chỉ dùng cho danh sách máy) — trước đây mỗi lần tải lại trang sinh 1 dòng máy mới, không bao giờ xóa.
 // CLOUD_CLIENT_ID vẫn đổi mỗi lần mở (dùng để bỏ qua bản ghi do chính tab này gửi) — KHÔNG dùng chung.
@@ -22,8 +23,8 @@ export function getCloudNowMs() {
   return Math.round(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
 }
 export function getCloudServerTimestamp() {
-  return (typeof window !== "undefined" && window.firebase && window.firebase.database && window.firebase.database.ServerValue)
-    ? window.firebase.database.ServerValue.TIMESTAMP
+  return (typeof window !== "undefined" && firebaseSdk() && firebaseSdk().database && firebaseSdk().database.ServerValue)
+    ? firebaseSdk().database.ServerValue.TIMESTAMP
     : getCloudNowMs();
 }
 export function readRecentlyResetMetaBasesObj() {

@@ -11,9 +11,10 @@ import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { lateSubmitSent } from "../state/undo-auth-admin.js";
 import { lateSubmitContentKey, rememberLateSubmitSentSig } from "./04-late-submits-audit-backup.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
-  if (!fbDb || !cloudUser || !cloudUser.email || !window.firebase) return;
+  if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return;
   if (typeof isRealStaffAccount !== "function" || !isRealStaffAccount()) return;
   const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : [];
   if (!writerSlots.length) return;
@@ -42,7 +43,7 @@ export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
   // Khóa cố định theo nội dung: gửi trùng (nhiều máy NV) chỉ thành 1 mục; QL đã xử lý thì Rules chặn gửi lại.
   const lateRef = contentKey ? fbDb.ref(`stores/${storeId}/lateSubmits/${contentKey}`) : fbDb.ref(`stores/${storeId}/lateSubmits`).push();
   lateRef.set({
-    ts: window.firebase.database.ServerValue.TIMESTAMP, by: cloudUser.email, role: String(getCloudRole() || "").slice(0, 20),
+    ts: firebaseSdk().database.ServerValue.TIMESTAMP, by: cloudUser.email, role: String(getCloudRole() || "").slice(0, 20),
     mk, dk: String(dk), slots: slots.slice(0, 30), reason: String(reason || "").slice(0, 200), payload: payloadStr
   }).catch(err => {
     // Mục đã có sẵn (máy khác gửi trước) hoặc QL đã đánh dấu xử lý -> Rules từ chối, bỏ qua êm.

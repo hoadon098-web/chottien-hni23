@@ -65,9 +65,9 @@ const missingOnDisk = [...embeddedMap.keys()].filter((fn) => !diskChunks.has(fn)
 if (missingOnDisk.length) {
   chunkParityErrors.push(`Thiếu file chunk trên đĩa trong ${htmlDir}: ${missingOnDisk.join(", ")}`);
 }
-const missingInHtml = chunkFiles.filter((fn) => !embeddedMap.has(fn));
-if (missingInHtml.length) {
-  chunkParityErrors.push(`${shownHtml} thiếu thẻ nhúng #hni23-chunk-* cho: ${missingInHtml.join(", ")}`);
+// V22.3: index.html bản build không nhúng lại khối tải lười (chỉ file HTML đơn lẻ do app xuất ra mới nhúng).
+if (embeddedMap.size) {
+  chunkParityErrors.push(`${shownHtml} không được nhúng lại khối tải lười (#hni23-chunk-*): ${[...embeddedMap.keys()].join(", ")}`);
 }
 for (const [fn, { short, rawBody }] of embeddedMap.entries()) {
   if (!diskChunks.has(fn)) continue;

@@ -32,7 +32,7 @@ interface CloudCleanedDayInfo { hardWipe: boolean; locked: boolean; seenSlotMerg
 interface CloudPushCtx {
   readonly storeId: string;
   readonly who: string;
-  readonly srvTs: FbServerTimestamp;
+  readonly srvTs: FbServerTimestamp | number;
   readonly nowTs: number;
   readonly allowForceBatch: boolean;
   readonly isActive: boolean;

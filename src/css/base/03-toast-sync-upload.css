@@ -309,10 +309,10 @@
       font-variant-numeric: tabular-nums;
     }
     input.calc-input.is-formula-editing {
-      background: #fef08a !important;
-      color: #1e3a8a !important;
-      font-weight: 700 !important;
-      border-color: #2563eb !important;
+      background: #fef08a;
+      color: #1e3a8a;
+      font-weight: 700;
+      border-color: #2563eb;
     }
     .calc-preview-tip {
       position: fixed;
@@ -408,8 +408,8 @@
       background: #eff6ff;
     }
     .file-drop-zone.is-dragover {
-      border-color: #16a34a !important;
-      background: #dcfce7 !important;
+      border-color: #16a34a;
+      background: #dcfce7;
       transform: scale(1.01);
       box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
     }
@@ -446,10 +446,10 @@
       color: #166534;
     }
     .upload-drop-btn.btn-dragover {
-      outline: 3px dashed #fde047 !important;
+      outline: 3px dashed #fde047;
       outline-offset: 2px;
       transform: scale(1.05);
-      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35) !important;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35);
     }
     .ckdv-excluded-box {
       margin-top: 8px;

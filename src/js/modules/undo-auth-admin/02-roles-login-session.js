@@ -15,6 +15,7 @@ import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { stopNotifyQueueWatcher } from "./09-gateway-notify-p2.js";
 import { getGatewayPublicConfig, normalizeGatewayUrl } from "./09-gateway-notify.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 export function saveManagerEmailsList(emails, skipSync) {
   const clean = Array.from(new Set(
@@ -131,7 +132,7 @@ export async function writeOwnLoginAlias(username, pw, removeKeys) {
   const email = String(cu.email).toLowerCase();
   const pKey = loginAliasPwKey(username, pw, storeId);
   if (!pKey || !/@hni23\.local$/.test(email)) return false;
-  await fbDb.ref(`stores/${storeId}/loginAlias/${pKey}`).set({ email, at: window.firebase.database.ServerValue.TIMESTAMP });
+  await fbDb.ref(`stores/${storeId}/loginAlias/${pKey}`).set({ email, at: firebaseSdk().database.ServerValue.TIMESTAMP });
   for (const k of (removeKeys || [])) {
     if (k && k !== pKey) { try { await fbDb.ref(`stores/${storeId}/loginAlias/${k}`).remove(); } catch (e) { swallow(e, "02-roles-login-session:180"); } }
   }
@@ -220,7 +221,7 @@ export async function regionRewriteLoginAliasForNewPw(storeId, username, newPw) 
   const up = {};
   found.keys.forEach(k => { up[k] = null; });
   const pKey = loginAliasPwKey(username, newPw, storeId);
-  up[pKey] = { email: found.latestEmail, at: window.firebase.database.ServerValue.TIMESTAMP };
+  up[pKey] = { email: found.latestEmail, at: firebaseSdk().database.ServerValue.TIMESTAMP };
   await fbDb.ref(`stores/${storeId}/loginAlias`).update(up);
   return true;
 }

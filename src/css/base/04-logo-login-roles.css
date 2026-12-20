@@ -1,7 +1,7 @@
     /* ==================== NÂNG CẤP UI/UX V1.9: LOGO CHÍNH GIỮA, NÚT TÍNH NĂNG, MÀU THỪA/THIẾU ==================== */
     .surplus {
-      background: #dcfce7 !important;
-      color: #047857 !important;
+      background: #dcfce7;
+      color: #047857;
       font-weight: 700;
     }
     .day-kpi-box.kpi-surplus {
@@ -132,7 +132,7 @@
       cursor: not-allowed;
     }
     .audit-note-cell {
-      white-space: pre-wrap !important;
+      white-space: pre-wrap;
       word-break: break-word;
       min-width: 190px;
       max-width: 340px;
@@ -238,7 +238,7 @@
 
     input.report-cell-locked {
       background: #f1f5f9;
-      color: #334155 !important;
+      color: #334155;
       border-color: #dbe2ea;
       cursor: not-allowed;
       font-weight: 600;
@@ -280,8 +280,8 @@
 
     .upload-bar.bar-dragover {
       outline: 2.5px dashed #16a34a;
-      background: #dcfce7 !important;
-      border-left-color: #16a34a !important;
+      background: #dcfce7;
+      border-left-color: #16a34a;
     }
     .daylog-list {
       max-height: 360px;
@@ -410,7 +410,7 @@
     .mgr-receipt-fab { background: #1d4ed8; }
     body.has-fab #hniToast { bottom: 160px; }
     /* đang mở hộp thoại thì thông báo nhỏ hiện ở trên cùng, không che ô nhập của hộp thoại */
-    body:has(.modal-backdrop.open) #hniToast { top: 10px !important; bottom: auto !important; }
+    body:has(.modal-backdrop.open) #hniToast { top: 10px; bottom: auto; }
     .mgr-receipt-fab.is-done { background: #1e40af; }
     body.role-staff-account #app { padding-bottom: 70px; }
     @media (max-width: 640px) {
@@ -561,6 +561,6 @@
     }
     .search-flash-hit {
       animation: searchHitPulse 1.6s ease-out 2;
-      outline: 2.5px solid #2563eb !important;
+      outline: 2.5px solid #2563eb;
     }
 

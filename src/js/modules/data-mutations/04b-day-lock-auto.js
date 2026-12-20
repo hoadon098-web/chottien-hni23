@@ -24,6 +24,7 @@ import { mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTo
 import { toggleDayLock } from "./04-data-mutations-p2.js";
 import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBody } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
+import { isAutoLockDisabledForTest } from "../core/app-globals.js";
 
 export async function preLockQuickApproveCards(dayNum) {
   if (!checkPreLockTargetMk()) return;
@@ -163,7 +164,7 @@ export function listDaysDueForAutoLock(monthObj, mk, nowMs) {
 // V19.0: máy Quản lý / Khu vực tự khóa sổ ngày đã quá 23h (giờ VN). Quản lý vẫn mở khóa được như khóa tay.
 // Chỉ chạy khi đã tải xong dữ liệu Cloud (tránh khóa đè lên lần mở khóa từ máy khác chưa kịp tải về).
 export function autoLockDaysAfterCutoff() {
-  if (typeof window !== "undefined" && /** @type {any} */ (window).__hni23NoAutoLock) return [];
+  if (isAutoLockDisabledForTest()) return [];
   if (isStaffCloudAccount() || !hasFullManagerPrivilege()) return [];
   if (cloudUser && (!cloudConnected || !cloudBaseMapLoadedOnce)) return [];
   const targetMk = getMonthKey();

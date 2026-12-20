@@ -42,6 +42,7 @@ import { getStaffAuthConfig } from "./06-is-staff-protected.js";
 import { verifyStaffPasswordHash } from "./06-staff-password.js";
 import { applyFullSnapshot, buildFullSnapshot, markLocalUpdatedAndSync, syncLocalDiskOnly } from "./07-build-full-snapshot.js";
 import { downloadBlobFile, hasMeaningfulData } from "./07-folder-sync-portable.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 export function openImportJsonModal() {
   if (blockIfStaffCloudAccount("Khôi phục dữ liệu từ file sao lưu (.json)")) return;
@@ -204,7 +205,7 @@ export async function submitResetMonthPw() {
     errEl.textContent = "⏳ Đang kiểm tra mật khẩu...";
     try {
       const u = fbAuth && fbAuth.currentUser;
-      const cred = window.firebase.auth.EmailAuthProvider.credential(u.email, entered);
+      const cred = firebaseSdk().auth.EmailAuthProvider.credential(u.email, entered);
       await u.reauthenticateWithCredential(cred);
       ok = true;
     } catch (err) { ok = false; }

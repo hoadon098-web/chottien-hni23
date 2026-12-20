@@ -18,6 +18,7 @@ import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, ensureFirebas
 import { getCloudConflictBackups, loadPersistedCloudBaseMap, pruneCloudBaseMap, trackDirtyMetaOnSave } from "./03-conflict-backup.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 export function updateConflictCountLabel() {
   updateConflictBadge();
@@ -202,7 +203,7 @@ export async function initFirebaseInstance(cfg, opts) {
   const authSid = (cfg && cfg.authStoreId) ? String(cfg.authStoreId).trim().replace(/[^a-zA-Z0-9_-]/g, "") : "";
   const appName = "hni23_" + (cfg.projectId || "default") + "_" + (authSid || getCloudStoreId(cfg));
   const cfgKey = `${cfg.apiKey}|${cfg.databaseURL}|${cfg.authDomain || ""}|${cfg.projectId || ""}|${getCloudStoreId(cfg)}|${String(cfg.appCheckSiteKey || "").trim()}`;
-  const existing = (window.firebase.apps || []).find((/** @type {FbApp} */ a) => a.name === appName);
+  const existing = (firebaseSdk().apps || []).find((/** @type {FbApp} */ a) => a.name === appName);
   if (existing && fbActiveConfigKey && fbActiveConfigKey !== cfgKey) {
     detachCloudListeners();
     if (fbAuthUnsubscribe) {
@@ -216,7 +217,7 @@ export async function initFirebaseInstance(cfg, opts) {
     setFbApp(existing || null);
   }
   if (!fbApp) {
-    setFbApp(window.firebase.initializeApp({
+    setFbApp(firebaseSdk().initializeApp({
       apiKey: cfg.apiKey,
       authDomain: cfg.authDomain || "",
       databaseURL: cfg.databaseURL,

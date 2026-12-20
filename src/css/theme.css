@@ -53,7 +53,7 @@
       html body header.nav-header .nav-tool-btn:hover { background: var(--ui-surface-2); border-color: #b9c4d3; color: var(--ui-text); }
       html body header.nav-header .btn-summary-compact.is-open,
       html body header.nav-header .btn-feature-menu.is-active-tab {
-        background: var(--ui-primary-soft); color: var(--ui-primary-600); border-color: #b7cbf5; box-shadow: none !important;
+        background: var(--ui-primary-soft); color: var(--ui-primary-600); border-color: #b7cbf5; box-shadow: none;
       }
       html body header.nav-header .btn-actas-switch { color: #c2410c; }
       html body header.nav-header .btn-actas-switch:hover { background: #fff7ed; border-color: #fdba74; }
@@ -61,7 +61,7 @@
       html body header.nav-header #btnLockNow { background: var(--ui-text); color: #fff; border-color: var(--ui-text); }
       /* Nút Cloud giữ màu trạng thái (xanh lá / vàng / xanh dương) */
       html body header.nav-header #btnCloudSync.btn-cloud-idle { color: var(--ui-primary-600); }
-      html body header.nav-header #btnCloudSync.btn-cloud-live { background: #ecfdf3; color: #166534; border-color: #86efac; box-shadow: none !important; }
+      html body header.nav-header #btnCloudSync.btn-cloud-live { background: #ecfdf3; color: #166534; border-color: #86efac; box-shadow: none; }
       html body header.nav-header #btnCloudSync.btn-cloud-warn { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
 
       /* ---------- Thanh 31 ngày ---------- */
@@ -71,7 +71,7 @@
       html body .tabs-bar .day-pill {
         -webkit-appearance: none; appearance: none;
         background-color: #ffffff; background: #ffffff;
-        border: 1px solid var(--ui-line) !important; border-radius: 12px; box-shadow: none;
+        border: 1px solid var(--ui-line); border-radius: 12px; box-shadow: none;
         color: var(--ui-text-2);
       }
       html body .tabs-bar .day-pill .dp-num { color: inherit; }
@@ -81,7 +81,7 @@
           border-color: #b7cbf5 !important; background-color: var(--ui-primary-soft); background: var(--ui-primary-soft); transform: translateY(-1px);
         }
       }
-      html body .tabs-bar .day-pill.off-day { background-color: #fffbeb; background: #fffbeb; border-color: #fde68a !important; }
+      html body .tabs-bar .day-pill.off-day { background-color: #fffbeb; background: #fffbeb; border-color: #fde68a; }
       html body .tabs-bar .day-pill.off-day .dp-dow { color: #b45309; }
       html body .tabs-bar .day-pill.active,
       html body .tabs-bar .day-pill.active:hover,
@@ -126,10 +126,10 @@
 
       /* ---------- Bảng ---------- */
       html body main#app table th, html body .modal table th {
-        background: var(--ui-surface-2) !important; color: var(--ui-text-2); font-weight: 700 !important;
+        background: var(--ui-surface-2); color: var(--ui-text-2); font-weight: 700 !important;
         border-color: var(--ui-line);
       }
-      html body main#app table td, html body .modal table td { border-color: var(--ui-line) !important; }
+      html body main#app table td, html body .modal table td { border-color: var(--ui-line); }
       html body main#app table tbody tr { transition: background-color .12s; }
       html body main#app #sec1-table tbody tr:hover > td:not(.row-total) { background-color: #fafcff; }
       html body main#app .sec1-scroll, html body .modal div[style*="overflow"] { border-radius: 12px; }
@@ -145,7 +145,7 @@
       html body .modal input:focus, html body .modal select:focus, html body .modal textarea:focus {
         border-color: var(--ui-primary) !important; box-shadow: var(--ui-ring); outline: none;
       }
-      html body main#app input:disabled, html body main#app textarea:disabled { background: #f3f5f8; color: #64748b !important; }
+      html body main#app input:disabled, html body main#app textarea:disabled { background: #f3f5f8; color: #64748b; }
 
       /* ---------- Nút chung ---------- */
       html body button { transition: background-color .16s var(--ui-ease), border-color .16s var(--ui-ease), color .16s, box-shadow .16s var(--ui-ease), transform .16s var(--ui-ease); }
@@ -185,10 +185,8 @@
 
       /* ---------- Điện thoại: thanh trên gọn (logo + tháng 1 hàng, các nút 2 cột) ---------- */
       @media (max-width: 640px) {
-        html body header.nav-header {
-          grid-template-columns: auto minmax(0, 1fr) !important; grid-template-areas: "logo date" "actions actions";
-          justify-items: stretch; padding: 8px 10px; gap: 8px; min-height: 0;
-        }
+        html body header.nav-header { grid-template-columns: auto minmax(0, 1fr) !important; grid-template-areas: "logo date" "actions actions";
+          justify-items: stretch; padding: 8px 10px; gap: 8px; min-height: 0; -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; }
         html body header.nav-header .nav-center-logo { justify-self: start; }
         html body header.nav-header .nav-left-cluster { justify-self: end; flex-wrap: nowrap; gap: 6px; }
         html body header.nav-header .vs-brand-badge { padding: 4px 8px; gap: 6px; }
@@ -199,7 +197,6 @@
         }
         html body header.nav-header .nav-date-pill select, html body header.nav-header .nav-date-pill input[type="number"] { height: 36px; }
         html body header.nav-header .nav-date-pill .btn-sm { height: 36px; min-width: 40px; padding: 0 8px !important; }
-        html body header.nav-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; }
         html body header.nav-header .nav-left-cluster #btnHdrBack { position: fixed; left: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 165; height: 44px; box-shadow: var(--ui-shadow-lg) !important; }
         html body header.nav-header .nav-date-pill #selMonth { width: 58px !important; padding: 0 2px; }
         html body header.nav-header .nav-date-pill #inpYear { width: 64px !important; padding: 0 2px; }
@@ -330,7 +327,7 @@
       html body main#app .staff-denom-card table td, html body main#app .staff-denom-card table th { padding-top: 2px; padding-bottom: 2px; }
       html body main#app .staff-denom-card input.qty-input { height: 22px; padding-top: 0; padding-bottom: 0; }
       html body main#app .staff-denom-card textarea { min-height: 34px !important; height: 34px; }
-      html body main#app .staff-denom-card .staff-card-note-box { padding-top: 4px !important; padding-bottom: 6px !important; }
+      html body main#app .staff-denom-card .staff-card-note-box { padding-top: 4px; padding-bottom: 6px; }
 
       /* Mục III–V */
       html body main#app #sec3-card table td, html body main#app #sec4-card table td { padding-top: 2px; padding-bottom: 2px; }
@@ -373,10 +370,9 @@
       html body main#app .upload-bar.is-staff-big .day-action-dd-wrap > .btn-white.btn-sm { font-size: 14px; padding: 8px 12px; min-height: 40px; }
       html body main#app .day-kpi-strip { gap: 6px; margin-bottom: 8px; }
       html body main#app .day-kpi-box { padding: 6px 9px; }
-      html body main#app .day-kpi-box .k-lbl { font-size: 12px !important; line-height: 1.25; }
+      html body main#app .day-kpi-box .k-lbl { font-size: 12px; line-height: 1.25; }
       html body main#app .day-kpi-box .k-val { font-size: clamp(13px, 4.1vw, 17px) !important; line-height: 1.2; }
-      html body main#app .day-checklist-bar { padding: 5px 7px; margin-bottom: 8px; }
-      html body main#app .day-checklist-bar { gap: 4px; }
+      html body main#app .day-checklist-bar { padding: 5px 7px; margin-bottom: 8px; gap: 4px; }
       html body main#app .chk-pill { font-size: 12px; padding: 3px 8px; }
       html body main#app #sec1-table td { padding: 3px 5px; }
       html body main#app #sec1-table th { padding: 5px 5px; font-size: 12.5px; }
@@ -385,7 +381,7 @@
       html body main#app .staff-denom-card .staff-id-left { flex: 1 1 100%; }
       html body main#app .staff-denom-card .staff-amt-right { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 5px; }
       html body main#app .staff-denom-card table td { padding-top: 2px; padding-bottom: 2px; }
-      html body .act-as-banner { padding: 6px 10px !important; font-size: 12px !important; line-height: 1.35 !important; }
+      html body .act-as-banner { padding: 6px 10px; font-size: 12px; line-height: 1.35; }
       html body .act-as-banner button { min-height: 32px !important; padding: 4px 10px !important; }
     }
 

@@ -376,18 +376,15 @@ def assemble_html(app_version, minify=False):
         chunk_codes = minified[4:]
 
     chunks_out = dict(zip(chunk_names, chunk_codes))
-    chunk_tags = []
-    for fn, code in chunks_out.items():
-        short = fn.removeprefix("chunk-").removesuffix(".js")
-        gz_b64 = base64.b64encode(gzip.compress(code.encode("utf-8"), mtime=0)).decode("ascii")
-        chunk_tags.append(f'<script id="hni23-chunk-{short}" type="application/octet-stream">{gz_b64}</script>')
+    # V22.3: index.html KHÔNG còn nhúng bản gzip của 3 khối tải lười (~180 KB gzip mỗi lần tải trang mà web không dùng tới).
+    # Web / PWA / thư mục giải nén nạp ./chunk-*.js; file HTML đơn lẻ (file://) do nút "Tải bộ file đưa lên Web" xuất ra
+    # tự nhúng lại khối (src/js/modules/pwa-boot/08-pwa-boot.js: embedChunksForStandalone).
 
     parts = [
         head_html.rstrip("\n"),
         body_html,
         f'<script id="hni23-embedded-data" type="application/json">{emb_json}</script>',
         f'<script id="hni23-cloud-config" type="application/json">{cfg_json}</script>',
-        *chunk_tags,
         f"<script>\n{guard_js}\n</script>",
         f"<script>{main_js}\n</script>",
         f"<script>\n{polish_js}\n</script>",
@@ -533,10 +530,7 @@ def run_checks(out_dir, html_out, app_version, chunks_out=None):
             assert chunk_txt == chunks_out[fn], f"{fn} tren dia khong khop ket qua bundle"
         assert f"./{fn}" in shell_m.group(1), f"sw.js SHELL thieu ./{fn}"
         short = fn.removeprefix("chunk-").removesuffix(".js")
-        m_emb = re.search(rf'<script id="hni23-chunk-{re.escape(short)}" type="application/octet-stream">([^<]*)</script>', html_out)
-        assert m_emb, f"index.html thieu the nhung #hni23-chunk-{short}"
-        decoded_chunk = gzip.decompress(base64.b64decode(m_emb.group(1).strip())).decode("utf-8")
-        assert decoded_chunk == chunk_txt, f"#hni23-chunk-{short} gzip khong khop {fn}"
+        assert f'id="hni23-chunk-{short}"' not in html_out, f"V22.3: index.html khong duoc nhung lai #hni23-chunk-{short}"
         total_chunk_bytes += len(chunk_txt.encode("utf-8"))
         snippets.append((fn, chunk_txt))
 
@@ -696,10 +690,9 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
                 if 'type="application/' not in m.group(1)
             ] + [(f"{fn} (minify)", code) for fn, code in min_chunks.items()]
             check_js_syntax(snippets)
-            for fn, code in min_chunks.items():
+            for fn in min_chunks:
                 short = fn.removeprefix("chunk-").removesuffix(".js")
-                m_emb = re.search(rf'<script id="hni23-chunk-{re.escape(short)}" type="application/octet-stream">([^<]*)</script>', min_html)
-                assert m_emb and gzip.decompress(base64.b64decode(m_emb.group(1).strip())).decode("utf-8") == code, f"Minified {fn} gzip mismatch"
+                assert f'id="hni23-chunk-{short}"' not in min_html, f"V22.3: index.html (minify) khong duoc nhung #hni23-chunk-{short}"
         with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8", newline="\n") as f:
             f.write(min_html)
         for fn, code in min_chunks.items():

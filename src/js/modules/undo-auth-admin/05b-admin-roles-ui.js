@@ -16,6 +16,7 @@ import { auditLog } from "./04-late-submits-audit-backup.js";
 import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
 import { getGatewayPublicConfig } from "./09-gateway-notify.js";
 import { closeRegionDirectResetPwModal, createAccountViaCloudGateway, resetPasswordViaCloudGateway } from "./09b-gateway-notify-ui.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 export function toggleRrNewStaffSlotUI() {
   const roleSel = document.getElementById("rrNewRole");
@@ -94,7 +95,7 @@ export async function regionCreateAccountFromUIInner() {
   let tmpApp = null;
   let createdUser = null;
   try {
-    tmpApp = window.firebase.initializeApp(cfg, "hni23_tao_tk_" + Date.now());
+    tmpApp = firebaseSdk().initializeApp(cfg, "hni23_tao_tk_" + Date.now());
     const cred = await tmpApp.auth().createUserWithEmailAndPassword(email, pw);
     createdUser = cred.user;
     const uid = createdUser.uid;
