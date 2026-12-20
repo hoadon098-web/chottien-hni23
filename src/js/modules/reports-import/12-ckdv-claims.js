@@ -1,23 +1,28 @@
-import { activeCkDvDetailDay, ckDvOnlyUnclaimedFilter, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
+// @chunk reports
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { hasStaffDayData, renderApp } from "../render-views/02-render-views.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { clearMgrTouchedStaffOverlays, countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
-import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
-import { compileSearchTokens } from "./10-month-search-card-detail.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { isConfiguredSlot, isCrmDepositAcc, stripAccentsVN } from "../pure/report-text.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
+import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { isConfiguredSlot, isCrmDepositAcc, stripAccentsVN } from "../pure/report-text.js";
+import { hasStaffDayData } from "../render-views/02-render-views.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { activeCkDvDetailDay, ckDvOnlyUnclaimedFilter, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
+import { compileSearchTokens } from "./10-month-search-card-detail.js";
 
 // ==================== NV TÍCH CHỌN KHOẢN CK DV CỦA MÌNH ====================
 export function getCkDvActionTargetMk() {
@@ -51,7 +56,7 @@ export async function managerDedupeCkDv(dayNum) {
   if (r.changedSlots && r.changedSlots.length) clearMgrTouchedStaffOverlays(targetMk, dayNum, r.changedSlots);
   addDayActivityLog(dayNum, `🏦 Gỡ ${r.removed} khoản CK DV trùng mã giao dịch (−${fmt(r.removedAmt)}đ) → BC ${fmt(d.ckDvReport.total)}đ`);
   saveDB(mergeInv ? [`${targetMk}/day/${dayNum}`, `${targetMk}/meta`] : `${targetMk}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã gỡ ${r.removed} khoản trùng — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
 }
@@ -116,7 +121,7 @@ export async function managerAssignCk(dayNum, id, el) {
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [...others, slot]);
   addDayActivityLog(dayNum, `🏦 QL gán khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""})${others.length ? " từ " + others.map(s => getDayStaffName(m, dayNum, s)).join(", ") : ""} → ${name}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCkDvDetailModal();
 }
 export async function toggleMyCkClaim(dayNum, id, el) {
@@ -175,7 +180,7 @@ export async function toggleMyCkClaim(dayNum, id, el) {
   addDayActivityLog(dayNum, `🏦 ${name} ${mine ? "bỏ chọn" : "chọn"} khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""}) → CK DV = ${fmt(d.vals.ck_dv[slot])}đ`);
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCkDvDetailModal();
 }
 

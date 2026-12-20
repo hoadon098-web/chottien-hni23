@@ -1,24 +1,25 @@
 // Phần 2 của 04-cloud-profile-file.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { initCloudSyncOnBoot } from "./14-push-manager-day-boot-p2.js";
+import { getSavedCloudConfig, saveCloudCfgToStorage } from "../core/cloud-config.js";
+import { lsRemove, swallow } from "../core/diag.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
 import { CLOUD_CFG_STORAGE_KEY } from "../pure/app-keys.js";
-import { isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
+import { cloudSetupUnlocked, cloudUser, fbAuth, setCloudConnected, setCloudSetupUnlocked, setCloudUser } from "../state/cloud-sync.js";
+import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
+import { saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { blockIfNotRegion, isRegionManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { getManagerEmailsList, saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
-import { cloudSetupUnlocked, cloudUser, fbAuth, setCloudConnected, setCloudSetupUnlocked, setCloudUser } from "../state/cloud-sync.js";
+import { parseFirebaseConfigInput } from "./02-firebase-sdk-session.js";
+import { decryptCloudSecretWithPinV2, parseCloudProfileText, requireStaffPwForCloud, unxorCloudSecretWithPin } from "./04-cloud-profile-file.js";
+import { signInFirebaseCloud, submitCloudGateLogin } from "./05-submit-cloud-gate-login.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
-import { getSavedCloudConfig, parseFirebaseConfigInput } from "./02-firebase-sdk-session.js";
-import { requireStaffPwForCloud, setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "./15-cloud-modal-ui-p2.js";
-import { saveCloudCfgToStorage } from "./01-cloud-config-core.js";
-import { sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { signInFirebaseCloud, submitCloudGateLogin } from "./05-login-gate-signout.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
-import { lsRemove, swallow } from "../core/diag.js";
-import { decryptCloudSecretWithPinV2, parseCloudProfileText, unxorCloudSecretWithPin } from "./04-cloud-profile-file.js";
+import { initCloudSyncOnBoot } from "./14-push-manager-day-boot-p2.js";
+import { setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
+import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 /**
  * @param {any} rawText

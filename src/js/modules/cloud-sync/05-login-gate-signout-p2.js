@@ -1,35 +1,36 @@
 // Phần 2 của 05-login-gate-signout.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CLOUD_VERIFIED_UID_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, HNI_GATEWAY_PUBLIC_KEY, LOCAL_STORAGE_META_KEY, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, REPORT_LOCK_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
-import { activeStaffSlipCtx, autoUpdateBlockedVer } from "../state/print-export-storage.js";
-import { getAppVersion, idbClearAllRecords } from "../core/01-core-dialogs-state.js";
 import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
-import { applyCloudRoleBodyClass, renderActAsBanner } from "../undo-auth-admin/07-act-as-staff.js";
-import { lockManagerSessionNow } from "../undo-auth-admin/07-act-as-staff-p2.js";
-import { isPinnedPersonalStaffAccount, isRealStaffAccount, lockStaffSelfEditNow } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { getAppVersion, idbClearAllRecords } from "../core/01-core-dialogs-state.js";
+import { closeChunkModal } from "../core/chunk-loader.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { lsKeys, lsRemove, swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isPinnedPersonalStaffAccount, isRealStaffAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { invalidateAuthConfigCache } from "../print-export-storage/05-file-password.js";
+import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CLOUD_VERIFIED_UID_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, HNI_GATEWAY_PUBLIC_KEY, LOCAL_STORAGE_META_KEY, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, REPORT_LOCK_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
+import { renderTabs } from "../render-views/02-render-views.js";
+import { cloudAuthAttemptSeq, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudPushInFlight, cloudPushNeedsRetry, cloudRecentlyResetMetaBases, cloudRemoteVersionNotice, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbAuth, fbDb, setCloudActiveSlotHydratedOk, setCloudAuthAttemptSeq, setCloudBootBranchesChecked, setCloudConnected, setCloudLastSharedSyncedMap, setCloudLastSlotCommittedTsMap, setCloudLastSlotSyncedMap, setCloudLastSyncedMap, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudReadDenied, setCloudRemoteDayPublicCache, setCloudRemoteDaySharedCache, setCloudRemoteDaySlotProjCache, setCloudRemoteDayStaffCache, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudUser, setNoRoleWarned } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, setDb } from "../state/core.js";
+import { activeStaffSlipCtx } from "../state/print-export-storage.js";
+import { auditLogCachedRows, managerActAsStaffSlot, managerPreviewStaffMode, previewSavedRealDbJson, previewSavedRedoStack, previewSavedUndoStack, setAuditLogCachedRows, setCloudAccountLocked, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown, setManagerActAsStaffSlot, setManagerPreviewStaffMode, setPreviewDeferredCloudPull, setPreviewSavedNav, setPreviewSavedRealDbJson, setPreviewSavedRedoStack, setPreviewSavedUndoStack, setRedoHistoryStack, setUndoHistoryStack } from "../state/undo-auth-admin.js";
 import { clearSessionLoginPwForAlias, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
 import { stopActiveDevicesWatcher, stopDeviceStatusReporter } from "../undo-auth-admin/03-device-presence.js";
 import { stopLateSubmitWatcher } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { checkForNewVersionNow } from "../core/ports.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { closeChunkModal } from "../core/chunk-loader.js";
-import { resetConflictLoaderState } from "./12-conflict-history.js";
-import { invalidateAuthConfigCache } from "../print-export-storage/05-file-password.js";
-import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { pushDirtyChangesToCloud } from "./11-push-dirty.js";
-import { auditLogCachedRows, managerActAsStaffSlot, managerPreviewStaffMode, previewSavedRealDbJson, previewSavedRedoStack, previewSavedUndoStack, setAuditLogCachedRows, setCloudAccountLocked, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown, setManagerActAsStaffSlot, setManagerPreviewStaffMode, setPreviewDeferredCloudPull, setPreviewSavedNav, setPreviewSavedRealDbJson, setPreviewSavedRedoStack, setPreviewSavedUndoStack, setRedoHistoryStack, setUndoHistoryStack } from "../state/undo-auth-admin.js";
-import { clearCloudProjWriteCache } from "./07-staff-projections.js";
-import { clearPersistedCloudBaseMap } from "./03-conflict-backup.js";
-import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "./15-cloud-modal-ui-p2.js";
-import { cloudAuthAttemptSeq, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudPushInFlight, cloudPushNeedsRetry, cloudRecentlyResetMetaBases, cloudRemoteVersionNotice, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, cloudVersionBannerDismissed, fbAuth, fbDb, setCloudActiveSlotHydratedOk, setCloudAuthAttemptSeq, setCloudBootBranchesChecked, setCloudConnected, setCloudLastSharedSyncedMap, setCloudLastSlotCommittedTsMap, setCloudLastSlotSyncedMap, setCloudLastSyncedMap, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudReadDenied, setCloudRemoteDayPublicCache, setCloudRemoteDaySharedCache, setCloudRemoteDaySlotProjCache, setCloudRemoteDayStaffCache, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudUser, setCloudVersionBannerDismissed, setNoRoleWarned } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, setDb } from "../state/core.js";
-import { detachCloudListeners } from "./06-remote-apply.js";
+import { lockStaffSelfEditNow } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { applyCloudRoleBodyClass } from "../undo-auth-admin/07-act-as-staff.js";
+import { renderActAsBanner } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { lockManagerSessionNow } from "../undo-auth-admin/07-lock-manager-session-now.js";
 import { getCloudServerTimestamp } from "./01-cloud-config-core.js";
-import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { lsKeys, lsRemove, swallow } from "../core/diag.js";
+import { clearPersistedCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { clearStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "./05-login-gate-signout.js";
+import { detachCloudListeners } from "./06-remote-apply.js";
+import { clearCloudProjWriteCache } from "./07-staff-projections.js";
+import { resetConflictLoaderState } from "./12-conflict-history.js";
+import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
+import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 export function clearWebBrowserCacheOnSignOut() {
   // Trên trang Web công khai (Netlify): xóa sạch toàn bộ cache dữ liệu, bảo mật & phân quyền khi đăng xuất
@@ -108,7 +109,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
           while (cloudPushInFlight && Date.now() < waitUntil) await new Promise(r => setTimeout(r, 200));
         } catch (e) { swallow(e, "05-login-gate-signout:426"); }
         try {
-          await Promise.race([pushDirtyChangesToCloud(true), new Promise(r => setTimeout(r, 4500))]);
+          await Promise.race([emitSignal("cloudPushNow", true), new Promise(r => setTimeout(r, 4500))]);
         } catch (e) { swallow(e, "05-login-gate-signout:429"); }
       }
       // V18.3: người dùng tự bấm đăng xuất mà vẫn còn số chưa gửi được -> hỏi lại, mặc định là KHÔNG đăng xuất.
@@ -118,7 +119,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
         if (!goOut) { try { updateCloudStatusUI(); } catch (e) { swallow(e, "05-login-gate-signout:435"); } return false; }
       }
       if (o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudPushInFlight || cloudInFlightKeys.size > 0)) {
-        try { renderTabs(); renderApp(); updateCloudStatusUI(); } catch (e) { swallow(e, "05-login-gate-signout:438"); }
+        try { renderTabs(); emitSignal("render"); updateCloudStatusUI(); } catch (e) { swallow(e, "05-login-gate-signout:438"); }
         showQuickToast("⚠️ Mạng đang gián đoạn — giữ phiên để tự gửi nốt số chốt lên Cloud!");
         try {
           uiAlert("⚠️ Đã in phiếu nhưng mạng Internet đang gián đoạn nên trạng thái chốt tiền chưa kịp đồng bộ lên Cloud.\n\nHệ thống tạm giữ đăng nhập để tự gửi nốt ngay khi có mạng lại.");
@@ -190,7 +191,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
       }
       showQuickToast(o.toastMsg || "🔒 Đã đăng xuất & khóa màn hình!");
     } else {
-      try { renderTabs(); renderApp(); } catch (e) { swallow(e, "05-login-gate-signout:510"); }
+      try { renderTabs(); emitSignal("render"); } catch (e) { swallow(e, "05-login-gate-signout:510"); }
       showQuickToast(o.toastMsg || "🔒 Đã đăng xuất khỏi Firebase Cloud!");
     }
     return true;
@@ -245,28 +246,6 @@ export function compareVersionStrings(a, b) {
     if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
   }
   return 0;
-}
-export function renderCloudVersionBanner() {
-  const bar = document.getElementById("cloudVersionBanner");
-  const txt = document.getElementById("cloudVersionBannerText");
-  if (!bar || !txt) return;
-  if (cloudRemoteVersionNotice && cloudRemoteVersionNotice !== cloudVersionBannerDismissed && compareVersionStrings(cloudRemoteVersionNotice, getAppVersion()) > 0) {
-    const onWeb = location.protocol.startsWith("http");
-    // web tự cập nhật (trừ khi đã thử 2 lần không được -> chờ người dùng bấm nút)
-    if (onWeb && autoUpdateBlockedVer !== cloudRemoteVersionNotice) setTimeout(checkForNewVersionNow, 1500);
-    setHtml(txt, onWeb
-      ? `🚀 <strong>Đã có phiên bản mới ${escXml(cloudRemoteVersionNotice)}</strong> (máy này đang chạy <strong>${escXml(getAppVersion())}</strong>). Bấm <strong>🔄 Tải lại để cập nhật</strong>, số liệu đang nhập được lưu trước khi tải lại.`
-      : `🚀 <strong>Đã có phiên bản mới ${escXml(cloudRemoteVersionNotice)}</strong> trên hệ thống Cloud (máy này đang chạy <strong>${escXml(getAppVersion())}</strong>). Hãy chép file HTML bản mới nhất vào máy rồi mở lại.`);
-    const btn = document.getElementById("cloudVersionReloadBtn");
-    if (btn) btn.style.display = onWeb ? "" : "none";
-    bar.style.display = "flex";
-  } else {
-    bar.style.display = "none";
-  }
-}
-export function dismissCloudVersionBanner() {
-  setCloudVersionBannerDismissed(cloudRemoteVersionNotice);
-  renderCloudVersionBanner();
 }
 export function publishCloudVersionIfNewer() {
   if (!fbDb || !cloudUser || isRealStaffAccount()) return;

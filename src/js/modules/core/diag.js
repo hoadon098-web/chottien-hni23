@@ -1,3 +1,5 @@
+import { STAFF_PENDING_SLOTS_KEY } from "../pure/app-keys.js";
+
 // V21.4: chẩn đoán lỗi bị bỏ qua + truy cập localStorage an toàn.
 // Module lá: KHÔNG import module nào khác, nên mọi module (kể cả state/) dùng được mà không tạo vòng phụ thuộc.
 //
@@ -99,4 +101,8 @@ export function lsKeys() {
     for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k != null) out.push(k); }
     return out;
   } catch (e) { swallow(e, "lsKeys"); return []; }
+}
+
+export function readStaffPendingSlots() {
+  try { const o = JSON.parse(lsGet(STAFF_PENDING_SLOTS_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; } catch { return {}; }
 }

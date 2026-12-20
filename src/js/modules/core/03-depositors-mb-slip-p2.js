@@ -1,11 +1,12 @@
 // Phần 2 của 03-depositors-mb-slip.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { layoutSec2Grid } from "../render-views/02-render-views.js";
-import { clampDenomQty } from "../pure/data-sanitize.js";
 import { DENOMS } from "../pure/app-constants.js";
-import { escXml } from "./ui-toast.js";
+import { clampDenomQty } from "../pure/data-sanitize.js";
 import { fmt, fmtSigned, numberToVietnameseWords } from "../pure/format-vn.js";
+import { layoutSec2Grid } from "../render-views/02-render-views.js";
+import { getSecCollapseState } from "./03-depositors-mb-slip.js";
+import { renderMbSlipPrintPage } from "./03-render-depositor-selector-bar.js";
 import { swallow } from "./diag.js";
-import { getSecCollapseState, renderMbSlipPrintPage } from "./03-depositors-mb-slip.js";
+import { escXml } from "./ui-toast.js";
 
 export function toggleSecCollapse(key) {
   if (key !== "sec2" && key !== "sec3") return;

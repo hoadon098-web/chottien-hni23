@@ -1,17 +1,8 @@
+// @chunk export
 // Xuất HTML chuyển máy / đóng gói web và In giấy nộp tiền MB (tách từ 08-auto-update.js vào chunk-export).
-import { DEFAULT_HNI23_FULL_ADDR } from "../pure/deposit-split.js";
-import { flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views-p2.js";
-import { closeDayActionMenus } from "./03-export-excel-json.js";
-import { closeFeatureMenu } from "../core/ui-toast.js";
-import { closeHandoverModal } from "./02-handover-p2.js";
-import { closeStaffSlipModal } from "./01-staff-slip-print-p2.js";
-import { closeChunkModal } from "../core/chunk-loader.js";
-import { formatSlipPrintStamp } from "../pure/format-vn.js";
-import { getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { hniRequestPrint } from "./09-mobile-print.js";
+import { getSavedCloudConfig } from "../core/cloud-config.js";
 import { setHtml } from "../core/safe-html.js";
+import { DEFAULT_HNI23_FULL_ADDR } from "../pure/deposit-split.js";
 
 export function buildCleanPortableHTMLString(snap, cloudCfgOverride) {
   const safeJson = JSON.stringify(snap).replace(/<\//g, "<\\/");
@@ -270,33 +261,4 @@ export function resetPortableCloneTextsAndInputs(px) {
   px.clone.querySelectorAll('input[type="password"]').forEach(el => { el.value = ""; el.setAttribute("value", ""); });
   px.clone.querySelectorAll('img[data-vs-logo="1"]').forEach(el => el.setAttribute("src", ""));
   px.clone.querySelectorAll(".pw-eye-btn").forEach(el => { el.textContent = "👁"; });
-}
-
-export function printSlips() {
-  if (blockIfStaffCloudAccount("In 2 Giấy nộp tiền ngân hàng MB")) return;
-  flushActiveInputBeforeAction();
-  closeFeatureMenu();
-  closeDayActionMenus();
-  document.body.classList.remove("printing-handover", "printing-staff-slip");
-  const spb = document.getElementById("staffPopupBackdrop");
-  if (spb && spb.classList.contains("open")) closeStaffSettingsPopup();
-  const sumb = document.getElementById("summaryPopupBackdrop");
-  if (sumb && sumb.classList.contains("open")) closeSummaryPopup();
-  const mcm = document.getElementById("monthSettingsModal");
-  if (mcm && mcm.classList.contains("open")) closeMonthSettingsModal();
-  const hom = document.getElementById("handoverModal");
-  if (hom && hom.classList.contains("open")) closeHandoverModal();
-  const ssm = document.getElementById("staffSlipModal");
-  if (ssm && ssm.classList.contains("open")) closeStaffSlipModal();
-  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
-  let styleEl = document.getElementById("dynamic-print-page-style");
-  if (!styleEl) {
-    styleEl = document.createElement("style");
-    styleEl.id = "dynamic-print-page-style";
-    document.head.appendChild(styleEl);
-  }
-  styleEl.textContent = "@media print { @page { size: 210mm 148mm; margin: 0; } }";
-  const stamp = formatSlipPrintStamp(new Date());
-  document.querySelectorAll("#print-zone .mbx-stamp").forEach(el => { el.textContent = stamp; });
-  hniRequestPrint();
 }

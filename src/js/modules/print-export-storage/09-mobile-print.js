@@ -1,3 +1,4 @@
+// @chunk export
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { hniPrintViaPdf, snapshotPrintPage } from "./10-print-pdf.js";
 import { swallow } from "../core/diag.js";

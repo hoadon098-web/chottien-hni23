@@ -1,27 +1,26 @@
-import { managerReconcileResolveFn, pendingManagerReconcileState, setLastUploadCommitOutcome, setManagerReconcileResolveFn, setPendingManagerReconcileState } from "../state/reports-import.js";
-import { addDayActivityLog, blockIfStaffCloudAccount, isEffectiveReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { CARD_RULES } from "../pure/app-constants.js";
-import { clampImportMoneyInt, isConfiguredSlot, stripAccentsVN } from "../pure/report-text.js";
-import { clearMgrTouchedStaffOverlays } from "./00-reports-core-helpers.js";
-import { closeUploadModal } from "./01-upload-parse-files.js";
-import { commitImportPayload } from "../core/ports.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { getDayStaffName } from "../pure/day-staff.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { renderApp } from "../render-views/02-render-views.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
+// @chunk reports
 import { markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { CARD_RULES } from "../pure/app-constants.js";
+import { getDayStaffName } from "../pure/day-staff.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { clampImportMoneyInt, isConfiguredSlot, stripAccentsVN } from "../pure/report-text.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { managerReconcileResolveFn, pendingManagerReconcileState, setLastUploadCommitOutcome, setManagerReconcileResolveFn, setPendingManagerReconcileState } from "../state/reports-import.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { blockIfStaffCloudAccount, isEffectiveReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { closeUploadModal } from "./01-upload-parse-files.js";
 
 export function undoDayImport(dayNum) {
   if (blockIfStaffCloudAccount("Hoàn tác lần nạp báo cáo")) return;
@@ -216,16 +215,6 @@ export function notifyManagerReconcileModalResolved() {
   const fn = managerReconcileResolveFn;
   setManagerReconcileResolveFn(null);
   if (typeof fn === "function") fn();
-}
-
-export function routeManagerImportOrReconcile(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames) {
-  const m = ensureMonth();
-  const d = m.days[payload.day];
-  if (!isStaffCloudAccount() && hasAnyExistingDataForReportType(d, payload.type, payload.hasBankInFile)) {
-    openManagerReconcileModal(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames);
-    return;
-  }
-  commitImportPayload(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames, null);
 }
 
 export function openManagerReconcileModal(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames) {
@@ -429,44 +418,5 @@ export function closeManagerReconcileModal(isAuditOnly) {
   }
   setPendingManagerReconcileState(null);
   document.getElementById("managerReconcileModal").classList.remove("open");
-  notifyManagerReconcileModalResolved();
-}
-
-export function applyManagerReconcileSelection() {
-  if (!pendingManagerReconcileState) return;
-  const st = pendingManagerReconcileState;
-  const targetMk = st.targetMk || (st.payload && st.payload.targetMk);
-  if (targetMk && getMonthKey() !== targetMk) {
-    uiAlert("⚠️ Bạn vừa chuyển sang tháng khác — đã hủy áp dụng đối soát để tránh ghi nhầm tháng!");
-    closeManagerReconcileModal(false);
-    return;
-  }
-  const day = st.payload && st.payload.day;
-  if (day && isDayLocked(day)) {
-    uiAlert(`🔒 Ngày ${day} đang khóa chỉnh sửa — mở khóa trước khi áp dụng số liệu!`);
-    closeManagerReconcileModal(false);
-    return;
-  }
-  const selectedSlots = Array.from(document.querySelectorAll(".mgr-reconcile-chk"))
-    .filter(chk => chk.checked && !chk.disabled)
-    .map(chk => Number(chk.dataset.sidx))
-    .filter(n => !isNaN(n) && n >= 0 && n <= 8);
-
-  if (!selectedSlots.length) {
-    closeManagerReconcileModal(true);
-    return;
-  }
-  const okModalSlots = (st.rows || [])
-    .filter(r => r && r.status === "ok" && !r.missingCardDetail && !selectedSlots.includes(r.sIdx))
-    .map(r => r.sIdx);
-  const hasUncheckedDiffs = (st.rows || []).some(r =>
-    r && (r.status !== "ok" || r.missingCardDetail) && !selectedSlots.includes(r.sIdx)
-  );
-  setPendingManagerReconcileState(null);
-  document.getElementById("managerReconcileModal").classList.remove("open");
-  commitImportPayload(st.payload, st.selectedExtras, st.saveExtraToConfig, st.replaceDayOnlyNames, selectedSlots, {
-    okModalSlots,
-    hasUncheckedDiffs
-  });
   notifyManagerReconcileModalResolved();
 }

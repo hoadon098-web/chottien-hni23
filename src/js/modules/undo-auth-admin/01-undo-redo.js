@@ -1,16 +1,20 @@
-import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
-import { MAX_UNDO_STEPS, REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
-import { clearCloudStaffSlotOverlay, invalidateMergeSplitIfInRange } from "../core/ports.js";
-import { createEmptyDay } from "../pure/data-sanitize.js";
-import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
+import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffDayEditRestriction, isStaffSlotSoftLocked } from "./06-staff-code-unlock.js";
-import { extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { isEffectiveReportRowsLocked, isManagerActingAsStaff } from "./07-act-as-staff.js";
-import { isUndoRedoApplying, setRedoHistoryStack, undoHistoryStack, undoStaffSlotArrivalAt } from "../state/undo-auth-admin.js";
-import { showQuickToast } from "../core/ui-toast.js";
+import { isManagerActingAsStaff } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
+import { MAX_UNDO_STEPS, REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
+import { createEmptyDay } from "../pure/data-sanitize.js";
+import { extractMonthMetaForCloud } from "../pure/sync-core.js";
+import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
+import { isUndoRedoApplying, setRedoHistoryStack, undoHistoryStack, undoStaffSlotArrivalAt } from "../state/undo-auth-admin.js";
+import { ensureStaffIdentityVerifiedOnView, isStaffSlotSoftLocked } from "./06-get-staff-edit-block-reason.js";
+import { getStaffDayEditRestriction } from "./06-staff-code-unlock.js";
+import { isEffectiveReportRowsLocked } from "./07-act-as-staff.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
 export function noteRemoteStaffSlotArrival(mk, dk, slot) {

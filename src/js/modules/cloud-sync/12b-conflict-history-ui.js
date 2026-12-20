@@ -1,24 +1,25 @@
+// @chunk admin
 // Giao diện Trung tâm Xung đột & Lịch sử sửa ngày (tách từ 12-conflict-history.js vào chunk-admin).
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
 import { CLOUD_CONFLICT_SEEN_KEY } from "../pure/app-keys.js";
-import { extractDayForCloud } from "../pure/sync-core.js";
-import { describeDayCell, diffDayCells, formatDayCellValue, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
 import { getDayStaffName } from "../pure/day-staff.js";
-import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { getCloudConflictBackups } from "./03-conflict-backup.js";
+import { describeDayCell, diffDayCells, formatDayCellValue, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
+import { extractDayForCloud } from "../pure/sync-core.js";
 import { cloudConflictRemoteList, cloudUser, fbDb, setCloudConflictRemoteList } from "../state/cloud-sync.js";
 import { currentTab, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { safeStorageSet, saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
+import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
+import { getCloudConflictBackups } from "./03-conflict-backup.js";
 import { getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge, writeLocalConflictList } from "./12-conflict-history.js";
-import { setHtml } from "../core/safe-html.js";
-import { swallow } from "../core/diag.js";
 
 const MODAL_ID = "conflictCenterModal";
 /** @type {{ mk: string, dk: string, rows: any[], loading: boolean, err: string }} */

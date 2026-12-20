@@ -1,0 +1,175 @@
+// V22.1: tách từ 03-export-excel-json.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
+// Gồm: installMenuKeyboardPrintListeners
+import { closeCloudActionPwModal } from "../cloud-sync/04-cloud-profile-file.js";
+import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
+import { closeCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { closeDepositorManagerModal } from "../core/03-depositors-mb-slip.js";
+import { callChunkFn, closeChunkModal } from "../core/chunk-loader.js";
+import { swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { toroiApi } from "../core/toroi-bridge.js";
+import { closeFeatureMenu, showQuickToast } from "../core/ui-toast.js";
+import { hasCalcOperator, isCalcInputDirty } from "../data-mutations/05-money-calc-input.js";
+import { closeClearDataModal } from "../data-mutations/07-close-clear-data-modal.js";
+import { closeCalendarNavModal, jumpToToday, switchTab } from "../render-views/02-render-views.js";
+import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup, snoozeMonthStaffReview } from "../render-views/07-summary-settings-views-p2.js";
+import { canStoreHd098 } from "../reports-import/00-reports-core-helpers.js";
+import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { currentMonth, currentTab, currentYear } from "../state/core.js";
+import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { isActiveInputDirtyForNativeUndo, performAppRedo, performAppUndo } from "../undo-auth-admin/01-undo-redo-p2.js";
+import { closeStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { closeDayLogModal } from "../undo-auth-admin/07-act-as-staff-p2.js";
+import { closeDayActionMenus } from "./03-export-excel-json.js";
+import { closePwModal } from "./05-file-password.js";
+import { closeStaffPwModal, closeStaffUnlockModal } from "./06-staff-password.js";
+import { flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
+
+// Gắn bộ nghe click/phím/beforeprint (trước V17.3 chạy ngay khi nạp file; nay gọi từ modules/boot/boot.js, đúng thứ tự cũ).
+export function installMenuKeyboardPrintListeners() {
+  document.addEventListener("click", function(e) {
+    const fWrap = document.getElementById("featureDropdownWrap");
+    if (fWrap && !fWrap.contains(/** @type {Node} */ (e.target))) {
+      closeFeatureMenu();
+    }
+    if (!e.target.closest(".day-action-dd-wrap")) {
+      closeDayActionMenus();
+    }
+  });
+  // Bộ điều phối phím tắt hợp nhất duy nhất (Ctrl+S, Ctrl+K, Ctrl+Z/Y, Alt+←/→/T, Esc)
+  document.addEventListener("keydown", function(e) {
+    const lockedOverlay = document.body.classList.contains("app-locked") || document.body.classList.contains("cloud-gate-locked");
+
+    if (e.key === "Escape") {
+      const active = document.activeElement;
+      if (active && active.tagName === "INPUT" && active.dataset && (active.dataset.calc === "1" || active.dataset.qty === "1")) {
+        if ((active.dataset.calc === "1" && hasCalcOperator(active.value)) || isCalcInputDirty(active)) return;
+      }
+      closeFeatureMenu();
+      closeDayActionMenus();
+      /** @type {Array<[string, () => void]>} */
+      const modalClosers = [
+        ["staffErpUnlockModal", closeStaffErpUnlockModal],
+        ["cloudActionPwModal", closeCloudActionPwModal],
+        ["managerReconcileModal", () => closeChunkModal("reports", "closeManagerReconcileModal", "managerReconcileModal")],
+        ["clearDataModal", closeClearDataModal],
+        ["staffUnlockModal", closeStaffUnlockModal],
+        ["staffPwModal", closeStaffPwModal],
+        ["pwModal", closePwModal],
+        ["resetMonthPwModal", () => closeChunkModal("export", "closeResetMonthPwModal", "resetMonthPwModal")],
+        ["mgrTodoModal", () => { const el = document.getElementById("mgrTodoModal"); if (el) el.classList.remove("open"); }],
+        ["mgrReceiptModal", () => { const el = document.getElementById("mgrReceiptModal"); if (el) el.classList.remove("open"); }],
+        ["importBatchSummaryModal", () => { const el = document.getElementById("importBatchSummaryModal"); if (el) el.classList.remove("open"); }],
+        ["monthBackupModal", () => closeChunkModal("export", "closeMonthBackupModal", "monthBackupModal")],
+        ["actAsStaffModal", () => { const el = document.getElementById("actAsStaffModal"); if (el) el.classList.remove("open"); }],
+        ["bccsCcqModal", () => closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal")],
+        ["extraStaffModal", () => closeChunkModal("reports", "closeExtraStaffModal", "extraStaffModal")],
+        ["cardDetailModal", () => closeChunkModal("reports", "closeCardDetailModal", "cardDetailModal")],
+        ["ckDvDetailModal", () => closeChunkModal("reports", "closeCkDvDetailModal", "ckDvDetailModal")],
+        ["uploadModal", () => closeChunkModal("reports", "closeUploadModal", "uploadModal")],
+        ["importJsonModal", () => closeChunkModal("export", "closeImportJsonModal", "importJsonModal")],
+        ["hd098Modal", () => closeChunkModal("reports", "closeHd098Modal", "hd098Modal")],
+        ["staffSlipModal", () => closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal")],
+        ["handoverModal", () => closeChunkModal("export", "closeHandoverModal", "handoverModal")],
+        ["monthSettingsModal", closeMonthSettingsModal],
+        ["calendarNavModal", closeCalendarNavModal],
+        ["monthSearchModal", () => closeChunkModal("reports", "closeMonthSearchModal", "monthSearchModal")],
+        ["depositorManagerModal", closeDepositorManagerModal],
+        ["dayLogModal", closeDayLogModal],
+        ["cloudChangePwModal", () => closeChunkModal("admin", "closeCloudChangePwModal", "cloudChangePwModal")],
+        ["regionResetPwModal", () => closeChunkModal("admin", "closeRegionDirectResetPwModal", "regionResetPwModal")],
+        ["cardPickModal", () => closeChunkModal("reports", "closeCardPickModal", "cardPickModal")],
+        ["bankReconcileModal", () => closeChunkModal("reports", "closeBankReconcileModal", "bankReconcileModal")],
+        ["cardReconcileModal", () => closeChunkModal("reports", "closeCardReconcileModal", "cardReconcileModal")],
+        ["conflictCenterModal", () => closeChunkModal("admin", "closeConflictCenter", "conflictCenterModal")],
+        ["monthStaffReviewModal", snoozeMonthStaffReview],
+        ["cloudSyncModal", closeCloudSyncModal]
+      ];
+      if (document.getElementById("toRoiOverlay")?.classList.contains("open") && toroiApi()) {
+        toroiApi().close();
+        return;
+      }
+      const dynOpenModals = Array.from(document.querySelectorAll(".v751-modal.open:not(.v751-locked), .v67-dyn-modal.open"));
+      if (dynOpenModals.length) {
+        const topM = dynOpenModals[dynOpenModals.length - 1];
+        topM.classList.remove("open");
+        if (typeof topM._onClose === "function") topM._onClose();
+        return;
+      }
+      for (const [mid, closer] of modalClosers) {
+        if (document.getElementById(mid)?.classList.contains("open")) {
+          closer();
+          return;
+        }
+      }
+      if (document.getElementById("staffPopupBackdrop")?.classList.contains("open")) closeStaffSettingsPopup();
+      if (document.getElementById("summaryPopupBackdrop")?.classList.contains("open")) closeSummaryPopup();
+      return;
+    }
+
+    if (lockedOverlay) return;
+    if (document.querySelector(".hni-dlg-bd, .modal-backdrop.open") || document.getElementById("toRoiOverlay")?.classList.contains("open")) return;
+    const k = String(e.key || "").toLowerCase();
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (k === "s") {
+        e.preventDefault();
+        flushActiveInputBeforeAction();
+        if (managerPreviewStaffMode) {
+          showQuickToast("🔬 Đang ở chế độ Xem thử (Sandbox) — dữ liệu test chỉ hiển thị tạm, không lưu máy hay đẩy Cloud!");
+        } else if (isStaffCloudAccount()) {
+          saveDB(`${getMonthKey()}/day/${currentTab.startsWith("day-") ? Number(currentTab.replace("day-", "")) || 1 : 1}`);
+          if (fbDb && cloudUser) pushDirtyChangesToCloud(true);
+          showQuickToast("☁️ Đã lưu & đồng bộ dữ liệu lên Cloud (Ctrl + S)");
+        } else {
+          Promise.resolve(callChunkFn("export", "exportJSON", true)).catch(err => console.warn(err));
+        }
+        return;
+      }
+      if (k === "k") {
+        e.preventDefault();
+        flushActiveInputBeforeAction();
+        Promise.resolve(callChunkFn("reports", "openMonthSearchModal")).catch(err => console.warn(err));
+        return;
+      }
+      const isUndo = (k === "z" && !e.shiftKey);
+      const isRedo = (k === "y" && !e.shiftKey) || (k === "z" && e.shiftKey);
+      if (isUndo || isRedo) {
+        if (isActiveInputDirtyForNativeUndo(document.activeElement)) return;
+        e.preventDefault();
+        if (isUndo) performAppUndo();
+        else performAppRedo();
+        return;
+      }
+    }
+
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (!currentTab.startsWith("day-")) return;
+        e.preventDefault();
+        const curD = Number(currentTab.replace("day-", "")) || 1;
+        const maxD = new Date(currentYear, currentMonth, 0).getDate();
+        const nextD = e.key === "ArrowLeft" ? Math.max(1, curD - 1) : Math.min(maxD, curD + 1);
+        if (nextD !== curD) {
+          flushActiveInputBeforeAction();
+          switchTab("day-" + nextD);
+        }
+      } else if (k === "h" && currentTab.startsWith("day-") && canStoreHd098()) {
+        e.preventDefault();
+        Promise.resolve(callChunkFn("reports", "downloadHd098ForDay", Number(currentTab.replace("day-", "")) || 1)).catch(err => console.warn(err));
+      } else if (k === "t") {
+        e.preventDefault();
+        flushActiveInputBeforeAction();
+        jumpToToday();
+        showQuickToast("📍 Đã chuyển nhanh về Hôm nay!");
+      }
+    }
+  });
+  window.addEventListener("beforeprint", () => {
+    try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "03-export-excel-json:263"); }
+    try { closeFeatureMenu(); } catch (e) { swallow(e, "03-export-excel-json:264"); }
+    try { if (typeof closeDayActionMenus === "function") closeDayActionMenus(); } catch (e) { swallow(e, "03-export-excel-json:265"); }
+  });
+}

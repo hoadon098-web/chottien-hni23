@@ -1,82 +1,31 @@
 // Xóa dữ liệu 1 ngày hoặc 1 Nhân viên (hộp thoại, xem trước, thực hiện).
-import { getCloudNowMs, markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
-import { isDayLocked } from "./04-data-mutations-p2.js";
-import { invalidateMergeSplitIfInRange } from "./08-debt-split-month-cfg.js";
-import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
+import { saveDB } from "../core/01-save-db.js";
+import { calcDay, ensureMonth, getDayMeta, isDayLocked } from "../core/02-month-day-calc.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { BM_ROWS, DV_ROWS, UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
+import { UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
 import { createEmptyDay, hasOwn, safeDayForMeaningfulCheck } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay, parseStrictIntIndex } from "../pure/day-staff.js";
-import { fmt, vnClockDay } from "../pure/format-vn.js";
+import { fmt } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
-import { hasStaffDayData, renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { currentMonth, currentTab, currentYear } from "../state/core.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { hasStaffDayData, renderTabs } from "../render-views/02-render-views.js";
+import { currentMonth, currentYear } from "../state/core.js";
 import { activeClearDataTab, setActiveClearDataTab } from "../state/data-mutations.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
-
-// ==================== XÓA DỮ LIỆU 1 NGÀY / 1 NHÂN VIÊN (CHỈ QUẢN LÝ) ====================
-
-export function clearSingleStaffInDayObj(dayObj, sIdx) {
-  const sN = parseStrictIntIndex(sIdx);
-  if (!dayObj || typeof dayObj !== "object" || Array.isArray(dayObj) || !Number.isInteger(sN) || sN < 0 || sN > 8) return false;
-  [...BM_ROWS, ...DV_ROWS].forEach(r => {
-    if (dayObj.vals && Array.isArray(dayObj.vals[r.key])) {
-      dayObj.vals[r.key][sN] = 0;
-    }
-    if (dayObj.calcLog && typeof dayObj.calcLog === "object") {
-      delete dayObj.calcLog[`${r.key}-${sN}`];
-    }
-  });
-  if (Array.isArray(dayObj.staffDenoms)) {
-    dayObj.staffDenoms[sN] = Array(9).fill(0);
-  }
-  if (!Array.isArray(dayObj.staffNotes) || dayObj.staffNotes.length !== 9) {
-    dayObj.staffNotes = Array(9).fill("");
-  }
-  dayObj.staffNotes[sN] = "";
-  if (Array.isArray(dayObj.staffShifts) && dayObj.staffShifts.length === 9) {
-    dayObj.staffShifts[sN] = "ca2";
-  }
-  if (Array.isArray(dayObj.cardItems)) {
-    dayObj.cardItems = dayObj.cardItems.filter(it => !it || it.staffIdx !== sN);
-  }
-  if (Array.isArray(dayObj.bccsCcqItems)) {
-    dayObj.bccsCcqItems.forEach(it => {
-      if (it && it.status === "applied" && it.assignedStaffIdx === sN) {
-        it.assignedStaffIdx = -1;
-        it.status = "pending";
-        it.applied = false;
-      }
-    });
-  }
-  if (dayObj.dayStaffOverrides && typeof dayObj.dayStaffOverrides === "object") {
-    delete dayObj.dayStaffOverrides[String(sN)];
-  }
-  if (Array.isArray(dayObj.staffConfirms) && dayObj.staffConfirms.length === 9) {
-    dayObj.staffConfirms[sN] = null;
-  }
-  if (Array.isArray(dayObj.ckClaims) && dayObj.ckClaims.length === 9) {
-    dayObj.ckClaims[sN] = [];
-  }
-  if (Array.isArray(dayObj.cardClaims) && dayObj.cardClaims.length === 9) {
-    dayObj.cardClaims[sN] = [];
-    dayObj.cardClaims = dayObj.cardClaims.map(arr => (Array.isArray(arr) ? arr.filter(c => c && Number(c.from) !== sN) : []));
-  }
-  dayObj.splitBM = null;
-  dayObj.splitDV = null;
-  return true;
-}
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { clearSingleStaffInDayObj, closeClearDataModal, getDefaultDayNumForClearModal } from "./07-close-clear-data-modal.js";
+import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
 
 export function doesStaffHaveAnyDayDataFull(dayNum, sIdx) {
   const dayN = parseStrictIntIndex(dayNum), sN = parseStrictIntIndex(sIdx);
@@ -95,16 +44,6 @@ export function doesStaffHaveAnyDayDataFull(dayNum, sIdx) {
     }
   }
   return false;
-}
-
-export function getDefaultDayNumForClearModal(optDay) {
-  const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
-  if (typeof optDay === "number" && optDay >= 1 && optDay <= maxD) return optDay;
-  if (currentTab && currentTab.startsWith("day-")) {
-    const parsed = Number(currentTab.replace("day-", ""));
-    if (parsed >= 1 && parsed <= maxD) return parsed;
-  }
-  return Math.max(1, Math.min(maxD, vnClockDay(getCloudNowMs())));
 }
 
 export function populateClearDataDropdowns(selectedDay, selectedStaffIdx) {
@@ -178,10 +117,6 @@ export function openClearDataModal(mode, optDay, optStaffIdx) {
   populateClearDataDropdowns(dayNum, typeof optStaffIdx === "number" ? optStaffIdx : -1);
   switchClearDataTab(mode === "day" ? "day" : "staff");
   document.getElementById("clearDataModal").classList.add("open");
-}
-
-export function closeClearDataModal() {
-  document.getElementById("clearDataModal").classList.remove("open");
 }
 
 export function switchClearDataTab(tab) {

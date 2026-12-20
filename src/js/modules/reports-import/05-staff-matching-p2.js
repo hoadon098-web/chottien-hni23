@@ -1,3 +1,4 @@
+// @chunk reports
 // Phần 2 của 05-staff-matching.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { containsWholeWord, extractBccsUserInfo, isBccsPipeHeaderStr, isPlaceholderBccsToken, normalizeStr, parseNumberVN, stripAccentsVN } from "../pure/report-text.js";

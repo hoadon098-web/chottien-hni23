@@ -1,27 +1,28 @@
 // Đổi người / nghỉ ở cột Nhân viên, lịch sử đổi cột, cài đặt Nhân viên.
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
+import { swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { cleanTextCap, hasOwn } from "../pure/data-sanitize.js";
 import { getEffectiveStaffForDay, parseStrictIntIndex } from "../pure/day-staff.js";
 import { buildStaffErpHashes, doesStaffMatchErpToken } from "../pure/erp-hash.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
-import { hasStaffDayData, renderApp, renderTabs } from "../render-views/02-render-views.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { hasStaffDayData, renderTabs } from "../render-views/02-render-views.js";
 import { cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { staffConfigUnlocked } from "../state/print-export-storage.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { auditLog, openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
 
 // ĐỔI NGƯỜI giữa tháng (NV nghỉ / NV mới vào thay cùng STT). Trước đây sửa tên ở bảng Nhân sự
 // làm MỌI ngày trong tháng (kể cả ngày người cũ đã làm) đổi sang tên người mới: phiếu in, xuất Excel,

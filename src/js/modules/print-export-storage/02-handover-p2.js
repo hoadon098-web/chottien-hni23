@@ -1,22 +1,28 @@
+// @chunk export
 // Phần 2 của 02-handover.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { activeHandoverDay, activeHandoverShiftMode, setActiveHandoverDay, setActiveHandoverShiftMode, syncedDirHandle } from "../state/print-export-storage.js";
+import { autoSignOutPersonalStaffAfterPrint } from "../cloud-sync/05-login-gate-signout-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views-p2.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
-import { getHandoverActiveStaffIndices } from "./00-export-core-helpers.js";
-import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
-import { closeFeatureMenu, escXml } from "../core/ui-toast.js";
-import { closeStaffSlipModal } from "./01-staff-slip-print-p2.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { vnClockOf } from "../pure/format-vn.js";
-import { hniRequestPrint } from "./09-mobile-print.js";
-import { writeTextToSyncedFolder } from "./08-auto-update.js";
+import { swallow } from "../core/diag.js";
+import { isPinnedPersonalStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { closeFeatureMenu, escXml } from "../core/ui-toast.js";
+import { getDayStaffName } from "../pure/day-staff.js";
+import { formatSlipPrintStamp, vnClockOf } from "../pure/format-vn.js";
+import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views-p2.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { activeHandoverDay, activeHandoverShiftMode, activeStaffSlipCtx, setActiveHandoverDay, setActiveHandoverShiftMode, setStaffSlipAfterPrint, setStaffSlipOnClose, staffSlipAfterPrint, syncedDirHandle } from "../state/print-export-storage.js";
+import { chkPrefGet } from "../undo-auth-admin/02-display-login-name.js";
+import { isStaffSlotSoftLocked } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { getHandoverActiveStaffIndices } from "./00-export-core-helpers.js";
+import { blockStaffSlipIfMissing, closeStaffSlipModal } from "./01-staff-slip-print-p2.js";
+import { renderStaffSlipPreview } from "./01-staff-slip-print.js";
 import { buildHandoverRowsData, renderHandoverPreview, renderHandoverStaffShiftPicker, updateHandoverModeButtons } from "./02-handover.js";
+import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
+import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
+import { writeTextToSyncedFolder } from "./08-auto-update.js";
+import { hniRequestPrint } from "./09-mobile-print.js";
 
 export function setHandoverShiftMode(mode) {
   setActiveHandoverShiftMode((mode === "ca1" || mode === "ca2") ? mode : "all");
@@ -218,4 +224,107 @@ export function exportHandoverExcel() {
   } else {
     downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8");
   }
+}
+export function printStaffSlipSheet() {
+  if (!activeStaffSlipCtx) return;
+  if (blockStaffSlipIfMissing()) return false; // V8.2.2
+  const snapDay = activeStaffSlipCtx.dayNum;
+  const snapSlot = activeStaffSlipCtx.staffIdx;
+  let postPrintFn = null;
+  if (typeof staffSlipAfterPrint === "function") {
+    postPrintFn = staffSlipAfterPrint;
+    setStaffSlipAfterPrint(null);
+    setStaffSlipOnClose(null);
+  } else if (
+    typeof isPinnedPersonalStaffAccount === "function"
+    && isPinnedPersonalStaffAccount()
+    && typeof isStaffSlotSoftLocked === "function"
+    && isStaffSlotSoftLocked(snapDay, snapSlot)
+  ) {
+    postPrintFn = () => {
+      const nm = getDayStaffName(ensureMonth(), snapDay, snapSlot);
+      try { if (activeStaffSlipCtx) closeStaffSlipModal(); } catch (e) { swallow(e, "01-staff-slip-print:511"); }
+      if (typeof autoSignOutPersonalStaffAfterPrint === "function") autoSignOutPersonalStaffAfterPrint(nm);
+    };
+  }
+  closeFeatureMenu();
+  closeDayActionMenus();
+  document.body.classList.remove("printing-handover");
+  const mcm = document.getElementById("monthSettingsModal");
+  if (mcm && mcm.classList.contains("open")) closeMonthSettingsModal();
+  const spb = document.getElementById("staffPopupBackdrop");
+  if (spb && spb.classList.contains("open")) closeStaffSettingsPopup();
+  const sumb = document.getElementById("summaryPopupBackdrop");
+  if (sumb && sumb.classList.contains("open")) closeSummaryPopup();
+  const hom = document.getElementById("handoverModal");
+  if (hom && hom.classList.contains("open")) closeHandoverModal();
+  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
+
+  renderStaffSlipPreview();
+  let styleEl = document.getElementById("dynamic-print-page-style");
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "dynamic-print-page-style";
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = "@media print { @page { size: A5 portrait; margin: 6mm; } }";
+  document.body.classList.add("printing-staff-slip");
+  if (postPrintFn) {
+    let printHandled = false;
+    let fbTimer = null;
+    const runPostPrint = () => {
+      if (printHandled) return;
+      printHandled = true;
+      window.removeEventListener("afterprint", onAfterPrint);
+      if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
+      setTimeout(() => { try { postPrintFn(); } catch (e) { console.error(e); } }, 150);
+    };
+    const onAfterPrint = () => runPostPrint();
+    window.addEventListener("afterprint", onAfterPrint);
+    hniRequestPrint();
+    const schedulePostPrintFallback = (delayMs) => {
+      fbTimer = setTimeout(() => {
+        if (printHandled) return;
+        const inPrintMedia = !!(window.matchMedia && window.matchMedia("print").matches);
+        if (inPrintMedia) {
+          schedulePostPrintFallback(800);
+          return;
+        }
+        document.body.classList.remove("printing-staff-slip");
+        runPostPrint();
+      }, delayMs);
+    };
+    schedulePostPrintFallback(900);
+  } else {
+    hniRequestPrint();
+  }
+}
+
+export function printSlips() {
+  if (blockIfStaffCloudAccount("In 2 Giấy nộp tiền ngân hàng MB")) return;
+  flushActiveInputBeforeAction();
+  closeFeatureMenu();
+  closeDayActionMenus();
+  document.body.classList.remove("printing-handover", "printing-staff-slip");
+  const spb = document.getElementById("staffPopupBackdrop");
+  if (spb && spb.classList.contains("open")) closeStaffSettingsPopup();
+  const sumb = document.getElementById("summaryPopupBackdrop");
+  if (sumb && sumb.classList.contains("open")) closeSummaryPopup();
+  const mcm = document.getElementById("monthSettingsModal");
+  if (mcm && mcm.classList.contains("open")) closeMonthSettingsModal();
+  const hom = document.getElementById("handoverModal");
+  if (hom && hom.classList.contains("open")) closeHandoverModal();
+  const ssm = document.getElementById("staffSlipModal");
+  if (ssm && ssm.classList.contains("open")) closeStaffSlipModal();
+  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
+  let styleEl = document.getElementById("dynamic-print-page-style");
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "dynamic-print-page-style";
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = "@media print { @page { size: 210mm 148mm; margin: 0; } }";
+  const stamp = formatSlipPrintStamp(new Date());
+  document.querySelectorAll("#print-zone .mbx-stamp").forEach(el => { el.textContent = stamp; });
+  hniRequestPrint();
 }

@@ -1,16 +1,16 @@
 // Đồng bộ Cloud (tách từ 11-push-dirty.js, V18.4): đẩy 1 ngày của Quản lý lên Cloud, dọn sau khi gửi,
 // ghép lại số trên máy sau khi gửi; theo dõi đăng nhập và khởi động đồng bộ lúc mở app.
-import { persistCloudBaseMap } from "./03-conflict-backup.js";
-import { cleanupStaffSlotsAfterLock } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { extractDayForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
-import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { swallow } from "../core/diag.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { extractDayForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, db } from "../state/core.js";
+import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
+import { cleanupStaffSlotsAfterLock } from "../undo-auth-admin/04-late-submits-audit-backup.js";
+import { recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
+import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 
 export const dayPushAttemptGenMap = new Map();
 export const dayPushCommitGenMap = new Map();

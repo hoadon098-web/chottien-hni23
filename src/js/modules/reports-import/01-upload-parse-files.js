@@ -1,19 +1,21 @@
-import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
-import { fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
+// @chunk reports
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
-import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
+import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
+import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { reportAutoImportTimer, setReportAutoImportTimer } from "../state/reports-import.js";
 import { setUploadContext, uploadContext } from "../state/core.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { reportAutoImportTimer, setReportAutoImportTimer } from "../state/reports-import.js";
+import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { chkPrefGet } from "../undo-auth-admin/02-display-login-name.js";
+import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
 
 // ==================== UPLOAD / PARSE 3 BÁO CÁO OFFLINE ====================
 

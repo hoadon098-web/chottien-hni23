@@ -1,27 +1,28 @@
+// @chunk admin
 // Giao diện cài đặt Gateway, đặt lại mật khẩu trực tiếp và gửi thông báo Telegram / Zalo (tách vào chunk-admin).
-import { RR_ROLE_LABEL } from "../pure/app-keys.js";
-import { auditLog } from "./04-late-submits-audit-backup.js";
-import { isStaffCloudAccount, resetPwFieldAndEye } from "./06-staff-code-unlock.js";
-import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
-import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
-import { buildCloudSecurityPublicPayloadObj, getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { vnClockDay } from "../pure/format-vn.js";
-import { getAppVersion } from "../core/01-core-dialogs-state.js";
-import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear } from "../state/core.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { rrAccountMetaCache } from "../state/undo-auth-admin.js";
-import { loadRegionRolesList } from "../core/ports.js";
-import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { pushCloudSecNode } from "../cloud-sync/03-conflict-backup.js";
-import { aliasLoginBaseName, regionRewriteLoginAliasForNewPw } from "./02-roles-login-session.js";
+import { buildCloudSecurityPublicPayloadObj } from "../cloud-sync/02-firebase-sdk-session.js";
+import { pushCloudSecNode } from "../cloud-sync/03-apply-cloud-security-payload-obj.js";
 import { scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
-import { buildEndOfDayReportNotificationText, callHniCloudGateway, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
-import { dispatchHniNotification } from "./09-gateway-notify-p2.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert } from "../core/ui-dialogs.js";
+import { getAppVersion } from "../core/01-core-dialogs-state.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { RR_ROLE_LABEL } from "../pure/app-keys.js";
+import { parseStrictIntIndex } from "../pure/day-staff.js";
+import { vnClockDay } from "../pure/format-vn.js";
+import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear } from "../state/core.js";
+import { rrAccountMetaCache } from "../state/undo-auth-admin.js";
+import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
+import { resetPwFieldAndEye } from "./06-staff-code-unlock.js";
+import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
+import { buildEndOfDayReportNotificationText } from "./08-manager-shortcuts-approvals.js";
+import { callHniCloudGateway, dispatchHniNotification } from "./09-gateway-notify-p2.js";
+import { getGatewayPublicConfig, normalizeGatewayUrl, sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
 
 export async function testCloudGatewayFromUI() {
   const raw = document.getElementById("inpGatewayUrl")?.value || getGatewayPublicConfig().gatewayUrl || "";
@@ -244,45 +245,6 @@ export function fillRandomResetPw() {
   pwInp.type = "text";
   pwInp.focus();
   pwInp.select();
-}
-
-export async function submitRegionDirectResetPw() {
-  if (blockIfNotRegion("Đặt lại mật khẩu trực tiếp")) return;
-  const uid = String(document.getElementById("rrResetTargetUid")?.value || "").trim();
-  const newPassword = String(document.getElementById("rrResetNewPw")?.value || "");
-  const mustChangePw = !!document.getElementById("rrResetMustChange")?.checked;
-  const errEl = document.getElementById("rrResetPwErr");
-  const btn = document.getElementById("btnSubmitRegionResetPw");
-
-  if (!uid) { if (errEl) errEl.textContent = "Thiếu UID tài khoản đích."; return; }
-  if (newPassword.length < 6) { if (errEl) errEl.textContent = "Mật khẩu mới tối thiểu 6 ký tự."; return; }
-  if (btn && btn.disabled) return;
-  if (btn) btn.disabled = true;
-  if (errEl) errEl.textContent = "⏳ Đang cập nhật mật khẩu trên Firebase Auth...";
-
-  try {
-    const storeId = getCloudStoreId(getSavedCloudConfig());
-    const meta = rrAccountMetaCache[uid] || {};
-    const res = await resetPasswordViaCloudGateway(storeId, { uid, newPassword, mustChangePw });
-    const aliasUser = (res && res.email)
-      ? (typeof aliasLoginBaseName === "function" ? aliasLoginBaseName(res.email) : "")
-      : ((typeof aliasLoginBaseName === "function" && aliasLoginBaseName(meta.uname)) || meta.uname || "");
-    if (aliasUser && typeof regionRewriteLoginAliasForNewPw === "function") {
-      try { await regionRewriteLoginAliasForNewPw(storeId, aliasUser, newPassword); }
-      catch (e) { console.warn("Chưa cập nhật được khóa tra cứu tên đăng nhập:", e); }
-    }
-    try {
-      auditLog("Đặt lại MK trực tiếp (Gateway)", `${meta.displayName || uid} • Bắt buộc đổi MK: ${mustChangePw ? "Có" : "Không"}`);
-    } catch (e) { swallow(e, "09b-gateway-notify-ui:273"); }
-    closeRegionDirectResetPwModal();
-    loadRegionRolesList();
-    showQuickToast("✅ Đã đặt lại mật khẩu thành công!");
-    uiAlert(`✅ Đã đặt lại mật khẩu trực tiếp cho ${meta.displayName || uid}!\n\nMật khẩu mới đã có hiệu lực ngay${mustChangePw ? " (lần đăng nhập kế tiếp sẽ yêu cầu tự đổi mật khẩu cá nhân)." : "."}`);
-  } catch (err) {
-    if (errEl) errEl.textContent = "✖ Không đặt lại được MK: " + (err && err.message ? err.message : err);
-  } finally {
-    if (btn && btn.isConnected) btn.disabled = false;
-  }
 }
 
 export async function sendTestNotificationFromUI() {

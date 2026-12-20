@@ -71,9 +71,13 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 - **E.** (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, `import`): không file nào quá 450;
   file mới tối đa 400; file cũ dài hơn bị khóa mức trong `architecture-baseline.json` (mục `files`), chỉ được ngắn đi.
   File quá dài tách thành `<tên>-p2.js` (chỉ import từ file gốc).
-- **J.** (V21.4, V21.5) Không có vòng import nào (A → B → … → A). Tầng dưới gọi hàm tầng trên qua cổng `core/ports.js`
-  (module lá; `ports-bind.js` gắn hàm thật lúc nạp, cả hai do `gen-app-api.mjs` sinh). Số cổng chỉ được giảm (mục `ports`).
-  Hàm dùng ở nhiều nơi đặt trong module lá (`core/diag.js`, `core/ui-toast.js`).
+- **J.** (V21.4, V22.1) Không có vòng import nào (A → B → … → A) và không có cổng gọi ngược (`core/ports.js`,
+  `ports-bind.js` đã bỏ). Tầng dưới cần báo tầng trên (vẽ lại, đẩy Cloud…) thì phát tín hiệu `core/signals.js`
+  (`emitSignal("render")`…); module tầng trên đăng ký `onSignal("render", renderApp)` ở cuối file của mình. Tên tín hiệu phải
+  nằm trong `SignalName`, tín hiệu phát ra phải có nơi nghe. Hàm dùng ở nhiều nơi đặt ở tầng lõi (`core/diag.js`,
+  `core/ui-toast.js`, `core/session-role.js`, `core/staff-self-edit.js`, `core/cloud-config.js`).
+- **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` ghi
+  `// @chunk reports|export|admin` ở dòng đầu; file không ghi thuộc khối chính.
 - **ESLint** (V21.4): `no-empty` cấm khối rỗng kể cả `catch {}` (module app + `worker/src`); cấm gọi `localStorage` trực tiếp
   trong module (dùng `core/diag.js`).
 - **H.** (V18.4) Không gán `.innerHTML` / `.outerHTML`, không `insertAdjacentHTML` / `document.write` ngoài `core/safe-html.js`.

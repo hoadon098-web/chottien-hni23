@@ -6,21 +6,25 @@
 // Biến trạng thái được đọc/ghi qua getter/setter (ghi đi qua hàm setX của kho trạng thái).
 import { pushDirtyChangesToCloud } from "./cloud-sync/11-push-dirty.js";
 import { closeCloudSyncModal, openCloudSyncModal } from "./cloud-sync/15-cloud-modal-ui-p2.js";
-import { safeStorageSet, saveDB } from "./core/01-core-dialogs-state-p2.js";
 import { buildCompactDbForStorage, flushPendingIdbWrites, getMonthKey } from "./core/01-core-dialogs-state.js";
+import { saveDB } from "./core/01-save-db.js";
 import { calcDay, ensureMonth } from "./core/02-month-day-calc.js";
+import { safeStorageSet } from "./core/cloud-config.js";
 import { setHtml } from "./core/safe-html.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "./core/session-role.js";
 import { registerToroi } from "./core/toroi-bridge.js";
 import { uiConfirm, uiPrompt } from "./core/ui-dialogs.js";
 import { escXml, showQuickToast } from "./core/ui-toast.js";
-import { getDebtMergeCarriedMap, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
+import { updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
+import { getDebtMergeCarriedMap } from "./data-mutations/08-invalidate-merge-split-if-in-range.js";
 import { openImportJsonModal } from "./print-export-storage/04-month-backup-storage-p2.js";
 import { openMonthBackupModal } from "./print-export-storage/04-month-backup-storage.js";
-import { resetIdleTimer } from "./print-export-storage/05-file-password.js";
-import { markLocalUpdatedAndSync } from "./print-export-storage/07-folder-sync-portable.js";
+import { resetIdleTimer } from "./print-export-storage/05-lock-app-now.js";
+import { markLocalUpdatedAndSync } from "./print-export-storage/07-build-full-snapshot.js";
 import { getDayStaffName } from "./pure/day-staff.js";
 import { autoSplit } from "./pure/deposit-split.js";
-import { openCalendarNavModal, renderApp, renderTabs, toggleAllOtherRows } from "./render-views/02-render-views.js";
+import { renderApp } from "./render-views/02-render-app.js";
+import { openCalendarNavModal, renderTabs, toggleAllOtherRows } from "./render-views/02-render-views.js";
 import { openSummaryPopup } from "./render-views/07-summary-settings-views-p2.js";
 import { openBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile-p2.js";
 import { closeBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile.js";
@@ -31,9 +35,8 @@ import { calcDayRenderCache, clientErrCount, clientErrQueue, db, dbDataRevision,
 import { setShowAllOtherRows, showAllOtherRows } from "./state/render.js";
 import { bankRecPendingFiles, cardRecData, setBankRecPendingFiles, setCardRecData } from "./state/reports-import.js";
 import { lateSubmitSent, setLateSubmitSent } from "./state/undo-auth-admin.js";
-import { sendLateSubmitToCloud } from "./undo-auth-admin/04-late-submits-audit-backup.js";
+import { sendLateSubmitToCloud } from "./undo-auth-admin/04-send-late-submit-to-cloud.js";
 import { openClientErrorLog } from "./undo-auth-admin/04b-audit-backup-modals.js";
-import { isRealStaffAccount, isStaffCloudAccount } from "./undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount } from "./undo-auth-admin/07-act-as-staff.js";
 import { getMgrTodoItems, mgrTodoApproveDiff } from "./undo-auth-admin/08-manager-shortcuts-approvals.js";
 

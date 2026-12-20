@@ -1,26 +1,28 @@
 // Phần 2 của 04-data-mutations.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { freezeAutoDebtMerge } from "../core/ports.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { swallow } from "../core/diag.js";
+import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { renderApp, renderTabs } from "../render-views/02-render-views.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { renderTabs } from "../render-views/02-render-views.js";
 import { cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { deferRenderForBtn, pendingFocusFid, setDeferRenderForBtn, setPendingFocusFid } from "../state/data-mutations.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { isRegionManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { maybeTriggerAutoEodOnLock } from "../undo-auth-admin/09-gateway-notify-p2.js";
-import { uiAlert } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { maybeTriggerAutoEodOnLock } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
 import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, openPreLockGuardModal } from "./04-data-mutations.js";
+import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 
 export function confirmPreLockAndLockDay(dayNum) {
   if (!checkPreLockTargetMk()) return;
@@ -94,13 +96,6 @@ export function toggleDayLock(day, opts) {
   } else {
     doToggle();
   }
-}
-export function isDayLocked(day) {
-  const dayN = parseStrictIntIndex(day);
-  if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;
-  const m = ensureMonth();
-  const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
-  return !!(dRec && dRec.locked);
 }
 export function focusByFid(fid) {
   if (!fid) return;

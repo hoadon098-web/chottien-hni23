@@ -1,18 +1,19 @@
 // Gộp nợ nhiều ngày, màn hình Gộp và Kiểm tra.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { renderDepositorSelectorBar } from "../core/03-depositors-mb-slip.js";
 import { renderMBDepositSlip } from "../core/03-depositors-mb-slip-p2.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
+import { renderDepositorSelectorBar } from "../core/03-render-depositor-selector-bar.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
+import { getDebtMergeCarriedMap } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
+import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit, getSplitStatusBanner, removeDepositedFromPool } from "../pure/deposit-split.js";
 import { fmt, fmtSigned, formatStaffNoteLine, getDiffClass } from "../pure/format-vn.js";
-import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { currentMonth, currentYear } from "../state/core.js";
-import { getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 
 // ngày tiền phiếu nộp (gộp công nợ -> "06/12-07/12/2026")
 export function getDebtMergeSlipDateStr(c) {

@@ -1,20 +1,21 @@
+// @chunk reports
 // Tách từ 10-month-search-card-detail.js (V21.2): hộp thoại Tìm trong tháng — mở / đóng, ô nhập, nhóm lọc, hiện kết quả và nhảy tới ô.
-import { monthSearchCategory, monthSearchDebounceTimer, monthSearchDisplayLimit, monthSearchLastResults, monthSearchPresetMode, setMonthSearchCategoryValue, setMonthSearchDebounceTimer, setMonthSearchDisplayLimit, setMonthSearchLastResults, setMonthSearchPresetMode } from "../state/reports-import.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { openDayLogModal } from "../undo-auth-admin/07-act-as-staff-p2.js";
-import { switchTab } from "../render-views/02-render-views.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { fmt } from "../pure/format-vn.js";
+import { switchTab } from "../render-views/02-render-views.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { expandPaymentGroups, setShowZeroPaymentRows } from "../state/render.js";
-import { openBccsCcqModal } from "./07-bccs-ccq.js";
-import { openCkDvDetailModal } from "./11-card-claims.js";
-import { openCardDetailModal } from "./10b-card-detail-modal.js";
-import { setHtml } from "../core/safe-html.js";
+import { monthSearchCategory, monthSearchDebounceTimer, monthSearchDisplayLimit, monthSearchLastResults, monthSearchPresetMode, setMonthSearchCategoryValue, setMonthSearchDebounceTimer, setMonthSearchDisplayLimit, setMonthSearchLastResults, setMonthSearchPresetMode } from "../state/reports-import.js";
+import { openDayLogModal } from "../undo-auth-admin/07-act-as-staff-p2.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { buildMonthSearchCorpus, compileSearchTokens, doesItemMatchMonthSearch, highlightSearchText, prepareHighlightTokens } from "./10-month-search-card-detail.js";
-import { swallow } from "../core/diag.js";
+import { openCardDetailModal } from "./10b-card-detail-modal.js";
+import { openCkDvDetailModal } from "./11-card-claims.js";
+import { openBccsCcqModal } from "./17-import-commit-rows-p2.js";
 
 export function openMonthSearchModal(presetQuery) {
   if (blockIfStaffCloudAccount("Tìm kiếm giao dịch toàn tháng")) return;

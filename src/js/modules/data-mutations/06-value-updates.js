@@ -1,25 +1,27 @@
 // Ghi số nhập vào ngày: ô tiền, mệnh giá, ghi chú Nhân viên.
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { isDayLocked, safeRenderApp } from "./04-data-mutations-p2.js";
-import { blockIfDayLockedUI, consumePendingFocusIfNoRender, resolveCalcInput } from "./05-money-calc-input.js";
-import { invalidateMergeSplitIfInRange } from "./08-debt-split-month-cfg.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { BM_ROWS, DENOMS, DV_ROWS, VALID_ALL_ROW_KEYS_SET } from "../pure/app-constants.js";
 import { REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
 import { clampDenomQty, clampMoneyInt, cleanTextCap, hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-views.js";
+import { renderApp } from "../render-views/02-render-app.js";
 import { findCkItemById } from "../reports-import/00-reports-core-helpers.js";
-import { setPendingFocusFid } from "../state/data-mutations.js";
+import { pendingFocusFid, setPendingFocusFid } from "../state/data-mutations.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { getStaffEditBlockReason, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { addDayActivityLog, blockIfStaffCloudAccount, isEffectiveReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { uiConfirm } from "../core/ui-dialogs.js";
+import { getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { blockIfStaffCloudAccount, isEffectiveReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { focusByFid, safeRenderApp } from "./04-data-mutations-p2.js";
+import { resolveCalcInput } from "./05-money-calc-input.js";
+import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
 
 export async function updVal(day, key, sIdx, val, el) {
   const dayN = parseStrictIntIndex(day), sN = parseStrictIntIndex(sIdx);
@@ -330,4 +332,21 @@ export async function clearStaffDenoms(day, sIdx) {
   saveDB(mergeInv ? [`${targetMk}/day/${dayN}`, `${targetMk}/meta`] : `${targetMk}/day/${dayN}`);
   renderApp();
   showQuickToast(`🗑️ Đã xóa trắng bảng kê mệnh giá của ${stName2}`);
+}
+
+export function consumePendingFocusIfNoRender() {
+  if (!pendingFocusFid) return;
+  const fid = pendingFocusFid;
+  setPendingFocusFid(null);
+  focusByFid(fid);
+}
+
+export function blockIfDayLockedUI(day) {
+  const dayN = parseStrictIntIndex(day);
+  if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;
+  if (!isDayLocked(dayN)) return false;
+  if (typeof showQuickToast === "function") {
+    showQuickToast(`🔒 Ngày ${dayN} đang khóa sổ — bấm [🔓 Mở khóa để sửa] để chỉnh sửa!`);
+  }
+  return true;
 }

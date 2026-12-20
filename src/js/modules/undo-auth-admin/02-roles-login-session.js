@@ -1,32 +1,20 @@
-import { ALIAS_LOGIN_EMAIL_RE, CHK_PREF_IDS, CHK_PREF_KEY, CLOUD_ROLES_STORAGE_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN } from "../pure/app-keys.js";
-import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchKickRef, acctWatchRoleFailed, acctWatchRoleRef, cloudRoleFetchFailed, cloudServerRole, managerPreviewStaffMode, sessionLoginPwForAlias, setAcctLoginTimeMs, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/undo-auth-admin.js";
-import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
-import { lockManagerSessionNow, updateManagerSessionUI } from "./07-act-as-staff-p2.js";
-import { auditLog, clearStoredCloudVerifiedUid, markLocalUpdatedAndSync, openV751Modal, retryCloudRoleFetchIfNeeded, signOutFirebaseCloud, stopActiveDevicesWatcher } from "../core/ports.js";
-import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { getCloudAppCheckSiteKey, getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
+import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
+import { emitSignal } from "../core/signals.js";
+import { uiAlert } from "../core/ui-dialogs.js";
+import { CLOUD_ROLES_STORAGE_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, sha256Hex } from "../pure/password-hash.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { getCloudAppCheckSiteKey, getCloudStoreId, getFirebaseAppCheckToken, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { safeStorageSet } from "../core/01-core-dialogs-state-p2.js";
-import { getGatewayPublicConfig, normalizeGatewayUrl } from "./09-gateway-notify.js";
+import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { acctWatchKickRef, acctWatchRoleRef, sessionLoginPwForAlias, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/undo-auth-admin.js";
+import { aliasLoginBaseName, cleanUsername, displayLoginName, loginAliasKey, normalizeLoginId, PENDING_ALIAS_KEY_STORAGE, readPendingAliasKeyMap, showMgrSessionChip } from "./02-display-login-name.js";
+import { stopActiveDevicesWatcher } from "./03-device-presence.js";
+import { auditLog, openV751Modal } from "./04-late-submits-audit-backup.js";
+import { updateManagerSessionUI } from "./07-act-as-staff-p2.js";
+import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
+import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { stopNotifyQueueWatcher } from "./09-gateway-notify-p2.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
-
-// ==================== BẢO VỆ DÒNG SỐ LIỆU BÁO CÁO & PHIÊN QUẢN LÝ + NHẬT KÝ NGÀY ====================
-
-// ==================== PHÂN QUYỀN 2 TÀI KHOẢN FIREBASE (QUẢN LÝ vs. NHÂN VIÊN QUẦY) ====================
-
-export function getManagerEmailsList() {
-  try {
-    const raw = JSON.parse(lsGet(CLOUD_ROLES_STORAGE_KEY) || "null");
-    const arr = (raw && Array.isArray(raw.managerEmails)) ? raw.managerEmails : [];
-    return arr.map(e => String(e || "").trim().toLowerCase()).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
+import { getGatewayPublicConfig, normalizeGatewayUrl } from "./09-gateway-notify.js";
 
 export function saveManagerEmailsList(emails, skipSync) {
   const clean = Array.from(new Set(
@@ -36,36 +24,9 @@ export function saveManagerEmailsList(emails, skipSync) {
     safeStorageSet(CLOUD_ROLES_STORAGE_KEY, JSON.stringify({ managerEmails: clean }));
   } catch (e) { swallow(e, "02-roles-login-session:38"); }
   applyCloudRoleBodyClass();
-  if (!skipSync) markLocalUpdatedAndSync();
+  if (!skipSync) emitSignal("localChanged");
   return clean;
 }
-
-export function getCloudRole() {
-  if (!cloudUser || !cloudUser.email) return "local";
-  if (cloudServerRole === "region" || cloudServerRole === "manager" || cloudServerRole === "staff") return cloudServerRole;
-  // không đọc được quyền (mạng lỗi / chưa cấp quyền) -> coi là Nhân viên (quyền thấp nhất), KHÔNG đoán theo danh sách Email cũ
-  return "staff";
-}
-
-// ==================== TÊN ĐĂNG NHẬP (không cần email thật) ====================
-export function normalizeLoginId(v, domain) {
-  const s = String(v || "").trim();
-  if (!s) return "";
-  if (s.indexOf("@") >= 0) return s;
-  return s.toLowerCase().replace(/[^a-z0-9._-]/g, "") + "@" + (domain || LOGIN_DOMAIN);
-}
-export function displayLoginName(email) {
-  const e = String(email || "");
-  const lo = e.toLowerCase();
-  for (const d of [LOGIN_DOMAIN, LEGACY_LOGIN_DOMAIN]) {
-    if (lo.endsWith("@" + d)) return e.slice(0, -(d.length + 1));
-  }
-  return e;
-}
-export function cleanUsername(v) { return String(v || "").trim().toLowerCase(); }
-
-// ==================== KHÓA TẠM / ĐĂNG XUẤT TỪ XA / MÃ TẠM ====================
-export function loginAliasKey(u) { return cleanUsername(u).replace(/[^a-z0-9._-]/g, "").replace(/\./g, ","); }
 export function loginAliasHashKey(u, storeIdOpt) {
   const cleanU = loginAliasKey(u);
   if (!cleanU) return "";
@@ -80,10 +41,6 @@ export function loginAliasPwKey(u, pw, storeIdOpt) {
   if (!cleanU || !pw) return "";
   const sid = String(storeIdOpt || (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function" ? getCloudStoreId(getSavedCloudConfig()) : "HNI23") || "HNI23").trim().toUpperCase() || "HNI23";
   return "p_" + deriveStretchedHashV2("hni23_alias_v2", cleanU + "|" + String(pw), sid).slice(3, 43);
-}
-export function aliasLoginBaseName(email) {
-  const m = ALIAS_LOGIN_EMAIL_RE.exec(String(email || "").trim().toLowerCase());
-  return m ? m[1] : "";
 }
 export async function resolveAliasViaGateway(gwBase, storeId, aliasKey) {
   const origin = (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "";
@@ -180,18 +137,10 @@ export async function writeOwnLoginAlias(username, pw, removeKeys) {
   }
   return true;
 }
-const PENDING_ALIAS_KEY_STORAGE = "hni23_pending_alias_key_v1";
 function pendingAliasScope(storeIdOpt, uidOpt) {
   const sid = String(storeIdOpt || (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function" ? getCloudStoreId(getSavedCloudConfig()) : "HNI23") || "HNI23").trim().toUpperCase() || "HNI23";
   const uid = String(uidOpt || (fbAuth && fbAuth.currentUser && fbAuth.currentUser.uid) || (cloudUser && cloudUser.uid) || "").trim();
   return uid ? `${sid}::${uid}` : "";
-}
-function readPendingAliasKeyMap() {
-  try {
-    if (typeof sessionStorage === "undefined") return {};
-    const parsed = JSON.parse(sessionStorage.getItem(PENDING_ALIAS_KEY_STORAGE) || "{}");
-    return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
-  } catch { return {}; }
 }
 export function savePendingAliasKeyForForceChange(storeIdOpt, uidOpt, aliasKey) {
   try {
@@ -324,47 +273,6 @@ export function stopAccountWatchers(keepActiveDevices) {
   setAcctWatchRoleRef(null); setAcctWatchKickRef(null);
   setAcctWatchBaselineRole(null); setAcctWatchRoleFailed(false);
 }
-export async function startAccountWatchers(storeId) {
-  stopAccountWatchers(true);
-  if (!fbDb || !cloudUser || !fbAuth || !fbAuth.currentUser) return;
-  try { const t = await fbAuth.currentUser.getIdTokenResult(); setAcctLoginTimeMs(Date.parse(t.authTime) || 0); } catch { setAcctLoginTimeMs(0); }
-  if (!fbDb || !cloudUser) return;
-  const uid = cloudUser.uid;
-  setAcctWatchBaselineRole(cloudServerRole || "");
-  setAcctWatchRoleFailed(!!cloudRoleFetchFailed);
-  setAcctWatchRoleRef(fbDb.ref(`stores/${storeId}/roles/${uid}`));
-  acctWatchRoleRef.on("value", snap => {
-    const v = String(snap.val() || "").trim().toLowerCase();
-    if (v.indexOf("off:") === 0) {
-      try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:340"); }
-      signOutFirebaseCloud("⏸ Tài khoản của bạn vừa bị ADMIN TẠM KHÓA.\nĐã đăng xuất trên máy này.");
-      return;
-    }
-    if (!v) {
-      if (acctWatchBaselineRole) {
-        try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:346"); }
-        signOutFirebaseCloud("⛔ Tài khoản của bạn vừa bị THU QUYỀN.\nĐã đăng xuất trên máy này.");
-      } else if (acctWatchRoleFailed && typeof retryCloudRoleFetchIfNeeded === "function") {
-        retryCloudRoleFetchIfNeeded();
-      }
-      return;
-    }
-    if (acctWatchRoleFailed) {
-      setAcctWatchBaselineRole(v);
-      setAcctWatchRoleFailed(false);
-      if (cloudRoleFetchFailed && typeof retryCloudRoleFetchIfNeeded === "function") retryCloudRoleFetchIfNeeded();
-      return;
-    }
-    if (v === acctWatchBaselineRole) return;
-    showQuickToast("🔁 Quyền tài khoản vừa thay đổi — đang tải lại trang...");
-    setTimeout(() => location.reload(), 1500);
-  }, () => {});
-  setAcctWatchKickRef(fbDb.ref(`stores/${storeId}/kick/${uid}`));
-  acctWatchKickRef.on("value", snap => {
-    const k = Number(snap.val()) || 0;
-    if (k && acctLoginTimeMs && k > acctLoginTimeMs) signOutFirebaseCloud("⎋ Admin đã yêu cầu ĐĂNG XUẤT tài khoản này trên mọi máy.\nHãy đăng nhập lại.");
-  }, () => {});
-}
 export async function checkMustChangePassword(storeId) {
   try {
     if (!fbDb || !cloudUser) return;
@@ -407,40 +315,6 @@ export async function submitForceChangePw() {
   } catch (e2) {
     err.textContent = "✖ Không lưu được: " + (e2 && e2.message ? e2.message : e2);
   }
-}
-
-// ==================== NHỚ LỰA CHỌN CÁC Ô TÍCH ====================
-export function chkPrefGet(id, def) {
-  try { const o = JSON.parse(lsGet(CHK_PREF_KEY) || "{}"); return (o && typeof o[id] === "boolean") ? o[id] : def; } catch { return def; }
-}
-export function chkPrefSet(id, v) {
-  try { const o = JSON.parse(lsGet(CHK_PREF_KEY) || "{}") || {}; o[id] = !!v; lsSetStrict(CHK_PREF_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "02-roles-login-session:418"); }
-}
-
-// ---------- Nút "Khóa ngay" khi đang mở khóa Quản lý (chế độ không Cloud) ----------
-export function showMgrSessionChip(minsLeft) {
-  let el = document.getElementById("mgrSessionChip");
-  if (!minsLeft) { if (el) el.remove(); return; }
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "mgrSessionChip";
-    el.className = "no-print";
-    setHtml(el, `<span class="msc-txt"></span><button type="button" data-act-click="lockManagerSessionFromChip()">🔒 Khóa ngay</button>`);
-    document.body.appendChild(el);
-  }
-  el.querySelector(".msc-txt").textContent = `🔓 Đang mở khóa Quản lý (${minsLeft} phút)`;
-}
-
-// Khôi phục ô 'đúng số tiền' khi trang nạp xong (trước V17.5 chạy ngay khi nạp file; nay gọi từ modules/boot/boot.js, đúng thứ tự cũ).
-export function installMonthSearchPrefOnLoad() {
-  document.addEventListener("change", (e) => {
-    const t = e.target;
-    if (t && t.type === "checkbox" && CHK_PREF_IDS.includes(t.id) && !t.disabled) chkPrefSet(t.id, t.checked);
-  }, true);
-  window.addEventListener("DOMContentLoaded", () => {
-    const ex = document.getElementById("chkMonthSearchExactAmt");
-    if (ex) ex.checked = chkPrefGet("chkMonthSearchExactAmt", false);
-  });
 }
 
 // nút khóa phiên Quản lý trên chip đếm giờ.

@@ -1,19 +1,19 @@
 // Màn hình 1 ngày: bảng Nhân viên, lưới nộp tiền, phần Quản lý cuối trang.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
+import { getActiveStaffSelfEditIdx, isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { BM_ROWS, CARD_RULES, DV_MANAGER_ALWAYS_SHOW_KEYS, DV_ROWS } from "../pure/app-constants.js";
 import { REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { fmt, fmtSigned, getDiffClass } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
-import { getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
-import { getMgrReceiptSig } from "./03-confirm-receipt-fab-p2.js";
 import { getCkClaimantsMap, getPendingCardAdjByStaff, getPendingCardClaimState, getUnassignedCardPoolCount, getUnclaimedCkDvCount, renderHd098Btn } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
 import { expandPaymentGroups, showAllOtherRows, showAllStaffCols, showZeroPaymentRows } from "../state/render.js";
-import { getActiveStaffSelfEditIdx, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { isEffectiveReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
+import { getMgrReceiptSig } from "./03-confirm-receipt-fab-p2.js";
+import { getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 
 // Màn hình ngày — Bảng chốt tiền nhân viên (khung, tiêu đề cột NV, dòng tổng).
 export function renderDayStaffTableHtml(dv) {

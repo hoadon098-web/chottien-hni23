@@ -1,24 +1,25 @@
+// @chunk reports
 // // Hộp thoại nhân viên ngoài danh sách khi nhập báo cáo + chờ hộp thoại BCCS/CCQ (tách từ 06-import-commit.js, V21.4).
-import { activeBccsCcqDay, bccsCcqModalResolveFn, extraStaffImportBusy, extraStaffModalResolveFn, pendingImportState, setBccsCcqModalResolveFn, setExtraStaffImportBusy, setExtraStaffModalResolveFn, setLastUploadCommitOutcome, setPendingImportState } from "../state/reports-import.js";
-import { CARD_RULES } from "../pure/app-constants.js";
-import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
-import { isConfiguredSlot, normalizeStr, stripAccentsVN } from "../pure/report-text.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { escXml } from "../core/ui-toast.js";
-import { fmt } from "../pure/format-vn.js";
-import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { hasStaffDayData } from "../render-views/02-render-views.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
-import { setHtml } from "../core/safe-html.js";
-import { staffConfigUnlocked } from "../state/print-export-storage.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
-import { routeManagerImportOrReconcile } from "./06-import-commit.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { escXml } from "../core/ui-toast.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { CARD_RULES } from "../pure/app-constants.js";
+import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { fmt } from "../pure/format-vn.js";
+import { isConfiguredSlot, normalizeStr, stripAccentsVN } from "../pure/report-text.js";
+import { hasStaffDayData } from "../render-views/02-render-views.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { staffConfigUnlocked } from "../state/print-export-storage.js";
+import { activeBccsCcqDay, bccsCcqModalResolveFn, extraStaffImportBusy, extraStaffModalResolveFn, pendingImportState, pendingManagerReconcileState, setBccsCcqModalResolveFn, setExtraStaffImportBusy, setExtraStaffModalResolveFn, setLastUploadCommitOutcome, setPendingImportState, setPendingManagerReconcileState } from "../state/reports-import.js";
+import { chkPrefGet } from "../undo-auth-admin/02-display-login-name.js";
+import { hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
+import { closeManagerReconcileModal, hasAnyExistingDataForReportType, notifyManagerReconcileModalResolved, openManagerReconcileModal } from "./06-import-commit.js";
+import { commitImportPayload } from "./17-import-commit-rows-p2.js";
 
 export function openExtraStaffModal(payload) {
   const targetMk = (payload && payload.targetMk) || getMonthKey();
@@ -239,4 +240,53 @@ export function notifyBccsCcqModalResolved() {
   const fn = bccsCcqModalResolveFn;
   setBccsCcqModalResolveFn(null);
   if (typeof fn === "function") fn();
+}
+
+export function routeManagerImportOrReconcile(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames) {
+  const m = ensureMonth();
+  const d = m.days[payload.day];
+  if (!isStaffCloudAccount() && hasAnyExistingDataForReportType(d, payload.type, payload.hasBankInFile)) {
+    openManagerReconcileModal(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames);
+    return;
+  }
+  commitImportPayload(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames, null);
+}
+
+export function applyManagerReconcileSelection() {
+  if (!pendingManagerReconcileState) return;
+  const st = pendingManagerReconcileState;
+  const targetMk = st.targetMk || (st.payload && st.payload.targetMk);
+  if (targetMk && getMonthKey() !== targetMk) {
+    uiAlert("⚠️ Bạn vừa chuyển sang tháng khác — đã hủy áp dụng đối soát để tránh ghi nhầm tháng!");
+    closeManagerReconcileModal(false);
+    return;
+  }
+  const day = st.payload && st.payload.day;
+  if (day && isDayLocked(day)) {
+    uiAlert(`🔒 Ngày ${day} đang khóa chỉnh sửa — mở khóa trước khi áp dụng số liệu!`);
+    closeManagerReconcileModal(false);
+    return;
+  }
+  const selectedSlots = Array.from(document.querySelectorAll(".mgr-reconcile-chk"))
+    .filter(chk => chk.checked && !chk.disabled)
+    .map(chk => Number(chk.dataset.sidx))
+    .filter(n => !isNaN(n) && n >= 0 && n <= 8);
+
+  if (!selectedSlots.length) {
+    closeManagerReconcileModal(true);
+    return;
+  }
+  const okModalSlots = (st.rows || [])
+    .filter(r => r && r.status === "ok" && !r.missingCardDetail && !selectedSlots.includes(r.sIdx))
+    .map(r => r.sIdx);
+  const hasUncheckedDiffs = (st.rows || []).some(r =>
+    r && (r.status !== "ok" || r.missingCardDetail) && !selectedSlots.includes(r.sIdx)
+  );
+  setPendingManagerReconcileState(null);
+  document.getElementById("managerReconcileModal").classList.remove("open");
+  commitImportPayload(st.payload, st.selectedExtras, st.saveExtraToConfig, st.replaceDayOnlyNames, selectedSlots, {
+    okModalSlots,
+    hasUncheckedDiffs
+  });
+  notifyManagerReconcileModalResolved();
 }

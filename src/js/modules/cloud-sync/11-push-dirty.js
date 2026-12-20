@@ -1,39 +1,33 @@
-import { applyQueuedRemoteNodesAfterPush, pushManagerDayItemToCloud, pushStaffDayItemToCloud } from "../core/ports.js";
-import { getMetaPseudoBase, persistCloudBaseMap, pushCloudSecNode } from "./03-conflict-backup.js";
-import { cloudChipHtml, getCloudRoleTagHtml } from "./15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "./15-cloud-modal-ui-p2.js";
-import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { buildInheritedMetaBaselineForMonth, getCloudNowMs, getCloudServerTimestamp, hasMonthCustomMeta, readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMetaBaselines, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { setHtml } from "../core/safe-html.js";
+import { isRealStaffAccount } from "../core/session-role.js";
+import { onSignal } from "../core/signals.js";
+import { getStaffWriterSlots } from "../core/staff-self-edit.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { syncLocalDiskOnly } from "../print-export-storage/07-build-full-snapshot.js";
+import { hasMeaningfulData, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { getStaffWriterSlots, isRealStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasMeaningfulData, hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
-import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
-import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
-import { setHtml } from "../core/safe-html.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
 import { otherTabActive } from "../state/pwa-boot.js";
+import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { getCloudNowMs, getCloudServerTimestamp, readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMetaBaselines, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { buildInheritedMetaBaselineForMonth, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
+import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from "./02-firebase-sdk-session.js";
+import { pushCloudSecNode } from "./03-apply-cloud-security-payload-obj.js";
+import { getMetaPseudoBase } from "./03-conflict-backup.js";
+import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
+import { getCloudRoleTagHtml } from "./04-cloud-profile-file.js";
+import { scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
+import { syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
 import { finalizePendingPrunedMonths, planCloudPushBatch, pushBatchUpdatesToCloud, pushManagerMetaItemToCloud } from "./11b-push-batch.js";
-
-// biến trạng thái đồng bộ chỉ được GHI trong thư mục 07-cloud-sync; phần khác của app gọi các hàm dưới đây.
-// Hủy lượt đẩy đang hẹn giờ (nếu có). Trả về true nếu vừa hủy 1 lượt đang chờ.
-export function cancelScheduledCloudPush() {
-  if (!cloudSyncTimer) return false;
-  clearTimeout(cloudSyncTimer);
-  setCloudSyncTimer(null);
-  return true;
-}
-// Lấy cờ "cần đẩy lại" và xóa cờ (người gọi tự đẩy ngay).
-export function takeCloudPushRetryFlag() {
-  const v = !!cloudPushNeedsRetry;
-  setCloudPushNeedsRetry(false);
-  return v;
-}
+import { pushStaffDayItemToCloud } from "./13-push-staff-p2.js";
+import { applyQueuedRemoteNodesAfterPush } from "./13-push-staff.js";
+import { pushManagerDayItemToCloud } from "./14-push-manager-day-boot-p2.js";
+import { cloudChipHtml, updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 export function scheduleCloudDirtySync() {
   if (managerPreviewStaffMode || cloudApplyingRemote || !fbDb || !cloudUser) return;
@@ -412,3 +406,7 @@ export async function pushDirtyChangesToCloud(silent) {
     if (doneResolve) doneResolve();
   }
 }
+
+// V22.1: tầng dưới phát tín hiệu thay vì gọi thẳng (core/signals.js)
+onSignal("cloudPushNow", pushDirtyChangesToCloud);
+onSignal("cloudPushSoon", scheduleCloudDirtySync);

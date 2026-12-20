@@ -1,28 +1,29 @@
 // // Sửa nhanh trong hộp kiểm tra trước khi khóa ngày + khóa ngày tự động sau giờ chốt (tách từ 04-data-mutations.js, V21.4).
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { freezeAutoDebtMerge } from "./08-debt-split-month-cfg.js";
+import { callChunkFn } from "../core/chunk-loader.js";
+import { swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { callChunkFn } from "../core/chunk-loader.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { renderTabs } from "../render-views/02-render-views.js";
 import { cloudBaseMapLoadedOnce, cloudConnected, cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
 import { mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
-import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBody } from "./04-data-mutations.js";
 import { toggleDayLock } from "./04-data-mutations-p2.js";
+import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBody } from "./04-data-mutations.js";
+import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 
 export async function preLockQuickApproveCards(dayNum) {
   if (!checkPreLockTargetMk()) return;

@@ -1,21 +1,24 @@
 // Phần 2 của 01-undo-redo.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { MAX_UNDO_STEPS } from "../pure/app-keys.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
-import { cloudUser } from "../state/cloud-sync.js";
-import { currentMonth, currentYear, db, setCurrentMonth, setCurrentTab, setCurrentYear } from "../state/core.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffDayEditRestriction, isStaffCloudAccount, isStaffSlotSoftLocked } from "./06-staff-code-unlock.js";
+import { isManagerActingAsStaff, isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
+import { uiAlert } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { focusByFid } from "../data-mutations/04-data-mutations-p2.js";
+import { MAX_UNDO_STEPS } from "../pure/app-keys.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
-import { focusByFid } from "../data-mutations/04-data-mutations-p2.js";
-import { isManagerActingAsStaff } from "./07-act-as-staff.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { renderTabs } from "../render-views/02-render-views.js";
+import { cloudUser } from "../state/cloud-sync.js";
+import { currentMonth, currentYear, db, setCurrentMonth, setCurrentTab, setCurrentYear } from "../state/core.js";
 import { redoHistoryStack, setIsUndoRedoApplying, undoHistoryStack } from "../state/undo-auth-admin.js";
-import { attachCloudRealtimeListeners } from "../core/ports.js";
-import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { uiAlert } from "../core/ui-dialogs.js";
 import { applyUndoRedoDayScope, captureUndoPayload, restoreStaffSlotInDay, staffSlotArrivedAfter } from "./01-undo-redo.js";
+import { ensureStaffIdentityVerifiedOnView, isStaffSlotSoftLocked } from "./06-get-staff-edit-block-reason.js";
+import { getStaffDayEditRestriction } from "./06-staff-code-unlock.js";
 
 export function applyUndoRedoEntry(entry, isUndo) {
   if (!entry || !entry.snapshotJson) return false;

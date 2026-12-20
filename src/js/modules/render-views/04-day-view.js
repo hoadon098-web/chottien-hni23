@@ -1,8 +1,10 @@
 // Màn hình 1 ngày: khung chính, thanh nạp báo cáo, KPI tiến độ.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
+import { isPinnedPersonalStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { createEmptyDay, hasOwn } from "../pure/data-sanitize.js";
@@ -10,16 +12,19 @@ import { getDayStaffName, getEffectiveStaffForDay, parseStrictIntIndex } from ".
 import { getSplitStatusBanner } from "../pure/deposit-split.js";
 import { fmt, fmtSigned, getDiffKpiClass } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
+import { renderSharedPullButton } from "../reports-import/00-clear-mgr-touched-staff-overlays.js";
+import { getHd098Store, getSharedReportsForDay, isSharedReportFresh, renderManagerLatestReportsBar } from "../reports-import/00-reports-core-helpers.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { showAllStaffCols } from "../state/render.js";
+import { getStaffEditBlockReason, isStaffSlotSoftLocked } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { getStaffDayEditRestriction } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { isMgrTodoUnseen } from "../undo-auth-admin/08-is-staff-diff-approved.js";
+import { getMgrTodoItems } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
 import { getVisibleStaffIndices, hasStaffDayData } from "./02-render-views.js";
 import { getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 import { renderDayStaffTableHtml } from "./05-day-tables.js";
 import { renderDayDepositGridHtml, renderDayManagerBottomHtml } from "./05b-day-deposit-bottom.js";
 import { renderDiffWarnBar } from "./07-summary-settings-views.js";
-import { getHd098Store, getSharedReportsForDay, isSharedReportFresh, renderManagerLatestReportsBar, renderSharedPullButton } from "../reports-import/00-reports-core-helpers.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { showAllStaffCols } from "../state/render.js";
-import { getActiveStaffSelfEditIdx, getStaffDayEditRestriction, getStaffEditBlockReason, isPinnedPersonalStaffAccount, isStaffCloudAccount, isStaffSlotSoftLocked } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { getMgrTodoItems, isMgrTodoUnseen } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
 
 // Bản xem riêng tư cho NV quầy — số liệu của NV khác & số tổng của cửa hàng được làm trống trước khi hiển thị
 export function buildStaffPrivateDayView(dayObj, slot) {

@@ -1,27 +1,30 @@
+// @chunk export
 // Xuất Excel (.xls) và Xuất sao lưu JSON (tách từ 03-export-excel-json.js vào chunk-export).
-import { BM_ROWS, DENOMS, DV_ROWS } from "../pure/app-constants.js";
-import { SYNC_DATA_FILENAME } from "../pure/app-keys.js";
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
-import { buildFullSnapshot, downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
-import { markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./00-export-core-helpers.js";
-import { xmlCell } from "./03-export-excel-json.js";
+import { swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
+import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
+import { getDebtMergeCarriedMap } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { BM_ROWS, DENOMS, DV_ROWS } from "../pure/app-constants.js";
+import { SYNC_DATA_FILENAME } from "../pure/app-keys.js";
+import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { getSplitStatusBanner } from "../pure/deposit-split.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
-import { syncedDirHandle } from "../state/print-export-storage.js";
-import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
-import { writeTextToSyncedFolder } from "./08-auto-update.js";
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { uiAlert } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
+import { getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
+import { syncedDirHandle } from "../state/print-export-storage.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./00-export-core-helpers.js";
+import { xmlCell } from "./03-export-excel-json.js";
+import { buildFullSnapshot } from "./07-build-full-snapshot.js";
+import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
+import { writeTextToSyncedFolder } from "./08-auto-update.js";
 
 export function exportExcelOffline() {
   if (blockIfStaffCloudAccount("Xuất Excel (số liệu mọi nhân viên)")) return;

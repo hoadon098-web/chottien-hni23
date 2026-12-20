@@ -1,31 +1,31 @@
+// @chunk export
 // Phần 2 của 01-staff-slip-print.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { activeStaffSlipCtx, setActiveStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose, staffSlipAfterPrint, staffSlipOnClose, syncedDirHandle } from "../state/print-export-storage.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-act-as-staff.js";
-import { getStaffDayEditRestriction, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount, isStaffSelfEditActiveFor, isStaffSlotSoftLocked } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views-p2.js";
-import { autoSignOutPersonalStaffAfterPrint } from "../cloud-sync/05-login-gate-signout-p2.js";
-import { cleanTextCap } from "../pure/data-sanitize.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
-import { closeChunkModal, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
-import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
-import { closeFeatureMenu, escXml } from "../core/ui-toast.js";
-import { closeHandoverModal } from "../core/ports.js";
-import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { stripAccentsVN } from "../pure/report-text.js";
-import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { hniRequestPrint } from "./09-mobile-print.js";
-import { isDayLocked, safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { writeTextToSyncedFolder } from "./08-auto-update.js";
-import { uiAlert } from "../core/ui-dialogs.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
+import { uiAlert } from "../core/ui-dialogs.js";
+import { escXml } from "../core/ui-toast.js";
+import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
+import { cleanTextCap } from "../pure/data-sanitize.js";
+import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { stripAccentsVN } from "../pure/report-text.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { activeStaffSlipCtx, setActiveStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose, staffSlipOnClose, syncedDirHandle } from "../state/print-export-storage.js";
+import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { isStaffSlotSoftLocked } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { getStaffDayEditRestriction } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
 import { buildStaffSlipData, getSelectedStaffSlipManager, renderStaffSlipPreview } from "./01-staff-slip-print.js";
+import { xmlCell } from "./03-export-excel-json.js";
+import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
+import { writeTextToSyncedFolder } from "./08-auto-update.js";
 
 export function onStaffSlipShiftChange() {
   if (!activeStaffSlipCtx) return;
@@ -135,80 +135,6 @@ export function blockStaffSlipIfMissing() {
     if (el) { el.classList.add("ss-required-miss"); setTimeout(() => el.classList.remove("ss-required-miss"), 2500); try { el.focus(); } catch (e) { swallow(e, "01-staff-slip-print:489"); } }
   });
   return true;
-}
-export function printStaffSlipSheet() {
-  if (!activeStaffSlipCtx) return;
-  if (blockStaffSlipIfMissing()) return false; // V8.2.2
-  const snapDay = activeStaffSlipCtx.dayNum;
-  const snapSlot = activeStaffSlipCtx.staffIdx;
-  let postPrintFn = null;
-  if (typeof staffSlipAfterPrint === "function") {
-    postPrintFn = staffSlipAfterPrint;
-    setStaffSlipAfterPrint(null);
-    setStaffSlipOnClose(null);
-  } else if (
-    typeof isPinnedPersonalStaffAccount === "function"
-    && isPinnedPersonalStaffAccount()
-    && typeof isStaffSlotSoftLocked === "function"
-    && isStaffSlotSoftLocked(snapDay, snapSlot)
-  ) {
-    postPrintFn = () => {
-      const nm = getDayStaffName(ensureMonth(), snapDay, snapSlot);
-      try { if (activeStaffSlipCtx) closeStaffSlipModal(); } catch (e) { swallow(e, "01-staff-slip-print:511"); }
-      if (typeof autoSignOutPersonalStaffAfterPrint === "function") autoSignOutPersonalStaffAfterPrint(nm);
-    };
-  }
-  closeFeatureMenu();
-  closeDayActionMenus();
-  document.body.classList.remove("printing-handover");
-  const mcm = document.getElementById("monthSettingsModal");
-  if (mcm && mcm.classList.contains("open")) closeMonthSettingsModal();
-  const spb = document.getElementById("staffPopupBackdrop");
-  if (spb && spb.classList.contains("open")) closeStaffSettingsPopup();
-  const sumb = document.getElementById("summaryPopupBackdrop");
-  if (sumb && sumb.classList.contains("open")) closeSummaryPopup();
-  const hom = document.getElementById("handoverModal");
-  if (hom && hom.classList.contains("open")) closeHandoverModal();
-  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
-
-  renderStaffSlipPreview();
-  let styleEl = document.getElementById("dynamic-print-page-style");
-  if (!styleEl) {
-    styleEl = document.createElement("style");
-    styleEl.id = "dynamic-print-page-style";
-    document.head.appendChild(styleEl);
-  }
-  styleEl.textContent = "@media print { @page { size: A5 portrait; margin: 6mm; } }";
-  document.body.classList.add("printing-staff-slip");
-  if (postPrintFn) {
-    let printHandled = false;
-    let fbTimer = null;
-    const runPostPrint = () => {
-      if (printHandled) return;
-      printHandled = true;
-      window.removeEventListener("afterprint", onAfterPrint);
-      if (fbTimer) { clearTimeout(fbTimer); fbTimer = null; }
-      setTimeout(() => { try { postPrintFn(); } catch (e) { console.error(e); } }, 150);
-    };
-    const onAfterPrint = () => runPostPrint();
-    window.addEventListener("afterprint", onAfterPrint);
-    hniRequestPrint();
-    const schedulePostPrintFallback = (delayMs) => {
-      fbTimer = setTimeout(() => {
-        if (printHandled) return;
-        const inPrintMedia = !!(window.matchMedia && window.matchMedia("print").matches);
-        if (inPrintMedia) {
-          schedulePostPrintFallback(800);
-          return;
-        }
-        document.body.classList.remove("printing-staff-slip");
-        runPostPrint();
-      }, delayMs);
-    };
-    schedulePostPrintFallback(900);
-  } else {
-    hniRequestPrint();
-  }
 }
 export function exportStaffSlipExcel() {
   if (!activeStaffSlipCtx) return;

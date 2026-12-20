@@ -1,20 +1,21 @@
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { getMgrReceiptStatus, isStaffDiffApproved } from "../core/ports.js";
+import { setHtml } from "../core/safe-html.js";
 import { escXml } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab-p2.js";
 import { countCkDvTxDuplicates, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
-import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { preLockGuardState, setPreLockGuardState } from "../state/data-mutations.js";
 import { lateSubItems } from "../state/undo-auth-admin.js";
 import { openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approved.js";
 import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js";
-import { setHtml } from "../core/safe-html.js";
 
 // ==================== DATA MUTATIONS ====================
 

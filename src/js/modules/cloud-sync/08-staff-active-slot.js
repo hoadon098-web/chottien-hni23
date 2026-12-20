@@ -1,76 +1,31 @@
-import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
-import { noteRemoteMergeConflicts } from "./12-conflict-history.js";
-import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode, applyRemoteMetaStaffNode } from "./07-staff-projections.js";
-import { applyRemoteMetaNode, ensureRemoteMonthContainer, overlayCachedStaffAndSharedOnDay, scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
-import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup } from "./06-remote-apply-p2.js";
-import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffExtraRefs, setCloudStaffSlotNeedsHydration, setStaffSlotSyncSeq, staffSlotSyncSeq } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
-import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
-import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { hasManagerBusinessDayDiff, hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
-import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { sendLateSubmitToCloud } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
-import { getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
-import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { vnDateParts } from "../pure/format-vn.js";
-import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-conflict-backup.js";
-import { updateCloudStatusUI } from "./15-cloud-modal-ui-p2.js";
-import { scheduleCloudDirtySync } from "./11-push-dirty.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
-
-export function detachStaffActiveSlotListeners() {
-  setStaffSlotSyncSeq(staffSlotSyncSeq + 1);
-  cloudHydratingStaffSlots.clear();
-  cloudHydratedFlushPending.clear();
-  if (cloudMonthDaySlotRef) { try { cloudMonthDaySlotRef.off(); } catch (e) { swallow(e, "08-staff-active-slot:28"); } setCloudMonthDaySlotRef(null); }
-  if (Array.isArray(cloudStaffExtraRefs) && cloudStaffExtraRefs.length) {
-    cloudStaffExtraRefs.forEach(r => { try { r.off(); } catch (e) { swallow(e, "08-staff-active-slot:30"); } });
-  }
-  setCloudStaffExtraRefs([]);
-  setCloudActiveListenStaffSlot(-1);
-  setCloudActiveSlotHydratedOk(false);
-}
-
-// Danh sách ngày cần tải nhánh dayStaff của cột NV khi mở khóa: ngày đã thấy trên Cloud, ngày NV còn chờ đẩy,
-// hôm nay, hôm qua (theo giờ máy chủ) và ngày đang mở — chỉ những ngày thuộc tháng mk.
-/**
- * @param {string} mk
- */
-export function collectStaffHydrationDayKeys(mk) {
-  const initialDks = Array.from(new Set([
-    ...Object.keys(cloudRemoteDayPublicCache?.[mk] || {}),
-    ...Object.keys(cloudRemoteDaySharedCache?.[mk] || {}),
-    ...Object.keys(cloudRemoteDayStaffCache?.[mk] || {})
-  ].filter(isValidDayKey)));
-  if (typeof readStaffPendingSlots === "function") {
-    Object.keys(readStaffPendingSlots()).forEach(pk => {
-      const pm = pk.match(/^(\d{4}-\d{2})\/(\d{1,2})$/);
-      if (pm && pm[1] === mk && isValidDayKey(pm[2]) && !initialDks.includes(pm[2])) initialDks.push(pm[2]);
-    });
-  }
-  const nowMs = getCloudNowMs();
-  const addDayIfMk = (/** @type {any} */ ms) => {
-    const vp = vnDateParts(ms);
-    if (vp.mk === mk) {
-      const ds = String(vp.day);
-      if (!initialDks.includes(ds)) initialDks.push(ds);
-    }
-  };
-  addDayIfMk(nowMs);
-  addDayIfMk(nowMs - 86400000);
-  const curOpenDay = (mk === getMonthKey() && currentTab && currentTab.startsWith("day-")) ? Number(currentTab.replace("day-", "")) : 0;
-  if (curOpenDay >= 1 && curOpenDay <= 31) {
-    const cs = String(curOpenDay);
-    if (!initialDks.includes(cs)) initialDks.push(cs);
-  }
-  return initialDks;
-}
+import { isRealStaffAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
+import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
+import { syncLocalDiskOnly } from "../print-export-storage/07-build-full-snapshot.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
+import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { vnDateParts } from "../pure/format-vn.js";
+import { hasManagerBusinessDayDiff, hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
+import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
+import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
+import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
+import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
+import { getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
+import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
+import { applyRemoteMetaNode, ensureRemoteMonthContainer } from "./06-remote-apply.js";
+import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, overlayCachedStaffAndSharedOnDay, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
+import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode, applyRemoteMetaStaffNode } from "./07-staff-projections.js";
+import { collectStaffHydrationDayKeys, detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
+import { noteRemoteMergeConflicts } from "./12-conflict-history.js";
+import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 // Tải đầy đủ cột NV s của tháng mk từ Cloud (daySlots/$s + dayStaff của các ngày liên quan) rồi áp vào máy.
 // Trả { anyChanged } khi tải xong; null khi bị hủy giữa chừng (đổi cột/tháng), quá giờ hoặc lỗi — khi đó đánh dấu cần tải lại.
@@ -171,7 +126,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
     }
     if ((cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry) && !(Number(cloudNextRetryAt) > Date.now())) {
       setCloudPushNeedsRetry(false);
-      scheduleCloudDirtySync();
+      emitSignal("cloudPushSoon");
     }
   }
 }
@@ -234,7 +189,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
     }
     if (res.needsPushBack) {
       cloudPendingDirtyKeys.add(dKey);
-      scheduleCloudDirtySync();
+      emitSignal("cloudPushSoon");
     }
   };
   const handleSlotProjRemoved = (/** @type {any} */ snap) => {
@@ -296,7 +251,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
       }
       if (res.needsPushBack) {
         cloudPendingDirtyKeys.add(dKey);
-        scheduleCloudDirtySync();
+        emitSignal("cloudPushSoon");
       }
     });
     cloudStaffExtraRefs.push(ref);

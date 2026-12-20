@@ -1,18 +1,19 @@
-import { activeHandoverDay, activeHandoverShiftMode } from "../state/print-export-storage.js";
+// @chunk export
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { isStaffCloudAccount, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
-import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { fmt } from "../pure/format-vn.js";
-import { getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { setHtml } from "../core/safe-html.js";
+import { saveDB } from "../core/01-save-db.js";
+import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { fmt } from "../pure/format-vn.js";
+import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { activeHandoverDay, activeHandoverShiftMode } from "../state/print-export-storage.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
 
 // ==================== BIÊN BẢN BÀN GIAO CA TIỀN MẶT ====================
 

@@ -1,27 +1,25 @@
 // Tiện ích nhẹ của nhóm xuất/lưu trữ nằm ở Core để màn hình ngày, đồng bộ Cloud và thanh nhắc sao lưu
 // hoạt động mà không cần tải sớm chunk-export.js (~120KB).
-
-import { AUTO_PRUNE_PREF_KEY, CLOUD_BACKUP_WARN_BYTES, CLOUD_DAILY_BACKUP_LIMIT_BYTES, CLOUD_FREE_LIMIT_BYTES, CLOUD_USAGE_KEY, CLOUD_WARN_RATIO, MONTH_BACKUP_LOG_KEY, MONTH_BACKUP_SNOOZE_KEY, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { saveDB } from "../core/01-save-db.js";
+import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
+import { callChunkFn, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
+import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
+import { lsGet, swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { uiConfirm } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
+import { AUTO_PRUNE_PREF_KEY, CLOUD_BACKUP_WARN_BYTES, CLOUD_DAILY_BACKUP_LIMIT_BYTES, CLOUD_FREE_LIMIT_BYTES, CLOUD_USAGE_KEY, CLOUD_WARN_RATIO, MONTH_BACKUP_LOG_KEY, MONTH_BACKUP_SNOOZE_KEY, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { extractBccsUserInfo, normalizeStr } from "../pure/report-text.js";
-import { db } from "../state/core.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { db } from "../state/core.js";
 import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, monthBackupMigrated, setAutoPruneBootDone, setMonthBackupBannerTarget } from "../state/print-export-storage.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { safeStorageSet, saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiConfirm } from "../core/ui-dialogs.js";
-import { callChunkFn, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { hasMeaningfulData } from "../core/ports.js";
-import { lsGet, swallow } from "../core/diag.js";
+import { hasMeaningfulData } from "./07-folder-sync-portable.js";
 
 export function getStaffFullDisplayName(st, idx) {
   if (!st) return "";

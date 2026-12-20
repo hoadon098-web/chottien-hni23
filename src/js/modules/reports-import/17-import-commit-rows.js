@@ -1,20 +1,21 @@
+// @chunk reports
 // Nạp báo cáo (tách từ 06-import-commit.js, V18.4): ghi số đã nạp vào ngày (commitImportPayload), cộng NV
 // phát sinh, ghi dòng BCCS / thẻ, xử lý thẻ trùng bị bỏ và chuyển giải trình thẻ sang mã thẻ mới.
-import { buildStaffErpHashes } from "../pure/erp-hash.js";
-import { CARD_RULES } from "../pure/app-constants.js";
-import { clampImportMoneyInt, isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
-import { closeUploadModal } from "./01-upload-parse-files.js";
-import { dedupeCsvTokens } from "../pure/data-sanitize.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { matchCcqPairs, matchCcqPairsDetailed } from "./06-import-commit.js";
-import { mergeCardPoolInto } from "./11-card-claims.js";
-import { openCardPickModal } from "./11-card-claims-p2.js";
-import { renderApp } from "../render-views/02-render-views.js";
-import { sanitizeSharedReports } from "../pure/sync-core.js";
-import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
+import { saveDB } from "../core/01-save-db.js";
 import { showQuickToast } from "../core/ui-toast.js";
+import { CARD_RULES } from "../pure/app-constants.js";
+import { dedupeCsvTokens } from "../pure/data-sanitize.js";
+import { buildStaffErpHashes } from "../pure/erp-hash.js";
+import { clampImportMoneyInt, isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
+import { sanitizeSharedReports } from "../pure/sync-core.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
+import { closeUploadModal } from "./01-upload-parse-files.js";
+import { matchCcqPairs, matchCcqPairsDetailed } from "./06-import-commit.js";
+import { openCardPickModal } from "./11-card-claims-p2.js";
+import { mergeCardPoolInto } from "./11-card-claims.js";
 
 export function saveUnmatchedCardPoolForManager(day, payload, d) {
   if (!d || payload?.type !== "card" || !Array.isArray(payload.cardPoolItems) || !payload.cardPoolItems.length) return false;

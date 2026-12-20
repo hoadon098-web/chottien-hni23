@@ -23,11 +23,7 @@ const listJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
 const files = listJs(MODS).filter((f) => path.basename(f) !== "main.js").sort();
 
 const exportsOf = new Map();
-// V21.5: core/ports.js chỉ chứa cổng trùng tên hàm thật — không tính là export (để điểm thay hàm và cầu nối test
-// trỏ tới hàm thật; lời gọi qua cổng vẫn tới hàm thật vì ports-bind.js gắn lúc nạp).
-const isPortsFile = (f) => /[\\/]core[\\/]ports\.js$/.test(f);
 for (const f of files) {
-  if (isPortsFile(f)) continue;
   for (const m of fs.readFileSync(f, "utf8").matchAll(/^export (?:async )?(function|const|let|class) ([A-Za-z_$][\w$]*)/gm)) {
     exportsOf.set(m[2], m[1]);
   }
@@ -58,16 +54,15 @@ const seamPlugin = {
 };
 
 const rel = (f) => "./" + path.relative(MODS, f).split(path.sep).join("/");
+// V22.1: file tự khai báo khối tải lười ở dòng đầu "// @chunk <tên>" (giống tools/minify/bundle-modules.mjs).
 const chunkOf = (r) => {
-  if (r.startsWith("./reports-import/") && !/^\.\/reports-import\/00-reports-core-helpers(?:-p2)?\.js$/.test(r)) return "reports";
-  if (/^\.\/print-export-storage\/(?:01-staff-slip-print|02-handover|03b-export-excel-json-actions|04-month-backup-storage|08b-portable-export-slips|09-mobile-print|10-print-pdf)(?:-p2)?\.js$/.test(r)) return "export";
-  if (/^\.\/cloud-sync\/12b-conflict-history-ui(?:-p2)?\.js$/.test(r) || /^\.\/undo-auth-admin\/(?:02b-admin-temp-code|03b-active-sessions-modal|04b-audit-backup-modals|05b-admin-roles-ui|09b-gateway-notify-ui)(?:-p2)?\.js$/.test(r)) return "admin";
-  return null;
+  const m = /^\/\/ @chunk (reports|export|admin)\b/.exec(fs.readFileSync(path.join(MODS, r), "utf8").slice(0, 64));
+  return m ? m[1] : null;
 };
 const stateFiles = files.filter((f) => f.includes(`${path.sep}state${path.sep}`));
 const entry = [
   ...files.map((f, i) => `import * as m${i} from ${JSON.stringify(rel(f))};`),
-  `const NS = [${files.map((f, i) => (stateFiles.includes(f) || isPortsFile(f) ? null : `m${i}`)).filter(Boolean).join(", ")}];`,
+  `const NS = [${files.map((f, i) => (stateFiles.includes(f) ? null : `m${i}`)).filter(Boolean).join(", ")}];`,
   `const STATE = [${files.map((f, i) => (stateFiles.includes(f) ? `m${i}` : null)).filter(Boolean).join(", ")}];`,
   `const SETTER_EXCEPTIONS = { monthSearchCategory: "setMonthSearchCategoryValue" };`,
   `const setterName = (n) => SETTER_EXCEPTIONS[n] || ("set" + n.replace(/^_+/, "")[0].toUpperCase() + n.replace(/^_+/, "").slice(1));`,
@@ -98,7 +93,7 @@ const entry = [
   `  }`,
   `  __registerChunkExports(__cname, __exp);`,
   `}`,
-  `import { init as __bootInit, runLoadTimeSetup as __bootSetup } from "./boot/boot.js";`,
+  `import { init as __bootInit, runLoadTimeSetup as __bootSetup } from "./boot/app-init.js";`,
   `import { HNI as __HNI } from "./app-api.js";`,
   `globalThis.HNI = __HNI;`,
   `globalThis.__testableInit = __bootInit;`,

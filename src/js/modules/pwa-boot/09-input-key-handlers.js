@@ -1,6 +1,6 @@
 // Phím tắt và ô nhập số: số 0 thông minh, phím số / mũi tên / Enter, giữ tiêu điểm khi vẽ lại (tách từ 08-pwa-boot.js, V18.4).
-
-import { isUserCurrentlyTyping, scheduleSafeRemoteUIRefresh } from "../cloud-sync/06-remote-apply.js";
+import { isUserCurrentlyTyping } from "../cloud-sync/06-remote-apply.js";
+import { scheduleSafeRemoteUIRefresh } from "../cloud-sync/06-schedule-safe-remote-uirefresh.js";
 import { getCalcInputBaseValue, hasCalcOperator, hideCalcPreviewTip, isCalcInputDirty, isNumericOrCalcInput, parseCalcDisplayToRaw, previewDenomRow, updateCalcPreviewTip } from "../data-mutations/05-money-calc-input.js";
 import { fmt } from "../pure/format-vn.js";
 import { cloudPendingRemoteRender } from "../state/cloud-sync.js";

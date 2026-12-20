@@ -1,13 +1,12 @@
-import { _hniIdbAvailable, _hniIdbConnPromise, _hniIdbLastWritePromise, _hniIdbReady, clientErrCount, clientErrQueue, clientErrSeen, currentMonth, currentYear, db, setClientErrCount, setHniIdbAvailable, setHniIdbConnPromise, setHniIdbReady } from "../state/core.js";
-import { flushClientErrors, hasSingleDayMeaningfulData } from "./ports.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
-import { buildStaffErpHashes } from "../pure/erp-hash.js";
-import { cleanIdStr, createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
-import { CLIENT_ERR_LOCAL_KEY, CLIENT_ERR_MAX_PER_SESSION, HNI_IDB_NAME, HNI_IDB_STORE, HNI_IDB_VERSION, VIETTEL_LOGO_DATA_URI } from "../pure/app-keys.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { DEFAULT_STAFF, UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
+import { HNI_IDB_NAME, HNI_IDB_STORE, HNI_IDB_VERSION, VIETTEL_LOGO_DATA_URI } from "../pure/app-keys.js";
+import { cleanIdStr, createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
+import { buildStaffErpHashes } from "../pure/erp-hash.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { lsGet, lsSetStrict, swallow } from "./diag.js";
+import { _hniIdbAvailable, _hniIdbConnPromise, _hniIdbLastWritePromise, _hniIdbReady, currentMonth, currentYear, db, setHniIdbAvailable, setHniIdbConnPromise, setHniIdbReady } from "../state/core.js";
+import { swallow } from "./diag.js";
 
 /* global APP_VERSION -- hằng trong src/js/app-version.js (script thường, nạp trước khối module) */
 export function getAppVersion() { return APP_VERSION; }
@@ -16,49 +15,6 @@ export function applyViettelLogos() {
   document.querySelectorAll('img[data-vs-logo="1"]').forEach(img => {
     if (!img.getAttribute("src")) img.setAttribute("src", VIETTEL_LOGO_DATA_URI);
   });
-}
-
-export function recordClientError(msg, where, stack) {
-  try {
-    const m = String(msg == null ? "" : msg).replace(/\s+/g, " ").trim().slice(0, 300);
-    if (!m || /ResizeObserver loop|^Script error\.?$/i.test(m)) return false;
-    const w = String(where || "").slice(0, 200);
-    const sig = m + "|" + w;
-    if (clientErrSeen.has(sig) || clientErrCount >= CLIENT_ERR_MAX_PER_SESSION) return false;
-    clientErrSeen.add(sig);
-    setClientErrCount(clientErrCount + 1);
-    const item = {
-      at: Date.now(),
-      msg: m,
-      where: w,
-      stack: String(stack || "").split("\n").slice(0, 8).join("\n").slice(0, 1200),
-      ua: String((typeof navigator !== "undefined" && navigator.userAgent) || "").slice(0, 160)
-    };
-    clientErrQueue.push(item);
-    try {
-      const prev = JSON.parse(lsGet(CLIENT_ERR_LOCAL_KEY) || "[]");
-      const list = (Array.isArray(prev) ? prev : []).concat([item]).slice(-30);
-      lsSetStrict(CLIENT_ERR_LOCAL_KEY, JSON.stringify(list));
-    } catch (e) { swallow(e, "01-core-dialogs-state:51"); }
-    try { if (typeof flushClientErrors === "function") flushClientErrors(); } catch (e) { swallow(e, "01-core-dialogs-state:52"); }
-    return true;
-  } catch { return false; }
-}
-// Ghi lại lỗi chương trình (error / unhandledrejection) — gọi từ modules/boot/boot.js lúc nạp trang.
-export function installClientErrorListeners() {
-  if (typeof window !== "undefined" && window.addEventListener) {
-    window.addEventListener("error", (e) => {
-      if (!e || (e.target && e.target !== window && e.target.tagName)) return; // lỗi tải ảnh/script: bỏ qua
-      const file = String(e.filename || "").split(/[\/?#]/).filter(Boolean).pop() || "";
-      recordClientError(e.message || (e.error && e.error.message), file ? `${file}:${e.lineno || 0}:${e.colno || 0}` : "", e.error && e.error.stack);
-    });
-    window.addEventListener("unhandledrejection", (e) => {
-      const r = e && e.reason;
-      const msg = r && r.message ? r.message : (typeof r === "string" ? r : (r ? JSON.stringify(r).slice(0, 300) : "Promise bị từ chối"));
-      if (/permission_denied|network error|client is offline|Failed to fetch/i.test(String(msg))) return; // lỗi mạng / quyền thường gặp, không phải lỗi chương trình
-      recordClientError(msg, "promise", r && r.stack);
-    });
-  }
 }
 export function nextHniAppVersion(verStr) {
   const m = String(verStr || getAppVersion()).trim().match(/^V?(\d+)\.(\d+)(?:\.\d+)?$/i);
@@ -209,16 +165,6 @@ export function scrubCompactDbForStaffStorage(compactObj) {
     }
   });
   return compactObj;
-}
-
-export function getActiveLocalStoreScopeId() {
-  try {
-    if (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") {
-      const sid = String(getCloudStoreId(getSavedCloudConfig()) || "HNI23").trim().toUpperCase();
-      return sid || "HNI23";
-    }
-  } catch (e) { swallow(e, "01-core-dialogs-state:229"); }
-  return "HNI23";
 }
 
 export function getStorageEngineStatus() {

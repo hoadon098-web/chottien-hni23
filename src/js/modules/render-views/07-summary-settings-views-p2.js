@@ -1,13 +1,16 @@
 // Phần 2 của 07-summary-settings-views.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
-import { renderApp, renderTabs } from "./02-render-views.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { STAFF_REVIEW_SNOOZE_KEY } from "../pure/app-keys.js";
 import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
@@ -16,11 +19,7 @@ import { currentMonth, currentYear, db } from "../state/core.js";
 import { setStaffConfigUnlocked } from "../state/print-export-storage.js";
 import { setStaffReviewTimer, staffReviewTimer } from "../state/render.js";
 import { managerPreviewStaffMode, monthSettingsUnlocked, setMonthSettingsUnlocked } from "../state/undo-auth-admin.js";
-import { isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { blockIfStaffCloudAccount, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
-import { setHtml } from "../core/safe-html.js";
-import { swallow } from "../core/diag.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
 import { renderStaffSettingsView, renderSummaryPopupContent } from "./07-summary-settings-views.js";
 
 export function unlockMonthSettingsEdit() {
@@ -87,12 +86,12 @@ export function openMonthSettingsModal() {
   }
   renderMonthSettingsContent();
   document.getElementById("monthSettingsModal").classList.add("open");
-  renderTabs();
+  emitSignal("renderTabs");
 }
 export function closeMonthSettingsModal() {
   if (!isManagerSessionActive()) setMonthSettingsUnlocked(false);
   document.getElementById("monthSettingsModal").classList.remove("open");
-  renderTabs();
+  emitSignal("renderTabs");
 }
 export function openStaffSettingsPopup() {
   if (blockIfStaffCloudAccount("Xem danh sách nhân sự")) return;
@@ -101,12 +100,12 @@ export function openStaffSettingsPopup() {
   if (sumEl) sumEl.classList.remove("open");
   document.getElementById("staffPopupBackdrop").classList.add("open");
   renderStaffPopupContent();
-  renderTabs();
+  emitSignal("renderTabs");
 }
 export function closeStaffSettingsPopup() {
   if (!isManagerSessionActive()) setStaffConfigUnlocked(false);
   document.getElementById("staffPopupBackdrop").classList.remove("open");
-  renderTabs();
+  emitSignal("renderTabs");
 }
 export function renderStaffPopupContent() {
   const titleEl = document.getElementById("staffPopupTitle");
@@ -127,11 +126,11 @@ export function openSummaryPopup() {
   }
   document.getElementById("summaryPopupBackdrop").classList.add("open");
   renderSummaryPopupContent();
-  renderTabs();
+  emitSignal("renderTabs");
 }
 export function closeSummaryPopup() {
   document.getElementById("summaryPopupBackdrop").classList.remove("open");
-  renderTabs();
+  emitSignal("renderTabs");
 }
 // ==================== SANG THÁNG MỚI — HỎI QUẢN LÝ NHÂN SỰ CÓ THAY ĐỔI KHÔNG ====================
 export function getPrevMonthWithStaff(mk) {
@@ -205,7 +204,7 @@ export function confirmMonthStaffSame() {
     if (changed) m.staff = JSON.parse(JSON.stringify(db[pk].staff));
   }
   markMonthStaffReviewed();
-  renderTabs && renderTabs(); renderApp();
+  emitSignal("renderTabs"); emitSignal("render");
   showQuickToast(`✅ Đã giữ nguyên nhân sự như tháng trước cho tháng ${+mk.split("-")[1]}`);
 }
 export function confirmMonthStaffEdit() {
