@@ -272,7 +272,7 @@
     }
     .tabs-bar .day-pill.active {
       background: linear-gradient(180deg, #e00024 0%, #b3001d 100%);
-      border-color: #991b1b !important;
+      border-color: #991b1b;
       color: #ffffff;
       transform: translateY(-1px);
     }

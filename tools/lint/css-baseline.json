@@ -3,10 +3,10 @@
   "files": {
     "base/01-core-layout-lock-table.css": {
       "important": 16,
-      "duplicates": 1
+      "duplicates": 0
     },
     "base/02-payment-nav-backup-slip.css": {
-      "important": 7,
+      "important": 6,
       "duplicates": 0
     },
     "base/03-toast-sync-upload.css": {
@@ -14,12 +14,12 @@
       "duplicates": 0
     },
     "base/04-logo-login-roles.css": {
-      "important": 18,
+      "important": 16,
       "duplicates": 0
     },
     "base/05-polish-security-slate.css": {
       "important": 25,
-      "duplicates": 1
+      "duplicates": 0
     },
     "base/06-table-i-sim-dropzone.css": {
       "important": 3,
@@ -30,19 +30,19 @@
       "duplicates": 0
     },
     "base/08-compact-menu-mobile.css": {
-      "important": 67,
-      "duplicates": 11
+      "important": 64,
+      "duplicates": 9
     },
     "features.css": {
       "important": 19,
-      "duplicates": 4
+      "duplicates": 2
     },
     "fonts.css": {
       "important": 7,
       "duplicates": 0
     },
     "phone.css": {
-      "important": 11,
+      "important": 8,
       "duplicates": 0
     },
     "sync.css": {
@@ -50,8 +50,8 @@
       "duplicates": 0
     },
     "theme.css": {
-      "important": 49,
-      "duplicates": 2
+      "important": 45,
+      "duplicates": 0
     }
   }
 }

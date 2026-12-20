@@ -18,6 +18,7 @@ import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchKickRef, acctWatchRole
 import { stopAccountWatchers } from "./02-roles-login-session.js";
 import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
 import { closeStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
+import { getStoreSwitchError, getStoreSwitchResult } from "../core/app-globals.js";
 
 export async function startAccountWatchers(storeId) {
   stopAccountWatchers(true);
@@ -123,8 +124,8 @@ export function installRoleRetryAndStoreSwitchListeners() {
   window.addEventListener("load", () => {
     setTimeout(() => {
       try {
-        if (window.__hni23StoreSwitchError) uiAlert("⚠️ " + window.__hni23StoreSwitchError);
-        else if (window.__hni23StoreSwitched) showQuickToast(`🔁 Đã chuyển sang cửa hàng ${window.__hni23StoreSwitched.to}` + (window.__hni23StoreSwitched.restored ? " (lấy lại số liệu đã cất trên máy)" : " — đang tải số liệu từ Cloud"));
+        if (getStoreSwitchError()) uiAlert("⚠️ " + getStoreSwitchError());
+        else if (getStoreSwitchResult()) showQuickToast(`🔁 Đã chuyển sang cửa hàng ${getStoreSwitchResult().to}` + (getStoreSwitchResult().restored ? " (lấy lại số liệu đã cất trên máy)" : " — đang tải số liệu từ Cloud"));
       } catch (e) { swallow(e, "05-admin-accounts-roles:147"); }
     }, 1200);
   });

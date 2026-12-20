@@ -14,7 +14,7 @@
 //   H. (V18.4) Chèn chuỗi HTML vào trang chỉ qua setHtml / appendHtml (modules/core/safe-html.js — có bộ lọc): cấm gán
 //      .innerHTML / .outerHTML, insertAdjacentHTML, document.write ở mọi file JS khác (kể cả công cụ tờ rơi src/toroi/host.js).
 //   I. (V18.4) Module không gắn / đọc biến riêng của app trên window: chỉ dùng API có sẵn của trình duyệt (window.matchMedia,
-//      window.addEventListener, ...) và vài tên ngoài khối module trong WINDOW_APP_ALLOW (Firebase SDK, cờ đổi cửa hàng của
+//      window.addEventListener, ...) và vài tên ngoài khối module trong WINDOW_APP_ALLOW (V22.3: chỉ đọc trong core/app-globals.js) (Firebase SDK, cờ đổi cửa hàng của
 //      00-store-switch-guard.js). Dữ liệu dùng chung giữa module → kho trạng thái (luật C); công cụ tờ rơi → core/toroi-bridge.js.
 //   J. (V21.4, V22.1) Không có vòng import nào và không còn cổng gọi ngược (core/ports.js đã bỏ). Tầng dưới báo tầng trên
 //      chỉ qua tín hiệu core/signals.js: tên tín hiệu phải nằm trong danh sách SignalName, mỗi tín hiệu phát ra phải có hàm nghe.
@@ -214,6 +214,11 @@ for (const m of modules) {
         return;
       }
       windowRefCount++;
+      // V22.3: tên ngoài khối module chỉ đọc ở 1 chỗ (core/app-globals.js); window.HNI chỉ ở main.js (luật G).
+      const rel = m.rel.replace(/\\/g, "/");
+      if (name === "HNI" ? path.basename(m.abs) !== "main.js" : !rel.endsWith("modules/core/app-globals.js")) {
+        errors.push(`[I] ${m.rel}:${n.loc.start.line} window.${name} — chỉ core/app-globals.js được đọc tên này: import hàm từ core/app-globals.js`);
+      }
       if (isWrite && !(name === "HNI" && path.basename(m.abs) === "main.js")) {
         errors.push(`[I] ${m.rel}:${n.loc.start.line} gán window.${name} — chỉ script ngoài khối module được đặt tên này`);
       }

@@ -52,11 +52,9 @@
 
     main { max-width: 1460px; margin: 12px auto; padding: 0 12px 50px; }
 
-    .card {
-      background: var(--card);
+    .card { background: var(--card);
       margin-bottom: 12px;
-      overflow-x: auto;
-    }
+      overflow-x: auto;  }
     .card-title {
       margin: 0 0 10px;
       font-weight: 700;
@@ -454,9 +452,6 @@
       width: 11px; height: 11px; border-radius: 3px; display: inline-block; border: 1px solid var(--border);
     }
 
-    /* ==================== TỐI ƯU GIAO DIỆN TRỰC QUAN v30.0 ==================== */
-    .card {
-    }
     /* Cố định cột đầu tiên của bảng chốt tiền khi cuộn ngang */
     #sec1-table th:first-child,
     #sec1-table td:first-child {

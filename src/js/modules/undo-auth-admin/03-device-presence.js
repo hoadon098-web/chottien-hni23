@@ -22,6 +22,7 @@ import { cloudConnected, cloudDeniedKeys, cloudLastSharedSyncedMap, cloudLastSlo
 import { cloudPendingDirtyKeys, currentTab, db } from "../state/core.js";
 import { activeDevicesMap, activeDevicesRef, activeDevicesUiTimer, cloudAccountLocked, cloudStaffPinnedSlot, deviceCleanupDone, devPingDebounce, devSessionLoginAt, devStatusLastAt, devStatusLastSig, devStatusRef, devStatusTickFn, devStatusTimer, lastActiveOnlineCountRendered, managerActAsStaffSlot, setActiveDevicesMap, setActiveDevicesRef, setActiveDevicesUiTimer, setActiveRoleNamesCache, setDeviceCleanupDone, setDevPingDebounce, setDevSessionLoginAt, setDevStatusLastAt, setDevStatusLastSig, setDevStatusRef, setDevStatusTickFn, setDevStatusTimer, setLastActiveOnlineCountRendered } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "./02-display-login-name.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 // ==================== TRẠNG THÁI TỪNG MÁY TRÊN CLOUD (mục 25) ====================
 export function countUnsyncedDaysThisMonth() {
@@ -124,7 +125,7 @@ export function stopDeviceStatusReporter() {
   setDevSessionLoginAt(0);
   const ref = devStatusRef;
   setDevStatusRef(null);
-  if (!ref || !window.firebase) return Promise.resolve();
+  if (!ref || !firebaseSdk()) return Promise.resolve();
   try {
     if (typeof ref.onDisconnect === "function") Promise.resolve(ref.onDisconnect().cancel()).catch(() => {});
   } catch (e) { swallow(e, "03-device-presence:128"); }
@@ -138,7 +139,7 @@ export function stopDeviceStatusReporter() {
       staffSlot: -1,
       staffName: "",
       actAsName: "",
-      at: window.firebase.database.ServerValue.TIMESTAMP,
+      at: firebaseSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email || ""
     })).catch(() => {});
   } catch {
@@ -148,7 +149,7 @@ export function stopDeviceStatusReporter() {
 
 export function startDeviceStatusReporter(storeId) {
   stopDeviceStatusReporter();
-  if (!fbDb || !cloudUser || !cloudUser.email || !window.firebase) return;
+  if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return;
   setDevSessionLoginAt(Date.now());
   setDevStatusRef(fbDb.ref(`stores/${storeId}/devices/${HNI_DEVICE_ID}`));
   cleanupOldDeviceRecords(storeId);
@@ -159,7 +160,7 @@ export function startDeviceStatusReporter(storeId) {
       staffSlot: -1,
       staffName: "",
       actAsName: "",
-      at: window.firebase.database.ServerValue.TIMESTAMP,
+      at: firebaseSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email
     });
   } catch (e) { swallow(e, "03-device-presence:163"); }
@@ -175,7 +176,7 @@ export function startDeviceStatusReporter(storeId) {
     setDevStatusLastAt(Date.now());
     devStatusRef.set({
       by: cloudUser.email,
-      at: window.firebase.database.ServerValue.TIMESTAMP,
+      at: firebaseSdk().database.ServerValue.TIMESTAMP,
       online: true,
       loginAt: devSessionLoginAt,
       uid: meta.uid,
@@ -201,9 +202,9 @@ export function startDeviceStatusReporter(storeId) {
 // V20.1: ghi lần đăng nhập/vào app cuối của tài khoản (Admin xem ở Cấu hình & Phân quyền). Lỗi (Rules cũ) thì bỏ qua.
 export function recordLastLogin(storeId) {
   try {
-    if (!fbDb || !cloudUser || !cloudUser.uid || !cloudUser.email || !window.firebase) return;
+    if (!fbDb || !cloudUser || !cloudUser.uid || !cloudUser.email || !firebaseSdk()) return;
     fbDb.ref(`stores/${storeId}/lastLogin/${cloudUser.uid}`).set({
-      at: window.firebase.database.ServerValue.TIMESTAMP,
+      at: firebaseSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email
     }).catch(() => {});
   } catch (e) { swallow(e, "03-device-presence:207"); }

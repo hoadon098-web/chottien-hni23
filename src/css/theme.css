@@ -71,7 +71,7 @@
       html body .tabs-bar .day-pill {
         -webkit-appearance: none; appearance: none;
         background-color: #ffffff; background: #ffffff;
-        border: 1px solid var(--ui-line) !important; border-radius: 12px; box-shadow: none;
+        border: 1px solid var(--ui-line); border-radius: 12px; box-shadow: none;
         color: var(--ui-text-2);
       }
       html body .tabs-bar .day-pill .dp-num { color: inherit; }
@@ -81,7 +81,7 @@
           border-color: #b7cbf5 !important; background-color: var(--ui-primary-soft); background: var(--ui-primary-soft); transform: translateY(-1px);
         }
       }
-      html body .tabs-bar .day-pill.off-day { background-color: #fffbeb; background: #fffbeb; border-color: #fde68a !important; }
+      html body .tabs-bar .day-pill.off-day { background-color: #fffbeb; background: #fffbeb; border-color: #fde68a; }
       html body .tabs-bar .day-pill.off-day .dp-dow { color: #b45309; }
       html body .tabs-bar .day-pill.active,
       html body .tabs-bar .day-pill.active:hover,
@@ -185,10 +185,6 @@
 
       /* ---------- Điện thoại: thanh trên gọn (logo + tháng 1 hàng, các nút 2 cột) ---------- */
       @media (max-width: 640px) {
-        html body header.nav-header {
-          grid-template-columns: auto minmax(0, 1fr) !important; grid-template-areas: "logo date" "actions actions";
-          justify-items: stretch; padding: 8px 10px; gap: 8px; min-height: 0;
-        }
         html body header.nav-header .nav-center-logo { justify-self: start; }
         html body header.nav-header .nav-left-cluster { justify-self: end; flex-wrap: nowrap; gap: 6px; }
         html body header.nav-header .vs-brand-badge { padding: 4px 8px; gap: 6px; }
@@ -199,8 +195,9 @@
         }
         html body header.nav-header .nav-date-pill select, html body header.nav-header .nav-date-pill input[type="number"] { height: 36px; }
         html body header.nav-header .nav-date-pill .btn-sm { height: 36px; min-width: 40px; padding: 0 8px !important; }
-        html body header.nav-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; }
-        html body header.nav-header .nav-left-cluster #btnHdrBack { position: fixed; left: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 165; height: 44px; box-shadow: var(--ui-shadow-lg) !important; }
+        html body header.nav-header { grid-template-columns: auto minmax(0, 1fr) !important; grid-template-areas: "logo date" "actions actions";
+          justify-items: stretch; padding: 8px 10px; gap: 8px; min-height: 0; -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; }
+        html body header.nav-header .nav-left-cluster #btnHdrBack { position: fixed; left: 10px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 165; height: 44px; box-shadow: var(--ui-shadow-lg); }
         html body header.nav-header .nav-date-pill #selMonth { width: 58px !important; padding: 0 2px; }
         html body header.nav-header .nav-date-pill #inpYear { width: 64px !important; padding: 0 2px; }
         html body header.nav-header .vs-brand-text { padding-left: 6px !important; }
@@ -373,10 +370,9 @@
       html body main#app .upload-bar.is-staff-big .day-action-dd-wrap > .btn-white.btn-sm { font-size: 14px; padding: 8px 12px; min-height: 40px; }
       html body main#app .day-kpi-strip { gap: 6px; margin-bottom: 8px; }
       html body main#app .day-kpi-box { padding: 6px 9px; }
-      html body main#app .day-kpi-box .k-lbl { font-size: 12px !important; line-height: 1.25; }
+      html body main#app .day-kpi-box .k-lbl { font-size: 12px; line-height: 1.25; }
       html body main#app .day-kpi-box .k-val { font-size: clamp(13px, 4.1vw, 17px) !important; line-height: 1.2; }
-      html body main#app .day-checklist-bar { padding: 5px 7px; margin-bottom: 8px; }
-      html body main#app .day-checklist-bar { gap: 4px; }
+      html body main#app .day-checklist-bar { padding: 5px 7px; margin-bottom: 8px; gap: 4px; }
       html body main#app .chk-pill { font-size: 12px; padding: 3px 8px; }
       html body main#app #sec1-table td { padding: 3px 5px; }
       html body main#app #sec1-table th { padding: 5px 5px; font-size: 12.5px; }

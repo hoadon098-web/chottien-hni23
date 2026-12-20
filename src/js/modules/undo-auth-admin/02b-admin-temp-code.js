@@ -18,6 +18,7 @@ import { auditLog, openV751Modal } from "./04-late-submits-audit-backup.js";
 import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
 import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 export function openCloudChangePwModal() {
   if ((typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())
@@ -166,7 +167,7 @@ export async function submitCloudChangePw() {
   err.textContent = "⏳ Đang xác thực & cập nhật mật khẩu trên Cloud...";
   try {
     const u = fbAuth.currentUser;
-    const emailAuthProv = window.firebase && window.firebase.auth && window.firebase.auth.EmailAuthProvider;
+    const emailAuthProv = firebaseSdk() && firebaseSdk().auth && firebaseSdk().auth.EmailAuthProvider;
     if (!emailAuthProv || typeof emailAuthProv.credential !== "function") {
       throw new Error("Không tìm thấy bộ xác thực EmailAuthProvider của Firebase.");
     }
@@ -236,7 +237,7 @@ export async function regionKickSessions(uid) {
   if (!(await uiConfirm(`⎋ ĐĂNG XUẤT tài khoản ${uid} trên MỌI máy?\nNgười đó phải đăng nhập lại mới dùng tiếp được.`))) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
-    await fbDb.ref(`stores/${storeId}/kick/${uid}`).set(window.firebase.database.ServerValue.TIMESTAMP);
+    await fbDb.ref(`stores/${storeId}/kick/${uid}`).set(firebaseSdk().database.ServerValue.TIMESTAMP);
     try { auditLog("Đăng xuất từ xa", uid); } catch (e) { swallow(e, "02b-admin-temp-code:235"); }
     showQuickToast("⎋ Đã yêu cầu đăng xuất trên mọi máy");
   } catch (err) { uiAlert("✖ Firebase không cho ghi: " + (err && err.message ? err.message : err) + "\n\n(Kiểm tra đã dán Rules mới nhất chưa — Admin: Phân quyền → 📋 Copy Rules Firebase.)"); }
@@ -272,11 +273,11 @@ export async function regionIssueTempCodeInner(uid) {
     if (!(await uiConfirm(`🔑 Cấp MÃ TẠM cho "${username}"?\n• Mật khẩu cũ hết dùng được, người đó bị đăng xuất trên mọi máy.\n• Đăng nhập bằng tên "${username}" + mã tạm, rồi phải đặt mật khẩu mới ngay.`))) return;
     const code = makeTempCode();
     const newEmail = `${username}.t${Date.now().toString(36)}@${LEGACY_LOGIN_DOMAIN}`;
-    tmpApp = window.firebase.initializeApp(getSavedCloudConfig(), "hni23_ma_tam_" + Date.now());
+    tmpApp = firebaseSdk().initializeApp(getSavedCloudConfig(), "hni23_ma_tam_" + Date.now());
     const cred = await tmpApp.auth().createUserWithEmailAndPassword(newEmail, code);
     createdUser = cred.user;
     const newUid = createdUser.uid;
-    const TS = window.firebase.database.ServerValue.TIMESTAMP;
+    const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
     const up = {};
     up[`roles/${newUid}`] = roleRaw.indexOf("off:") === 0 ? roleRaw : role;
     up[`roleNames/${newUid}`] = nameFull;

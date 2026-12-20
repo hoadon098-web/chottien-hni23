@@ -8,8 +8,6 @@
     /* bấm nút không co/dịch nút nữa (co/dịch làm nhả chuột lệch ra ngoài nút -> mất cú bấm, ô bị nảy). Chỉ tối màu nhẹ. */
     button:not(:disabled):active {
     }
-    header.nav-header {
-    }
     .card {
       border-radius: 11px;
     }
@@ -400,13 +398,11 @@
     }
 
     /* Thanh Header 1 hàng gọn gàng, tông Xanh Navy dịu mắt thay màu đỏ gắt */
-    header.nav-header {
-      flex-direction: row;
+    header.nav-header { ; flex-direction: row;
       justify-content: space-between;
       flex-wrap: wrap;
       box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16) !important;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-    }
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
     .nav-left-cluster {
     }
     .nav-right-cluster {

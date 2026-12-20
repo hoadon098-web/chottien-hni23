@@ -28,6 +28,7 @@ import { pushStaffDayItemToCloud } from "./13-push-staff-p2.js";
 import { applyQueuedRemoteNodesAfterPush } from "./13-push-staff.js";
 import { pushManagerDayItemToCloud } from "./14-push-manager-day-boot-p2.js";
 import { cloudChipHtml, updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { isCloudBlockedByStoreSwitch, isStoreSwitching } from "../core/app-globals.js";
 
 export function scheduleCloudDirtySync() {
   if (managerPreviewStaffMode || cloudApplyingRemote || !fbDb || !cloudUser) return;
@@ -211,9 +212,9 @@ export function collectCloudDirtyWork() {
  * @param {boolean} silent
  */
 export async function pushDirtyChangesToCloud(silent) {
-  if (window.__hni23StoreSwitching) return; // đang chuyển cửa hàng -> tuyệt đối không gửi
+  if (isStoreSwitching()) return; // đang chuyển cửa hàng -> tuyệt đối không gửi
   if (otherTabActive) return; // app đang được dùng ở tab khác của trình duyệt này
-  if (window.__hni23BlockCloud) return; // máy còn kẹt số liệu cửa hàng khác -> không gửi lên HNI23
+  if (isCloudBlockedByStoreSwitch()) return; // máy còn kẹt số liệu cửa hàng khác -> không gửi lên HNI23
   if (managerPreviewStaffMode || cloudApplyingRemote || !fbDb || !cloudUser) return;
   if (cloudPushInFlight) {
     setCloudPushNeedsRetry(true);

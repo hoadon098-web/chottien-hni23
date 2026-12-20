@@ -16,7 +16,7 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
 - `worker/` — **Cloudflare Worker Gateway (`V21.3`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
 - `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 18 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 - `tests/*.test.js` — Bộ **18 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `m7-pure-robustness`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
-- `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **13 file PWA** (10 file nền gồm `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` kèm bản nén gzip dự phòng để chạy 100% offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 18 bộ Node unit test.
+- `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **13 file PWA** (10 file nền gồm `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` tải riêng khi cần; từ V22.3 `index.html` không nhúng lại bản gzip của 3 gói này, file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng để chạy offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 18 bộ Node unit test.
 - `firebase.rules.json` — Bản Rules xuất ra ở thư mục gốc để tiện copy/publish lên Firebase Console (đã bổ sung `notifySecrets`, `notifyQueue`, `notifySent`).
 - `HUONG_DAN_SU_DUNG.md` — Tài liệu hướng dẫn sử dụng chi tiết cho Nhân viên quầy, Quản lý cửa hàng và Admin (*tài liệu sống*: luôn cập nhật kèm mỗi khi thay đổi giao diện, nút bấm, phân quyền hoặc cách dùng).
 - `HUONG_DAN_NHAN_VIEN.md` — Bản hướng dẫn nhanh 1 trang để in/dán tại quầy cho Nhân viên.
@@ -115,6 +115,22 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V22.3
+
+Bản giảm dung lượng và dọn mã (không đổi dữ liệu, không đổi cách tính tiền, giao diện giữ nguyên):
+
+- **`index.html` nhẹ hơn 30%:** từ 598 KB còn 417 KB sau nén gzip. Trước đây `index.html` nhúng thêm bản gzip + base64 của 3 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, khoảng 180 KB). Trình duyệt tải phần này mỗi lần mở trang nhưng web không bao giờ dùng, vì web luôn nạp file `chunk-*.js` riêng. Nay `index.html` bỏ phần nhúng này. Riêng file `index.html` do nút **Tải bộ file đưa lên Web** xuất ra vẫn được nhúng lại (`embedChunksForStandalone`), nên mở file này một mình qua `file://` vẫn chạy như trước.
+- **Ngân sách dung lượng (`tools/size-budget.json`):** `index.html` hạ từ 610 000 xuống **450 000** byte gzip để khóa mức mới. `chunk-export.js` nâng từ 41 000 lên **43 000**, vì khối này chứa thêm hàm nhúng khối cho file HTML đơn lẻ và trước đó đã sát mức trần (40 087).
+- **CSS bớt 13 chỗ `!important` (282 → 269) và 8 nhóm selector lặp (19 → 11):**
+  - Chỉ sửa khi không làm đổi kiểu hiển thị nào. Cách kiểm: so toàn bộ thuộc tính `getComputedStyle` của mọi phần tử, kể cả `::before` / `::after`, trước và sau khi sửa. Kiểm trên app thật có dữ liệu ngày (QL, khổ 1366 và 390, có hộp thoại, nút nổi, vai trò NV, chế độ in).
+  - Phần lớn `!important` còn lại là cần thiết, vì chúng đè lên:
+    - kiểu ghi thẳng `style="..."` trong template;
+    - thuộc tính JS gán trực tiếp;
+    - quy tắc in;
+    - trạng thái chỉ có khi đang thao tác (kéo thả file, ô đang sửa công thức, trạng thái Cloud…).
+  - Thử bỏ hàng loạt đã làm sai màu nút mở mục (bài axe-core T9-03 bắt được), nên chỉ giữ 13 chỗ đã chứng minh an toàn.
+- **Tên ngoài khối module trên `window` gom về 1 chỗ (72 → 7):** `core/app-globals.js` là nơi duy nhất đọc `window.firebase` và các cờ đổi cửa hàng (`firebaseSdk()`, `isStoreSwitching()`, `isCloudBlockedByStoreSwitch()`, `getStoreSwitchResult()`, `getStoreSwitchError()`, `isAutoLockDisabledForTest()`). Firebase SDK có kiểu đầy đủ (`FbNamespace` trong `tools/lint/types/firebase-compat.d.ts`). Luật I của `architecture.mjs` chặn module khác đọc thẳng các tên này.
+
 ## Điểm mới V22.2
 
 Bản nâng kiểu dữ liệu cho lớp đồng bộ (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
@@ -136,15 +152,6 @@ Bản tái cấu trúc tầng (không đổi dữ liệu, không đổi cách t�
 - **Đợt 3, tách file nhiều tầng:** file vừa có hàm tầng thấp (hỏi trạng thái, tính toán) vừa có hàm tầng cao (hộp thoại, vẽ lại) được tách thành các file nhỏ cùng thư mục, mỗi file một tầng (tên file theo hàm chính, vd `undo-auth-admin/06-end-staff-session.js`). Hàm nhỏ bị kẹp giữa hai tầng được chuyển sang file cùng thư mục mà nó làm việc cùng nhiều nhất. Tổng cộng 42 file mới.
 - **Khối tải lười tự khai báo:** mỗi file thuộc khối tải lười ghi `// @chunk reports|export|admin` ở dòng đầu (`bundle-modules.mjs`, `bundle-test.mjs` đọc dòng này), không còn danh sách tên file trong công cụ build.
 - **Luật J mới:** cấm vòng import, cấm dùng lại `core/ports.js` / `ports-bind.js`; tên tín hiệu phải nằm trong danh sách của `core/signals.js`, mỗi tín hiệu được phát phải có nơi nghe và mỗi tín hiệu trong danh sách phải còn nơi phát.
-
-## Điểm mới V22.0
-
-Bản nâng chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
-
-- **Kiểu dữ liệu cho lớp đồng bộ Cloud:** `cloud-sync/` và kho trạng thái `state/` vào tầng kiểm tra mới `tsconfig.sync.json` (`noImplicitAny`). Mọi tham số và biến đều có kiểu, khoảng 830 chú thích. Kiểu được suy từ cách dùng (TypeScript `inferFromUsage`) rồi rút gọn: chỉ giữ kiểu đơn giản (`string`, `number`, `boolean`, `HniDay`, `Set` / `Map` / `Record`…), còn lại ghi `any` tường minh. Khoảng một nửa là `any`, có thể thu hẹp dần. Biến trạng thái khởi tạo `null` có kiểu `T | null`.
-- **Tách 31 file dài:** mọi file có hơn 450 dòng code được tách thành `<tên>-p2.js`. Phần tách ra chỉ gồm các khai báo mà phần còn lại của file gốc không dùng, nên file `-p2` chỉ import từ file gốc, không có import ngược và không tạo vòng. File `-p2` thuộc cùng khối tải lười với file gốc (`bundle-modules.mjs`, `bundle-test.mjs`).
-- **Luật E đếm dòng code thật:** không tính dòng trống, chú thích (kể cả JSDoc kiểu) và import. Mức chặn hạ từ 650 xuống **450** dòng code; file mới tối đa **400**. File dài nhất hiện 450 dòng code; 16 file trên 400 bị khóa mức.
-- **Giảm cổng gọi ngược 128 → 121:** tính lại thứ tự tầng trên đồ thị import mới (sau khi tách file). Số cổng còn lại là các lời gọi thật từ dữ liệu / đồng bộ lên giao diện. Muốn giảm tiếp thì phải tách logic khỏi giao diện, không chuyển hàm máy móc.
 
 ## Lịch sử phiên bản cũ hơn
 

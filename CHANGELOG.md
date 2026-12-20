@@ -2,6 +2,15 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V22.0
+
+Bản nâng chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **Kiểu dữ liệu cho lớp đồng bộ Cloud:** `cloud-sync/` và kho trạng thái `state/` vào tầng kiểm tra mới `tsconfig.sync.json` (`noImplicitAny`). Mọi tham số và biến đều có kiểu, khoảng 830 chú thích. Kiểu được suy từ cách dùng (TypeScript `inferFromUsage`) rồi rút gọn: chỉ giữ kiểu đơn giản (`string`, `number`, `boolean`, `HniDay`, `Set` / `Map` / `Record`…), còn lại ghi `any` tường minh. Khoảng một nửa là `any`, có thể thu hẹp dần. Biến trạng thái khởi tạo `null` có kiểu `T | null`.
+- **Tách 31 file dài:** mọi file có hơn 450 dòng code được tách thành `<tên>-p2.js`. Phần tách ra chỉ gồm các khai báo mà phần còn lại của file gốc không dùng, nên file `-p2` chỉ import từ file gốc, không có import ngược và không tạo vòng. File `-p2` thuộc cùng khối tải lười với file gốc (`bundle-modules.mjs`, `bundle-test.mjs`).
+- **Luật E đếm dòng code thật:** không tính dòng trống, chú thích (kể cả JSDoc kiểu) và import. Mức chặn hạ từ 650 xuống **450** dòng code; file mới tối đa **400**. File dài nhất hiện 450 dòng code; 16 file trên 400 bị khóa mức.
+- **Giảm cổng gọi ngược 128 → 121:** tính lại thứ tự tầng trên đồ thị import mới (sau khi tách file). Số cổng còn lại là các lời gọi thật từ dữ liệu / đồng bộ lên giao diện. Muốn giảm tiếp thì phải tách logic khỏi giao diện, không chuyển hàm máy móc.
+
 ## Điểm mới V21.5
 
 Bản tái cấu trúc phụ thuộc giữa các module (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):

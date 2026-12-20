@@ -410,7 +410,7 @@
     .mgr-receipt-fab { background: #1d4ed8; }
     body.has-fab #hniToast { bottom: 160px; }
     /* đang mở hộp thoại thì thông báo nhỏ hiện ở trên cùng, không che ô nhập của hộp thoại */
-    body:has(.modal-backdrop.open) #hniToast { top: 10px !important; bottom: auto !important; }
+    body:has(.modal-backdrop.open) #hniToast { top: 10px; bottom: auto; }
     .mgr-receipt-fab.is-done { background: #1e40af; }
     body.role-staff-account #app { padding-bottom: 70px; }
     @media (max-width: 640px) {

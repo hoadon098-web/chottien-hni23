@@ -75,6 +75,36 @@ export function buildCleanPortableHTMLString(snap, cloudCfgOverride) {
   return "\uFEFF<!DOCTYPE html>\n" + clone.outerHTML;
 }
 
+// V22.3: index.html trên web không còn nhúng 3 khối tải lười. File index.html xuất ra cho "đưa lên Web" có thể bị mở
+// một mình qua file:// (không có chunk-*.js đi kèm), nên nhúng lại bản gzip + base64 như trước (core/chunk-loader.js đọc).
+/** @param {string} text @returns {Promise<string>} */
+async function gzipBase64(text) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
+  return btoa(bin);
+}
+/**
+ * @param {string} html
+ * @param {Array<{ name: string, data: string }>} chunkFiles
+ * @returns {Promise<string>}
+ */
+export async function embedChunksForStandalone(html, chunkFiles) {
+  if (typeof CompressionStream !== "function" || !Array.isArray(chunkFiles)) return html;
+  let tags = "";
+  for (const cf of chunkFiles) {
+    const short = String((cf && cf.name) || "").replace(/^chunk-/, "").replace(/\.js$/, "");
+    if (!short || !cf.data || html.includes(`id="hni23-chunk-${short}"`)) continue;
+    tags += `<script id="hni23-chunk-${short}" type="application/octet-stream">${await gzipBase64(String(cf.data).replace(/\n+$/, ""))}</script>`;
+  }
+  if (!tags) return html;
+  const at = html.indexOf('<script id="hni23-cloud-config"');
+  if (at >= 0) return html.slice(0, at) + tags + html.slice(at);
+  const end = html.lastIndexOf("</body>");
+  return end >= 0 ? html.slice(0, end) + tags + html.slice(end) : html + tags;
+}
+
 export function resetPortableCloneVisibility(px) {
   px.clone.querySelectorAll(".modal-backdrop").forEach(el => el.classList.remove("open"));
   ["#cloudLoginGate", "#lockScreen"].forEach(s => { const el = px.q(s); if (el) el.classList.remove("unlocking"); });

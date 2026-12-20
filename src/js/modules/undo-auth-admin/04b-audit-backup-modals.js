@@ -21,6 +21,7 @@ import { auditLog, lateSubmitItemContentKey, localDateKey, openV751Modal, render
 import { maybeRunDailyCloudBackup } from "./04-maybe-run-daily-cloud-backup.js";
 import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 export function lateSubmitSummary(it) {
   try {
@@ -65,7 +66,7 @@ export function downloadLateSubmit(k) {
 
 export async function markLateSubmitsDoneOnCloud(keys) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
-  const ts = window.firebase && window.firebase.database ? window.firebase.database.ServerValue.TIMESTAMP : Date.now();
+  const ts = firebaseSdk() && firebaseSdk().database ? firebaseSdk().database.ServerValue.TIMESTAMP : Date.now();
   const up = {};
   keys.forEach(k => {
     const it = lateSubItems[k] || {};

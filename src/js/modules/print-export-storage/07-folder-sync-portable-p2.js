@@ -27,6 +27,7 @@ import { applyFullSnapshot, buildFullSnapshot, flushAllPendingBeforeLeave, syncW
 import { deleteStoredHandle, loadStoredHandle, saveStoredHandle } from "./07-folder-sync-portable.js";
 import { refreshFolderStatusBarUI, updateFolderStatusBar } from "./08-auto-update.js";
 import { connectSyncFolder } from "./08-connect-sync-folder.js";
+import { isStoreSwitching } from "../core/app-globals.js";
 
 export async function restoreRememberedHandles() {
   if (typeof indexedDB === "undefined" || isPublicWebHost()) return;
@@ -147,7 +148,7 @@ export function installLeaveAndStorageListeners() {
   // còn số chưa gửi lên Cloud -> trình duyệt hỏi lại trước khi đóng
   window.addEventListener("beforeunload", (ev) => {
     try {
-      if (!cloudUser || !fbDb || managerPreviewStaffMode || window.__hni23StoreSwitching) return;
+      if (!cloudUser || !fbDb || managerPreviewStaffMode || isStoreSwitching()) return;
       if (countUnsyncedDaysThisMonth().length > 0 || cloudPushInFlight) { ev.preventDefault(); ev.returnValue = "Còn số chưa gửi lên Cloud — vẫn đóng?"; }
     } catch (e) { swallow(e, "07-folder-sync-portable:517"); }
   });

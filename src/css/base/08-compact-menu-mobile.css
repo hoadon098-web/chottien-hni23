@@ -35,7 +35,7 @@
     #cardPickModal tr.card-row-pending td { background: #fffbeb; }
     .card-claim-req { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 2px 0; font-size: 12px; }
     .card-claim-req.is-dup { color: #b91c1c; }
-    .card-pick-btn { color: #1d4ed8 !important; border-color: #93c5fd !important; }
+    .card-pick-btn { color: #1d4ed8; border-color: #93c5fd; }
     .card-pick-btn.is-pending { color: #92400e !important; border-color: #f59e0b !important; background: #fffbeb !important; font-weight: 700; }
     tr.row-card-pending td { background: #fffbeb; color: #92400e; font-weight: 600; font-size: 12.5px; }
     tr.row-card-pending td small { font-weight: 400; color: #b45309; }
@@ -101,7 +101,6 @@
     }
     /* 2. Số 0 mờ đi để số thật nổi bật */
     #app td.is-zero { font-weight: 500; }
-    #app input.calc-input[value="0"]:disabled, #app input.qty-input[value="0"]:disabled { -webkit-text-fill-color: #cbd5e1; }
     /* 3. Dòng đang nhập được tô nhẹ để dễ dò ngang 9 cột */
     #sec1-table tbody tr:hover td { background-color: #f8fafc !important; }
     #sec1-table tbody tr:focus-within td { background-color: #fffbeb !important; }
@@ -147,7 +146,7 @@
     /* ==================== MENU TÍNH NĂNG GỌN 7 MỤC (NHÓM MỞ RỘNG) ==================== */
     /* nút Tải HĐ 098 nhấp nháy xanh */
     @keyframes hd098Blink { 0%,100% { background:#15803d; box-shadow:0 0 0 0 rgba(250,204,21,.9); } 50% { background:#166534; box-shadow:0 0 0 5px rgba(250,204,21,0); } }
-    .hd098-blink { animation: hd098Blink 1.3s ease-in-out infinite; color:#fff !important; cursor:pointer; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+    .hd098-blink { animation: hd098Blink 1.3s ease-in-out infinite; color:#fff; cursor:pointer; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
     .hd098-blink:hover { animation-play-state: paused; background:#166534; color:#fff; }
     #featureDropdownMenu .dd-group-head { position: relative; }
     #featureDropdownMenu .dd-group-head .dd-caret { margin-left: auto; align-self: center; color: #64748b; font-size: 12px; transition: transform .15s ease; }
@@ -272,9 +271,7 @@
     @keyframes actasSpin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .actas-ico { animation: none; transition: none; } }
     @media print { .btn-actas-switch, .btn-actas-back { display: none !important; } }
-    /* ô trạng thái Cloud 2 dòng, trông như nhãn trạng thái (không giống nút chuyển vai trò) */
-    #btnCloudSync.btn-cloud-live { background: rgba(22,163,74,.16); color: #dcfce7; border: 1px solid rgba(134,239,172,.55); box-shadow: none; border-radius: 8px; cursor: pointer; }
-    #btnCloudSync.btn-cloud-live { display: inline-flex; align-items: center; gap: 7px; padding-top: 3px; padding-bottom: 3px; line-height: 1.15; }
+    #btnCloudSync.btn-cloud-live { background: rgba(22,163,74,.16); color: #dcfce7; border: 1px solid rgba(134,239,172,.55); box-shadow: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding-top: 3px; padding-bottom: 3px; line-height: 1.15; }
     .cloud-chip-txt { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; }
     .cloud-chip-txt b { font-size: 12px; font-weight: 800; }
     .cloud-chip-txt small { font-size: 12px; font-weight: 600; opacity: .92; white-space: nowrap; }
@@ -547,7 +544,7 @@
     /* Mục 5: số 0 vẫn dịu nhưng đọc được (V18.4: #64748b, ≥4.5:1 theo WCAG AA); nút vàng đậm hơn để chữ trắng rõ (≥4.5:1) */
     #app input.calc-input[value="0"]:not(:focus), #app input.qty-input[value="0"]:not(:focus), #app input.qty-input[value=""]:not(:focus) { color: #64748b !important; }
     #app td.is-zero { color: #64748b !important; }
-    #app input.calc-input[value="0"]:disabled, #app input.qty-input[value="0"]:disabled { color: #64748b; -webkit-text-fill-color: #64748b; }
+    #app input.calc-input[value="0"]:disabled, #app input.qty-input[value="0"]:disabled { -webkit-text-fill-color: #cbd5e1; color: #64748b; -webkit-text-fill-color: #64748b; }
     #app input.calc-input::placeholder, #app input.qty-input::placeholder { color: #64748b; opacity: 1; }
     .btn-amber { background: #b45309; color: #fff; }
     .btn-other-rows span { color: #64748b; }

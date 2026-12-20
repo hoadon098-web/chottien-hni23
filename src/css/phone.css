@@ -51,7 +51,7 @@
 
   /* ---------- 2. Thông báo nổi ---------- */
   html body #hniToast.hni-toast {
-    left: 10px; right: 10px; bottom: auto; top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    left: 10px; right: 10px; bottom: auto; top: calc(8px + env(safe-area-inset-top, 0px));
     max-width: none; transform: translateY(-14px); font-size: 13.5px; line-height: 1.35; padding: 11px 14px;
  }
   html body #hniToast.hni-toast.show { transform: translateY(0); pointer-events: auto; cursor: pointer; }
@@ -129,7 +129,7 @@ html body .hni-tone-warn .hni-dlg-okbtn { background: #b45309; border-color: #b4
 /* ---------- Các màn phụ trên điện thoại ---------- */
 @media screen and (max-width: 640px) {
   /* đang mở hộp (modal): thông báo xuống đáy để không che tiêu đề & nút Đóng */
-  html body:has(.modal-backdrop.open) #hniToast.hni-toast { top: auto !important; bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; transform: translateY(14px); }
+  html body:has(.modal-backdrop.open) #hniToast.hni-toast { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateY(14px); }
   html body:has(.modal-backdrop.open) #hniToast.hni-toast.show { transform: translateY(0); }
   /* Nhân sự: bảng vuốt ngang trong khung, ô nhập gọn hơn */
   html body #staffPopupContent { overflow-x: auto; -webkit-overflow-scrolling: touch; }

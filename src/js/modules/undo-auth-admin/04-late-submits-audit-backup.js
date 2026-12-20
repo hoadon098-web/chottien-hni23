@@ -17,6 +17,7 @@ import { clientErrQueue, db } from "../state/core.js";
 import { clientErrFlushTimer, lateSubDoneKeys, lateSubDoneLoaded, lateSubDoneRef, lateSubItems, lateSubmitSent, lateSubRef, managerPreviewStaffMode, setClientErrFlushTimer, setLateSubDoneKeys, setLateSubDoneLoaded, setLateSubDoneRef, setLateSubItems, setLateSubRef } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "./02-display-login-name.js";
 import { isAuthenticatedCloudManager } from "./06-staff-code-unlock-p2.js";
+import { firebaseSdk } from "../core/app-globals.js";
 
 // ==================== SỐ GỬI SAU KHÓA SỔ — QL / ADMIN THẤY ĐƯỢC (mục 26) ====================
 export function rememberLateSubmitSentSig(sig) {
@@ -105,7 +106,7 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
       } else if (dayPayload.length <= 480000) {
         const staffName = displayLoginName(String(keepNode.updatedBy || "")) || `STT ${s + 1}`;
         await fbDb.ref(`stores/${storeId}/lateSubmits/${lateKey}`).set({
-          ts: window.firebase.database.ServerValue.TIMESTAMP,
+          ts: firebaseSdk().database.ServerValue.TIMESTAMP,
           by: cloudUser.email,
           role: String(getCloudRole() || "").slice(0, 20),
           mk, dk: String(dk), slots: String(s + 1),
@@ -230,10 +231,10 @@ export function renderLateSubmitChip() {
 // ==================== NHẬT KÝ THAO TÁC (Cloud, chỉ thêm, không sửa / xóa được) ====================
 export function auditLog(action, detail) {
   try {
-    if (!fbDb || !cloudUser || !cloudUser.email || managerPreviewStaffMode || !window.firebase) return;
+    if (!fbDb || !cloudUser || !cloudUser.email || managerPreviewStaffMode || !firebaseSdk()) return;
     const storeId = getCloudStoreId(getSavedCloudConfig());
     fbDb.ref(`stores/${storeId}/audit`).push().set({
-      ts: window.firebase.database.ServerValue.TIMESTAMP,
+      ts: firebaseSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email,
       role: String(getCloudRole() || "").slice(0, 20),
       action: String(action || "").slice(0, 80),
@@ -294,7 +295,7 @@ export async function backupPayloadSig(str) {
 // ==================== LỖI TRÊN CÁC MÁY (clientErrors) ====================
 export function flushClientErrors() {
   if (!clientErrQueue.length) return;
-  if (!fbDb || !cloudUser || !cloudUser.email || !window.firebase || !window.firebase.database) {
+  if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk() || !firebaseSdk().database) {
     if (!clientErrFlushTimer) setClientErrFlushTimer(setInterval(() => { try { flushClientErrors(); } catch (e) { swallow(e, "04-late-submits-audit-backup:410"); } }, 60000));
     return;
   }
@@ -303,7 +304,7 @@ export function flushClientErrors() {
   items.forEach(it => {
     try {
       fbDb.ref(`stores/${storeId}/clientErrors`).push().set({
-        ts: window.firebase.database.ServerValue.TIMESTAMP,
+        ts: firebaseSdk().database.ServerValue.TIMESTAMP,
         at: Number(it.at) || 0,
         by: cloudUser.email,
         role: String(getCloudRole() || "").slice(0, 20),

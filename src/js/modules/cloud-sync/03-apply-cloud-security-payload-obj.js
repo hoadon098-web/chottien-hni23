@@ -24,8 +24,8 @@ import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from
 /**
  * @param {string} storeId
  * @param {string} key
- * @param {any} localObj
- * @param {number} nowTs
+ * @param {Record<string, any>} localObj
+ * @param {number | FbServerTimestamp} nowTs
  * @param {string} who
  */
 export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
