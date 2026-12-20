@@ -121,10 +121,14 @@ Bản giảm dung lượng và dọn mã (không đổi dữ liệu, không đ�
 
 - **`index.html` nhẹ hơn 30%:** từ 598 KB còn 417 KB sau nén gzip. Trước đây `index.html` nhúng thêm bản gzip + base64 của 3 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, khoảng 180 KB). Trình duyệt tải phần này mỗi lần mở trang nhưng web không bao giờ dùng, vì web luôn nạp file `chunk-*.js` riêng. Nay `index.html` bỏ phần nhúng này. Riêng file `index.html` do nút **Tải bộ file đưa lên Web** xuất ra vẫn được nhúng lại (`embedChunksForStandalone`), nên mở file này một mình qua `file://` vẫn chạy như trước.
 - **Ngân sách dung lượng (`tools/size-budget.json`):** `index.html` hạ từ 610 000 xuống **450 000** byte gzip để khóa mức mới. `chunk-export.js` nâng từ 41 000 lên **43 000**, vì khối này chứa thêm hàm nhúng khối cho file HTML đơn lẻ và trước đó đã sát mức trần (40 087).
-- **CSS bớt 93 chỗ `!important` (282 → 189) và 8 nhóm selector lặp (19 → 11):**
-  - Chỉ bỏ `!important` khi bỏ đi không làm đổi kiểu hiển thị nào. Cách kiểm: so toàn bộ thuộc tính `getComputedStyle` của mọi phần tử, kể cả `::before` / `::after`, trước và sau khi sửa. Đã kiểm trên 4 khổ màn hình × 11 trạng thái: khóa sổ, cổng đăng nhập, vai trò NV, nút nổi, mọi hộp thoại mở, in giấy bàn giao / phiếu NV, chế độ in.
-  - Vẫn giữ `!important` ở các chỗ cần đè: kiểu `style="..."` ghi thẳng trong HTML / JS, thuộc tính JS gán trực tiếp (`el.style.display`, `color`…), quy tắc `@media print`, và trạng thái `:hover` / `:focus`.
-  - Nhóm selector lặp chỉ được gộp khi không có quy tắc nào ở giữa đặt cùng thuộc tính cho cùng phần tử.
+- **CSS bớt 13 chỗ `!important` (282 → 269) và 8 nhóm selector lặp (19 → 11):**
+  - Chỉ sửa khi không làm đổi kiểu hiển thị nào. Cách kiểm: so toàn bộ thuộc tính `getComputedStyle` của mọi phần tử, kể cả `::before` / `::after`, trước và sau khi sửa. Kiểm trên app thật có dữ liệu ngày (QL, khổ 1366 và 390, có hộp thoại, nút nổi, vai trò NV, chế độ in).
+  - Phần lớn `!important` còn lại là cần thiết, vì chúng đè lên:
+    - kiểu ghi thẳng `style="..."` trong template;
+    - thuộc tính JS gán trực tiếp;
+    - quy tắc in;
+    - trạng thái chỉ có khi đang thao tác (kéo thả file, ô đang sửa công thức, trạng thái Cloud…).
+  - Thử bỏ hàng loạt đã làm sai màu nút mở mục (bài axe-core T9-03 bắt được), nên chỉ giữ 13 chỗ đã chứng minh an toàn.
 - **Tên ngoài khối module trên `window` gom về 1 chỗ (72 → 7):** `core/app-globals.js` là nơi duy nhất đọc `window.firebase` và các cờ đổi cửa hàng (`firebaseSdk()`, `isStoreSwitching()`, `isCloudBlockedByStoreSwitch()`, `getStoreSwitchResult()`, `getStoreSwitchError()`, `isAutoLockDisabledForTest()`). Firebase SDK có kiểu đầy đủ (`FbNamespace` trong `tools/lint/types/firebase-compat.d.ts`). Luật I của `architecture.mjs` chặn module khác đọc thẳng các tên này.
 
 ## Điểm mới V22.2

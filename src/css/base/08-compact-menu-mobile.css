@@ -29,14 +29,14 @@
       #ckDvDetailModal .ck-assign-sel { max-width: 118px; min-height: 32px; }
     }
     /* khoản thẻ lên hộ */
-    #cardPickModal > .modal { width: min(96vw, 1200px); max-width: 96vw !important; max-height: 94vh; overflow: auto; box-sizing: border-box; padding: clamp(10px, 1.3vw, 18px); }
+    #cardPickModal > .modal { width: min(96vw, 1200px); max-width: 96vw !important; max-height: 94vh; overflow: auto; box-sizing: border-box; padding: clamp(10px, 1.3vw, 18px) !important; }
     #cardPickModal table { width: 100%; }
     #cardPickModal td, #cardPickModal th { font-size: clamp(12px, 0.92vw, 14px); overflow-wrap: anywhere; }
     #cardPickModal tr.card-row-pending td { background: #fffbeb; }
     .card-claim-req { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 2px 0; font-size: 12px; }
     .card-claim-req.is-dup { color: #b91c1c; }
     .card-pick-btn { color: #1d4ed8; border-color: #93c5fd; }
-    .card-pick-btn.is-pending { color: #92400e; border-color: #f59e0b; background: #fffbeb; font-weight: 700; }
+    .card-pick-btn.is-pending { color: #92400e !important; border-color: #f59e0b !important; background: #fffbeb !important; font-weight: 700; }
     tr.row-card-pending td { background: #fffbeb; color: #92400e; font-weight: 600; font-size: 12.5px; }
     tr.row-card-pending td small { font-weight: 400; color: #b45309; }
     .staff-side-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px; align-items: start; }
@@ -44,7 +44,7 @@
     .staff-side-row > #sec2-card { grid-column: 2; grid-row: 1; }
     .staff-side-row > .staff-kpi-under { grid-column: 2; grid-row: 2; align-self: start; margin: 0; }
     /* khối tóm tắt gọn 2x2 dưới Bảng II */
-    .day-kpi-strip.is-compact { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .day-kpi-strip.is-compact { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
     .day-kpi-strip.is-compact .day-kpi-box { padding: 7px 10px; min-height: 0; }
     .day-kpi-strip.is-compact .day-kpi-box .k-lbl { font-size: 12px; margin-bottom: 1px; }
     .day-kpi-strip.is-compact .day-kpi-box .k-val { font-size: 15px; }
@@ -121,7 +121,7 @@
     .day-kpi-box { box-shadow: 0 1px 2px rgba(15,23,42,.05); transition: box-shadow .15s ease; }
     /* 7. Bỏ hiệu ứng nhấp nháy liên tục (gây rối mắt) */
     .cloud-dot { animation: none; }
-    .ccq-dv-badge.is-pending { animation-iteration-count: 2; }
+    .ccq-dv-badge.is-pending { animation-iteration-count: 2 !important; }
     /* 8. Chuyển ngày: hiện mượt 160ms, chỉ khi đổi trang */
     @keyframes appSoftIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
     /* fill 'backwards' (không giữ transform sau hiệu ứng) -> không tạo lớp chồng đè lên menu Tính năng */
@@ -171,12 +171,12 @@
     #sec1-table tbody tr.row-main-dv:hover td, #sec1-table tbody tr.row-cash-dv:hover td {
       background: #ffffff !important; color: #15803d !important; font-weight: 700;
     }
-    #sec1-table tr.row-main-bm td:first-child, #sec1-table tr.row-main-dv td:first-child { border-left: 1px solid var(--border); }
+    #sec1-table tr.row-main-bm td:first-child, #sec1-table tr.row-main-dv td:first-child { border-left: 1px solid var(--border) !important; }
     #sec1-table tr.row-main-bm td strong, #sec1-table tr.row-cash-bm td strong { color: #dc2626; }
     #sec1-table tr.row-main-dv td strong, #sec1-table tr.row-cash-dv td strong { color: #15803d; }
     #sec1-table tr.row-main-bm input { color: #dc2626; font-weight: 800; }
     #sec1-table tr.row-main-dv input { color: #15803d; font-weight: 700; }
-    #sec1-table tr.row-cash-bm td, #sec1-table tr.row-cash-dv td { border-top: 1.5px solid #cbd5e1 !important; border-bottom: 1.5px solid #cbd5e1; }
+    #sec1-table tr.row-cash-bm td, #sec1-table tr.row-cash-dv td { border-top: 1.5px solid #cbd5e1 !important; border-bottom: 1.5px solid #cbd5e1 !important; }
     /* ==================== THU GỌN MỤC II/III & XẾP MỤC IV – V CẠNH NHAU ==================== */
     .card-title-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
     .sec-collapse-btn { border: 1px solid var(--border); white-space: nowrap; margin-left: auto; }
@@ -331,8 +331,8 @@
     #btnCloudSync .cloud-dot { width: 10px; height: 10px; margin: 0 2px 0 0; flex: 0 0 10px; background: var(--cdot, #22c55e); animation: cloudDotPulse 1.6s ease-out infinite; }
     #btnCloudSync.cloud-st-ok { --cdot: #22c55e; --cdot-rgb: 34, 197, 94; }
     #btnCloudSync.cloud-st-wait { --cdot: #facc15; --cdot-rgb: 250, 204, 21; border-color: rgba(250, 204, 21, .6); background: rgba(202, 138, 4, .2); color: #fef9c3; }
-    #btnCloudSync.cloud-st-off { --cdot: #ef4444; --cdot-rgb: 239, 68, 68; border-color: rgba(248, 113, 113, .7); background: rgba(220, 38, 38, .22); color: #fee2e2; }
-    #btnCloudSync.cloud-st-off .cloud-dot { animation-duration: .9s; }
+    #btnCloudSync.cloud-st-off { --cdot: #ef4444; --cdot-rgb: 239, 68, 68; border-color: rgba(248, 113, 113, .7) !important; background: rgba(220, 38, 38, .22) !important; color: #fee2e2 !important; }
+    #btnCloudSync.cloud-st-off .cloud-dot { animation-duration: .9s !important; }
     #btnCloudSync .cloud-st-txt { font-weight: 700; }
     @keyframes cloudDotPulse {
       0% { box-shadow: 0 0 0 0 rgba(var(--cdot-rgb, 34, 197, 94), .75); opacity: 1; }
@@ -413,10 +413,10 @@
     /* Thanh tiến độ: viên thuốc tròn, dễ bấm */
     .chk-pill { border-radius: 999px; padding: 4px 11px; font-weight: 700; }
     /* Ô nút HĐ 098 ở cột TỔNG của dòng "Dịch vụ (DV 098)" */
-    #sec1-table tr.row-sec-dv td.sec-hd098-cell { position: sticky; right: 0; z-index: 5; padding: 4px 5px; border-left: 0; text-align: center; letter-spacing: 0; vertical-align: middle; }
+    #sec1-table tr.row-sec-dv td.sec-hd098-cell { position: sticky; right: 0; z-index: 5; padding: 4px 5px; border-left: 0 !important; text-align: center; letter-spacing: 0; vertical-align: middle; }
     .sec-hd098-cell .hd098-btn-group { display: flex; width: 100%; }
     .sec-hd098-cell .hd098-main { flex: 1 1 auto; font-size: 12.5px; padding: 5px 8px; border: 1.5px solid #fde047; border-right: 0; border-radius: 7px 0 0 7px; }
-    .sec-hd098-cell .hd098-eye { border: 1.5px solid #fde047; border-left: 1px solid rgba(255,255,255,.5); border-radius: 0 7px 7px 0; padding: 5px 8px; background: #fff; }
+    .sec-hd098-cell .hd098-eye { border: 1.5px solid #fde047; border-left: 1px solid rgba(255,255,255,.5); border-radius: 0 7px 7px 0; padding: 5px 8px !important; background: #fff; }
     .sec-hd098-cell .hd098-empty { width: 100%; background: rgba(255,255,255,.92); border: 1px dashed #fff; color: #065f46; font-size: 12px; padding: 5px 6px; }
     .hd098-ico { font-weight: 900; }
     /* Điện thoại: vùng chạm tối thiểu ~40px, ô nhập 16px để iPhone không tự phóng to */
@@ -543,19 +543,19 @@
     }
     /* Mục 5: số 0 vẫn dịu nhưng đọc được (V18.4: #64748b, ≥4.5:1 theo WCAG AA); nút vàng đậm hơn để chữ trắng rõ (≥4.5:1) */
     #app input.calc-input[value="0"]:not(:focus), #app input.qty-input[value="0"]:not(:focus), #app input.qty-input[value=""]:not(:focus) { color: #64748b !important; }
-    #app td.is-zero { color: #64748b; }
+    #app td.is-zero { color: #64748b !important; }
     #app input.calc-input[value="0"]:disabled, #app input.qty-input[value="0"]:disabled { -webkit-text-fill-color: #cbd5e1; color: #64748b; -webkit-text-fill-color: #64748b; }
     #app input.calc-input::placeholder, #app input.qty-input::placeholder { color: #64748b; opacity: 1; }
     .btn-amber { background: #b45309; color: #fff; }
     .btn-other-rows span { color: #64748b; }
-    #sec1-table td[style*="#94a3b8"] { color: #64748b; }
+    #sec1-table td[style*="#94a3b8"] { color: #64748b !important; }
     .btn-amber:hover:not(:disabled) { background: #92400e; }
     /* Mục 7: biểu tượng SVG đồng bộ (thay emoji) */
     .ui-ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.2em; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-right: .28em; }
     .ui-ico.solo { margin-right: 0; }
     .ui-ico.t-ok { color: #15803d; } .ui-ico.t-warn { color: #b45309; } .ui-ico.t-bad { color: #b91c1c; } .ui-ico.t-gold { color: #b45309; }
     .staff-confirm-fab .ui-ico, .mgr-receipt-fab .ui-ico, .btn-dark .ui-ico, .btn-green .ui-ico, .btn-blue .ui-ico, .btn-red .ui-ico, .btn-amber .ui-ico, .btn-purple .ui-ico, .ho-mode-btn.active-ca1 .ui-ico, .ho-mode-btn.active-ca2 .ui-ico, .ho-mode-btn.active-all .ui-ico, .clear-tab-btn.active .ui-ico, .cloud-tab-btn.active .ui-ico, .ms-cat-btn.active .ui-ico, .shared-pull-btn.has-new .ui-ico, .hd098-blink .ui-ico, #btnLockNow .ui-ico, .btn-actas-back .ui-ico, .act-as-banner .ui-ico, .preview-staff-banner .ui-ico, .day-pill.active .ui-ico, .cal-cell.active .ui-ico, .sec-collapse-btn[aria-expanded="false"] .ui-ico { color: inherit; }
-    .ui-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .ui-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
     /* ==================== gộp nạp file, nút Toàn quyền QL, ổ khóa động ==================== */
     /* Ô "Kéo thả file hoặc tải lên" — 1 nút duy nhất, nổi bật */
@@ -648,7 +648,7 @@
     #btnLockNow .lk-body { transition: fill .2s ease; }
     body:not(.app-locked) #btnLockNow .lk-shackle { animation: lkOpen .7s cubic-bezier(.3,1.4,.5,1) .2s both; }
     body #btnLockNow.nav-tool-btn:hover .lk-shackle, body #btnLockNow.nav-tool-btn:focus-visible .lk-shackle { animation: none; transform: translateY(0) rotate(0); }
-    #btnLockNow.lk-closing .lk-shackle { animation: lkClose .36s ease-in forwards; }
+    #btnLockNow.lk-closing .lk-shackle { animation: lkClose .36s ease-in forwards !important; }
     #btnLockNow.lk-closing .lk-body { fill: rgba(255,255,255,.22); }
     body.app-just-unlocked #btnLockNow .lk-shackle { animation: lkOpen .8s cubic-bezier(.3,1.4,.5,1) .15s both; }
     @keyframes lkOpen { 0% { transform: translateY(0) rotate(0); } 55% { transform: translateY(-4px) rotate(0); } 100% { transform: translateY(-3px) rotate(-14deg); } }

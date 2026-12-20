@@ -1,7 +1,7 @@
     /* ==================== NÂNG CẤP UI/UX V1.9: LOGO CHÍNH GIỮA, NÚT TÍNH NĂNG, MÀU THỪA/THIẾU ==================== */
     .surplus {
-      background: #dcfce7;
-      color: #047857;
+      background: #dcfce7 !important;
+      color: #047857 !important;
       font-weight: 700;
     }
     .day-kpi-box.kpi-surplus {
@@ -132,7 +132,7 @@
       cursor: not-allowed;
     }
     .audit-note-cell {
-      white-space: pre-wrap;
+      white-space: pre-wrap !important;
       word-break: break-word;
       min-width: 190px;
       max-width: 340px;
@@ -238,7 +238,7 @@
 
     input.report-cell-locked {
       background: #f1f5f9;
-      color: #334155;
+      color: #334155 !important;
       border-color: #dbe2ea;
       cursor: not-allowed;
       font-weight: 600;
@@ -280,8 +280,8 @@
 
     .upload-bar.bar-dragover {
       outline: 2.5px dashed #16a34a;
-      background: #dcfce7;
-      border-left-color: #16a34a;
+      background: #dcfce7 !important;
+      border-left-color: #16a34a !important;
     }
     .daylog-list {
       max-height: 360px;
@@ -561,6 +561,6 @@
     }
     .search-flash-hit {
       animation: searchHitPulse 1.6s ease-out 2;
-      outline: 2.5px solid #2563eb;
+      outline: 2.5px solid #2563eb !important;
     }
 
