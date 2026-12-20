@@ -5,6 +5,7 @@
 //      Bắt gọi hàm không tồn tại, sai số tham số, sai tên thuộc tính của kiểu đã khai báo (types/*.d.ts), HNI.x sai tên
 //      trong công cụ tờ rơi... DOM được nới (types/dom-loose.d.ts) để không phải ép kiểu từng ô input.
 //   2. Module thuần + kho trạng thái state/ + core/diag.js, core/ui-toast.js (tsconfig.strict.json, V21.4): thêm strictNullChecks — bắt chỗ có thể đọc thuộc tính của null/undefined.
+//   2b. (V22.0) cloud-sync/ + state/ (tsconfig.sync.json): noImplicitAny — mọi tham số / biến có kiểu.
 //   3. Module thuần đã chú thích đủ JSDoc (TYPED_FILES, tsconfig.typed.json): thêm noImplicitAny — mọi tham số /
 //      biến đều có kiểu. Thêm file vào TYPED_FILES khi đã chú thích xong (danh sách chỉ được dài thêm).
 import fs from "node:fs";
@@ -44,7 +45,10 @@ const tiers = [
   ["tsconfig.json", "toàn bộ app", null],
   ["tsconfig.strict.json", "module thuần + kho trạng thái + core/diag, ui-toast + strictNullChecks", null],
   ["tsconfig.typed.json", `module thuần chú thích đủ (${TYPED_FILES.length}/${pureFiles.length} file) + core/diag, ui-toast + noImplicitAny`, null],
-  ["tsconfig.worker.json", "Cloudflare Worker (worker/src)", null]
+  ["tsconfig.worker.json", "Cloudflare Worker (worker/src)", null],
+  // V22.0: lớp đồng bộ Cloud + kho trạng thái — mọi tham số / biến phải có kiểu (noImplicitAny). Chỉ tính lỗi trong 2 thư mục
+  // này (file khác được nạp theo import vẫn kiểm ở tầng "toàn bộ app").
+  ["tsconfig.sync.json", "đồng bộ Cloud (cloud-sync/) + kho trạng thái (state/) + noImplicitAny", (l) => /modules\/(cloud-sync|state)\//.test(l)]
 ];
 for (const [project, label, filter] of tiers) {
   const errs = run(project).filter((l) => !filter || filter(l));

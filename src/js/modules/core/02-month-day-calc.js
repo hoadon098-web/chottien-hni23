@@ -8,9 +8,9 @@ import { clampDenomQty, clampMoneyInt, createEmptyDay, dedupeMonthDataSilent, ha
 import { clearMgrTouchedStaffOverlays, dedupeCkDvReportItems, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { fmt } from "../pure/format-vn.js";
-import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
-import { getInheritedTemplateForNewMonth, getMonthKey, saveDB } from "./01-core-dialogs-state.js";
-import { invalidateMergeSplitIfInRange, isDayLocked, renderApp, renderTabs, setMetaPseudoBase } from "./ports.js";
+import { getAllDepositorsMap, invalidateMergeSplitIfInRange, isDayLocked, renderApp, renderTabs, setMetaPseudoBase } from "./ports.js";
+import { getMonthKey } from "./01-core-dialogs-state.js";
+import { getInheritedTemplateForNewMonth, saveDB } from "./01-core-dialogs-state-p2.js";
 import { showQuickToast } from "./ui-toast.js";
 import { swallow } from "./diag.js";
 

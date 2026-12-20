@@ -5,23 +5,27 @@
 // File do tools/lint/gen-app-api.mjs sinh ra; CI (architecture.mjs) báo lỗi khi thiếu/thừa tên. Đừng sửa tay.
 // Biến trạng thái được đọc/ghi qua getter/setter (ghi đi qua hàm setX của kho trạng thái).
 import { pushDirtyChangesToCloud } from "./cloud-sync/11-push-dirty.js";
-import { closeCloudSyncModal, openCloudSyncModal } from "./cloud-sync/15-cloud-modal-ui.js";
-import { buildCompactDbForStorage, flushPendingIdbWrites, getMonthKey, safeStorageSet, saveDB } from "./core/01-core-dialogs-state.js";
+import { closeCloudSyncModal, openCloudSyncModal } from "./cloud-sync/15-cloud-modal-ui-p2.js";
+import { safeStorageSet, saveDB } from "./core/01-core-dialogs-state-p2.js";
+import { buildCompactDbForStorage, flushPendingIdbWrites, getMonthKey } from "./core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "./core/02-month-day-calc.js";
 import { setHtml } from "./core/safe-html.js";
 import { registerToroi } from "./core/toroi-bridge.js";
 import { uiConfirm, uiPrompt } from "./core/ui-dialogs.js";
 import { escXml, showQuickToast } from "./core/ui-toast.js";
 import { getDebtMergeCarriedMap, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
-import { openImportJsonModal, openMonthBackupModal } from "./print-export-storage/04-month-backup-storage.js";
+import { openImportJsonModal } from "./print-export-storage/04-month-backup-storage-p2.js";
+import { openMonthBackupModal } from "./print-export-storage/04-month-backup-storage.js";
 import { resetIdleTimer } from "./print-export-storage/05-file-password.js";
 import { markLocalUpdatedAndSync } from "./print-export-storage/07-folder-sync-portable.js";
 import { getDayStaffName } from "./pure/day-staff.js";
 import { autoSplit } from "./pure/deposit-split.js";
 import { openCalendarNavModal, renderApp, renderTabs, toggleAllOtherRows } from "./render-views/02-render-views.js";
-import { openSummaryPopup } from "./render-views/07-summary-settings-views.js";
-import { closeBankReconcileModal, openBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile.js";
-import { computeCardReconcileForCurrentMonth, openCardReconcileModal } from "./reports-import/14-card-report-reconcile.js";
+import { openSummaryPopup } from "./render-views/07-summary-settings-views-p2.js";
+import { openBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile-p2.js";
+import { closeBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile.js";
+import { openCardReconcileModal } from "./reports-import/14-card-report-reconcile-p2.js";
+import { computeCardReconcileForCurrentMonth } from "./reports-import/14-card-report-reconcile.js";
 import { cloudInFlightKeys, cloudPushInFlight, cloudUser, fbDb, setCloudInFlightKeys, setCloudPushInFlight, setCloudUser, setFbDb } from "./state/cloud-sync.js";
 import { calcDayRenderCache, clientErrCount, clientErrQueue, db, dbDataRevision, setCalcDayRenderCache, setClientErrCount, setClientErrQueue, setDb, setDbDataRevision } from "./state/core.js";
 import { setShowAllOtherRows, showAllOtherRows } from "./state/render.js";

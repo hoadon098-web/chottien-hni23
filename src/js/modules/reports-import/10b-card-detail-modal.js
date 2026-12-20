@@ -1,21 +1,22 @@
 // Popup chi tiết các khoản thẻ & gán sang nhân viên khác (tách từ 10-month-search-card-detail.js để tuân thủ luật E <= 900 dòng).
 import { BM_ROWS } from "../pure/app-constants.js";
 import { activeCardDetailCtx, cardDetailDebounceTimer, cardPickDebounceTimer, ckDvDetailDebounceTimer, setActiveCardDetailCtx, setCardDetailDebounceTimer, setCardPickDebounceTimer, setCkDvDetailDebounceTimer } from "../state/reports-import.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { isStaffCloudAccount, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { escXml } from "../core/ui-toast.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations.js";
+import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { fmt } from "../pure/format-vn.js";
 import { cleanIdStr, cleanTextCap } from "../pure/data-sanitize.js";
 import { clearMgrTouchedStaffOverlays } from "./00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { renderCardPickModal } from "./11-card-claims.js";
+import { renderCardPickModal } from "./11-card-claims-p2.js";
 import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
 import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { stripAccentsVN } from "../pure/report-text.js";

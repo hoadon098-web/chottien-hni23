@@ -1,14 +1,19 @@
 // Lõi (tách từ 01-core-dialogs-state.js, V18.4): người nộp tiền (chọn / thêm / sửa / xóa), phiếu nộp tiền MB,
 // thu gọn / mở rộng từng mục của bảng ngày.
-import { blockIfStaffCloudAccount, ensureMonth, layoutSec2Grid, markLocalUpdatedAndSync, pushUndoState, renderApp, requireStaffPwForCloud } from "./ports.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { ensureMonth } from "./02-month-day-calc.js";
+import { markLocalUpdatedAndSync, requireStaffPwForCloud } from "./ports.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { renderApp } from "../render-views/02-render-views.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
 import { currentMonth, currentTab, currentYear, secCollapseDayKey, secCollapseMem, setSecCollapseDayKey } from "../state/core.js";
 import { CUSTOM_DEPOSITORS_STORAGE_KEY, MB_SLIP_DETAIL, MB_SLIP_LOGO_SRC } from "../pure/app-keys.js";
-import { DEFAULT_HNI23_FULL_ADDR, DEPOSITOR_PRESETS, MAX_CUSTOM_DEPOSITORS, isExactSafeDepositorId, normalizeCustomDepositorsList } from "../pure/deposit-split.js";
+import { DEFAULT_HNI23_FULL_ADDR, DEPOSITOR_PRESETS, isExactSafeDepositorId, MAX_CUSTOM_DEPOSITORS, normalizeCustomDepositorsList } from "../pure/deposit-split.js";
 import { DENOMS } from "../pure/app-constants.js";
-import { getMonthKey, safeStorageSet, saveDB } from "./01-core-dialogs-state.js";
+import { getMonthKey } from "./01-core-dialogs-state.js";
+import { safeStorageSet, saveDB } from "./01-core-dialogs-state-p2.js";
 import { escXml, showQuickToast } from "./ui-toast.js";
-import { fmt, fmtSigned, formatDateHeadingVN, normalizeIssuedDateVN, numberToVietnameseWords, toTitleCaseVN } from "../pure/format-vn.js";
+import { formatDateHeadingVN, normalizeIssuedDateVN, numberToVietnameseWords, toTitleCaseVN } from "../pure/format-vn.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { setHtml } from "./safe-html.js";
 import { stripAccentsVN } from "../pure/report-text.js";
@@ -363,135 +368,4 @@ export function secCollapseBtnHtml(key) {
   const col = isSecCollapsed(key);
   const lbl = col ? "Mở rộng mục này" : "Thu nhỏ mục này";
   return `<button type="button" class="btn-white btn-sm sec-collapse-btn no-print" data-sec="${key}" aria-expanded="${col ? "false" : "true"}" data-act-click="@stop toggleSecCollapse('${key}')" title="${lbl} (hoặc bấm vào chỗ trống trên thanh tiêu đề)"><span class="sec-arr" aria-hidden="true">▾</span><span class="sec-lbl">${col ? "Mở rộng" : "Thu nhỏ"}</span></button>`;
-}
-export function toggleSecCollapse(key) {
-  if (key !== "sec2" && key !== "sec3") return;
-  const st = getSecCollapseState();
-  st[key] = !st[key];
-  const card = document.getElementById(key + "-card");
-  if (card) {
-    card.classList.toggle("is-collapsed", !!st[key]);
-    // hiệu ứng trượt mở (chỉ khi người dùng bấm, không chạy lại mỗi lần vẽ lại màn hình)
-    card.classList.remove("sec-anim-open");
-    if (!st[key]) { void card.offsetWidth; card.classList.add("sec-anim-open"); setTimeout(() => card.classList.remove("sec-anim-open"), 450); }
-  }
-  document.querySelectorAll(`.sec-collapse-btn[data-sec="${key}"]`).forEach(b => {
-    const lbl = st[key] ? "Mở rộng mục này" : "Thu nhỏ mục này";
-    const lb = b.querySelector(".sec-lbl");
-    if (lb) lb.textContent = st[key] ? "Mở rộng" : "Thu nhỏ"; else b.textContent = st[key] ? "▸ Mở rộng" : "▾ Thu nhỏ";
-    b.title = lbl + " (hoặc bấm vào chỗ trống trên thanh tiêu đề)";
-    b.setAttribute("aria-expanded", st[key] ? "false" : "true");
-  });
-  if (key === "sec2" && !st[key]) { try { layoutSec2Grid(); } catch (e) { swallow(e, "03-depositors-mb-slip:389"); } }
-}
-// bấm vào thanh tiêu đề mục (trừ các nút / ô nhập bên trong) để thu nhỏ hoặc mở rộng
-// Bấm tiêu đề thẻ để thu/mở mục — gọi từ modules/boot/boot.js lúc nạp trang.
-export function installSecCollapseClickListener() {
-  document.addEventListener("click", (e) => {
-    const t = e.target;
-    if (!t || !t.closest) return;
-    const title = t.closest(".card-title");
-    if (!title) return;
-    const btn = title.querySelector(".sec-collapse-btn[data-sec]");
-    if (!btn) return;
-    if (t.closest("button, a, input, select, textarea, label, [role=button], .day-action-dd-wrap")) return;
-    if (window.getSelection && String(window.getSelection()).length) return;
-    toggleSecCollapse(btn.getAttribute("data-sec"));
-  });
-}
-
-export function renderMBDepositSlip({
-  kind, // 'bm' | 'dv'
-  dateStr,
-  splitArr,
-  sumAmount,
-  targetAmount,
-  diffAmount,
-  remDenoms,
-  isMerge,
-  dayNum,
-  disAttr
-}) {
-  const isBM = (kind === "bm");
-  const sheetBadge = isBM ? "BÁN MÁY" : "DỊCH VỤ";
-  const amountWords = numberToVietnameseWords(sumAmount, true);
-  const sumFormattedComma = (Math.round(Number(sumAmount) || 0)).toLocaleString("en-US");
-  const safeSplit = Array.from({ length: 9 }, (_, i) => clampDenomQty(Array.isArray(splitArr) ? splitArr[i] : 0));
-  const totalQty = safeSplit.reduce((a, b) => a + b, 0);
-  const remHasErr = !isBM && Array.isArray(remDenoms) && remDenoms.some(x => x !== 0);
-  const remAbsTotal = !isBM && Array.isArray(remDenoms) ? remDenoms.reduce((a, b) => a + Math.abs(b), 0) : 0;
-
-  return `
-    <div class="mb-form1111-sheet">
-      <div class="f11-screen-head no-print">
-        <span class="f11-screen-badge ${isBM ? 'is-bm' : 'is-dv'}">${isBM ? '📱' : '📡'} ${sheetBadge}</span>
-        <span class="f11-screen-hint">🖨 Khi in: đúng mẫu Giấy nộp tiền MB, đủ CCCD &amp; ngày cấp</span>
-      </div>
-
-      <table class="f11-amount-box">
-        <tbody>
-          <tr>
-            <td>
-              <div><strong>Bằng số</strong> <em>(in figures):</em> &nbsp;<strong style="font-size:12px;" class="f11-live-sum">${sumFormattedComma} VND</strong> <span style="font-size:11px; color:#64748b;">(= tổng các mệnh giá đã nhập ở bảng dưới)</span></div>
-              <div style="margin-top:2px;"><strong>Bằng chữ</strong> <em>(in words):</em> &nbsp;<span class="f11-live-words">${escXml(amountWords)}</span></div>
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <strong>Nội dung</strong> <em>(Detail):</em> &nbsp;<strong>HNI23 nop tien</strong>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="f11-sec-title" style="margin-bottom:2px;">BẢNG KÊ TIỀN NỘP <span>(LIST OF CURRENCY)</span></div>
-      <table class="f11-denom-table">
-        <colgroup>
-          <col class="col-f11-mg" style="width:${isBM ? '34%' : '31%'};" />
-          <col class="col-f11-qty" style="width:${isBM ? '28%' : '24%'};" />
-          <col class="col-f11-amt" style="width:${isBM ? '38%' : '33%'};" />
-          ${!isBM ? `<col class="no-print" style="width:12%;" />` : ""}
-        </colgroup>
-        <thead>
-          <tr>
-            <th>Mệnh giá<br/><em>Denomination</em></th>
-            <th>Số lượng<br/><em>Quantity</em></th>
-            <th>Thành tiền<br/><em>Amount</em></th>
-            ${!isBM ? `<th class="no-print">Còn lại</th>` : ""}
-          </tr>
-        </thead>
-        <tbody>
-          ${DENOMS.map((den, i) => {
-            const fid = isMerge ? `msp-${kind}-${i}` : `sp-${dayNum}-${kind}-${i}`;
-            const onChangeAttr = isMerge
-              ? `data-act-change="updMergeSplit('${kind}', ${i}, this.value)"`
-              : `data-act-change="updSplit(${dayNum}, '${kind}', ${i}, this.value)"`;
-            const qtyVal = safeSplit[i];
-            const denFormatted = den.toLocaleString("en-US");
-            const subFormatted = qtyVal > 0 ? (den * qtyVal).toLocaleString("en-US") : "";
-            return `
-              <tr>
-                <td>${denFormatted}</td>
-                <td class="center"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" draggable="false" data-qty="1" data-fid="${fid}" data-denom="${den}" data-en-fmt="1" placeholder="0" ${disAttr || ""} class="yellow-input qty-input" style="text-align:center;" value="${qtyVal}" data-act-input="previewDenomRow(this)" ${onChangeAttr} /></td>
-                <td class="denom-sub-cell">${subFormatted}</td>
-                ${!isBM ? `<td class="no-print center ${remDenoms[i]===0?'ok':'err'}">${remDenoms[i]}</td>` : ""}
-              </tr>
-            `;
-          }).join("")}
-          <tr class="row-total">
-            <td class="left"><strong>Tổng</strong> <em>(Total)</em></td>
-            <td class="center f11-live-qty">${totalQty}</td>
-            <td class="f11-live-total">${sumFormattedComma}</td>
-            ${!isBM ? `<td class="no-print center ${!remHasErr?'ok':'err'}">${remHasErr ? (remAbsTotal + ' lệch') : 0}</td>` : ""}
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="no-print" style="margin-top:6px; font-size:12.5px; border-top:1px dashed #cbd5e1; padding-top:4px;">
-        Tổng phải nộp ${isBM ? "BM" : "DV"}: <strong>${fmt(targetAmount)} đ</strong> |
-        Chênh lệch: <strong class="${Math.abs(diffAmount)<=10000?'ok':'err'}">${fmtSigned(diffAmount)} đ</strong>
-      </div>
-      ${renderMbSlipPrintPage({ kind, dateStr, splitArr: safeSplit, sumAmount })}
-    </div>
-  `;
 }

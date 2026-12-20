@@ -2,7 +2,7 @@
 // ghép chi tiết thẻ, đọc báo cáo BCCS.
 import { clampImportMoneyInt, extractBccsUserInfo, isBccsPipeHeaderStr, isReportSummaryRow, normalizeStr, parseNumberVN, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
 import { isPlausibleVnSyllableNoAcc } from "../pure/report-staff-names.js";
-import { extractBccsAmount, extractUnknownStaffInfo, matchStaffIndex } from "./05-staff-matching.js";
+import { extractBccsAmount, extractUnknownStaffInfo, matchStaffIndex } from "./05-staff-matching-p2.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { sha256Hex } from "../pure/password-hash.js";
 

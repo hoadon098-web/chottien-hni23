@@ -1,6 +1,7 @@
 import { CLOUD_BACKUP_KEEP, LATE_SUBMIT_SENT_KEY, LATE_SUB_DONE_KEEP_MS } from "../pure/app-keys.js";
 import { clientErrFlushTimer, cloudBackupDoneDay, cloudBackupRunning, lateSubDoneKeys, lateSubDoneLoaded, lateSubDoneRef, lateSubItems, lateSubRef, lateSubmitSent, managerPreviewStaffMode, setClientErrFlushTimer, setCloudBackupDoneDay, setCloudBackupRunning, setLateSubDoneKeys, setLateSubDoneLoaded, setLateSubDoneRef, setLateSubItems, setLateSubRef } from "../state/undo-auth-admin.js";
-import { getStaffWriterSlots, isAuthenticatedCloudManager, isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
+import { getStaffWriterSlots, isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
+import { isAuthenticatedCloudManager } from "./06-staff-code-unlock-p2.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { buildDayWithSingleSlotSlice, extractStaffSlotSlice, isSameStaffSlotOwnedFields, normalizeStaffSlotOwnedFields } from "../pure/sync-slot-projection.js";
 import { buildFullSnapshot } from "../print-export-storage/07-folder-sync-portable.js";

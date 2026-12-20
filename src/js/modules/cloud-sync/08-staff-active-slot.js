@@ -1,7 +1,8 @@
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { noteRemoteMergeConflicts } from "./12-conflict-history.js";
 import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode, applyRemoteMetaStaffNode } from "./07-staff-projections.js";
-import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, applyRemoteMetaNode, ensureRemoteMonthContainer, overlayCachedStaffAndSharedOnDay, scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
+import { applyRemoteMetaNode, ensureRemoteMonthContainer, overlayCachedStaffAndSharedOnDay, scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
+import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup } from "./06-remote-apply-p2.js";
 import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffExtraRefs, setCloudStaffSlotNeedsHydration, setStaffSlotSyncSeq, staffSlotSyncSeq } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
@@ -9,7 +10,8 @@ import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetai
 import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { hasManagerBusinessDayDiff, hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
-import { getMonthKey, invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { sendLateSubmitToCloud } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
@@ -18,7 +20,7 @@ import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.
 import { vnDateParts } from "../pure/format-vn.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-conflict-backup.js";
-import { updateCloudStatusUI } from "./15-cloud-modal-ui.js";
+import { updateCloudStatusUI } from "./15-cloud-modal-ui-p2.js";
 import { scheduleCloudDirtySync } from "./11-push-dirty.js";
 import { swallow } from "../core/diag.js";
 
@@ -37,6 +39,9 @@ export function detachStaffActiveSlotListeners() {
 
 // Danh sách ngày cần tải nhánh dayStaff của cột NV khi mở khóa: ngày đã thấy trên Cloud, ngày NV còn chờ đẩy,
 // hôm nay, hôm qua (theo giờ máy chủ) và ngày đang mở — chỉ những ngày thuộc tháng mk.
+/**
+ * @param {string} mk
+ */
 export function collectStaffHydrationDayKeys(mk) {
   const initialDks = Array.from(new Set([
     ...Object.keys(cloudRemoteDayPublicCache?.[mk] || {}),
@@ -50,7 +55,7 @@ export function collectStaffHydrationDayKeys(mk) {
     });
   }
   const nowMs = getCloudNowMs();
-  const addDayIfMk = (ms) => {
+  const addDayIfMk = (/** @type {any} */ ms) => {
     const vp = vnDateParts(ms);
     if (vp.mk === mk) {
       const ds = String(vp.day);
@@ -69,6 +74,12 @@ export function collectStaffHydrationDayKeys(mk) {
 
 // Tải đầy đủ cột NV s của tháng mk từ Cloud (daySlots/$s + dayStaff của các ngày liên quan) rồi áp vào máy.
 // Trả { anyChanged } khi tải xong; null khi bị hủy giữa chừng (đổi cột/tháng), quá giờ hoặc lỗi — khi đó đánh dấu cần tải lại.
+/**
+ * @param {string} storeId
+ * @param {any} mk
+ * @param {any} s
+ * @param {number} mySeq
+ */
 export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
   const hydKey = `${mk}/${s}`;
   let anyChanged = false;
@@ -76,16 +87,17 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
   cloudHydratingStaffSlots.add(hydKey);
   try {
     const initialDks = collectStaffHydrationDayKeys(mk);
-    const fetchStaffDay = (dk) => {
+    const fetchStaffDay = (/** @type {string | number} */ dk) => {
       if (cloudRemoteDayPublicCache?.[mk]?.[dk]?.locked) return Promise.resolve(null);
       return fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`).once("value")
-        .then(sn => ({ dk, sNode: sn ? sn.val() : null }))
-        .catch(() => null);
+        .then((/** @type {any} */ sn) => ({ dk, sNode: sn ? sn.val() : null }))
+        .catch(() => /** @type {any} */ (null));
     };
     const isDisconn = (typeof cloudConnected === "boolean" && !cloudConnected)
       || (typeof navigator !== "undefined" && navigator.onLine === false);
     const hydTimeoutMs = isDisconn ? 1500 : 8000;
-    const raceHyd = (p) => {
+    const raceHyd = (/** @type {Promise<any>} */ p) => {
+      /** @type {number} */
       let tid = null;
       return Promise.race([
         Promise.resolve(p).then(v => { if (tid) clearTimeout(tid); return v; }, err => { if (tid) clearTimeout(tid); throw err; }),
@@ -93,7 +105,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
       ]);
     };
     const batchRes = await raceHyd(Promise.all([
-      fbDb.ref(`stores/${storeId}/months/${mk}/daySlots/${s}`).once("value").catch(() => null),
+      fbDb.ref(`stores/${storeId}/months/${mk}/daySlots/${s}`).once("value").catch(() => /** @type {any} */ (null)),
       Promise.all(initialDks.map(fetchStaffDay))
     ]));
     if (mySeq !== staffSlotSyncSeq) return null;
@@ -164,6 +176,11 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
   }
 }
 
+/**
+ * @param {any} mkOpt
+ * @param {any} slotOpt
+ * @param {any} opts
+ */
 export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   if (!fbDb || !cloudUser || !isRealStaffAccount() || managerPreviewStaffMode) return false;
   const cfg = getSavedCloudConfig();
@@ -192,7 +209,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   setCloudActiveListenStaffSlot(s);
   setCloudActiveSlotHydratedOk(hydOk);
 
-  const handleSlotProjSnap = (snap) => {
+  const handleSlotProjSnap = (/** @type {any} */ snap) => {
     const dk = snap.key;
     const val = snap.val();
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
@@ -220,7 +237,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
       scheduleCloudDirtySync();
     }
   };
-  const handleSlotProjRemoved = (snap) => {
+  const handleSlotProjRemoved = (/** @type {any} */ snap) => {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
@@ -246,7 +263,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
 
   watchDays.forEach(dk => {
     const ref = fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`);
-    ref.on("value", snap => {
+    ref.on("value", (/** @type {any} */ snap) => {
       const val = snap.val();
       if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
       const dKey = `${mk}/day/${dk}`;
@@ -295,6 +312,11 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   return true;
 }
 
+/**
+ * @param {any} mk
+ * @param {any} dk
+ * @param {any} node
+ */
 export function applyRemoteDayNode(mk, dk, node) {
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !node || typeof node.payload !== "string") return { changed: false, needsPushBack: false };
   const m = ensureRemoteMonthContainer(mk);
@@ -357,7 +379,7 @@ export function applyRemoteDayNode(mk, dk, node) {
     const writerSlots = stFlag ? getStaffWriterSlots(mk, dk) : null;
     const protSlots = new Set();
     if (stFlag && writerSlots) {
-      writerSlots.forEach(s => {
+      writerSlots.forEach((/** @type {string | number} */ s) => {
         if (JSON.stringify(extractStaffSlotSlice(localClean, s)) !== JSON.stringify(extractStaffSlotSlice(effBaseObj, s))) protSlots.add(s);
       });
     }
@@ -370,7 +392,7 @@ export function applyRemoteDayNode(mk, dk, node) {
       needsPushBack = true;
     }
     if (stFlag && ovRes.ccqAdjusted && !finalDay.locked && writerSlots) {
-      writerSlots.forEach(ws => {
+      writerSlots.forEach((/** @type {number} */ ws) => {
         const curSlStr = JSON.stringify(extractStaffSlotSlice(finalDay, ws));
         const cachedStStr = cloudRemoteDayStaffCache?.[mk]?.[String(dk)]?.[String(ws)]?.payload;
         if (finalDay.vals.dv098[ws] !== localClean.vals.dv098[ws]
@@ -396,10 +418,15 @@ export function applyRemoteDayNode(mk, dk, node) {
   }
 }
 
+/**
+ * @param {any} mk
+ * @param {any} cloudMonthVal
+ */
 export function applyRemoteMonthObject(mk, cloudMonthVal) {
   if (!isValidMonthKey(mk) || !cloudMonthVal || typeof cloudMonthVal !== "object") return { changed: false, needsPushBack: false, pushBackKeys: [] };
   let changed = false;
   let needsPushBack = false;
+  /** @type {any} */
   const pushBackKeys = [];
   ensureRemoteMonthContainer(mk);
   if (cloudMonthVal.dayStaff && typeof cloudMonthVal.dayStaff === "object") {

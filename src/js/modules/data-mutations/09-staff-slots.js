@@ -1,6 +1,7 @@
 // Đổi người / nghỉ ở cột Nhân viên, lịch sử đổi cột, cài đặt Nhân viên.
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { escXml } from "../core/ui-toast.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
@@ -16,7 +17,8 @@ import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { staffConfigUnlocked } from "../state/print-export-storage.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { auditLog, openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { hasFullManagerPrivilege, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 import { swallow } from "../core/diag.js";

@@ -1,11 +1,8 @@
-import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
+import { getAuthConfig, getCustomDepositors, getGatewayPublicConfig, getManagerEmailsList, getStaffAuthConfig, isReportRowsLocked } from "../core/ports.js";
 import { CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, CLOUD_SHARED_MACHINE_KEY, FIREBASE_SDK_VER } from "../pure/app-keys.js";
 import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, cloudUser, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
 import { decodeCloudCfgFromStorage, saveCloudCfgToStorage } from "./01-cloud-config-core.js";
-import { getGatewayPublicConfig, getManagerEmailsList, getStaffAuthConfig } from "../core/ports.js";
 import { isPinnedPersonalStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { isReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { getAuthConfig } from "../print-export-storage/05-file-password.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 
@@ -43,12 +40,21 @@ export function getSavedCloudConfig() {
 }
 
 // web chỉ dùng cho 1 cửa hàng HNI23 (đã bỏ chuyển cửa hàng)
+/**
+ * @param {any} cfg
+ */
 export function getCloudStoreId(cfg) {
   return "HNI23";
 }
 
+/**
+ * @param {string} rawText
+ * @param {string} dbUrlOverride
+ * @param {string} storeIdInput
+ */
 export function parseFirebaseConfigInput(rawText, dbUrlOverride, storeIdInput) {
   const txt = String(rawText || "").trim();
+  /** @type {Record<string, any>} */
   const cfg = {};
   const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "appCheckSiteKey", "gatewayUrl"];
   // Thử parse JSON thuần trước
@@ -72,6 +78,10 @@ export function parseFirebaseConfigInput(rawText, dbUrlOverride, storeIdInput) {
   return cfg;
 }
 
+/**
+ * @param {string} inputId
+ * @param {any} btnEl
+ */
 export function togglePwVisibility(inputId, btnEl) {
   const inp = document.getElementById(inputId);
   if (!inp) return;
@@ -81,6 +91,9 @@ export function togglePwVisibility(inputId, btnEl) {
   inp.focus();
 }
 
+/**
+ * @param {string} url
+ */
 export function loadScriptOnce(url) {
   return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     if (runtimeLoadedScripts.has(url)) {
@@ -105,11 +118,18 @@ export function loadScriptOnce(url) {
   }));
 }
 
+/**
+ * @param {any} [cfgOpt]
+ */
 export function getCloudAppCheckSiteKey(cfgOpt) {
   const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
   return String((cfg && cfg.appCheckSiteKey) || "").trim();
 }
 
+/**
+ * @param {any} cfgOpt
+ * @param {any} opts
+ */
 export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
   const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
   const needAppCheck = !!(opts && opts.withAppCheck && getCloudAppCheckSiteKey(cfgOpt));
@@ -145,6 +165,9 @@ export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
   return true;
 }
 
+/**
+ * @param {any} cfgOpt
+ */
 export async function activateAppCheckOnInstance(cfgOpt) {
   const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
   const siteKey = getCloudAppCheckSiteKey(cfg);
@@ -180,10 +203,14 @@ export async function activateAppCheckOnInstance(cfgOpt) {
   return false;
 }
 
+/**
+ * @param {boolean} forceRefresh
+ */
 export async function getFirebaseAppCheckToken(forceRefresh) {
   const cfg = getSavedCloudConfig();
   const siteKey = getCloudAppCheckSiteKey(cfg);
   if (!siteKey) return "";
+  /** @type {number} */
   let tid = null;
   try {
     if (fbApp && cloudAppCheckActivatedKey !== `${fbApp.name}|${siteKey}`) {
@@ -212,6 +239,9 @@ export function syncCloudSharedMachineCheckboxes() {
     if (el) el.checked = on;
   });
 }
+/**
+ * @param {any} on
+ */
 export function setCloudSharedMachinePref(on) {
   try {
     if (on) lsSetStrict(CLOUD_SHARED_MACHINE_KEY, "1");
@@ -220,6 +250,9 @@ export function setCloudSharedMachinePref(on) {
   syncCloudSharedMachineCheckboxes();
 }
 
+/**
+ * @param {boolean} [preferSession]
+ */
 export async function applySafeFirebasePersistence(preferSession) {
   if (!fbAuth || !window.firebase || !window.firebase.auth || !window.firebase.auth.Auth) return "";
   const P = window.firebase.auth.Auth.Persistence;
@@ -250,6 +283,9 @@ export async function enforcePersonalStaffSessionPersistence() {
   }
 }
 
+/**
+ * @param {any} err
+ */
 export function formatFirebaseAuthErrorVN(err) {
   const code = err && err.code ? String(err.code) : "";
   const rawMsg = err && err.message ? String(err.message) : String(err || "");
@@ -290,6 +326,7 @@ export function buildCloudSecurityPayloadObj() {
   };
 }
 export function buildCloudSecurityPublicPayloadObj() {
+  /** @type {Record<string, any>} */
   const out = {
     lockReportRows: isReportRowsLocked()
   };

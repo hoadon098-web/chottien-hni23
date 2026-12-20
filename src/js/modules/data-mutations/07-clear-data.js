@@ -1,10 +1,11 @@
 // Xóa dữ liệu 1 ngày hoặc 1 Nhân viên (hộp thoại, xem trước, thực hiện).
 import { getCloudNowMs, markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
 import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
-import { isDayLocked } from "./04-data-mutations.js";
+import { isDayLocked } from "./04-data-mutations-p2.js";
 import { invalidateMergeSplitIfInRange } from "./08-debt-split-month-cfg.js";
 import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";

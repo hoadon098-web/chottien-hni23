@@ -1,12 +1,11 @@
 import { PW_MIN_LEN, STAFF_AUTH_STORAGE_KEY } from "../pure/app-keys.js";
-import { safeStorageSet } from "../core/01-core-dialogs-state.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { blockIfStaffCloudAccount, grantManagerSession, lockManagerSessionNow, updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff.js";
+import { safeStorageSet } from "../core/01-core-dialogs-state-p2.js";
+import { auditLog, lockCloudSetupPanel, markLocalUpdatedAndSync, renderCloudSetupLockState, updateCloudStatusUI } from "../core/ports.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { grantManagerSession, lockManagerSessionNow, updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff-p2.js";
 import { resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { checkPwRateLimit, generateSecureSalt, recordPwFail, resetPwFail, scheduleHashUpgrade } from "./05-file-password.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { lockCloudSetupPanel, renderCloudSetupLockState, updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
-import { markLocalUpdatedAndSync } from "./07-folder-sync-portable.js";
 import { setStaffConfigUnlocked } from "../state/print-export-storage.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { showQuickToast } from "../core/ui-toast.js";

@@ -1,6 +1,7 @@
 import { AUTH_STORAGE_KEY, PW_MIN_LEN, PW_RATE_LIMIT_KEY } from "../pure/app-keys.js";
-import { safeStorageSet } from "../core/01-core-dialogs-state.js";
-import { blockIfStaffCloudAccount, lockManagerSessionNow, updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff.js";
+import { safeStorageSet } from "../core/01-core-dialogs-state-p2.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { lockManagerSessionNow, updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff-p2.js";
 import { lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { cachedAuthConfig, idleTimer, isUnlockingAnim, lastIdleResetTs, pwRateLimitBuckets, setCachedAuthConfig, setIdleTimer, setIsUnlockingAnim, setLastIdleResetTs } from "../state/print-export-storage.js";
 import { closeCloudActionPwModal, getStaffAuthConfig, hashStaffPassword, markLocalUpdatedAndSync, requireStaffPwForCloud, saveStaffAuthConfig } from "../core/ports.js";

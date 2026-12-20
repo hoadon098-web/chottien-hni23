@@ -18,9 +18,10 @@ const CHUNK_FILENAMES = {
 };
 
 function chunkOf(relPath) {
-  if (relPath.startsWith("./reports-import/") && relPath !== "./reports-import/00-reports-core-helpers.js") return "reports";
-  if (/^\.\/print-export-storage\/(?:01-staff-slip-print|02-handover|03b-export-excel-json-actions|04-month-backup-storage|08b-portable-export-slips|09-mobile-print|10-print-pdf)\.js$/.test(relPath)) return "export";
-  if (relPath === "./cloud-sync/12b-conflict-history-ui.js" || /^\.\/undo-auth-admin\/(?:02b-admin-temp-code|03b-active-sessions-modal|04b-audit-backup-modals|05b-admin-roles-ui|09b-gateway-notify-ui)\.js$/.test(relPath)) return "admin";
+  // V22.0: file tách "<tên>-p2.js" thuộc cùng khối với file gốc.
+  if (relPath.startsWith("./reports-import/") && !/^\.\/reports-import\/00-reports-core-helpers(?:-p2)?\.js$/.test(relPath)) return "reports";
+  if (/^\.\/print-export-storage\/(?:01-staff-slip-print|02-handover|03b-export-excel-json-actions|04-month-backup-storage|08b-portable-export-slips|09-mobile-print|10-print-pdf)(?:-p2)?\.js$/.test(relPath)) return "export";
+  if (/^\.\/cloud-sync\/12b-conflict-history-ui(?:-p2)?\.js$/.test(relPath) || /^\.\/undo-auth-admin\/(?:02b-admin-temp-code|03b-active-sessions-modal|04b-audit-backup-modals|05b-admin-roles-ui|09b-gateway-notify-ui)(?:-p2)?\.js$/.test(relPath)) return "admin";
   return null;
 }
 

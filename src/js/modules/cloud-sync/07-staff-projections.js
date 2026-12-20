@@ -15,12 +15,19 @@ import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { saveCloudConflictBackup } from "./03-conflict-backup.js";
 import { swallow } from "../core/diag.js";
 
+/**
+ * @param {string} key
+ */
 export function cloudProjCacheGet(key) {
   const e = cloudProjWriteCache.get(key);
   if (!e) return null;
   if (Date.now() - e.at > CLOUD_PROJ_CACHE_TTL_MS) { cloudProjWriteCache.delete(key); return null; }
   return e;
 }
+/**
+ * @param {string} [mk]
+ * @param {any} [dk]
+ */
 export function clearCloudProjWriteCache(mk, dk) {
   if (!mk) { cloudProjWriteCache.clear(); return; }
   const pre = dk === undefined || dk === null ? `${mk}/` : null;
@@ -31,10 +38,19 @@ export function clearCloudProjWriteCache(mk, dk) {
   }
 }
 
+/**
+ * @param {string} storeId
+ * @param {any} mk
+ * @param {any} metaObjOpt
+ * @param {Record<string, any>} dayMapOpt
+ * @param {any[]} deletedDksOpt
+ * @param {any} whoOpt
+ */
 export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, dayMapOpt, deletedDksOpt, whoOpt) {
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode || !isValidMonthKey(mk)) return false;
   const who = whoOpt || cloudUser.email || "manager";
   const srvTs = getCloudServerTimestamp();
+  /** @type {Record<string, any>} */
   const up = {};
   let hasOps = false;
   if (metaObjOpt && typeof metaObjOpt === "object") {
@@ -46,6 +62,7 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
     };
     hasOps = true;
   }
+  /** @type {any[]} */
   const pendingCache = [];
   if (dayMapOpt && typeof dayMapOpt === "object") {
     Object.keys(dayMapOpt).forEach(dk => {
@@ -152,6 +169,9 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
   }
 }
 
+/**
+ * @param {string} storeId
+ */
 export async function backfillStaffProjectionsIfNeeded(storeId) {
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode) return;
   const who = cloudUser.email || "manager";
@@ -175,6 +195,7 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
     }
     if (needsBackfill) {
       clearCloudProjWriteCache(mk);
+      /** @type {Record<string, any>} */
       const dayMap = {};
       if (m.days && typeof m.days === "object") {
         Object.keys(m.days).forEach(dk => {
@@ -186,12 +207,17 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
   }
 }
 
+/**
+ * @param {Record<string, any>} rawMonths
+ */
 export function scrubLegacyMonthsForStaff(rawMonths) {
   if (!rawMonths || typeof rawMonths !== "object") return rawMonths;
+  /** @type {Record<string, any>} */
   const out = {};
   Object.keys(rawMonths).forEach(mk => {
     if (!isValidMonthKey(mk) || !rawMonths[mk] || typeof rawMonths[mk] !== "object") return;
     const rm = rawMonths[mk];
+    /** @type {Record<string, any>} */
     const cleanM = {};
     if (rm.meta && typeof rm.meta.payload === "string") {
       try {
@@ -230,6 +256,10 @@ export function scrubLegacyMonthsForStaff(rawMonths) {
   return out;
 }
 
+/**
+ * @param {any} mk
+ * @param {any} metaStaffNode
+ */
 export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
   if (!isValidMonthKey(mk) || !metaStaffNode || typeof metaStaffNode.payload !== "string") return { changed: false, needsPushBack: false };
   const m = ensureRemoteMonthContainer(mk);
@@ -249,6 +279,18 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
   }
 }
 
+/**
+ * @param {any} mk
+ * @param {string | number} dk
+ * @param {HniDay} remoteDayRaw
+ * @param {HniDay} baseDayObj
+ * @param {boolean} hasLocalChanges
+ * @param {HniDay} localClean
+ * @param {string} localCleanStr
+ * @param {any} localUndo
+ * @param {any} keepSlot
+ * @param {any[]} writerSlots
+ */
 export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocalChanges, localClean, localCleanStr, localUndo, keepSlot, writerSlots, remoteSlotKnown = true, hasBase = true) {
   const preAdjDayObj = extractDayForCloud(scrubDayForStaffRole(remoteDayRaw, keepSlot));
   const preAdjBaseStr = JSON.stringify(preAdjDayObj);
@@ -268,7 +310,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
             ? Math.max(0, Math.round(slotProjNode.slotMergedAt))
             : (Number(slotProjNode.updatedAt) || 0);
           if (!stNodeCached || projTs >= stTs) {
-            sp.ccqApplied.forEach(c => {
+            sp.ccqApplied.forEach((/** @type {any} */ c) => {
               const it = c && c.id ? ccqById.get(c.id) : null;
               const amt = clampMoneyInt(c?.amount);
               if (it && ((it.status === "applied" && it.assignedStaffIdx !== keepSlot) || it.status === "skipped")
@@ -318,7 +360,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   } else {
     cloudLastSyncedMap[dKey] = preAdjBaseStr;
     if (needsPushBack) {
-      writerSlots.forEach(ws => {
+      writerSlots.forEach((/** @type {number} */ ws) => {
         const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
         const curSlStr = JSON.stringify(extractStaffSlotSlice(finalDay, ws));
         const preSlStr = JSON.stringify(extractStaffSlotSlice(preAdjDayObj, ws));
@@ -336,6 +378,11 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   return { changed: finalCleanStr !== localCleanStr, needsPushBack };
 }
 
+/**
+ * @param {any} mk
+ * @param {any} dk
+ * @param {any} pubNode
+ */
 export function applyRemoteDayPublicNode(mk, dk, pubNode) {
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !pubNode || typeof pubNode.payload !== "string") return { changed: false, needsPushBack: false };
   const m = ensureRemoteMonthContainer(mk);
@@ -370,8 +417,8 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     const pendArr = (typeof readStaffPendingSlots === "function") ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : [];
     const hasLocalChanges = (!baseDayStr && hasSingleDayMeaningfulData(localClean))
       || (!!baseDayStr && localCleanStr !== baseDayStr)
-      || pendArr.some(s => hasStaffSlotMeaningfulDiff(localClean, remoteDay, s));
-    const remoteSlotKnown = !!baseDayStr || writerSlots.every(ws => {
+      || pendArr.some((/** @type {any} */ s) => hasStaffSlotMeaningfulDiff(localClean, remoteDay, s));
+    const remoteSlotKnown = !!baseDayStr || writerSlots.every((/** @type {any} */ ws) => {
       const pn = cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(ws)];
       return !!(pn && typeof pn.payload === "string");
     });
@@ -381,6 +428,12 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
   }
 }
 
+/**
+ * @param {any} mk
+ * @param {any} dk
+ * @param {any} slot
+ * @param {any} slotNode
+ */
 export function applyRemoteDaySlotProjectionNode(mk, dk, slot, slotNode) {
   const s = Number(slot);
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !Number.isInteger(s) || s < 0 || s > 8 || !slotNode || typeof slotNode.payload !== "string") {

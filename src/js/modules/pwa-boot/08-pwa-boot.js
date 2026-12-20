@@ -1,6 +1,7 @@
 import { buildWebServiceWorkerJs } from "../core/ports.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { openCloudSyncModal, requireStaffPwForCloud, switchCloudModalTab, updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
+import { requireStaffPwForCloud, switchCloudModalTab } from "../cloud-sync/15-cloud-modal-ui.js";
+import { openCloudSyncModal, updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
 import { cancelScheduledCloudPush, pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
@@ -15,7 +16,7 @@ import { buildCleanPortableHTMLString } from "../print-export-storage/08b-portab
 import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { hniDeferredInstallPrompt, otherTabActive, setHniDeferredInstallPrompt, setOtherTabActive, setSingleTabChannel } from "../state/pwa-boot.js";
-import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { swallow } from "../core/diag.js";
 

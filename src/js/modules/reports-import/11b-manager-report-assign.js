@@ -1,10 +1,11 @@
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations.js";
+import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { renderApp } from "../render-views/02-render-views.js";
@@ -14,9 +15,10 @@ import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { clearMgrTouchedStaffOverlays, ensureCardClaimsArr, getCardPickItems } from "./00-reports-core-helpers.js";
 import { openUploadModal } from "./01-upload-parse-files.js";
-import { matchStaffIndex } from "./05-staff-matching.js";
+import { matchStaffIndex } from "./05-staff-matching-p2.js";
 import { processUploadedReport } from "./08-report-parsers.js";
-import { closeCardPickModal, openCardPickModal, renderCardPickModal } from "./11-card-claims.js";
+import { closeCardPickModal } from "./11-card-claims.js";
+import { openCardPickModal, renderCardPickModal } from "./11-card-claims-p2.js";
 
 // Gợi ý cột nhân viên cho khoản thẻ trong cardPool dựa trên chủ sở hữu hoặc tên thu ngân khớp bảng nhân sự.
 export function resolvePoolCardSuggestedSlot(m, dayNum, it) {

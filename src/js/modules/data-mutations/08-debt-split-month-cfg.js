@@ -1,11 +1,13 @@
 // Nợ chuyển ngày, chia tiền nộp MB/DV, gộp nhiều ngày, cài đặt tháng và ngày lễ.
 import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getAllDepositorsMap } from "../core/03-depositors-mb-slip.js";
-import { isDayLocked, safeRenderApp } from "./04-data-mutations.js";
+import { isDayLocked, safeRenderApp } from "./04-data-mutations-p2.js";
 import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseCalcDisplayToRaw, resolveCalcInput } from "./05-money-calc-input.js";
-import { parseDenomQtyInput, pushUndoState } from "../core/ports.js";
+import { parseDenomQtyInput } from "../core/ports.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { DENOMS } from "../pure/app-constants.js";
@@ -17,7 +19,8 @@ import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { setPendingFocusFid } from "../state/data-mutations.js";
 import { monthSettingsUnlocked } from "../state/undo-auth-admin.js";
-import { hasFullManagerPrivilege, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 import { swallow } from "../core/diag.js";

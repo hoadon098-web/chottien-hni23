@@ -59,9 +59,9 @@ const seamPlugin = {
 
 const rel = (f) => "./" + path.relative(MODS, f).split(path.sep).join("/");
 const chunkOf = (r) => {
-  if (r.startsWith("./reports-import/") && r !== "./reports-import/00-reports-core-helpers.js") return "reports";
-  if (/^\.\/print-export-storage\/(?:01-staff-slip-print|02-handover|03b-export-excel-json-actions|04-month-backup-storage|08b-portable-export-slips|09-mobile-print|10-print-pdf)\.js$/.test(r)) return "export";
-  if (r === "./cloud-sync/12b-conflict-history-ui.js" || /^\.\/undo-auth-admin\/(?:02b-admin-temp-code|03b-active-sessions-modal|04b-audit-backup-modals|05b-admin-roles-ui|09b-gateway-notify-ui)\.js$/.test(r)) return "admin";
+  if (r.startsWith("./reports-import/") && !/^\.\/reports-import\/00-reports-core-helpers(?:-p2)?\.js$/.test(r)) return "reports";
+  if (/^\.\/print-export-storage\/(?:01-staff-slip-print|02-handover|03b-export-excel-json-actions|04-month-backup-storage|08b-portable-export-slips|09-mobile-print|10-print-pdf)(?:-p2)?\.js$/.test(r)) return "export";
+  if (/^\.\/cloud-sync\/12b-conflict-history-ui(?:-p2)?\.js$/.test(r) || /^\.\/undo-auth-admin\/(?:02b-admin-temp-code|03b-active-sessions-modal|04b-audit-backup-modals|05b-admin-roles-ui|09b-gateway-notify-ui)(?:-p2)?\.js$/.test(r)) return "admin";
   return null;
 };
 const stateFiles = files.filter((f) => f.includes(`${path.sep}state${path.sep}`));

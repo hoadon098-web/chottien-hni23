@@ -1,7 +1,8 @@
 // Giao diện cài đặt Gateway, đặt lại mật khẩu trực tiếp và gửi thông báo Telegram / Zalo (tách vào chunk-admin).
 import { RR_ROLE_LABEL } from "../pure/app-keys.js";
 import { auditLog } from "./04-late-submits-audit-backup.js";
-import { blockIfNotRegion, isStaffCloudAccount, resetPwFieldAndEye } from "./06-staff-code-unlock.js";
+import { isStaffCloudAccount, resetPwFieldAndEye } from "./06-staff-code-unlock.js";
+import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 import { buildCloudSecurityPublicPayloadObj, getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
@@ -16,7 +17,8 @@ import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { pushCloudSecNode } from "../cloud-sync/03-conflict-backup.js";
 import { aliasLoginBaseName, regionRewriteLoginAliasForNewPw } from "./02-roles-login-session.js";
 import { scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
-import { buildEndOfDayReportNotificationText, callHniCloudGateway, dispatchHniNotification, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
+import { buildEndOfDayReportNotificationText, callHniCloudGateway, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
+import { dispatchHniNotification } from "./09-gateway-notify-p2.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { swallow } from "../core/diag.js";

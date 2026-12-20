@@ -1,5 +1,5 @@
 // Ô nhập tiền: xem trước mệnh giá, tính nhanh biểu thức (+ - × ÷) an toàn trong ô tiền.
-import { focusByFid, isDayLocked } from "./04-data-mutations.js";
+import { focusByFid, isDayLocked } from "./04-data-mutations-p2.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { clampMoneyInt } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";

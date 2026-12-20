@@ -1,5 +1,5 @@
 /**
- * HNI23 Cloudflare Worker Gateway (V21.5)
+ * HNI23 Cloudflare Worker Gateway (V22.0)
  * Zero-dependency ES Module — runs on Cloudflare Workers & Node 22 tests.
  *
  * Tính năng:
@@ -24,9 +24,10 @@ import { runScheduledEod } from "./07-cron-eod.js";
 import { runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
 import { classifyAppCheckResult, loadAppCheckSummary, recordAppCheckOutcome } from "./14-appcheck-stats.js";
 import { TG_WEBHOOK_PREFIX } from "./09-telegram-texts.js";
-import { handleTelegramWebhook, handleTelegramWebhookSetup } from "./10-telegram-bot.js";
+import { handleTelegramWebhook, handleTelegramWebhookSetup } from "./10-telegram-bot-p2.js";
 import { runScheduledBackup } from "./11-backup-r2.js";
-import { clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled, verifyAppCheckIfEnabled } from "./12-auth-appcheck.js";
+import { clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
+import { verifyAppCheckIfEnabled } from "./12-auth-appcheck-p2.js";
 
 export function clearTokenCacheForTest() {
   clearOAuthTokenCacheForTest();
@@ -44,9 +45,11 @@ export { applyNotifyScheduleV2, buildCronShift1Text, buildWeeklyReportText } fro
 export { buildClientErrorDigestText, groupClientErrorsForDigest, maskEmail, runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
 export { classifyAppCheckResult, recordAppCheckOutcome, summarizeAppCheckStats, vnDateKey } from "./14-appcheck-stats.js";
 export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayText, findStaffSlots, listHd098Days, parseDayArg, parseMonthArg, parseTelegramCommand } from "./09-telegram-texts.js";
-export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, handleTelegramWebhook, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
+export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
+export { handleTelegramWebhook } from "./10-telegram-bot-p2.js";
 export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildBackupDrillText, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes, verifyBackupRestorable } from "./11-backup-r2.js";
-export { ALIAS_KEY_RE, clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled, verifyAppCheckIfEnabled } from "./12-auth-appcheck.js";
+export { ALIAS_KEY_RE, clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
+export { verifyAppCheckIfEnabled } from "./12-auth-appcheck-p2.js";
 
 function sanitizeErrorMessage(err) {
   const raw = String((err && err.message) || err || "Unknown error").slice(0, 4096);
@@ -82,7 +85,7 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
       return jsonResponse({
         ok: true,
         service: "hni23-gateway",
-        version: "V21.5",
+        version: "V22.0",
         hasServiceAccount: Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY),
         hasFirebaseDb: Boolean(getDbBaseUrl(env)),
         // Chỉ là Telegram DỰ PHÒNG cài trên Worker. Từ V13.3 Bot Token / Chat ID cài trong app được ưu tiên

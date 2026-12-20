@@ -1,229 +1,27 @@
 // Đồng bộ Cloud (tách từ 11-push-dirty.js, V18.4): đẩy 1 ngày của Quản lý lên Cloud, dọn sau khi gửi,
 // ghép lại số trên máy sau khi gửi; theo dõi đăng nhập và khởi động đồng bộ lúc mở app.
-import { buildCloudDayNode, initFirebaseInstance, loadPersistedCloudBaseMap, persistCloudBaseMap, saveCloudConflictBackup } from "./03-conflict-backup.js";
-import { updateCloudStatusUI } from "./15-cloud-modal-ui.js";
+import { persistCloudBaseMap } from "./03-conflict-backup.js";
 import { cleanupStaffSlotsAfterLock } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { clearStoredCloudVerifiedUid, clearWebBrowserCacheOnSignOut, isCloudOfflineUidVerified, shouldRequireCloudLoginGate, showCloudLoginGate, unlockCloudLoginGateSmooth } from "./05-login-gate-signout.js";
-import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudServerRoleChecked, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudDeniedKeys, cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudManualSignInInProgress, cloudReadDenied, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, cloudUser, fbAuth, fbAuthUnsubscribe, fbDb, isCloudGateUnlocking, setCloudAuthAttemptSeq, setCloudPushNeedsRetry, setCloudUser, setFbAuthUnsubscribe } from "../state/cloud-sync.js";
+import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
+import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { createEmptyDay } from "../pure/data-sanitize.js";
-import { detachCloudListeners, stampManagerMergedTimestamps } from "./06-remote-apply.js";
-import { displayLoginName, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
-import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { extractDayForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { findDayCellConflicts, hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
-import { clearAllowPayloadMatchSelfDeletes, getCloudNowMs, recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
-import { getSavedCloudConfig } from "./02-firebase-sdk-session.js";
+import { recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { noteManagerDayCommitted, recordDayCellConflicts } from "./12-conflict-history.js";
-import { onCloudAuthenticated } from "./10-pull-auth.js";
-import { persistDbToLocalStorage } from "../core/01-core-dialogs-state.js";
-import { showQuickToast } from "../core/ui-toast.js";
+import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { swallow } from "../core/diag.js";
 
-const dayPushAttemptGenMap = new Map();
-const dayPushCommitGenMap = new Map();
-
-// Bước 3a (Quản lý / Admin): đẩy 1 ngày đầy đủ (days/<ngày>) bằng transaction gộp 3 bên; tôn trọng khóa sổ của máy khác.
-export async function pushManagerDayItemToCloud(pushCtx, item) {
-  const myAttemptGen = (dayPushAttemptGenMap.get(item.key) || 0) + 1;
-  dayPushAttemptGenMap.set(item.key, myAttemptGen);
-  const isExplicitPendingPrune = !!(Array.isArray(pushCtx.pendingPrunes) && pushCtx.pendingPrunes.includes(item.mk));
-  const prunedAtMs = Number(db?.[item.mk]?.prunedAt) || 0;
-  const isStalePrunedLocal = prunedAtMs > 0 && !dayHasUnprunedHeavyDetails(item.localObj);
-  const isPendingPruneDay = isExplicitPendingPrune || isStalePrunedLocal;
-  const ref = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/days/${item.dk}`);
-  let finalMergedStr = item.localStr;
-  let mergedDiffersFromLocal = false;
-  let blockedByRemoteLock = false;
-  let lockedRemoteObj = null;
-  let readFailedDay = false;
-  let txPriorRemoteObj = null;
-  let emptyNoRemote = false;
-  let txCellConflicts = [];
-  let txConflictRemoteBy = "";
-  const softForceTx = !!(pushCtx.allowForceBatch && item.forceOverwrite && item.softForce);
-  const localEmptyTx = !hasSingleDayMeaningfulData(item.localObj);
-
-  let txRes;
-  try {
-  txRes = await ref.transaction(remoteNode => {
-    blockedByRemoteLock = false;
-    readFailedDay = false;
-    lockedRemoteObj = null;
-    txPriorRemoteObj = null;
-    emptyNoRemote = false;
-    txCellConflicts = [];
-    if ((!remoteNode || typeof remoteNode.payload !== "string") && localEmptyTx) {
-      // Ngày đã không còn trên Cloud và máy này cũng trống -> không cần ghi gì.
-      emptyNoRemote = true;
-      return;
-    }
-    if ((pushCtx.allowForceBatch && item.forceOverwrite && !softForceTx) || !remoteNode || typeof remoteNode.payload !== "string") {
-      let copyOut = extractDayForCloud(item.localObj);
-      if (isPendingPruneDay && (isExplicitPendingPrune || !hasPostPruneReportDetails(copyOut, prunedAtMs))) {
-        copyOut = extractDayForCloud(stripDayHeavyDetails(copyOut).day);
-      }
-      stampManagerMergedTimestamps(copyOut, null, pushCtx.nowTs, !!(copyOut.locked || item.forceOverwrite), item.mk, item.dk);
-      finalMergedStr = JSON.stringify(copyOut);
-      mergedDiffersFromLocal = (finalMergedStr !== item.localStr);
-      return buildCloudDayNode(finalMergedStr, pushCtx.srvTs, pushCtx.who);
-    }
-    try {
-      const baseObj = item.baseStr ? extractDayForCloud(JSON.parse(item.baseStr)) : extractDayForCloud(createEmptyDay());
-      const baseStrEff = JSON.stringify(baseObj);
-      const remoteObj = extractDayForCloud(JSON.parse(remoteNode.payload));
-      const remoteStr = JSON.stringify(remoteObj);
-      txPriorRemoteObj = remoteObj;
-      const remoteHasPostPrune = !isExplicitPendingPrune && hasPostPruneReportDetails(remoteObj, prunedAtMs);
-      const pruneInTx = isExplicitPendingPrune || (isStalePrunedLocal && !remoteHasPostPrune);
-      const localChangedLock = (item.localObj.locked !== baseObj.locked);
-      const alreadyLockedBeforePrune = !!(pruneInTx && baseObj.locked && item.localObj.locked);
-      if (remoteObj.locked && !localChangedLock && !alreadyLockedBeforePrune) {
-        blockedByRemoteLock = true;
-        lockedRemoteObj = remoteObj;
-        return;
-      }
-      if (softForceTx) {
-        let copyOut = extractDayForCloud(item.localObj);
-        if (isPendingPruneDay && (isExplicitPendingPrune || !hasPostPruneReportDetails(copyOut, prunedAtMs))) {
-          copyOut = extractDayForCloud(stripDayHeavyDetails(copyOut).day);
-        }
-        stampManagerMergedTimestamps(copyOut, null, pushCtx.nowTs, true, item.mk, item.dk);
-        finalMergedStr = JSON.stringify(copyOut);
-        mergedDiffersFromLocal = (finalMergedStr !== item.localStr);
-        return buildCloudDayNode(finalMergedStr, pushCtx.srvTs, pushCtx.who);
-      }
-      if (remoteStr === baseStrEff) {
-        let copyOut = extractDayForCloud(item.localObj);
-        if (pruneInTx && (isExplicitPendingPrune || !hasPostPruneReportDetails(copyOut, prunedAtMs))) {
-          copyOut = extractDayForCloud(stripDayHeavyDetails(copyOut).day);
-        }
-        stampManagerMergedTimestamps(copyOut, baseObj, pushCtx.nowTs, !!copyOut.locked, item.mk, item.dk);
-        finalMergedStr = JSON.stringify(copyOut);
-        mergedDiffersFromLocal = (finalMergedStr !== item.localStr);
-        return buildCloudDayNode(finalMergedStr, pushCtx.srvTs, pushCtx.who);
-      }
-      const res = mergeDayThreeWay(baseObj, item.localObj, remoteObj, false, -1);
-      txCellConflicts = findDayCellConflicts(baseObj, item.localObj, remoteObj);
-      txConflictRemoteBy = String(remoteNode.updatedBy || "");
-      if (pruneInTx && (isExplicitPendingPrune || !hasPostPruneReportDetails(res.merged, prunedAtMs))) {
-        res.merged = extractDayForCloud(stripDayHeavyDetails(res.merged).day);
-      }
-      stampManagerMergedTimestamps(res.merged, remoteObj, pushCtx.nowTs, !!res.merged.locked, item.mk, item.dk);
-      finalMergedStr = JSON.stringify(res.merged);
-      mergedDiffersFromLocal = (finalMergedStr !== item.localStr);
-      return buildCloudDayNode(finalMergedStr, pushCtx.srvTs, pushCtx.who);
-    } catch {
-      readFailedDay = true;
-      return;
-    }
-  });
-  } catch (txErr) {
-    const txMsg = String(txErr && txErr.message ? txErr.message : txErr || "");
-    if (!/permission_denied/i.test(txMsg)) throw txErr;
-    if (pushCtx.uncommittedPruneMonths) pushCtx.uncommittedPruneMonths.add(item.mk);
-    cloudDeniedKeys.set(item.key, item.localStr);
-    cloudPendingDirtyKeys.delete(item.key);
-    saveCloudConflictBackup(item.mk, item.dk, item.localObj, "Cloud từ chối ghi (ngày đã khóa sổ / tài khoản không đủ quyền / dữ liệu quá lớn)");
-    cloudForceOverwriteKeys.delete(item.key);
-    cloudSoftForceKeys.delete(item.key);
-    showQuickToast(`⛔ Ngày ${item.dk}/${item.mk.slice(5)}: Cloud từ chối ghi — đã cất bản máy này vào [⛑️ Sao lưu xung đột]!`);
-    return;
-  }
-  if (readFailedDay) {
-    if (pushCtx.uncommittedPruneMonths) pushCtx.uncommittedPruneMonths.add(item.mk);
-    cloudDeniedKeys.set(item.key, item.localStr);
-    cloudPendingDirtyKeys.delete(item.key);
-    saveCloudConflictBackup(item.mk, item.dk, item.localObj, "Đọc bản trên Cloud bị lỗi — KHÔNG ghi đè, giữ bản máy này để đối chiếu");
-    showQuickToast(`⚠️ Ngày ${item.dk}/${item.mk.slice(5)}: đọc bản Cloud lỗi — chưa gửi, bản máy này đã cất vào [⛑️ Sao lưu xung đột]`);
-    return;
-  }
-
-  if (emptyNoRemote) {
-    delete cloudLastSyncedMap[item.key];
-    cloudPendingDirtyKeys.delete(item.key);
-    cloudForceOverwriteKeys.delete(item.key);
-    cloudSoftForceKeys.delete(item.key);
-    try { clearStaffPendingSlots(item.mk, item.dk); } catch (e) { swallow(e, "14-push-manager-day-boot:149"); }
-    pushCtx.anyBaseAbsorbed = true;
-    return;
-  }
-
-  if (blockedByRemoteLock && lockedRemoteObj) {
-    if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
-    const localUndo = db[item.mk]?.days?.[item.dk]?.undoSnapshot || null;
-    const lockedRemoteHasPostPrune = !isExplicitPendingPrune && hasPostPruneReportDetails(lockedRemoteObj, prunedAtMs);
-    const effectivePruneLocked = isExplicitPendingPrune || (isStalePrunedLocal && !lockedRemoteHasPostPrune);
-    let baseObjForDiff = null;
-    if (effectivePruneLocked && item.baseStr) {
-      try { baseObjForDiff = JSON.parse(item.baseStr); } catch (e) { swallow(e, "14-push-manager-day-boot:161"); }
-    }
-    const localChangedBizVsBase = !effectivePruneLocked || !baseObjForDiff || hasManagerBusinessDayDiff(item.localObj, baseObjForDiff, true);
-    if (localChangedBizVsBase && hasManagerBusinessDayDiff(item.localObj, lockedRemoteObj, effectivePruneLocked)) {
-      saveCloudConflictBackup(item.mk, item.dk, item.localObj, "Ngày đã bị máy khác KHÓA SỔ trước khi số liệu trên máy này kịp đồng bộ");
-    }
-    const remoteLockedClean = extractDayForCloud(lockedRemoteObj);
-    const remoteLockedCleanStr = JSON.stringify(remoteLockedClean);
-    const nextLocalDay = effectivePruneLocked ? extractDayForCloud(stripDayHeavyDetails(remoteLockedClean).day) : remoteLockedClean;
-    const nextLocalDayStr = JSON.stringify(nextLocalDay);
-    nextLocalDay.undoSnapshot = localUndo;
-    if (db[item.mk] && db[item.mk].days) {
-      db[item.mk].days[item.dk] = nextLocalDay;
-      persistDbToLocalStorage();
-    }
-    cloudLastSyncedMap[item.key] = remoteLockedCleanStr;
-    pushCtx.anyBaseAbsorbed = true;
-    const needsPrunePushOnLocked = effectivePruneLocked && (nextLocalDayStr !== remoteLockedCleanStr || dayHasUnprunedHeavyDetails(nextLocalDay));
-    if (needsPrunePushOnLocked) {
-      if (pushCtx.uncommittedPruneMonths) pushCtx.uncommittedPruneMonths.add(item.mk);
-      cloudPendingDirtyKeys.add(item.key);
-      setCloudPushNeedsRetry(true);
-    } else {
-      cloudPendingDirtyKeys.delete(item.key);
-    }
-    try { clearStaffPendingSlots(item.mk, item.dk); } catch (e) { swallow(e, "14-push-manager-day-boot:186"); }
-    cloudForceOverwriteKeys.delete(item.key);
-    cloudSoftForceKeys.delete(item.key);
-    pushCtx.needUiRefresh = true;
-    showQuickToast(`🔒 Ngày ${item.dk} vừa được máy khác KHÓA SỔ — đã đồng bộ lại trạng thái khóa!`);
-    return;
-  }
-
-  if (txRes && txRes.committed) {
-    clearAllowPayloadMatchSelfDeletes(item.key);
-    cloudLastSyncedMap[item.key] = finalMergedStr;
-    try {
-      const dSnap = (txRes.snapshot && typeof txRes.snapshot.val === "function") ? txRes.snapshot.val() : null;
-      cloudLastDayCommittedTsMap[item.key] = Number(dSnap?.updatedAt) > 0 ? Math.round(Number(dSnap.updatedAt)) : getCloudNowMs();
-    } catch (e) { swallow(e, "14-push-manager-day-boot:200"); }
-    const myCommitGen = (dayPushCommitGenMap.get(item.key) || 0) + 1;
-    dayPushCommitGenMap.set(item.key, myCommitGen);
-    const txStartCommittedTs = Number(cloudLastDayCommittedTsMap[item.key]) || 0;
-    try { clearStaffPendingSlots(item.mk, item.dk); } catch (e) { swallow(e, "14-push-manager-day-boot:204"); }
-    cloudForceOverwriteKeys.delete(item.key);
-    cloudSoftForceKeys.delete(item.key);
-    pushCtx.committedDayKeys.add(item.key);
-    pushCtx.anySucceeded = true;
-    noteManagerDayCommitted(item, finalMergedStr);
-    if (txCellConflicts.length) recordDayCellConflicts(item.mk, item.dk, txCellConflicts, `Máy khác${txConflictRemoteBy ? " (" + displayLoginName(txConflictRemoteBy) + ")" : ""} cũng vừa sửa các ô này ra số khác — bản lưu đang giữ số của máy này.`);
-    scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedStr, softForceTx, txPriorRemoteObj, {
-      attemptGen: myAttemptGen,
-      commitGen: myCommitGen,
-      committedTs: txStartCommittedTs
-    });
-    reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr, mergedDiffersFromLocal);
-  } else if (!blockedByRemoteLock) {
-    if (pushCtx.uncommittedPruneMonths) pushCtx.uncommittedPruneMonths.add(item.mk);
-    cloudPendingDirtyKeys.add(item.key);
-    setCloudPushNeedsRetry(true);
-  }
-}
+export const dayPushAttemptGenMap = new Map();
+export const dayPushCommitGenMap = new Map();
 
 // Theo dõi các ô NV đã thấy (mốc slotMergedAt lớn nhất giữa bản máy này và bản Cloud ngay trước khi ghi).
+/**
+ * @param {any} localObj
+ * @param {any} priorRemoteObj
+ */
 export function collectSeenSlotMergedAt(localObj, priorRemoteObj) {
+  /** @type {Record<string, any>} */
   const seen = {};
   for (let s = 0; s <= 8; s++) {
     const ks = String(s);
@@ -234,6 +32,14 @@ export function collectSeenSlotMergedAt(localObj, priorRemoteObj) {
 
 // Sau khi Quản lý ghi xong nhánh days/$dk: ghi nhận ngày cho bản chiếu NV và xếp lịch dọn nhánh NV / dayShared
 // (ngày khóa sổ, ghi đè mềm, ngày trống, hoặc ô NV đã được gộp trong lần ghi này). Việc dọn chạy sau bước chiếu.
+/**
+ * @param {any} pushCtx
+ * @param {any} item
+ * @param {string} finalMergedStr
+ * @param {boolean} softForceTx
+ * @param {any} txPriorRemoteObj
+ * @param {any} commitMetaOpt
+ */
 export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedStr, softForceTx, txPriorRemoteObj, commitMetaOpt) {
   try {
     const mergedObjCheck = JSON.parse(finalMergedStr);
@@ -264,8 +70,9 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         ]);
         if (mergedEmpty) {
           // Chỉ xóa nút ngày khi trên Cloud vẫn đúng là bản trống máy này vừa ghi (chưa ai ghi thêm / khóa).
+          /** @type {any} */
           let pendingSelfDelEntry = null;
-          await fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(cur => {
+          await fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(/** @returns {any} */ (/** @type {any} */ cur) => {
             if (pendingSelfDelEntry) {
               removeSelfDeletedDayEntry(fKey, pendingSelfDelEntry);
               pendingSelfDelEntry = null;
@@ -278,7 +85,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
               payload: cur.payload
             });
             return null;
-          }).then(r => {
+          }).then((/** @type {any} */ r) => {
             if (r && r.committed && !(r.snapshot && r.snapshot.val())) {
               const sameBase = cloudLastSyncedMap[fKey] === fStr;
               const sameRunOrNotInFlight = pushCtx.isActive ? true : !cloudInFlightKeys.has(fKey);
@@ -325,11 +132,11 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
           delete cloudLastSlotSyncedMap[`${item.mk}/dayStaff/${item.dk}/${ks}`];
           const stRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${ks}`);
           pushCtx.deferredPostProjCleanups.push(() =>
-            stRef.transaction(cur => {
+            stRef.transaction(/** @returns {any} */ (/** @type {any} */ cur) => {
               if (!cur) return;
               if ((Number(cur.updatedAt) || 0) <= mergedSlotTs) return null;
               return;
-            }).catch(() => null)
+            }).catch(() => /** @type {any} */ (null))
           );
         }
       }
@@ -342,11 +149,11 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         delete cloudLastSharedSyncedMap[`${item.mk}/dayShared/${item.dk}`];
         const shRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
         pushCtx.deferredPostProjCleanups.push(() =>
-          shRef.transaction(cur => {
+          shRef.transaction(/** @returns {any} */ (/** @type {any} */ cur) => {
             if (!cur) return;
             if ((Number(cur.updatedAt) || 0) <= mergedSharedTs) return null;
             return;
-          }).catch(() => null)
+          }).catch(() => /** @type {any} */ (null))
         );
       }
     }
@@ -355,6 +162,12 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
 
 // Sau khi Quản lý ghi xong: nếu trong lúc đẩy máy này đã sửa tiếp thì gộp 3 chiều lại và hẹn đẩy lần nữa;
 // nếu Cloud gộp ra khác bản máy thì lấy bản đã gộp. Giữ nguyên undoSnapshot của máy.
+/**
+ * @param {any} pushCtx
+ * @param {any} item
+ * @param {string} finalMergedStr
+ * @param {boolean} mergedDiffersFromLocal
+ */
 export function reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr, mergedDiffersFromLocal) {
   if (managerPreviewStaffMode) {
     setPreviewDeferredCloudPull(true);
@@ -388,113 +201,5 @@ export function reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr,
     }
   } else {
     cloudPendingDirtyKeys.delete(item.key);
-  }
-}
-
-export function attachCloudAuthStateListener(onFirstAuth) {
-  if (!fbAuth) return;
-  if (fbAuthUnsubscribe) {
-    try { fbAuthUnsubscribe(); } catch (e) { swallow(e, "14-push-manager-day-boot:396"); }
-    setFbAuthUnsubscribe(null);
-  }
-  let bootDone = false;
-  setFbAuthUnsubscribe(fbAuth.onAuthStateChanged(async user => {
-    setCloudUser(user || null);
-    const notifyBoot = (ok) => {
-      if (!bootDone && typeof onFirstAuth === "function") {
-        if (ok !== null) bootDone = true;
-        onFirstAuth(ok);
-      }
-    };
-    if (user) {
-      let bootAuthRes = null;
-      if (!cloudManualSignInInProgress) {
-        const bootSeq = setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
-        notifyBoot(null);
-        try {
-          bootAuthRes = await Promise.race([
-            onCloudAuthenticated(false).catch(e => { console.warn("Boot cloud sync error:", e); return null; }),
-            new Promise(r => setTimeout(() => r({ __bootTimeout: true }), 6000))
-          ]);
-        } catch (e) {
-          console.warn("Boot cloud sync error:", e);
-        }
-        const timedOut = !!(bootAuthRes && bootAuthRes.__bootTimeout);
-        const verifiedOfflineFallback = !!(cloudRoleFetchFailed && typeof isCloudOfflineUidVerified === "function" && isCloudOfflineUidVerified());
-        const verifiedOk = !timedOut && !!(cloudUser && !cloudAccountLocked && !cloudReadDenied
-          && !(bootAuthRes && (bootAuthRes.locked || bootAuthRes.denied || bootAuthRes.aborted || (!bootAuthRes.ok && !verifiedOfflineFallback)))
-          && cloudServerRoleChecked && (cloudServerRole || cloudBootBranchesChecked || verifiedOfflineFallback));
-        if (timedOut && !verifiedOk && cloudAuthAttemptSeq === bootSeq) {
-          setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
-          detachCloudListeners();
-          stopAccountWatchers();
-        }
-        if (shouldRequireCloudLoginGate()) {
-          if (bootAuthRes && (bootAuthRes.locked || bootAuthRes.denied)) {
-            // handled in onCloudAuthenticated
-          } else if (bootAuthRes && bootAuthRes.aborted) {
-            if (!cloudUser) showCloudLoginGate(false, undefined);
-          } else if (!verifiedOk) {
-            showCloudLoginGate(false, (timedOut || (cloudUser && !cloudServerRoleChecked))
-              ? "⚠️ Phản hồi chậm khi xác minh tài khoản — vui lòng kiểm tra mạng hoặc đăng nhập lại."
-              : "⚠️ Không thể xác minh quyền tài khoản — vui lòng kiểm tra mạng hoặc đăng nhập lại.");
-          } else if (document.body.classList.contains("cloud-gate-locked") && !isCloudGateUnlocking) {
-            unlockCloudLoginGateSmooth(false);
-          }
-        }
-        notifyBoot(verifiedOk);
-      } else {
-        notifyBoot(true);
-      }
-    } else {
-      setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
-      clearStoredCloudVerifiedUid();
-      detachCloudListeners();
-      stopAccountWatchers();
-      updateCloudStatusUI();
-      if (shouldRequireCloudLoginGate() && !cloudManualSignInInProgress) {
-        if (bootDone) clearWebBrowserCacheOnSignOut();
-        showCloudLoginGate(false, undefined);
-      }
-      notifyBoot(false);
-    }
-  }));
-}
-
-export async function initCloudSyncOnBoot() {
-  loadPersistedCloudBaseMap();
-  const cfg = getSavedCloudConfig();
-  updateCloudStatusUI();
-  if (!cfg) return false;
-  try {
-    await initFirebaseInstance(cfg, { skipAppCheck: true });
-    return await new Promise(resolve => {
-      let resolved = false;
-      let bootWaitTimer = setTimeout(() => {
-        if (!resolved) {
-          resolved = true;
-          updateCloudStatusUI();
-          if (shouldRequireCloudLoginGate() && (!cloudUser || !cloudServerRoleChecked)) {
-            showCloudLoginGate(false, "⚠️ Phản hồi chậm — vui lòng đăng nhập bằng Tên đăng nhập (hoặc Email) & Mật khẩu.");
-          }
-          resolve(false);
-        }
-      }, 4500);
-      attachCloudAuthStateListener((state) => {
-        if (bootWaitTimer) { clearTimeout(bootWaitTimer); bootWaitTimer = null; }
-        if (state === null) return;
-        if (!resolved) {
-          resolved = true;
-          resolve(!!state);
-        }
-      });
-    });
-  } catch (err) {
-    console.warn("Firebase init offline/skipped:", err);
-    updateCloudStatusUI();
-    if (shouldRequireCloudLoginGate() && !cloudUser) {
-      showCloudLoginGate(false, "⚠️ Không kết nối được máy chủ Firebase. Kiểm tra Internet rồi tải lại trang.");
-    }
-    return false;
   }
 }

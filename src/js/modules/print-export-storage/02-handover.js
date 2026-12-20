@@ -1,25 +1,17 @@
-import { activeHandoverDay, activeHandoverShiftMode, setActiveHandoverDay, setActiveHandoverShiftMode, syncedDirHandle } from "../state/print-export-storage.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { activeHandoverDay, activeHandoverShiftMode } from "../state/print-export-storage.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { chkPrefGet } from "../undo-auth-admin/02-roles-login-session.js";
 import { isStaffCloudAccount, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
-import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views.js";
-import { closeChunkModal } from "../core/chunk-loader.js";
 import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
-import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
-import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
-import { closeStaffSlipModal } from "../core/ports.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { currentMonth, currentYear } from "../state/core.js";
-import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { fmt, vnClockOf } from "../pure/format-vn.js";
+import { fmt } from "../pure/format-vn.js";
 import { getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { hniRequestPrint } from "./09-mobile-print.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations.js";
-import { writeTextToSyncedFolder } from "./08-auto-update.js";
+import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
 import { setHtml } from "../core/safe-html.js";
-import { uiAlert } from "../core/ui-dialogs.js";
 import { swallow } from "../core/diag.js";
 
 // ==================== BIÊN BẢN BÀN GIAO CA TIỀN MẶT ====================
@@ -85,36 +77,6 @@ export function onHandoverTimeInput() {
     else d.shiftTimes.ca2 = val || "22:00";
     saveDB(`${getMonthKey()}/day/${activeHandoverDay}`);
   }
-  renderHandoverPreview();
-}
-
-export function setHandoverShiftMode(mode) {
-  setActiveHandoverShiftMode((mode === "ca1" || mode === "ca2") ? mode : "all");
-  const m = ensureMonth();
-  const d = m.days[activeHandoverDay];
-  const times = (d && d.shiftTimes) ? d.shiftTimes : { ca1: "15:00", ca2: "22:00" };
-
-  const timeInp = document.getElementById("hoTimeInput");
-  const timeLbl = document.getElementById("lblHoTimeInput");
-  const endNoteInp = document.getElementById("hoEndNoteInput");
-  const defaultNotes = ["Cuối ca bàn giao", "Cuối ca 1 bàn giao", "Cuối ca 2 bàn giao", ""];
-
-  if (activeHandoverShiftMode === "ca1") {
-    if (timeInp) timeInp.value = times.ca1 || "15:00";
-    if (timeLbl) timeLbl.textContent = "Giờ bàn giao Ca 1:";
-    if (endNoteInp && defaultNotes.includes(endNoteInp.value.trim())) endNoteInp.value = "Cuối ca 1 bàn giao";
-  } else if (activeHandoverShiftMode === "ca2") {
-    if (timeInp) timeInp.value = times.ca2 || "22:00";
-    if (timeLbl) timeLbl.textContent = "Giờ bàn giao Ca 2:";
-    if (endNoteInp && defaultNotes.includes(endNoteInp.value.trim())) endNoteInp.value = "Cuối ca 2 bàn giao";
-  } else {
-    if (timeInp) timeInp.value = times.ca2 || "22:00";
-    if (timeLbl) timeLbl.textContent = "Giờ bàn giao Ca 2 / Cuối ngày:";
-    if (endNoteInp && defaultNotes.includes(endNoteInp.value.trim())) endNoteInp.value = "Cuối ca bàn giao";
-  }
-
-  updateHandoverModeButtons();
-  renderHandoverStaffShiftPicker();
   renderHandoverPreview();
 }
 
@@ -199,43 +161,6 @@ export function renderHandoverStaffShiftPicker() {
       warnEl.style.display = "none";
     }
   }
-}
-
-export function openHandoverModal(dayNum) {
-  if (blockIfStaffCloudAccount("In Biên bản bàn giao ca")) return;
-  flushActiveInputBeforeAction();
-  setActiveHandoverDay(dayNum);
-  const m = ensureMonth();
-  const d = m.days[dayNum];
-
-  const sel = document.getElementById("hoManagerSelect");
-  if (sel && !sel.value) sel.value = "Lê Ngọc Toán";
-
-  if (!Array.isArray(d.staffShifts) || d.staffShifts.length !== 9) {
-    d.staffShifts = Array(9).fill("ca2");
-  }
-  if (!d.shiftTimes) {
-    d.shiftTimes = { ca1: "15:00", ca2: "22:00" };
-  }
-
-  document.getElementById("hoNoteInput").value = (!isStaffCloudAccount() && d && d.note) ? d.note : "";
-  document.getElementById("chkAutoFillManager").checked = chkPrefGet("chkAutoFillManager", true);
-  const chkEnd = document.getElementById("chkIncludeEndShift");
-  if (chkEnd) chkEnd.checked = chkPrefGet("chkIncludeEndShift", true);
-
-  // Mặc định mở ở Ca 1 nếu đang trước 17h và đã có NV Ca 1, ngược lại mở Cả ngày (Cuối ngày)
-  const curHour = vnClockOf(Date.now()).h;
-  const activeIdx = getHandoverActiveStaffIndices(dayNum);
-  const hasCa1 = activeIdx.some(s => d.staffShifts[s] === "ca1");
-  const initMode = (curHour < 17 && hasCa1) ? "ca1" : "all";
-  setHandoverShiftMode(initMode);
-
-  document.getElementById("handoverModal").classList.add("open");
-}
-
-export function closeHandoverModal() {
-  document.body.classList.remove("printing-handover");
-  document.getElementById("handoverModal").classList.remove("open");
 }
 
 export function buildHandoverRowsData(dayNum) {
@@ -447,143 +372,4 @@ export function renderHandoverPreview() {
       </div>
     </div>
   `);
-}
-
-export function printHandoverSheet() {
-  closeFeatureMenu();
-  closeDayActionMenus();
-  document.body.classList.remove("printing-staff-slip");
-  const mcm = document.getElementById("monthSettingsModal");
-  if (mcm && mcm.classList.contains("open")) closeMonthSettingsModal();
-  const spb = document.getElementById("staffPopupBackdrop");
-  if (spb && spb.classList.contains("open")) closeStaffSettingsPopup();
-  const sumb = document.getElementById("summaryPopupBackdrop");
-  if (sumb && sumb.classList.contains("open")) closeSummaryPopup();
-  const ssm = document.getElementById("staffSlipModal");
-  if (ssm && ssm.classList.contains("open")) closeStaffSlipModal();
-  closeChunkModal("reports", "closeBccsCcqModal", "bccsCcqModal");
-  renderHandoverPreview();
-  let styleEl = document.getElementById("dynamic-print-page-style");
-  if (!styleEl) {
-    styleEl = document.createElement("style");
-    styleEl.id = "dynamic-print-page-style";
-    document.head.appendChild(styleEl);
-  }
-  styleEl.textContent = "@media print { @page { size: A4 landscape; margin: 8mm; } }";
-  document.body.classList.add("printing-handover");
-  hniRequestPrint();
-}
-
-export function exportHandoverExcel() {
-  const dayNum = activeHandoverDay;
-  const { rows, endShiftRow, totalBM, totalDV, managerName, shiftLabel, receipt } = buildHandoverRowsData(dayNum);
-  const dateTag = `${currentYear}-${String(currentMonth).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
-
-  let dataRowsXml = rows.map(r => `
-    <Row ss:Height="24">
-      ${xmlCell(r.dateStr, "String", "C")}
-      ${xmlCell(r.timeStr, "String", "C")}
-      ${xmlCell(r.giver || "", "String", "C")}
-      ${xmlCell(r.receiver || "", "String", "C")}
-      ${xmlCell(r.bm, "Number", "N")}
-      ${xmlCell(r.dv, "Number", "N")}
-      ${xmlCell(r.note, "String", "L")}
-    </Row>
-  `).join("") + (endShiftRow ? `
-    <Row ss:Height="24">
-      ${xmlCell(endShiftRow.dateStr, "String", "C")}
-      ${xmlCell(endShiftRow.timeStr, "String", "C")}
-      ${xmlCell(endShiftRow.giver || "", "String", "TotL")}
-      ${xmlCell(endShiftRow.receiver || "", "String", "TotL")}
-      ${xmlCell(endShiftRow.bm, "Number", "TotN")}
-      ${xmlCell(endShiftRow.dv, "Number", "TotN")}
-      ${xmlCell(endShiftRow.note, "String", "L")}
-    </Row>
-  ` : "") + Array.from({ length: 2 }, () => `
-    <Row ss:Height="34">
-      ${xmlCell("", "String", "C")}${xmlCell("", "String", "C")}${xmlCell("", "String", "C")}${xmlCell("", "String", "C")}${xmlCell("", "String", "N")}${xmlCell("", "String", "N")}${xmlCell("", "String", "L")}
-    </Row>
-  `).join(""); // 2 dòng ghi tay (giống bản in)
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
- <Styles>
-  <Style ss:ID="Title"><Font ss:FontName="Times New Roman" ss:Size="14" ss:Bold="1"/><Alignment ss:Horizontal="Center"/></Style>
-  <Style ss:ID="Sub"><Font ss:FontName="Times New Roman" ss:Size="11" ss:Italic="1"/><Alignment ss:Horizontal="Center"/></Style>
-  <Style ss:ID="Top"><Font ss:FontName="Times New Roman" ss:Size="11" ss:Bold="1"/></Style>
-  <Style ss:ID="TH"><Font ss:FontName="Times New Roman" ss:Size="11" ss:Bold="1"/><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
-  <Style ss:ID="THSub"><Font ss:FontName="Times New Roman" ss:Size="10" ss:Italic="1"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
-  <Style ss:ID="C"><Font ss:FontName="Times New Roman" ss:Size="11"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
-  <Style ss:ID="L"><Font ss:FontName="Times New Roman" ss:Size="11"/><Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
-  <Style ss:ID="N"><Font ss:FontName="Times New Roman" ss:Size="11"/><NumberFormat ss:Format="#,##0"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
-  <Style ss:ID="TotL"><Font ss:FontName="Times New Roman" ss:Size="11" ss:Bold="1"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
-  <Style ss:ID="TotN"><Font ss:FontName="Times New Roman" ss:Size="11" ss:Bold="1"/><NumberFormat ss:Format="#,##0"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/><Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/></Borders></Style>
-  <Style ss:ID="Sign"><Font ss:FontName="Times New Roman" ss:Size="11" ss:Bold="1"/><Alignment ss:Horizontal="Center"/></Style>
-  <Style ss:ID="SignSub"><Font ss:FontName="Times New Roman" ss:Size="10" ss:Italic="1"/><Alignment ss:Horizontal="Center"/></Style>
- </Styles>
- <Worksheet ss:Name="Ban_Giao_Ca">
-  <Table>
-   <Column ss:Width="85"/>
-   <Column ss:Width="55"/>
-   <Column ss:Width="170"/>
-   <Column ss:Width="170"/>
-   <Column ss:Width="105"/>
-   <Column ss:Width="105"/>
-   <Column ss:Width="140"/>
-   <Row><Cell ss:StyleID="Top"><Data ss:Type="String">TRUNG TÂM KINH DOANH THIẾT BỊ SỐ VIETTEL</Data></Cell></Row>
-   <Row><Cell ss:StyleID="Top"><Data ss:Type="String">SIÊU THỊ: HNI23</Data></Cell></Row>
-   <Row><Cell ss:MergeAcross="6" ss:StyleID="Title"><Data ss:Type="String">SỔ BÀN GIAO TIỀN MẶT</Data></Cell></Row>
-   <Row><Cell ss:MergeAcross="6" ss:StyleID="Sub"><Data ss:Type="String">Ngày ${String(dayNum).padStart(2, "0")} Tháng ${String(currentMonth).padStart(2, "0")} Năm ${currentYear}${escXml(shiftLabel)}</Data></Cell></Row>
-   <Row></Row>
-   <Row ss:Height="24">
-    <Cell ss:MergeDown="1" ss:StyleID="TH"><Data ss:Type="String">Ngày tháng</Data></Cell>
-    <Cell ss:MergeDown="1" ss:StyleID="TH"><Data ss:Type="String">Giờ</Data></Cell>
-    <Cell ss:StyleID="TH"><Data ss:Type="String">Bên giao</Data></Cell>
-    <Cell ss:StyleID="TH"><Data ss:Type="String">Bên nhận</Data></Cell>
-    <Cell ss:MergeAcross="1" ss:StyleID="TH"><Data ss:Type="String">Số tiền mặt kiểm kê và bàn giao</Data></Cell>
-    <Cell ss:MergeDown="1" ss:StyleID="TH"><Data ss:Type="String">Ghi chú</Data></Cell>
-   </Row>
-   <Row ss:Height="20">
-    <Cell ss:Index="3" ss:StyleID="THSub"><Data ss:Type="String">Ký, ghi rõ họ tên</Data></Cell>
-    <Cell ss:StyleID="THSub"><Data ss:Type="String">Ký, ghi rõ họ tên</Data></Cell>
-    <Cell ss:StyleID="TH"><Data ss:Type="String">Bán máy</Data></Cell>
-    <Cell ss:StyleID="TH"><Data ss:Type="String">Dịch vụ</Data></Cell>
-   </Row>
-   ${dataRowsXml}
-   <Row ss:Height="24">
-    <Cell ss:MergeAcross="3" ss:StyleID="TotL"><Data ss:Type="String">Tổng</Data></Cell>
-    ${xmlCell(totalBM, "Number", "TotN")}
-    ${xmlCell(totalDV, "Number", "TotN")}
-    <Cell ss:StyleID="TotL"><Data ss:Type="String"></Data></Cell>
-   </Row>
-   <Row></Row>
-   <Row>
-    <Cell ss:MergeAcross="2" ss:StyleID="Sign"><Data ss:Type="String">Kế toán</Data></Cell>
-    <Cell ss:Index="6" ss:MergeAcross="1" ss:StyleID="Sign"><Data ss:Type="String">Quản lý</Data></Cell>
-   </Row>
-   <Row>
-    <Cell ss:MergeAcross="2" ss:StyleID="SignSub"><Data ss:Type="String">(Ký ghi rõ họ tên)</Data></Cell>
-    <Cell ss:Index="6" ss:MergeAcross="1" ss:StyleID="SignSub"><Data ss:Type="String">(Ký ghi rõ họ tên)</Data></Cell>
-   </Row>
-   <Row>${receipt ? `<Cell ss:Index="6" ss:MergeAcross="1" ss:StyleID="SignSub"><Data ss:Type="String">Đã nhận đủ tiền lúc ${escXml(receipt.time)} ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}</Data></Cell>` : ""}</Row>
-   <Row></Row>
-   <Row>
-    <Cell ss:MergeAcross="2" ss:StyleID="Sign"><Data ss:Type="String">${escXml(managerName)}</Data></Cell>
-    <Cell ss:Index="6" ss:MergeAcross="1" ss:StyleID="Sign"><Data ss:Type="String">${escXml(managerName)}</Data></Cell>
-   </Row>
-  </Table>
- </Worksheet>
-</Workbook>`;
-
-  const shiftTag = activeHandoverShiftMode === "ca1" ? "Ca1" : (activeHandoverShiftMode === "ca2" ? "Ca2" : "CuoiNgay");
-  const fileName = `So_Ban_Giao_${shiftTag}_HNI23_${dateTag}.xls`;
-  const content = "\uFEFF" + xml;
-  if (syncedDirHandle) {
-    writeTextToSyncedFolder(fileName, content)
-      .then(() => uiAlert(`Đã xuất file Biên bản bàn giao ca vào thư mục [${syncedDirHandle.name}]:\n${fileName}`))
-      .catch(() => downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8"));
-  } else {
-    downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8");
-  }
 }
