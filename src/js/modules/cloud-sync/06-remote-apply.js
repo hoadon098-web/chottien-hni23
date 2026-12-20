@@ -1,7 +1,9 @@
 import { BM_ROWS, DEFAULT_STAFF, DV_ROWS, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
-import { applyStaffSlotOverlayToDay, dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, normalizeSharedDaySlice, sanitizeSharedReports, scrubDayForStaffRole, stripDayHeavyDetails } from "../pure/sync-core.js";
-import { mergeDayThreeWay, mergeMonthMetaThreeWay } from "../pure/sync-merge.js";
+import { dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud, sanitizeSharedReports, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { applyStaffSlotOverlayToDay, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, normalizeSharedDaySlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
+import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
 import { buildHd098FromLines, upsertCrmNote } from "../reports-import/00-reports-core-helpers.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey, sanitizeCardPool, sanitizeHd098Obj } from "../pure/data-sanitize.js";
 import { clearPendingDirtyMetaMonth, deleteRecentlyResetMetaBase, getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";

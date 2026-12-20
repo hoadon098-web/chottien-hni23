@@ -1,5 +1,5 @@
 // Xác thực người gọi Gateway (ID token Firebase + quyền trong cửa hàng).
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { DEFAULT_STORE_ID_FALLBACK, sanitizeStoreId } from "./01-config-http.js";
 import { extractRoleString, getGoogleAccessToken, idkitRequest, rtdbRequest } from "./02-google-auth-rtdb.js";
 

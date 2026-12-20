@@ -14,7 +14,7 @@
  *                                       tổng kết Ca 1 lúc 16:00 cho NV chưa xác nhận chốt tiền,
  *                                       và sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET).
  */
-// Mã nguồn chia theo chức năng trong worker/src/ (V21.1). File deploy worker/hni23-gateway.js do build.py gom lại bằng esbuild.
+// Mã nguồn chia theo chức năng trong worker/src/ (V21.1). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
 import { buildCorsHeaders, clearTokenCacheForTest as clearOAuthTokenCacheForTest, getNowMs, getProjectId, jsonResponse } from "./01-config-http.js";
 import { getDbBaseUrl } from "./02-google-auth-rtdb.js";
 import { handleCreateUser, handleResetPassword } from "./05-admin-users.js";

@@ -16,7 +16,8 @@
 //   I. (V18.4) Module không gắn / đọc biến riêng của app trên window: chỉ dùng API có sẵn của trình duyệt (window.matchMedia,
 //      window.addEventListener, ...) và vài tên ngoài khối module trong WINDOW_APP_ALLOW (Firebase SDK, cờ đổi cửa hàng của
 //      00-store-switch-guard.js). Dữ liệu dùng chung giữa module → kho trạng thái (luật C); công cụ tờ rơi → core/toroi-bridge.js.
-//   E. (V18.4) Không file JS nào trong src/js dài quá 900 dòng — file dài quá thì tách theo nhóm việc.
+//   E. (V18.4, V21.2) Không file JS nào trong src/js hay worker/src dài quá 700 dòng; file mới tối đa 500 dòng, file cũ
+//      dài hơn 500 dòng chỉ được ngắn đi (mức trong architecture-baseline.json, mục "files").
 // Cập nhật danh sách D sau khi CHỦ ĐỘNG rút ngắn hàm: node architecture.mjs --update-baseline
 import fs from "node:fs";
 import path from "node:path";
@@ -246,10 +247,21 @@ for (const { rel, ast } of htmlSinkTargets) {
 }
 
 // ---- E. Độ dài file ----
-const MAX_FILE_LINES = 900; // V18.4: hạ từ 1.000 sau khi tách 3 file sát mức
-for (const t of htmlSinkTargets) {
-  const lines = t.ast.loc.end.line;
-  if (lines > MAX_FILE_LINES) errors.push(`[E] ${t.rel} dài ${lines} dòng (> ${MAX_FILE_LINES}) — hãy tách theo nhóm việc sang file mới cùng thư mục`);
+// V21.2: file mới tối đa 500 dòng. File cũ dài hơn được ghi mức trong architecture-baseline.json (mục "files") và
+// chỉ được ngắn đi; không file nào được vượt 700 dòng. Áp cho cả mã nguồn Cloudflare Worker (worker/src/).
+const MAX_FILE_LINES = 700; // V21.2: hạ từ 900 sau khi tách 6 file dài nhất (sync-core, sync-merge, ckdv-merge, ...)
+const NEW_FILE_MAX_LINES = 500;
+const WORKER_SRC = path.join(ROOT, "worker/src");
+const fileLengthTargets = [
+  ...htmlSinkTargets.map((t) => ({ rel: t.rel, lines: t.ast.loc.end.line })),
+  ...fs.readdirSync(WORKER_SRC).filter((f) => f.endsWith(".js")).sort()
+    .map((f) => ({ rel: `worker/src/${f}`, lines: fs.readFileSync(path.join(WORKER_SRC, f), "utf8").split("\n").length }))
+];
+/** @type {Record<string, number>} */
+const longFiles = {};
+for (const t of fileLengthTargets) {
+  if (t.lines > MAX_FILE_LINES) errors.push(`[E] ${t.rel} dài ${t.lines} dòng (> ${MAX_FILE_LINES}) — hãy tách theo nhóm việc sang file mới cùng thư mục`);
+  if (t.lines > NEW_FILE_MAX_LINES) longFiles[t.rel] = t.lines;
 }
 
 // ---- D. Độ dài hàm ----
@@ -270,10 +282,23 @@ for (const { rel, ast } of modules) {
 }
 if (process.argv.includes("--update-baseline")) {
   const sorted = Object.fromEntries(Object.entries(lengths).sort((a, b) => b[1] - a[1]));
-  fs.writeFileSync(BASELINE_PATH, JSON.stringify({ _comment: `Hàm cũ dài hơn ${MAX_FN_LINES} dòng (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.`, functions: sorted }, null, 2) + "\n");
-  console.log(`Đã ghi ${Object.keys(sorted).length} hàm vào ${path.relative(ROOT, BASELINE_PATH)}`);
+  const sortedFiles = Object.fromEntries(Object.entries(longFiles).sort((a, b) => b[1] - a[1]));
+  fs.writeFileSync(BASELINE_PATH, JSON.stringify({
+    _comment: `Hàm cũ dài hơn ${MAX_FN_LINES} dòng và file cũ dài hơn ${NEW_FILE_MAX_LINES} dòng (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.`,
+    functions: sorted,
+    files: sortedFiles
+  }, null, 2) + "\n");
+  console.log(`Đã ghi ${Object.keys(sorted).length} hàm và ${Object.keys(sortedFiles).length} file vào ${path.relative(ROOT, BASELINE_PATH)}`);
 } else {
-  const base = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8")).functions : {};
+  const baseAll = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8")) : {};
+  const base = baseAll.functions || {};
+  const baseFiles = baseAll.files || {};
+  for (const [rel, n] of Object.entries(longFiles)) {
+    if (!(rel in baseFiles)) errors.push(`[E] ${rel} dài ${n} dòng (> ${NEW_FILE_MAX_LINES}, file mới / chưa có mức cũ) — hãy tách theo nhóm việc sang file mới cùng thư mục`);
+    else if (n > baseFiles[rel]) errors.push(`[E] ${rel} dài ${n} dòng, vượt mức cũ ${baseFiles[rel]} — không được làm file dài thêm, hãy đưa phần mới sang file khác`);
+  }
+  const shrunkFiles = Object.entries(baseFiles).filter(([k, v]) => !(k in longFiles) || longFiles[k] < v);
+  if (shrunkFiles.length) console.log(`ℹ️ ${shrunkFiles.length} file đã ngắn lại so với architecture-baseline.json — chạy "node architecture.mjs --update-baseline" để khóa mức mới.`);
   for (const [k, v] of Object.entries(lengths)) {
     if (!(k in base)) errors.push(`[D] ${k} dài ${v} dòng (> ${MAX_FN_LINES}) — hãy tách thành các hàm nhỏ`);
     else if (v > base[k]) errors.push(`[D] ${k} dài ${v} dòng, vượt mức cũ ${base[k]} — không được làm hàm dài thêm, hãy tách phần mới ra hàm riêng`);
@@ -287,4 +312,4 @@ if (errors.length) {
   console.error(`\nKiểm tra kiến trúc: ${errors.length} lỗi.`);
   process.exit(1);
 }
-console.log(`Kiểm tra kiến trúc: đạt (${pureModules.length} module thuần, ${featureModules.length} module tính năng, ${stateVarCount} biến trạng thái trong kho, ${windowRefCount} chỗ dùng tên ngoài khối module trên window, ${hniCount} tên trong window.HNI, ${Object.keys(lengths).length} hàm > ${MAX_FN_LINES} dòng đang bị khóa mức).`);
+console.log(`Kiểm tra kiến trúc: đạt (${pureModules.length} module thuần, ${featureModules.length} module tính năng, ${stateVarCount} biến trạng thái trong kho, ${windowRefCount} chỗ dùng tên ngoài khối module trên window, ${hniCount} tên trong window.HNI, ${Object.keys(lengths).length} hàm > ${MAX_FN_LINES} dòng và ${Object.keys(longFiles).length} file > ${NEW_FILE_MAX_LINES} dòng đang bị khóa mức).`);

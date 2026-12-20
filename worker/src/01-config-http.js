@@ -1,5 +1,5 @@
 // Hằng số, đọc cấu hình môi trường, CORS và trả JSON.
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const IDKIT_BASE = "https://identitytoolkit.googleapis.com/v1";

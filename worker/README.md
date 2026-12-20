@@ -32,7 +32,7 @@ Mã nguồn Worker chia theo chức năng trong `worker/src/` (điểm vào `ind
 | `11-backup-r2.js` | Sao lưu hằng đêm lên R2 |
 | `12-auth-appcheck.js` | Tra cứu bí danh đăng nhập (`POST /api/auth/resolve-alias`) & xác thực Firebase App Check tùy chọn |
 
-`hni23-gateway.js` là **file tự sinh** (`python3 build.py` gom `worker/src/` bằng esbuild) — chính là file wrangler deploy, unit test kiểm tra, và file dán vào Cloudflare ở Cách 1. Đừng sửa tay file này; CI báo lỗi nếu nó không khớp `worker/src/`.
+`hni23-gateway.js` là **file tự sinh** (`python3 build.py` gom `worker/src/` bằng esbuild), **không lưu trong repo** từ V21.2. `wrangler deploy` (CI và Cách 2) đọc thẳng `worker/src/index.js` (`main` trong `wrangler.toml`). Cần file 1 khối để dán vào Cloudflare ở Cách 1 thì chạy `python3 build.py`, hoặc lấy `CPY/worker/hni23-gateway.js` trong file `CPY_<phiên bản>.zip` của bản phát hành GitHub. Mã nguồn sửa ở `worker/src/`.
 
 ## Cách 1: Cài trực tiếp trên Web (Không cần cài công cụ dòng lệnh — 4 phút)
 

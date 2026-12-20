@@ -1,5 +1,5 @@
 // V18.3: gom mã nguồn Cloudflare Worker (worker/src/index.js + các file nó import) thành 1 file ES module
-// worker/hni23-gateway.js — đúng file wrangler deploy, unit test import, và có thể dán thẳng vào Cloudflare Dashboard.
+// worker/hni23-gateway.js — file tự sinh (không commit, V21.2): unit test import và để dán thẳng vào Cloudflare Dashboard. wrangler deploy thẳng từ worker/src/index.js.
 // In kết quả ra stdout; hoặc truyền --check để kiểm tra khớp byte-với-byte với worker/hni23-gateway.js (CI / test).
 // Không thu gọn (giữ tên hàm/biến dễ đọc khi xem lỗi trên Cloudflare); chú thích đầu file lấy từ worker/src/index.js.
 import fs from "node:fs";

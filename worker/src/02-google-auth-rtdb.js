@@ -1,5 +1,5 @@
 // Lấy access token Google bằng Service Account, gọi Firebase RTDB / Identity Toolkit.
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { DEFAULT_FIREBASE_DB_URL, getFetch, getNowMs, getProjectId, GOOGLE_TOKEN_URL, IDKIT_BASE, OAUTH_SCOPES, tokenCache } from "./01-config-http.js";
 
 function base64UrlEncodeBytes(bytes) {

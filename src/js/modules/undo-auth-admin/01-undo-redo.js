@@ -7,7 +7,8 @@ import { currentMonth, currentTab, currentYear, db, setCurrentMonth, setCurrentT
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffDayEditRestriction, isStaffCloudAccount, isStaffSlotSoftLocked } from "./06-staff-code-unlock.js";
-import { extractDayForCloud, extractMonthMetaForCloud, extractStaffSlotSlice } from "../pure/sync-core.js";
+import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
+import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { focusByFid } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { isEffectiveReportRowsLocked, isManagerActingAsStaff } from "./07-act-as-staff.js";

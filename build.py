@@ -197,7 +197,8 @@ def bundle_es_modules_chunks():
 
 
 def bundle_worker_gateway(node_bin, worker_js):
-    """V18.3: gom worker/src/*.js -> worker/hni23-gateway.js (file deploy). Trên CI: file đã commit phải khớp bản gom mới."""
+    """V18.3: gom worker/src/*.js -> worker/hni23-gateway.js. V21.2: file này là file tự sinh, không commit
+    (.gitignore); wrangler deploy thẳng từ worker/src/index.js. Bản gom dùng cho unit test và để dán vào Cloudflare Dashboard."""
     if not os.path.isdir(os.path.join(MINIFY_DIR, "node_modules", "esbuild")):
         raise RuntimeError("Gom Worker can esbuild: chay 'cd tools/minify && npm ci' truoc")
     res = subprocess.run(
@@ -211,8 +212,6 @@ def bundle_worker_gateway(node_bin, worker_js):
     if new_txt == old_txt:
         print("  ✓ worker/hni23-gateway.js khop worker/src/")
         return
-    if os.environ.get("CI"):
-        raise RuntimeError("worker/hni23-gateway.js chua khop worker/src/ — chay python3 build.py roi commit file nay")
     with open(worker_js, "w", encoding="utf-8", newline="\n") as f:
         f.write(new_txt)
     print("  ✓ Da gom worker/src/ -> worker/hni23-gateway.js")

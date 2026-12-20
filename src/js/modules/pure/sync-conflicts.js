@@ -6,7 +6,8 @@
 import { BM_ROWS, DENOMS, DV_ROWS, VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { clampMoneyInt, parseCkDvPTx, sanitizeCkClaimList } from "./data-sanitize.js";
 import { buildCkItemIdMap, buildCkTargetInfo, ckItemBaseId, hasActiveUnprunedCkDvItems, mapCkClaimsToTarget } from "./ckdv-merge.js";
-import { extractDayForCloud, extractStaffSlotSlice, normalizeStaffSlotOwnedFields } from "./sync-core.js";
+import { extractDayForCloud } from "./sync-core.js";
+import { extractStaffSlotSlice, normalizeStaffSlotOwnedFields } from "./sync-slot-projection.js";
 
 const MONEY_ROWS = [...BM_ROWS, ...DV_ROWS];
 const ROW_LABEL = new Map(MONEY_ROWS.map(r => [r.key, r.label]));
