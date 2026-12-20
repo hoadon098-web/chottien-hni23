@@ -7,7 +7,7 @@ import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { isDayLocked } from "./04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "./08-debt-split-month-cfg.js";
 import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS, UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
 import { createEmptyDay, hasOwn, safeDayForMeaningfulCheck } from "../pure/data-sanitize.js";
@@ -22,6 +22,7 @@ import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== XÓA DỮ LIỆU 1 NGÀY / 1 NHÂN VIÊN (CHỈ QUẢN LÝ) ====================
 
@@ -379,7 +380,7 @@ export function executeClearDataAction() {
         const mergeInv = invalidateMergeSplitIfInRange(mNow, dayNum);
         if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(mkNow, dayNum, sIdx);
         addDayActivityLog(dayNum, `🗑️ [Quản lý] Xóa toàn bộ dữ liệu của ${stName} trong Ngày ${dayNum}`);
-        try { auditLog("Xóa dữ liệu 1 nhân viên", `${stName} • Ngày ${dayNum}/${currentMonth}/${currentYear}`); } catch {}
+        try { auditLog("Xóa dữ liệu 1 nhân viên", `${stName} • Ngày ${dayNum}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "07-clear-data:382"); }
         // Không gọi markDayForceOverwriteForCloud để gộp 3 chiều theo từng ô — giữ nguyên dữ liệu NV khác đang nhập song song!
         saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
         closeClearDataModal();
@@ -413,7 +414,7 @@ export function executeClearDataAction() {
       const finalDays = targetDays.filter(di => mNow.days && hasOwn(mNow.days, String(di)) && mNow.days[di] && !mNow.days[di].locked);
       if (!finalDays.length) { uiAlert("Các ngày cần xóa đều vừa được khóa sổ!"); return; }
       pushUndoState(`Xóa dữ liệu [${stName}] cả Tháng ${mkNow}`);
-      try { auditLog("Xóa dữ liệu 1 nhân viên", `${stName} • ${finalDays.length} ngày (${finalDays.join(", ")}) • tháng ${currentMonth}/${currentYear}`); } catch {}
+      try { auditLog("Xóa dữ liệu 1 nhân viên", `${stName} • ${finalDays.length} ngày (${finalDays.join(", ")}) • tháng ${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "07-clear-data:416"); }
       let mergeInv = false;
       finalDays.forEach(di => {
         clearSingleStaffInDayObj(mNow.days[di], sIdx);
@@ -460,7 +461,7 @@ Toàn bộ số liệu Bảng I, Mệnh giá 6 NV, Thẻ, CK DV, CCQ, Công nợ
     mNow.days[dayNum] = createEmptyDay();
     const mergeInv = invalidateMergeSplitIfInRange(mNow, dayNum);
     addDayActivityLog(dayNum, `🗑️ [Quản lý] Đã xóa trắng toàn bộ dữ liệu Ngày ${dayNum}`);
-    try { auditLog("Xóa toàn bộ 1 ngày", `Ngày ${dayNum}/${currentMonth}/${currentYear}`); } catch {}
+    try { auditLog("Xóa toàn bộ 1 ngày", `Ngày ${dayNum}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "07-clear-data:463"); }
     markDayForceOverwriteForCloud(mkNow, dayNum);
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
     closeClearDataModal();

@@ -3,7 +3,7 @@ import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/repo
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { getCkClaimantsMap } from "./00-reports-core-helpers.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { buildDayNoteSummary, fmt, fmtSigned } from "../pure/format-vn.js";

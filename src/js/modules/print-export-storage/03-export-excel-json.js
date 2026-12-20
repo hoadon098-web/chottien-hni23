@@ -15,15 +15,13 @@ import { closePwModal } from "./05-file-password.js";
 import { closeStaffPwModal, closeStaffUnlockModal } from "./06-staff-password.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear, db, setCurrentMonth, setCurrentYear } from "../state/core.js";
-import { hniToastTimer, setHniToastTimer } from "../state/print-export-storage.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
 import { toroiApi } from "../core/toroi-bridge.js";
+import { swallow } from "../core/diag.js";
+import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
 
 // ==================== EXPORT EXCEL (UTF-8 BOM) & JSON ====================
-export function escXml(s) {
-  return String(s ?? "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-}
 export function xmlCell(v, type="String", style="") {
   const safeVal = type === "Number" ? (Number.isFinite(Number(v)) ? Number(v) : 0) : v;
   const encoded = type === "String" ? escXml(safeVal).replace(/\r?\n/g, "&#10;") : escXml(safeVal);
@@ -68,11 +66,6 @@ export function toggleFeatureMenu(e) {
   if (willOpen) positionDropdownSmart("featureDropdownWrap", "featureDropdownMenu");
 }
 
-export function closeFeatureMenu() {
-  const menu = document.getElementById("featureDropdownMenu");
-  if (menu) menu.classList.remove("open");
-}
-
 // Menu Tính năng gọn 7 mục — 4 nhóm bấm để mở danh sách con (chỉ mở 1 nhóm một lúc)
 export function toggleFeatureGroup(key, e) {
   if (e) e.stopPropagation();
@@ -84,21 +77,6 @@ export function toggleFeatureGroup(key, e) {
     h.classList.toggle("is-open", open);
     h.setAttribute("aria-expanded", open ? "true" : "false");
   });
-}
-
-
-export function showQuickToast(msg) {
-  const el = document.getElementById("hniToast");
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.add("show");
-  // V18.2: chạm để tắt (điện thoại); câu dài hiện lâu hơn để kịp đọc (2,6 → tối đa 6 giây).
-  if (!el.__hniTapClose) { el.__hniTapClose = true; el.addEventListener("click", () => el.classList.remove("show")); }
-  if (hniToastTimer) clearTimeout(hniToastTimer);
-  const ms = Math.min(6000, Math.max(2600, String(msg || "").length * 45));
-  setHniToastTimer(setTimeout(() => {
-    el.classList.remove("show");
-  }, ms));
 }
 
 
@@ -260,8 +238,8 @@ export function installMenuKeyboardPrintListeners() {
     }
   });
   window.addEventListener("beforeprint", () => {
-    try { flushActiveInputBeforeAction(); } catch {}
-    try { closeFeatureMenu(); } catch {}
-    try { if (typeof closeDayActionMenus === "function") closeDayActionMenus(); } catch {}
+    try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "03-export-excel-json:263"); }
+    try { closeFeatureMenu(); } catch (e) { swallow(e, "03-export-excel-json:264"); }
+    try { if (typeof closeDayActionMenus === "function") closeDayActionMenus(); } catch (e) { swallow(e, "03-export-excel-json:265"); }
   });
 }

@@ -10,7 +10,7 @@ import { parseErpProductSummary } from "../pure/report-text.js";
 import { processUploadedReportInner } from "./09-process-uploaded-report.js";
 import { reportUploadRunning, setLastUploadCommitOutcome, setReportUploadRunning } from "../state/reports-import.js";
 import { renderApp } from "../render-views/02-render-views.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 
 export async function handleErpProductSummaryReport(day, lines, fileName) {

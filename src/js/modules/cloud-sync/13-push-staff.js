@@ -20,8 +20,9 @@ import { scheduleCloudDirtySync } from "./11-push-dirty.js";
 import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-conflict-backup.js";
 import { updateCloudStatusUI } from "./15-cloud-modal-ui.js";
 import { sendLateSubmitToCloud } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
+import { swallow } from "../core/diag.js";
 
 // Áp dụng các thay đổi từ Cloud đã xếp hàng trong lúc lượt đẩy chạy (listener không áp ngay để tránh đè số đang gửi).
 // Trả về true nếu có nút cần đẩy ngược lại lên Cloud.
@@ -216,7 +217,7 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
     saveCloudConflictBackup(item.mk, item.dk, item.localObj, "Cloud từ chối ghi nhánh NV (ngày đã khóa sổ / quá hạn sửa — NV chỉ sửa hôm nay trước 23h / sai cột phân quyền)");
     cloudForceOverwriteKeys.delete(item.key);
     showQuickToast(`⛔ Ngày ${item.dk}/${item.mk.slice(5)}: Cloud từ chối ghi — đã gửi bản này cho Quản lý xem (📨 Số gửi sau khóa sổ)`);
-    try { sendLateSubmitToCloud(item.mk, item.dk, item.localStr, "Cloud từ chối ghi nhánh NV (ngày đã khóa sổ / quá hạn sửa — NV chỉ sửa hôm nay trước 23h / sai cột phân quyền)"); } catch {}
+    try { sendLateSubmitToCloud(item.mk, item.dk, item.localStr, "Cloud từ chối ghi nhánh NV (ngày đã khóa sổ / quá hạn sửa — NV chỉ sửa hôm nay trước 23h / sai cột phân quyền)"); } catch (e) { swallow(e, "13-push-staff:219"); }
   }
 
   if (!staffDenied && !staffOversized) {
@@ -230,7 +231,7 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
       if (liveStr === pStr) confirmedSlots.push(s);
       else anyMutatedMidPush = true;
     });
-    try { clearStaffPendingSlots(item.mk, item.dk, confirmedSlots); } catch {}
+    try { clearStaffPendingSlots(item.mk, item.dk, confirmedSlots); } catch (e) { swallow(e, "13-push-staff:233"); }
     const remPend = (typeof readStaffPendingSlots === "function") ? (readStaffPendingSlots()[`${item.mk}/${item.dk}`] || []) : [];
     if (itemSkippedHydrating || anyMutatedMidPush || remPend.length > 0) {
       cloudPendingDirtyKeys.add(item.key);
@@ -347,7 +348,7 @@ function buildStaffSlotCkDvOpt(dayCtx, item) {
     try {
       const p = JSON.parse(pubNode.payload);
       if (p && p.ckDvReport && typeof p.ckDvReport === "object") remoteCkDv = p.ckDvReport;
-    } catch {}
+    } catch (e) { swallow(e, "13-push-staff:350"); }
   }
   if (!remoteCkDv) {
     const shNode = cloudRemoteDaySharedCache?.[mk]?.[dk];
@@ -355,7 +356,7 @@ function buildStaffSlotCkDvOpt(dayCtx, item) {
       try {
         const sh = JSON.parse(shNode.payload);
         if (sh && sh.ckDvReport && typeof sh.ckDvReport === "object") remoteCkDv = sh.ckDvReport;
-      } catch {}
+      } catch (e) { swallow(e, "13-push-staff:358"); }
     }
   }
   const bCk = dayCtx.baseObj?.ckDvReport || null;
@@ -420,7 +421,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
     try {
       const pParsed = JSON.parse(fallbackSlotProjNode.payload);
       if (pParsed && typeof pParsed === "object") fallbackSlotProjObj = pParsed;
-    } catch {}
+    } catch (e) { swallow(e, "13-push-staff:423"); }
   }
   const slotCkDvOpt = buildStaffSlotCkDvOpt(dayCtx, item);
   let finalSlotStr = sliceStr;
@@ -600,6 +601,6 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
         node = null;
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "13-push-staff:603"); }
   return node;
 }

@@ -20,6 +20,7 @@
 import { ACTIONS } from "../action-registry.js";
 import { toroiApi } from "./toroi-bridge.js";
 import { uiAlert } from "./ui-dialogs.js";
+import { swallow } from "./diag.js";
 
 export const UI_ACT_EVENTS = ["click", "change", "input", "keydown", "dragover", "dragleave", "drop"];
 
@@ -123,7 +124,7 @@ function snapEventTarget(t) {
   return {
     files: snapFiles,
     get value() { return snapVal; },
-    set value(v) { try { t.value = v; } catch {} },
+    set value(v) { try { t.value = v; } catch (e) { swallow(e, "ui-actions:126"); } },
     checked: snapChecked,
     dataset: t.dataset
   };
@@ -138,7 +139,7 @@ function makeActSnapshot(el, ev) {
     files: dtFiles || [],
     types: Array.from(ev.dataTransfer.types || []),
     get dropEffect() { return ev.dataTransfer.dropEffect; },
-    set dropEffect(v) { try { ev.dataTransfer.dropEffect = v; } catch {} }
+    set dropEffect(v) { try { ev.dataTransfer.dropEffect = v; } catch (e) { swallow(e, "ui-actions:141"); } }
   } : undefined;
   const evProxy = ev ? {
     type: ev.type,
@@ -147,8 +148,8 @@ function makeActSnapshot(el, ev) {
     currentTarget: el,
     relatedTarget: ev.relatedTarget,
     dataTransfer: dtSnap || ev.dataTransfer,
-    preventDefault: () => { try { ev.preventDefault(); } catch {} },
-    stopPropagation: () => { try { ev.stopPropagation(); } catch {} }
+    preventDefault: () => { try { ev.preventDefault(); } catch (e) { swallow(e, "ui-actions:150"); } },
+    stopPropagation: () => { try { ev.stopPropagation(); } catch (e) { swallow(e, "ui-actions:151"); } }
   } : ev;
   return { files, val, checked, evProxy };
 }
@@ -163,7 +164,7 @@ function runActs(el, ev, type) {
   if (p.mods.has("prevent")) ev.preventDefault();
   const snap = makeActSnapshot(el, ev);
   const doReset = () => {
-    if (p.mods.has("reset")) { try { el.value = ""; } catch {} }
+    if (p.mods.has("reset")) { try { el.value = ""; } catch (e) { swallow(e, "ui-actions:166"); } }
   };
   let isAsync = false;
   try {
@@ -186,7 +187,7 @@ function runActs(el, ev, type) {
           console.error(err);
           try {
             Promise.resolve(uiAlert("✖ Không mở được tính năng: " + (err && err.message ? err.message : "Vui lòng kiểm tra mạng rồi thử lại."))).catch(() => {});
-          } catch {}
+          } catch (e) { swallow(e, "ui-actions:189"); }
         }).finally(doReset);
         break;
       }

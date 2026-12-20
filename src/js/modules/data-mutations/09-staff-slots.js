@@ -2,7 +2,7 @@
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { cleanTextCap, hasOwn } from "../pure/data-sanitize.js";
@@ -19,6 +19,7 @@ import { auditLog, openV751Modal } from "../undo-auth-admin/04-late-submits-audi
 import { hasFullManagerPrivilege, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ĐỔI NGƯỜI giữa tháng (NV nghỉ / NV mới vào thay cùng STT). Trước đây sửa tên ở bảng Nhân sự
 // làm MỌI ngày trong tháng (kể cả ngày người cũ đã làm) đổi sang tên người mới: phiếu in, xuất Excel,
@@ -88,9 +89,9 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   }
   m.staff[idxN].bccs = cleanTextCap(String((info && info.bccs) || "").trim(), 180);
   if (hasOwn(m.staff[idxN], "fullName")) m.staff[idxN].fullName = "";
-  kept.forEach(dN => { try { addDayActivityLog(dN, `👥 STT ${idxN + 1} giữ tên ${oldName} (từ ngày ${fromDay} là ${newName})`); } catch {} });
+  kept.forEach(dN => { try { addDayActivityLog(dN, `👥 STT ${idxN + 1} giữ tên ${oldName} (từ ngày ${fromDay} là ${newName})`); } catch (e) { swallow(e, "09-staff-slots:91"); } });
   saveDB([`${getMonthKey()}/meta`, ...kept.map(dN => `${getMonthKey()}/day/${dN}`)]);
-  try { auditLog("Đổi người cùng STT", `STT ${idxN + 1}: ${oldName} → ${newName} từ ngày ${fromDay}/${currentMonth} (giữ tên cũ ${kept.length} ngày)`); } catch {}
+  try { auditLog("Đổi người cùng STT", `STT ${idxN + 1}: ${oldName} → ${newName} từ ngày ${fromDay}/${currentMonth} (giữ tên cũ ${kept.length} ngày)`); } catch (e) { swallow(e, "09-staff-slots:93"); }
   renderTabs(); renderApp();
   return { kept, oldName, newName };
 }
@@ -272,9 +273,9 @@ export async function undoLatestStaffSwap(idx) {
   const curNameNow = m.staff[idxN]?.name || "";
   pushUndoState(`Hoàn tác đổi người STT ${idxN + 1}: ${curNameNow} → ${latestNow.snap.name}`, null, null);
   undoStaffSwapData(m, idxN, latestNow);
-  latestNow.days.forEach(dN => { try { addDayActivityLog(dN, `↩️ Hoàn tác đổi người STT ${idxN + 1} (trở lại ${latestNow.snap.name})`); } catch {} });
+  latestNow.days.forEach(dN => { try { addDayActivityLog(dN, `↩️ Hoàn tác đổi người STT ${idxN + 1} (trở lại ${latestNow.snap.name})`); } catch (e) { swallow(e, "09-staff-slots:275"); } });
   saveDB([`${targetMk}/meta`, ...latestNow.days.map(dN => `${targetMk}/day/${dN}`)]);
-  try { auditLog("Hoàn tác đổi người", `STT ${idxN + 1}: ${curNameNow} → ${latestNow.snap.name} (${latestNow.days.length} ngày)`); } catch {}
+  try { auditLog("Hoàn tác đổi người", `STT ${idxN + 1}: ${curNameNow} → ${latestNow.snap.name} (${latestNow.days.length} ngày)`); } catch (e) { swallow(e, "09-staff-slots:277"); }
   renderTabs(); renderApp();
   openStaffSlotModal(idxN);
 }

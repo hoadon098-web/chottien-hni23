@@ -115,6 +115,17 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V21.4
+
+Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền). Kiểm tra tự động chặt hơn:
+
+- **Không còn lỗi bị nuốt im lặng:** 406 khối `catch {}` rỗng trong app được thay bằng `swallow(e, "file:dòng")` (`src/js/modules/core/diag.js`). Hành vi giữ nguyên (lỗi vẫn được bỏ qua), nhưng lỗi được ghi vào bộ đệm trên máy (gộp lỗi trùng, tối đa 60 mục). Xem ở **🐞 Lỗi trên các máy** → mục *Máy này: … lỗi đã bỏ qua*. 5 chỗ trong Worker ghi `console.warn` hoặc có chú thích lý do. ESLint bật `no-empty` (cấm cả catch rỗng) cho module app và `worker/src`.
+- **localStorage qua một cửa:** 113 chỗ gọi `localStorage` trực tiếp đổi sang `lsGet` / `lsSet` / `lsSetStrict` / `lsRemove` / `lsKeys` (`core/diag.js`). Bộ nhớ bị chặn (chế độ riêng tư) hoặc đầy được xử lý thống nhất. Chỗ cần tự xử lý lỗi bộ nhớ đầy dùng `lsSetStrict` (ném lỗi như cũ). ESLint chặn gọi `localStorage` trực tiếp trong module.
+- **Luật J — vòng phụ thuộc import** (`tools/lint/architecture.mjs`): module mới không được nằm trong vòng import; số cạnh import trong vòng chỉ được giảm (mức khóa trong `architecture-baseline.json`, mục `cycles`). Tách `showQuickToast` / `escXml` / `closeFeatureMenu` sang module lá `core/ui-toast.js`, nên 73 module không còn import ngược lên nhóm xuất file. Số cạnh import trong vòng giảm khoảng 4%.
+- **Luật E đếm dòng code** (không tính dòng `import`), mức chặn hạ còn 650 dòng (file mới 450). Tách `reports-import/06-import-commit.js` → thêm `06b-extra-staff-modal.js`, `data-mutations/04-data-mutations.js` → thêm `04b-day-lock-auto.js`.
+- **Kiểm tra kiểu:** kho trạng thái `state/` và `core/diag.js`, `core/ui-toast.js` vào tầng `strictNullChecks`; 2 module mới vào tầng `noImplicitAny`.
+- **Test mô phỏng 2 máy cùng sửa** (`tests/m8-sync-two-devices.test.js`): dữ liệu ngẫu nhiên có hạt giống cố định, 300 lượt mỗi tính chất. Hai máy sửa ô khác nhau thì giữ đủ cả hai, bất kể thứ tự đẩy. Máy không sửa thì không đổi Cloud. Đẩy trùng không đổi kết quả. Máy NV không ghi được ô NV khác. Ghi chú hai ô khác nhau giữ cả hai. Có thêm test cho `core/diag.js`.
+
 ## Điểm mới V21.3
 
 - **Biết khi nào bật bắt buộc App Check được:** Gateway đếm theo ngày (giờ VN) số yêu cầu tới các API được bảo vệ (`/api/auth/resolve-alias`, `/api/notify`, tạo / đặt lại tài khoản, bật lệnh Telegram) có mã App Check **hợp lệ / thiếu / sai** (`gatewayStats/appCheck/<yyyy-mm-dd>`, giữ 14 ngày, `worker/src/14-appcheck-stats.js`). Nút **🔍 Kiểm tra Gateway** trong app hiện thêm dòng *App Check (theo dõi) 7 ngày: …% hợp lệ / N yêu cầu* và báo **✓ đủ điều kiện bật bắt buộc** khi có từ 20 yêu cầu và ≥ 99% hợp lệ. `/api/health?appcheck=1` trả `appCheckMode` + `appCheckStats`.
@@ -132,10 +143,6 @@ Bản làm gọn mã và vận hành (không đổi dữ liệu, không đổi c
 - **Ngân sách dung lượng:** `build.py --minify` báo lỗi khi `index.html`, 3 gói JS tải lười, `sw.js`, `hni-fonts.css` (tính sau nén gzip) hoặc `toroi.b64`, `html2canvas.min.js` vượt mức trong `tools/size-budget.json`.
 - **Độ phủ nhánh unit test 76,3% → 80,0%** (dòng 87,4% → 88,9%, hàm 88,6% → 89,9%; mốc mới khóa trong `tools/lint/coverage-baseline.json`): bộ mới `tests/m7-pure-robustness.test.js` gọi **mọi** hàm export của module thuần và các hàm dựng tin nhắn của Worker với dữ liệu hỏng (Cloud / file / localStorage ghi sai kiểu) và kiểm không làm vỡ app; thêm bài cho tách / ghép lát NV, gộp báo cáo đẩy lên, khoản CCQ, thông tin tháng, tổng kết ca 1 và báo cáo tuần với ngày đầy đủ; 8 bài cho Cron tóm tắt lỗi.
 - **README chỉ giữ 3 bản gần nhất**, phần cũ chuyển sang `CHANGELOG.md`. `HUONG_DAN_NHAN_VIEN.md` có mục **Có gì mới** ngắn cho nhân viên.
-
-## Điểm mới V21.1
-
-- **E2E không dùng Site Key App Check thật:** từ V21.0 bản build gắn sẵn Site Key, làm 3 bài trong lượt E2E đầy đủ lỗi (`T10-F35-T1-03` thấy App Check vẫn nạp khi "chưa có khóa"; `T1-F18-01`, `T2-F13-03` chậm vì Firebase giả phải chờ mã App Check). `harness.py` giờ luôn viết lại cấu hình Cloud nhúng và bỏ `appCheckSiteKey`; bài nào cần App Check tự đặt khóa giả qua `cloud_config_overrides`. App không đổi.
 
 ## Lịch sử phiên bản cũ hơn
 

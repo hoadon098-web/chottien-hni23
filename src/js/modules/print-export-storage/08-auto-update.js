@@ -6,7 +6,7 @@ import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
 import { isReportRowsLocked, toggleManagerStaffPreview } from "../undo-auth-admin/07-act-as-staff.js";
 import { getManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { cancelScheduledCloudPush, pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
-import { escXml, showQuickToast } from "./03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { cloudRemoteVersionNotice, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { compareVersionStrings, isPublicWebHost, noteRemoteAppVersion, renderCloudVersionBanner } from "../cloud-sync/05-login-gate-signout.js";
 import { db } from "../state/core.js";
@@ -16,6 +16,7 @@ import { isUserCurrentlyTyping } from "../cloud-sync/06-remote-apply.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { lsGet, swallow } from "../core/diag.js";
 
 // ==================== CÓ BẢN MỚI → MỌI MÁY TỰ CẬP NHẬT (KHÔNG HỎI) ====================
 
@@ -53,7 +54,7 @@ export async function fetchLatestAppVersion() {
       if (total > 8 * 1024 * 1024) break;
     }
   } finally {
-    try { reader.cancel(); } catch {}
+    try { reader.cancel(); } catch (e) { swallow(e, "08-auto-update:56"); }
   }
   return "";
 }
@@ -64,7 +65,7 @@ export function autoUpdateGuardAllows(target) {
     if (g && g.target === target && Date.now() - g.at < 10 * 60 * 1000 && g.count >= 2) return false;
     const count = (g && g.target === target && Date.now() - g.at < 10 * 60 * 1000) ? g.count + 1 : 1;
     sessionStorage.setItem(AUTO_UPDATE_GUARD_KEY, JSON.stringify({ target, at: Date.now(), count }));
-  } catch {}
+  } catch (e) { swallow(e, "08-auto-update:67"); }
   return true;
 }
 
@@ -98,31 +99,31 @@ export async function performAutoUpdate(newVer, opts) {
   // Chờ người dùng rời ô đang nhập (tối đa 20 giây) để không cắt ngang lúc gõ
   // (Người dùng tự bấm nút thì không chờ: đang bấm nút tức là đã rời ô nhập.)
   for (let i = 0; !manual && i < 20 && isUserCurrentlyTyping(); i++) await new Promise(r => setTimeout(r, 1000));
-  try { flushActiveInputBeforeAction(); } catch {}
+  try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "08-auto-update:101"); }
   if (managerPreviewStaffMode) {
-    try { toggleManagerStaffPreview(false); } catch {}
+    try { toggleManagerStaffPreview(false); } catch (e) { swallow(e, "08-auto-update:103"); }
   }
   try {
     persistDbToLocalStorage();
     if (typeof flushPendingIdbWrites === "function") await withTimeout(flushPendingIdbWrites(), 2500);
-  } catch {}
+  } catch (e) { swallow(e, "08-auto-update:108"); }
   // Lưu xong lên máy chủ local / Cloud rồi mới tải lại (số đã nằm trong bộ nhớ trình duyệt nên không mất)
   try {
     if (folderSyncTimer) { clearTimeout(folderSyncTimer); setFolderSyncTimer(null); }
     if (localServerActive) {
       await withTimeout(fetch("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(buildFullSnapshot(), null, 2) }), 4000);
     }
-  } catch {}
+  } catch (e) { swallow(e, "08-auto-update:115"); }
   try {
     if (typeof cancelScheduledCloudPush === "function") cancelScheduledCloudPush();
     if (fbDb && cloudUser) await withTimeout(pushDirtyChangesToCloud(true), 4000);
-  } catch {}
+  } catch (e) { swallow(e, "08-auto-update:119"); }
   try {
     if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
       const regs = await navigator.serviceWorker.getRegistrations();
       await withTimeout(Promise.all(regs.map(r => r.update().catch(() => {}))), 3000);
     }
-  } catch {}
+  } catch (e) { swallow(e, "08-auto-update:125"); }
   if (localServerActive) location.replace("/");
   else if (manual) location.replace(location.pathname + "?u=" + Date.now() + location.hash); // bỏ qua mọi bộ nhớ đệm
   else location.reload();
@@ -148,7 +149,7 @@ export async function checkForNewVersionNow() {
       if (autoUpdateBlockedVer === latest) return;
       await performAutoUpdate(latest);
     }
-  } catch {}
+  } catch (e) { swallow(e, "08-auto-update:151"); }
 }
 
 export function startAutoUpdateWatcher() {
@@ -169,7 +170,7 @@ export async function initLocalServerMode() {
     if (!res.ok) return false;
     const data = await res.json();
     setLocalServerActive(true);
-    const localTs = Number(localStorage.getItem(SNAPSHOT_TS_KEY)) || 0;
+    const localTs = Number(lsGet(SNAPSHOT_TS_KEY)) || 0;
     const hasLocal = hasMeaningfulData(db) || !!(getAuthConfig() && getAuthConfig().hash) || !!(getStaffAuthConfig() && getStaffAuthConfig().hash) || getCustomDepositors().length > 0 || getManagerEmailsList().length > 0 || isReportRowsLocked();
 
     if (data && data.__hni23_snapshot && Number(data.savedAt) > 0) {

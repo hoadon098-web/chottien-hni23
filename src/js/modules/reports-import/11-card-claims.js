@@ -5,7 +5,7 @@ import { ensureMonth } from "../core/02-month-day-calc.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";

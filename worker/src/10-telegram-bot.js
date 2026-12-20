@@ -543,7 +543,7 @@ export async function handleTelegramWebhookSetup(request, env, deps) {
   try {
     prevHook = await rtdbRequest(env, auth.accessToken, hookPath, null, deps);
     hadPrevRead = true;
-  } catch {}
+  } catch { /* chưa đọc được webhook cũ: hadPrevRead=false, xử lý ở dưới */ }
   const restorePrevHook = async () => {
     if (!hadPrevRead) return;
     if (prevHook && typeof prevHook === "object") {

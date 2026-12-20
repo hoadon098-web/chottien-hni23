@@ -8,7 +8,7 @@ import { clearSessionLoginPwForAlias, signInWithLoginId, stopAccountWatchers } f
 import { stopActiveDevicesWatcher, stopDeviceStatusReporter } from "../undo-auth-admin/03-device-presence.js";
 import { stopLateSubmitWatcher } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { checkForNewVersionNow } from "../print-export-storage/08-auto-update.js";
-import { closeFeatureMenu, escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { resetConflictLoaderState } from "./12-conflict-history.js";
 import { getAuthConfig, invalidateAuthConfigCache, lockAppNow, resetIdleTimer, updateAuthButtons } from "../print-export-storage/05-file-password.js";
@@ -30,6 +30,7 @@ import { attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { toroiApi } from "../core/toroi-bridge.js";
+import { lsGet, lsKeys, lsRemove, swallow } from "../core/diag.js";
 
 export async function signInFirebaseCloud() {
   const cfg = getSavedCloudConfig();
@@ -64,7 +65,7 @@ export async function signInFirebaseCloud() {
     const authRes = await onCloudAuthenticated(true);
     if (!cloudUser || (authRes && (authRes.locked || authRes.denied || !authRes.ok)) || cloudReadDenied) {
       if (authRes && !authRes.locked && !authRes.denied && authRes.error && !cloudReadDenied) {
-        try { if (fbAuth) await fbAuth.signOut(); } catch {}
+        try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "05-login-gate-signout:67"); }
         detachCloudListeners();
         setCloudUser(null);
         clearStoredCloudVerifiedUid();
@@ -101,7 +102,7 @@ export function shouldRequireCloudLoginGate() {
 
 export function getStoredCloudVerifiedEntry(storeIdOpt) {
   try {
-    const raw = localStorage.getItem(CLOUD_VERIFIED_UID_KEY);
+    const raw = lsGet(CLOUD_VERIFIED_UID_KEY);
     if (!raw) return null;
     const sid = String(storeIdOpt || getCloudStoreId(getSavedCloudConfig()) || "").trim().toUpperCase();
     if (raw.startsWith("{")) {
@@ -125,7 +126,7 @@ export function setStoredCloudVerifiedUid(uid, storeIdOpt, roleOpt) {
   safeStorageSet(CLOUD_VERIFIED_UID_KEY, JSON.stringify({ uid: String(uid), storeId: sid, role: r, at: Date.now() }));
 }
 export function clearStoredCloudVerifiedUid() {
-  try { localStorage.removeItem(CLOUD_VERIFIED_UID_KEY); } catch {}
+  try { lsRemove(CLOUD_VERIFIED_UID_KEY); } catch (e) { swallow(e, "05-login-gate-signout:128"); }
 }
 export function isCloudOfflineUidVerified(storeIdOpt) {
   if (!cloudUser || !cloudUser.uid) return false;
@@ -157,7 +158,7 @@ export function showCloudLoginGate(isChecking, errMsg) {
   if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔑 Đăng nhập hệ thống"; }
   if (chkBox) chkBox.style.display = isChecking ? "block" : "none";
   if (formBox) formBox.style.display = isChecking ? "none" : "block";
-  try { syncCloudSharedMachineCheckboxes(); } catch {}
+  try { syncCloudSharedMachineCheckboxes(); } catch (e) { swallow(e, "05-login-gate-signout:160"); }
   if (errEl && errMsg !== undefined) { errEl.style.color = ""; errEl.textContent = errMsg || ""; }
   document.body.classList.remove("app-just-unlocked");
   document.body.classList.add("cloud-gate-locked");
@@ -192,7 +193,7 @@ export function renderAuthorizedAppView() {
   updateCloudStatusUI();
   setAppRenderedOnce(true);
   ensureStaffIdentityVerifiedOnView();
-  try { renderMonthBackupBanner(); } catch {}
+  try { renderMonthBackupBanner(); } catch (e) { swallow(e, "05-login-gate-signout:195"); }
 }
 
 export function unlockCloudLoginGateSmooth(applyAppLockAfter) {
@@ -289,7 +290,7 @@ export async function submitCloudGateLogin() {
         setCloudReadDenied(true);
       } else if (!cloudServerRoleChecked || (!cloudServerRole && !cloudBootBranchesChecked)) {
         if (cloudAuthAttemptSeq === myLoginSeq) setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
-        try { if (fbAuth) await fbAuth.signOut(); } catch {}
+        try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "05-login-gate-signout:292"); }
         detachCloudListeners();
         stopAccountWatchers();
         setCloudUser(null);
@@ -306,7 +307,7 @@ export async function submitCloudGateLogin() {
     if (cloudReadDenied || (authRes && authRes.denied)) {
       const uidTxt = (authRes && authRes.uid) || (cloudUser && cloudUser.uid) || signedUid || "";
       if (cloudAuthAttemptSeq === myLoginSeq) setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
-      try { if (fbAuth) await fbAuth.signOut(); } catch {}
+      try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "05-login-gate-signout:309"); }
       detachCloudListeners();
       stopAccountWatchers();
       setCloudUser(null);
@@ -324,7 +325,7 @@ export async function submitCloudGateLogin() {
     }
     if ((authRes && !authRes.ok) || !cloudUser) {
       if (cloudAuthAttemptSeq === myLoginSeq) setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
-      try { if (fbAuth) await fbAuth.signOut(); } catch {}
+      try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "05-login-gate-signout:327"); }
       detachCloudListeners();
       stopAccountWatchers();
       setCloudUser(null);
@@ -394,19 +395,19 @@ export function clearWebBrowserCacheOnSignOut() {
       "hni23_cloud_conflict_backups_v1", "hni23_meta_pseudo_base_v1", "hni23_staff_pending_slots_v1",
       "hni23_toroi_presets_v1", "hni23_cloud_usage_v1", "hni23_mgr_self_replock_v1",
       PENDING_MONTH_RESETS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, PENDING_DIRTY_META_MONTHS_KEY, CLOUD_VERIFIED_UID_KEY
-    ].forEach(k => localStorage.removeItem(k));
-    Object.keys(localStorage).forEach(k => {
+    ].forEach(k => lsRemove(k));
+    lsKeys().forEach(k => {
       if (k.indexOf("hni_todo_seen_") === 0 || k.indexOf("hni23_shared_pull_") === 0) {
-        localStorage.removeItem(k);
+        lsRemove(k);
       }
     });
-    if (typeof LOCAL_STORAGE_META_KEY !== "undefined") localStorage.removeItem(LOCAL_STORAGE_META_KEY);
-    if (typeof HNI_GATEWAY_PUBLIC_KEY !== "undefined") localStorage.removeItem(HNI_GATEWAY_PUBLIC_KEY);
+    if (typeof LOCAL_STORAGE_META_KEY !== "undefined") lsRemove(LOCAL_STORAGE_META_KEY);
+    if (typeof HNI_GATEWAY_PUBLIC_KEY !== "undefined") lsRemove(HNI_GATEWAY_PUBLIC_KEY);
     clearPersistedCloudBaseMap();
     if (typeof idbClearAllRecords === "function" && typeof indexedDB !== "undefined" && indexedDB) {
       idbClearAllRecords().catch(() => {});
     }
-  } catch {}
+  } catch (e) { swallow(e, "05-login-gate-signout:409"); }
   const appEl = document.getElementById("app");
   if (appEl) setHtml(appEl, "");
   const tabsEl = document.getElementById("tabsBar");
@@ -423,23 +424,23 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
         try {
           const waitUntil = Date.now() + 8000;
           while (cloudPushInFlight && Date.now() < waitUntil) await new Promise(r => setTimeout(r, 200));
-        } catch {}
+        } catch (e) { swallow(e, "05-login-gate-signout:426"); }
         try {
           await Promise.race([pushDirtyChangesToCloud(true), new Promise(r => setTimeout(r, 4500))]);
-        } catch {}
+        } catch (e) { swallow(e, "05-login-gate-signout:429"); }
       }
       // V18.3: người dùng tự bấm đăng xuất mà vẫn còn số chưa gửi được -> hỏi lại, mặc định là KHÔNG đăng xuất.
       if (!forceMsg && !o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudInFlightKeys.size > 0)) {
         const nPend = cloudPendingDirtyKeys.has("__ALL__") ? 1 : Math.max(1, cloudPendingDirtyKeys.size);
         const goOut = await uiConfirm(`⚠️ Còn ${nPend} thay đổi CHƯA gửi lên Cloud (mạng chậm hoặc mất mạng).\n\nĐăng xuất bây giờ thì máy khác sẽ không thấy các số này, và số có thể mất khi xóa dữ liệu trình duyệt.\n\nVẫn ĐĂNG XUẤT?`, { okLabel: "Vẫn đăng xuất", cancelLabel: "Ở lại chờ gửi" });
-        if (!goOut) { try { updateCloudStatusUI(); } catch {} return false; }
+        if (!goOut) { try { updateCloudStatusUI(); } catch (e) { swallow(e, "05-login-gate-signout:435"); } return false; }
       }
       if (o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudPushInFlight || cloudInFlightKeys.size > 0)) {
-        try { renderTabs(); renderApp(); updateCloudStatusUI(); } catch {}
+        try { renderTabs(); renderApp(); updateCloudStatusUI(); } catch (e) { swallow(e, "05-login-gate-signout:438"); }
         showQuickToast("⚠️ Mạng đang gián đoạn — giữ phiên để tự gửi nốt số chốt lên Cloud!");
         try {
           uiAlert("⚠️ Đã in phiếu nhưng mạng Internet đang gián đoạn nên trạng thái chốt tiền chưa kịp đồng bộ lên Cloud.\n\nHệ thống tạm giữ đăng nhập để tự gửi nốt ngay khi có mạng lại.");
-        } catch {}
+        } catch (e) { swallow(e, "05-login-gate-signout:442"); }
         return false;
       }
     }
@@ -453,20 +454,20 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
       if (typeof stopActiveDevicesWatcher === "function") stopActiveDevicesWatcher();
       if (typeof stopLateSubmitWatcher === "function") stopLateSubmitWatcher();
       await Promise.race([Promise.resolve(stopDeviceStatusReporter()), new Promise(r => setTimeout(r, 1200))]);
-    } catch {}
+    } catch (e) { swallow(e, "05-login-gate-signout:456"); }
     try {
       if (fbAuth) await fbAuth.signOut();
-    } catch {}
+    } catch (e) { swallow(e, "05-login-gate-signout:459"); }
     // bản chiếu công khai theo ngày thuộc phiên cũ — bỏ đi để tài khoản kế tiếp không thấy dữ liệu chiếu cũ
     try {
       setCloudRemoteDayPublicCache({}); setCloudRemoteDaySlotProjCache({});
       setCloudRemoteDayStaffCache({}); setCloudRemoteDaySharedCache({});
       setCloudLastSlotSyncedMap({}); setCloudLastSlotCommittedTsMap({}); setCloudLastSharedSyncedMap({});
-    } catch {}
+    } catch (e) { swallow(e, "05-login-gate-signout:465"); }
     if (managerPreviewStaffMode) {
       setManagerPreviewStaffMode(false);
       if (previewSavedRealDbJson !== null) {
-        try { setDb(JSON.parse(previewSavedRealDbJson)); } catch {}
+        try { setDb(JSON.parse(previewSavedRealDbJson)); } catch (e) { swallow(e, "05-login-gate-signout:469"); }
         setPreviewSavedRealDbJson(null);
       }
       if (previewSavedUndoStack !== null) { setUndoHistoryStack(previewSavedUndoStack); setPreviewSavedUndoStack(null); }
@@ -481,7 +482,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
     // đăng xuất thì thoát luôn chế độ "QL làm thay NV" (trước đây người đăng nhập sau vẫn bị kẹt ở giao diện làm thay).
     if (typeof managerActAsStaffSlot !== "undefined" && managerActAsStaffSlot >= 0) {
       setManagerActAsStaffSlot(-1);
-      try { if (typeof renderActAsBanner === "function") renderActAsBanner(); } catch {}
+      try { if (typeof renderActAsBanner === "function") renderActAsBanner(); } catch (e) { swallow(e, "05-login-gate-signout:484"); }
     }
     setCloudUser(null);
     setCloudConnected(false);
@@ -507,7 +508,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
       }
       showQuickToast(o.toastMsg || "🔒 Đã đăng xuất & khóa màn hình!");
     } else {
-      try { renderTabs(); renderApp(); } catch {}
+      try { renderTabs(); renderApp(); } catch (e) { swallow(e, "05-login-gate-signout:510"); }
       showQuickToast(o.toastMsg || "🔒 Đã đăng xuất khỏi Firebase Cloud!");
     }
     return true;
@@ -517,7 +518,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
     : "Đăng xuất khỏi tài khoản Firebase Cloud?";
   if (typeof forceMsg === "string" && forceMsg) {
     const ok = await doSignOut();
-    try { uiAlert(forceMsg); } catch {}
+    try { uiAlert(forceMsg); } catch (e) { swallow(e, "05-login-gate-signout:520"); }
     return ok;
   }
   if (o.silent) return await doSignOut();
@@ -530,10 +531,10 @@ export async function autoSignOutPersonalStaffAfterPrint(staffName) {
   try {
     const askBd = document.getElementById("askPrintSlipModal");
     if (askBd) askBd.classList.remove("open");
-  } catch {}
+  } catch (e) { swallow(e, "05-login-gate-signout:533"); }
   try {
     if (typeof activeStaffSlipCtx !== "undefined" && activeStaffSlipCtx) closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal");
-  } catch {}
+  } catch (e) { swallow(e, "05-login-gate-signout:536"); }
   const label = staffName ? `${staffName} đã` : "Đã";
   return await signOutFirebaseCloud("", {
     silent: true,

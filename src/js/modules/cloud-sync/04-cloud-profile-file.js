@@ -14,8 +14,9 @@ import { saveCloudCfgToStorage } from "./01-cloud-config-core.js";
 import { sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
 import { signInFirebaseCloud, submitCloudGateLogin } from "./05-login-gate-signout.js";
 import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { lsRemove, swallow } from "../core/diag.js";
 
 
 // ==================== FILE CẤU HÌNH ĐĂNG NHẬP NHANH FIREBASE CLOUD ====================
@@ -69,7 +70,7 @@ export function parseCloudProfileText(rawText) {
   try {
     const obj = JSON.parse(txt);
     if (obj && typeof obj === "object" && !Array.isArray(obj)) parsedJson = obj;
-  } catch {}
+  } catch (e) { swallow(e, "04-cloud-profile-file:72"); }
 
   let fbCfg = null;
   let email = "";
@@ -366,7 +367,7 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
     const cfgDiffers = !!(existingCfg && (existingCfg.databaseURL !== parsed.firebaseConfig.databaseURL || existingCfg.apiKey !== parsed.firebaseConfig.apiKey));
     if (cfgDiffers && !isRegionManager()) {
       shouldSaveCfg = false; // chỉ Admin được đổi kết nối Firebase của máy
-      try { showQuickToast("🛡️ Chỉ Admin được đổi kết nối Firebase — chỉ lấy Tên đăng nhập / Mật khẩu trong file"); } catch {}
+      try { showQuickToast("🛡️ Chỉ Admin được đổi kết nối Firebase — chỉ lấy Tên đăng nhập / Mật khẩu trong file"); } catch (e) { swallow(e, "04-cloud-profile-file:369"); }
     }
     if (shouldSaveCfg && sourceMode === "gate" && existingCfg && existingCfg.databaseURL && existingCfg.databaseURL !== parsed.firebaseConfig.databaseURL) {
       shouldSaveCfg = (await uiConfirm(
@@ -424,7 +425,7 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
   // Nếu đang đăng nhập tài khoản khác -> đăng xuất nhẹ trước khi tự đăng nhập tài khoản mới trong file
   if (cloudUser && parsed.email && finalPw) {
     detachCloudListeners();
-    try { if (fbAuth) await fbAuth.signOut(); } catch {}
+    try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "04-cloud-profile-file:427"); }
     setCloudUser(null);
     setCloudConnected(false);
   }
@@ -513,9 +514,9 @@ export function clearFirebaseConfig() {
     if (!(await uiConfirm("Tắt và xóa cấu hình Firebase Cloud trên thiết bị này? (Dữ liệu chốt tiền trên máy vẫn giữ nguyên)"))) return;
     detachCloudListeners();
     if (fbAuth && cloudUser) {
-      try { fbAuth.signOut(); } catch {}
+      try { fbAuth.signOut(); } catch (e) { swallow(e, "04-cloud-profile-file:516"); }
     }
-    localStorage.removeItem(CLOUD_CFG_STORAGE_KEY);
+    lsRemove(CLOUD_CFG_STORAGE_KEY);
     setCloudUser(null);
     setCloudConnected(false);
     updateCloudStatusUI();

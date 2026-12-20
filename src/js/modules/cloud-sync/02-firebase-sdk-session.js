@@ -9,6 +9,7 @@ import { getAuthConfig } from "../print-export-storage/05-file-password.js";
 import { getStaffAuthConfig } from "../print-export-storage/06-staff-password.js";
 import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js";
 import { toroiApi } from "../core/toroi-bridge.js";
+import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 
 // Nạp Firebase SDK, cấu hình Cloud đã lưu, chế độ giữ phiên đăng nhập (máy chung / máy cá nhân), thông báo lỗi Auth,
 // và dựng nội dung 2 nút bảo mật (security / securityPublic). (V16.1: phần gộp số đã chuyển sang lõi thuần, nay là src/js/modules/pure/sync-core.js)
@@ -23,9 +24,9 @@ export function getSavedCloudConfig() {
         if (ep && ep.apiKey && ep.databaseURL) emb = ep;
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "02-firebase-sdk-session:26"); }
   try {
-    const raw = localStorage.getItem(CLOUD_CFG_STORAGE_KEY);
+    const raw = lsGet(CLOUD_CFG_STORAGE_KEY);
     if (raw) {
       const parsed = decodeCloudCfgFromStorage(raw);
       if (parsed && parsed.apiKey && parsed.databaseURL) {
@@ -38,7 +39,7 @@ export function getSavedCloudConfig() {
         return parsed;
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "02-firebase-sdk-session:41"); }
   // Kiểm tra cấu hình nhúng sẵn trong file index.html (khi triển khai lên Web Netlify)
   return emb;
 }
@@ -58,7 +59,7 @@ export function parseFirebaseConfigInput(rawText, dbUrlOverride, storeIdInput) {
     if (asJson && typeof asJson === "object") {
       keys.forEach(k => { if (asJson[k]) cfg[k] = String(asJson[k]).trim(); });
     }
-  } catch {}
+  } catch (e) { swallow(e, "02-firebase-sdk-session:61"); }
   // Nếu là đoạn JS copy thẳng từ Firebase Console -> trích xuất chính xác từng trường
   keys.forEach(k => {
     if (cfg[k]) return;
@@ -204,7 +205,7 @@ export async function getFirebaseAppCheckToken(forceRefresh) {
 }
 
 export function isCloudSharedMachinePref() {
-  try { return localStorage.getItem(CLOUD_SHARED_MACHINE_KEY) === "1"; } catch { return false; }
+  try { return lsGet(CLOUD_SHARED_MACHINE_KEY) === "1"; } catch { return false; }
 }
 export function syncCloudSharedMachineCheckboxes() {
   const on = isCloudSharedMachinePref();
@@ -215,9 +216,9 @@ export function syncCloudSharedMachineCheckboxes() {
 }
 export function setCloudSharedMachinePref(on) {
   try {
-    if (on) localStorage.setItem(CLOUD_SHARED_MACHINE_KEY, "1");
-    else localStorage.removeItem(CLOUD_SHARED_MACHINE_KEY);
-  } catch {}
+    if (on) lsSetStrict(CLOUD_SHARED_MACHINE_KEY, "1");
+    else lsRemove(CLOUD_SHARED_MACHINE_KEY);
+  } catch (e) { swallow(e, "02-firebase-sdk-session:220"); }
   syncCloudSharedMachineCheckboxes();
 }
 
@@ -231,7 +232,7 @@ export async function applySafeFirebasePersistence(preferSession) {
       await fbAuth.setPersistence(P[mode]);
       setCloudAuthPersistenceMode(mode);
       return mode;
-    } catch {}
+    } catch (e) { swallow(e, "02-firebase-sdk-session:234"); }
   }
   return "";
 }

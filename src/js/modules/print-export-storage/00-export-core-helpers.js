@@ -18,8 +18,9 @@ import { callChunkFn, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-lo
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { showQuickToast } from "./03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { hasMeaningfulData } from "./07-folder-sync-portable.js";
+import { lsGet, swallow } from "../core/diag.js";
 
 export function getStaffFullDisplayName(st, idx) {
   if (!st) return "";
@@ -68,7 +69,7 @@ export function getHandoverActiveStaffIndices(dayNum) {
 }
 
 export function isAutoPruneOldMonthsEnabled() {
-  try { return localStorage.getItem(AUTO_PRUNE_PREF_KEY) !== "0"; } catch { return true; }
+  try { return lsGet(AUTO_PRUNE_PREF_KEY) !== "0"; } catch { return true; }
 }
 export function setAutoPruneOldMonthsEnabled(enabled) {
   safeStorageSet(AUTO_PRUNE_PREF_KEY, enabled ? "1" : "0");
@@ -89,7 +90,7 @@ export function monthAgeInMonths(mk, refDate) {
 }
 
 export function readJsonLS(key, fallback) {
-  try { const v = JSON.parse(localStorage.getItem(key) || "null"); return (v && typeof v === "object") ? v : fallback; } catch { return fallback; }
+  try { const v = JSON.parse(lsGet(key) || "null"); return (v && typeof v === "object") ? v : fallback; } catch { return fallback; }
 }
 export function getMonthBackupLog() { return readJsonLS(MONTH_BACKUP_LOG_KEY, {}); }
 export function markMonthBackedUp(mk, localOnly) {
@@ -102,17 +103,17 @@ export function markMonthBackedUp(mk, localOnly) {
       db[mk].backedUpAt = ts;
       saveDB(`${mk}/meta`);
     }
-  } catch (e) {}
+  } catch (e) { swallow(e, "00-export-core-helpers:105"); }
 }
 export function isMonthBackedUp(mk) {
   if (getMonthBackupLog()[mk]) {
     if (!monthBackupMigrated.has(mk) && db && db[mk] && !(Number(db[mk].backedUpAt) > 0) && !isStaffCloudAccount()) {
       monthBackupMigrated.add(mk);
-      setTimeout(() => { try { if (!(Number(db[mk].backedUpAt) > 0)) { db[mk].backedUpAt = getMonthBackupLog()[mk] || Date.now(); saveDB(`${mk}/meta`); } } catch (e) {} }, 0);
+      setTimeout(() => { try { if (!(Number(db[mk].backedUpAt) > 0)) { db[mk].backedUpAt = getMonthBackupLog()[mk] || Date.now(); saveDB(`${mk}/meta`); } } catch (e) { swallow(e, "00-export-core-helpers:111"); } }, 0);
     }
     return true;
   }
-  try { if (db && db[mk] && Number(db[mk].backedUpAt) > 0) { markMonthBackedUp(mk, true); return true; } } catch (e) {}
+  try { if (db && db[mk] && Number(db[mk].backedUpAt) > 0) { markMonthBackedUp(mk, true); return true; } } catch (e) { swallow(e, "00-export-core-helpers:115"); }
   return false;
 }
 export async function checkMonthBackedUpOnCloud(mk) {
@@ -124,7 +125,7 @@ export async function checkMonthBackedUpOnCloud(mk) {
     const meta = typeof v === "string" ? JSON.parse(v) : null;
     if (meta && Number(meta.backedUpAt) > 0) { markMonthBackedUp(mk, true); renderMonthBackupBanner(); }
     if (meta && Number(meta.prunedAt) > 0 && db && db[mk]) { db[mk].prunedAt = Number(meta.prunedAt); }
-  } catch (e) {}
+  } catch (e) { swallow(e, "00-export-core-helpers:127"); }
 }
 export async function confirmMonthAlreadyBackedUp() {
   const mk = monthBackupBannerTarget;
@@ -234,7 +235,7 @@ export function renderMonthBackupBanner() {
   const needPrev = prevHasData && !isMonthBackedUp(prevMk);
   if (needPrev && !monthHasLocalData(prevMk)) checkMonthBackedUpOnCloud(prevMk);
   const todayStr = vnDateParts(nowMs).isoDate;
-  const snoozed = localStorage.getItem(MONTH_BACKUP_SNOOZE_KEY) === todayStr;
+  const snoozed = lsGet(MONTH_BACKUP_SNOOZE_KEY) === todayStr;
   const unprunedOld = est.oldMonths.filter(k => !(db && db[k] && Number(db[k].prunedAt) > 0));
   if (pruneBtn) pruneBtn.style.display = unprunedOld.length ? "inline-flex" : "none";
 

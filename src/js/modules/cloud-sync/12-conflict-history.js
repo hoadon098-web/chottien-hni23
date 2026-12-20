@@ -17,9 +17,10 @@ import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloud
 import { cloudPendingDirtyKeys } from "../state/core.js";
 import { cloudServerRole, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { getMonthKey, safeStorageSet } from "../core/01-core-dialogs-state.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
+import { lsGet, swallow } from "../core/diag.js";
 
 export const CONFLICT_LOCAL_KEEP = 30;
 export const HISTORY_KEEP_PER_DAY = 40;
@@ -100,7 +101,7 @@ export function noteRemoteMergeConflicts(mk, dk, baseObj, localObj, remoteObj, s
 }
 
 // ---------- Huy hiệu "⚠️ Xung đột" trên thanh đầu trang ----------
-function readSeenTs() { return Number(localStorage.getItem(CLOUD_CONFLICT_SEEN_KEY) || 0) || 0; }
+function readSeenTs() { return Number(lsGet(CLOUD_CONFLICT_SEEN_KEY) || 0) || 0; }
 export function getAllConflictRecords() {
   const byId = new Map();
   for (const r of getCloudConflictBackups()) if (r && r.mk) byId.set(r.id || `${r.mk}_${r.dk}_${r.ts}`, { ...r, src: "local" });
@@ -145,7 +146,7 @@ export async function loadCloudConflictRecords() {
       for (const [id, n] of Object.entries(val)) {
         if (!n || typeof n !== "object") continue;
         let day = null;
-        try { day = n.day ? JSON.parse(n.day) : null; } catch {}
+        try { day = n.day ? JSON.parse(n.day) : null; } catch (e) { swallow(e, "12-conflict-history:148"); }
         out.push({ id, mk: k, dk: String(n.dk || ""), ts: Number(n.at) || 0, time: vnTime(n.at), reason: String(n.reason || ""), who: String(n.by || ""), kind: n.kind === "conflict" ? "conflict" : "backup", cells: unpackDayCells(n.cells), day });
       }
     } catch (err) { console.warn("Không đọc được bản xung đột trên Cloud:", err); }
@@ -184,7 +185,7 @@ export function noteManagerDayCommitted(item, finalMergedStr) {
   try {
     const base = item.baseStr ? JSON.parse(item.baseStr) : {};
     let merged = null;
-    try { merged = extractDayForCloud(JSON.parse(finalMergedStr)); } catch {}
+    try { merged = extractDayForCloud(JSON.parse(finalMergedStr)); } catch (e) { swallow(e, "12-conflict-history:187"); }
     const changes = diffDayCells(base, item.localObj).filter(c => !merged || readDayCell(merged, c) === c.to);
     appendDayHistoryEntry(item.mk, item.dk, changes, "ql");
   } catch (e) { console.warn("noteManagerDayCommitted", e); }
@@ -208,7 +209,7 @@ export function pendingCloudCount() {
     cloudForceOverwriteKeys.forEach(k => { if (k && k !== "__ALL__") keys.add(k); });
   }
   if (typeof readPendingResetMonths === "function") {
-    try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch {}
+    try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch (e) { swallow(e, "12-conflict-history:211"); }
   }
   if (keys.size > 0) return keys.size;
   if (hasAll || cloudPushInFlight || cloudPushNeedsRetry) return 1;
@@ -265,7 +266,7 @@ async function listStoreBranchMonthKeys(storeId, branch) {
           return [];
         }
       }
-    } catch {}
+    } catch (e) { swallow(e, "12-conflict-history:268"); }
   }
   try {
     const snap = await fbDb.ref(`stores/${storeId}/${branch}`).once("value");

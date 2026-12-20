@@ -1,5 +1,6 @@
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { hniPrintViaPdf, snapshotPrintPage } from "./10-print-pdf.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== NÚT IN TRÊN ĐIỆN THOẠI ====================
 // window.print() bị trình duyệt bỏ qua KHÔNG báo lỗi khi:
@@ -90,7 +91,7 @@ export function hniRequestPrint() {
     window.removeEventListener("afterprint", mark);
     window.removeEventListener("blur", mark);
     document.removeEventListener("visibilitychange", onVis);
-    try { if (mql && mql.removeEventListener) mql.removeEventListener("change", onMql); } catch (e) {}
+    try { if (mql && mql.removeEventListener) mql.removeEventListener("change", onMql); } catch (e) { swallow(e, "09-mobile-print:93"); }
   };
   let failed = false;
   try {

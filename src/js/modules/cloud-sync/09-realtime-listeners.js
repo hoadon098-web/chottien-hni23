@@ -18,7 +18,8 @@ import { pushDirtyChangesToCloud, scheduleCloudDirtySync } from "./11-push-dirty
 import { hasRetryablePendingPruneMonths } from "./11b-push-batch.js";
 import { renderCloudVersionBanner } from "./05-login-gate-signout.js";
 import { updateAuthButtons } from "../print-export-storage/05-file-password.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { swallow } from "../core/diag.js";
 
 // Gắn các bộ nghe realtime của Firebase cho tháng đang xem.
 // Thứ tự: (A) bộ nghe kết nối/bảo mật/phiên bản/vòng thử lại (gắn 1 lần cho cả phiên),
@@ -62,7 +63,7 @@ export function attachCloudSessionWatchers(storeId) {
     try {
       setCloudServerTimeOffsetRef(fbDb.ref(".info/serverTimeOffset"));
       cloudServerTimeOffsetRef.on("value", sn => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); });
-    } catch {}
+    } catch (e) { swallow(e, "09-realtime-listeners:65"); }
   }
   // 1. Theo dõi trạng thái kết nối mạng thật với Firebase (.info/connected)
   if (!cloudConnRef) {
@@ -119,7 +120,7 @@ export function attachCloudSessionWatchers(storeId) {
       setCloudLastSyncTimeStr(new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }));
       updateAuthButtons();
       updateCloudStatusUI();
-    } catch {} finally {
+    } catch (e) { swallow(e, "09-realtime-listeners:122"); } finally {
       setCloudApplyingRemote(false);
     }
   };
@@ -164,10 +165,10 @@ export function switchCloudListenMonth(mk, isStaffRole) {
     if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); setCloudSyncTimer(null); }
     pushDirtyChangesToCloud(true);
   }
-  if (cloudMonthMetaRef) { try { cloudMonthMetaRef.off(); } catch {} setCloudMonthMetaRef(null); }
-  if (cloudMonthDaysRef) { try { cloudMonthDaysRef.off(); } catch {} setCloudMonthDaysRef(null); }
-  if (cloudMonthDayStaffRef) { try { cloudMonthDayStaffRef.off(); } catch {} setCloudMonthDayStaffRef(null); }
-  if (cloudMonthDaySharedRef) { try { cloudMonthDaySharedRef.off(); } catch {} setCloudMonthDaySharedRef(null); }
+  if (cloudMonthMetaRef) { try { cloudMonthMetaRef.off(); } catch (e) { swallow(e, "09-realtime-listeners:167"); } setCloudMonthMetaRef(null); }
+  if (cloudMonthDaysRef) { try { cloudMonthDaysRef.off(); } catch (e) { swallow(e, "09-realtime-listeners:168"); } setCloudMonthDaysRef(null); }
+  if (cloudMonthDayStaffRef) { try { cloudMonthDayStaffRef.off(); } catch (e) { swallow(e, "09-realtime-listeners:169"); } setCloudMonthDayStaffRef(null); }
+  if (cloudMonthDaySharedRef) { try { cloudMonthDaySharedRef.off(); } catch (e) { swallow(e, "09-realtime-listeners:170"); } setCloudMonthDaySharedRef(null); }
   if (typeof detachStaffActiveSlotListeners === "function") detachStaffActiveSlotListeners();
   setCloudActiveListenMonth(mk);
   setCloudActiveListenIsStaff(isStaffRole);

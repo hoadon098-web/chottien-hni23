@@ -110,6 +110,14 @@ const rules = {
   "no-unreachable": "error",
   "no-self-assign": "error"
 };
+// V21.4: code nguồn (module + Worker) cấm khối rỗng, kể cả catch rỗng — lỗi bỏ qua phải gọi swallow(e, "chỗ")
+// (src/js/modules/core/diag.js) hoặc có chú thích giải thích. Không áp cho bundle đã nén.
+const srcRules = { ...rules, "no-empty": ["error", { allowEmptyCatch: false }] };
+// V21.4: module không gọi localStorage trực tiếp — dùng lsGet / lsSet / lsSetStrict / lsRemove / lsKeys trong core/diag.js.
+const LS_MSG = "Dùng lsGet / lsSet / lsSetStrict / lsRemove / lsKeys từ core/diag.js (xử lý lỗi bộ nhớ thống nhất).";
+const moduleRules = { ...srcRules, "no-alert": "error",
+  "no-restricted-globals": ["error", { name: "localStorage", message: LS_MSG }],
+  "no-restricted-properties": ["error", { object: "window", property: "localStorage", message: LS_MSG }, { object: "globalThis", property: "localStorage", message: LS_MSG }] };
 const browserGlobals = {
   ...globals.browser,
   // Thư viện nạp động / từ Firebase SDK; hộp thoại gắn lên window (modules/core); API của app cho script ngoài
@@ -128,10 +136,11 @@ const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: [
     { files: ["**/*.js"], ignores: ["src/js/modules/**"], languageOptions: { ecmaVersion: 2023, sourceType: "script", globals: browserGlobals }, rules },
-    { files: ["src/js/modules/pure/**/*.js"], languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: pureModuleGlobals }, rules },
+    { files: ["src/js/modules/pure/**/*.js"], languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: pureModuleGlobals }, rules: srcRules },
     // V18.4: module dùng hộp thoại riêng (core/ui-dialogs.js: uiAlert / uiConfirm / uiPrompt), không dùng alert/confirm/prompt của trình duyệt.
-    { files: ["src/js/modules/**/*.js"], ignores: ["src/js/modules/pure/**"], languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: moduleGlobals }, rules: { ...rules, "no-alert": "error" } },
-    { files: ["worker/**/*.js"], languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: { ...globals.serviceworker, ...globals.node } }, rules }
+    { files: ["src/js/modules/**/*.js"], ignores: ["src/js/modules/pure/**"], languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: moduleGlobals }, rules: moduleRules },
+    { files: ["src/js/modules/core/diag.js"], rules: { "no-restricted-globals": "off" } },
+    { files: ["worker/**/*.js"], languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: { ...globals.serviceworker, ...globals.node } }, rules: srcRules }
   ]
 });
 

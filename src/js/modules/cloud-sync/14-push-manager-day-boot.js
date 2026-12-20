@@ -20,7 +20,8 @@ import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sy
 import { noteManagerDayCommitted, recordDayCellConflicts } from "./12-conflict-history.js";
 import { onCloudAuthenticated } from "./10-pull-auth.js";
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { swallow } from "../core/diag.js";
 
 const dayPushAttemptGenMap = new Map();
 const dayPushCommitGenMap = new Map();
@@ -146,7 +147,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     cloudPendingDirtyKeys.delete(item.key);
     cloudForceOverwriteKeys.delete(item.key);
     cloudSoftForceKeys.delete(item.key);
-    try { clearStaffPendingSlots(item.mk, item.dk); } catch {}
+    try { clearStaffPendingSlots(item.mk, item.dk); } catch (e) { swallow(e, "14-push-manager-day-boot:149"); }
     pushCtx.anyBaseAbsorbed = true;
     return;
   }
@@ -158,7 +159,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     const effectivePruneLocked = isExplicitPendingPrune || (isStalePrunedLocal && !lockedRemoteHasPostPrune);
     let baseObjForDiff = null;
     if (effectivePruneLocked && item.baseStr) {
-      try { baseObjForDiff = JSON.parse(item.baseStr); } catch {}
+      try { baseObjForDiff = JSON.parse(item.baseStr); } catch (e) { swallow(e, "14-push-manager-day-boot:161"); }
     }
     const localChangedBizVsBase = !effectivePruneLocked || !baseObjForDiff || hasManagerBusinessDayDiff(item.localObj, baseObjForDiff, true);
     if (localChangedBizVsBase && hasManagerBusinessDayDiff(item.localObj, lockedRemoteObj, effectivePruneLocked)) {
@@ -183,7 +184,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     } else {
       cloudPendingDirtyKeys.delete(item.key);
     }
-    try { clearStaffPendingSlots(item.mk, item.dk); } catch {}
+    try { clearStaffPendingSlots(item.mk, item.dk); } catch (e) { swallow(e, "14-push-manager-day-boot:186"); }
     cloudForceOverwriteKeys.delete(item.key);
     cloudSoftForceKeys.delete(item.key);
     pushCtx.needUiRefresh = true;
@@ -197,11 +198,11 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     try {
       const dSnap = (txRes.snapshot && typeof txRes.snapshot.val === "function") ? txRes.snapshot.val() : null;
       cloudLastDayCommittedTsMap[item.key] = Number(dSnap?.updatedAt) > 0 ? Math.round(Number(dSnap.updatedAt)) : getCloudNowMs();
-    } catch {}
+    } catch (e) { swallow(e, "14-push-manager-day-boot:200"); }
     const myCommitGen = (dayPushCommitGenMap.get(item.key) || 0) + 1;
     dayPushCommitGenMap.set(item.key, myCommitGen);
     const txStartCommittedTs = Number(cloudLastDayCommittedTsMap[item.key]) || 0;
-    try { clearStaffPendingSlots(item.mk, item.dk); } catch {}
+    try { clearStaffPendingSlots(item.mk, item.dk); } catch (e) { swallow(e, "14-push-manager-day-boot:204"); }
     cloudForceOverwriteKeys.delete(item.key);
     cloudSoftForceKeys.delete(item.key);
     pushCtx.committedDayKeys.add(item.key);
@@ -349,7 +350,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         );
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "14-push-manager-day-boot:352"); }
 }
 
 // Sau khi Quản lý ghi xong: nếu trong lúc đẩy máy này đã sửa tiếp thì gộp 3 chiều lại và hẹn đẩy lần nữa;
@@ -372,7 +373,7 @@ export function reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr,
         pushCtx.needUiRefresh = true;
         cloudPendingDirtyKeys.add(item.key);
         setCloudPushNeedsRetry(true);
-      } catch {}
+      } catch (e) { swallow(e, "14-push-manager-day-boot:375"); }
     } else {
       cloudPendingDirtyKeys.delete(item.key);
       if (mergedDiffersFromLocal) {
@@ -382,7 +383,7 @@ export function reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr,
           db[item.mk].days[item.dk] = mergedObj;
           persistDbToLocalStorage();
           pushCtx.needUiRefresh = true;
-        } catch {}
+        } catch (e) { swallow(e, "14-push-manager-day-boot:385"); }
       }
     }
   } else {
@@ -393,7 +394,7 @@ export function reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr,
 export function attachCloudAuthStateListener(onFirstAuth) {
   if (!fbAuth) return;
   if (fbAuthUnsubscribe) {
-    try { fbAuthUnsubscribe(); } catch {}
+    try { fbAuthUnsubscribe(); } catch (e) { swallow(e, "14-push-manager-day-boot:396"); }
     setFbAuthUnsubscribe(null);
   }
   let bootDone = false;

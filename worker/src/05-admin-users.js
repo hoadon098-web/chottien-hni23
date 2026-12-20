@@ -28,7 +28,7 @@ export async function appendAuditLogServer(env, accessToken, storeId, action, de
         via: "cloudflare-worker"
       }
     }, deps);
-  } catch {}
+  } catch (e) { console.warn("ghi audit admin lỗi", e && e.message); }
 }
 
 /**

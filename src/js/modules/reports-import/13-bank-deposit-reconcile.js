@@ -5,7 +5,7 @@ import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { safeRenderApp } from "../data-mutations/04-data-mutations.js";
 import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
@@ -17,6 +17,7 @@ import { isCrmDepositAcc, parseCkDvBankReport, stripAccentsVN } from "../pure/re
 import { readReportFileToText } from "./03-smart-import.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ===== ĐỐI CHIẾU TIỀN NỘP NGÂN HÀNG (giấy nộp MB ↔ sao kê "Báo cáo chi tiết số dư tài khoản ngân hàng") =====
 // • Quản lý nạp 1 hoặc nhiều file sao kê (nhiều ngày) của TK Bán máy và/hoặc TK Dịch vụ.
@@ -144,7 +145,7 @@ export function getNextMonthHolidaySet(year, month) {
   try {
     const nm = (typeof db === "object" && db) ? db[`${nY}-${String(nM).padStart(2, "0")}`] : null;
     if (nm && Array.isArray(nm.holidays)) nm.holidays.forEach(h => { const n = Number(h); if (Number.isInteger(n)) set.add(n); });
-  } catch {}
+  } catch (e) { swallow(e, "13-bank-deposit-reconcile:147"); }
   return set;
 }
 export function getNextBankDepositDay(dayNum, metaFn, year, month, nextHolidaysOpt) {
@@ -563,7 +564,7 @@ export function saveBankRecPendingFiles() {
   setBankRecPendingFiles([]);
   saveDB(`${getMonthKey()}/meta`);
   renderBankReconcileBody();
-  try { safeRenderApp(); } catch {}
+  try { safeRenderApp(); } catch (e) { swallow(e, "13-bank-deposit-reconcile:566"); }
   showQuickToast(`🏦 Đã lưu ${res.added} khoản nộp mới${res.skipped ? ` • bỏ qua ${res.skipped} khoản ngoài tháng ${currentMonth}` : ""}`);
   if (res.truncated) uiAlert(`⚠️ Tháng này vượt quá ${BANK_DEP_MAX_ITEMS} khoản nộp — ${res.truncated} khoản cuối KHÔNG được lưu, kết quả đối chiếu các ngày cuối có thể thiếu.\nHãy xóa sao kê đã nạp của tháng rồi chỉ nạp các file cần đối chiếu.`);
 }
@@ -580,7 +581,7 @@ export async function clearBankDepsForMonth() {
   m.bankDeps = null;
   saveDB(`${getMonthKey()}/meta`);
   renderBankReconcileBody();
-  try { safeRenderApp(); } catch {}
+  try { safeRenderApp(); } catch (e) { swallow(e, "13-bank-deposit-reconcile:583"); }
 }
 
 // Dòng trạng thái ngắn ngay trên Mục V của từng ngày (chỉ Quản lý, chỉ khi tháng đã nạp sao kê)

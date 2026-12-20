@@ -12,6 +12,7 @@ import { persistDbToLocalStorage } from "../core/01-core-dialogs-state.js";
 import { isValidDayKey } from "../pure/data-sanitize.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply.js";
+import { swallow } from "../core/diag.js";
 
 // Bước 0b: chia việc của lượt đẩy. Mục ghi đè cứng (làm lại tháng, khôi phục, xóa trắng ngày) gom vào 1 lệnh update
 // (pushCtx.batch*); còn lại trả về để ghi từng mục bằng transaction có gộp 3 chiều.
@@ -154,7 +155,7 @@ export async function pushManagerMetaItemToCloud(pushCtx, item) {
     cloudForceOverwriteKeys.delete(item.key);
     clearPendingDirtyMetaMonth(item.mk);
     deleteRecentlyResetMetaBase(item.mk);
-    try { pushCtx.syncedProjMetas[item.mk] = JSON.parse(finalMergedMetaStr); } catch {}
+    try { pushCtx.syncedProjMetas[item.mk] = JSON.parse(finalMergedMetaStr); } catch (e) { swallow(e, "11b-push-batch:157"); }
     pushCtx.anySucceeded = true;
     if (managerPreviewStaffMode) {
       setPreviewDeferredCloudPull(true);
@@ -169,7 +170,7 @@ export async function pushManagerMetaItemToCloud(pushCtx, item) {
           persistDbToLocalStorage();
           pushCtx.needUiRefresh = true;
           setCloudPushNeedsRetry(true);
-        } catch {}
+        } catch (e) { swallow(e, "11b-push-batch:172"); }
       } else {
         cloudPendingDirtyKeys.delete(item.key);
         if (mergedDiffersFromLocal) {
@@ -177,7 +178,7 @@ export async function pushManagerMetaItemToCloud(pushCtx, item) {
             Object.assign(db[item.mk], JSON.parse(finalMergedMetaStr));
             persistDbToLocalStorage();
             pushCtx.needUiRefresh = true;
-          } catch {}
+          } catch (e) { swallow(e, "11b-push-batch:180"); }
         }
       }
     } else {

@@ -8,7 +8,7 @@ import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portabl
 import { cleanIdStr } from "../pure/data-sanitize.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { displayLoginName } from "./02-roles-login-session.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { fmt } from "../pure/format-vn.js";
 import { fmtBytesVN } from "../print-export-storage/00-export-core-helpers.js";
 import { callChunkFn } from "../core/chunk-loader.js";
@@ -17,6 +17,7 @@ import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-
 import { auditLog, lateSubmitItemContentKey, localDateKey, maybeRunDailyCloudBackup, openV751Modal, renderLateSubmitChip, visibleLateSubmitKeys } from "./04-late-submits-audit-backup.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { getSwallowedErrors, swallow } from "../core/diag.js";
 
 export function lateSubmitSummary(it) {
   try {
@@ -55,7 +56,7 @@ export function downloadLateSubmit(k) {
   const it = lateSubItems[k];
   if (!it) return;
   let pretty = it.payload;
-  try { pretty = JSON.stringify({ tu: it.by, luc: it.ts, thang: it.mk, ngay: it.dk, lyDo: it.reason, duLieuNgay: JSON.parse(it.payload) }, null, 2); } catch {}
+  try { pretty = JSON.stringify({ tu: it.by, luc: it.ts, thang: it.mk, ngay: it.dk, lyDo: it.reason, duLieuNgay: JSON.parse(it.payload) }, null, 2); } catch (e) { swallow(e, "04b-audit-backup-modals:58"); }
   downloadBlobFile(pretty, `So_gui_sau_khoa_so_${it.mk}_ngay${it.dk}_${displayLoginName(it.by || "").replace(/[^a-z0-9._-]/gi, "_")}.json`, "application/json;charset=utf-8");
 }
 
@@ -90,7 +91,7 @@ export async function resolveLateSubmit(k) {
     await markLateSubmitsDoneOnCloud([k]);
     delete lateSubItems[k];
     renderLateSubmitChip();
-    try { auditLog("Xử lý số gửi sau khóa sổ", `${displayLoginName(it.by || "")} • Ngày ${it.dk}/${it.mk}`); } catch {}
+    try { auditLog("Xử lý số gửi sau khóa sổ", `${displayLoginName(it.by || "")} • Ngày ${it.dk}/${it.mk}`); } catch (e) { swallow(e, "04b-audit-backup-modals:93"); }
   } catch (err) {
     uiAlert("✖ Không xóa được: " + (err && err.message ? err.message : err));
   } finally {
@@ -110,7 +111,7 @@ export async function resolveAllLateSubmits() {
     await markLateSubmitsDoneOnCloud(keys);
     keys.forEach(k => delete lateSubItems[k]);
     renderLateSubmitChip();
-    try { auditLog("Xử lý tất cả số gửi sau khóa sổ", `${keys.length} mục`); } catch {}
+    try { auditLog("Xử lý tất cả số gửi sau khóa sổ", `${keys.length} mục`); } catch (e) { swallow(e, "04b-audit-backup-modals:113"); }
     showQuickToast(`✅ Đã xử lý ${keys.length} mục gửi sau khóa sổ`);
   } catch (err) {
     uiAlert("✖ Không xóa được: " + (err && err.message ? err.message : err));
@@ -329,6 +330,16 @@ export function groupClientErrors(rows) {
   return Array.from(map.values()).sort((a, b) => b.last - a.last);
 }
 
+// V21.4: lỗi bị bỏ qua có chủ đích trên CHÍNH máy này (swallow trong core/diag.js) — không gửi lên Cloud, chỉ để chẩn đoán.
+export function renderSwallowedErrorsHtml() {
+  const list = getSwallowedErrors().sort((a, b) => b.last - a.last).slice(0, 30);
+  if (!list.length) return `<div class="cfg-muted" style="margin-top:10px;">Máy này: chưa có lỗi nào bị bỏ qua.</div>`;
+  return `<details style="margin-top:10px;"><summary>🔎 Máy này: ${list.length} lỗi đã bỏ qua (không ảnh hưởng dữ liệu, dùng để chẩn đoán)</summary>
+    <div style="overflow:auto; max-height:30vh;"><table class="rr-table"><thead><tr><th>Chỗ</th><th>Số lần</th><th>Lỗi</th></tr></thead><tbody>${
+      list.map(it => `<tr><td style="font-size:12px;">${escXml(it.where)}</td><td class="center">${it.count}</td><td style="white-space:normal; word-break:break-word; font-size:12px;">${escXml(it.msg)}</td></tr>`).join("")
+    }</tbody></table></div></details>`;
+}
+
 export async function openClientErrorLog() {
   if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước."); return; }
   if (isRealStaffAccount()) { blockIfStaffCloudAccount("Xem lỗi trên các máy"); return; }
@@ -341,7 +352,7 @@ export async function openClientErrorLog() {
     snap.forEach(ch => { rows.push(ch.val() || {}); });
     const groups = groupClientErrors(rows);
     if (!groups.length) {
-      setHtml(body, `<div class="cfg-muted">✅ Chưa có lỗi nào được ghi nhận trên các máy.</div>`);
+      setHtml(body, `<div class="cfg-muted">✅ Chưa có lỗi nào được ghi nhận trên các máy.</div>${renderSwallowedErrorsHtml()}`);
       return;
     }
     setHtml(body, `
@@ -352,7 +363,7 @@ export async function openClientErrorLog() {
           <td style="white-space:normal; word-break:break-word;"><strong>${escXml(g.msg)}</strong>${g.where ? `<div class="cfg-muted" style="font-size:12px;">${escXml(g.where)}</div>` : ""}${g.stack ? `<details><summary style="font-size:12px;">Chi tiết</summary><pre style="white-space:pre-wrap; font-size:11px;">${escXml(g.stack)}</pre></details>` : ""}</td>
           <td style="white-space:normal; font-size:12px;">${escXml(Array.from(g.users).join(", "))}<div class="cfg-muted">${escXml(Array.from(g.vers).join(", "))}</div></td></tr>`).join("")
       }</tbody></table></div>
-      <div style="margin-top:10px; display:flex; justify-content:flex-end;"><button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" data-act-click="clearClientErrorLog()">🗑 Xóa hết (đã xử lý)</button></div>`);
+      <div style="margin-top:10px; display:flex; justify-content:flex-end;"><button type="button" class="btn-white btn-sm" style="border:1px solid #fca5a5; color:#b91c1c;" data-act-click="clearClientErrorLog()">🗑 Xóa hết (đã xử lý)</button></div>${renderSwallowedErrorsHtml()}`);
   } catch (err) {
     setHtml(body, `<div style="color:#b91c1c;">✖ Không đọc được danh sách lỗi: ${escXml(err && err.message ? err.message : String(err))}<br/>Kiểm tra đã đưa Rules mới nhất lên Firebase chưa.</div>`);
   }
@@ -367,7 +378,7 @@ export async function clearClientErrorLog() {
     const up = {};
     snap.forEach(ch => { up[ch.key] = null; });
     if (Object.keys(up).length) await fbDb.ref(`stores/${storeId}/clientErrors`).update(up);
-    try { auditLog("Xóa danh sách lỗi trên các máy", `${Object.keys(up).length} mục`); } catch {}
+    try { auditLog("Xóa danh sách lỗi trên các máy", `${Object.keys(up).length} mục`); } catch (e) { swallow(e, "04b-audit-backup-modals:370"); }
     openClientErrorLog();
   } catch (err) {
     uiAlert("Không xóa được: " + (err && err.message ? err.message : String(err)));

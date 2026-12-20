@@ -7,7 +7,7 @@ import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/
 import { isStaffCloudAccount, isStaffSelfEditActiveFor } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { renderApp } from "../render-views/02-render-views.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { fmt } from "../pure/format-vn.js";

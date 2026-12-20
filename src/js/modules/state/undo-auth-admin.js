@@ -2,6 +2,7 @@
 // Mỗi biến chỉ đổi được qua hàm set... đi kèm (module khác không gán được biến export).
 // Module khác import để đọc; muốn đổi thì gọi hàm set... tương ứng (gán thẳng biến import là lỗi của ngôn ngữ).
 import { LATE_SUBMIT_SENT_KEY } from "../pure/app-keys.js";
+import { lsGet, swallow } from "../core/diag.js";
 
 export let undoHistoryStack = [];
 export function setUndoHistoryStack(v) { return (undoHistoryStack = v); }
@@ -196,11 +197,11 @@ export function setUndoStaffSlotArrivalAt(v) { return (undoStaffSlotArrivalAt = 
 
 export let lateSubmitSent = (() => {
   try {
-    const arr = JSON.parse(localStorage.getItem(LATE_SUBMIT_SENT_KEY) || "[]");
+    const arr = JSON.parse(lsGet(LATE_SUBMIT_SENT_KEY) || "[]");
     if (Array.isArray(arr)) {
       return new Set(arr.filter(x => typeof x === "string" && x).slice(-120));
     }
-  } catch {}
+  } catch (e) { swallow(e, "undo-auth-admin:203"); }
   return new Set();
 })();
 export function setLateSubmitSent(v) { return (lateSubmitSent = v); }

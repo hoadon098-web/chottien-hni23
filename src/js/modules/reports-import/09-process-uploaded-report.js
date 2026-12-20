@@ -6,7 +6,8 @@ import { CARD_RULES, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TYPES } from "../pure
 import { clampImportMoneyInt, isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-text.js";
 import { detectReportDateFromText } from "../pure/report-date.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
-import { matchCcqPairs, openExtraStaffModal, routeManagerImportOrReconcile } from "./06-import-commit.js";
+import { matchCcqPairs, routeManagerImportOrReconcile } from "./06-import-commit.js";
+import { openExtraStaffModal } from "./06b-extra-staff-modal.js";
 import { commitImportPayload, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 import { currentMonth, currentYear, uploadContext } from "../state/core.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -27,7 +28,7 @@ import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
 import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 
 export async function processUploadedReportInner() {

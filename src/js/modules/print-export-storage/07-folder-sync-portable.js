@@ -6,7 +6,8 @@ import { applyCloudRoleBodyClass, isReportRowsLocked, setReportRowsLocked } from
 import { countUnsyncedDaysThisMonth } from "../undo-auth-admin/03-device-presence.js";
 import { getManagerEmailsList, saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { isRegionManager } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { autoSwitchToRestoredMonthIfNeeded, showQuickToast } from "./03-export-excel-json.js";
+import { autoSwitchToRestoredMonthIfNeeded } from "./03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { cancelScheduledCloudPush, pushDirtyChangesToCloud, scheduleCloudDirtySync, takeCloudPushRetryFlag } from "../cloud-sync/11-push-dirty.js";
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { cloudPendingDirtyKeys, db, setDb } from "../state/core.js";
@@ -23,6 +24,7 @@ import { managerPreviewStaffMode, setPreviewSavedRealDbJson } from "../state/und
 import { scheduleSafeRemoteUIRefresh } from "../cloud-sync/06-remote-apply.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { lsGet, lsRemove, swallow } from "../core/diag.js";
 
 // ==================== ĐỒNG BỘ THƯ MỤC, GHI NHỚ INDEXEDDB & ĐÓNG GÓI PORTABLE ====================
 
@@ -56,7 +58,7 @@ export async function saveStoredHandle(key, handle) {
       tx.onerror = () => resolve();
     }));
     idb.close();
-  } catch {}
+  } catch (e) { swallow(e, "07-folder-sync-portable:59"); }
 }
 
 export async function loadStoredHandle(key) {
@@ -87,7 +89,7 @@ export async function deleteStoredHandle(key) {
       tx.onerror = () => resolve();
     }));
     idb.close();
-  } catch {}
+  } catch (e) { swallow(e, "07-folder-sync-portable:90"); }
 }
 
 export function downloadBlobFile(content, filename, mime) {
@@ -195,7 +197,7 @@ export function applyFullSnapshot(parsed) {
         ...(parsed.auth.dailyMode === false ? { dailyMode: false } : { dailyMode: true })
       }));
     } else if (parsed.auth === null) {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+      lsRemove(AUTH_STORAGE_KEY);
     }
     if (parsed.staffAuth && typeof parsed.staffAuth === "object" && parsed.staffAuth.hash && parsed.staffAuth.salt) {
       safeStorageSet(STAFF_AUTH_STORAGE_KEY, JSON.stringify({
@@ -204,7 +206,7 @@ export function applyFullSnapshot(parsed) {
         hint: cleanTextCap(parsed.staffAuth.hint || "", 120)
       }));
     } else if (parsed.staffAuth === null) {
-      localStorage.removeItem(STAFF_AUTH_STORAGE_KEY);
+      lsRemove(STAFF_AUTH_STORAGE_KEY);
     }
     if (typeof parsed.lockReportRows === "boolean") setReportRowsLocked(parsed.lockReportRows, true);
     if (Array.isArray(parsed.customDepositors)) saveCustomDepositors(parsed.customDepositors, true);
@@ -226,8 +228,8 @@ export function loadEmbeddedSnapshotIfNewer() {
     if (!raw || raw === "{}") return;
     const snap = JSON.parse(raw);
     if (!snap || !snap.__hni23_snapshot || !snap.savedAt) return;
-    const localTs = Number(localStorage.getItem(SNAPSHOT_TS_KEY)) || 0;
-    const hasLocalData = !!localStorage.getItem(STORAGE_KEY) || !!localStorage.getItem(AUTH_STORAGE_KEY) || hasMeaningfulData(db);
+    const localTs = Number(lsGet(SNAPSHOT_TS_KEY)) || 0;
+    const hasLocalData = !!lsGet(STORAGE_KEY) || !!lsGet(AUTH_STORAGE_KEY) || hasMeaningfulData(db);
     if (!hasLocalData || snap.savedAt > localTs) {
       applyFullSnapshot(snap);
     }
@@ -238,12 +240,12 @@ export function loadEmbeddedSnapshotIfNewer() {
 
 export function flushAllPendingBeforeLeave(ev) {
   if (managerPreviewStaffMode) return; // Tuyệt đối không gửi dữ liệu test lên Cloud hoặc Local Server khi đóng tab!
-  try { flushActiveInputBeforeAction(); } catch {}
+  try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-folder-sync-portable:241"); }
   if (cancelScheduledCloudPush()) {
-    try { pushDirtyChangesToCloud(true); } catch {}
+    try { pushDirtyChangesToCloud(true); } catch (e) { swallow(e, "07-folder-sync-portable:243"); }
   } else if (cloudUser && fbDb && !cloudPushInFlight && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry)) {
     takeCloudPushRetryFlag();
-    try { pushDirtyChangesToCloud(true); } catch {}
+    try { pushDirtyChangesToCloud(true); } catch (e) { swallow(e, "07-folder-sync-portable:246"); }
   }
   if (folderSyncTimer) {
     clearTimeout(folderSyncTimer);
@@ -252,7 +254,7 @@ export function flushAllPendingBeforeLeave(ev) {
     if (localServerActive && typeof navigator.sendBeacon === "function") {
       try {
         navigator.sendBeacon("/api/save", new Blob([jsonText], { type: "application/json" }));
-      } catch {}
+      } catch (e) { swallow(e, "07-folder-sync-portable:255"); }
     }
   }
 }
@@ -315,8 +317,8 @@ export async function syncWithDirHandle(dirHandle, isAutoReconnect) {
     // File chưa tồn tại hoặc trống
   }
 
-  const localTs = Number(localStorage.getItem(SNAPSHOT_TS_KEY)) || 0;
-  const hasLocal = !!localStorage.getItem(STORAGE_KEY) || !!localStorage.getItem(AUTH_STORAGE_KEY);
+  const localTs = Number(lsGet(SNAPSHOT_TS_KEY)) || 0;
+  const hasLocal = !!lsGet(STORAGE_KEY) || !!lsGet(AUTH_STORAGE_KEY);
 
   if (folderSnap) {
     const folderIsNewer = !hasLocal || folderSnap.savedAt > localTs;
@@ -362,10 +364,10 @@ export async function syncWithFileHandle(fh, isAutoReconnect) {
       const parsed = JSON.parse(txt);
       if (parsed && typeof parsed === "object") fileSnap = parsed;
     }
-  } catch {}
+  } catch (e) { swallow(e, "07-folder-sync-portable:365"); }
 
-  const localTs = Number(localStorage.getItem(SNAPSHOT_TS_KEY)) || 0;
-  const hasLocal = !!localStorage.getItem(STORAGE_KEY) || !!localStorage.getItem(AUTH_STORAGE_KEY);
+  const localTs = Number(lsGet(SNAPSHOT_TS_KEY)) || 0;
+  const hasLocal = !!lsGet(STORAGE_KEY) || !!lsGet(AUTH_STORAGE_KEY);
 
   if (fileSnap && (!hasLocal || (fileSnap.savedAt && fileSnap.savedAt > localTs))) {
     const hadAuthBefore = !!(getAuthConfig() && getAuthConfig().hash);
@@ -514,7 +516,7 @@ export function installLeaveAndStorageListeners() {
     try {
       if (!cloudUser || !fbDb || managerPreviewStaffMode || window.__hni23StoreSwitching) return;
       if (countUnsyncedDaysThisMonth().length > 0 || cloudPushInFlight) { ev.preventDefault(); ev.returnValue = "Còn số chưa gửi lên Cloud — vẫn đóng?"; }
-    } catch {}
+    } catch (e) { swallow(e, "07-folder-sync-portable:517"); }
   });
   document.addEventListener("visibilitychange", function() {
     if (document.visibilityState === "hidden") {
@@ -538,7 +540,7 @@ export function installLeaveAndStorageListeners() {
             scheduleSafeRemoteUIRefresh();
           }
         }
-      } catch {}
+      } catch (e) { swallow(e, "07-folder-sync-portable:541"); }
     } else if (
       e.key === AUTH_STORAGE_KEY ||
       e.key === STAFF_AUTH_STORAGE_KEY ||

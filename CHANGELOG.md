@@ -2,6 +2,10 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ (`V21.0` trở về trước). 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V21.1
+
+- **E2E không dùng Site Key App Check thật:** từ V21.0 bản build gắn sẵn Site Key, làm 3 bài trong lượt E2E đầy đủ lỗi (`T10-F35-T1-03` thấy App Check vẫn nạp khi "chưa có khóa"; `T1-F18-01`, `T2-F13-03` chậm vì Firebase giả phải chờ mã App Check). `harness.py` giờ luôn viết lại cấu hình Cloud nhúng và bỏ `appCheckSiteKey`; bài nào cần App Check tự đặt khóa giả qua `cloud_config_overrides`. App không đổi.
+
 ## Điểm mới V21.0
 
 - **Sửa lượt E2E đầy đủ hằng tuần bị hỏng:** khi chạy song song nhiều worker (`--workers 2`), `run_e2e.py` thiếu Tier 11 trong bảng tra nên báo `KeyError: 11` sau khi 388 bài Tier 1–10 đã đạt. Danh sách tier giờ khai báo một chỗ (`TIER_MODULES`) dùng chung cho chạy tuần tự và song song.

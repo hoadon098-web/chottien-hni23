@@ -7,6 +7,7 @@
 // lần đầu; Service Worker lưu sẵn để dùng khi mất mạng.
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { vnDateParts } from "../pure/format-vn.js";
+import { swallow } from "../core/diag.js";
 
 const MM_PX = 96 / 25.4; // 1mm theo CSS px
 const PAGE_SIZES_MM = { A4: [210, 297], A5: [148, 210] };
@@ -208,7 +209,7 @@ export async function renderSnapshotToPdf(snap) {
       `<style>html,body{margin:0!important;padding:0!important;background:#fff!important;width:${contentW}px;}</style></head>` +
       `<body class="${snap.bodyClass.replace(/"/g, "&quot;")}">${snap.bodyHtml}</body></html>`);
     doc.close();
-    try { if (doc.fonts && doc.fonts.ready) await doc.fonts.ready; } catch (e) {}
+    try { if (doc.fonts && doc.fonts.ready) await doc.fonts.ready; } catch (e) { swallow(e, "10-print-pdf:211"); }
     await new Promise(r => setTimeout(r, 60));
     const totalH = Math.max(1, Math.ceil(doc.body.scrollHeight));
     frame.style.height = totalH + "px";
@@ -261,7 +262,7 @@ export function hniPrintViaPdf(snapOpt) {
   if (!snap) {
     try { snap = snapshotPrintPage(); } catch (e) { console.error(e); uiAlert("⚠ Không tạo được bản in PDF."); return; }
     // App trở lại bình thường ngay (giống lúc đóng hộp thoại in)
-    try { window.dispatchEvent(new Event("afterprint")); } catch (e) {}
+    try { window.dispatchEvent(new Event("afterprint")); } catch (e) { swallow(e, "10-print-pdf:264"); }
     document.body.classList.remove("printing-handover", "printing-staff-slip");
   }
   renderSnapshotToPdf(snap).then(blob => {

@@ -2,7 +2,7 @@
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { isSecCollapsed, renderDepositorSelectorBar, renderMBDepositSlip, secCollapseBtnHtml } from "../core/03-depositors-mb-slip.js";
 import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
-import { escXml } from "../print-export-storage/03-export-excel-json.js";
+import { escXml } from "../core/ui-toast.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";

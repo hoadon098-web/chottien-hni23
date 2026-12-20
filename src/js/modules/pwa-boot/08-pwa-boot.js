@@ -9,7 +9,7 @@ import { ensureChunkLoaded, readEmbeddedChunkCode } from "../core/chunk-loader.j
 import { setHtml } from "../core/safe-html.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
 import { buildCleanPortableHTMLString } from "../print-export-storage/08b-portable-export-slips.js";
 import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
@@ -17,6 +17,7 @@ import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { hniDeferredInstallPrompt, otherTabActive, setHniDeferredInstallPrompt, setOtherTabActive, setSingleTabChannel } from "../state/pwa-boot.js";
 import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== BẢN WEB CÀI ĐƯỢC NHƯ APP (PWA) ====================
 
@@ -53,9 +54,9 @@ export function registerWebServiceWorkerIfAny() {
   try {
     if (!isPublicWebHost() || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
-      .then(reg => { try { reg.update(); } catch {} })
+      .then(reg => { try { reg.update(); } catch (e) { swallow(e, "08-pwa-boot:56"); } })
       .catch(() => {});
-  } catch {}
+  } catch (e) { swallow(e, "08-pwa-boot:58"); }
 }
 
 export function hniBase64ToBytes(b64) {
@@ -88,7 +89,7 @@ export function hniBuildCanvasFallbackIconBytes(size) {
         if (b64) return hniBase64ToBytes(b64);
       }
     }
-  } catch {}
+  } catch (e) { swallow(e, "08-pwa-boot:91"); }
   // Minimal 1x1 valid RGBA PNG fallback (Node / headless without canvas)
   return hniBase64ToBytes("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
 }
@@ -101,7 +102,7 @@ export async function loadHniPwaIconFiles() {
       try {
         const res = await fetch(`./${spec.name}`, { cache: "force-cache" });
         if (res && res.ok) bytes = new Uint8Array(await res.arrayBuffer());
-      } catch {}
+      } catch (e) { swallow(e, "08-pwa-boot:104"); }
     }
     if (!bytes || bytes.length < 32) bytes = hniBuildCanvasFallbackIconBytes(spec.size);
     out.push({ name: spec.name, data: bytes, mime: "image/png" });
@@ -125,9 +126,9 @@ export function extractFontsCssFromStyleSheets() {
           if (rules[r] && rules[r].cssText) texts.push(rules[r].cssText);
         }
         if (texts.length) return texts.join("\n");
-      } catch {}
+      } catch (e) { swallow(e, "08-pwa-boot:128"); }
     }
-  } catch {}
+  } catch (e) { swallow(e, "08-pwa-boot:130"); }
   return "";
 }
 
@@ -248,11 +249,11 @@ export function exportWebNetlifyHTML() {
         Promise.all(HNI_CHUNK_FILES.map(async fn => {
           let code = "";
           if (isHttp) {
-            try { const r = await fetch(`./${fn}`, { cache: "force-cache" }); if (r && r.ok) code = await r.text(); } catch {}
+            try { const r = await fetch(`./${fn}`, { cache: "force-cache" }); if (r && r.ok) code = await r.text(); } catch (e) { swallow(e, "08-pwa-boot:251"); }
           }
           if (!code) {
             const chunkName = fn.replace(/^chunk-/, "").replace(/\.js$/, "");
-            try { code = await readEmbeddedChunkCode(chunkName); } catch {}
+            try { code = await readEmbeddedChunkCode(chunkName); } catch (e) { swallow(e, "08-pwa-boot:255"); }
           }
           return code ? { name: fn, data: code, mime: "application/javascript;charset=utf-8" } : null;
         })).then(xs => xs.filter(Boolean))
@@ -265,7 +266,7 @@ export function exportWebNetlifyHTML() {
     let toroiConfirmedEmpty = false;
     if (!hasInlineToroi) {
       if (hasFolderAssets) {
-        try { toroiFallback = (await toroiApi()?.fetchOrLoadB64()) || ""; } catch {}
+        try { toroiFallback = (await toroiApi()?.fetchOrLoadB64()) || ""; } catch (e) { swallow(e, "08-pwa-boot:268"); }
       }
       if (!toroiFallback) {
         if (!(await uiConfirm("⚠️ Không lấy được công cụ Tờ rơi (toroi.b64 trống hoặc không tải được).\nNếu vẫn xuất, file toroi.b64 sẽ RỖNG và nút Tạo tờ rơi trên web sẽ không mở được.\n\nVẫn xuất bộ file?"))) return;
@@ -321,7 +322,7 @@ export function isHniRunningAsApp() {
     if (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches
       || window.matchMedia("(display-mode: window-controls-overlay)").matches
       || window.matchMedia("(display-mode: minimal-ui)").matches)) return true;
-  } catch {}
+  } catch (e) { swallow(e, "08-pwa-boot:324"); }
   return window.navigator.standalone === true;
 }
 
@@ -369,7 +370,7 @@ export async function installHniApp() {
       await ev.prompt();
       const choice = await ev.userChoice;
       if (choice && choice.outcome === "accepted") showQuickToast("⏳ Đang cài app Chốt Tiền...");
-    } catch {}
+    } catch (e) { swallow(e, "08-pwa-boot:372"); }
     refreshHniInstallMenuItem();
     return;
   }
@@ -421,15 +422,15 @@ export function installSingleWriterTabGuard() {
           + '<button type="button" class="btn-blue" style="min-height:44px;width:100%;" id="otherTabTakeOverBtn">Dùng tab này (tải lại)</button></div>');
         document.body.appendChild(el);
         const btn = document.getElementById("otherTabTakeOverBtn");
-        if (btn) btn.addEventListener("click", function () { try { location.reload(); } catch {} });
+        if (btn) btn.addEventListener("click", function () { try { location.reload(); } catch (e) { swallow(e, "08-pwa-boot:424"); } });
       }
       el.style.display = "flex";
     }
     function lockThisTab() {
       if (otherTabActive) return;
       setOtherTabActive(true);
-      try { if (typeof cancelScheduledCloudPush === "function") cancelScheduledCloudPush(); } catch {}
-      try { if (typeof detachCloudListeners === "function") detachCloudListeners(); } catch {}
+      try { if (typeof cancelScheduledCloudPush === "function") cancelScheduledCloudPush(); } catch (e) { swallow(e, "08-pwa-boot:431"); }
+      try { if (typeof detachCloudListeners === "function") detachCloudListeners(); } catch (e) { swallow(e, "08-pwa-boot:432"); }
       if (document.body) showOverlay(); else document.addEventListener("DOMContentLoaded", showOverlay);
     }
     ch.onmessage = function (e) {
@@ -437,7 +438,7 @@ export function installSingleWriterTabGuard() {
       if (d && d.type === "claim" && d.id !== myId) lockThisTab();
     };
     // Trước khi nhường, tab cũ đã lưu xong mọi thay đổi vào máy (lưu ngay khi sửa) -> tab mới đọc được bản mới nhất.
-    try { ch.postMessage({ type: "claim", id: myId }); } catch {}
+    try { ch.postMessage({ type: "claim", id: myId }); } catch (e) { swallow(e, "08-pwa-boot:440"); }
     setSingleTabChannel(ch);
   })();
 }

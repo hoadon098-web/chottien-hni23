@@ -231,7 +231,7 @@ export function unwrapRtdbPayload(node) {
     try {
       const parsed = JSON.parse(node.payload);
       if (parsed && typeof parsed === "object") return parsed;
-    } catch {}
+    } catch { /* payload hỏng: rơi xuống trả node gốc */ }
   }
   return node;
 }

@@ -19,9 +19,10 @@ import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.
 import { getMetaPseudoBase, setMetaPseudoBase } from "./03-conflict-backup.js";
 import { isCrmDepositAcc } from "../pure/report-text.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { updateAuthButtons } from "../print-export-storage/05-file-password.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
+import { swallow } from "../core/diag.js";
 
 // chạy fn trong lúc bật cờ "đang áp dữ liệu từ Cloud" (không đánh dấu bẩn / không đẩy ngược), luôn tắt cờ khi xong.
 export function withCloudApplyingRemote(fn) {
@@ -31,15 +32,15 @@ export function withCloudApplyingRemote(fn) {
 }
 
 export function detachCloudListeners() {
-  try { if (cloudMonthMetaRef) cloudMonthMetaRef.off(); } catch {}
-  try { if (cloudMonthDaysRef) cloudMonthDaysRef.off(); } catch {}
-  try { if (cloudMonthDayStaffRef) cloudMonthDayStaffRef.off(); } catch {}
-  try { if (cloudMonthDaySharedRef) cloudMonthDaySharedRef.off(); } catch {}
-  try { if (cloudSecurityRef) cloudSecurityRef.off(); } catch {}
-  try { if (cloudSecurityPublicRef) cloudSecurityPublicRef.off(); } catch {}
-  try { if (cloudVersionRef) cloudVersionRef.off(); } catch {}
-  try { if (cloudConnRef) cloudConnRef.off(); } catch {}
-  try { if (cloudServerTimeOffsetRef) cloudServerTimeOffsetRef.off(); } catch {}
+  try { if (cloudMonthMetaRef) cloudMonthMetaRef.off(); } catch (e) { swallow(e, "06-remote-apply:34"); }
+  try { if (cloudMonthDaysRef) cloudMonthDaysRef.off(); } catch (e) { swallow(e, "06-remote-apply:35"); }
+  try { if (cloudMonthDayStaffRef) cloudMonthDayStaffRef.off(); } catch (e) { swallow(e, "06-remote-apply:36"); }
+  try { if (cloudMonthDaySharedRef) cloudMonthDaySharedRef.off(); } catch (e) { swallow(e, "06-remote-apply:37"); }
+  try { if (cloudSecurityRef) cloudSecurityRef.off(); } catch (e) { swallow(e, "06-remote-apply:38"); }
+  try { if (cloudSecurityPublicRef) cloudSecurityPublicRef.off(); } catch (e) { swallow(e, "06-remote-apply:39"); }
+  try { if (cloudVersionRef) cloudVersionRef.off(); } catch (e) { swallow(e, "06-remote-apply:40"); }
+  try { if (cloudConnRef) cloudConnRef.off(); } catch (e) { swallow(e, "06-remote-apply:41"); }
+  try { if (cloudServerTimeOffsetRef) cloudServerTimeOffsetRef.off(); } catch (e) { swallow(e, "06-remote-apply:42"); }
   if (typeof detachStaffActiveSlotListeners === "function") detachStaffActiveSlotListeners();
   if (cloudRetryInterval) { clearInterval(cloudRetryInterval); setCloudRetryInterval(null); }
   setCloudMonthMetaRef(null);
@@ -206,7 +207,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   const pendSet = new Set((isSt && typeof readStaffPendingSlots === "function" ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : []).map(Number));
   const baseStr = cloudLastSyncedMap[`${mk}/day/${dk}`];
   let baseDayParsed = null;
-  if (baseStr) { try { baseDayParsed = JSON.parse(baseStr); } catch {} }
+  if (baseStr) { try { baseDayParsed = JSON.parse(baseStr); } catch (e) { swallow(e, "06-remote-apply:209"); } }
   const baseDayObj = baseDayParsed ? extractDayForCloud(baseDayParsed) : extractDayForCloud(createEmptyDay());
   let cur = localClean;
   let anyApplied = false;
@@ -419,7 +420,7 @@ export function clearCloudStaffSlotOverlay(mk, dk, slot) {
     try {
       const storeId = getCloudStoreId(getSavedCloudConfig());
       fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dKeyStr}/${ks}`).remove().catch(() => {});
-    } catch {}
+    } catch (e) { swallow(e, "06-remote-apply:422"); }
   }
 }
 
@@ -532,7 +533,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
               day.splitBM = null; day.splitDV = null; ccqAdjusted = true;
             }
           });
-        } catch {}
+        } catch (e) { swallow(e, "06-remote-apply:535"); }
       }
     }
   }
@@ -554,7 +555,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
             uploadedAt: bccsTs || getCloudNowMs()
           });
         }
-      } catch {}
+      } catch (e) { swallow(e, "06-remote-apply:557"); }
     }
   }
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)

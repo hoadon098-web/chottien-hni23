@@ -11,7 +11,7 @@ import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey, persistDbToLocalStorage, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { flashDayTarget } from "./08-manager-shortcuts-approvals.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
@@ -21,7 +21,8 @@ import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getSharedReportsForDay, getUnpulledSharedReports, isSharedReportFresh } from "../reports-import/00-reports-core-helpers.js";
 import { pullMySharedReports } from "../reports-import/03-smart-import.js";
-import { autoLockDaysAfterCutoff, isDayLocked } from "../data-mutations/04-data-mutations.js";
+import { isDayLocked } from "../data-mutations/04-data-mutations.js";
+import { autoLockDaysAfterCutoff } from "../data-mutations/04b-day-lock-auto.js";
 import { hideCalcPreviewTip } from "../data-mutations/05-money-calc-input.js";
 import { jumpToToday, renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { pingDeviceStatusNow } from "./03-device-presence.js";
@@ -29,6 +30,7 @@ import { signOutFirebaseCloud } from "../cloud-sync/05-login-gate-signout.js";
 import { updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
 
 
 export function resetPwFieldAndEye(inputElOrId, opts) {
@@ -154,10 +156,10 @@ export function isStaffSelfEditActiveFor(sIdx) {
 export function lockStaffSelfEditNow(silent) {
   staffSelfEditCtx.erpCode = "";
   staffSelfEditCtx.mandatoryOpen = false;
-  try { sessionStorage.removeItem(STAFF_SESSION_ERP_KEY); } catch {}
+  try { sessionStorage.removeItem(STAFF_SESSION_ERP_KEY); } catch (e) { swallow(e, "06-staff-code-unlock:157"); }
   if (isRealStaffAccount()) {
     if (typeof detachStaffActiveSlotListeners === "function") detachStaffActiveSlotListeners();
-    try { persistDbToLocalStorage(); } catch {}
+    try { persistDbToLocalStorage(); } catch (e) { swallow(e, "06-staff-code-unlock:160"); }
   }
   const modal = document.getElementById("staffErpUnlockModal");
   if (modal) modal.classList.remove("open");
@@ -190,20 +192,20 @@ export function endStaffSession(reason, note) {
   const idx = getActiveStaffSelfEditIdx();
   const name = idx >= 0 ? (dayNum ? getDayStaffName(m, dayNum, idx) : (m.staff[idx]?.name || "")) : "";
   lockStaffSelfEditNow(true);
-  try { if (typeof hideCalcPreviewTip === "function") hideCalcPreviewTip(); } catch {}
+  try { if (typeof hideCalcPreviewTip === "function") hideCalcPreviewTip(); } catch (e) { swallow(e, "06-staff-code-unlock:193"); }
   staffSelfEditCtx.endNote = note || (reason === "idle"
     ? `⏱️ Phiên của ${name || "nhân viên trước"} đã tự kết thúc sau 10 phút không thao tác.`
     : `🚪 ${name || "Nhân viên trước"} đã kết thúc phiên.`);
-  try { window.scrollTo(0, 0); } catch {}
+  try { window.scrollTo(0, 0); } catch (e) { swallow(e, "06-staff-code-unlock:197"); }
   renderTabs();
   renderApp();
   updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch {}
+  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:201"); }
   openStaffErpUnlockModal(true);
 }
 
 export function readStaffPendingSlots() {
-  try { const o = JSON.parse(localStorage.getItem(STAFF_PENDING_SLOTS_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; } catch { return {}; }
+  try { const o = JSON.parse(lsGet(STAFF_PENDING_SLOTS_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; } catch { return {}; }
 }
 export function addStaffPendingSlot(mk, dk, slot) {
   if (!(slot >= 0 && slot <= 8)) return;
@@ -211,7 +213,7 @@ export function addStaffPendingSlot(mk, dk, slot) {
   const arr = Array.isArray(o[k]) ? o[k] : [];
   if (!arr.includes(slot)) arr.push(slot);
   o[k] = arr;
-  try { localStorage.setItem(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch {}
+  try { lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "06-staff-code-unlock:214"); }
 }
 export function clearStaffPendingSlots(mk, dk, slotsToRemoveOpt) {
   const o = readStaffPendingSlots(); const k = `${mk}/${dk}`;
@@ -223,7 +225,7 @@ export function clearStaffPendingSlots(mk, dk, slotsToRemoveOpt) {
   } else {
     delete o[k];
   }
-  try { localStorage.setItem(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch {}
+  try { lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "06-staff-code-unlock:226"); }
 }
 export function flushStaffPendingSyncNow() {
   if (managerPreviewStaffMode || !fbDb || !cloudUser || typeof pushDirtyChangesToCloud !== "function") return;
@@ -427,7 +429,7 @@ export function submitStaffErpUnlock() {
 
   staffSelfEditCtx.fails = 0;
   staffSelfEditCtx.lockUntil = 0;
-  try { if (typeof resetPwFail === "function") resetPwFail("staff_erp_unlock"); } catch {}
+  try { if (typeof resetPwFail === "function") resetPwFail("staff_erp_unlock"); } catch (e) { swallow(e, "06-staff-code-unlock:430"); }
   flushStaffPendingSyncNow();
   staffSelfEditCtx.erpCode = entered;
   staffSelfEditCtx.mandatoryOpen = false;
@@ -469,7 +471,7 @@ export function submitStaffErpUnlock() {
   renderTabs();
   renderApp();
   updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch {}
+  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:472"); }
   showQuickToast(`👤 Đã xác nhận nhân viên [${stName}]${jumpedToToday ? " • đã chuyển về hôm nay " + curDayNum + "/" + currentMonth : ""}`);
   // Đã có báo cáo chung chưa lấy -> TỰ lấy số của NV luôn (nếu cột hôm nay chưa khóa/soft-lock)
   if (curDayNum && m.days[curDayNum] && !getStaffEditBlockReason(curDayNum, matchedIdx)) {
@@ -530,9 +532,9 @@ export function isStaffCloudAccount() {
 // Dọn mã NV cũ, gắn bộ nghe hoạt động và hẹn giờ hết phiên NV (gọi từ modules/boot/boot.js).
 export function installStaffSessionGuards() {
   // ==================== XÁC NHẬN MÃ NHÂN VIÊN KHI ĐĂNG NHẬP TÀI KHOẢN NHÂN VIÊN QUẦY ====================
-  try { sessionStorage.removeItem(STAFF_SESSION_ERP_KEY); } catch {} // dọn mã NV cũ do bản trước lưu lại
+  try { sessionStorage.removeItem(STAFF_SESSION_ERP_KEY); } catch (e) { swallow(e, "06-staff-code-unlock:533"); } // dọn mã NV cũ do bản trước lưu lại
   ["pointerdown", "keydown", "touchstart", "wheel"].forEach(ev => {
-    try { window.addEventListener(ev, noteStaffActivity, { passive: true, capture: true }); } catch {}
+    try { window.addEventListener(ev, noteStaffActivity, { passive: true, capture: true }); } catch (e) { swallow(e, "06-staff-code-unlock:535"); }
   });
   setInterval(() => {
     if (!staffSelfEditCtx.erpCode || !isStaffCloudAccount() || isPinnedPersonalStaffAccount()) return;
@@ -554,6 +556,6 @@ export function installStaffSessionGuards() {
       const st = vn.toISOString().slice(0, 10) + "|" + (vn.getUTCHours() >= STAFF_DAY_CUTOFF_HOUR_VN ? 1 : 0);
       if (lastCutoffState && st !== lastCutoffState && currentTab && currentTab.startsWith("day-")) renderApp();
       lastCutoffState = st;
-    } catch {}
+    } catch (e) { swallow(e, "06-staff-code-unlock:557"); }
   }, 20000);
 }

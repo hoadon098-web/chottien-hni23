@@ -7,7 +7,7 @@ import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { isDayLocked } from "../data-mutations/04-data-mutations.js";
 import { callChunkFn, closeChunkModal } from "../core/chunk-loader.js";
 import { getHandoverActiveStaffIndices } from "../print-export-storage/00-export-core-helpers.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
@@ -26,6 +26,7 @@ import { commitManagerReceiptSilent, ensureV67ModalEl, isStaffDiffApproved } fro
 import { maybeTriggerStaffCloseNotification } from "../undo-auth-admin/09-gateway-notify.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 // ==================== NÚT NỔI [✅ XÁC NHẬN ĐÃ CHỐT TIỀN] CHO NHÂN VIÊN QUẦY ====================
 export function getStaffConfirmSig(c, slot) {
@@ -283,7 +284,7 @@ export function openStaffDiffReasonModal(info) {
     bd.querySelectorAll(".sdr-opt").forEach(l => { const on = l.querySelector("input").checked; l.style.borderColor = on ? "#16a34a" : "#cbd5e1"; l.style.background = on ? "#f0fdf4" : "#fff"; });
     ta.style.display = k === "khac" ? "" : "none";
     errEl.textContent = "";
-    if (k === "khac") setTimeout(() => { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} }, 30);
+    if (k === "khac") setTimeout(() => { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { swallow(e, "03-confirm-receipt-fab:286"); } }, 30);
     syncOk();
   };
   bd.querySelectorAll('input[name="staffDiffReasonKind"]').forEach(r => r.addEventListener("change", paint));
@@ -335,8 +336,8 @@ export function finalizeStaffCashClose(info, reason) {
   const diffNow = Math.round(Number(c.staffDiff[slot]) || 0);
   if (chotNow !== chot || nopNow !== nop || diffNow !== diff) {
     showQuickToast("⚠️ Số liệu vừa thay đổi trong lúc xác nhận — vui lòng kiểm tra và xác nhận lại.");
-    try { renderApp(); } catch {}
-    setTimeout(() => { try { confirmStaffCashClose(); } catch {} }, 300);
+    try { renderApp(); } catch (e) { swallow(e, "03-confirm-receipt-fab:338"); }
+    setTimeout(() => { try { confirmStaffCashClose(); } catch (e) { swallow(e, "03-confirm-receipt-fab:339"); } }, 300);
     return;
   }
   pushUndoState(`Xác nhận chốt tiền ${name} (Ngày ${dayNum})`, null, dayNum);
@@ -385,7 +386,7 @@ export function finalizeStaffCashClose(info, reason) {
         reason: String(cfInfo?.reason || reason || "").trim(),
         note: staffNote
       });
-    } catch {}
+    } catch (e) { swallow(e, "03-confirm-receipt-fab:388"); }
   }
   showQuickToast(`✅ ${name} đã xác nhận chốt tiền lúc ${time}`);
   // hỏi in phiếu bàn giao tiền — Có: in rồi kết thúc phiên • Không: kết thúc phiên luôn
@@ -428,7 +429,7 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
     document.removeEventListener("keydown", onKey, true);
     setStaffSlipAfterPrint(null);
     setStaffSlipOnClose(null);
-    try { if (activeStaffSlipCtx) closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal"); } catch {}
+    try { if (activeStaffSlipCtx) closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal"); } catch (e) { swallow(e, "03-confirm-receipt-fab:431"); }
     if (isPinned) {
       if (didPrint) {
         const stName = getDayStaffName(ensureMonth(), dayNum, slot);
@@ -456,7 +457,7 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
         setStaffSlipOnClose(() => finish(false));
         // KHÔNG gọi in ngay (ca + quản lý đang trống -> luôn báo lỗi). NV chọn ca + quản lý rồi bấm In.
         showQuickToast("👉 Chọn Ca làm việc và Quản lý nhận tiền rồi bấm 🖨 In Phiếu Chốt Tiền");
-        setTimeout(() => { const s = document.getElementById("ssShiftSel"); if (s) { s.classList.add("ss-required-miss"); setTimeout(() => s.classList.remove("ss-required-miss"), 2500); try { s.focus(); } catch {} } }, 120);
+        setTimeout(() => { const s = document.getElementById("ssShiftSel"); if (s) { s.classList.add("ss-required-miss"); setTimeout(() => s.classList.remove("ss-required-miss"), 2500); try { s.focus(); } catch (e) { swallow(e, "03-confirm-receipt-fab:459"); } } }, 120);
         return;
       }
     } catch (e) { console.error(e); }
@@ -565,7 +566,7 @@ export function renderMgrReceiptModal() {
   const bd = ensureV67ModalEl("mgrReceiptModal", "mgrReceiptTitle");
   const dayNum = mgrReceiptDay;
   if (!dayNum) return;
-  try { flushActiveInputBeforeAction(); } catch {}
+  try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "03-confirm-receipt-fab:568"); }
   const { d, list, okCount } = getMgrReceiptStatus(dayNum);
   const locked = !!(d && d.locked);
   const rc = d && d.mgrReceipt && d.mgrReceipt.ts ? d.mgrReceipt : null;

@@ -7,10 +7,11 @@ import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
-import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab.js";
 import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, gwSecretsLoadedKey, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId, setGwSecretsLoadedKey } from "../state/undo-auth-admin.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
+import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
 
 // ==================== CLOUD GATEWAY, ĐẶT LẠI MK TRỰC TIẾP & THÔNG BÁO TELEGRAM / ZALO ====================
 
@@ -96,15 +97,15 @@ export function sanitizeGatewayPublicConfig(raw) {
 export function getGatewayPublicConfig() {
   let base = null;
   try {
-    const raw = localStorage.getItem(HNI_GATEWAY_PUBLIC_KEY);
+    const raw = lsGet(HNI_GATEWAY_PUBLIC_KEY);
     if (raw) base = sanitizeGatewayPublicConfig(JSON.parse(raw));
-  } catch {}
+  } catch (e) { swallow(e, "09-gateway-notify:101"); }
   if (!base) base = getDefaultGatewayPublicConfig();
   if (!base.gatewayUrl && typeof getSavedCloudConfig === "function") {
     try {
       const fbCfg = getSavedCloudConfig();
       if (fbCfg && fbCfg.gatewayUrl) base.gatewayUrl = normalizeGatewayUrl(fbCfg.gatewayUrl);
-    } catch {}
+    } catch (e) { swallow(e, "09-gateway-notify:107"); }
   }
   return base;
 }
@@ -113,8 +114,8 @@ export function saveGatewayPublicConfigLocal(cfg) {
   const clean = sanitizeGatewayPublicConfig(cfg);
   try {
     if (typeof safeStorageSet === "function") safeStorageSet(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
-    else localStorage.setItem(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
-  } catch {}
+    else lsSetStrict(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
+  } catch (e) { swallow(e, "09-gateway-notify:117"); }
   return clean;
 }
 
@@ -361,12 +362,12 @@ export async function dispatchDirectFromManagerBrowser(storeId, opts) {
     try {
       const prev = (await fbDb.ref(`stores/${storeId}/notifySent/${dedupeKey}`).once("value")).val();
       if (prev && prev.ok) return { ok: true, deduped: true, via: "direct-manager", channels: prev.channels || [] };
-    } catch {}
+    } catch (e) { swallow(e, "09-gateway-notify:364"); }
   }
 
   const pubCfg = getGatewayPublicConfig();
   let sec = null;
-  try { sec = (await fbDb.ref(`stores/${storeId}/notifySecrets`).once("value")).val(); } catch {}
+  try { sec = (await fbDb.ref(`stores/${storeId}/notifySecrets`).once("value")).val(); } catch (e) { swallow(e, "09-gateway-notify:369"); }
   const merged = {
     tgBotToken: (sec && sec.tgBotToken) || String(document.getElementById("inpTgBotToken")?.value || "").trim(),
     tgChatId: (sec && sec.tgChatId) || pubCfg.tgChatId || String(document.getElementById("inpTgChatId")?.value || "").trim(),
@@ -392,7 +393,7 @@ export async function dispatchDirectFromManagerBrowser(storeId, opts) {
         sentAt: new Date().toISOString(),
         channels: results
       });
-    } catch {}
+    } catch (e) { swallow(e, "09-gateway-notify:395"); }
   }
   return { ok: anyOk, via: "direct-manager", deduped: false, channels: results };
 }
@@ -433,7 +434,7 @@ export async function dispatchHniNotification(opts) {
             createdAt: Date.now()
           });
           return { ok: true, via: "notify_queue_fallback" };
-        } catch {}
+        } catch (e) { swallow(e, "09-gateway-notify:436"); }
       }
       throw e;
     }
@@ -460,25 +461,25 @@ export function notifyQueueSenderAllowed(byUid, nowOpt) {
   if (!uid) return false;
   const now = Number(nowOpt) || Date.now();
   let map = {};
-  try { map = JSON.parse(localStorage.getItem(NOTIFY_QUEUE_RATE_KEY) || "{}") || {}; } catch { map = {}; }
+  try { map = JSON.parse(lsGet(NOTIFY_QUEUE_RATE_KEY) || "{}") || {}; } catch { map = {}; }
   Object.keys(map).forEach(u => {
     map[u] = (Array.isArray(map[u]) ? map[u] : []).filter(t => now - Number(t) < 3600000);
     if (!map[u].length) delete map[u];
   });
   const list = map[uid] || [];
   if (list.length >= NOTIFY_QUEUE_MAX_PER_HOUR) {
-    try { localStorage.setItem(NOTIFY_QUEUE_RATE_KEY, JSON.stringify(map)); } catch {}
+    try { lsSetStrict(NOTIFY_QUEUE_RATE_KEY, JSON.stringify(map)); } catch (e) { swallow(e, "09-gateway-notify:470"); }
     return false;
   }
   list.push(now);
   map[uid] = list;
-  try { localStorage.setItem(NOTIFY_QUEUE_RATE_KEY, JSON.stringify(map)); } catch {}
+  try { lsSetStrict(NOTIFY_QUEUE_RATE_KEY, JSON.stringify(map)); } catch (e) { swallow(e, "09-gateway-notify:475"); }
   return true;
 }
 
 export function stopNotifyQueueWatcher() {
   if (gwNotifyQueueRef) {
-    try { gwNotifyQueueRef.off(); } catch {}
+    try { gwNotifyQueueRef.off(); } catch (e) { swallow(e, "09-gateway-notify:481"); }
     setGwNotifyQueueRef(null);
   }
   setGwNotifyQueueStoreId("");
@@ -515,7 +516,7 @@ export function startNotifyQueueWatcher(storeId) {
       // hàng chờ do NV ghi -> chỉ chuyển tiếp đúng loại tin app tạo (NV chốt ca) và giới hạn theo từng người gửi,
       // để NV không lách giới hạn 30 tin/giờ của Gateway bằng cách nhờ máy Quản lý gửi hộ.
       if (String(item.eventType || "staff_close") !== "staff_close" || !notifyQueueSenderAllowed(item.byUid)) {
-        try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch {}
+        try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:518"); }
         continue;
       }
       try {
@@ -526,8 +527,8 @@ export function startNotifyQueueWatcher(storeId) {
           dedupeKey: staffQueueDedupeKey(item.dedupeKey, k),
           force: false
         });
-      } catch {}
-      try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch {}
+      } catch (e) { swallow(e, "09-gateway-notify:529"); }
+      try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:530"); }
     }
   }, () => {});
 }

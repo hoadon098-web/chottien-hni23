@@ -9,7 +9,7 @@ import { vnClockDay } from "../pure/format-vn.js";
 import { getAppVersion } from "../core/01-core-dialogs-state.js";
 import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear } from "../state/core.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
-import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { rrAccountMetaCache } from "../state/undo-auth-admin.js";
 import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
@@ -19,6 +19,7 @@ import { scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
 import { buildEndOfDayReportNotificationText, callHniCloudGateway, dispatchHniNotification, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { swallow } from "../core/diag.js";
 
 export async function testCloudGatewayFromUI() {
   const raw = document.getElementById("inpGatewayUrl")?.value || getGatewayPublicConfig().gatewayUrl || "";
@@ -32,7 +33,7 @@ export async function testCloudGatewayFromUI() {
   try {
     const data = await callHniCloudGateway("/api/health", "GET", null, cleanUrl);
     if (data && data.hasAppCheck) {
-      try { const st = await callHniCloudGateway("/api/health?appcheck=1", "GET", null, cleanUrl); if (st && st.appCheckStats) Object.assign(data, { appCheckMode: st.appCheckMode, appCheckStats: st.appCheckStats }); } catch {}
+      try { const st = await callHniCloudGateway("/api/health?appcheck=1", "GET", null, cleanUrl); if (st && st.appCheckStats) Object.assign(data, { appCheckMode: st.appCheckMode, appCheckStats: st.appCheckStats }); } catch (e) { swallow(e, "09b-gateway-notify-ui:35"); }
     }
     if (stEl) {
       stEl.style.color = "#15803d";
@@ -270,7 +271,7 @@ export async function submitRegionDirectResetPw() {
     }
     try {
       auditLog("Đặt lại MK trực tiếp (Gateway)", `${meta.displayName || uid} • Bắt buộc đổi MK: ${mustChangePw ? "Có" : "Không"}`);
-    } catch {}
+    } catch (e) { swallow(e, "09b-gateway-notify-ui:273"); }
     closeRegionDirectResetPwModal();
     loadRegionRolesList();
     showQuickToast("✅ Đã đặt lại mật khẩu thành công!");
