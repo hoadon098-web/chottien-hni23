@@ -12,7 +12,7 @@ import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getMonthKey, persistDbToLocalStorage, saveDB } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { escXml, showQuickToast } from "../print-export-storage/03-export-excel-json.js";
-import { extractStaffSlotSlice } from "../pure/sync-core.js";
+import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { flashDayTarget } from "./08-manager-shortcuts-approvals.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { vnDateParts } from "../pure/format-vn.js";

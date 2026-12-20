@@ -1,5 +1,5 @@
 // Tra cứu Telegram: đọc lệnh, soạn nội dung trả lời (ngày, tháng, NV, hóa đơn 098).
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { DENOMS } from "./01-config-http.js";
 import { rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";

@@ -3,7 +3,7 @@
 Công cụ phát hành dùng trong CI (.github/workflows/*.yml). Chỉ dùng thư viện chuẩn Python 3.
 
   check-version [--base-ref origin/master]
-      Số phiên bản phải khớp ở app, Worker (hni23-gateway.js, worker/package.json).
+      Số phiên bản phải khớp ở app, Worker (worker/src/index.js, worker/package.json).
       Có --base-ref: nếu PR sửa src/ hoặc worker/ thì APP_VERSION phải CAO HƠN bản ở nhánh gốc.
   release-notes --version V12.4 [--out notes.md]
       Lấy mục "## Điểm mới <version>" trong README.md (tìm README.md trước, sau đó CHANGELOG.md) làm ghi chú phát hành.
@@ -58,7 +58,8 @@ def app_version_from_text(txt: str) -> str:
 def read_versions(root: Path | None = None) -> dict[str, str]:
     base = ROOT if root is None else root
     app = app_version_from_text((base / CORE_JS).read_text(encoding="utf-8"))
-    gw_txt = (base / "worker/hni23-gateway.js").read_text(encoding="utf-8")
+    # V21.2: đọc số từ mã nguồn Worker (worker/hni23-gateway.js là file tự sinh, không commit).
+    gw_txt = (base / "worker/src/index.js").read_text(encoding="utf-8")
     m_hdr = re.search(r"HNI23 Cloudflare Worker Gateway \((V[\d.]+)\)", gw_txt)
     m_health = re.search(r'service:\s*"hni23-gateway",\s*version:\s*"(V[\d.]+)"', gw_txt)
     pkg = json.loads((base / "worker/package.json").read_text(encoding="utf-8"))
@@ -75,8 +76,8 @@ def read_versions(root: Path | None = None) -> dict[str, str]:
 def version_consistency_errors(versions: dict[str, str]) -> list[str]:
     app = versions["app"]
     labels = {
-        "worker_header": "worker/hni23-gateway.js (dòng đầu)",
-        "worker_health": "worker/hni23-gateway.js (/api/health version)",
+        "worker_header": "worker/src/index.js (dòng đầu)",
+        "worker_health": "worker/src/index.js (/api/health version)",
         "worker_package": "worker/package.json",
     }
     return [f"{labels[k]} = {versions[k] or '(không thấy)'} nhưng APP_VERSION = {app}"
@@ -97,7 +98,7 @@ def bump_errors(base_ver: str, head_ver: str, changed_files: list[str]) -> list[
         return [str(e)]
     if head_t <= base_t:
         return [f"PR có sửa mã app (src/ hoặc worker/) nhưng APP_VERSION = {head_ver} không cao hơn bản đang chạy {base_ver}. "
-                f"Hãy nâng số: python3 build.py --bump (rồi sửa số ở worker/src/index.js, worker/package.json và chạy lại python3 build.py để gom worker/hni23-gateway.js)."]
+                f"Hãy nâng số: python3 build.py --bump (rồi sửa số ở worker/src/index.js, worker/package.json)."]
     return []
 
 

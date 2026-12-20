@@ -1070,8 +1070,155 @@ describe("Worker Gateway — Cron tổng kết cuối ngày (nhánh bỏ qua & b
       const waited = [];
       const p = gw.default.scheduled({}, { FIREBASE_DB_URL: "https://x" }, { waitUntil: pr => waited.push(pr) });
       assert.equal(waited.length, 1);
-      assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }]);
+      assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }, { ok: false, skipped: "NO_SERVICE_ACCOUNT" }]);
     });
+  });
+});
+
+describe("V21.2 Cron tóm tắt lỗi trên các máy (clientErrors)", () => {
+  const ms0830 = Date.parse("2026-12-08T08:30:00+07:00");
+  const ms0700 = Date.parse("2026-12-08T07:00:00+07:00");
+  const ms1230 = Date.parse("2026-12-08T12:30:00+07:00");
+  function errStore(gatewayCfg, clientErrors) {
+    return {
+      stores: {
+        hni23: {
+          securityPublic: { payload: JSON.stringify({ gatewayCfg }) },
+          notifySecrets: { tgBotToken: "bot_err", tgChatId: "-100777" },
+          ...(clientErrors ? { clientErrors } : {})
+        }
+      }
+    };
+  }
+  const cfgOn = { notifyEnabled: true, notifySchedVer: 2, errorDigest: true, tgChatId: "-100777", storeName: "HNI23" };
+
+  it("maskEmail che phần trước @ và chuỗi không có @", () => {
+    assert.equal(gw.maskEmail("trang.nv@hni23.vn"), "tra…");
+    assert.equal(gw.maskEmail("ab@x.vn"), "ab…");
+    assert.equal(gw.maskEmail("abcdef"), "abc…");
+    assert.equal(gw.maskEmail("ab"), "ab");
+    assert.equal(gw.maskEmail(null), "");
+  });
+
+  it("groupClientErrorsForDigest gộp lỗi giống nhau, bỏ lỗi ngoài khoảng / thiếu nội dung, xếp nhiều lần trước", () => {
+    const raw = {
+      a: { ts: ms0830 - 1000, msg: "x is undefined", where: "main.js:1:2", by: "trang@hni23.vn", ver: "V21.1" },
+      b: { ts: ms0830 - 2000, msg: "x is undefined", where: "main.js:1:2", by: "lan@hni23.vn", ver: "V21.2" },
+      c: { at: ms0830 - 3000, msg: "y fail" },
+      d: { ts: ms0830 - 30 * 3600 * 1000, msg: "cũ quá" },
+      e: { ts: ms0830 - 500, msg: "" },
+      f: null,
+      g: "rác"
+    };
+    const groups = gw.groupClientErrorsForDigest(raw, ms0830 - 24 * 3600 * 1000, ms0830);
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0].msg, "x is undefined");
+    assert.equal(groups[0].count, 2);
+    assert.deepEqual(Array.from(groups[0].users).sort(), ["lan…", "tra…"]);
+    assert.deepEqual(Array.from(groups[0].vers).sort(), ["V21.1", "V21.2"]);
+    assert.equal(groups[1].msg, "y fail");
+    assert.deepEqual(gw.groupClientErrorsForDigest(null, 0, ms0830), []);
+  });
+
+  it("buildClientErrorDigestText liệt kê tối đa 8 loại lỗi và báo số loại còn lại", () => {
+    const groups = Array.from({ length: 10 }, (_, i) => ({ msg: `Lỗi ${i}`, where: i === 0 ? "a.js:1" : "", count: 10 - i, last: ms0830, users: new Set(i === 1 ? [] : ["tra…"]), vers: new Set(i === 2 ? [] : ["V21.2"]) }));
+    const text = gw.buildClientErrorDigestText({ storeName: "HNI23", dateStr: "08/12/2026", groups });
+    assert.ok(text.includes("🐞 LỖI TRÊN CÁC MÁY — HNI23"));
+    assert.ok(text.includes("55 lần, 10 loại lỗi"));
+    assert.ok(text.includes("1. Lỗi 0 (10 lần, gần nhất 08:30 08/12)"));
+    assert.ok(text.includes("Vị trí: a.js:1"));
+    assert.ok(text.includes("Máy: ? • bản V21.2"));
+    assert.ok(text.includes("Máy: tra…\n") || text.includes("Máy: tra…"));
+    assert.ok(!text.includes("Lỗi 8 ("));
+    assert.ok(text.includes("… và 2 loại lỗi khác."));
+  });
+
+  it("gửi 1 lần mỗi sáng khi bật và có lỗi, không gửi lại lần 2", async () => {
+    const mock = createMockBackend(errStore(cfgOn, {
+      k1: { ts: ms0830 - 3600 * 1000, msg: "Cannot read properties of null", where: "index.html:10:5", by: "trang@hni23.vn", ver: "V21.2" }
+    }));
+    const env = makeEnv({ CRON_EOD_STORE_IDS: "hni23" });
+    const r = await gw.runScheduledClientErrorDigest({}, env, { fetch: mock.mockFetch, now: () => ms0830 });
+    assert.equal(r.ok, true);
+    assert.equal(r.processed[0].ok, true);
+    assert.equal(r.processed[0].dedupeKey, "cron_err_2026_12_d8");
+    assert.equal(mock.tgCalls.length, 1);
+    const text = mock.tgCalls[0].body.text;
+    assert.ok(text.includes("Cannot read properties of null"));
+    assert.ok(text.includes("tra…"));
+    assert.ok(!text.includes("trang@hni23.vn"), "không lộ email đầy đủ");
+    const r2 = await gw.runScheduledClientErrorDigest({}, env, { fetch: mock.mockFetch, now: () => ms0830 + 15 * 60000 });
+    assert.equal(r2.processed[0].skipped, "ALREADY_SENT");
+    assert.equal(mock.tgCalls.length, 1);
+  });
+
+  it("không có lỗi trong 24 giờ: không gửi, ghi dấu để lượt sau không đọc lại", async () => {
+    const mock = createMockBackend(errStore(cfgOn, { old: { ts: ms0830 - 40 * 3600 * 1000, msg: "cũ" } }));
+    const env = makeEnv({ CRON_EOD_STORE_IDS: "hni23" });
+    const r = await gw.runScheduledClientErrorDigest({}, env, { fetch: mock.mockFetch, now: () => ms0830 });
+    assert.equal(r.processed[0].skipped, "NO_ERRORS");
+    assert.equal(mock.tgCalls.length, 0);
+    const r2 = await gw.runScheduledClientErrorDigest({}, env, { fetch: mock.mockFetch, now: () => ms0830 + 15 * 60000 });
+    assert.equal(r2.processed[0].skipped, "ALREADY_SENT");
+  });
+
+  it("tắt (mặc định) hoặc tắt thông báo thì bỏ qua; ngoài 08:00–12:00 thì không đọc Firebase", async () => {
+    for (const cfg of [{ notifyEnabled: true }, { notifyEnabled: false, errorDigest: true }]) {
+      const mock = createMockBackend(errStore(cfg, { k: { ts: ms0830 - 1000, msg: "lỗi" } }));
+      const r = await gw.runScheduledClientErrorDigest({}, makeEnv({ CRON_EOD_STORE_IDS: "hni23" }), { fetch: mock.mockFetch, now: () => ms0830 });
+      assert.equal(r.processed[0].skipped, "DISABLED");
+      assert.equal(mock.tgCalls.length, 0);
+    }
+    let calls = 0;
+    const countFetch = async () => { calls++; throw new Error("không được gọi"); };
+    for (const t of [ms0700, ms1230]) {
+      const r = await gw.runScheduledClientErrorDigest({}, makeEnv(), { fetch: countFetch, now: () => t });
+      assert.equal(r.skipped, "OUTSIDE_WINDOW");
+    }
+    assert.equal(calls, 0);
+  });
+
+  it("cấu hình không bọc payload, thiếu tên cửa hàng, gửi Telegram lỗi thì không đánh dấu đã gửi", async () => {
+    const mock = createMockBackend({
+      stores: {
+        hni23: {
+          securityPublic: { gatewayCfg: { notifyEnabled: true, notifySchedVer: 2, errorDigest: true, tgChatId: "-100777" } },
+          notifySecrets: { tgBotToken: "bot_err", tgChatId: "-100777" },
+          clientErrors: { k: { ts: ms0830 - 1000, msg: "lỗi không có bản", by: "x" } }
+        }
+      }
+    });
+    const tgFail = async (url, opts) => {
+      if (String(url).startsWith("https://api.telegram.org/")) return new Response(JSON.stringify({ ok: false, description: "chat not found" }), { status: 400 });
+      return mock.mockFetch(url, opts);
+    };
+    const env = makeEnv({ CRON_EOD_STORE_IDS: "hni23" });
+    const r = await gw.runScheduledClientErrorDigest({}, env, { fetch: tgFail, now: () => ms0830 });
+    assert.equal(r.processed[0].ok, false);
+    const again = await gw.runScheduledClientErrorDigest({}, env, { fetch: mock.mockFetch, now: () => ms0830 + 15 * 60000 });
+    assert.equal(again.processed[0].ok, true, "lượt sau gửi lại vì lần trước chưa gửi được");
+    const text = mock.tgCalls[mock.tgCalls.length - 1].body.text;
+    assert.ok(text.includes("— hni23"), "thiếu tên cửa hàng thì dùng mã cửa hàng");
+    assert.ok(text.includes("Máy: x"));
+    const noSa = await gw.runScheduledClientErrorDigest({}, { FIREBASE_DB_URL: "https://x" }, { fetch: mock.mockFetch, now: () => ms0830 });
+    assert.equal(noSa.skipped, "NO_SERVICE_ACCOUNT");
+  });
+
+  it("lỗi đọc 1 cửa hàng không làm dừng cửa hàng khác và trả ok=false", async () => {
+    const db = errStore(cfgOn, { k: { ts: ms0830 - 1000, msg: "lỗi" } });
+    db.stores.bad = JSON.parse(JSON.stringify(db.stores.hni23));
+    const mock = createMockBackend(db);
+    const failFetch = async (url, opts) => {
+      if (String(url).includes("/stores/bad/clientErrors")) throw new Error("RTDB down");
+      return mock.mockFetch(url, opts);
+    };
+    const r = await gw.runScheduledClientErrorDigest({}, makeEnv({ CRON_EOD_STORE_IDS: "bad,hni23" }), { fetch: failFetch, now: () => ms0830 });
+    assert.equal(r.ok, false);
+    const bad = r.processed.find(p => p.storeId === "bad");
+    const good = r.processed.find(p => p.storeId === "hni23");
+    assert.equal(bad.ok, false);
+    assert.ok(bad.error.includes("RTDB down"));
+    assert.equal(good.ok, true);
   });
 });
 
@@ -2431,9 +2578,10 @@ describe("M2 Feature #6: Wrangler config, CORS, Health & Structured Error Loggin
           const sp = gw.default.scheduled({ cron: "*/15 * * * *" }, makeEnv({ BACKUP_BUCKET: { put() {} } }), { waitUntil: p => waited.push(p) });
           assert.equal(waited.length, 1);
           const sRes = await sp;
-          assert.equal(sRes.length, 2);
+          assert.equal(sRes.length, 3);
           assert.equal(sRes[0].ok, false);
           assert.equal(sRes[1].ok, false);
+          assert.equal(sRes[2].skipped, "OUTSIDE_WINDOW"); // V21.2: tóm tắt lỗi chỉ chạy 08:00–12:00 giờ VN
           const cronLogs = logs.slice(-2).map(l => JSON.parse(l));
           assert.ok(cronLogs.some(x => x.event === "gateway_cron_error" && !String(x.error).includes("CRON_SECRET")));
           assert.deepEqual(
@@ -2564,9 +2712,10 @@ describe("M2 Feature #6: Wrangler config, CORS, Health & Structured Error Loggin
             makeEnv({ BACKUP_BUCKET: { put() {} } }),
             { waitUntil() {} }
           );
-          assert.equal(sErrRes.length, 2, label);
+          assert.equal(sErrRes.length, 3, label);
           assert.equal(sErrRes[0].ok, false, label);
           assert.equal(sErrRes[1].ok, false, label);
+          assert.equal(sErrRes[2].skipped, "OUTSIDE_WINDOW", label);
           for (const item of sErrRes) {
             assertNoSecrets(JSON.stringify(item), `${label} scheduled error return`);
           }

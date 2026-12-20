@@ -197,7 +197,8 @@ def bundle_es_modules_chunks():
 
 
 def bundle_worker_gateway(node_bin, worker_js):
-    """V18.3: gom worker/src/*.js -> worker/hni23-gateway.js (file deploy). Trên CI: file đã commit phải khớp bản gom mới."""
+    """V18.3: gom worker/src/*.js -> worker/hni23-gateway.js. V21.2: file này là file tự sinh, không commit
+    (.gitignore); wrangler deploy thẳng từ worker/src/index.js. Bản gom dùng cho unit test và để dán vào Cloudflare Dashboard."""
     if not os.path.isdir(os.path.join(MINIFY_DIR, "node_modules", "esbuild")):
         raise RuntimeError("Gom Worker can esbuild: chay 'cd tools/minify && npm ci' truoc")
     res = subprocess.run(
@@ -211,8 +212,6 @@ def bundle_worker_gateway(node_bin, worker_js):
     if new_txt == old_txt:
         print("  ✓ worker/hni23-gateway.js khop worker/src/")
         return
-    if os.environ.get("CI"):
-        raise RuntimeError("worker/hni23-gateway.js chua khop worker/src/ — chay python3 build.py roi commit file nay")
     with open(worker_js, "w", encoding="utf-8", newline="\n") as f:
         f.write(new_txt)
     print("  ✓ Da gom worker/src/ -> worker/hni23-gateway.js")
@@ -606,6 +605,28 @@ def run_checks(out_dir, html_out, app_version, chunks_out=None):
         print(f"  ✓ Unit tests DAT ({len(suite_paths)} suites): {ran_labels}")
 
 
+SIZE_BUDGET_PATH = os.path.join(ROOT, "tools", "size-budget.json")
+
+
+def check_size_budget(out_dir):
+    """V21.2: bản phát hành (--minify) không được vượt ngân sách dung lượng trong tools/size-budget.json."""
+    with open(SIZE_BUDGET_PATH, encoding="utf-8") as f:
+        budget = json.load(f)
+    over = []
+    rows = []
+    for kind in ("gzip", "raw"):
+        for fn, limit in budget.get(kind, {}).items():
+            with open(os.path.join(out_dir, fn), "rb") as f:
+                data = f.read()
+            size = len(gzip.compress(data, 9)) if kind == "gzip" else len(data)
+            rows.append(f"{fn} {size:,}/{limit:,} ({kind})")
+            if size > limit:
+                over.append(f"{fn}: {size:,} bytes ({kind}) > ngan sach {limit:,}")
+    if over:
+        raise RuntimeError("Vuot ngan sach dung luong (tools/size-budget.json):\n  " + "\n  ".join(over))
+    print("  ✓ Ngan sach dung luong OK: " + "; ".join(rows))
+
+
 def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
     app_version = detect_app_version()
     if not out_arg:
@@ -685,6 +706,7 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
             with open(os.path.join(out_dir, fn), "w", encoding="utf-8", newline="\n") as f:
                 f.write(code + "\n")
         print(f"🗜️ Da thu gon JS: index.html {len(html_out.encode('utf-8')):,} -> {len(min_html.encode('utf-8')):,} bytes")
+        check_size_budget(out_dir)
     return out_dir, app_version
 
 

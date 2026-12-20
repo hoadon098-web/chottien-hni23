@@ -1,5 +1,5 @@
 // Sao lưu hằng đêm lên Cloudflare R2, cảnh báo dung lượng, diễn tập khôi phục.
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { BACKUP_PREFIX, DEFAULT_BACKUP_HOUR_VN, DEFAULT_BACKUP_KEEP_DAYS, getNowMs, getProjectId } from "./01-config-http.js";
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels, getEffectiveChannelConfig } from "./04-notify-channels.js";

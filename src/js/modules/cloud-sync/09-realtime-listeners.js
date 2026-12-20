@@ -14,7 +14,8 @@ import { hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-s
 import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { hasRetryablePendingPruneMonths, pushDirtyChangesToCloud, scheduleCloudDirtySync } from "./11-push-dirty.js";
+import { pushDirtyChangesToCloud, scheduleCloudDirtySync } from "./11-push-dirty.js";
+import { hasRetryablePendingPruneMonths } from "./11b-push-batch.js";
 import { renderCloudVersionBanner } from "./05-login-gate-signout.js";
 import { updateAuthButtons } from "../print-export-storage/05-file-password.js";
 import { showQuickToast } from "../print-export-storage/03-export-excel-json.js";

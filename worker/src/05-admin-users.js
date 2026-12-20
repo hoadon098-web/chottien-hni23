@@ -1,5 +1,5 @@
 // Admin tạo tài khoản / đặt lại mật khẩu (+ nhật ký phía máy chủ).
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { getNowMs, isValidEmail, jsonResponse, MIN_PASSWORD_LEN } from "./01-config-http.js";
 import { extractRoleString, idkitRequest, rtdbRequest } from "./02-google-auth-rtdb.js";
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";

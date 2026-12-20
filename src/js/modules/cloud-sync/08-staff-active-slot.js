@@ -5,7 +5,8 @@ import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, applyRemoteMetaNode
 import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffExtraRefs, setCloudStaffSlotNeedsHydration, setStaffSlotSyncSeq, staffSlotSyncSeq } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { dayHasUnprunedHeavyDetails, extractDayForCloud, extractStaffSlotSlice, hasPostPruneReportDetails, scrubDayForStaffRole, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { hasManagerBusinessDayDiff, hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
 import { getMonthKey, invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state.js";

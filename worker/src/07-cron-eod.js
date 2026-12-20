@@ -1,5 +1,5 @@
 // Cron tổng kết cuối ngày (giờ Việt Nam): đọc số ngày, soạn tin, chạy bù khi lỡ giờ.
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { DEFAULT_EOD_HOUR_VN, DEFAULT_EOD_MINUTE_VN, DEFAULT_REMIND_HOUR_VN, DEFAULT_REMIND_MINUTE_VN, DEFAULT_STORE_ID_FALLBACK, DENOMS, getNowMs, getProjectId, sanitizeStoreId } from "./01-config-http.js";
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";

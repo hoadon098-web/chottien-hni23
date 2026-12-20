@@ -1,5 +1,6 @@
 import { CLOUD_CLIENT_ID, CLOUD_PROJ_CACHE_TTL_MS } from "../pure/app-keys.js";
-import { buildDayFromPublicAndSlotProjection, extractDayForCloud, extractDayPublicForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud, extractSharedDaySlice, extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-core.js";
+import { extractDayForCloud, extractDayPublicForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
+import { buildDayFromPublicAndSlotProjection, extractSharedDaySlice, extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";

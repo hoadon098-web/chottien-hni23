@@ -75,6 +75,7 @@ export async function saveGatewayAndNotifyConfigFromUI() {
     notifyOnDayLock: !!document.getElementById("chkNotifyOnDayLock")?.checked,
     diffAlertVnd: Number(String(document.getElementById("inpDiffAlertVnd")?.value ?? "200000").replace(/[^\d]/g, "") || 0),
     weeklyReport: !!document.getElementById("chkWeeklyReport")?.checked,
+    errorDigest: !!document.getElementById("chkErrorDigest")?.checked,
     autoCronEod: !!document.getElementById("chkAutoCronEod")?.checked,
     eodHourVN: Number(document.getElementById("inpNotifyEodHour")?.value ?? 22),
     eodMinuteVN: Number(document.getElementById("inpNotifyEodMinute")?.value ?? 30),

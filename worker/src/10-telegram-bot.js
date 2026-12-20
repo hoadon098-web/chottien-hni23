@@ -1,5 +1,5 @@
 // Tra cứu Telegram: bảng nút, trả lời lệnh / nút bấm, webhook và cài webhook.
-// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). File deploy worker/hni23-gateway.js do build.py gom lại.
+// Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { getFetch, getNowMs, jsonResponse, sanitizeStoreId } from "./01-config-http.js";
 import { getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { verifyGatewayCaller } from "./03-caller-auth.js";

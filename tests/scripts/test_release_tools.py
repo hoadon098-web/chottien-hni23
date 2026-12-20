@@ -45,9 +45,9 @@ class VersionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             (tmp / "src/js").mkdir(parents=True)
-            (tmp / "worker").mkdir(parents=True)
+            (tmp / "worker/src").mkdir(parents=True)
             (tmp / "src/js/app-version.js").write_text('const APP_VERSION = "V19.5";\n', encoding="utf-8")
-            (tmp / "worker/hni23-gateway.js").write_text(
+            (tmp / "worker/src/index.js").write_text(
                 '* HNI23 Cloudflare Worker Gateway (V19.5)\n'
                 'service: "hni23-gateway", version: "V19.5"\n',
                 encoding="utf-8",
@@ -104,9 +104,9 @@ class VersionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             (tmp / "src/js").mkdir(parents=True)
-            (tmp / "worker").mkdir(parents=True)
+            (tmp / "worker/src").mkdir(parents=True)
             (tmp / "src/js/app-version.js").write_text('const APP_VERSION = "V19.6";\n', encoding="utf-8")
-            (tmp / "worker/hni23-gateway.js").write_text(
+            (tmp / "worker/src/index.js").write_text(
                 '* HNI23 Cloudflare Worker Gateway (V19.6)\n'
                 'service: "hni23-gateway", version: "V19.6"\n',
                 encoding="utf-8",
@@ -148,7 +148,7 @@ class VersionTests(unittest.TestCase):
 
                 # Valid head (V19.5) with invalid base_ver (V19.6) fails cleanly if app code changed, passes on docs-only
                 (tmp / "src/js/app-version.js").write_text('const APP_VERSION = "V19.5";\n', encoding="utf-8")
-                (tmp / "worker/hni23-gateway.js").write_text(
+                (tmp / "worker/src/index.js").write_text(
                     '* HNI23 Cloudflare Worker Gateway (V19.5)\n'
                     'service: "hni23-gateway", version: "V19.5"\n',
                     encoding="utf-8",

@@ -7,3 +7,5 @@ __MACOSX/
 __pycache__/
 *.pyc
 .wrangler/
+# V21.2: file Worker gom tự sinh bởi build.py (wrangler deploy thẳng từ worker/src/index.js)
+worker/hni23-gateway.js

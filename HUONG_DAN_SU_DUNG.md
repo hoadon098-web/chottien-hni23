@@ -160,6 +160,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - **Thông báo tự động nhóm Quản lý (Telegram / Zalo):**
   - **Thông báo chốt ca tức thì:** Ngay khi nhân viên bấm **`✅ Xác nhận đã chốt tiền`**, nhóm Quản lý nhận ngay tin nhắn gồm **tên NV, giờ chốt, số phải nộp, tiền thực đếm, chênh lệch kèm lý do lệch và ghi chú nhân viên**.
   - **Tổng kết cuối ngày (`📤 Báo cáo`):** Hệ thống tự động gửi bản tổng kết cuối ngày + toàn bộ ghi chú & lý do lệch của từng nhân viên ngay khi Quản lý **Khóa sổ ngày** (hoặc gửi thủ công qua nút **`📤 Báo cáo`** ở thanh công cụ ngày, hoặc chạy tự động theo **giờ chốt VN** qua Worker Cron kể cả khi không ai mở máy).
+  - **Tóm tắt lỗi trên các máy (`🐞`, V21.2, tùy chọn):** Bật ô **🐞 Tóm tắt lỗi trên các máy mỗi sáng 08:00** trong **⚡ Cloud Gateway & Thông báo tự động**. Mỗi sáng Worker gửi 1 tin gộp các lỗi chương trình 24 giờ qua (tối đa 8 loại, kèm số lần, máy và phiên bản; tên tài khoản chỉ hiện 3 ký tự đầu). Không có lỗi thì không gửi. Xem đủ chi tiết ở nút **🐞 Lỗi trên các máy**.
 
 ### 5. Tra cứu, Kiểm tra 31 ngày, Sao lưu & Dọn dữ liệu
 - **Tìm kiếm giao dịch 31 ngày (`Ctrl + K`):** Tìm theo số tiền (gõ tắt `500k`, `1.5tr`, hoặc tích `Đúng số tiền`), mã bút toán (`FT...`, `TT...`), tên nhân viên, loại thẻ hoặc ghi chú; bấm vào kết quả để nhảy thẳng tới ngày đó và dùng nút **`Trở về`** (`#btnHdrBack`) trên thanh tiêu đề để quay lại.
@@ -248,6 +249,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V21.2` | 12/2026 | Cấu hình Gateway có ô mới **🐞 Tóm tắt lỗi trên các máy mỗi sáng 08:00** (mặc định tắt): bật thì nhóm Telegram / Zalo nhận 1 tin tóm tắt lỗi chương trình 24 giờ qua (chỉ khi có lỗi, tên tài khoản được che bớt). Nhân viên không đổi cách dùng. |
 | `V21.1` | 12/2026 | Không đổi cách dùng: sửa bộ kiểm thử E2E. |
 | `V21.0` | 12/2026 | Không đổi cách dùng: sửa công cụ kiểm thử, nâng Firebase SDK 13.5.1, chuẩn bị bật App Check. |
 | `V20.5` | 12/2026 | Tờ rơi SP trọng điểm đọc được nội dung KM của bảng định giá mẫu mới (cột "Nội dung KM hiển thị"), không còn để trống cột Nội dung, dồn KM nhiều máy Samsung vào một máy, hay bỏ sót máy trong ô KM gộp (bảng CT nội bộ, nhóm iPhone Burgundy). Nút **Đang đăng nhập** trong bảng Cloud hiện chấm xanh đúng trên máy tính cũ. |
