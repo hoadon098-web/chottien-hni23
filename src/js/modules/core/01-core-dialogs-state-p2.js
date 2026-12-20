@@ -1,17 +1,17 @@
 // Phần 2 của 01-core-dialogs-state.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { _hniIdbAvailable, _hniIdbLastPersistTs, _hniIdbLastWritePromise, cloudPendingDirtyKeys, db, dbDataRevision, setCalcDayRenderCache, setDb, setDbDataRevision, setHniIdbLastPersistTs, setHniIdbLastWritePromise } from "../state/core.js";
-import { applyParsedCloudBaseMap, getAllDepositorsMap, getCloudBaseStorageKey, markLocalUpdatedAndSync, materializeCloudBaseForDirty, persistCloudBaseMap } from "./ports.js";
-import { isRealStaffAccount, recordStaffPendingFromDirty } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { isSharedReportFresh } from "../reports-import/00-reports-core-helpers.js";
-import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
-import { LOCAL_MIRROR_MAX_BYTES, LOCAL_STORAGE_META_KEY, STORAGE_KEY } from "../pure/app-keys.js";
+import { applyParsedCloudBaseMap } from "../cloud-sync/03-apply-parsed-cloud-base-map.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
-import { showQuickToast } from "./ui-toast.js";
+import { CLIENT_ERR_LOCAL_KEY, CLIENT_ERR_MAX_PER_SESSION, LOCAL_MIRROR_MAX_BYTES, LOCAL_STORAGE_META_KEY, STORAGE_KEY } from "../pure/app-keys.js";
+import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
+import { _hniIdbAvailable, _hniIdbLastPersistTs, _hniIdbLastWritePromise, clientErrCount, clientErrQueue, clientErrSeen, db, dbDataRevision, setCalcDayRenderCache, setClientErrCount, setDb, setDbDataRevision, setHniIdbLastPersistTs, setHniIdbLastWritePromise } from "../state/core.js";
 import { otherTabActive } from "../state/pwa-boot.js";
+import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
+import { flushClientErrors } from "../undo-auth-admin/04-late-submits-audit-backup.js";
+import { buildCompactDbForStorage, getAppVersion, idbGetRecord, idbSetRecord, openHniIndexedDB, refreshStorageEngineBadge, sanitizeAndValidateDb, scrubCompactDbForStaffStorage } from "./01-core-dialogs-state.js";
+import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
+import { getCloudBaseStorageKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "./cloud-config.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";
-import { buildCompactDbForStorage, getActiveLocalStoreScopeId, getAppVersion, idbGetRecord, idbSetRecord, openHniIndexedDB, refreshStorageEngineBadge, sanitizeAndValidateDb, scrubCompactDbForStaffStorage } from "./01-core-dialogs-state.js";
+import { isRealStaffAccount } from "./session-role.js";
 
 export function persistDbToLocalStorage() {
   if (otherTabActive) return; // tab này đã nhường cho tab khác -> chỉ xem, không ghi
@@ -161,106 +161,10 @@ export async function hydrateDbFromIndexedDB() {
 export function updateSaveIndicator() {
   // Đã ẩn thanh hiển thị trạng thái lưu theo yêu cầu tối giản giao diện V1.9
 }
-export function safeStorageSet(key, val) {
-  try {
-    lsSetStrict(key, val);
-    return true;
-  } catch (err) {
-    try {
-      const cbRaw = lsGet("hni23_cloud_conflict_backups_v1");
-      if (cbRaw) {
-        const cbArr = JSON.parse(cbRaw);
-        if (Array.isArray(cbArr) && cbArr.length > 3) {
-          lsSetStrict("hni23_cloud_conflict_backups_v1", JSON.stringify(cbArr.slice(-3)));
-        }
-      }
-    } catch (e) { swallow(e, "01-core-dialogs-state:526"); }
-    try {
-      const baseKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
-      if (baseKey && key !== baseKey && typeof persistCloudBaseMap === "function") {
-        persistCloudBaseMap();
-      }
-    } catch (e) { swallow(e, "01-core-dialogs-state:532"); }
-    try {
-      lsSetStrict(key, val);
-      return true;
-    } catch (e) { swallow(e, "01-core-dialogs-state:536"); }
-    if (key === STORAGE_KEY && db && typeof db === "object") {
-      try {
-        let stripped = false;
-        Object.keys(db).forEach(mk => {
-          const days = db[mk]?.days;
-          if (!days || typeof days !== "object") return;
-          Object.keys(days).forEach(dk => {
-            const d = days[dk];
-            if (!d || !d.sharedReports || typeof d.sharedReports !== "object") return;
-            const repKeys = Object.keys(d.sharedReports);
-            if (!repKeys.length) return;
-            if (d.locked) {
-              d.sharedReports = {};
-              stripped = true;
-            } else if (typeof isSharedReportFresh === "function") {
-              repKeys.forEach(rk => {
-                if (!isSharedReportFresh(d.sharedReports[rk])) {
-                  delete d.sharedReports[rk];
-                  stripped = true;
-                }
-              });
-            }
-          });
-        });
-        if (stripped) {
-          const compact2 = buildCompactDbForStorage(db);
-          if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) {
-            scrubCompactDbForStaffStorage(compact2);
-          }
-          val = JSON.stringify(compact2);
-        }
-        lsSetStrict(key, val);
-        return true;
-      } catch (e) { swallow(e, "01-core-dialogs-state:570"); }
-      try {
-        const baseKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
-        if (baseKey) lsRemove(baseKey);
-        lsRemove("hni23_cloud_conflict_backups_v1");
-        lsSetStrict(key, val);
-        return true;
-      } catch (e) { swallow(e, "01-core-dialogs-state:577"); }
-    }
-    console.warn("localStorage.setItem failed for", key, err);
-    try {
-      showQuickToast("⚠️ Bộ nhớ trình duyệt sắp đầy — hãy tải Sao lưu (.json) hoặc bật Cloud!");
-    } catch (e) { swallow(e, "01-core-dialogs-state:582"); }
-    return false;
-  }
-}
 export function invalidatePerfCaches() {
   setDbDataRevision(dbDataRevision + 1);
   setCalcDayRenderCache(null);
   if (typeof monthSearchCorpusCache !== "undefined") setMonthSearchCorpusCache(null);
-}
-export function saveDB(dirtyHint) {
-  invalidatePerfCaches();
-  if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) {
-    return; // Chế độ Xem thử Nhân viên (Sandbox Test): giữ toàn bộ thay đổi & file nạp trên RAM, KHÔNG lưu máy / KHÔNG đẩy Cloud!
-  }
-  if (dirtyHint === "local_only") {
-    persistDbToLocalStorage();
-    updateSaveIndicator();
-    return;
-  }
-  if (dirtyHint === "all" || !dirtyHint) {
-    cloudPendingDirtyKeys.add("__ALL__");
-  } else if (Array.isArray(dirtyHint)) {
-    dirtyHint.forEach(k => { if (k) cloudPendingDirtyKeys.add(String(k)); });
-  } else {
-    cloudPendingDirtyKeys.add(String(dirtyHint));
-  }
-  try { recordStaffPendingFromDirty(dirtyHint); } catch (e) { swallow(e, "01-core-dialogs-state:610"); }
-  try { if (typeof materializeCloudBaseForDirty === "function") materializeCloudBaseForDirty(dirtyHint); } catch (e) { swallow(e, "01-core-dialogs-state:611"); }
-  persistDbToLocalStorage();
-  updateSaveIndicator();
-  markLocalUpdatedAndSync();
 }
 export function getInheritedTemplateForNewMonth(mk) {
   // Khi tạo 1 tháng mới, kế thừa bản sao ĐỘC LẬP danh sách nhân sự từ tháng gần nhất trước đó (k < mk)
@@ -288,4 +192,57 @@ export function getInheritedTemplateForNewMonth(mk) {
     defaultSatSubmit: "Có",
     depositorKey: "toan"
   };
+}
+
+export function recordClientError(msg, where, stack) {
+  try {
+    const m = String(msg == null ? "" : msg).replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!m || /ResizeObserver loop|^Script error\.?$/i.test(m)) return false;
+    const w = String(where || "").slice(0, 200);
+    const sig = m + "|" + w;
+    if (clientErrSeen.has(sig) || clientErrCount >= CLIENT_ERR_MAX_PER_SESSION) return false;
+    clientErrSeen.add(sig);
+    setClientErrCount(clientErrCount + 1);
+    const item = {
+      at: Date.now(),
+      msg: m,
+      where: w,
+      stack: String(stack || "").split("\n").slice(0, 8).join("\n").slice(0, 1200),
+      ua: String((typeof navigator !== "undefined" && navigator.userAgent) || "").slice(0, 160)
+    };
+    clientErrQueue.push(item);
+    try {
+      const prev = JSON.parse(lsGet(CLIENT_ERR_LOCAL_KEY) || "[]");
+      const list = (Array.isArray(prev) ? prev : []).concat([item]).slice(-30);
+      lsSetStrict(CLIENT_ERR_LOCAL_KEY, JSON.stringify(list));
+    } catch (e) { swallow(e, "01-core-dialogs-state:51"); }
+    try { if (typeof flushClientErrors === "function") flushClientErrors(); } catch (e) { swallow(e, "01-core-dialogs-state:52"); }
+    return true;
+  } catch { return false; }
+}
+// Ghi lại lỗi chương trình (error / unhandledrejection) — gọi từ modules/boot/boot.js lúc nạp trang.
+export function installClientErrorListeners() {
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("error", (e) => {
+      if (!e || (e.target && e.target !== window && e.target.tagName)) return; // lỗi tải ảnh/script: bỏ qua
+      const file = String(e.filename || "").split(/[\/?#]/).filter(Boolean).pop() || "";
+      recordClientError(e.message || (e.error && e.error.message), file ? `${file}:${e.lineno || 0}:${e.colno || 0}` : "", e.error && e.error.stack);
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      const r = e && e.reason;
+      const msg = r && r.message ? r.message : (typeof r === "string" ? r : (r ? JSON.stringify(r).slice(0, 300) : "Promise bị từ chối"));
+      if (/permission_denied|network error|client is offline|Failed to fetch/i.test(String(msg))) return; // lỗi mạng / quyền thường gặp, không phải lỗi chương trình
+      recordClientError(msg, "promise", r && r.stack);
+    });
+  }
+}
+
+export function getActiveLocalStoreScopeId() {
+  try {
+    if (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") {
+      const sid = String(getCloudStoreId(getSavedCloudConfig()) || "HNI23").trim().toUpperCase();
+      return sid || "HNI23";
+    }
+  } catch (e) { swallow(e, "01-core-dialogs-state:229"); }
+  return "HNI23";
 }

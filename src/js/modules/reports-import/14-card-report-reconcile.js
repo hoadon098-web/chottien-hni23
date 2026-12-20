@@ -1,3 +1,4 @@
+// @chunk reports
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { escXml } from "../core/ui-toast.js";

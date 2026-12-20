@@ -1,8 +1,15 @@
-import { attachCloudRealtimeListeners, closeMgrReceiptModal, closeMgrTodoModal, flushActiveInputBeforeAction, isStaffProtected, pingDeviceStatusNow, renderAuditView, renderDay, renderMergeView, renderMgrReceiptFab, renderMgrReceiptModal, renderMgrTodoModal, renderMonthSettingsContent, renderStaffConfirmFab, renderStaffPopupContent, renderStaffSettingsView, renderSummaryPopupContent, renderSummaryView, scheduleMonthStaffReview, updateFabBodyPadding } from "../core/ports.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
+import { swallow } from "../core/diag.js";
+import { appendHtml, setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { emitSignal, onSignal } from "../core/signals.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { SEC2_CARD_MAX, SEC2_CARD_MIN, SEC2_GAP } from "../pure/app-keys.js";
 import { hasOwn, normalizeAppYear } from "../pure/data-sanitize.js";
@@ -13,10 +20,11 @@ import { cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear, setCurrentMonth, setCurrentTab, setCurrentYear } from "../state/core.js";
 import { setStaffConfigUnlocked } from "../state/print-export-storage.js";
 import { __lastSoftUiTab, expandPaymentGroups, fabTouchTimer, sec2LastW, sec2LayoutTimer, sec2ObservedEl, sec2ResizeObs, setFabTouchTimer, setLastSoftUiTab, setSec2LastW, setSec2LayoutTimer, setSec2ObservedEl, setSec2ResizeObs, setShowAllOtherRows, setShowAllStaffCols, setShowZeroPaymentRows, setTabHistory, showAllOtherRows, showAllStaffCols, showZeroPaymentRows, tabHistory } from "../state/render.js";
-import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { pingDeviceStatusNow } from "../undo-auth-admin/03-device-presence.js";
+import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { blockIfStaffCloudAccount, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
-import { appendHtml, setHtml } from "../core/safe-html.js";
-import { swallow } from "../core/diag.js";
+import { renderMonthSettingsContent, renderStaffPopupContent } from "./07-summary-settings-views-p2.js";
+import { renderSummaryPopupContent } from "./07-summary-settings-views.js";
 
 // ==================== RENDER TABS & VIEWS ====================
 export function renderTabs() {
@@ -158,7 +166,7 @@ export function onCalMonthYearChange() {
   clampCurrentTabToMonth();
   if (cloudUser) attachCloudRealtimeListeners();
   renderTabs();
-  renderApp();
+  emitSignal("render");
   ensureStaffIdentityVerifiedOnView();
   renderCalendarGrid();
 }
@@ -179,7 +187,7 @@ export function shiftCalMonth(delta) {
   clampCurrentTabToMonth();
   if (cloudUser) attachCloudRealtimeListeners();
   renderTabs();
-  renderApp();
+  emitSignal("render");
   ensureStaffIdentityVerifiedOnView();
   renderCalendarGrid();
 }
@@ -262,7 +270,7 @@ export function switchTab(t, skipHistory) {
       if (tabHistory.length > 20) tabHistory.shift();
     }
   }
-  setCurrentTab(nextTab); renderTabs(); renderApp();
+  setCurrentTab(nextTab); renderTabs(); emitSignal("render");
   try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "02-render-views:273"); }
 }
 
@@ -281,11 +289,11 @@ export function goBackTab() {
   renderTabs();
 }
 
-export function toggleAllOtherRows() { setShowAllOtherRows(!showAllOtherRows); renderApp(); }
-export function toggleAllStaffCols() { setShowAllStaffCols(!showAllStaffCols); renderApp(); }
+export function toggleAllOtherRows() { setShowAllOtherRows(!showAllOtherRows); emitSignal("render"); }
+export function toggleAllStaffCols() { setShowAllStaffCols(!showAllStaffCols); emitSignal("render"); }
 export function toggleZeroPaymentRows() {
   setShowZeroPaymentRows(!showZeroPaymentRows);
-  renderApp();
+  emitSignal("render");
 }
 
 export function hasStaffDayData(dayNum, sIdx) {
@@ -331,14 +339,14 @@ export function getVisibleStaffIndices(dayNum) {
 
 export function togglePaymentGroup(groupKey) {
   expandPaymentGroups[groupKey] = !expandPaymentGroups[groupKey];
-  renderApp();
+  emitSignal("render");
 }
 
 export function toggleAllPaymentGroups() {
   const anyOpen = expandPaymentGroups.bm || expandPaymentGroups.dv;
   expandPaymentGroups.bm = !anyOpen;
   expandPaymentGroups.dv = !anyOpen;
-  renderApp();
+  emitSignal("render");
 }
 
 export function layoutSec2Grid() {
@@ -377,47 +385,6 @@ export function watchSec2GridWidth(el) {
   sec2ResizeObs.observe(el);
 }
 
-export function renderApp() {
-  const app = document.getElementById("app");
-  if (isStaffCloudAccount() && !String(currentTab).startsWith("day-")) {
-    const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
-    setCurrentTab("day-" + Math.min(vnDateParts(getCloudNowMs()).day, maxD)); // NV quầy chỉ được xem trang Ngày (số liệu riêng của mình)
-  }
-  if (typeof renderStaffConfirmFab === "function") renderStaffConfirmFab();
-  if (typeof renderMgrReceiptFab === "function") renderMgrReceiptFab();
-  if (typeof updateFabBodyPadding === "function") updateFabBodyPadding();
-  if (currentTab === "summary") setHtml(app, renderSummaryView());
-  else if (currentTab === "staff") setHtml(app, renderStaffSettingsView());
-  else if (currentTab === "audit") setHtml(app, renderAuditView());
-  else if (currentTab === "merge") setHtml(app, renderMergeView());
-  else setHtml(app, renderDay(String(currentTab || "").replace("day-", "")));
-  const sumBackdrop = document.getElementById("summaryPopupBackdrop");
-  if (sumBackdrop && sumBackdrop.classList.contains("open")) {
-    renderSummaryPopupContent();
-  }
-  const staffBackdrop = document.getElementById("staffPopupBackdrop");
-  if (staffBackdrop && staffBackdrop.classList.contains("open")) {
-    renderStaffPopupContent();
-  }
-  const monthCfgModal = document.getElementById("monthSettingsModal");
-  if (monthCfgModal && monthCfgModal.classList.contains("open")) {
-    renderMonthSettingsContent();
-  }
-  const todoModal = document.getElementById("mgrTodoModal");
-  if (todoModal && todoModal.classList.contains("open")) {
-    if (isStaffCloudAccount()) closeMgrTodoModal();
-    else if (typeof renderMgrTodoModal === "function") renderMgrTodoModal();
-  }
-  const rcModal = document.getElementById("mgrReceiptModal");
-  if (rcModal && rcModal.classList.contains("open")) {
-    if (isStaffCloudAccount()) closeMgrReceiptModal();
-    else if (typeof renderMgrReceiptModal === "function") renderMgrReceiptModal();
-  }
-  try { applySoftUiPolish(app); } catch (e) { swallow(e, "02-render-views:423"); }
-  try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:424"); }
-  try { scheduleMonthStaffReview(); } catch (e) { swallow(e, "02-render-views:425"); }
-}
-
 export function applySoftUiPolish(app) {
   if (!app) return;
   // Mờ các ô tổng bằng 0
@@ -449,3 +416,4 @@ export function installRenderViewListeners() {
   }, true);
   window.addEventListener("resize", () => { clearTimeout(sec2LayoutTimer); setSec2LayoutTimer(setTimeout(() => { try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:457"); } }, 80)); });
 }
+onSignal("renderTabs", renderTabs);

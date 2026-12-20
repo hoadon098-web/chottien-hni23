@@ -16,7 +16,8 @@
 //   I. (V18.4) Module không gắn / đọc biến riêng của app trên window: chỉ dùng API có sẵn của trình duyệt (window.matchMedia,
 //      window.addEventListener, ...) và vài tên ngoài khối module trong WINDOW_APP_ALLOW (Firebase SDK, cờ đổi cửa hàng của
 //      00-store-switch-guard.js). Dữ liệu dùng chung giữa module → kho trạng thái (luật C); công cụ tờ rơi → core/toroi-bridge.js.
-//   J. (V21.4, V21.5) Không có vòng import nào; gọi ngược lên tầng trên qua cổng core/ports.js, số cổng chỉ được giảm.
+//   J. (V21.4, V22.1) Không có vòng import nào và không còn cổng gọi ngược (core/ports.js đã bỏ). Tầng dưới báo tầng trên
+//      chỉ qua tín hiệu core/signals.js: tên tín hiệu phải nằm trong danh sách SignalName, mỗi tín hiệu phát ra phải có hàm nghe.
 //   E. (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, import). Không file JS nào trong
 //      src/js hay worker/src quá 450 dòng code; file mới tối đa 400, file cũ dài hơn 400 chỉ được ngắn đi
 //      (architecture-baseline.json, mục "files").
@@ -280,8 +281,8 @@ for (const t of fileLengthTargets) {
 
 // ---- J. Không vòng phụ thuộc import (V21.4, V21.5) ----
 // Module import vòng lẫn nhau (A → B → … → A) khó sửa an toàn và dễ lỗi "chưa khởi tạo" khi đổi thứ tự nạp.
-// V21.5: KHÔNG cho phép vòng nào. Tầng dưới cần gọi hàm tầng trên thì đi qua cổng core/ports.js (ports-bind.js gắn
-// hàm thật lúc nạp). Số cổng ghi trong architecture-baseline.json (mục "ports") và chỉ được giảm.
+// V21.5: KHÔNG cho phép vòng nào. V22.1: bỏ hẳn cổng gọi ngược core/ports.js (121 cổng → 0) — các module gọi thẳng nhau theo
+// đồ thị không vòng; tầng dưới cần báo tầng trên (vẽ lại, đẩy Cloud...) thì phát tín hiệu core/signals.js.
 const importGraph = new Map();
 for (const m of modules) {
   const outs = [];
@@ -311,11 +312,32 @@ const sccList = [];
   };
   for (const v of [...importGraph.keys()].sort()) if (!index.has(v)) strong(v);
 }
-const PORTS_SRC = path.join(MODULES_DIR, "core/ports.js");
-const portCount = fs.existsSync(PORTS_SRC) ? [...fs.readFileSync(PORTS_SRC, "utf8").matchAll(/^export const [A-Za-z_$][\w$]* = port\(/gm)].length : 0;
+for (const banned of ["modules/core/ports.js", "modules/ports-bind.js"]) {
+  if (modules.some((m) => m.rel === banned)) errors.push(`[J] ${banned} đã bỏ từ V22.1 — không dùng lại cổng gọi ngược; đưa hàm xuống tầng dưới hoặc phát tín hiệu core/signals.js`);
+}
 {
-  const portsMod = modules.find((m) => m.rel === "modules/core/ports.js");
-  if (portsMod && portsMod.ast.body.some((st) => st.type === "ImportDeclaration")) errors.push("[J] core/ports.js phải là module lá (không import gì)");
+  const sigMod = modules.find((m) => m.rel === "modules/core/signals.js");
+  if (!sigMod) errors.push("[J] thiếu modules/core/signals.js");
+  else {
+    if (sigMod.ast.body.some((st) => st.type === "ImportDeclaration")) errors.push("[J] core/signals.js phải là module lá (không import gì)");
+    const td = /@typedef\s*\{([^}]*)\}\s*SignalName/.exec(fs.readFileSync(sigMod.abs, "utf8"));
+    const allowed = new Set(td ? [...td[1].matchAll(/"([A-Za-z]+)"/g)].map((x) => x[1]) : []);
+    if (!allowed.size) errors.push("[J] core/signals.js: không đọc được danh sách SignalName");
+    const emitted = new Map(); const heard = new Set();
+    for (const m of modules) {
+      if (m === sigMod) continue;
+      estraverse.traverse(m.ast, { enter(n) {
+        if (n.type !== "CallExpression" || n.callee.type !== "Identifier" || !["emitSignal", "onSignal", "hasSignalListener"].includes(n.callee.name)) return;
+        const a0 = n.arguments[0];
+        if (!a0 || a0.type !== "Literal" || typeof a0.value !== "string") { errors.push(`[J] ${m.rel}:${n.loc.start.line} ${n.callee.name}(...) phải ghi thẳng tên tín hiệu dạng chuỗi`); return; }
+        if (!allowed.has(a0.value)) errors.push(`[J] ${m.rel}:${n.loc.start.line} tín hiệu "${a0.value}" không có trong SignalName (core/signals.js)`);
+        if (n.callee.name === "onSignal") heard.add(a0.value);
+        else if (!emitted.has(a0.value)) emitted.set(a0.value, `${m.rel}:${n.loc.start.line}`);
+      } });
+    }
+    for (const [sig, where] of emitted) if (!heard.has(sig)) errors.push(`[J] tín hiệu "${sig}" được phát (${where}) nhưng không module nào onSignal("${sig}", ...)`);
+    for (const sig of allowed) if (!emitted.has(sig)) errors.push(`[J] tín hiệu "${sig}" trong SignalName không còn nơi nào phát — hãy xóa khỏi core/signals.js`);
+  }
 }
 
 // ---- D. Độ dài hàm ----
@@ -340,8 +362,7 @@ if (process.argv.includes("--update-baseline")) {
   fs.writeFileSync(BASELINE_PATH, JSON.stringify({
     _comment: `Hàm cũ dài hơn ${MAX_FN_LINES} dòng và file cũ dài hơn ${NEW_FILE_MAX_LINES} dòng code, không tính import (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.`,
     functions: sorted,
-    files: sortedFiles,
-    ports: portCount
+    files: sortedFiles
   }, null, 2) + "\n");
   console.log(`Đã ghi ${Object.keys(sorted).length} hàm và ${Object.keys(sortedFiles).length} file vào ${path.relative(ROOT, BASELINE_PATH)}`);
 } else {
@@ -352,10 +373,7 @@ if (process.argv.includes("--update-baseline")) {
     if (!(rel in baseFiles)) errors.push(`[E] ${rel} dài ${n} dòng (> ${NEW_FILE_MAX_LINES}, file mới / chưa có mức cũ) — hãy tách theo nhóm việc sang file mới cùng thư mục`);
     else if (n > baseFiles[rel]) errors.push(`[E] ${rel} dài ${n} dòng, vượt mức cũ ${baseFiles[rel]} — không được làm file dài thêm, hãy đưa phần mới sang file khác`);
   }
-  for (const c of sccList) errors.push(`[J] vòng import: ${c.join(" → ")} — tầng dưới không import thẳng tầng trên; dùng cổng core/ports.js (thêm dòng export const tên = port("tên"); rồi chạy node tools/lint/gen-app-api.mjs) hoặc đưa hàm dùng chung xuống module lá`);
-  const basePorts = typeof baseAll.ports === "number" ? baseAll.ports : portCount;
-  if (portCount > basePorts) errors.push(`[J] số cổng gọi ngược tăng ${basePorts} → ${portCount} (core/ports.js) — hãy đưa hàm dùng chung xuống tầng dưới thay vì thêm cổng`);
-  if (portCount < basePorts) console.log(`ℹ️ Số cổng gọi ngược đã giảm ${basePorts} → ${portCount} — chạy "node architecture.mjs --update-baseline" để khóa mức mới.`);
+  for (const c of sccList) errors.push(`[J] vòng import: ${c.join(" → ")} — tầng dưới không import thẳng tầng trên; đưa hàm dùng chung xuống tầng dưới, hoặc để tầng dưới phát tín hiệu core/signals.js (onSignal ở module tầng trên)`);
   const shrunkFiles = Object.entries(baseFiles).filter(([k, v]) => !(k in longFiles) || longFiles[k] < v);
   if (shrunkFiles.length) console.log(`ℹ️ ${shrunkFiles.length} file đã ngắn lại so với architecture-baseline.json — chạy "node architecture.mjs --update-baseline" để khóa mức mới.`);
   for (const [k, v] of Object.entries(lengths)) {

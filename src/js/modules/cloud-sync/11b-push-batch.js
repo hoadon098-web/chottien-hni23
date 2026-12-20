@@ -1,18 +1,19 @@
 // Tách từ 11-push-dirty.js (V21.2): chia lô và gửi thay đổi lên Cloud, gửi thông tin tháng của Quản lý, hoàn tất nén tháng cũ.
-import { buildCloudDayNode, getMetaPseudoBase, setMetaPseudoBase } from "./03-conflict-backup.js";
-import { clearAllowPayloadMatchSelfDeletes, clearCloudDayCaches, clearPendingDirtyMetaMonth, clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud, deleteRecentlyResetMetaBase, readPendingPruneMonths, recordSelfDeletedDayNode, setRecentlyResetMetaBase } from "./01-cloud-config-core.js";
+import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
+import { swallow } from "../core/diag.js";
+import { isRealStaffAccount } from "../core/session-role.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
+import { isValidDayKey } from "../pure/data-sanitize.js";
 import { buildMonthClearUpdates, dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { isRealStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
-import { isValidDayKey } from "../pure/data-sanitize.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
+import { clearAllowPayloadMatchSelfDeletes, clearPendingDirtyMetaMonth, clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud, readPendingPruneMonths, recordSelfDeletedDayNode } from "./01-cloud-config-core.js";
+import { clearCloudDayCaches, deleteRecentlyResetMetaBase, setRecentlyResetMetaBase } from "./01-has-month-custom-meta.js";
+import { buildCloudDayNode, getMetaPseudoBase, setMetaPseudoBase } from "./03-conflict-backup.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
-import { swallow } from "../core/diag.js";
 
 // Bước 0b: chia việc của lượt đẩy. Mục ghi đè cứng (làm lại tháng, khôi phục, xóa trắng ngày) gom vào 1 lệnh update
 // (pushCtx.batch*); còn lại trả về để ghi từng mục bằng transaction có gộp 3 chiều.

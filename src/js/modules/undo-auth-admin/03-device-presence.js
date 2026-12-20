@@ -1,26 +1,27 @@
-import { CLOUD_CLIENT_ID, DEVICE_ONLINE_TTL_MS } from "../pure/app-keys.js";
 import { HNI_DEVICE_ID } from "../cloud-sync/01-cloud-config-core.js";
-import { activeDevicesMap, activeDevicesRef, activeDevicesUiTimer, cloudAccountLocked, cloudStaffPinnedSlot, devPingDebounce, devSessionLoginAt, devStatusLastAt, devStatusLastSig, devStatusRef, devStatusTickFn, devStatusTimer, deviceCleanupDone, lastActiveOnlineCountRendered, managerActAsStaffSlot, setActiveDevicesMap, setActiveDevicesRef, setActiveDevicesUiTimer, setActiveRoleNamesCache, setDevPingDebounce, setDevSessionLoginAt, setDevStatusLastAt, setDevStatusLastSig, setDevStatusRef, setDevStatusTickFn, setDevStatusTimer, setDeviceCleanupDone, setLastActiveOnlineCountRendered } from "../state/undo-auth-admin.js";
-import { isManagerActingAsStaff } from "./07-act-as-staff.js";
-import { cloudConnected, cloudDeniedKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudServerTimeOffsetMs, cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, currentTab, db } from "../state/core.js";
-import { createEmptyDay } from "../pure/data-sanitize.js";
-import { displayLoginName, getCloudRole } from "./02-roles-login-session.js";
+import { isCloudSharedMachinePref } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getAppVersion, getMonthKey } from "../core/01-core-dialogs-state.js";
-import { getChunkFnSync } from "../core/chunk-loader.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { isHniRunningAsApp, updateCloudStatusUI } from "../core/ports.js";
+import { getChunkFnSync } from "../core/chunk-loader.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { getCloudRole, isManagerActingAsStaff, isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
+import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
+import { uiConfirm } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { CLOUD_CLIENT_ID, DEVICE_ONLINE_TTL_MS } from "../pure/app-keys.js";
+import { createEmptyDay } from "../pure/data-sanitize.js";
+import { getDayStaffName } from "../pure/day-staff.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { extractSharedDaySlice, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
-import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
-import { isRegionManager } from "./06-staff-code-unlock-p2.js";
-import { getCloudStoreId, getSavedCloudConfig, isCloudSharedMachinePref } from "../cloud-sync/02-firebase-sdk-session.js";
-import { getDayStaffName } from "../pure/day-staff.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiConfirm } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { isHniRunningAsApp } from "../pwa-boot/08-pwa-boot.js";
+import { cloudConnected, cloudDeniedKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudServerTimeOffsetMs, cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, currentTab, db } from "../state/core.js";
+import { activeDevicesMap, activeDevicesRef, activeDevicesUiTimer, cloudAccountLocked, cloudStaffPinnedSlot, deviceCleanupDone, devPingDebounce, devSessionLoginAt, devStatusLastAt, devStatusLastSig, devStatusRef, devStatusTickFn, devStatusTimer, lastActiveOnlineCountRendered, managerActAsStaffSlot, setActiveDevicesMap, setActiveDevicesRef, setActiveDevicesUiTimer, setActiveRoleNamesCache, setDeviceCleanupDone, setDevPingDebounce, setDevSessionLoginAt, setDevStatusLastAt, setDevStatusLastSig, setDevStatusRef, setDevStatusTickFn, setDevStatusTimer, setLastActiveOnlineCountRendered } from "../state/undo-auth-admin.js";
+import { displayLoginName } from "./02-display-login-name.js";
 
 // ==================== TRẠNG THÁI TỪNG MÁY TRÊN CLOUD (mục 25) ====================
 export function countUnsyncedDaysThisMonth() {
@@ -404,7 +405,7 @@ export function refreshActiveSessionsUI(opts) {
   }
   if (!skipChipUpdate && canView && sum.onlineDeviceCount !== lastActiveOnlineCountRendered) {
     setLastActiveOnlineCountRendered(sum.onlineDeviceCount);
-    if (typeof updateCloudStatusUI === "function") updateCloudStatusUI();
+    emitSignal("cloudStatus");
   }
 }
 

@@ -1,30 +1,34 @@
 // Nút nổi xác nhận đã chốt tiền (Nhân viên) và đã nhận tiền (Quản lý), kèm bảng Nhận tiền.
-import { updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { autoSignOutPersonalStaffAfterPrint } from "../cloud-sync/05-login-gate-signout-p2.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
+import { saveDB } from "../core/01-save-db.js";
+import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { callChunkFn, closeChunkModal } from "../core/chunk-loader.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isManagerActingAsStaff, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned, vnClockOf } from "../pure/format-vn.js";
-import { renderApp, renderTabs } from "./02-render-views.js";
 import { cloudServerTimeOffsetMs, cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { activeStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose } from "../state/print-export-storage.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { endStaffSession, ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffDayEditRestriction, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { addDayActivityLog, isManagerActingAsStaff } from "../undo-auth-admin/07-act-as-staff.js";
-import { ensureV67ModalEl } from "../core/ports.js";
+import { endStaffSession } from "../undo-auth-admin/06-end-staff-session.js";
+import { ensureStaffIdentityVerifiedOnView, openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { getStaffDayEditRestriction } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { ensureV67ModalEl } from "../undo-auth-admin/08-is-staff-diff-approved.js";
 import { maybeTriggerStaffCloseNotification } from "../undo-auth-admin/09-gateway-notify-p2.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { renderTabs } from "./02-render-views.js";
 
 // ==================== NÚT NỔI [✅ XÁC NHẬN ĐÃ CHỐT TIỀN] CHO NHÂN VIÊN QUẦY ====================
 export function getStaffConfirmSig(c, slot) {
@@ -115,7 +119,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
   const m = ensureMonth();
   const d = (m && m.days && hasOwn(m.days, String(dNum))) ? m.days[dNum] : null;
   const cf = (d && Array.isArray(d.staffConfirms)) ? d.staffConfirms[slot] : null;
-  if (!cf || !cf.ts) { renderApp(); return; }
+  if (!cf || !cf.ts) { emitSignal("render"); return; }
   const name = getDayStaffName(m, dNum, slot);
   const ok = await uiConfirm(
     `✏️ MỞ SỬA LẠI — ${name}\n\n` +
@@ -131,11 +135,11 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
     const dr2 = getStaffDayEditRestriction(currentYear, currentMonth, dNum);
     if (!dr2.allowed) { uiAlert("🔒 " + dr2.msg); return; }
   }
-  if (!isStaffCloudAccount()) { renderApp(); return; }
+  if (!isStaffCloudAccount()) { emitSignal("render"); return; }
   if (getActiveStaffSelfEditIdx(targetMk, dNum) !== slot) { ensureStaffIdentityVerifiedOnView(); return; }
   const mNow = ensureMonth();
   const dNow = (mNow && mNow.days && hasOwn(mNow.days, String(dNum))) ? mNow.days[dNum] : null;
-  if (!dNow || !Array.isArray(dNow.staffConfirms) || !dNow.staffConfirms[slot]) { renderApp(); return; }
+  if (!dNow || !Array.isArray(dNow.staffConfirms) || !dNow.staffConfirms[slot]) { emitSignal("render"); return; }
   pushUndoState(`Mở sửa lại sau khi chốt ${name} (Ngày ${dNum})`, null, dNum);
   dNow.staffConfirms[slot] = null;
   addDayActivityLog(dNum, `✏️ ${name} mở sửa lại sau khi đã xác nhận chốt lúc ${cf.time}`);
@@ -143,7 +147,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
     clearCloudStaffSlotOverlay(targetMk, dNum, slot);
   }
   saveDB(`${targetMk}/day/${dNum}`);
-  renderApp();
+  emitSignal("render");
   showQuickToast("✏️ Đã mở sửa lại — sửa xong nhớ bấm [✅ Xác nhận đã chốt tiền]!");
 }
 
@@ -242,7 +246,7 @@ export function finalizeStaffCashClose(info, reason) {
   const diffNow = Math.round(Number(c.staffDiff[slot]) || 0);
   if (chotNow !== chot || nopNow !== nop || diffNow !== diff) {
     showQuickToast("⚠️ Số liệu vừa thay đổi trong lúc xác nhận — vui lòng kiểm tra và xác nhận lại.");
-    try { renderApp(); } catch (e) { swallow(e, "03-confirm-receipt-fab:338"); }
+    try { emitSignal("render"); } catch (e) { swallow(e, "03-confirm-receipt-fab:338"); }
     setTimeout(() => { try { confirmStaffCashClose(); } catch (e) { swallow(e, "03-confirm-receipt-fab:339"); } }, 300);
     return;
   }
@@ -343,7 +347,7 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
         return;
       }
       renderTabs();
-      renderApp();
+      emitSignal("render");
       updateCloudStatusUI();
       showQuickToast("✅ Đã xác nhận chốt tiền — bấm [🖨 In phiếu] khi cần in (in xong sẽ tự đăng xuất).");
       return;

@@ -17,12 +17,15 @@ const CHUNK_FILENAMES = {
   admin: "chunk-admin.js"
 };
 
+// V22.1: mỗi file tự khai báo khối tải lười ở dòng đầu: "// @chunk reports|export|admin" (không có = khối chính).
+const chunkCache = new Map();
 function chunkOf(relPath) {
-  // V22.0: file tách "<tên>-p2.js" thuộc cùng khối với file gốc.
-  if (relPath.startsWith("./reports-import/") && !/^\.\/reports-import\/00-reports-core-helpers(?:-p2)?\.js$/.test(relPath)) return "reports";
-  if (/^\.\/print-export-storage\/(?:01-staff-slip-print|02-handover|03b-export-excel-json-actions|04-month-backup-storage|08b-portable-export-slips|09-mobile-print|10-print-pdf)(?:-p2)?\.js$/.test(relPath)) return "export";
-  if (/^\.\/cloud-sync\/12b-conflict-history-ui(?:-p2)?\.js$/.test(relPath) || /^\.\/undo-auth-admin\/(?:02b-admin-temp-code|03b-active-sessions-modal|04b-audit-backup-modals|05b-admin-roles-ui|09b-gateway-notify-ui)(?:-p2)?\.js$/.test(relPath)) return "admin";
-  return null;
+  if (!chunkCache.has(relPath)) {
+    let c = null;
+    try { const m = /^\/\/ @chunk (reports|export|admin)\b/.exec(fs.readFileSync(path.join(MODS, relPath), "utf8").slice(0, 64)); if (m) c = m[1]; } catch { c = null; }
+    chunkCache.set(relPath, c);
+  }
+  return chunkCache.get(relPath);
 }
 
 const listJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>

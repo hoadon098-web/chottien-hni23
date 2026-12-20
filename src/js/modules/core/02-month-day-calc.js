@@ -1,17 +1,17 @@
 // Lõi (tách từ 01-core-dialogs-state.js, V18.4): tạo tháng mới theo mẫu tháng trước, dọn trùng dữ liệu,
 // thông tin ngày (getDayMeta) và tính số liệu 1 ngày (calcDay).
-import { _calcDayCtxCache, calcDayRenderCache, currentMonth, currentYear, db, dbDataRevision, setCalcDayRenderCache } from "../state/core.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { autoSplit } from "../pure/deposit-split.js";
+import { setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
 import { BM_ROWS, DEFAULT_STAFF, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, createEmptyDay, dedupeMonthDataSilent, hasOwn } from "../pure/data-sanitize.js";
-import { clearMgrTouchedStaffOverlays, dedupeCkDvReportItems, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
+import { parseStrictIntIndex } from "../pure/day-staff.js";
+import { autoSplit } from "../pure/deposit-split.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { fmt } from "../pure/format-vn.js";
-import { getAllDepositorsMap, invalidateMergeSplitIfInRange, isDayLocked, renderApp, renderTabs, setMetaPseudoBase } from "./ports.js";
+import { getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
+import { _calcDayCtxCache, calcDayRenderCache, currentMonth, currentYear, db, dbDataRevision, setCalcDayRenderCache } from "../state/core.js";
+import { getInheritedTemplateForNewMonth } from "./01-core-dialogs-state-p2.js";
 import { getMonthKey } from "./01-core-dialogs-state.js";
-import { getInheritedTemplateForNewMonth, saveDB } from "./01-core-dialogs-state-p2.js";
-import { showQuickToast } from "./ui-toast.js";
+import { saveDB } from "./01-save-db.js";
+import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
 import { swallow } from "./diag.js";
 
 export function ensureMonth() {
@@ -199,36 +199,6 @@ export function ensureMonth() {
   if (cleanedStats.totalFixed > 0) migrated = true;
   if (migrated) saveDB("local_only");
   return db[mk];
-}
-
-export function runManualDataDedupeAndCleanup() {
-  if (blockIfStaffCloudAccount("Gỡ trùng lặp & dọn sạch dữ liệu tháng")) return;
-  const m = ensureMonth();
-  const mk = getMonthKey();
-  const stats = dedupeMonthDataSilent(m);
-  // gỡ cả khoản CK DV trùng mã giao dịch (bỏ qua ngày đã khóa sổ)
-  if (m.days && typeof m.days === "object") {
-    for (let i = 1; i <= 31; i++) {
-      const dd = m.days[i];
-      if (!dd || !dd.ckDvReport || isDayLocked(i)) continue;
-      const r = dedupeCkDvReportItems(dd);
-      if (r.removed) { stats.totalFixed += r.removed; addDayActivityLog(i, `🏦 Gỡ ${r.removed} khoản CK DV trùng mã giao dịch (−${fmt(r.removedAmt)}đ)`); }
-      if (r.changedSlots && r.changedSlots.length) {
-        dd.splitBM = null;
-        dd.splitDV = null;
-        if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(m, i);
-        if (typeof clearMgrTouchedStaffOverlays === "function") clearMgrTouchedStaffOverlays(mk, i, r.changedSlots);
-      }
-    }
-  }
-  if (stats.totalFixed > 0) {
-    saveDB("all");
-    renderTabs();
-    renderApp();
-    showQuickToast(`✨ Đã gỡ ${stats.totalFixed} mục trùng lặp / dữ liệu thừa trong Tháng ${currentMonth}/${currentYear}!`);
-  } else {
-    showQuickToast(`✅ Dữ liệu Tháng ${currentMonth}/${currentYear} đã hoàn toàn sạch, không có mục trùng lặp!`);
-  }
 }
 
 export function getDayMeta(dayNum, optCtx) {
@@ -432,4 +402,11 @@ export function calcDay(dayNum, optCtx) {
   }
   if (ctxCache) ctxCache.map.set(dN, resultObj);
   return resultObj;
+}
+export function isDayLocked(day) {
+  const dayN = parseStrictIntIndex(day);
+  if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;
+  const m = ensureMonth();
+  const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
+  return !!(dRec && dRec.locked);
 }

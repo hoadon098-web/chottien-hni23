@@ -1,24 +1,26 @@
+// @chunk admin
 // Giao diện Số gửi sau khóa sổ, Nhật ký thao tác Cloud, Danh sách sao lưu Cloud & Lỗi trên các máy (tách vào chunk-admin).
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { callChunkFn } from "../core/chunk-loader.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { getSwallowedErrors, swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isRealStaffAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { fmtBytesVN } from "../print-export-storage/00-export-core-helpers.js";
+import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
 import { DENOMS } from "../pure/app-constants.js";
+import { cleanIdStr } from "../pure/data-sanitize.js";
+import { fmt } from "../pure/format-vn.js";
+import { extractDayForCloud } from "../pure/sync-core.js";
+import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { auditLogCachedRows, lateSubDoneKeys, lateSubItems, lateSubmitBusy, setAuditLogCachedRows, setLateSubmitBusy } from "../state/undo-auth-admin.js";
-import { isRealStaffAccount } from "./06-staff-code-unlock.js";
+import { displayLoginName } from "./02-display-login-name.js";
+import { auditLog, lateSubmitItemContentKey, localDateKey, openV751Modal, renderLateSubmitChip, visibleLateSubmitKeys } from "./04-late-submits-audit-backup.js";
+import { maybeRunDailyCloudBackup } from "./04-maybe-run-daily-cloud-backup.js";
 import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
-import { extractDayForCloud } from "../pure/sync-core.js";
-import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
-import { cleanIdStr } from "../pure/data-sanitize.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
-import { displayLoginName } from "./02-roles-login-session.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { fmt } from "../pure/format-vn.js";
-import { fmtBytesVN } from "../print-export-storage/00-export-core-helpers.js";
-import { callChunkFn } from "../core/chunk-loader.js";
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { auditLog, lateSubmitItemContentKey, localDateKey, maybeRunDailyCloudBackup, openV751Modal, renderLateSubmitChip, visibleLateSubmitKeys } from "./04-late-submits-audit-backup.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { getSwallowedErrors, swallow } from "../core/diag.js";
 
 export function lateSubmitSummary(it) {
   try {

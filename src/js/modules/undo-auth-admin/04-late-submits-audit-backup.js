@@ -1,24 +1,22 @@
-import { CLOUD_BACKUP_KEEP, LATE_SUBMIT_SENT_KEY, LATE_SUB_DONE_KEEP_MS } from "../pure/app-keys.js";
-import { clientErrFlushTimer, cloudBackupDoneDay, cloudBackupRunning, lateSubDoneKeys, lateSubDoneLoaded, lateSubDoneRef, lateSubItems, lateSubRef, lateSubmitSent, managerPreviewStaffMode, setClientErrFlushTimer, setCloudBackupDoneDay, setCloudBackupRunning, setLateSubDoneKeys, setLateSubDoneLoaded, setLateSubDoneRef, setLateSubItems, setLateSubRef } from "../state/undo-auth-admin.js";
-import { getStaffWriterSlots, isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
-import { isAuthenticatedCloudManager } from "./06-staff-code-unlock-p2.js";
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getAppVersion } from "../core/01-core-dialogs-state.js";
+import { callChunkFn, getChunkFnSync } from "../core/chunk-loader.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { lsSetStrict, swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { getCloudRole, isStaffCloudAccount } from "../core/session-role.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { LATE_SUB_DONE_KEEP_MS, LATE_SUBMIT_SENT_KEY } from "../pure/app-keys.js";
+import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { vnDateParts } from "../pure/format-vn.js";
+import { sha256Hex } from "../pure/password-hash.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { buildDayWithSingleSlotSlice, extractStaffSlotSlice, isSameStaffSlotOwnedFields, normalizeStaffSlotOwnedFields } from "../pure/sync-slot-projection.js";
-import { buildFullSnapshot } from "../print-export-storage/07-folder-sync-portable.js";
-import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { clientErrQueue, cloudPendingDirtyKeys, db } from "../state/core.js";
-import { cloudLastSyncedMap, cloudPushInFlight, cloudUser, fbDb } from "../state/cloud-sync.js";
-import { displayLoginName, getCloudRole } from "./02-roles-login-session.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { vnDateParts } from "../pure/format-vn.js";
-import { getAppVersion, getMonthKey } from "../core/01-core-dialogs-state.js";
-import { callChunkFn, getChunkFnSync } from "../core/chunk-loader.js";
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { pullAllCloudToLocal } from "../core/ports.js";
-import { sha256Hex } from "../pure/password-hash.js";
-import { setHtml } from "../core/safe-html.js";
-import { lsSetStrict, swallow } from "../core/diag.js";
+import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { clientErrQueue, db } from "../state/core.js";
+import { clientErrFlushTimer, lateSubDoneKeys, lateSubDoneLoaded, lateSubDoneRef, lateSubItems, lateSubmitSent, lateSubRef, managerPreviewStaffMode, setClientErrFlushTimer, setLateSubDoneKeys, setLateSubDoneLoaded, setLateSubDoneRef, setLateSubItems, setLateSubRef } from "../state/undo-auth-admin.js";
+import { displayLoginName } from "./02-display-login-name.js";
+import { isAuthenticatedCloudManager } from "./06-staff-code-unlock-p2.js";
 
 // ==================== SỐ GỬI SAU KHÓA SỔ — QL / ADMIN THẤY ĐƯỢC (mục 26) ====================
 export function rememberLateSubmitSentSig(sig) {
@@ -52,48 +50,6 @@ export function lateSubmitItemContentKey(it) {
   const ck = lateSubmitContentKey(String(it.mk || ""), String(it.dk || ""), slots, it.payload);
   try { Object.defineProperty(it, "__ck", { value: ck, enumerable: false, configurable: true }); } catch (e) { swallow(e, "04-late-submits-audit-backup:51"); }
   return ck;
-}
-export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
-  if (!fbDb || !cloudUser || !cloudUser.email || !window.firebase) return;
-  if (typeof isRealStaffAccount !== "function" || !isRealStaffAccount()) return;
-  const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : [];
-  if (!writerSlots.length) return;
-  let sigBase = "";
-  try {
-    const pObj = JSON.parse(payloadStr);
-    if (typeof extractStaffSlotSlice === "function") {
-      sigBase = JSON.stringify(writerSlots.map(s => extractStaffSlotSlice(pObj, s)));
-    } else {
-      sigBase = String(payloadStr || "");
-    }
-  } catch {
-    sigBase = String(payloadStr || "");
-  }
-  const sig = `${mk}/${dk}/${writerSlots.join(",")}/${sigBase.length}/${sha256Hex(sigBase).slice(0, 12)}`;
-  if (lateSubmitSent.has(sig)) return;
-  if (payloadStr.length > 480000) {
-    // báo rõ thay vì bỏ qua im lặng (bản máy này vẫn nằm trong ⛑️ Sao lưu xung đột)
-    try { showQuickToast(`⚠️ Ngày ${dk}: số bị từ chối quá lớn để gửi cho Quản lý — hãy báo Quản lý, bản trên máy đã cất vào ⛑️ Sao lưu xung đột`); } catch (e) { swallow(e, "04-late-submits-audit-backup:74"); }
-    return;
-  }
-  rememberLateSubmitSentSig(sig);
-  const storeId = getCloudStoreId(getSavedCloudConfig());
-  const slots = String(writerSlots.map(x => x + 1).join(","));
-  const contentKey = lateSubmitContentKey(mk, dk, writerSlots, payloadStr);
-  // Khóa cố định theo nội dung: gửi trùng (nhiều máy NV) chỉ thành 1 mục; QL đã xử lý thì Rules chặn gửi lại.
-  const lateRef = contentKey ? fbDb.ref(`stores/${storeId}/lateSubmits/${contentKey}`) : fbDb.ref(`stores/${storeId}/lateSubmits`).push();
-  lateRef.set({
-    ts: window.firebase.database.ServerValue.TIMESTAMP, by: cloudUser.email, role: String(getCloudRole() || "").slice(0, 20),
-    mk, dk: String(dk), slots: slots.slice(0, 30), reason: String(reason || "").slice(0, 200), payload: payloadStr
-  }).catch(err => {
-    // Mục đã có sẵn (máy khác gửi trước) hoặc QL đã đánh dấu xử lý -> Rules từ chối, bỏ qua êm.
-    if (!/permission_denied/i.test(String(err && err.message ? err.message : err))) {
-      console.warn("Không gửi được số bị từ chối:", err);
-      // gửi lỗi (không phải bị Rules chặn) -> quên chữ ký để lần sau gửi lại được
-      lateSubmitSent.delete(sig);
-      try { lsSetStrict(LATE_SUBMIT_SENT_KEY, JSON.stringify(Array.from(lateSubmitSent))); } catch (e) { swallow(e, "04-late-submits-audit-backup:92"); }
-    }
-  });
 }
 // Khi KHÓA SỔ, chỉ xóa phần nháp của NV (dayStaff) đã được gộp vào ngày.
 // Số NV gửi đúng lúc khóa (máy Quản lý chưa kịp nhận) KHÔNG bị xóa mất nữa: được chép vào
@@ -335,76 +291,6 @@ export async function backupPayloadSig(str) {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return "fnv:" + str.length + ":" + h.toString(16);
 }
-export async function maybeRunDailyCloudBackup(force) {
-  try {
-    if (cloudBackupRunning || !fbDb || !cloudUser || !cloudUser.email || !window.firebase) return false;
-    if (managerPreviewStaffMode || window.__hni23BlockCloud || isRealStaffAccount()) return false;
-    const r = getCloudRole();
-    if (r !== "manager" && r !== "region") return false;
-    if (!navigator.onLine || cloudPendingDirtyKeys.size > 0 || cloudPushInFlight) {
-      if (force) showQuickToast("⚠️ Chờ đồng bộ xong dữ liệu đang gửi rồi thử lại.");
-      return false;
-    }
-    const today = localDateKey();
-    if (!force && cloudBackupDoneDay === today) return false;
-    const mk = getMonthKey();
-    const synced = Object.keys(cloudLastSyncedMap || {}).some(k => k.indexOf(mk + "/") === 0);
-    if (!force && !synced) return false; // chưa nhận xong số liệu Cloud tháng này -> chưa sao lưu
-    setCloudBackupRunning(true);
-    const storeId = getCloudStoreId(getSavedCloudConfig());
-    // mỗi ngày CHỈ 1 bản (máy QL / Admin đầu tiên). Trước đây mỗi lần tải lại trang lại ghi đè bản của ngày hôm nay.
-    if (!force) {
-      const had = (await fbDb.ref(`stores/${storeId}/backupIndex/${today}`).once("value")).val();
-      if (had) { setCloudBackupDoneDay(today); return false; }
-    }
-    // máy chỉ tải sẵn 3 tháng gần nhất -> tải đủ các tháng cũ trước khi sao lưu (trước đây bản sao lưu thiếu tháng cũ)
-    try { await pullAllCloudToLocal(true, { recentOnly: false }); } catch (e) { console.warn("Sao lưu: không tải đủ tháng cũ", e); }
-    if (cloudPendingDirtyKeys.size > 0 || cloudPushInFlight) {
-      if (force) showQuickToast("⚠️ Có dữ liệu vừa thay đổi chưa đẩy xong — thử lại sau.");
-      return false;
-    }
-    const snap = buildFullSnapshot();
-    const payload = JSON.stringify(snap);
-    if (payload.length > 9000000) {
-      setCloudBackupDoneDay(today);
-      showQuickToast("⚠️ Dữ liệu quá lớn (>9MB) — chưa sao lưu Cloud được, hãy tải sao lưu về máy");
-      return false;
-    }
-    const sig = await backupPayloadSig(JSON.stringify({ ...snap, savedAt: 0 }));
-    if (!force) {
-      try {
-        const idxAll = (await fbDb.ref(`stores/${storeId}/backupIndex`).once("value")).val() || {};
-        const lastKey = Object.keys(idxAll).filter(k => k !== today).sort().pop();
-        if (lastKey && idxAll[lastKey] && idxAll[lastKey].sig === sig) {
-          setCloudBackupDoneDay(today); // số liệu y hệt bản gần nhất -> không ghi thêm bản trùng
-          return false;
-        }
-      } catch (e) { swallow(e, "04-late-submits-audit-backup:380"); }
-    }
-    const TS = window.firebase.database.ServerValue.TIMESTAMP;
-    const up = {};
-    up[`backups/${today}`] = { payload, createdAt: TS, by: cloudUser.email, size: payload.length, version: getAppVersion() };
-    up[`backupIndex/${today}`] = { createdAt: TS, by: cloudUser.email, size: payload.length, sig, months: Object.keys(snap.db || {}).sort().join(",").slice(0, 300) };
-    await fbDb.ref(`stores/${storeId}`).update(up);
-    setCloudBackupDoneDay(today);
-    // Dọn bớt bản cũ, giữ 7 bản mới nhất (QL chỉ xóa được bản quá 8 ngày; Admin xóa được mọi bản)
-    try {
-      const idx = (await fbDb.ref(`stores/${storeId}/backupIndex`).once("value")).val() || {};
-      const keys = Object.keys(idx).sort();
-      const old = keys.slice(0, Math.max(0, keys.length - CLOUD_BACKUP_KEEP));
-      for (const k of old) {
-        try { await fbDb.ref(`stores/${storeId}`).update({ [`backups/${k}`]: null, [`backupIndex/${k}`]: null }); } catch (e) { swallow(e, "04-late-submits-audit-backup:394"); }
-      }
-    } catch (e) { swallow(e, "04-late-submits-audit-backup:396"); }
-    return true;
-  } catch (err) {
-    console.warn("Sao lưu Cloud tự động lỗi:", err);
-    if (force) showQuickToast("✖ Sao lưu Cloud lỗi: " + (err && err.message ? err.message : err));
-    return false;
-  } finally {
-    setCloudBackupRunning(false);
-  }
-}
 // ==================== LỖI TRÊN CÁC MÁY (clientErrors) ====================
 export function flushClientErrors() {
   if (!clientErrQueue.length) return;
@@ -430,9 +316,4 @@ export function flushClientErrors() {
     } catch (e) { swallow(e, "04-late-submits-audit-backup:428"); }
   });
   if (clientErrFlushTimer) { clearInterval(clientErrFlushTimer); setClientErrFlushTimer(null); }
-}
-
-// Hẹn giờ 45 giây kiểm tra sao lưu Cloud hằng ngày (gọi từ modules/boot/boot.js).
-export function startDailyCloudBackupTimer() {
-  setInterval(() => { maybeRunDailyCloudBackup(false); }, 45000);
 }

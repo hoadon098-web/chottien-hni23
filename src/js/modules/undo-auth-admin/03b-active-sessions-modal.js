@@ -1,18 +1,19 @@
+// @chunk admin
 // Cửa sổ danh sách thiết bị đang đăng nhập Cloud (tách từ 03-device-presence.js vào chunk-admin).
 import { HNI_DEVICE_ID } from "../cloud-sync/01-cloud-config-core.js";
-import { activeDevicesMap, activeRoleNamesCache, setActiveDevicesMap, setActiveRoleNamesCache } from "../state/undo-auth-admin.js";
-import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
-import { cloudServerTimeOffsetMs, cloudUser, fbDb } from "../state/cloud-sync.js";
-import { displayLoginName } from "./02-roles-login-session.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { isRealStaffAccount } from "./06-staff-code-unlock.js";
-import { isRegionManager } from "./06-staff-code-unlock-p2.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { openV751Modal } from "./04-late-submits-audit-backup.js";
-import { formatDeviceTabLabel, formatRelativeSessionTime, getActiveSessionsSummary, refreshActiveSessionsUI } from "./03-device-presence.js";
-import { regionKickSessions } from "./02b-admin-temp-code.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { setHtml } from "../core/safe-html.js";
+import { isRealStaffAccount } from "../core/session-role.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { cloudServerTimeOffsetMs, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { activeDevicesMap, activeRoleNamesCache, setActiveDevicesMap, setActiveRoleNamesCache } from "../state/undo-auth-admin.js";
+import { displayLoginName } from "./02-display-login-name.js";
+import { regionKickSessions } from "./02b-admin-temp-code.js";
+import { formatDeviceTabLabel, formatRelativeSessionTime, getActiveSessionsSummary, refreshActiveSessionsUI } from "./03-device-presence.js";
+import { openV751Modal } from "./04-late-submits-audit-backup.js";
+import { isRegionManager } from "./06-staff-code-unlock-p2.js";
+import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 
 export function renderActiveSessionsModalBody() {
   const wrap = document.getElementById("activeSessionsModalBody");

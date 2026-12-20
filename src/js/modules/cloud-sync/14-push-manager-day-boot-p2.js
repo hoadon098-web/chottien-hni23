@@ -1,28 +1,30 @@
 // Phần 2 của 14-push-manager-day-boot.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { buildCloudDayNode, initFirebaseInstance, loadPersistedCloudBaseMap, saveCloudConflictBackup } from "./03-conflict-backup.js";
-import { updateCloudStatusUI } from "./15-cloud-modal-ui-p2.js";
-import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { clearStoredCloudVerifiedUid, isCloudOfflineUidVerified, shouldRequireCloudLoginGate, showCloudLoginGate, unlockCloudLoginGateSmooth } from "./05-login-gate-signout.js";
-import { clearWebBrowserCacheOnSignOut } from "./05-login-gate-signout-p2.js";
-import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudServerRoleChecked, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudManualSignInInProgress, cloudReadDenied, cloudSoftForceKeys, cloudUser, fbAuth, fbAuthUnsubscribe, fbDb, isCloudGateUnlocking, setCloudAuthAttemptSeq, setCloudPushNeedsRetry, setCloudUser, setFbAuthUnsubscribe } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, db } from "../state/core.js";
+import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
+import { getSavedCloudConfig } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
-import { detachCloudListeners } from "./06-remote-apply.js";
-import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
-import { displayLoginName, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
+import { findDayCellConflicts, hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { findDayCellConflicts, hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
+import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudManualSignInInProgress, cloudReadDenied, cloudSoftForceKeys, cloudUser, fbAuth, fbAuthUnsubscribe, fbDb, isCloudGateUnlocking, setCloudAuthAttemptSeq, setCloudPushNeedsRetry, setCloudUser, setFbAuthUnsubscribe } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, db } from "../state/core.js";
+import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudServerRoleChecked, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
+import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
+import { stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
+import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { clearAllowPayloadMatchSelfDeletes, getCloudNowMs } from "./01-cloud-config-core.js";
-import { getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { buildCloudDayNode, loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
+import { initFirebaseInstance, saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
+import { clearWebBrowserCacheOnSignOut } from "./05-login-gate-signout-p2.js";
+import { clearStoredCloudVerifiedUid, isCloudOfflineUidVerified, shouldRequireCloudLoginGate, showCloudLoginGate, unlockCloudLoginGateSmooth } from "./05-login-gate-signout.js";
+import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
+import { detachCloudListeners } from "./06-remote-apply.js";
+import { onCloudAuthenticated } from "./10-on-cloud-authenticated.js";
 import { noteManagerDayCommitted, recordDayCellConflicts } from "./12-conflict-history.js";
-import { onCloudAuthenticated } from "./10-pull-auth-p2.js";
-import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { swallow } from "../core/diag.js";
 import { dayPushAttemptGenMap, dayPushCommitGenMap, reconcileLocalDayAfterManagerPush, scheduleManagerDayPostCommitCleanups } from "./14-push-manager-day-boot.js";
+import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 // Bước 3a (Quản lý / Admin): đẩy 1 ngày đầy đủ (days/<ngày>) bằng transaction gộp 3 bên; tôn trọng khóa sổ của máy khác.
 /**

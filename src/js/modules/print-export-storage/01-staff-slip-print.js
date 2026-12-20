@@ -1,16 +1,17 @@
+// @chunk export
+import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
+import { getChunkFnSync } from "../core/chunk-loader.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { escXml } from "../core/ui-toast.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { VIETTEL_LOGO_DATA_URI } from "../pure/app-keys.js";
-import { activeStaffSlipCtx } from "../state/print-export-storage.js";
-import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { getChunkFnSync } from "../core/chunk-loader.js";
-import { escXml } from "../core/ui-toast.js";
-import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
+import { getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { fmt, numberToVietnameseWords } from "../pure/format-vn.js";
 import { extractBccsUserInfo, isBccsPipeHeaderStr, isReportSummaryRow, normalizeStr, parseNumberVN } from "../pure/report-text.js";
 import { findCkItemById, getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
-import { fmt, numberToVietnameseWords } from "../pure/format-vn.js";
-import { getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { setHtml } from "../core/safe-html.js";
+import { activeStaffSlipCtx } from "../state/print-export-storage.js";
+import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
 
 // ==================== IN PHIẾU CHỐT TIỀN CÁ NHÂN TỪNG NHÂN VIÊN (MỤC II) ====================
 

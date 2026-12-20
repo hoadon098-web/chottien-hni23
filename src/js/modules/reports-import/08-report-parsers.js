@@ -1,18 +1,18 @@
-import { CARD_RULES } from "../pure/app-constants.js";
+// @chunk reports
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-act-as-staff.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { closeUploadModal } from "./01-upload-parse-files.js";
-import { processUploadedReportInner } from "../core/ports.js";
-import { currentMonth } from "../state/core.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { CARD_RULES } from "../pure/app-constants.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { parseErpProductSummary } from "../pure/report-text.js";
-import { reportUploadRunning, setLastUploadCommitOutcome, setReportUploadRunning } from "../state/reports-import.js";
-import { renderApp } from "../render-views/02-render-views.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { uiAlert } from "../core/ui-dialogs.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { currentMonth } from "../state/core.js";
+import { setLastUploadCommitOutcome } from "../state/reports-import.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { closeUploadModal } from "./01-upload-parse-files.js";
 
 export async function handleErpProductSummaryReport(day, lines, fileName) {
   const summary = parseErpProductSummary(lines);
@@ -49,17 +49,4 @@ export async function handleErpProductSummaryReport(day, lines, fileName) {
     `(Báo cáo theo sản phẩm không chứa cột Nhân viên nên số từng NV trên bảng được giữ nguyên.)`
   );
   return true;
-}
-
-export async function processUploadedReport() {
-  if (reportUploadRunning) {
-    showQuickToast("⏳ Đang xử lý nạp báo cáo, vui lòng chờ...");
-    return;
-  }
-  setReportUploadRunning(true);
-  try {
-    await processUploadedReportInner();
-  } finally {
-    setReportUploadRunning(false);
-  }
 }

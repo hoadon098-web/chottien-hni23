@@ -1,6 +1,17 @@
 # Lịch sử phiên bản Chốt Tiền HNI23
 
-Lưu trữ ghi chú phát hành các phiên bản cũ (`V21.0` trở về trước). 3 phiên bản gần nhất xem tại [`README.md`](README.md).
+Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
+
+## Điểm mới V21.4
+
+Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền). Kiểm tra tự động chặt hơn:
+
+- **Không còn lỗi bị nuốt im lặng:** 406 khối `catch {}` rỗng trong app được thay bằng `swallow(e, "file:dòng")` (`src/js/modules/core/diag.js`). Hành vi giữ nguyên (lỗi vẫn được bỏ qua), nhưng lỗi được ghi vào bộ đệm trên máy (gộp lỗi trùng, tối đa 60 mục). Xem ở **🐞 Lỗi trên các máy** → mục *Máy này: … lỗi đã bỏ qua*. 5 chỗ trong Worker ghi `console.warn` hoặc có chú thích lý do. ESLint bật `no-empty` (cấm cả catch rỗng) cho module app và `worker/src`.
+- **localStorage qua một cửa:** 113 chỗ gọi `localStorage` trực tiếp đổi sang `lsGet` / `lsSet` / `lsSetStrict` / `lsRemove` / `lsKeys` (`core/diag.js`). Bộ nhớ bị chặn (chế độ riêng tư) hoặc đầy được xử lý thống nhất. Chỗ cần tự xử lý lỗi bộ nhớ đầy dùng `lsSetStrict` (ném lỗi như cũ). ESLint chặn gọi `localStorage` trực tiếp trong module.
+- **Luật J — vòng phụ thuộc import** (`tools/lint/architecture.mjs`): module mới không được nằm trong vòng import; số cạnh import trong vòng chỉ được giảm (mức khóa trong `architecture-baseline.json`, mục `cycles`). Tách `showQuickToast` / `escXml` / `closeFeatureMenu` sang module lá `core/ui-toast.js`, nên 73 module không còn import ngược lên nhóm xuất file. Số cạnh import trong vòng giảm khoảng 4%.
+- **Luật E đếm dòng code** (không tính dòng `import`), mức chặn hạ còn 650 dòng (file mới 450). Tách `reports-import/06-import-commit.js` → thêm `06b-extra-staff-modal.js`, `data-mutations/04-data-mutations.js` → thêm `04b-day-lock-auto.js`.
+- **Kiểm tra kiểu:** kho trạng thái `state/` và `core/diag.js`, `core/ui-toast.js` vào tầng `strictNullChecks`; 2 module mới vào tầng `noImplicitAny`.
+- **Test mô phỏng 2 máy cùng sửa** (`tests/m8-sync-two-devices.test.js`): dữ liệu ngẫu nhiên có hạt giống cố định, 300 lượt mỗi tính chất. Hai máy sửa ô khác nhau thì giữ đủ cả hai, bất kể thứ tự đẩy. Máy không sửa thì không đổi Cloud. Đẩy trùng không đổi kết quả. Máy NV không ghi được ô NV khác. Ghi chú hai ô khác nhau giữ cả hai. Có thêm test cho `core/diag.js`.
 
 ## Điểm mới V21.3
 

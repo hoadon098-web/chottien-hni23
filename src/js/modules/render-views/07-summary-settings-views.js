@@ -1,9 +1,11 @@
 // Tổng hợp tháng, cài đặt Nhân viên/tháng, hỏi lại nhân sự khi sang tháng mới.
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
 import { escXml } from "../core/ui-toast.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { DIFF_WARN_THRESHOLD } from "../pure/app-keys.js";
 import { autoSplit } from "../pure/deposit-split.js";
@@ -11,10 +13,7 @@ import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { staffConfigUnlocked } from "../state/print-export-storage.js";
 import { setSummaryRangeSel, summaryRangeSel } from "../state/render.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
-import { setHtml } from "../core/safe-html.js";
+import { hasFullManagerPrivilege, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
 
 // ==================== CẢNH BÁO CHÊNH LỆCH + BIỂU ĐỒ THÁNG ====================
 export function renderDiffWarnBar(c, dayHas) {

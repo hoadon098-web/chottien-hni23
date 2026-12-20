@@ -1,12 +1,9 @@
 // Ô nhập tiền: xem trước mệnh giá, tính nhanh biểu thức (+ - × ÷) an toàn trong ô tiền.
-import { focusByFid, isDayLocked } from "./04-data-mutations-p2.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { clampMoneyInt } from "../pure/data-sanitize.js";
-import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned, getDiffClass, numberToVietnameseWords } from "../pure/format-vn.js";
-import { pendingFocusFid, setPendingFocusFid } from "../state/data-mutations.js";
-import { setHtml } from "../core/safe-html.js";
-import { swallow } from "../core/diag.js";
 
 export function previewDenomRow(inp) {
   if (!inp) return;
@@ -485,23 +482,6 @@ export function resolveCalcInput(el, rawVal, authoritativePrev) {
   return { changed: true, value: res.value, isFormula: res.isFormula, exprLabel: res.exprLabel };
 }
 
-export function consumePendingFocusIfNoRender() {
-  if (!pendingFocusFid) return;
-  const fid = pendingFocusFid;
-  setPendingFocusFid(null);
-  focusByFid(fid);
-}
-
 export function isNumericOrCalcInput(el) {
   return !!(el && el.tagName === "INPUT" && (el.type === "number" || el.dataset.calc === "1" || el.dataset.qty === "1"));
-}
-
-export function blockIfDayLockedUI(day) {
-  const dayN = parseStrictIntIndex(day);
-  if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;
-  if (!isDayLocked(dayN)) return false;
-  if (typeof showQuickToast === "function") {
-    showQuickToast(`🔒 Ngày ${dayN} đang khóa sổ — bấm [🔓 Mở khóa để sửa] để chỉnh sửa!`);
-  }
-  return true;
 }

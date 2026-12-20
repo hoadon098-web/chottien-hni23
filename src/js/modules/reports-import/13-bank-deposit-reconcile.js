@@ -1,14 +1,15 @@
-import { setBankRecPendingFiles } from "../state/reports-import.js";
+// @chunk reports
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getInheritedTemplateForNewMonth } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-debt-split-month-cfg.js";
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { currentMonth, currentYear, db } from "../state/core.js";
-import { vnDateParts } from "../pure/format-vn.js";
-import { hasOwn, sanitizeBankDeps } from "../pure/data-sanitize.js";
-import { isCrmDepositAcc, parseCkDvBankReport, stripAccentsVN } from "../pure/report-text.js";
-import { setHtml } from "../core/safe-html.js";
 import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { getDebtMergeCarriedMap } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { hasOwn, sanitizeBankDeps } from "../pure/data-sanitize.js";
+import { vnDateParts } from "../pure/format-vn.js";
+import { isCrmDepositAcc, parseCkDvBankReport, stripAccentsVN } from "../pure/report-text.js";
+import { currentMonth, currentYear, db } from "../state/core.js";
+import { setBankRecPendingFiles } from "../state/reports-import.js";
 
 // ===== ĐỐI CHIẾU TIỀN NỘP NGÂN HÀNG (giấy nộp MB ↔ sao kê "Báo cáo chi tiết số dư tài khoản ngân hàng") =====
 // • Quản lý nạp 1 hoặc nhiều file sao kê (nhiều ngày) của TK Bán máy và/hoặc TK Dịch vụ.

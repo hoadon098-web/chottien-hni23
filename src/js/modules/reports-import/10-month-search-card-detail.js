@@ -1,17 +1,19 @@
-import { BM_ROWS, CARD_RULES, DV_ROWS } from "../pure/app-constants.js";
-import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
+// @chunk reports
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { getCkClaimantsMap } from "./00-reports-core-helpers.js";
+import { BM_ROWS, CARD_RULES, DV_ROWS } from "../pure/app-constants.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { buildDayNoteSummary } from "../pure/day-note-summary.js";
-import { currentMonth, currentYear, dbDataRevision } from "../state/core.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { managerActAsStaffSlot, managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
+import { currentMonth, currentYear, dbDataRevision } from "../state/core.js";
+import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
+import { managerActAsStaffSlot, managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";
+import { getCkClaimantsMap } from "./00-reports-core-helpers.js";
 
 // ==================== POPUP CHI TIẾT CÁC KHOẢN THẺ & GÁN SANG NHÂN VIÊN KHÁC ====================
 

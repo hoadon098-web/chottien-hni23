@@ -1,3 +1,4 @@
+// @chunk reports
 // Nạp báo cáo (tách từ 09-process-uploaded-report.js, V18.4): đọc báo cáo thẻ không có dòng tiêu đề,
 // ghép chi tiết thẻ, đọc báo cáo BCCS.
 import { clampImportMoneyInt, extractBccsUserInfo, isBccsPipeHeaderStr, isReportSummaryRow, normalizeStr, parseNumberVN, splitReportLine, stripAccentsVN } from "../pure/report-text.js";

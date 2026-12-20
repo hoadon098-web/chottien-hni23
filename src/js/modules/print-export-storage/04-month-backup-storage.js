@@ -1,31 +1,35 @@
-import { CLOUD_CLIENT_ID, CLOUD_WARN_RATIO, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
-import { downloadBlobFile, flushActiveInputBeforeAction, hasSingleDayMeaningfulData, syncLocalDiskOnly } from "./07-folder-sync-portable.js";
+// @chunk export
+import { clearPendingMonthPruneForCloud, getCloudNowMs, getCloudServerTimestamp } from "../cloud-sync/01-cloud-config-core.js";
+import { markMonthPrunePendingForCloud } from "../cloud-sync/01-has-month-custom-meta.js";
+import { buildCloudDayNode, loadPersistedCloudBaseMap } from "../cloud-sync/03-conflict-backup.js";
+import { materializeCloudBaseForDirty, persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { stampManagerMergedTimestamps } from "../cloud-sync/06-remote-apply-p2.js";
+import { withCloudApplyingRemote } from "../cloud-sync/06-remote-apply.js";
+import { syncStaffProjectionsForMonthDays } from "../cloud-sync/07-staff-projections.js";
 import { applyRemoteMonthObject } from "../cloud-sync/08-staff-active-slot.js";
-import { buildCompactDbForStorage, getAppVersion } from "../core/01-core-dialogs-state.js";
-import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { isRealStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { fmtBytesVN, getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
-import { buildCloudDayNode, loadPersistedCloudBaseMap, materializeCloudBaseForDirty, persistCloudBaseMap } from "../cloud-sync/03-conflict-backup.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
-import { extractDayForCloud, extractMonthMetaForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
-import { clearPendingMonthPruneForCloud, getCloudNowMs, getCloudServerTimestamp, markMonthPrunePendingForCloud } from "../cloud-sync/01-cloud-config-core.js";
-import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbDb } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
+import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
+import { buildCompactDbForStorage, getAppVersion } from "../core/01-core-dialogs-state.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isRealStaffAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { CLOUD_CLIENT_ID, CLOUD_WARN_RATIO, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
+import { extractDayForCloud, extractMonthMetaForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { withCloudApplyingRemote } from "../cloud-sync/06-remote-apply.js";
-import { stampManagerMergedTimestamps } from "../cloud-sync/06-remote-apply-p2.js";
-import { syncStaffProjectionsForMonthDays } from "../cloud-sync/07-staff-projections.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
+import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { fmtBytesVN, getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
+import { syncLocalDiskOnly } from "./07-build-full-snapshot.js";
+import { downloadBlobFile, flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "./07-folder-sync-portable.js";
 
 // ==================== V5.5.2 + V10.0: SAO LƯU THEO THÁNG • CẢNH BÁO DUNG LƯỢNG • DỌN THÁNG CŨ (>3 THÁNG) ====================
 

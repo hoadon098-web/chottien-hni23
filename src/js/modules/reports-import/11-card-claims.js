@@ -1,15 +1,20 @@
-import { activeCkDvDetailDay, setActiveCkDvDetailDay, setCardPickCtx, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
+// @chunk reports
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { getActiveStaffSelfEditIdx, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { escXml } from "../core/ui-toast.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { cleanIdStr, cleanTextCap, sanitizeCardPool } from "../pure/data-sanitize.js";
-import { openUploadModal } from "./01-upload-parse-files.js";
-import { fmt } from "../pure/format-vn.js";
-import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
-import { resolvePoolCardSuggestedSlot } from "../core/ports.js";
+import { isDayLocked } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { escXml } from "../core/ui-toast.js";
+import { cleanIdStr, cleanTextCap, sanitizeCardPool } from "../pure/data-sanitize.js";
+import { getDayStaffName } from "../pure/day-staff.js";
+import { fmt } from "../pure/format-vn.js";
+import { activeCkDvDetailDay, setActiveCkDvDetailDay, setCardPickCtx, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
+import { openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { ensureCardClaimsArr, getCardPickItems } from "./00-reports-core-helpers.js";
+import { openUploadModal } from "./01-upload-parse-files.js";
+import { matchStaffIndex } from "./05-staff-matching-p2.js";
+import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
 // ==================== POPUP XEM CHI TIẾT BÁO CÁO CK DV (CHỈ ĐỌC — KHÔNG SỬA TAY) ====================
 
@@ -293,4 +298,84 @@ export function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked
     ? `<button type="button" class="btn-white btn-sm" style="border:1px solid #cbd5e1; color:#475569;" data-act-click="managerUnassignCardItem(${dayNum}, '${escId}')" title="Gỡ khoản này khỏi ${escXml(nameOf(owner))} về lại danh sách chưa gán">✕ Gỡ</button>`
     : "";
   return `${pendHtml}<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;${pendHtml ? " margin-top:4px;" : ""}">${quickBtn}${selHtml}${unassignBtn}</div>`;
+}
+
+// Gợi ý cột nhân viên cho khoản thẻ trong cardPool dựa trên chủ sở hữu hoặc tên thu ngân khớp bảng nhân sự.
+export function resolvePoolCardSuggestedSlot(m, dayNum, it) {
+  if (!it || typeof it !== "object") return -1;
+  const ow = Number(it.staffIdx);
+  if (Number.isInteger(ow) && ow >= 0 && ow <= 8) return ow;
+  const rawName = String(it.ownerName || "").trim();
+  if (!rawName || !m) return -1;
+  try {
+    const idx = matchStaffIndex(rawName, m, dayNum);
+    return (Number.isInteger(idx) && idx >= 0 && idx <= 8) ? idx : -1;
+  } catch {
+    return -1;
+  }
+}
+
+// Gán hoặc chuyển 1 khoản thẻ (trong cardPool chưa vào bảng hoặc trong cardItems) sang cột targetSlot.
+export function applyCardAssignmentToDay(m, d, dayNum, id, targetSlot) {
+  const pickIt = getCardPickItems(d).find(x => x && x.id === id);
+  if (!pickIt) return { ok: false };
+  if (!pickIt.poolOnly && Number(pickIt.staffIdx) === targetSlot) return { ok: false };
+  ensureCardClaimsArr(d);
+  if (!Array.isArray(d.vals[pickIt.key])) d.vals[pickIt.key] = Array(9).fill(0);
+
+  const touchedSlots = new Set([targetSlot]);
+  for (let s = 0; s < 9; s++) {
+    if (d.cardClaims[s].some(c => c && c.id === id)) {
+      touchedSlots.add(s);
+      d.cardClaims[s] = d.cardClaims[s].filter(c => c && c.id !== id);
+    }
+  }
+
+  const amt = Math.round(Number(pickIt.amount) || 0);
+  let fromIdx = -1;
+  if (pickIt.poolOnly) {
+    d.vals[pickIt.key][targetSlot] = (Number(d.vals[pickIt.key][targetSlot]) || 0) + amt;
+    if (!Array.isArray(d.cardItems)) d.cardItems = [];
+    d.cardItems.push({ id: pickIt.id, key: pickIt.key, staffIdx: targetSlot, amount: amt, detail: pickIt.detail || "" });
+  } else {
+    const cardIt = (d.cardItems || []).find(x => x && x.id === id);
+    if (!cardIt) return { ok: false };
+    fromIdx = Number(cardIt.staffIdx);
+    if (Number.isInteger(fromIdx) && fromIdx >= 0 && fromIdx <= 8) {
+      d.vals[cardIt.key][fromIdx] = (Number(d.vals[cardIt.key][fromIdx]) || 0) - amt;
+      touchedSlots.add(fromIdx);
+    }
+    d.vals[cardIt.key][targetSlot] = (Number(d.vals[cardIt.key][targetSlot]) || 0) + amt;
+    cardIt.staffIdx = targetSlot;
+  }
+
+  if (Array.isArray(d.cardPool)) {
+    const cleanTo = cleanTextCap(getDayStaffName(m, dayNum, targetSlot), 60);
+    d.cardPool.forEach(p => {
+      if (p && p.id === id) {
+        p.owner = targetSlot;
+        p.ownerName = cleanTo;
+      }
+    });
+  }
+  return {
+    ok: true,
+    amt,
+    key: pickIt.key,
+    fromIdx,
+    targetSlot,
+    poolOnly: !!pickIt.poolOnly,
+    detail: pickIt.detail || "",
+    touchedSlots: Array.from(touchedSlots)
+  };
+}
+
+export function getOtherCardClaimants(d, id, slot) {
+  const out = [];
+  if (!Array.isArray(d?.cardClaims)) return out;
+  for (let s = 0; s < 9; s++) {
+    if (s === slot) continue;
+    if (Array.isArray(d.cardClaims[s]) && d.cardClaims[s].some(c => c && c.id === id)) out.push(s);
+  }
+  return out;
 }

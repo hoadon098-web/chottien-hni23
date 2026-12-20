@@ -1,28 +1,31 @@
+// @chunk reports
 // Phần 2 của 11-card-claims.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { BM_ROWS } from "../pure/app-constants.js";
-import { cardPickCtx, setCardPickCtx } from "../state/reports-import.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { escXml } from "../core/ui-toast.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { cleanTextCap } from "../pure/data-sanitize.js";
-import { clearMgrTouchedStaffOverlays, ensureCardClaimsArr, fmtSharedTime, getCardPickItems, getPendingCardClaimState } from "./00-reports-core-helpers.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { fmt } from "../pure/format-vn.js";
-import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { getCkAssignableSlots } from "./12-ckdv-claims.js";
-import { resolvePoolCardSuggestedSlot } from "../core/ports.js";
-import { stripAccentsVN } from "../pure/report-text.js";
-import { renderApp } from "../render-views/02-render-views.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell } from "./11-card-claims.js";
+import { escXml } from "../core/ui-toast.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { BM_ROWS } from "../pure/app-constants.js";
+import { cleanTextCap } from "../pure/data-sanitize.js";
+import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { fmt } from "../pure/format-vn.js";
+import { stripAccentsVN } from "../pure/report-text.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { cardPickCtx, setCardPickCtx } from "../state/reports-import.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { ensureCardClaimsArr, fmtSharedTime, getCardPickItems, getPendingCardClaimState } from "./00-reports-core-helpers.js";
+import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
+import { getCkAssignableSlots } from "./12-ckdv-claims.js";
 
 export function openCardPickModal(dayNum, onlyPending, onlyUnassigned) {
   if (isStaffCloudAccount() && getActiveStaffSelfEditIdx(getMonthKey(), dayNum) < 0) {
@@ -183,7 +186,7 @@ export async function toggleMyCardClaim(dayNum, id, el) {
   addDayActivityLog(dayNum, `💳 ${name} ${mine ? "bỏ xin nhận" : "xin nhận"} khoản thẻ ${fmt(amt)}đ do ${ownerName} lên hộ (chờ QL duyệt)`);
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCardPickModal();
 }
 export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
@@ -246,14 +249,14 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
     d.splitBM = null; d.splitDV = null;
     const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
     const mkNow = getMonthKey();
-    saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`); renderApp(); renderCardPickModal();
+    saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`); emitSignal("render"); renderCardPickModal();
     return;
   }
   let it = (d.cardItems || []).find(x => x && x.id === id);
   if (!it || Number(it.staffIdx) === slot) {
     d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
     clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]);
-    saveDB(`${getMonthKey()}/day/${dayNum}`); renderApp(); renderCardPickModal();
+    saveDB(`${getMonthKey()}/day/${dayNum}`); emitSignal("render"); renderCardPickModal();
     return;
   }
   let amt = Math.round(Number(it.amount) || 0);
@@ -267,7 +270,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       if (!it || Number(it.staffIdx) === slot) {
         d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
         clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]);
-        saveDB(`${getMonthKey()}/day/${dayNum}`); renderApp(); renderCardPickModal();
+        saveDB(`${getMonthKey()}/day/${dayNum}`); emitSignal("render"); renderCardPickModal();
         return;
       }
       amt = Math.round(Number(it.amount) || 0);
@@ -304,7 +307,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
   const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCardPickModal();
 }
 // ô "Chỉ hiện khoản chờ duyệt" trong bảng chọn Thẻ.

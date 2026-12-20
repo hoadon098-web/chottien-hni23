@@ -1,16 +1,17 @@
+// @chunk reports
 // Phần 2 của 14-card-report-reconcile.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { cardRecData, setCardRecData } from "../state/reports-import.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { readReportFileToText } from "./03-smart-import.js";
+import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
-import { CARD_REC_CASES, CARD_REC_STATUS, buildCardRecData, cardRecDetailHtml, cardRecFilter, closeCardReconcileModal, computeCardReconcileForCurrentMonth, ensureCardReconcileModalEl, parseCardPaymentReportMulti } from "./14-card-report-reconcile.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { cardRecData, setCardRecData } from "../state/reports-import.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { readReportFileToText } from "./03-smart-import.js";
+import { buildCardRecData, CARD_REC_CASES, CARD_REC_STATUS, cardRecDetailHtml, cardRecFilter, closeCardReconcileModal, computeCardReconcileForCurrentMonth, ensureCardReconcileModalEl, parseCardPaymentReportMulti } from "./14-card-report-reconcile.js";
 
 export function openCardReconcileModal() {
   if (blockIfStaffCloudAccount("Đối chiếu báo cáo thanh toán thẻ")) return;

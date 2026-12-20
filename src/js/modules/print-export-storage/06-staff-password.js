@@ -1,35 +1,19 @@
-import { PW_MIN_LEN, STAFF_AUTH_STORAGE_KEY } from "../pure/app-keys.js";
-import { safeStorageSet } from "../core/01-core-dialogs-state-p2.js";
-import { auditLog, lockCloudSetupPanel, markLocalUpdatedAndSync, renderCloudSetupLockState, updateCloudStatusUI } from "../core/ports.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { grantManagerSession, lockManagerSessionNow, updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff-p2.js";
-import { resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { checkPwRateLimit, generateSecureSalt, recordPwFail, resetPwFail, scheduleHashUpgrade } from "./05-file-password.js";
+import { lockCloudSetupPanel } from "../cloud-sync/15-cloud-modal-ui-p2.js";
+import { renderCloudSetupLockState } from "../cloud-sync/15-cloud-modal-ui.js";
+import { swallow } from "../core/diag.js";
+import { emitSignal } from "../core/signals.js";
+import { uiAlert } from "../core/ui-dialogs.js";
+import { PW_MIN_LEN } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
 import { setStaffConfigUnlocked } from "../state/print-export-storage.js";
-import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { lsGet, lsRemove, swallow } from "../core/diag.js";
+import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
+import { resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff-p2.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { checkPwRateLimit, generateSecureSalt, recordPwFail, resetPwFail } from "./05-file-password.js";
+import { scheduleHashUpgrade } from "./05-update-auth-buttons.js";
+import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 
-// ==================== MẬT KHẨU RIÊNG CHO NHÂN SỰ ====================
-
-export function getStaffAuthConfig() {
-  try { return JSON.parse(lsGet(STAFF_AUTH_STORAGE_KEY)) || null; }
-  catch { return null; }
-}
-export function saveStaffAuthConfig(cfg) {
-  if (!cfg) lsRemove(STAFF_AUTH_STORAGE_KEY);
-  else safeStorageSet(STAFF_AUTH_STORAGE_KEY, JSON.stringify(cfg));
-  markLocalUpdatedAndSync();
-}
-export function isStaffProtected() {
-  const cfg = getStaffAuthConfig();
-  return !!(cfg && cfg.hash);
-}
-export function hashStaffPassword(pw, salt) {
-  return deriveStretchedHashV3("HNI23_STAFF_SALT", pw, salt);
-}
 export function verifyStaffPasswordHash(pw, salt, storedHash) {
   const target = String(storedHash || "");
   if (!target) return false;
@@ -41,16 +25,12 @@ export function verifyStaffPasswordHash(pw, salt, storedHash) {
   return okOld;
 }
 
-export function lockStaffConfig() {
-  lockManagerSessionNow(false);
-}
-
 export function openStaffUnlockModal() {
   if (blockIfStaffCloudAccount("Mở khóa chỉnh sửa danh sách Nhân sự")) return;
   const cfg = getStaffAuthConfig();
   if (!cfg || !cfg.hash) {
     setStaffConfigUnlocked(true);
-    renderApp();
+    emitSignal("render");
     return;
   }
   if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("staffUnlockInput");
@@ -63,34 +43,6 @@ export function openStaffUnlockModal() {
 export function closeStaffUnlockModal() {
   if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("staffUnlockInput");
   document.getElementById("staffUnlockModal").classList.remove("open");
-}
-export function submitStaffUnlock() {
-  const cfg = getStaffAuthConfig();
-  if (!cfg || !cfg.hash) {
-    setStaffConfigUnlocked(true);
-    closeStaffUnlockModal();
-    renderTabs();
-    renderApp();
-    return;
-  }
-  const waitSec = checkPwRateLimit("staff_pw");
-  if (waitSec > 0) {
-    document.getElementById("staffUnlockErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây!`;
-    return;
-  }
-  const entered = document.getElementById("staffUnlockInput").value;
-  if (verifyStaffPasswordHash(entered, cfg.salt, cfg.hash)) {
-    resetPwFail("staff_pw");
-    closeStaffUnlockModal();
-    grantManagerSession();
-    showQuickToast("🔓 Đã mở khóa tất cả các phần Quản lý trong 15 phút!");
-  } else {
-    const f = recordPwFail("staff_pw");
-    document.getElementById("staffUnlockErr").textContent = f.locked
-      ? "🔒 Nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!"
-      : `✖ Mật khẩu phần nhân sự không đúng (còn ${f.failsLeft} lần thử)!`;
-    document.getElementById("staffUnlockInput").select();
-  }
 }
 
 export function openStaffPwModal() {
@@ -155,7 +107,7 @@ export function saveStaffPassword() {
   if (!newPw && hasPw) {
     cfg.hint = hint;
     saveStaffAuthConfig(cfg);
-    updateCloudStatusUI();
+    emitSignal("cloudStatus");
     uiAlert("Đã cập nhật gợi ý mật khẩu nhân sự.");
     closeStaffPwModal();
     return;
@@ -183,39 +135,9 @@ export function saveStaffPassword() {
   const csmPw = document.getElementById("cloudSyncModal");
   if (csmPw && csmPw.classList.contains("open")) {
     renderCloudSetupLockState();
-    updateCloudStatusUI();
+    emitSignal("cloudStatus");
   }
-  renderTabs();
-  renderApp();
+  emitSignal("renderTabs");
+  emitSignal("render");
   uiAlert(hasPw ? "Đổi mật khẩu Nhân sự thành công!" : "Đã đặt mật khẩu khóa phần Nhân sự!");
-}
-
-export async function removeStaffPassword() {
-  const cfg = getStaffAuthConfig();
-  if (!cfg || !cfg.hash) return;
-  const msgEl = document.getElementById("staffPwModalMsg");
-  msgEl.style.color = "#b91c1c";
-  const waitSec = checkPwRateLimit("staff_pw");
-  if (waitSec > 0) {
-    msgEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
-    return;
-  }
-  const oldPw = document.getElementById("staffPwOldInput").value;
-  if (!verifyStaffPasswordHash(oldPw, cfg.salt, cfg.hash)) {
-    const failSt = recordPwFail("staff_pw");
-    msgEl.textContent = failSt.locked
-      ? "🔒 Đã nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!"
-      : `✖ Phải nhập đúng mật khẩu nhân sự hiện tại mới tắt được khóa! (còn ${failSt.failsLeft} lần thử)`;
-    return;
-  }
-  resetPwFail("staff_pw");
-  if ((await uiConfirm("Tắt mật khẩu phần Nhân sự?"))) {
-    saveStaffAuthConfig(null);
-    lockManagerSessionNow(true);
-    closeStaffPwModal();
-    renderTabs();
-    renderApp();
-    updateCloudStatusUI();
-    uiAlert("Đã tắt mật khẩu phần Nhân sự (đồng thời tắt khóa mật khẩu ở Quản lý Cloud).");
-  }
 }

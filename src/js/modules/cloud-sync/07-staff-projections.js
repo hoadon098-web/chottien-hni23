@@ -1,19 +1,21 @@
+import { readStaffPendingSlots, swallow } from "../core/diag.js";
+import { isRealStaffAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
+import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { CLOUD_CLIENT_ID, CLOUD_PROJ_CACHE_TTL_MS } from "../pure/app-keys.js";
-import { extractDayForCloud, extractDayPublicForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
-import { buildDayFromPublicAndSlotProjection, extractSharedDaySlice, extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
+import { extractDayForCloud, extractDayPublicForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
+import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { buildDayFromPublicAndSlotProjection, extractSharedDaySlice, extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { cloudLastSyncedMap, cloudProjWriteCache, cloudRemoteDayPublicCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { ensureRemoteMonthContainer, overlayCachedStaffAndSharedOnDay } from "./06-remote-apply.js";
-import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { sendLateSubmitToCloud } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { getCloudServerTimestamp } from "./01-cloud-config-core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { saveCloudConflictBackup } from "./03-conflict-backup.js";
-import { swallow } from "../core/diag.js";
+import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
+import { getCloudServerTimestamp } from "./01-cloud-config-core.js";
+import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
+import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
+import { overlayCachedStaffAndSharedOnDay } from "./06-schedule-safe-remote-uirefresh.js";
 
 /**
  * @param {string} key

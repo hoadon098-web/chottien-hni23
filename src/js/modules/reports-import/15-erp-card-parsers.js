@@ -1,3 +1,4 @@
+// @chunk reports
 // Bộ đọc báo cáo ERP và Báo cáo Thẻ (tách từ 09-process-uploaded-report.js để tuân thủ luật E <= 900 dòng).
 import { CARD_RULES } from "../pure/app-constants.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";

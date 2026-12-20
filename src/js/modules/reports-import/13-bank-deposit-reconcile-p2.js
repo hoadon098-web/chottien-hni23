@@ -1,22 +1,23 @@
+// @chunk reports
 // Phần 2 của 13-bank-deposit-reconcile.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { BANK_DEP_MAX_ITEMS } from "../pure/app-constants.js";
-import { bankRecPendingFiles, setBankRecPendingFiles } from "../state/reports-import.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { sanitizeBankDeps } from "../pure/data-sanitize.js";
-import { readReportFileToText } from "./03-smart-import.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
+import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { BANK_DEP_MAX_ITEMS } from "../pure/app-constants.js";
+import { sanitizeBankDeps } from "../pure/data-sanitize.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { bankRecPendingFiles, setBankRecPendingFiles } from "../state/reports-import.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { readReportFileToText } from "./03-smart-import.js";
 import { BANK_REC_STATUS, bankAccLabel, bankDepDateLabel, bankRecFilter, closeBankReconcileModal, computeBankReconcileForCurrentMonth, ensureBankReconcileModalEl, mergeBankDepsForMonth, parseBankDepositStatement } from "./13-bank-deposit-reconcile.js";
 
 export function openBankReconcileModal() {

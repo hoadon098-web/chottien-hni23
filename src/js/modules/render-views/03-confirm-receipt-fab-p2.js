@@ -1,23 +1,22 @@
 // Phần 2 của 03-confirm-receipt-fab.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { getHandoverActiveStaffIndices } from "../print-export-storage/00-export-core-helpers.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { getHandoverActiveStaffIndices } from "../print-export-storage/00-export-core-helpers.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { renderApp, renderTabs } from "./02-render-views.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { mgrReceiptDay, setMgrReceiptDay } from "../state/render.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { finishDayDeviceCheck } from "../undo-auth-admin/03-device-presence.js";
-import { getActiveStaffSelfEditIdx, getStaffDayEditRestriction, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { getStaffDayEditRestriction } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { commitManagerReceiptSilent, ensureV67ModalEl, isStaffDiffApproved } from "../core/ports.js";
-import { setHtml } from "../core/safe-html.js";
-import { swallow } from "../core/diag.js";
+import { ensureV67ModalEl, isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approved.js";
 import { confirmStaffCashClose, getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 
 // ==================== NÚT NỔI THU GỌN HÌNH TRÒN — di chuột vào tự bung ngang ====================
@@ -253,54 +252,4 @@ export function renderMgrReceiptModal() {
       ${locked ? `<button type="button" class="btn-white" data-act-click="closeMgrReceiptModal(); toggleDayLock(${dayNum})">🔓 Mở khóa ngày</button>`
         : `<button type="button" class="btn-blue" id="btnRcCommit" data-act-click="commitMgrReceiptFromModal(${dayNum})">📥 ${notCf.length || changed.length || diffPend.length ? "Vẫn nhận tiền" : "Nhận tiền"} &amp; khóa sổ</button>`}
     </div></div>`);
-}
-export async function commitMgrReceiptFromModal(dayNum) {
-  const dayN = parseStrictIntIndex(dayNum);
-  if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
-  if (blockIfStaffCloudAccount("Xác nhận Quản lý đã nhận tiền")) return;
-  const targetMk = getMonthKey();
-  const btn = document.getElementById("btnRcCommit");
-  if (btn && btn.disabled) return;
-  const st = getMgrReceiptStatus(dayN);
-  const notCfCnt = st.list.length - st.okCount;
-  const diffPendCnt = st.list.filter(x => x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x)).length;
-  const warnParts = [];
-  if (notCfCnt > 0) warnParts.push(`${notCfCnt} NV chưa XN`);
-  if (diffPendCnt > 0) warnParts.push(`${diffPendCnt} lệch chưa duyệt`);
-  // bấm 2 lần khi còn NV chưa xác nhận hoặc lệch chưa duyệt (thay cho hộp confirm của trình duyệt)
-  if (warnParts.length && btn && btn.dataset.armed !== "1") {
-    btn.dataset.armed = "1";
-    btn.textContent = `⚠️ Bấm lần nữa để nhận (${warnParts.join(", ")})`;
-    btn.style.background = "#b45309";
-    setTimeout(() => {
-      if (btn.isConnected) {
-        btn.dataset.armed = "";
-        btn.style.background = "";
-        btn.textContent = "📥 Vẫn nhận tiền & khóa sổ";
-      }
-    }, 6000);
-    return;
-  }
-  if (btn) btn.disabled = true;
-  try {
-    const devOk = (typeof finishDayDeviceCheck === "function") ? await finishDayDeviceCheck(dayN) : true;
-    if (!devOk) {
-      if (btn && btn.isConnected) {
-        btn.dataset.armed = "";
-        btn.style.background = "";
-      }
-      return;
-    }
-    if (blockIfStaffCloudAccount("Xác nhận Quản lý đã nhận tiền")) return;
-    if (getMonthKey() !== targetMk) { closeMgrReceiptModal(); return; }
-    if (isDayLocked(dayN)) { showQuickToast("Ngày đã khóa sổ."); renderMgrReceiptModal(); return; }
-    const time = commitManagerReceiptSilent(dayN, "manual");
-    if (!time) { showQuickToast("Ngày đã khóa sổ."); renderMgrReceiptModal(); return; }
-    closeMgrReceiptModal();
-    renderTabs();
-    renderApp();
-    showQuickToast(`📥 Đã nhận tiền lúc ${time} • Ngày ${dayN} đã khóa sổ`);
-  } finally {
-    if (btn && btn.isConnected) btn.disabled = false;
-  }
 }

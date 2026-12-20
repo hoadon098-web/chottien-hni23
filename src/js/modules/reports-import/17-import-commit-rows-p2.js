@@ -1,33 +1,39 @@
+// @chunk reports
 // Phần 2 của 17-import-commit-rows.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { addDayActivityLog } from "../undo-auth-admin/07-act-as-staff.js";
-import { CARD_RULES } from "../pure/app-constants.js";
-import { clampImportMoneyInt } from "../pure/report-text.js";
-import { compareRankTuples } from "../pure/report-staff-names.js";
-import { clearMgrTouchedStaffOverlays, markSharedReportPulled } from "./00-reports-core-helpers.js";
-import { closeUploadModal } from "./01-upload-parse-files.js";
-import { dedupeDayDataSilent } from "../pure/data-sanitize.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { expandPaymentGroups, setShowZeroPaymentRows } from "../state/render.js";
-import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { getDayStaffName } from "../pure/day-staff.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
-import { managerPreviewStaffMode, undoHistoryStack } from "../state/undo-auth-admin.js";
-import { mergeCardPoolInto } from "./11-card-claims.js";
-import { openBccsCcqModal } from "./07-bccs-ccq.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { renderApp } from "../render-views/02-render-views.js";
-import { sanitizeSharedReports } from "../pure/sync-core.js";
-import { saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
-import { saveHd098ForDayFromLines } from "../core/ports.js";
-import { setLastUploadCommitOutcome } from "../state/reports-import.js";
-import { staffConfigUnlocked } from "../state/print-export-storage.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { CARD_RULES } from "../pure/app-constants.js";
+import { dedupeDayDataSilent } from "../pure/data-sanitize.js";
+import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { compareRankTuples } from "../pure/report-staff-names.js";
+import { clampImportMoneyInt, normalizeStr } from "../pure/report-text.js";
+import { sanitizeSharedReports } from "../pure/sync-core.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { currentMonth } from "../state/core.js";
+import { staffConfigUnlocked } from "../state/print-export-storage.js";
+import { expandPaymentGroups, setShowZeroPaymentRows } from "../state/render.js";
+import { setActiveBccsCcqDay, setLastUploadCommitOutcome } from "../state/reports-import.js";
+import { managerPreviewStaffMode, undoHistoryStack } from "../state/undo-auth-admin.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { markSharedReportPulled } from "./00-reports-core-helpers.js";
+import { closeUploadModal } from "./01-upload-parse-files.js";
+import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
+import { saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
+import { mergeCardPoolInto } from "./11-card-claims.js";
 import { applySelectedExtraStaffToSums, commitBccsImportRows, handleDroppedDuplicateCardItems, remapCardClaimsToNewIds, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 
 export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames, targetSlotsFilter, reconcileMeta) {
@@ -347,4 +353,91 @@ export function commitCardImportRows(ictx) {
   mergeCardPoolInto(ictx.d, ictx.payload.cardPoolItems);
   expandPaymentGroups.bm = true;
   setShowZeroPaymentRows(false);
+}
+
+export function openBccsCcqModal(dayNum) {
+  const m = ensureMonth();
+  const d = m.days[dayNum];
+  const list = (d && Array.isArray(d.bccsCcqItems)) ? d.bccsCcqItems : [];
+  if (!list.length) {
+    showQuickToast("ℹ️ Ngày này không có dòng Chuyển chủ quyền không cấp SIM trong báo cáo BCCS2.");
+    return;
+  }
+  setActiveBccsCcqDay(dayNum);
+  const locked = isDayLocked(dayNum);
+  const totalAmt = list.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+
+  const ttl = document.getElementById("bccsCcqModalTitle");
+  if (ttl) ttl.textContent = `📡 Phát hiện "Chuyển chủ quyền không cấp SIM" — Ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}`;
+
+  const desc = document.getElementById("bccsCcqModalDesc");
+  if (desc) {
+    setHtml(desc, locked
+      ? `🔒 <strong>Ngày ${dayNum} đang khóa sổ (chỉ xem).</strong> Phát hiện <strong>${list.length}</strong> mục (tổng <strong>${fmt(totalAmt)} đ</strong>) từ báo cáo BCCS2.`
+      : `Phát hiện <strong>${list.length}</strong> dòng <strong>"Chuyển chủ quyền không cấp SIM"</strong> (tổng <strong style="color:#1d4ed8;">${fmt(totalAmt)} đ</strong>) trong báo cáo BCCS2 không tự nhận diện vào nhân viên. Hãy tích chọn và chọn nhân viên thực hiện để <strong>cộng thêm vào ô DV 098</strong>:`);
+  }
+
+  const isStaffCcq = isStaffCloudAccount();
+  const myCcqIdx = isStaffCcq ? getActiveStaffSelfEditIdx(getMonthKey(), dayNum) : -1;
+  const tbody = document.getElementById("bccsCcqTbody");
+  if (tbody) {
+    setHtml(tbody, list.map((it, idx) => {
+      const assignedOther = isStaffCcq && it.status === "applied" && it.assignedStaffIdx >= 0 && it.assignedStaffIdx !== myCcqIdx;
+      const rowLocked = locked || assignedOther || (isStaffCcq && myCcqIdx < 0);
+      const isChecked = isStaffCcq
+        ? (it.status === "applied" && it.assignedStaffIdx >= 0)
+        : (it.status === "pending" || it.status === "applied");
+      const curSel = (it.status === "applied" && it.assignedStaffIdx >= 0) ? it.assignedStaffIdx : (isStaffCcq && myCcqIdx >= 0 ? myCcqIdx : -1);
+      const hintTxt = (it.hintStaffIdx >= 0 && m.staff[it.hintStaffIdx])
+        ? `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">Gợi ý gần nhất trong file: <strong>${escXml(getDayStaffName(m, dayNum, it.hintStaffIdx))}</strong></div>`
+        : "";
+      const statusBadge = it.status === "applied" && it.assignedStaffIdx >= 0
+        ? `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#dcfce7; color:#166534;">✓ Đã cộng → ${escXml(getDayStaffName(m, dayNum, it.assignedStaffIdx))}</span>`
+        : (it.status === "skipped"
+            ? `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#f1f5f9; color:#475569;">Đang bỏ qua</span>`
+            : `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; font-size:11.5px; font-weight:700; background:#fef3c7; color:#92400e;">Chưa cộng</span>`);
+
+      let staffOpts = "";
+      if (isStaffCcq) {
+        if (assignedOther) {
+          const oSt = getEffectiveStaffForDay(m, dayNum, it.assignedStaffIdx);
+          staffOpts = `<option value="${it.assignedStaffIdx}" selected>🔒 ${escXml(oSt?.name || ("NV" + (it.assignedStaffIdx + 1)))} (Đã nhận)</option>`;
+        } else if (myCcqIdx >= 0) {
+          const mySt = getEffectiveStaffForDay(m, dayNum, myCcqIdx);
+          staffOpts = `<option value="${myCcqIdx}" selected>👤 ${escXml(mySt?.name || ("NV" + (myCcqIdx + 1)))} (Cột của bạn)</option>`;
+        } else {
+          staffOpts = `<option value="-1" selected>-- Chưa xác nhận Mã NV --</option>`;
+        }
+      } else {
+        staffOpts = `<option value="-1" ${curSel < 0 ? "selected" : ""}>-- Chọn nhân viên --</option>` +
+          m.staff.map((_, sIdx) => {
+            const st = getEffectiveStaffForDay(m, dayNum, sIdx);
+            const full = getStaffFullDisplayName(st, sIdx);
+            const lbl = (full && normalizeStr(full) !== normalizeStr(st.name)) ? `${st.name} (${full})` : st.name;
+            return `<option value="${sIdx}" ${sIdx === curSel ? "selected" : ""}>${escXml(lbl)}</option>`;
+          }).join("");
+      }
+
+      return `
+        <tr>
+          <td class="center"><input type="checkbox" class="bccs-ccq-chk" data-idx="${idx}" ${isChecked ? "checked" : ""} ${rowLocked ? "disabled" : ""} data-act-change="onBccsCcqChkToggle(${idx}, this.checked)" style="width:auto; min-width:auto; transform:scale(1.15);" /></td>
+          <td class="left" style="white-space:normal; word-break:break-word;">
+            <strong>${escXml(it.label || "Chuyển chủ quyền không cấp SIM")}</strong>${statusBadge}
+            ${hintTxt}
+          </td>
+          <td><strong style="color:#1d4ed8;">${fmt(it.amount)}</strong></td>
+          <td><select class="bccs-ccq-staff yellow-input" data-idx="${idx}" ${rowLocked || !isChecked || isStaffCcq ? "disabled" : ""}>${staffOpts}</select></td>
+        </tr>
+      `;
+    }).join(""));
+  }
+
+  const applyBtn = document.getElementById("btnApplyBccsCcq");
+  if (applyBtn) applyBtn.style.display = locked ? "none" : "inline-block";
+
+  const bccsModalEl = document.getElementById("bccsCcqModal");
+  if (bccsModalEl) {
+    if (bccsModalEl.dataset) bccsModalEl.dataset.targetMk = getMonthKey();
+    bccsModalEl.classList.add("open");
+  }
 }

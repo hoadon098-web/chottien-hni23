@@ -1,78 +1,31 @@
 // Nợ chuyển ngày, chia tiền nộp MB/DV, gộp nhiều ngày, cài đặt tháng và ngày lễ.
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
+import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getAllDepositorsMap } from "../core/03-depositors-mb-slip.js";
-import { isDayLocked, safeRenderApp } from "./04-data-mutations-p2.js";
-import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseCalcDisplayToRaw, resolveCalcInput } from "./05-money-calc-input.js";
-import { parseDenomQtyInput } from "../core/ports.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, cleanTextCap, hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit, removeDepositedFromPool } from "../pure/deposit-split.js";
 import { fmt } from "../pure/format-vn.js";
-import { renderApp, renderTabs } from "../render-views/02-render-views.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { renderTabs } from "../render-views/02-render-views.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { setPendingFocusFid } from "../state/data-mutations.js";
 import { monthSettingsUnlocked } from "../state/undo-auth-admin.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
-
-export async function fallbackCopyText(text) {
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand("copy");
-    showQuickToast("📋 Đã copy vào bộ nhớ tạm.");
-  } catch {
-    (await uiPrompt("Copy nội dung bên dưới:", text));
-  }
-  document.body.removeChild(ta);
-}
-
-export async function requestEditAutoDebt(day, field, el) {
-  const dayN = parseStrictIntIndex(day);
-  if (!el || !Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
-  if (field !== "n1_erp" && field !== "n1_dv" && field !== "n2_erp" && field !== "n2_dv") return;
-  if (isDayLocked(dayN)) return;
-  if (isStaffCloudAccount()) { el.blur(); blockIfStaffCloudAccount("Chỉnh sửa công nợ N-1 / N-2"); return; }
-  if (!el.readOnly) return;
-  const targetMk = getMonthKey();
-  if (!(await uiConfirm("Dữ liệu này được lấy tự động bạn có muốn sửa"))) {
-    el.blur();
-    return;
-  }
-  if (getMonthKey() !== targetMk || isDayLocked(dayN) || isStaffCloudAccount()) {
-    el.blur();
-    return;
-  }
-  const labels = { n1_erp: "N-1 ERP", n1_dv: "N-1 DV 098", n2_erp: "N-2 ERP", n2_dv: "N-2 DV 098" };
-  requireStaffPwForCloud(`Sửa tay công nợ tự động ${labels[field]} (Ngày ${dayN})`, () => {
-    if (getMonthKey() !== targetMk || isDayLocked(dayN) || isStaffCloudAccount()) return;
-    if (el.isConnected === false) return;
-    el.readOnly = false;
-    el.dataset.debtAuto = "0";
-    const rawNum = (el.dataset.raw !== undefined && el.dataset.raw !== "")
-      ? (Math.round(Number(el.dataset.raw)) || 0)
-      : parseCalcDisplayToRaw(el.value);
-    el.dataset.raw = String(rawNum);
-    el.dataset.prevVal = String(rawNum);
-    el.value = rawNum === 0 ? "" : String(rawNum);
-    el.focus();
-    if (rawNum !== 0) el.select();
-  });
-}
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { safeRenderApp } from "./04-data-mutations-p2.js";
+import { resolveCalcInput } from "./05-money-calc-input.js";
+import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput } from "./06-value-updates.js";
+import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 
 export function updDebtOverride(day, field, val, el) {
   const dayN = parseStrictIntIndex(day);
@@ -235,10 +188,6 @@ export function autoFillRemainingToDV(day) {
   dRec.splitDV = Array.from({ length: 9 }, (_, i) => clampDenomQty((Number((c.splitPool || c.totalDenoms)[i]) || 0) - bm[i]));
   saveDB(`${getMonthKey()}/day/${dayN}`); renderApp();
 }
-// ngày đang TỰ ĐỘNG gộp công nợ vào phiếu nộp -> khi QL sửa chia tờ / khóa sổ thì chốt cứng "on" để phiếu không đổi kiểu.
-export function freezeAutoDebtMerge(dRec, c) {
-  if (dRec && c && c.debtMerged && dRec.debtMerge !== "on" && dRec.debtMerge !== "off") dRec.debtMerge = "on";
-}
 export function setDebtMergeMode(day, mode) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
@@ -256,17 +205,6 @@ export function setDebtMergeMode(day, mode) {
   const c = calcDay(dayN);
   if (mode === "on" && c.debtMerged) showQuickToast(`🔗 Phiếu nộp Ngày ${dayN} = tiền ngày ${c.debtChainDays.join(", ")} • ERP ${fmt(c.splitTargetBM)}đ • DV ${fmt(c.splitTargetDV)}đ`);
 }
-// ngày nào đã được GỘP vào phiếu nộp của ngày sau (để không cộng 2 lần tiền nộp trong tổng tháng).
-export function getDebtMergeCarriedMap(calcFn) {
-  const out = {};
-  const fn = typeof calcFn === "function" ? calcFn : calcDay;
-  for (let i = 1; i <= 31; i++) {
-    const c = fn(i);
-    if (!c || !c.meta || !c.meta.valid || !c.debtMerged) continue;
-    (c.debtChainAll || c.debtChainDays || []).forEach(pd => { if (pd !== i) out[pd] = i; });
-  }
-  return out;
-}
 export function resetSplit(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
@@ -278,22 +216,6 @@ export function resetSplit(day) {
   pushUndoState(`Đặt lại chia tiền (Ngày ${dayN})`, null, dayN);
   dRec.splitBM = null; dRec.splitDV = null;
   saveDB(`${getMonthKey()}/day/${dayN}`); renderApp();
-}
-export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {
-  let m = mOrDay, dayNum = Number(dayOpt);
-  if (typeof mOrDay === "number" || dayOpt === undefined) {
-    dayNum = Number(mOrDay);
-    m = ensureMonth();
-  }
-  if (!m || typeof m !== "object" || !Number.isFinite(dayNum)) return false;
-  if (m.mergeSplitBM == null && m.mergeSplitDV == null) return false;
-  const f = Number(m.mergeFrom) || 1;
-  const t = Number(m.mergeTo) || 1;
-  const lo = Math.min(f, t), hi = Math.max(f, t);
-  if (dayNum < lo || dayNum > hi) return false;
-  m.mergeSplitBM = null;
-  m.mergeSplitDV = null;
-  return true;
 }
 export function updMergeRange(field, val) {
   if (field !== "mergeFrom" && field !== "mergeTo") return;

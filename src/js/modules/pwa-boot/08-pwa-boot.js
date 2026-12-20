@@ -1,13 +1,16 @@
-import { buildWebServiceWorkerJs } from "../core/ports.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { requireStaffPwForCloud, switchCloudModalTab } from "../cloud-sync/15-cloud-modal-ui.js";
-import { openCloudSyncModal, updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui-p2.js";
+import { buildWebServiceWorkerJs } from "../boot/boot.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
-import { cancelScheduledCloudPush, pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
+import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
+import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
+import { switchCloudModalTab } from "../cloud-sync/15-cloud-modal-ui.js";
 import { getAppVersion } from "../core/01-core-dialogs-state.js";
 import { ensureChunkLoaded, readEmbeddedChunkCode } from "../core/chunk-loader.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
+import { emitSignal } from "../core/signals.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
@@ -18,7 +21,6 @@ import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { hniDeferredInstallPrompt, otherTabActive, setHniDeferredInstallPrompt, setOtherTabActive, setSingleTabChannel } from "../state/pwa-boot.js";
 import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { swallow } from "../core/diag.js";
 
 // ==================== BẢN WEB CÀI ĐƯỢC NHƯ APP (PWA) ====================
 
@@ -388,14 +390,14 @@ export async function installHniApp() {
 // Mạng có lại: cập nhật trạng thái Cloud và đẩy số chưa gửi — gọi từ modules/boot/boot.js lúc nạp trang.
 export function installOnlineListener() {
   window.addEventListener("online", () => {
-    updateCloudStatusUI();
-    if (fbDb && cloudUser) pushDirtyChangesToCloud(true);
+    emitSignal("cloudStatus");
+    if (fbDb && cloudUser) emitSignal("cloudPushNow", true);
   });
 }
 // Mất mạng: cập nhật trạng thái Cloud — gọi từ modules/boot/boot.js lúc nạp trang.
 export function installOfflineListener() {
   window.addEventListener("offline", () => {
-    updateCloudStatusUI();
+    emitSignal("cloudStatus");
   });
 }
 

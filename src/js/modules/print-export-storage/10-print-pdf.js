@@ -1,3 +1,4 @@
+// @chunk export
 // ==================== V19.1: IN BẰNG PDF TRÊN ĐIỆN THOẠI ====================
 // iPhone/iPad mở app đã "Thêm vào MH chính" và trình duyệt nhúng (Zalo, Facebook…) không mở được hộp thoại in.
 // Thay vào đó: chụp đúng bản in (áp CSS @media print của app, khổ giấy theo #dynamic-print-page-style) thành PDF

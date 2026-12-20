@@ -1,46 +1,40 @@
-import { addDayActivityLog, blockIfStaffCloudAccount } from "./07-act-as-staff.js";
-import { auditLog } from "./04-late-submits-audit-backup.js";
-import { countCkDvTxDuplicates, getCardPickItems, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
-import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { isSecCollapsed } from "../core/03-depositors-mb-slip.js";
-import { toggleSecCollapse } from "../core/03-depositors-mb-slip-p2.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { lsSetStrict, swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { emitSignal } from "../core/signals.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { renderPreLockGuardModalBody } from "../data-mutations/04-data-mutations.js";
+import { freezeAutoDebtMerge } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
+import { createEmptyDay } from "../pure/data-sanitize.js";
+import { buildDayNoteSummary } from "../pure/day-note-summary.js";
+import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
+import { fmt, fmtSigned, formatStaffNoteLine, vnClockOf } from "../pure/format-vn.js";
+import { switchTab } from "../render-views/02-render-views.js";
+import { confirmManagerReceipt, getMgrReceiptSig, getMgrReceiptStatus, renderMgrReceiptModal } from "../render-views/03-confirm-receipt-fab-p2.js";
+import { getStaffConfirmSig } from "../render-views/03-confirm-receipt-fab.js";
+import { countCkDvTxDuplicates, getCardPickItems, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
+import { openUploadModal } from "../reports-import/01-upload-parse-files.js";
+import { triggerSmartMultiUpload } from "../reports-import/03-smart-import.js";
+import { managerDecideCardClaim } from "../reports-import/11-card-claims-p2.js";
+import { openCkDvDetailModal } from "../reports-import/11-card-claims.js";
 import { cloudServerTimeOffsetMs, cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { fmt, fmtSigned, vnClockOf } from "../pure/format-vn.js";
-import { renderPreLockGuardModalBody } from "../data-mutations/04-data-mutations.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { freezeAutoDebtMerge } from "../data-mutations/08-debt-split-month-cfg.js";
-import { getDayStaffName } from "../pure/day-staff.js";
-import { renderApp, switchTab } from "../render-views/02-render-views.js";
-import { getStaffConfirmSig } from "../render-views/03-confirm-receipt-fab.js";
-import { confirmManagerReceipt, getMgrReceiptSig, getMgrReceiptStatus, renderMgrReceiptModal } from "../render-views/03-confirm-receipt-fab-p2.js";
-import { openCkDvDetailModal } from "../reports-import/11-card-claims.js";
-import { managerDecideCardClaim, openCardPickModal } from "../reports-import/11-card-claims-p2.js";
-import { maybeTriggerAutoEodOnLock } from "./09-gateway-notify-p2.js";
 import { mgrTodoDay, setMgrTodoDay } from "../state/undo-auth-admin.js";
-import { openUploadModal } from "../reports-import/01-upload-parse-files.js";
 import { pushUndoState } from "./01-undo-redo.js";
-import { triggerSmartMultiUpload } from "../core/ports.js";
-import { setHtml } from "../core/safe-html.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
+import { auditLog } from "./04-late-submits-audit-backup.js";
+import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
+import { addDayActivityLog } from "./07-add-day-activity-log.js";
+import { closeMgrTodoModal, ensureV67ModalEl, expandSecIfCollapsed, flashDayTarget, isStaffDiffApproved, mgrNowStamp, mgrTodoGuard, mgrTodoSeenKey, mgrTodoSig } from "./08-is-staff-diff-approved.js";
+import { dispatchHniNotification } from "./09-gateway-notify-p2.js";
+import { getGatewayPublicConfig, sanitizeNotifySafeKey } from "./09-gateway-notify.js";
 
-// ==================== RÚT GỌN BƯỚC CHO QUẢN LÝ ====================
-export function flashDayTarget(el, block) {
-  if (!el) return;
-  if (el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: block || "start" });
-  el.classList.remove("v67-flash"); void el.offsetWidth; el.classList.add("v67-flash");
-  setTimeout(() => el.classList.remove("v67-flash"), 2000);
-}
-export function expandSecIfCollapsed(secKey) {
-  try { if (typeof isSecCollapsed === "function" && isSecCollapsed(secKey) && typeof toggleSecCollapse === "function") toggleSecCollapse(secKey); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:36"); }
-}
 // QL2: bấm từng bước của thanh tiến độ -> đi thẳng tới việc cần làm
 export function goChecklistStep(dayNum, step) {
   const m = ensureMonth(); const d = m.days[dayNum]; if (!d) return;
@@ -150,29 +144,6 @@ export function getMgrTodoItems(dayNum) {
   } catch (e) { console.warn("V6.7 todo:", e); }
   return out;
 }
-export function ensureV67ModalEl(id, titleId) {
-  let bd = document.getElementById(id);
-  if (bd) return bd;
-  bd = document.createElement("div");
-  bd.id = id;
-  bd.className = "modal-backdrop no-print v67-dyn-modal"; // đánh dấu hộp tạo động (không chép vào file xuất web)
-  bd.setAttribute("role", "dialog");
-  bd.setAttribute("aria-modal", "true");
-  bd.setAttribute("aria-labelledby", titleId);
-  bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); });
-  document.body.appendChild(bd);
-  return bd;
-}
-// chuông "Cần duyệt" rung khi có việc MỚI chưa xem; bấm mở danh sách là thôi rung
-export function mgrTodoSeenKey(dayNum) { return `hni_todo_seen_${getMonthKey()}_${dayNum}`; }
-export function mgrTodoSig(td) { return (td || []).map(x => String(x ? `${x.id || ""}:${x.title || ""}` : "").replace(/\|/g, "/").slice(0, 160)).sort().join("|"); }
-export function isMgrTodoUnseen(dayNum, td) {
-  if (!td || !td.length) return false;
-  let seen = [];
-  try { seen = JSON.parse(lsGet(mgrTodoSeenKey(dayNum)) || "[]"); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:166"); }
-  const set = new Set(Array.isArray(seen) ? seen : []);
-  return mgrTodoSig(td).split("|").some(k => k && !set.has(k));
-}
 export function markMgrTodoSeen(dayNum) {
   try {
     const sig = mgrTodoSig(getMgrTodoItems(dayNum));
@@ -188,7 +159,6 @@ export function openMgrTodoModal(dayNum) {
   renderMgrTodoModal();
   ensureV67ModalEl("mgrTodoModal", "mgrTodoTitle").classList.add("open");
 }
-export function closeMgrTodoModal() { const bd = document.getElementById("mgrTodoModal"); if (bd) bd.classList.remove("open"); }
 export function renderMgrTodoModal() {
   const bd = ensureV67ModalEl("mgrTodoModal", "mgrTodoTitle");
   const dayNum = mgrTodoDay;
@@ -205,27 +175,9 @@ export function renderMgrTodoModal() {
       ${(() => { const dd = ensureMonth().days[dayNum]; return (dd && !dd.locked && getMgrReceiptStatus(dayNum).list.length) ? `<button type="button" class="btn-blue" data-act-click="mgrTodoOpenReceipt(${dayNum})">📥 Đã nhận tiền &amp; khóa sổ</button>` : ""; })()}
     </div></div>`);
 }
-// ===== các nút DUYỆT trong hộp "Cần duyệt" =====
-export function isStaffDiffApproved(x) {
-  const cf = x && x.cf;
-  // Đã duyệt & số chốt/nộp không đổi sau khi duyệt (chữ ký = "chốt|nộp" giống getStaffConfirmSig)
-  return !!(cf && Number(cf.apTs) > 0 && cf.apSig && cf.apSig === `${x.chot}|${x.nop}`);
-}
-export function mgrNowStamp() {
-  const now = new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
-  return { now, time: vnClockOf(now).hhmm, who: (cloudUser && cloudUser.email) ? cloudUser.email : "Quản lý" };
-}
-export function mgrTodoGuard(dayNum) {
-  if (blockIfStaffCloudAccount("Duyệt việc")) return null;
-  const m = ensureMonth(); const d = m.days[dayNum];
-  if (!d) return null;
-  if (isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi duyệt."); return null; }
-  if (!Array.isArray(d.staffConfirms) || d.staffConfirms.length !== 9) d.staffConfirms = Array(9).fill(null);
-  return { m, d };
-}
 export function mgrTodoAfter(dayNum, msg) {
   saveDB(`${getMonthKey()}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   markMgrTodoSeen(dayNum);
   renderMgrTodoModal();
   const rb = document.getElementById("mgrReceiptModal");
@@ -378,4 +330,78 @@ export function mgrTodoOpenReceipt(dayNum) {
   closeMgrTodoModal();
   if (currentTab !== "day-" + dayNum) switchTab("day-" + dayNum);
   confirmManagerReceipt();
+}
+export function maybeTriggerAutoEodOnLock(dayNum, opts) {
+  const cfg = getGatewayPublicConfig();
+  const o = (opts && typeof opts === "object") ? opts : {};
+  if (o.sendEodOverride === false) return;
+  const shouldSend = (o.sendEodOverride === true) || (cfg.notifyEnabled && cfg.notifyOnDayLock);
+  if (!shouldSend) return;
+  const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
+  const dedupeKey = sanitizeNotifySafeKey(`eod_lock_${mk}_d${dayNum}`);
+  const text = buildEndOfDayReportNotificationText(dayNum, { includeEmptyNoteLine: true });
+  dispatchHniNotification({
+    eventType: "eod_report",
+    title: `Tổng kết cuối ngày ${dayNum}`,
+    text,
+    dedupeKey,
+    force: o.sendEodOverride === true
+  }).then(res => {
+    if (res && res.ok && !res.deduped) showQuickToast("📤 Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
+  }).catch(e => {
+    console.warn("Báo cáo cuối ngày chưa gửi được:", e && e.message ? e.message : e);
+  });
+}
+
+export function buildEndOfDayReportNotificationText(dayNum, opts) {
+  const dayN = parseStrictIntIndex(dayNum);
+  const m = ensureMonth();
+  const d = (m && m.days && m.days[dayN]) ? m.days[dayN] : createEmptyDay();
+  const c = calcDay(dayN);
+  const st = getMgrReceiptStatus(dayN);
+  const cfg = getGatewayPublicConfig();
+  const storeName = cfg.storeName || ((typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") ? getCloudStoreId(getSavedCloudConfig()) : "") || "HNI23";
+  const dStr = `${String(dayN).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
+  const lockTxt = d.locked ? "🔒 Đã khóa sổ" : "🔓 Chưa khóa sổ";
+
+  const lines = [
+    `📊 BÁO CÁO TỔNG KẾT CUỐI NGÀY — ${storeName}`,
+    `📅 Ngày: ${dStr} • ${lockTxt}`,
+    `💰 Tổng nộp: ${fmt(c.tongChot)}đ`,
+    `📱 Bán máy: ${fmt(c.tongBM)}đ`,
+    `🛠 Dịch vụ: ${fmt(c.tongDV)}đ`,
+    `⚖️ Tổng lệch: ${fmtSigned(c.tongDiffNV)}đ (tiền mặt NV đếm ${fmt(c.tongNopNV)}đ)`
+  ];
+
+  // dòng NV gọn (BM/DV/lệch); lý do lệch & ghi chú chỉ ghi 1 lần ở "Ghi chú trong ngày".
+  const staffLines = [];
+  const list = Array.isArray(st && st.list) ? st.list : [];
+  list.forEach(x => {
+    const bm = Math.round(Number(c.bmCash && c.bmCash[x.s]) || 0);
+    const dv = Math.round(Number(c.dvCash && c.dvCash[x.s]) || 0);
+    if (x.confirmed) {
+      const cfTime = (x.cf && x.cf.time) ? x.cf.time : "—";
+      staffLines.push(`• ${x.name} ${cfTime} • BM ${fmt(bm)}đ • DV ${fmt(dv)}đ • ${x.diff ? `lệch ${fmtSigned(x.diff)}đ` : "khớp"}`);
+    } else {
+      staffLines.push(`• ${x.name} ⏳ chưa chốt • BM ${fmt(bm)}đ • DV ${fmt(dv)}đ • TM đã đếm ${fmt(x.nop)}đ`);
+    }
+  });
+  const noteSum = buildDayNoteSummary(m, dayN, d, -1);
+
+  if (staffLines.length) {
+    lines.push("");
+    lines.push("👥 Chi tiết nhân viên:");
+    staffLines.forEach(l => lines.push(l));
+  }
+  if (noteSum.mgrLines.length || noteSum.staff.length) {
+    lines.push("");
+    lines.push("📝 Ghi chú trong ngày:");
+    if (noteSum.mgrLines.length) lines.push(`- Cửa hàng: ${noteSum.mgrLines.join("\n  ")}`);
+    noteSum.staff.forEach(x => lines.push(formatStaffNoteLine(x)));
+  } else if (opts && opts.includeEmptyNoteLine) {
+    lines.push("");
+    lines.push("📝 Ghi chú: Không có ghi chú phát sinh.");
+  }
+
+  return lines.join("\n").slice(0, 4096);
 }

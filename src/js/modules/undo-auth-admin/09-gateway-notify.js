@@ -1,15 +1,11 @@
-import { HNI_GATEWAY_PUBLIC_KEY } from "../pure/app-keys.js";
-import { isStaffCloudAccount } from "./06-staff-code-unlock.js";
-import { getCloudAppCheckSiteKey, getCloudStoreId, getFirebaseAppCheckToken, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { fmt, fmtSigned, formatStaffNoteLine } from "../pure/format-vn.js";
-import { buildDayNoteSummary } from "../pure/day-note-summary.js";
-import { calcDay, ensureMonth, getMgrReceiptStatus, safeStorageSet } from "../core/ports.js";
-import { currentMonth, currentYear } from "../state/core.js";
-import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
-import { createEmptyDay } from "../pure/data-sanitize.js";
-import { gwSecretsLoadedKey, setGwSecretsLoadedKey } from "../state/undo-auth-admin.js";
-import { parseStrictIntIndex } from "../pure/day-staff.js";
+import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { HNI_GATEWAY_PUBLIC_KEY } from "../pure/app-keys.js";
+import { fmt, fmtSigned } from "../pure/format-vn.js";
+import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { currentMonth, currentYear } from "../state/core.js";
+import { gwSecretsLoadedKey, setGwSecretsLoadedKey } from "../state/undo-auth-admin.js";
 
 // ==================== CLOUD GATEWAY, ĐẶT LẠI MK TRỰC TIẾP & THÔNG BÁO TELEGRAM / ZALO ====================
 
@@ -186,46 +182,6 @@ export async function getCloudCurrentIdToken(forceRefresh) {
   return cur.uid ? ("mock_idtoken_" + cur.uid) : "";
 }
 
-export async function callHniCloudGateway(endpointPath, method, bodyObj, overrideBaseUrl, opts) {
-  const base = normalizeGatewayUrl(overrideBaseUrl !== undefined ? overrideBaseUrl : getGatewayPublicConfig().gatewayUrl);
-  if (!base) throw new Error("Chưa cấu hình URL Cloud Gateway Worker hợp lệ.");
-  const path = String(endpointPath || "").startsWith("/") ? String(endpointPath) : ("/" + String(endpointPath || ""));
-  const origin = (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "";
-  const url = base.startsWith("/") ? (origin + base + path) : (base + path);
-  const m = String(method || "POST").toUpperCase();
-  const skipAuth = !!(opts && opts.skipAuth);
-  let idToken = "";
-  if (m !== "GET" && !skipAuth) {
-    idToken = await getCloudCurrentIdToken(false);
-    if (!idToken) throw new Error("Chưa lấy được Firebase ID token của phiên đăng nhập hiện tại.");
-  }
-  const sendReq = async (forceAcRefresh) => {
-    const headers = { "Content-Type": "application/json" };
-    if (m !== "GET" && !skipAuth) headers["Authorization"] = `Bearer ${idToken}`;
-    if (m !== "GET" && typeof getFirebaseAppCheckToken === "function") {
-      const acTok = await getFirebaseAppCheckToken(!!forceAcRefresh);
-      if (acTok) headers["X-Firebase-AppCheck"] = acTok;
-    }
-    const fetchOpts = { method: m, headers };
-    if (m !== "GET") fetchOpts.body = JSON.stringify(bodyObj || {});
-    const res = await fetch(url, fetchOpts);
-    const data = await res.json().catch(() => ({}));
-    return { res, data };
-  };
-  let { res, data } = await sendReq(false);
-  if (m !== "GET" && res.status === 401 && data && data.error === "INVALID_APP_CHECK"
-      && typeof getCloudAppCheckSiteKey === "function" && getCloudAppCheckSiteKey()) {
-    ({ res, data } = await sendReq(true));
-  }
-  if (!res.ok || (data && data.ok === false)) {
-    const err = new Error((data && data.message) || (data && data.error) || `Gateway HTTP ${res.status}`);
-    err.code = (data && data.error) || "";
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
 export function sanitizeNotifySafeKey(raw) {
   return String(raw || "").trim().replace(/[^a-zA-Z0-9_.:-]/g, "_").slice(0, 120);
 }
@@ -248,59 +204,6 @@ export function buildStaffCloseNotificationText(info) {
     `⚖️ Chênh lệch: ${diffLine}`
   ];
   if (String(i.note || "").trim()) lines.push(`📝 Ghi chú NV: ${String(i.note).trim()}`);
-  return lines.join("\n").slice(0, 4096);
-}
-
-export function buildEndOfDayReportNotificationText(dayNum, opts) {
-  const dayN = parseStrictIntIndex(dayNum);
-  const m = ensureMonth();
-  const d = (m && m.days && m.days[dayN]) ? m.days[dayN] : createEmptyDay();
-  const c = calcDay(dayN);
-  const st = getMgrReceiptStatus(dayN);
-  const cfg = getGatewayPublicConfig();
-  const storeName = cfg.storeName || ((typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") ? getCloudStoreId(getSavedCloudConfig()) : "") || "HNI23";
-  const dStr = `${String(dayN).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
-  const lockTxt = d.locked ? "🔒 Đã khóa sổ" : "🔓 Chưa khóa sổ";
-
-  const lines = [
-    `📊 BÁO CÁO TỔNG KẾT CUỐI NGÀY — ${storeName}`,
-    `📅 Ngày: ${dStr} • ${lockTxt}`,
-    `💰 Tổng nộp: ${fmt(c.tongChot)}đ`,
-    `📱 Bán máy: ${fmt(c.tongBM)}đ`,
-    `🛠 Dịch vụ: ${fmt(c.tongDV)}đ`,
-    `⚖️ Tổng lệch: ${fmtSigned(c.tongDiffNV)}đ (tiền mặt NV đếm ${fmt(c.tongNopNV)}đ)`
-  ];
-
-  // dòng NV gọn (BM/DV/lệch); lý do lệch & ghi chú chỉ ghi 1 lần ở "Ghi chú trong ngày".
-  const staffLines = [];
-  const list = Array.isArray(st && st.list) ? st.list : [];
-  list.forEach(x => {
-    const bm = Math.round(Number(c.bmCash && c.bmCash[x.s]) || 0);
-    const dv = Math.round(Number(c.dvCash && c.dvCash[x.s]) || 0);
-    if (x.confirmed) {
-      const cfTime = (x.cf && x.cf.time) ? x.cf.time : "—";
-      staffLines.push(`• ${x.name} ${cfTime} • BM ${fmt(bm)}đ • DV ${fmt(dv)}đ • ${x.diff ? `lệch ${fmtSigned(x.diff)}đ` : "khớp"}`);
-    } else {
-      staffLines.push(`• ${x.name} ⏳ chưa chốt • BM ${fmt(bm)}đ • DV ${fmt(dv)}đ • TM đã đếm ${fmt(x.nop)}đ`);
-    }
-  });
-  const noteSum = buildDayNoteSummary(m, dayN, d, -1);
-
-  if (staffLines.length) {
-    lines.push("");
-    lines.push("👥 Chi tiết nhân viên:");
-    staffLines.forEach(l => lines.push(l));
-  }
-  if (noteSum.mgrLines.length || noteSum.staff.length) {
-    lines.push("");
-    lines.push("📝 Ghi chú trong ngày:");
-    if (noteSum.mgrLines.length) lines.push(`- Cửa hàng: ${noteSum.mgrLines.join("\n  ")}`);
-    noteSum.staff.forEach(x => lines.push(formatStaffNoteLine(x)));
-  } else if (opts && opts.includeEmptyNoteLine) {
-    lines.push("");
-    lines.push("📝 Ghi chú: Không có ghi chú phát sinh.");
-  }
-
   return lines.join("\n").slice(0, 4096);
 }
 

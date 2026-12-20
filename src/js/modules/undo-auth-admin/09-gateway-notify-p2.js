@@ -1,14 +1,14 @@
 // Phần 2 của 09-gateway-notify.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY } from "../pure/app-keys.js";
-import { isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { fmt } from "../pure/format-vn.js";
+import { getCloudAppCheckSiteKey, getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId } from "../state/undo-auth-admin.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
-import { buildEndOfDayReportNotificationText, buildStaffCloseNotificationText, callHniCloudGateway, getGatewayPublicConfig, sanitizeNotifySafeKey, sendDirectBrowserNotification } from "./09-gateway-notify.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY } from "../pure/app-keys.js";
+import { fmt } from "../pure/format-vn.js";
+import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId } from "../state/undo-auth-admin.js";
+import { buildStaffCloseNotificationText, getCloudCurrentIdToken, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeNotifySafeKey, sendDirectBrowserNotification } from "./09-gateway-notify.js";
 
 export async function dispatchDirectFromManagerBrowser(storeId, opts) {
   if (!fbDb || !cloudUser) return { ok: false, error: "NO_CLOUD" };
@@ -204,24 +204,43 @@ export function maybeTriggerStaffCloseNotification(info) {
     console.warn("Thông báo chốt ca NV chưa gửi được:", e && e.message ? e.message : e);
   });
 }
-export function maybeTriggerAutoEodOnLock(dayNum, opts) {
-  const cfg = getGatewayPublicConfig();
-  const o = (opts && typeof opts === "object") ? opts : {};
-  if (o.sendEodOverride === false) return;
-  const shouldSend = (o.sendEodOverride === true) || (cfg.notifyEnabled && cfg.notifyOnDayLock);
-  if (!shouldSend) return;
-  const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
-  const dedupeKey = sanitizeNotifySafeKey(`eod_lock_${mk}_d${dayNum}`);
-  const text = buildEndOfDayReportNotificationText(dayNum, { includeEmptyNoteLine: true });
-  dispatchHniNotification({
-    eventType: "eod_report",
-    title: `Tổng kết cuối ngày ${dayNum}`,
-    text,
-    dedupeKey,
-    force: o.sendEodOverride === true
-  }).then(res => {
-    if (res && res.ok && !res.deduped) showQuickToast("📤 Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
-  }).catch(e => {
-    console.warn("Báo cáo cuối ngày chưa gửi được:", e && e.message ? e.message : e);
-  });
+
+export async function callHniCloudGateway(endpointPath, method, bodyObj, overrideBaseUrl, opts) {
+  const base = normalizeGatewayUrl(overrideBaseUrl !== undefined ? overrideBaseUrl : getGatewayPublicConfig().gatewayUrl);
+  if (!base) throw new Error("Chưa cấu hình URL Cloud Gateway Worker hợp lệ.");
+  const path = String(endpointPath || "").startsWith("/") ? String(endpointPath) : ("/" + String(endpointPath || ""));
+  const origin = (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "";
+  const url = base.startsWith("/") ? (origin + base + path) : (base + path);
+  const m = String(method || "POST").toUpperCase();
+  const skipAuth = !!(opts && opts.skipAuth);
+  let idToken = "";
+  if (m !== "GET" && !skipAuth) {
+    idToken = await getCloudCurrentIdToken(false);
+    if (!idToken) throw new Error("Chưa lấy được Firebase ID token của phiên đăng nhập hiện tại.");
+  }
+  const sendReq = async (forceAcRefresh) => {
+    const headers = { "Content-Type": "application/json" };
+    if (m !== "GET" && !skipAuth) headers["Authorization"] = `Bearer ${idToken}`;
+    if (m !== "GET" && typeof getFirebaseAppCheckToken === "function") {
+      const acTok = await getFirebaseAppCheckToken(!!forceAcRefresh);
+      if (acTok) headers["X-Firebase-AppCheck"] = acTok;
+    }
+    const fetchOpts = { method: m, headers };
+    if (m !== "GET") fetchOpts.body = JSON.stringify(bodyObj || {});
+    const res = await fetch(url, fetchOpts);
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
+  };
+  let { res, data } = await sendReq(false);
+  if (m !== "GET" && res.status === 401 && data && data.error === "INVALID_APP_CHECK"
+      && typeof getCloudAppCheckSiteKey === "function" && getCloudAppCheckSiteKey()) {
+    ({ res, data } = await sendReq(true));
+  }
+  if (!res.ok || (data && data.ok === false)) {
+    const err = new Error((data && data.message) || (data && data.error) || `Gateway HTTP ${res.status}`);
+    err.code = (data && data.error) || "";
+    err.status = res.status;
+    throw err;
+  }
+  return data;
 }

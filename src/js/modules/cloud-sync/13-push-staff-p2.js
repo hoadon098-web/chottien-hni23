@@ -1,20 +1,21 @@
 // Phần 2 của 13-push-staff.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { getCloudNowMs } from "./01-cloud-config-core.js";
-import { extractDayForCloud } from "../pure/sync-core.js";
-import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
-import { createEmptyDay } from "../pure/data-sanitize.js";
-import { clearStaffPendingSlots, getActiveStaffSelfEditIdx, getStaffWriterSlots, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
+import { readStaffPendingSlots, swallow } from "../core/diag.js";
+import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
+import { createEmptyDay } from "../pure/data-sanitize.js";
+import { extractDayForCloud } from "../pure/sync-core.js";
+import { mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
+import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
+import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
+import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { getCloudNowMs } from "./01-cloud-config-core.js";
+import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { noteStaffSlotCommitted } from "./12-conflict-history.js";
-import { saveCloudConflictBackup } from "./03-conflict-backup.js";
-import { sendLateSubmitToCloud } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { swallow } from "../core/diag.js";
 import { buildStaffSlotCkDvOpt, fetchFreshStaffSlotProjection, pushStaffSharedSliceToCloud } from "./13-push-staff.js";
 
 // Bước 3b (TK Nhân viên): đẩy 1 ngày = phần chung dayShared + từng cột NV mình được ghi (dayStaff/<ngày>/<cột>).

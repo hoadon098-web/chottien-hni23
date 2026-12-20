@@ -1,3 +1,4 @@
+// @chunk reports
 import { extractBccsUserInfo, isBccsPipeHeaderStr, isConfiguredSlot, isPlaceholderBccsToken, normalizeStr, stripAccentsVN } from "../pure/report-text.js";
 import { cleanPersonalNameSegWords, compareRankTuples, doesSlotContradictInput, extractExplicitErpCodes, extractMultiWordPersonalNames, isCustomerTaintedSegNoAcc, isNonPersonalTagToken, NON_PERSONAL_PHRASE_RE, pickBestRankedIndex, splitNameSegments } from "../pure/report-staff-names.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";

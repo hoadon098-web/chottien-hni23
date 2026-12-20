@@ -1,24 +1,26 @@
+// @chunk reports
 // Phần 2 của 12-ckdv-claims.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { saveDB } from "../core/01-core-dialogs-state-p2.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { renderApp } from "../render-views/02-render-views.js";
-import { showQuickToast } from "../core/ui-toast.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { clearMgrTouchedStaffOverlays, ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
-import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
-import { cloudUser } from "../state/cloud-sync.js";
-import { fmt } from "../pure/format-vn.js";
-import { getDayStaffName } from "../pure/day-staff.js";
-import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
+import { getDayStaffName } from "../pure/day-staff.js";
+import { fmt } from "../pure/format-vn.js";
+import { renderApp } from "../render-views/02-render-app.js";
+import { cloudUser } from "../state/cloud-sync.js";
+import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
+import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
+import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
 import { getCkDvActionTargetMk, renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
 export async function managerRemoveCkClaim(dayNum, slot, id) {

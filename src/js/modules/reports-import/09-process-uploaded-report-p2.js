@@ -1,23 +1,26 @@
+// @chunk reports
 // Phần 2 của 09-process-uploaded-report.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { CARD_RULES, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
-import { detectReportDateFromText } from "../pure/report-date.js";
-import { closeUploadModal } from "./01-upload-parse-files.js";
-import { routeManagerImportOrReconcile } from "./06-import-commit.js";
-import { openExtraStaffModal } from "./06b-extra-staff-modal.js";
-import { saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
-import { currentMonth, currentYear, uploadContext } from "../state/core.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
-import { getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { fmt } from "../pure/format-vn.js";
-import { getDayStaffName } from "../pure/day-staff.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { parseBccsReportLines } from "./16-card-bccs-parsers.js";
-import { parseCardReportLines, parseErpReportLines } from "./15-erp-card-parsers.js";
-import { handleErpProductSummaryReport } from "./08-report-parsers.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
-import { setLastUploadCommitOutcome } from "../state/reports-import.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { CARD_RULES, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
+import { getDayStaffName } from "../pure/day-staff.js";
+import { fmt } from "../pure/format-vn.js";
+import { detectReportDateFromText } from "../pure/report-date.js";
+import { currentMonth, currentYear, uploadContext } from "../state/core.js";
+import { reportAutoImportTimer, reportUploadRunning, setLastUploadCommitOutcome, setReportAutoImportTimer, setReportUploadRunning } from "../state/reports-import.js";
+import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { closeUploadModal } from "./01-upload-parse-files.js";
+import { readReportFileToText } from "./03-smart-import.js";
+import { openExtraStaffModal, routeManagerImportOrReconcile } from "./06b-extra-staff-modal.js";
+import { handleErpProductSummaryReport } from "./08-report-parsers.js";
 import { commitCkDvBankReport, commitStaffUploadedReport } from "./09-process-uploaded-report.js";
+import { parseCardReportLines, parseErpReportLines } from "./15-erp-card-parsers.js";
+import { parseBccsReportLines } from "./16-card-bccs-parsers.js";
+import { saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 
 export async function processUploadedReportInner() {
   if (isStaffCloudAccount() && !uploadContext.fromFile) {
@@ -181,5 +184,89 @@ export async function processUploadedReportInner() {
     uiAlert(`Chưa khớp được nhân sự nào trong bảng NHÂN SỰ, nhưng đã lưu ${cardPoolItems.length} khoản thẻ từ file vào danh sách chờ gán (bấm «Nhận / Gán thẻ» hoặc mục Thẻ trên bảng ngày để gán trực tiếp cho nhân viên).`);
   } else {
     uiAlert("Không khớp được nhân sự nào trong bảng NHÂN SỰ và cũng không phát hiện nhân sự mới. Kiểm tra lại dữ liệu nạp.");
+  }
+}
+export async function processReportFileObject(file, forceAutoImport) {
+  if (!file) return false;
+  const logEl = document.getElementById("modalLog");
+  const dz = document.getElementById("reportDropZone");
+  const ico = document.getElementById("reportDropIcon");
+  const ttl = document.getElementById("reportDropTitle");
+  const sub = document.getElementById("reportDropSub");
+  const name = file.name || "file";
+  const lowerName = name.toLowerCase();
+
+  if (lowerName.endsWith(".json")) {
+    if (logEl) {
+      logEl.style.color = "#b91c1c";
+      logEl.textContent = "⚠️ Đây là file sao lưu (.json). Để khôi phục, hãy vào [🛠️ Tính năng → Khôi phục dữ liệu (.json)]!";
+    }
+    return false;
+  }
+
+  const modalEl = document.getElementById("uploadModal");
+  const wasOpen = !!(modalEl && modalEl.classList.contains("open"));
+  const openSeq = (modalEl && modalEl.dataset.openSeq) || "";
+  const targetMk = (uploadContext && uploadContext.targetMk) || (modalEl && modalEl.dataset.targetMk) || getMonthKey();
+  const isStale = () => getMonthKey() !== targetMk
+    || (wasOpen && (!modalEl || !modalEl.classList.contains("open") || modalEl.dataset.openSeq !== openSeq));
+  if (isStale()) return false;
+
+  uploadContext.fileName = name;
+  if (logEl) {
+    logEl.style.color = "#1d4ed8";
+    logEl.textContent = `⏳ Đang đọc file [${name}]...`;
+  }
+
+  try {
+    const text = await readReportFileToText(file);
+    if (isStale()) return false;
+    uploadContext.fromFile = true;
+    document.getElementById("reportPasteArea").value = text;
+    const lineCount = text.split(/\r\n?|\n/).filter(l => l.trim()).length;
+    if (dz) dz.classList.add("has-file");
+    if (ico) ico.textContent = "✅";
+    if (ttl) ttl.textContent = `Đã nhận file: ${name}`;
+    if (sub) sub.textContent = `${lineCount} dòng dữ liệu • Kéo thả file khác để thay thế`;
+    if (logEl) {
+      logEl.style.color = "#15803d";
+      logEl.textContent = `✅ Đã đọc xong file: ${name} (${lineCount} dòng).`;
+    }
+
+    if (reportAutoImportTimer) { clearTimeout(reportAutoImportTimer); setReportAutoImportTimer(null); }
+    const chkAuto = document.getElementById("chkAutoImportOnFile");
+    const shouldAuto = (forceAutoImport === true) || !!(chkAuto && chkAuto.checked);
+    if (shouldAuto && text.trim()) {
+      setReportAutoImportTimer(setTimeout(() => {
+        setReportAutoImportTimer(null);
+        if (isStale()) return;
+        processUploadedReport();
+      }, 60));
+    }
+    return true;
+  } catch (err) {
+    if (isStale()) return false;
+    if (dz) dz.classList.remove("has-file");
+    if (ico) ico.textContent = "⚠️";
+    if (ttl) ttl.textContent = `Không đọc được file: ${name}`;
+    if (sub) sub.textContent = "Kiểm tra lại định dạng hoặc copy-paste trực tiếp từ Excel";
+    if (logEl) {
+      logEl.style.color = "#b91c1c";
+      logEl.textContent = "✖ Lỗi đọc file: " + (err ? err.message : err);
+    }
+    return false;
+  }
+}
+
+export async function processUploadedReport() {
+  if (reportUploadRunning) {
+    showQuickToast("⏳ Đang xử lý nạp báo cáo, vui lòng chờ...");
+    return;
+  }
+  setReportUploadRunning(true);
+  try {
+    await processUploadedReportInner();
+  } finally {
+    setReportUploadRunning(false);
   }
 }

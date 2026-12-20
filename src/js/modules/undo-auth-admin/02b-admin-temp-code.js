@@ -1,21 +1,23 @@
+// @chunk admin
 // Đổi mật khẩu Cloud, tạm khóa / kích đăng xuất / cấp mã tạm (tách từ 02-roles-login-session.js vào chunk-admin).
-import { LEGACY_LOGIN_DOMAIN } from "../pure/app-keys.js";
-import { acctLoginTimeMs, managerPreviewStaffMode, regionIssueTempCodeBusy, setAcctLoginTimeMs, setRegionIssueTempCodeBusy } from "../state/undo-auth-admin.js";
-import { blockIfStaffCloudAccount, isManagerActingAsStaff } from "./07-act-as-staff.js";
-import { auditLog, openV751Modal } from "./04-late-submits-audit-backup.js";
-import { isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
-import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
-import { cleanUsername, clearSessionLoginPwForAlias, displayLoginName, loginAliasPwKey, refreshOwnLoginAliasAfterPwChange, regionFindLoginAliasesFor } from "./02-roles-login-session.js";
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
-import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { isStaffProtected } from "../print-export-storage/06-staff-password.js";
-import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
-import { requireStaffPwForCloud } from "../cloud-sync/15-cloud-modal-ui.js";
+import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
+import { isManagerActingAsStaff, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
+import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { LEGACY_LOGIN_DOMAIN } from "../pure/app-keys.js";
+import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { acctLoginTimeMs, managerPreviewStaffMode, regionIssueTempCodeBusy, setAcctLoginTimeMs, setRegionIssueTempCodeBusy } from "../state/undo-auth-admin.js";
+import { cleanUsername, displayLoginName } from "./02-display-login-name.js";
+import { clearSessionLoginPwForAlias, loginAliasPwKey, refreshOwnLoginAliasAfterPwChange, regionFindLoginAliasesFor } from "./02-roles-login-session.js";
+import { auditLog, openV751Modal } from "./04-late-submits-audit-backup.js";
+import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
+import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
+import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 
 export function openCloudChangePwModal() {
   if ((typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())

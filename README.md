@@ -115,6 +115,17 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V22.1
+
+Bản tái cấu trúc tầng (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **Bỏ hẳn cổng gọi ngược (121 → 0):** xóa `core/ports.js` và `ports-bind.js`. Mọi module giờ import thẳng nhau và đồ thị import vẫn **không có vòng nào**. Kiểu của mọi lời gọi đi thẳng theo hàm thật, không còn lớp gắn hàm lúc nạp app.
+- **Đợt 1, hàm dữ liệu xuống tầng lõi:** các hàm hỏi trạng thái được nhiều nơi dùng chuyển vào `core/`: vai trò phiên (`core/session-role.js`: `isRealStaffAccount`, `isStaffCloudAccount`, `isManagerActingAsStaff`…), NV đang sửa (`core/staff-self-edit.js`: `getActiveStaffSelfEditIdx`, `getStaffWriterSlots`…), cấu hình Cloud (`core/cloud-config.js`: `getSavedCloudConfig`, `getCloudStoreId`, `safeStorageSet`…), và `isDayLocked` vào `core/02-month-day-calc.js`.
+- **Đợt 2, 10 tín hiệu thay cho gọi ngược (`core/signals.js`):** tầng dưới (dữ liệu, đồng bộ, phiên đăng nhập) không gọi thẳng hàm vẽ giao diện / đẩy Cloud nữa mà phát tín hiệu: `render`, `renderTabs`, `cloudStatus`, `cloudPushNow`, `cloudPushSoon`, `localChanged`, `staffDirty`, `cloudVersion`, `cloudReconnected`, `storageFull`. Module tầng trên tự đăng ký nghe (`onSignal`) ngay trong file của mình. Tín hiệu chạy đồng bộ, nên thứ tự làm việc y như trước.
+- **Đợt 3, tách file nhiều tầng:** file vừa có hàm tầng thấp (hỏi trạng thái, tính toán) vừa có hàm tầng cao (hộp thoại, vẽ lại) được tách thành các file nhỏ cùng thư mục, mỗi file một tầng (tên file theo hàm chính, vd `undo-auth-admin/06-end-staff-session.js`). Hàm nhỏ bị kẹp giữa hai tầng được chuyển sang file cùng thư mục mà nó làm việc cùng nhiều nhất. Tổng cộng 42 file mới.
+- **Khối tải lười tự khai báo:** mỗi file thuộc khối tải lười ghi `// @chunk reports|export|admin` ở dòng đầu (`bundle-modules.mjs`, `bundle-test.mjs` đọc dòng này), không còn danh sách tên file trong công cụ build.
+- **Luật J mới:** cấm vòng import, cấm dùng lại `core/ports.js` / `ports-bind.js`; tên tín hiệu phải nằm trong danh sách của `core/signals.js`, mỗi tín hiệu được phát phải có nơi nghe và mỗi tín hiệu trong danh sách phải còn nơi phát.
+
 ## Điểm mới V22.0
 
 Bản nâng chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
@@ -134,17 +145,6 @@ Bản tái cấu trúc phụ thuộc giữa các module (không đổi dữ li�
 - Bỏ vòng nhỏ trong module thuần (`format-vn` → `day-staff` → `data-sanitize` → `format-vn`): tách `buildDayNoteSummary` sang `pure/day-note-summary.js`.
 - Unit test: bộ gom test (`tests/helpers/bundle-test.mjs`) bỏ qua cổng khi gắn tên lên sandbox, nên điểm thay hàm của test vẫn trỏ tới hàm thật.
 - Dung lượng: `index.html` +10 KB gzip (597,7 / 610 KB) do bảng cổng.
-
-## Điểm mới V21.4
-
-Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền). Kiểm tra tự động chặt hơn:
-
-- **Không còn lỗi bị nuốt im lặng:** 406 khối `catch {}` rỗng trong app được thay bằng `swallow(e, "file:dòng")` (`src/js/modules/core/diag.js`). Hành vi giữ nguyên (lỗi vẫn được bỏ qua), nhưng lỗi được ghi vào bộ đệm trên máy (gộp lỗi trùng, tối đa 60 mục). Xem ở **🐞 Lỗi trên các máy** → mục *Máy này: … lỗi đã bỏ qua*. 5 chỗ trong Worker ghi `console.warn` hoặc có chú thích lý do. ESLint bật `no-empty` (cấm cả catch rỗng) cho module app và `worker/src`.
-- **localStorage qua một cửa:** 113 chỗ gọi `localStorage` trực tiếp đổi sang `lsGet` / `lsSet` / `lsSetStrict` / `lsRemove` / `lsKeys` (`core/diag.js`). Bộ nhớ bị chặn (chế độ riêng tư) hoặc đầy được xử lý thống nhất. Chỗ cần tự xử lý lỗi bộ nhớ đầy dùng `lsSetStrict` (ném lỗi như cũ). ESLint chặn gọi `localStorage` trực tiếp trong module.
-- **Luật J — vòng phụ thuộc import** (`tools/lint/architecture.mjs`): module mới không được nằm trong vòng import; số cạnh import trong vòng chỉ được giảm (mức khóa trong `architecture-baseline.json`, mục `cycles`). Tách `showQuickToast` / `escXml` / `closeFeatureMenu` sang module lá `core/ui-toast.js`, nên 73 module không còn import ngược lên nhóm xuất file. Số cạnh import trong vòng giảm khoảng 4%.
-- **Luật E đếm dòng code** (không tính dòng `import`), mức chặn hạ còn 650 dòng (file mới 450). Tách `reports-import/06-import-commit.js` → thêm `06b-extra-staff-modal.js`, `data-mutations/04-data-mutations.js` → thêm `04b-day-lock-auto.js`.
-- **Kiểm tra kiểu:** kho trạng thái `state/` và `core/diag.js`, `core/ui-toast.js` vào tầng `strictNullChecks`; 2 module mới vào tầng `noImplicitAny`.
-- **Test mô phỏng 2 máy cùng sửa** (`tests/m8-sync-two-devices.test.js`): dữ liệu ngẫu nhiên có hạt giống cố định, 300 lượt mỗi tính chất. Hai máy sửa ô khác nhau thì giữ đủ cả hai, bất kể thứ tự đẩy. Máy không sửa thì không đổi Cloud. Đẩy trùng không đổi kết quả. Máy NV không ghi được ô NV khác. Ghi chú hai ô khác nhau giữ cả hai. Có thêm test cho `core/diag.js`.
 
 ## Lịch sử phiên bản cũ hơn
 

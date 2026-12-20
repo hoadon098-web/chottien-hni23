@@ -1,28 +1,18 @@
 // Tiện ích nhẹ của nhóm báo cáo nằm ở Core để màn hình chính, tính toán ngày và đồng bộ Cloud
 // không cần tải sớm chunk-reports.js (~400KB).
-
+import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
+import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { escXml } from "../core/ui-toast.js";
 import { SHARED_REPORT_MAX_AGE_MS, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
-import { sanitizeBankDeps, sanitizeCardClaimList, sanitizeCkClaimList } from "../pure/data-sanitize.js";
 import { buildCkItemIdMap, ckItemBaseId } from "../pure/ckdv-merge.js";
+import { sanitizeBankDeps, sanitizeCardClaimList, sanitizeCkClaimList } from "../pure/data-sanitize.js";
 import { fmt, vnClockOf } from "../pure/format-vn.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { setHtml } from "../core/safe-html.js";
-import { ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { clearCloudStaffSlotOverlay } from "../core/ports.js";
-import { getActiveStaffSelfEditIdx, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { escXml } from "../core/ui-toast.js";
-import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
-
-export function clearMgrTouchedStaffOverlays(mk, dayNum, slots) {
-  if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;
-  if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) return;
-  if (typeof clearCloudStaffSlotOverlay !== "function") return;
-  const uniq = new Set((Array.isArray(slots) ? slots : [slots]).map(Number).filter(s => Number.isInteger(s) && s >= 0 && s <= 8));
-  uniq.forEach(s => clearCloudStaffSlotOverlay(mk, dayNum, s));
-}
 
 export function getHd098Store(dayNum) {
   const m = db && db[getMonthKey()];
@@ -83,22 +73,6 @@ export function fmtSharedTime(ts) {
 }
 export function sharedReportsSummaryText(list) {
   return list.map(x => `${SHARED_TYPE_LABEL[x.type]} ${fmtSharedTime(x.rep.uploadedAt)}`).join(" • ");
-}
-export function renderSharedPullButton(dayNum, disAttr) {
-  if (!isStaffCloudAccount()) return "";
-  const slot = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);
-  if (slot < 0) return "";
-  const any = getSharedReportsForDay(dayNum);
-  if (!any.length) return "";
-  const all = any.filter(x => isSharedReportFresh(x.rep));
-  if (!all.length) {
-    return `<span class="shared-pull-stale" title="Báo cáo chung đã quá 15 phút — hãy nạp file báo cáo mới">⏱ Báo cáo chung đã cũ (${escXml(sharedReportsSummaryText(any))}) — nạp báo cáo mới</span>`;
-  }
-  const fresh = getUnpulledSharedReports(dayNum, slot);
-  const tip = all.map(x => `${SHARED_TYPE_LABEL[x.type]}: nạp lúc ${fmtSharedTime(x.rep.uploadedAt)} bởi ${x.rep.by || "?"}`).join("\n");
-  return `<button type="button" class="shared-pull-btn${fresh.length ? " has-new" : ""}" ${disAttr} data-act-click="pullMySharedReports(${dayNum})" title="${escXml(tip)}">
-      <span>⬇</span><span>Lấy dữ liệu chốt của tôi</span><small class="dz-sub">${escXml(sharedReportsSummaryText(all))}${fresh.length ? " • CÓ MỚI" : " • đã lấy"}</small>
-    </button>`;
 }
 
 export function getUnassignedCardPoolCount(d) {

@@ -1,51 +1,15 @@
-import { getAuthConfig, getCustomDepositors, getGatewayPublicConfig, getManagerEmailsList, getStaffAuthConfig, isReportRowsLocked } from "../core/ports.js";
-import { CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, CLOUD_SHARED_MACHINE_KEY, FIREBASE_SDK_VER } from "../pure/app-keys.js";
-import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, cloudUser, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
-import { decodeCloudCfgFromStorage, saveCloudCfgToStorage } from "./01-cloud-config-core.js";
-import { isPinnedPersonalStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { toroiApi } from "../core/toroi-bridge.js";
+import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
+import { getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
-
-// Nạp Firebase SDK, cấu hình Cloud đã lưu, chế độ giữ phiên đăng nhập (máy chung / máy cá nhân), thông báo lỗi Auth,
-// và dựng nội dung 2 nút bảo mật (security / securityPublic). (V16.1: phần gộp số đã chuyển sang lõi thuần, nay là src/js/modules/pure/sync-core.js)
-export function getSavedCloudConfig() {
-  let emb = null;
-  try {
-    const embEl = document.getElementById("hni23-cloud-config");
-    if (embEl) {
-      const txt = (embEl.textContent || "").trim();
-      if (txt && txt !== "{}") {
-        const ep = JSON.parse(txt);
-        if (ep && ep.apiKey && ep.databaseURL) emb = ep;
-      }
-    }
-  } catch (e) { swallow(e, "02-firebase-sdk-session:26"); }
-  try {
-    const raw = lsGet(CLOUD_CFG_STORAGE_KEY);
-    if (raw) {
-      const parsed = decodeCloudCfgFromStorage(raw);
-      if (parsed && parsed.apiKey && parsed.databaseURL) {
-        if (!String(raw).startsWith(CLOUD_CFG_ENC_PREFIX)) saveCloudCfgToStorage(parsed); // tự nâng cấp bản lưu cũ
-        if (emb && (!emb.storeId || !parsed.storeId || emb.storeId === parsed.storeId)
-            && (!emb.projectId || !parsed.projectId || emb.projectId === parsed.projectId)) {
-          if (emb.appCheckSiteKey && (!parsed.appCheckSiteKey || emb.requireCloudLogin)) parsed.appCheckSiteKey = emb.appCheckSiteKey;
-          if (emb.gatewayUrl && (!parsed.gatewayUrl || emb.requireCloudLogin)) parsed.gatewayUrl = emb.gatewayUrl;
-        }
-        return parsed;
-      }
-    }
-  } catch (e) { swallow(e, "02-firebase-sdk-session:41"); }
-  // Kiểm tra cấu hình nhúng sẵn trong file index.html (khi triển khai lên Web Netlify)
-  return emb;
-}
-
-// web chỉ dùng cho 1 cửa hàng HNI23 (đã bỏ chuyển cửa hàng)
-/**
- * @param {any} cfg
- */
-export function getCloudStoreId(cfg) {
-  return "HNI23";
-}
+import { isPinnedPersonalStaffAccount } from "../core/session-role.js";
+import { toroiApi } from "../core/toroi-bridge.js";
+import { getAuthConfig } from "../print-export-storage/05-file-password.js";
+import { getStaffAuthConfig } from "../print-export-storage/06-is-staff-protected.js";
+import { CLOUD_SHARED_MACHINE_KEY, FIREBASE_SDK_VER } from "../pure/app-keys.js";
+import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, cloudUser, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
+import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
+import { isReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
+import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js";
 
 /**
  * @param {string} rawText

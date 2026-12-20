@@ -1,19 +1,20 @@
 // Tách từ 05-day-tables.js (V21.2): lưới mệnh giá tiền nộp và phần cuối bảng ngày của Quản lý.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { isSecCollapsed, renderDepositorSelectorBar, secCollapseBtnHtml } from "../core/03-depositors-mb-slip.js";
 import { renderMBDepositSlip } from "../core/03-depositors-mb-slip-p2.js";
-import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
+import { isSecCollapsed, secCollapseBtnHtml } from "../core/03-depositors-mb-slip.js";
+import { renderDepositorSelectorBar } from "../core/03-render-depositor-selector-bar.js";
+import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
+import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { fmt, fmtSigned, getDiffClass, splitStaffNoteParts } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
-import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
 import { renderBankDepositDayBadgeCore } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
-import { getActiveStaffSelfEditIdx } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { isStaffDiffApproved } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
+import { isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approved.js";
+import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
 
 // Màn hình ngày — lưới bảng kê tiền nộp từng NV (mệnh giá).
 export function renderDayDepositGridHtml(dv) {

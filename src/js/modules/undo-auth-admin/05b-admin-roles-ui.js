@@ -1,19 +1,21 @@
+// @chunk admin
 // Giao diện Admin tạo tài khoản, phân quyền và gắn cột nhân viên (tách từ 05-admin-accounts-roles.js vào chunk-admin).
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { RR_ROLE_LABEL } from "../pure/app-keys.js";
-import { auditLog } from "./04-late-submits-audit-backup.js";
-import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
-import { cleanUsername, displayLoginName, normalizeLoginId, regionFindLoginAliasesFor } from "./02-roles-login-session.js";
-import { regionCreateAccountBusy, regionGrantBusy, rrAccountMetaCache, setRegionCreateAccountBusy, setRegionGrantBusy } from "../state/undo-auth-admin.js";
-import { cloudConnected, cloudServerTimeOffsetMs, cloudUser, fbDb } from "../state/cloud-sync.js";
-import { createAccountViaCloudGateway } from "./09b-gateway-notify-ui.js";
-import { getGatewayPublicConfig } from "./09-gateway-notify.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { isDeviceRecordOnline } from "./03-device-presence.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-import { swallow } from "../core/diag.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { RR_ROLE_LABEL } from "../pure/app-keys.js";
+import { cloudConnected, cloudServerTimeOffsetMs, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { regionCreateAccountBusy, regionGrantBusy, rrAccountMetaCache, setRegionCreateAccountBusy, setRegionGrantBusy } from "../state/undo-auth-admin.js";
+import { aliasLoginBaseName, cleanUsername, displayLoginName, normalizeLoginId } from "./02-display-login-name.js";
+import { regionFindLoginAliasesFor, regionRewriteLoginAliasForNewPw } from "./02-roles-login-session.js";
+import { isDeviceRecordOnline } from "./03-device-presence.js";
+import { auditLog } from "./04-late-submits-audit-backup.js";
+import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
+import { getGatewayPublicConfig } from "./09-gateway-notify.js";
+import { closeRegionDirectResetPwModal, createAccountViaCloudGateway, resetPasswordViaCloudGateway } from "./09b-gateway-notify-ui.js";
 
 export function toggleRrNewStaffSlotUI() {
   const roleSel = document.getElementById("rrNewRole");
@@ -328,4 +330,43 @@ export async function regionRevokeRole(uid) {
     try { auditLog("Thu quyền", uid); } catch (e) { swallow(e, "05b-admin-roles-ui:327"); }
   } catch (err) { uiAlert("✖ Firebase không cho thu quyền: " + (err && err.message ? err.message : err)); }
   loadRegionRolesList();
+}
+
+export async function submitRegionDirectResetPw() {
+  if (blockIfNotRegion("Đặt lại mật khẩu trực tiếp")) return;
+  const uid = String(document.getElementById("rrResetTargetUid")?.value || "").trim();
+  const newPassword = String(document.getElementById("rrResetNewPw")?.value || "");
+  const mustChangePw = !!document.getElementById("rrResetMustChange")?.checked;
+  const errEl = document.getElementById("rrResetPwErr");
+  const btn = document.getElementById("btnSubmitRegionResetPw");
+
+  if (!uid) { if (errEl) errEl.textContent = "Thiếu UID tài khoản đích."; return; }
+  if (newPassword.length < 6) { if (errEl) errEl.textContent = "Mật khẩu mới tối thiểu 6 ký tự."; return; }
+  if (btn && btn.disabled) return;
+  if (btn) btn.disabled = true;
+  if (errEl) errEl.textContent = "⏳ Đang cập nhật mật khẩu trên Firebase Auth...";
+
+  try {
+    const storeId = getCloudStoreId(getSavedCloudConfig());
+    const meta = rrAccountMetaCache[uid] || {};
+    const res = await resetPasswordViaCloudGateway(storeId, { uid, newPassword, mustChangePw });
+    const aliasUser = (res && res.email)
+      ? (typeof aliasLoginBaseName === "function" ? aliasLoginBaseName(res.email) : "")
+      : ((typeof aliasLoginBaseName === "function" && aliasLoginBaseName(meta.uname)) || meta.uname || "");
+    if (aliasUser && typeof regionRewriteLoginAliasForNewPw === "function") {
+      try { await regionRewriteLoginAliasForNewPw(storeId, aliasUser, newPassword); }
+      catch (e) { console.warn("Chưa cập nhật được khóa tra cứu tên đăng nhập:", e); }
+    }
+    try {
+      auditLog("Đặt lại MK trực tiếp (Gateway)", `${meta.displayName || uid} • Bắt buộc đổi MK: ${mustChangePw ? "Có" : "Không"}`);
+    } catch (e) { swallow(e, "09b-gateway-notify-ui:273"); }
+    closeRegionDirectResetPwModal();
+    loadRegionRolesList();
+    showQuickToast("✅ Đã đặt lại mật khẩu thành công!");
+    uiAlert(`✅ Đã đặt lại mật khẩu trực tiếp cho ${meta.displayName || uid}!\n\nMật khẩu mới đã có hiệu lực ngay${mustChangePw ? " (lần đăng nhập kế tiếp sẽ yêu cầu tự đổi mật khẩu cá nhân)." : "."}`);
+  } catch (err) {
+    if (errEl) errEl.textContent = "✖ Không đặt lại được MK: " + (err && err.message ? err.message : err);
+  } finally {
+    if (btn && btn.isConnected) btn.disabled = false;
+  }
 }

@@ -5,23 +5,22 @@
 //   4. Lịch sử sửa từng ngày trên Cloud (ai đổi ô nào, từ bao nhiêu thành bao nhiêu) + hoàn tác.
 //   5. Cảnh báo dữ liệu chờ gửi quá lâu.
 // Dữ liệu trên Firebase: stores/$s/conflicts/$mk/$id và stores/$s/history/$mk/$dk/$pushId (xem src/firebase.rules.json).
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
+import { lsGet, swallow } from "../core/diag.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { CLOUD_CLIENT_ID, CLOUD_CONFLICT_SEEN_KEY, CLOUD_CONFLICT_STORAGE_KEY } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { extractDayForCloud } from "../pure/sync-core.js";
-import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
-import { getCloudNowMs, getCloudServerTimestamp, readPendingResetMonths } from "./01-cloud-config-core.js";
-import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { getCloudConflictBackups } from "../core/ports.js";
 import { vnDateParts } from "../pure/format-vn.js";
+import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
+import { extractDayForCloud } from "../pure/sync-core.js";
 import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, cloudUser, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
 import { cloudServerRole, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { safeStorageSet } from "../core/01-core-dialogs-state-p2.js";
-import { showQuickToast } from "../core/ui-toast.js";
-import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
-import { lsGet, swallow } from "../core/diag.js";
+import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
+import { getCloudNowMs, getCloudServerTimestamp, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { getCloudConflictBackups } from "./03-conflict-backup.js";
 
 export const CONFLICT_LOCAL_KEEP = 30;
 export const HISTORY_KEEP_PER_DAY = 40;
