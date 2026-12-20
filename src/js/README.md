@@ -50,7 +50,10 @@ Các thư mục module:
 | `report-date.js` | (V18.4, tách từ `report-text.js`) Nhận ngày của báo cáo từ nội dung hoặc tên file |
 | `report-staff-names.js` | (V18.4, tách từ `report-text.js`) Nhận tên / mã NV trong báo cáo, gợi ý tên ngắn |
 | `sync-conflicts.js` | (V18.4) So sánh, đóng gói và giải nén xung đột từng ô dữ liệu ngày |
-| `sync-core.js` | Lõi đồng bộ: chuẩn hóa, tách/ghép lát NV |
+| `sync-core.js` | Lõi đồng bộ: chuẩn hóa dữ liệu trước khi lên Cloud |
+| `sync-slot-projection.js` | (V21.2) Tách/ghép lát NV, phần dùng chung, bản chiếu cho NV |
+| `sync-merge-slices.js` | (V21.2) Gộp 3 chiều tháng, lát dùng chung, lát NV |
+| `ckdv-merge-tokens.js` | (V21.2) Gộp khoản CK DV đang hoạt động theo mã (token) |
 | `sync-merge.js` | (V18.4) Gộp 3 chiều, so sánh khác biệt |
 | `html-safety.js` | (V18.4) Luật lọc chuỗi HTML (thẻ / thuộc tính nguy hiểm) cho `core/safe-html.js` |
 

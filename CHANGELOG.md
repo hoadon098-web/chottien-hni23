@@ -1,6 +1,54 @@
 # Lịch sử phiên bản Chốt Tiền HNI23
 
-Lưu trữ ghi chú phát hành các phiên bản cũ (`V19.3` trở về trước). Các phiên bản gần nhất (`V19.4`+) xem tại [`README.md`](README.md).
+Lưu trữ ghi chú phát hành các phiên bản cũ (`V20.5` trở về trước). 3 phiên bản gần nhất xem tại [`README.md`](README.md).
+
+## Điểm mới V20.5
+
+- **Tờ rơi SP trọng điểm (công cụ V1.0.4):** đọc được cột KM của bảng định giá mẫu mới (cột "Nội dung KM hiển thị" gộp nhiều cột con, không còn chữ "giấy/BGG/Web") — lấy cột con đầu tiên ngay sau cột Giá khuyến mại. Bảng có dòng sản phẩm sát nhau (VD nhóm Samsung Flashsale) không còn dồn KM của nhiều máy vào một máy hay nối tên 2 máy với nhau: từng dòng chữ được gán về sản phẩm có giá gần nhất. **Ô KM gộp chung nhiều dòng SP** (VD bảng CT nội bộ/Công đoàn viên: 1 ô cho cả 15 máy iPhone; bảng tháng: nhóm iPhone 18 Pro Max màu Đỏ Burgundy) giờ chia đủ cho mọi máy trong ô. Đầu mục viết hoa ("THANH TOÁN/TRẢ GÓP:", "KM MUA KÈM:") tách thành dòng riêng; bỏ gạch đầu dòng kép "--"; giữ mã máy hãng khác ở cuối tên (Vietmap S720, Havit TW947). Đã thử với 5 bảng định giá 16/12, 17/12, 18/12, tháng 12 V4 và CT nội bộ T12: mọi SP có KM trong PDF đều có Nội dung.
+- **E2E Tier 11 cho các tính năng V20.0–V20.3** (`tests/e2e/tier11_v20.py`, 9 bài, chạy trên giao diện thật): QL gán / chuyển / gỡ khoản Thẻ chưa vào bảng, nút `＋ Nạp cho <NV>` và `Nạp nhanh theo tên thu ngân`, gán khoản `CK DV` + lọc chưa gán / trùng + tìm theo tên NV, thanh `📄 BC mới nhất` áp báo cáo ERP đã đẩy quá 15 phút, Kiểm tra 31 ngày chỉ hiện ghi chú QL, `Đăng nhập lần cuối` trong Phân quyền, hôm nộp 2 lần (giấy nộp chỉ chia phần còn lại), 2 máy QL cùng mở không còn vòng đồng bộ liên tục (bài này báo lỗi ngay nếu bỏ bản sửa V20.3), chip Cloud trên điện thoại hiện trọn chữ.
+- **E2E rút gọn trên mỗi PR chạy thêm 8 bài Tier 10** (SW, 13 file PWA, giờ VN, App Check, gói JS tải lười online/offline, CSP — ngoài 5 bài F24 vốn đã chạy) và **toàn bộ Tier 11** (~2 phút). Danh sách ở `E2E_SMOKE_TIER10_IDS` trong `scripts/pipeline.py`; `run_e2e.py` có thêm tham số `--ids` chạy đúng danh sách ID.
+- **Test không còn ghi cứng số phiên bản:** `tests/core.test.js` và `tests/worker-gateway.test.js` đọc số từ `src/js/app-version.js` (`readAppVersion()` trong `tests/helpers/src-files.js`). Nâng phiên bản không phải sửa test nữa; việc khớp số giữa app / Worker / package.json vẫn do `release_tools.py check-version` kiểm.
+- **Nút `Đang đăng nhập` trong bảng Cloud dùng chấm xanh vẽ bằng CSS** thay emoji 🟢 (sót từ V20.3), máy tính cũ không còn hiện ô vuông.
+
+## Điểm mới V20.4
+
+- **Ô chọn tháng / năm / Lịch trên điện thoại gọn hơn:** bỏ khung viền ngoài (chỉ còn 3 ô), số tháng căn giữa (mũi tên chọn vẽ lại bằng CSS), 3 ô và khung logo cùng cao 44px. Máy tính giữ nguyên.
+
+## Điểm mới V20.3
+
+- **Sửa lỗi đồng bộ liên tục khi mở 2 máy Quản lý cùng lúc** (VD máy tính + điện thoại): bản `dayShared` do máy QL ghi cho NV (`byManager: true`) không còn được máy QL khác gộp vào (dữ liệu gốc đã có ở `days/$dk`). Trước đây mỗi lần gộp làm đổi `sharedMergedAt` → máy đó đẩy lại → ghi `dayShared` mới → máy kia lại gộp… thành vòng "Đang gửi… / ☁️ Cập nhật trực tiếp Báo cáo Ngày …" cứ 2 giây một lần. Test `tests/m6-manager-shared-loop.test.js`.
+- **Chấm xanh "N online" / "Đang online"** vẽ bằng CSS (`.st-dot`) thay emoji 🟢🟠⚪ — trình duyệt máy tính cũ không có font emoji màu nên hiện ô vuông.
+- **Nút trạng thái Cloud trên điện thoại** luôn đủ rộng để hiện trọn "Đã đồng bộ / Đang gửi… / Chờ gửi N" (trước bị cắt còn "Đã đồng b"); "Tổng tháng" và "Chuyển sang NV" tự xuống dòng để nhường chỗ.
+
+## Điểm mới V20.2
+
+- **Giấy nộp MB hôm nộp 2 lần:** `calcDay` tách số đã nộp trước (`nopDay_ERP + nopDay_DV`, cộng cả các ngày trong chuỗi gộp công nợ) ra khỏi tổng tờ bằng `autoSplit` (`depositedDenoms`), rồi chia giấy nộp theo phần còn lại (`splitTargetBM/DV` = Tổng công nợ đã trừ). Mục V hiện dòng ghi rõ số tờ đã tách. Nộp gộp nhiều ngày dùng chung `removeDepositedFromPool`. Tổng tháng cộng lần nộp trước vào tiền nộp thực tế BM/DV; Đối chiếu sao kê thêm khoản "nộp trước trong ngày" (khớp tiền vào cùng ngày). Bộ test `tests/m6-nopday-debt.test.js` thêm 4 tình huống giấy nộp / sao kê.
+
+## Điểm mới V20.1
+
+- **Kiểm tra nhanh 31 ngày:** cột **Ghi chú ca** với tài khoản Quản lý/Admin chỉ hiện ghi chú của Quản lý, không còn hiện ghi chú của nhân viên (tài khoản NV vẫn chỉ thấy ghi chú của chính mình).
+- **Cấu hình & Phân quyền:** mỗi tài khoản trong danh sách quyền hiện thêm dòng **🕒 Đăng nhập lần cuối** (giờ:phút ngày/tháng/năm, giờ Việt Nam). App ghi mốc này vào `stores/<id>/lastLogin/<uid>` mỗi lần tài khoản vào app; tài khoản chưa vào app từ bản này thì lấy tạm từ danh sách thiết bị 7 ngày gần nhất. Rules Firebase thêm nhánh `lastLogin` (mỗi TK chỉ ghi của chính mình, chỉ Quản lý/Admin đọc & xóa).
+- **Sửa lỗi đồng bộ mất lần sửa thứ 2 của NV:** khi QL gộp số của NV, `stampManagerMergedTimestamps` trước đây đánh dấu `slotMergedAt` bằng giờ hiện tại của máy QL, nên bản NV mới hơn ghi lên đúng lúc đó (QL chưa đọc) bị coi là đã gộp và bị xóa. Nay nếu QL đã đọc bản NV trên Cloud thì chỉ đánh dấu đúng mốc của bản NV đó. Hết lỗi E2E chập chờn `T3-15` / `T6-01`.
+- **Mục IV — Tiền nộp trong ngày:** 2 ô *Tiền nộp N-1 ERP / DV 098* (trước đây chỉ để ghi nhớ, không tham gia tính toán) đổi thành **Tiền nộp trong ngày ERP / 098** (trường mới `nopDay_ERP` / `nopDay_DV`, chỉ lưu khi khác 0). Số nhập vào được trừ vào **Tổng công nợ** cuối ngày đó (`calcDay().totalDebtERP/DV`) cho hôm đi nộp tiền 2 lần, và `N-1` tự động của ngày nghỉ kế sau (T7 không nộp / CN / lễ) cũng chỉ dồn phần chưa nộp; có dòng hướng dẫn ngay dưới 2 ô. Bỏ nút *⚡ Điền nộp N-1 từ hôm qua*. Số cũ ở trường `nopN1_*` vẫn giữ trong dữ liệu nhưng không hiện và không ảnh hưởng tính toán. Xuất Excel đổi cột thành *Đã nộp trong ngày*.
+
+## Điểm mới V20.0
+
+- **Quản lý gán trực tiếp từng khoản Thẻ (`#cardPickModal`)**: thêm nút **Gán nhanh theo gợi ý tên trên bill**, dropdown **Gán NV / Chuyển NV**, **Gán hàng loạt tất cả khoản khớp tên**, **Gỡ khỏi NV** về danh sách chờ, bộ lọc **Chỉ xem khoản chưa gán**, và nút **Nạp lại file báo cáo thẻ**. Tự lưu danh sách khoản thẻ (`cardPool`) ngay cả khi file nạp chưa khớp nhân sự nào.
+- **Quản lý gán & lọc khoản CK DV (`#ckDvDetailModal` & bảng ngày)**: ô hiển thị badge số khoản trên dòng CK DV để mở nhanh, nút **👤 Gán NV** trên tiêu đề dòng CK DV, bộ lọc **Chỉ hiện khoản chưa gán / trùng**, tìm kiếm cả theo **tên NV đã gán**, và luôn hiển thị đầy đủ 9 ô `NV1..NV9` ngay cả khi chưa cấu hình tên.
+- **Báo cáo đẩy lên cuối cùng trong ngày cho Quản lý**: thanh báo cáo ngay dưới khu upload hiển thị file **Bán hàng (ERP) / Thẻ / BCCS / CK DV** mới nhất kèm người đẩy, thời gian và nút áp dụng/xem thẳng không giới hạn 15 phút; mở rộng đồng bộ đám mây `dayShared` (`cardPool`, `ckDvReport`, `sharedReports`, `bccsCcqItems`) và nhắc việc Quản lý (`mgrTodo`) cho các khoản thẻ chưa gán.
+
+## Điểm mới V19.5
+
+- **Tài liệu, Bootstrap & Changelog (`M1`):** Đã thêm `./scripts/bootstrap.sh` cài đủ 4 thư mục `npm ci` (`tools/minify`, `tools/lint`, `tests/e2e`, `tests/rules`); tách lịch sử các bản cũ (`V19.3` trở về trước) sang `CHANGELOG.md` và cập nhật `scripts/release_tools.py` đọc `README.md` trước rồi fallback sang `CHANGELOG.md`; đồng bộ tài liệu vận hành (`README.md`, `worker/README.md`, `HUONG_DAN_SU_DUNG.md`, `HUONG_DAN_NHAN_VIEN.md`) và bổ sung hướng dẫn khóa HTTP Referrer API Key & App Check tùy chọn.
+- **Tối ưu Service Worker & Cứng hóa Cloudflare Worker (`M2`):** Đã tách cache bền vững `EXTRAS_CACHE` theo mã nội dung cho `toroi.b64` và `html2canvas.min.js` (nạp theo nhu cầu, không tải lại ~1 MB khi nâng phiên bản PWA); bật `[observability]` + `[placement] mode = "smart"` trong `worker/wrangler.toml`; cứng hóa `verifyGatewayCaller` (đọc song song `kick` + `roles`, fail-closed khi lỗi RTDB, kiểm tra `validSince` & `auth_time`), chống race condition ghi `notifyRate` / `notifySent` bằng ETag CAS, sửa `mergeCronDay` giữ ca NV chưa gộp ở slot trống mà vẫn bảo vệ slot đã có dữ liệu Quản lý, chuyển `timingSafeEqualStr` sang SHA-256 cố định độ dài; nâng sao lưu R2 lên định dạng `split-v2` theo từng tháng (loại bỏ `backups/`, `backupIndex/`, `aliasRate/`), giữ nguyên webhook secret cũ khi `setWebhook` lỗi và chỉ ghi nhận `notifySent` khi diễn tập khôi phục đọc được cấu hình và gửi tin thành công.
+- **Tra cứu bí danh & App Check tùy chọn (`M2` / `M4`):** Đã thêm endpoint `POST /api/auth/resolve-alias` với giới hạn tần suất 2 tầng (bộ nhớ isolate theo IP toàn cục + CAS RTDB theo shard 64-bit, hoàn quota IP khi `aliasKey` cạn hoặc thua cuộc đua đồng thời, kiểm tra `ALLOWED_STORE_IDS` / cửa hàng tồn tại trước khi ghi `aliasRate`) và xác thực Firebase App Check tùy chọn qua JWKS (`strict` / `soft` / `off`, giữ nguyên tương thích ngược no-op khi chưa bật).
+- **Biên dịch Firebase Rules dùng macro (`M3`):** Đã tách nguồn `src/firebase.rules.src.json` biên dịch qua `scripts/gen_firebase_rules.py` ra `src/firebase.rules.json` và `firebase.rules.json` (có kiểm tra khớp trong `build.py` & CI, kèm bộ test Firebase Emulator tại `tests/rules/`).
+- **Chuẩn hóa giờ Việt Nam, Kiểm tra kiểu & Độ phủ (`M4`):** Đã chuẩn hóa toàn bộ tính toán lịch / ngày khóa sổ theo múi giờ Việt Nam (`UTC+7`, độc lập múi giờ máy); mở rộng `typecheck.mjs` với `noImplicitAny` cho đủ 15 module thuần (`TYPED_FILES`) và `tsconfig.worker.json` cho toàn bộ `worker/src/`; đo độ phủ `c8` cho cả app lẫn Worker; bổ sung tự động dọn nhánh `history` và `conflicts` cũ quá hạn lưu trữ.
+- **Tách khối JS tải lười & Độ tin cậy (`M5` + Tier 5 / Tier 10):** Đã tách 3 gói JS tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`) giúp giảm kích thước khởi động ban đầu, đồng thời nhúng bản nén gzip dự phòng trong `index.html` để giữ nguyên 100% chế độ offline `file://` và xuất đủ bộ 13 file Web PWA; sửa đồng bộ nén tháng cũ (`pruneOldMonthData`) giữ nguyên mốc gộp 3 chiều khi lỗi mạng và đồng bộ khóa `loginAlias` khi đặt lại / bắt đổi mật khẩu; tính `TIỀN CHI` trong dòng `Tổng cộng` khi đối chiếu thẻ nhiều file; xét lịch nộp Thứ 7 tháng kế tiếp, tách `crmByDay` theo tài khoản, tính CRM Bán máy & CRM đầu tháng sau khi đối chiếu tiền nộp ngân hàng; loại trừ thư mục/file tạm khỏi `CPY_<VER>.zip` và bổ sung đầy đủ bộ unit test + E2E Playwright Tier 10.
+
+## Điểm mới V19.4
+
+- Sửa unit test hỏng từ 23h tới 24h giờ VN (từ V19.0 NV tự khóa sổ lúc 23h): ghim đồng hồ trong sandbox test lúc 12:00 giờ VN. Không đổi mã app.
 
 ## Điểm mới V19.3
 

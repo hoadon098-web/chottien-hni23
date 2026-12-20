@@ -4,6 +4,11 @@
 
 **Nhân viên chỉ sửa được số của HÔM NAY, trước 23h (giờ Việt Nam).** Từ 23h ngày hôm nay tự khóa sửa; ngày cũ hơn (kể cả hôm qua) chỉ xem; ngày Quản lý đã khóa sổ không sửa được.
 
+## Có gì mới (V21.2)
+
+- Không đổi cách làm hằng ngày: 6 bước cuối ca vẫn như cũ.
+- App chạy ổn định hơn sau khi được sắp xếp lại bên trong. Nếu app báo lỗi lạ, cứ làm tiếp và báo Quản lý: lỗi được tự ghi lại để sửa.
+
 ## 6 bước cuối ca
 
 | # | Làm gì | Bấm vào đâu |

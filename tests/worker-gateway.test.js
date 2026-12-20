@@ -1178,6 +1178,32 @@ describe("V21.2 Cron tóm tắt lỗi trên các máy (clientErrors)", () => {
     assert.equal(calls, 0);
   });
 
+  it("cấu hình không bọc payload, thiếu tên cửa hàng, gửi Telegram lỗi thì không đánh dấu đã gửi", async () => {
+    const mock = createMockBackend({
+      stores: {
+        hni23: {
+          securityPublic: { gatewayCfg: { notifyEnabled: true, notifySchedVer: 2, errorDigest: true, tgChatId: "-100777" } },
+          notifySecrets: { tgBotToken: "bot_err", tgChatId: "-100777" },
+          clientErrors: { k: { ts: ms0830 - 1000, msg: "lỗi không có bản", by: "x" } }
+        }
+      }
+    });
+    const tgFail = async (url, opts) => {
+      if (String(url).startsWith("https://api.telegram.org/")) return new Response(JSON.stringify({ ok: false, description: "chat not found" }), { status: 400 });
+      return mock.mockFetch(url, opts);
+    };
+    const env = makeEnv({ CRON_EOD_STORE_IDS: "hni23" });
+    const r = await gw.runScheduledClientErrorDigest({}, env, { fetch: tgFail, now: () => ms0830 });
+    assert.equal(r.processed[0].ok, false);
+    const again = await gw.runScheduledClientErrorDigest({}, env, { fetch: mock.mockFetch, now: () => ms0830 + 15 * 60000 });
+    assert.equal(again.processed[0].ok, true, "lượt sau gửi lại vì lần trước chưa gửi được");
+    const text = mock.tgCalls[mock.tgCalls.length - 1].body.text;
+    assert.ok(text.includes("— hni23"), "thiếu tên cửa hàng thì dùng mã cửa hàng");
+    assert.ok(text.includes("Máy: x"));
+    const noSa = await gw.runScheduledClientErrorDigest({}, { FIREBASE_DB_URL: "https://x" }, { fetch: mock.mockFetch, now: () => ms0830 });
+    assert.equal(noSa.skipped, "NO_SERVICE_ACCOUNT");
+  });
+
   it("lỗi đọc 1 cửa hàng không làm dừng cửa hàng khác và trả ok=false", async () => {
     const db = errStore(cfgOn, { k: { ts: ms0830 - 1000, msg: "lỗi" } });
     db.stores.bad = JSON.parse(JSON.stringify(db.stores.hni23));

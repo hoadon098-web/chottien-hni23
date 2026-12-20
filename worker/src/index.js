@@ -1,5 +1,5 @@
 /**
- * HNI23 Cloudflare Worker Gateway (V21.1)
+ * HNI23 Cloudflare Worker Gateway (V21.2)
  * Zero-dependency ES Module — runs on Cloudflare Workers & Node 22 tests.
  *
  * Tính năng:
@@ -15,7 +15,7 @@
  *                                       sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET),
  *                                       và (V21.2, khi bật) tóm tắt lỗi trên các máy lúc 08:00.
  */
-// Mã nguồn chia theo chức năng trong worker/src/ (V21.1). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
+// Mã nguồn chia theo chức năng trong worker/src/ (V21.2). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
 import { buildCorsHeaders, clearTokenCacheForTest as clearOAuthTokenCacheForTest, getNowMs, getProjectId, jsonResponse } from "./01-config-http.js";
 import { getDbBaseUrl } from "./02-google-auth-rtdb.js";
 import { handleCreateUser, handleResetPassword } from "./05-admin-users.js";
@@ -77,7 +77,7 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
       return jsonResponse({
         ok: true,
         service: "hni23-gateway",
-        version: "V21.1",
+        version: "V21.2",
         hasServiceAccount: Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY),
         hasFirebaseDb: Boolean(getDbBaseUrl(env)),
         // Chỉ là Telegram DỰ PHÒNG cài trên Worker. Từ V13.3 Bot Token / Chat ID cài trong app được ưu tiên
