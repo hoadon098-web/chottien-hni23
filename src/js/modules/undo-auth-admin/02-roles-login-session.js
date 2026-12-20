@@ -1,13 +1,15 @@
 import { ALIAS_LOGIN_EMAIL_RE, CHK_PREF_IDS, CHK_PREF_KEY, CLOUD_ROLES_STORAGE_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN } from "../pure/app-keys.js";
 import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchKickRef, acctWatchRoleFailed, acctWatchRoleRef, cloudRoleFetchFailed, cloudServerRole, managerPreviewStaffMode, sessionLoginPwForAlias, setAcctLoginTimeMs, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/undo-auth-admin.js";
-import { applyCloudRoleBodyClass, lockManagerSessionNow, updateManagerSessionUI } from "./07-act-as-staff.js";
+import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
+import { lockManagerSessionNow, updateManagerSessionUI } from "./07-act-as-staff-p2.js";
 import { auditLog, clearStoredCloudVerifiedUid, markLocalUpdatedAndSync, openV751Modal, retryCloudRoleFetchIfNeeded, signOutFirebaseCloud, stopActiveDevicesWatcher } from "../core/ports.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { deriveStretchedHashV2, sha256Hex } from "../pure/password-hash.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { getCloudAppCheckSiteKey, getCloudStoreId, getFirebaseAppCheckToken, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { safeStorageSet } from "../core/01-core-dialogs-state.js";
-import { getGatewayPublicConfig, normalizeGatewayUrl, stopNotifyQueueWatcher } from "./09-gateway-notify.js";
+import { safeStorageSet } from "../core/01-core-dialogs-state-p2.js";
+import { getGatewayPublicConfig, normalizeGatewayUrl } from "./09-gateway-notify.js";
+import { stopNotifyQueueWatcher } from "./09-gateway-notify-p2.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { lsGet, lsSetStrict, swallow } from "../core/diag.js";

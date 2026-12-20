@@ -10,7 +10,8 @@ import { db } from "../state/core.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, monthBackupMigrated, setAutoPruneBootDone, setMonthBackupBannerTarget } from "../state/print-export-storage.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getMonthKey, safeStorageSet, saveDB } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { safeStorageSet, saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
@@ -19,7 +20,7 @@ import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { hasMeaningfulData } from "./07-folder-sync-portable.js";
+import { hasMeaningfulData } from "../core/ports.js";
 import { lsGet, swallow } from "../core/diag.js";
 
 export function getStaffFullDisplayName(st, idx) {

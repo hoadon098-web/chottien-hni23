@@ -2291,13 +2291,16 @@ test("M4 Phase 3.2: ui-actions.js catches async chunk rejection and surfaces uiA
     plugins: [{
       name: "test-reports-shim",
       setup(b) {
-        const src13 = fs.readFileSync(path.join(modsDir, "reports-import/13-bank-deposit-reconcile.js"), "utf8");
-        const fnNames = [...src13.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
-        b.onResolve({ filter: /13-bank-deposit-reconcile\.js$/ }, () => ({ path: "13-bank-shim", namespace: "test-shim" }));
-        b.onLoad({ filter: /.*/, namespace: "test-shim" }, () => ({
+        // V22.0: file tách "-p2" cùng khối reports cũng được thay bằng shim như file gốc.
+        const fnNamesOf = (base) => {
+          const src = fs.readFileSync(path.join(modsDir, "reports-import", base + ".js"), "utf8");
+          return [...src.matchAll(/^export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
+        };
+        b.onResolve({ filter: /13-bank-deposit-reconcile(?:-p2)?\.js$/ }, (args) => ({ path: path.basename(args.path, ".js"), namespace: "test-shim" }));
+        b.onLoad({ filter: /.*/, namespace: "test-shim" }, (args) => ({
           contents: [
             `import { callChunkFn } from ${JSON.stringify(path.join(modsDir, "core/chunk-loader.js"))};`,
-            ...fnNames.map(n => `export function ${n}(...a) { return callChunkFn("reports", ${JSON.stringify(n)}, ...a); }`)
+            ...fnNamesOf(args.path).map(n => `export function ${n}(...a) { return callChunkFn("reports", ${JSON.stringify(n)}, ...a); }`)
           ].join("\n"),
           resolveDir: modsDir,
           loader: "js"

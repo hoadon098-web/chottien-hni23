@@ -1,20 +1,21 @@
-import { BM_ROWS, DEFAULT_STAFF, DV_ROWS, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
-import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
-import { dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud, sanitizeSharedReports, stripDayHeavyDetails } from "../pure/sync-core.js";
-import { applyStaffSlotOverlayToDay, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, normalizeSharedDaySlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { DEFAULT_STAFF, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
+import { extractDayForCloud, extractMonthMetaForCloud, sanitizeSharedReports } from "../pure/sync-core.js";
+import { applyStaffSlotOverlayToDay, normalizeSharedDaySlice } from "../pure/sync-slot-projection.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { buildHd098FromLines, upsertCrmNote } from "../reports-import/00-reports-core-helpers.js";
-import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey, sanitizeCardPool, sanitizeHd098Obj } from "../pure/data-sanitize.js";
-import { clearPendingDirtyMetaMonth, deleteRecentlyResetMetaBase, getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
-import { cloudApplyingRemote, cloudConnRef, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDayStaffRef, cloudMonthDaysRef, cloudMonthMetaRef, cloudPendingRemoteRender, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudSelfDeletedDayNodes, cloudServerTimeOffsetRef, cloudStaffSlotPushBackKeys, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudApplyingRemote, setCloudConnRef, setCloudMonthDaySharedRef, setCloudMonthDayStaffRef, setCloudMonthDaysRef, setCloudMonthMetaRef, setCloudPendingRemoteRender, setCloudQueuedRemoteNodes, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudVersionRef } from "../state/cloud-sync.js";
+import { upsertCrmNote } from "../reports-import/00-reports-core-helpers.js";
+import { buildHd098FromLines } from "../reports-import/00-reports-core-helpers-p2.js";
+import { clampMoneyInt, createEmptyDay, isValidMonthKey, sanitizeCardPool, sanitizeHd098Obj } from "../pure/data-sanitize.js";
+import { clearPendingDirtyMetaMonth, deleteRecentlyResetMetaBase, getCloudNowMs, isMonthPendingPruneOrPruned } from "./01-cloud-config-core.js";
+import { cloudApplyingRemote, cloudConnRef, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudPendingRemoteRender, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudSelfDeletedDayNodes, cloudServerTimeOffsetRef, cloudVersionRef, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudApplyingRemote, setCloudConnRef, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudPendingRemoteRender, setCloudQueuedRemoteNodes, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudVersionRef } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { detachStaffActiveSlotListeners, getMetaPseudoBase, noteRemoteStaffSlotArrival, setMetaPseudoBase } from "../core/ports.js";
-import { invalidatePerfCaches } from "../core/01-core-dialogs-state.js";
+import { detachStaffActiveSlotListeners } from "../core/ports.js";
+import { getMetaPseudoBase, setMetaPseudoBase } from "./03-conflict-backup.js";
+import { noteRemoteStaffSlotArrival } from "../undo-auth-admin/01-undo-redo.js";
+import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { getChunkFnSync } from "../core/chunk-loader.js";
-import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isAuthenticatedCloudManager, isRealStaffAccount, readStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
+import { getActiveStaffSelfEditIdx, getStaffWriterSlots, isRealStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { isAuthenticatedCloudManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { isCrmDepositAcc } from "../pure/report-text.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { showQuickToast } from "../core/ui-toast.js";
@@ -23,6 +24,9 @@ import { renderApp, renderTabs } from "../render-views/02-render-views.js";
 import { swallow } from "../core/diag.js";
 
 // chạy fn trong lúc bật cờ "đang áp dữ liệu từ Cloud" (không đánh dấu bẩn / không đẩy ngược), luôn tắt cờ khi xong.
+/**
+ * @param {any} fn
+ */
 export function withCloudApplyingRemote(fn) {
   const prev = cloudApplyingRemote;
   setCloudApplyingRemote(true);
@@ -88,6 +92,9 @@ export function scheduleSafeRemoteUIRefresh() {
   }
 }
 
+/**
+ * @param {string | number} mk
+ */
 export function ensureRemoteMonthContainer(mk) {
   if (!db[mk]) {
     db[mk] = {
@@ -108,6 +115,10 @@ export function ensureRemoteMonthContainer(mk) {
   return db[mk];
 }
 
+/**
+ * @param {any} mk
+ * @param {any} metaNode
+ */
 export function applyRemoteMetaNode(mk, metaNode) {
   if (!isValidMonthKey(mk) || !metaNode || typeof metaNode.payload !== "string") return { changed: false, needsPushBack: false };
   const m = ensureRemoteMonthContainer(mk);
@@ -147,6 +158,12 @@ export function applyRemoteMetaNode(mk, metaNode) {
   }
 }
 
+/**
+ * @param {any} mk
+ * @param {any} dk
+ * @param {HniDay} dayObj
+ * @param {Set<any>} [protectedSlotsOpt]
+ */
 export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsOpt) {
   let cur = extractDayForCloud(dayObj);
   let overlaid = false;
@@ -183,245 +200,12 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
   return { day: cur, overlaid, ccqAdjusted, ckAdjusted };
 }
 
-export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfClientOpt) {
-  if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !slotMap || typeof slotMap !== "object") {
-    return { changed: false, needsPushBack: false };
-  }
-  if (!cloudRemoteDayStaffCache[mk]) cloudRemoteDayStaffCache[mk] = {};
-  if (isPartial) {
-    const prev = (cloudRemoteDayStaffCache[mk][String(dk)] && typeof cloudRemoteDayStaffCache[mk][String(dk)] === "object")
-      ? cloudRemoteDayStaffCache[mk][String(dk)]
-      : {};
-    cloudRemoteDayStaffCache[mk][String(dk)] = { ...prev, ...slotMap };
-  } else {
-    cloudRemoteDayStaffCache[mk][String(dk)] = slotMap;
-  }
-  const m = ensureRemoteMonthContainer(mk);
-  const existingLocal = m.days[dk] || createEmptyDay();
-  const localUndo = existingLocal.undoSnapshot || null;
-  const localClean = extractDayForCloud(existingLocal);
-  const localCleanStr = JSON.stringify(localClean);
-  const isSt = typeof isRealStaffAccount === "function" && isRealStaffAccount();
-  const pendSet = new Set((isSt && typeof readStaffPendingSlots === "function" ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : []).map(Number));
-  const baseStr = cloudLastSyncedMap[`${mk}/day/${dk}`];
-  let baseDayParsed = null;
-  if (baseStr) { try { baseDayParsed = JSON.parse(baseStr); } catch (e) { swallow(e, "06-remote-apply:209"); } }
-  const baseDayObj = baseDayParsed ? extractDayForCloud(baseDayParsed) : extractDayForCloud(createEmptyDay());
-  let cur = localClean;
-  let anyApplied = false;
-  let anyCcqAdjusted = false;
-  let anyCkAdjusted = false;
-  let updatedBaseFromSelf = null;
-  const keepSelfSlots = new Set(pendSet);
-  const activeSelfS = isSt ? getActiveStaffSelfEditIdx(mk, Number(dk)) : -1;
-  if (activeSelfS >= 0) keepSelfSlots.add(activeSelfS);
-  for (let s = 0; s <= 8; s++) {
-    const node = slotMap[String(s)];
-    if (!node || typeof node.payload !== "string") continue;
-    const prevSlotPayload = cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`];
-    cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`] = node.payload;
-    const slotSliceDirty = pendSet.has(s) && JSON.stringify(extractStaffSlotSlice(localClean, s)) !== JSON.stringify(extractStaffSlotSlice(baseDayObj, s));
-    const slotEmptyLocal = !pendSet.has(s) && !hasStaffSlotContent(localClean, s) && (Number(localClean.slotMergedAt?.[String(s)]) || 0) === 0;
-    if (node.clientId === CLOUD_CLIENT_ID && !forceSelfClientOpt && !slotEmptyLocal) continue;
-    if (slotSliceDirty) {
-      if (!forceSelfClientOpt) continue;
-      const ovBase = applyStaffSlotOverlayToDay(updatedBaseFromSelf || baseDayObj, s, node);
-      if (ovBase.applied) {
-        keepSelfSlots.add(s);
-        cur = mergeDayThreeWay(baseDayObj, cur, ovBase.day, true, [s]).merged;
-        updatedBaseFromSelf = extractDayForCloud(scrubDayForStaffRole(ovBase.day, Array.from(keepSelfSlots)));
-        if (JSON.stringify(extractDayForCloud(cur)) !== localCleanStr) anyApplied = true;
-        if (ovBase.ccqAdjusted) anyCcqAdjusted = true;
-        if (ovBase.ckAdjusted) anyCkAdjusted = true;
-      }
-      continue;
-    }
-    const curSlotStr = !isSt ? JSON.stringify(extractStaffSlotSlice(cur, s)) : "";
-    const mgrSlotLocallyTouched = !isSt && !cur.locked && !!baseDayParsed
-      && curSlotStr !== JSON.stringify(extractStaffSlotSlice(baseDayObj, s))
-      && curSlotStr !== prevSlotPayload
-      && Math.max(1, Math.round(Number(node.updatedAt) || 0)) > (Number(cur.slotMergedAt?.[String(s)]) || 0);
-    if (mgrSlotLocallyTouched) {
-      const baseClone = JSON.parse(JSON.stringify(baseDayObj));
-      if (baseClone.slotMergedAt && typeof baseClone.slotMergedAt === "object") delete baseClone.slotMergedAt[String(s)];
-      const ovS = applyStaffSlotOverlayToDay(baseClone, s, node);
-      if (ovS.applied) {
-        cur = mergeDayThreeWay(baseDayObj, cur, ovS.day, false, -1).merged;
-        if (JSON.stringify(extractDayForCloud(cur)) !== localCleanStr) anyApplied = true;
-        if (typeof noteRemoteStaffSlotArrival === "function") noteRemoteStaffSlotArrival(mk, dk, s);
-        if (ovS.ccqAdjusted) anyCcqAdjusted = true;
-        if (ovS.ckAdjusted) anyCkAdjusted = true;
-      }
-      continue;
-    }
-    const ov = applyStaffSlotOverlayToDay(cur, s, node);
-    if (ov.applied) {
-      cur = ov.day;
-      anyApplied = true;
-      if (!isSt && typeof noteRemoteStaffSlotArrival === "function") noteRemoteStaffSlotArrival(mk, dk, s); // V15.3
-      if (ov.ccqAdjusted) anyCcqAdjusted = true;
-      if (ov.ckAdjusted) anyCkAdjusted = true;
-      if (isSt) {
-        const ovBase2 = applyStaffSlotOverlayToDay(updatedBaseFromSelf || baseDayObj, s, node);
-        if (ovBase2.applied) {
-          keepSelfSlots.add(s);
-          updatedBaseFromSelf = extractDayForCloud(scrubDayForStaffRole(ovBase2.day, Array.from(keepSelfSlots)));
-        }
-      }
-    }
-  }
-  if (!anyApplied) return { changed: false, needsPushBack: false };
-  if (!isSt && (readPendingPruneMonths().includes(mk) || (isMonthPendingPruneOrPruned(mk) && !dayHasUnprunedHeavyDetails(localClean)))) {
-    cur = extractDayForCloud(stripDayHeavyDetails(cur).day);
-  }
-  const finalStr = JSON.stringify(cur);
-  cur.undoSnapshot = localUndo;
-  m.days[dk] = cur;
-  const changed = finalStr !== localCleanStr;
-  const syncKey = `${mk}/day/${dk}`;
-  const anySlotAdjusted = !!(anyCcqAdjusted || anyCkAdjusted);
-  if (isSt && !anySlotAdjusted && (!baseStr
-      ? localCleanStr === JSON.stringify(extractDayForCloud(createEmptyDay()))
-      : baseStr === localCleanStr)) {
-    cloudLastSyncedMap[syncKey] = finalStr;
-  } else if (isSt && !anySlotAdjusted && updatedBaseFromSelf) {
-    cloudLastSyncedMap[syncKey] = JSON.stringify(updatedBaseFromSelf);
-  }
-  const needsPushBack = (!isSt || anySlotAdjusted) && !cur.locked;
-  if (isSt && anySlotAdjusted && !cur.locked && typeof getStaffWriterSlots === "function") {
-    getStaffWriterSlots(mk, dk).forEach(ws => {
-      const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
-      const curSlStr = JSON.stringify(extractStaffSlotSlice(cur, ws));
-      const cachedStStr = cloudRemoteDayStaffCache?.[mk]?.[String(dk)]?.[String(ws)]?.payload;
-      if (curSlStr !== cachedStStr || cur.vals.dv098[ws] !== localClean.vals.dv098[ws]) {
-        cloudStaffSlotPushBackKeys.add(slotKey);
-      }
-    });
-  }
-  return { changed, needsPushBack };
-}
-
-export function applyRemoteDaySharedNode(mk, dk, shNode) {
-  if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !shNode || typeof shNode.payload !== "string") {
-    return { changed: false, needsPushBack: false };
-  }
-  if (isMonthPendingPruneOrPruned(mk)) {
-    return { changed: false, needsPushBack: false };
-  }
-  if (!cloudRemoteDaySharedCache[mk]) cloudRemoteDaySharedCache[mk] = {};
-  cloudRemoteDaySharedCache[mk][String(dk)] = shNode;
-  cloudLastSharedSyncedMap[`${mk}/dayShared/${dk}`] = shNode.payload;
-  if (shNode.clientId === CLOUD_CLIENT_ID) return { changed: false, needsPushBack: false };
-  const m = ensureRemoteMonthContainer(mk);
-  const existingLocal = m.days[dk] || createEmptyDay();
-  const localUndo = existingLocal.undoSnapshot || null;
-  const localClean = extractDayForCloud(existingLocal);
-  const localCleanStr = JSON.stringify(localClean);
-  const ov = applySharedOverlayToDay(localClean, shNode, mk, dk);
-  if (!ov.applied && !ov.needsPushBack) return { changed: false, needsPushBack: false };
-  const finalStr = JSON.stringify(ov.day);
-  ov.day.undoSnapshot = localUndo;
-  m.days[dk] = ov.day;
-  const syncKey = `${mk}/day/${dk}`;
-  const isSt = typeof isRealStaffAccount === "function" && isRealStaffAccount();
-  const needsPushBack = ((!isSt && (!!ov.needsPushBack || finalStr !== localCleanStr)) || (isSt && !!ov.ccqAdjusted)) && !ov.day.locked;
-  if (isSt) {
-    if (ov.ccqAdjusted && !ov.day.locked && typeof getStaffWriterSlots === "function") {
-      getStaffWriterSlots(mk, dk).forEach(ws => {
-        const curSlStr = JSON.stringify(extractStaffSlotSlice(ov.day, ws));
-        const cachedStStr = cloudRemoteDayStaffCache?.[mk]?.[String(dk)]?.[String(ws)]?.payload;
-        const cachedProjStr = cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(ws)]?.payload;
-        if (ov.day.vals.dv098[ws] !== localClean.vals.dv098[ws]
-            || (typeof cachedStStr === "string" && curSlStr !== cachedStStr)
-            || (typeof cachedProjStr === "string" && curSlStr !== cachedProjStr)) {
-          cloudStaffSlotPushBackKeys.add(`${mk}/dayStaff/${dk}/${ws}`);
-        }
-      });
-    }
-    if (!needsPushBack && !ov.ccqAdjusted
-        && (!cloudLastSyncedMap[syncKey]
-            ? localCleanStr === JSON.stringify(extractDayForCloud(createEmptyDay()))
-            : cloudLastSyncedMap[syncKey] === localCleanStr)) {
-      cloudLastSyncedMap[syncKey] = finalStr;
-    }
-  }
-  return {
-    changed: finalStr !== localCleanStr,
-    needsPushBack
-  };
-}
-
-export function stampManagerMergedTimestamps(obj, baseObj, nowTs, forceAll, mkOpt, dkOpt) {
-  if (!obj || typeof obj !== "object") return;
-  if (!obj.slotMergedAt || typeof obj.slotMergedAt !== "object" || Array.isArray(obj.slotMergedAt)) obj.slotMergedAt = {};
-  const ts = Math.max(1, Math.round(Number(nowTs) || getCloudNowMs()));
-  const remoteStaffMap = (mkOpt && dkOpt && cloudRemoteDayStaffCache && cloudRemoteDayStaffCache[mkOpt])
-    ? (cloudRemoteDayStaffCache[mkOpt][String(dkOpt)] || null)
-    : null;
-  const remoteSharedTs = (mkOpt && dkOpt && cloudRemoteDaySharedCache && cloudRemoteDaySharedCache[mkOpt])
-    ? Math.round(Number(cloudRemoteDaySharedCache[mkOpt][String(dkOpt)]?.updatedAt) || 0)
-    : 0;
-  if (obj.locked || forceAll) {
-    for (let s = 0; s <= 8; s++) {
-      const ks = String(s);
-      const rTs = Math.round(Number(remoteStaffMap?.[ks]?.updatedAt) || 0);
-      obj.slotMergedAt[ks] = Math.max(Number(obj.slotMergedAt[ks]) || 0, ts, rTs);
-    }
-    obj.sharedMergedAt = Math.max(Number(obj.sharedMergedAt) || 0, ts, remoteSharedTs);
-    return;
-  }
-  const base = baseObj || createEmptyDay();
-  for (let s = 0; s <= 8; s++) {
-    const ks = String(s);
-    let touched = JSON.stringify(obj.staffDenoms?.[s]) !== JSON.stringify(base.staffDenoms?.[s])
-      || (obj.staffNotes?.[s] || "") !== (base.staffNotes?.[s] || "")
-      || (obj.staffShifts?.[s] || "ca2") !== (base.staffShifts?.[s] || "ca2")
-      || JSON.stringify(obj.staffConfirms?.[s] || null) !== JSON.stringify(base.staffConfirms?.[s] || null)
-      || JSON.stringify(obj.ckClaims?.[s] || []) !== JSON.stringify(base.ckClaims?.[s] || [])
-      || JSON.stringify(obj.cardClaims?.[s] || []) !== JSON.stringify(base.cardClaims?.[s] || []);
-    if (!touched) {
-      touched = [...BM_ROWS, ...DV_ROWS].some(r => (Number(obj.vals?.[r.key]?.[s]) || 0) !== (Number(base.vals?.[r.key]?.[s]) || 0));
-    }
-    if (!touched) {
-      const slotCards = (arr) => (Array.isArray(arr) ? arr : []).filter(it => it && Number(it.staffIdx) === s);
-      touched = JSON.stringify(slotCards(obj.cardItems)) !== JSON.stringify(slotCards(base.cardItems));
-    }
-    if (touched) {
-      const rTs = Math.round(Number(remoteStaffMap?.[ks]?.updatedAt) || 0);
-      // V20.1: đã có bản NV trên Cloud mà máy này đã đọc -> chỉ đánh dấu "đã gộp tới" đúng mốc bản NV đó.
-      // Trước đây lấy giờ hiện tại của máy QL: bản NV MỚI HƠN ghi lên trong lúc QL đang gộp (chưa kịp đọc)
-      // có mốc nhỏ hơn giờ QL nên bị coi là đã gộp và bị xóa -> mất lần sửa thứ 2 của NV.
-      obj.slotMergedAt[ks] = Math.max(Number(obj.slotMergedAt[ks]) || 0, rTs > 0 ? rTs : ts);
-    }
-  }
-  if (JSON.stringify(extractSharedDaySlice(obj)) !== JSON.stringify(extractSharedDaySlice(base))) {
-    obj.sharedMergedAt = Math.max(Number(obj.sharedMergedAt) || 0, ts, remoteSharedTs);
-  }
-}
-
-export function clearCloudStaffSlotOverlay(mk, dk, slot) {
-  const s = Number(slot);
-  if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !Number.isInteger(s) || s < 0 || s > 8) return;
-  const ks = String(s);
-  const dKeyStr = String(dk);
-  const rTs = Math.round(Number(cloudRemoteDayStaffCache?.[mk]?.[dKeyStr]?.[ks]?.updatedAt) || 0);
-  if (cloudRemoteDayStaffCache?.[mk]?.[dKeyStr]) {
-    delete cloudRemoteDayStaffCache[mk][dKeyStr][ks];
-  }
-  delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dKeyStr}/${ks}`];
-  const dayObj = db?.[mk]?.days?.[dk];
-  if (dayObj && typeof dayObj === "object") {
-    if (!dayObj.slotMergedAt || typeof dayObj.slotMergedAt !== "object" || Array.isArray(dayObj.slotMergedAt)) dayObj.slotMergedAt = {};
-    dayObj.slotMergedAt[ks] = Math.max(Number(dayObj.slotMergedAt[ks]) || 0, getCloudNowMs(), rTs);
-  }
-  if (fbDb && cloudUser && !isRealStaffAccount() && !managerPreviewStaffMode) {
-    try {
-      const storeId = getCloudStoreId(getSavedCloudConfig());
-      fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dKeyStr}/${ks}`).remove().catch(() => {});
-    } catch (e) { swallow(e, "06-remote-apply:422"); }
-  }
-}
-
+/**
+ * @param {HniDay} dayRaw
+ * @param {any} sharedNode
+ * @param {string | number} mkOpt
+ * @param {any} dkOpt
+ */
 export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   const day = extractDayForCloud(dayRaw);
   if (!sharedNode || typeof sharedNode.payload !== "string") return { day, applied: false, updatedAt: 0 };
@@ -515,7 +299,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
         try {
           const sp = JSON.parse(pStr);
           if (!Array.isArray(sp?.ccqApplied)) continue;
-          sp.ccqApplied.forEach(c => {
+          sp.ccqApplied.forEach((/** @type {any} */ c) => {
             const pIt = c && c.id ? prevCcqMap.get(c.id) : null;
             const nIt = c && c.id ? nextById.get(c.id) : null;
             const conflicting = !!(nIt && ((nIt.status === "applied" && nIt.assignedStaffIdx !== s) || nIt.status === "skipped"));
@@ -542,7 +326,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     const hdTs = Number(day.hd098?.uploadedAt) || 0;
     if (!day.hd098 || bccsTs > hdTs) {
       try {
-        const hdLines = day.sharedReports.bccs.text.split(/\r?\n/).filter(l => l.trim());
+        const hdLines = day.sharedReports.bccs.text.split(/\r?\n/).filter((/** @type {string} */ l) => l.trim());
         const res = buildHd098FromLines(hdLines);
         if (res && Array.isArray(res.rows) && res.rows.length) {
           day.hd098 = sanitizeHd098Obj({
@@ -559,7 +343,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)
       && typeof upsertCrmNote === "function") {
     const excluded = Array.isArray(day.ckDvReport?.excludedItems) ? day.ckDvReport.excludedItems : [];
-    const crmItems = excluded.filter(it => it && (it.crm || (typeof isCrmDepositAcc === "function" && isCrmDepositAcc(it.counterAcc))));
+    const crmItems = excluded.filter((/** @type {any} */ it) => it && (it.crm || (typeof isCrmDepositAcc === "function" && isCrmDepositAcc(it.counterAcc))));
     if (crmItems.length) upsertCrmNote(day, crmItems);
   }
   return { day: extractDayForCloud(day), applied: true, updatedAt: nodeTs, ccqAdjusted, needsPushBack };

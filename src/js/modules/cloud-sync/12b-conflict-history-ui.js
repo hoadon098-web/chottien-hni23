@@ -8,26 +8,32 @@ import { getCloudConflictBackups } from "./03-conflict-backup.js";
 import { cloudConflictRemoteList, cloudUser, fbDb, setCloudConflictRemoteList } from "../state/cloud-sync.js";
 import { currentTab, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getMonthKey, safeStorageSet, saveDB } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { safeStorageSet, saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { displayLoginName } from "../undo-auth-admin/02-roles-login-session.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { safeRenderApp } from "../data-mutations/04-data-mutations.js";
+import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
 import { getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge, writeLocalConflictList } from "./12-conflict-history.js";
 import { setHtml } from "../core/safe-html.js";
 import { swallow } from "../core/diag.js";
 
 const MODAL_ID = "conflictCenterModal";
+/** @type {{ mk: string, dk: string, rows: any[], loading: boolean, err: string }} */
 let historyView = { mk: "", dk: "", rows: [], loading: false, err: "" };
 let centerTab = "conflicts";
 
 const storeIdNow = () => { try { return getCloudStoreId(getSavedCloudConfig()) || ""; } catch { return ""; } };
 const canUseCloud = () => !!(fbDb && cloudUser && !managerPreviewStaffMode);
 const isManagerLike = () => { try { return !isStaffCloudAccount(); } catch { return false; } };
-const vnTime = (ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
-const dayLabel = (mk, dk) => `${dk}/${String(mk || "").slice(5)}`;
+const vnTime = (/** @type {any} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+const dayLabel = (/** @type {string} */ mk, /** @type {string} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
+/**
+ * @param {string | number} mk
+ * @param {string | number} dk
+ */
 function staffNamesFor(mk, dk) {
   const m = db?.[mk];
   const out = [];
@@ -35,6 +41,10 @@ function staffNamesFor(mk, dk) {
   return out;
 }
 
+/**
+ * @param {string} mk
+ * @param {string} dk
+ */
 export async function loadDayHistory(mk, dk) {
   historyView = { mk, dk: String(dk), rows: [], loading: true, err: "" };
   renderConflictCenter();
@@ -81,6 +91,9 @@ function markAllConflictsSeen() {
   updateConflictBadge();
 }
 
+/**
+ * @param {string} tabOpt
+ */
 export async function openConflictCenter(tabOpt) {
   if (!isManagerLike()) { showQuickToast("Chỉ Quản lý xem được màn hình xung đột."); return; }
   centerTab = tabOpt === "history" ? "history" : "conflicts";
@@ -98,6 +111,9 @@ export function closeConflictCenter() {
   if (el) el.classList.remove("open");
 }
 
+/**
+ * @param {string} tab
+ */
 export async function switchConflictCenterTab(tab) {
   centerTab = tab === "history" ? "history" : "conflicts";
   renderConflictCenter();
@@ -116,15 +132,26 @@ async function openHistoryForCurrentDay() {
   await loadDayHistory(getMonthKey(), dk);
 }
 
+/**
+ * @param {string | number} mk
+ * @param {string | number} dk
+ */
 function liveDay(mk, dk) { return db?.[mk]?.days?.[dk] || null; }
 
+/**
+ * @param {any} rec
+ */
 export function conflictRowsFor(rec) {
   const cur = extractDayForCloud(liveDay(rec.mk, rec.dk) || {});
-  if (rec.kind === "conflict") return (rec.cells || []).map(c => ({ c, now: readDayCell(cur, c), a: c.mine, b: c.cloud }));
+  if (rec.kind === "conflict") return (rec.cells || []).map((/** @type {HniDayCell} */ c) => ({ c, now: readDayCell(cur, c), a: c.mine, b: c.cloud }));
   if (!rec.day) return [];
-  return diffDayCells(cur, rec.day).filter(c => c.t !== "lock").slice(0, 80).map(c => ({ c, now: c.from, a: c.to, b: null }));
+  return diffDayCells(cur, rec.day).filter(c => c.t !== "lock").slice(0, 80).map(c => ({ c, now: c.from, a: c.to, b: /** @type {any} */ (null) }));
 }
 
+/**
+ * @param {any} rec
+ * @param {number} idx
+ */
 function renderRecord(rec, idx) {
   const names = staffNamesFor(rec.mk, rec.dk);
   const rows = conflictRowsFor(rec);
@@ -132,13 +159,13 @@ function renderRecord(rec, idx) {
   const who = rec.who ? escXml(displayLoginName(rec.who)) : "máy này";
   const labelA = rec.kind === "conflict" ? `Số máy ${who}` : "Bản đã cất";
   const labelB = "Số máy khác (Cloud)";
-  const opt = (ri, side, label, c, val, cur) => {
+  const opt = (/** @type {any} */ ri, /** @type {string} */ side, /** @type {string} */ label, /** @type {HniDayCell} */ c, /** @type {any} */ val, /** @type {any} */ cur) => {
     const isCur = val === cur;
     const act = isCur ? `<span class="cf-cur">✓ đang dùng</span>`
       : (locked ? "" : `<button type="button" class="btn-white btn-sm" data-act-click="applyConflictCell(${idx}, ${ri}, '${side}')">Dùng số này</button>`);
     return `<div class="cf-opt${isCur ? " is-cur" : ""}"><small>${label}</small><b>${escXml(formatDayCellValue(c, val))}</b>${act}</div>`;
   };
-  const body = rows.length ? rows.map((r, ri) => `<div class="cf-row">
+  const body = rows.length ? rows.map((/** @type {any} */ r, /** @type {any} */ ri) => `<div class="cf-row">
       <div class="cf-row-label"><b>${escXml(describeDayCell(r.c, names))}</b><span>Hiện tại: <b>${escXml(formatDayCellValue(r.c, r.now))}</b></span></div>
       <div class="cf-opts">${opt(ri, "a", labelA, r.c, r.a, r.now)}${rec.kind === "conflict" ? opt(ri, "b", labelB, r.c, r.b, r.now) : ""}</div>
     </div>`).join("") : `<p class="cf-empty">Không còn ô nào khác với số hiện tại.</p>`;
@@ -161,7 +188,7 @@ function renderHistory() {
   return `<p class="cf-sub">Ngày ${escXml(dayLabel(h.mk, h.dk))} · ${h.rows.length} lần sửa gần nhất (giữ tối đa ${HISTORY_KEEP_PER_DAY}).</p>` + h.rows.map((r, i) => `<article class="cf-card cf-hist">
     <div class="cf-head"><span><b>${escXml(vnTime(r.ts))}</b> · ${escXml(displayLoginName(r.who))} · ${escXml(r.kind.startsWith("nv") ? "NV gửi cột " + r.kind.slice(2) : "Quản lý")}</span>
       ${locked ? "" : `<button type="button" class="btn-white btn-sm cf-del" data-act-click="undoHistoryEntry(${i})">↩ Hoàn tác</button>`}</div>
-    <ul>${r.changes.map(c => `<li>${escXml(describeDayCell(c, names))}: ${escXml(formatDayCellValue(c, c.from))} → <b>${escXml(formatDayCellValue(c, c.to))}</b></li>`).join("")}</ul>
+    <ul>${r.changes.map((/** @type {HniDayCell} */ c) => `<li>${escXml(describeDayCell(c, names))}: ${escXml(formatDayCellValue(c, c.from))} → <b>${escXml(formatDayCellValue(c, c.to))}</b></li>`).join("")}</ul>
   </article>`).join("");
 }
 
@@ -181,6 +208,13 @@ export function renderConflictCenter() {
     : `<p class="cf-empty">✅ Chưa có xung đột nào.</p>`);
 }
 
+/**
+ * @param {string | number} mk
+ * @param {any} dk
+ * @param {HniDayCell} c
+ * @param {any} value
+ * @param {string} why
+ */
 function setDayCellAndSave(mk, dk, c, value, why) {
   const day = liveDay(mk, dk);
   if (!day) { showQuickToast("Ngày này không còn trên máy."); return false; }
@@ -195,6 +229,11 @@ function setDayCellAndSave(mk, dk, c, value, why) {
   return true;
 }
 
+/**
+ * @param {any} idx
+ * @param {any} rowIdx
+ * @param {string} side
+ */
 export function applyConflictCell(idx, rowIdx, side) {
   const rec = getAllConflictRecords()[Number(idx)];
   if (!rec) return;
@@ -206,6 +245,9 @@ export function applyConflictCell(idx, rowIdx, side) {
   renderConflictCenter();
 }
 
+/**
+ * @param {any} idx
+ */
 export async function dismissConflictRecord(idx) {
   const rec = getAllConflictRecords()[Number(idx)];
   if (!rec) return;
@@ -219,6 +261,9 @@ export async function dismissConflictRecord(idx) {
   renderConflictCenter();
 }
 
+/**
+ * @param {any} i
+ */
 export function undoHistoryEntry(i) {
   const h = historyView;
   const r = h.rows[Number(i)];

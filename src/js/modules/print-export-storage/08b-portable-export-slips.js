@@ -2,11 +2,11 @@
 import { DEFAULT_HNI23_FULL_ADDR } from "../pure/deposit-split.js";
 import { flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views.js";
+import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } from "../render-views/07-summary-settings-views-p2.js";
 import { closeDayActionMenus } from "./03-export-excel-json.js";
 import { closeFeatureMenu } from "../core/ui-toast.js";
-import { closeHandoverModal } from "./02-handover.js";
-import { closeStaffSlipModal } from "./01-staff-slip-print.js";
+import { closeHandoverModal } from "./02-handover-p2.js";
+import { closeStaffSlipModal } from "./01-staff-slip-print-p2.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { formatSlipPrintStamp } from "../pure/format-vn.js";
 import { getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";

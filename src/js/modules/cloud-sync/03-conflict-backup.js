@@ -1,9 +1,10 @@
-import { getActiveLocalStoreScopeId, idbDeleteRecord, idbSetRecord, safeStorageSet } from "../core/01-core-dialogs-state.js";
+import { getActiveLocalStoreScopeId, idbDeleteRecord, idbSetRecord } from "../core/01-core-dialogs-state.js";
+import { safeStorageSet } from "../core/01-core-dialogs-state-p2.js";
 import { closeDepositorManagerModal, getCustomDepositors, saveCustomDepositors } from "../core/03-depositors-mb-slip.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
-import { closeClearDataModal, pushDirtyChangesToCloud } from "../core/ports.js";
+import { closeClearDataModal, detachCloudListeners, pushDirtyChangesToCloud } from "../core/ports.js";
 import { closePwModal, invalidateAuthConfigCache } from "../print-export-storage/05-file-password.js";
 import { closeStaffPwModal } from "../print-export-storage/06-staff-password.js";
 import { downloadBlobFile, hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
@@ -16,11 +17,11 @@ import { db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { ensureStaffIdentityVerifiedOnView, isRealStaffAccount, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { applyCloudRoleBodyClass, lockManagerSessionNow, setReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
+import { applyCloudRoleBodyClass, setReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
+import { lockManagerSessionNow } from "../undo-auth-admin/07-act-as-staff-p2.js";
 import { applyGatewayPublicConfigFromCloud } from "../undo-auth-admin/09-gateway-notify.js";
 import { addPendingDirtyMetaMonth, buildInheritedMetaBaselineForMonth, getRecentlyResetMetaBase, hasMonthCustomMeta, readPendingResetMetaBaselines } from "./01-cloud-config-core.js";
 import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, ensureFirebaseSDKLoaded, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
-import { detachCloudListeners } from "./06-remote-apply.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 
@@ -34,6 +35,12 @@ export function getCloudConflictBackups() {
 export function updateConflictCountLabel() {
   updateConflictBadge();
 }
+/**
+ * @param {any} mk
+ * @param {any} dk
+ * @param {HniDay} dayObj
+ * @param {string} reason
+ */
 export function saveCloudConflictBackup(mk, dk, dayObj, reason) {
   try {
     const clean = extractDayForCloud(dayObj || createEmptyDay());
@@ -73,16 +80,28 @@ export function getMetaPseudoBaseMap() {
   try { const o = JSON.parse(lsGet(META_PSEUDO_BASE_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
   catch { return {}; }
 }
+/**
+ * @param {string} mk
+ */
 export function getMetaPseudoBase(mk) {
   const v = getMetaPseudoBaseMap()[mk];
   return typeof v === "string" ? v : null;
 }
+/**
+ * @param {string | number} mk
+ * @param {string | null} str
+ */
 export function setMetaPseudoBase(mk, str) {
   const map = getMetaPseudoBaseMap();
   if (str) map[mk] = str; else delete map[mk];
   safeStorageSet(META_PSEUDO_BASE_KEY, JSON.stringify(map));
 }
 
+/**
+ * @param {string} payloadStr
+ * @param {any} nowTs
+ * @param {any} who
+ */
 export function buildCloudDayNode(payloadStr, nowTs, who) {
   let locked = false;
   try { locked = !!(JSON.parse(payloadStr) || {}).locked; } catch (e) { swallow(e, "03-conflict-backup:88"); }
@@ -91,13 +110,20 @@ export function buildCloudDayNode(payloadStr, nowTs, who) {
 }
 
 // Đẩy 1 nút bảo mật bằng Transaction + gộp theo từng mục (không còn "máy nào ghi sau thắng" như V5.2)
+/**
+ * @param {string} storeId
+ * @param {string} key
+ * @param {any} localObj
+ * @param {number} nowTs
+ * @param {any} who
+ */
 export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   const localStr = JSON.stringify(localObj);
   const baseStr = cloudLastSyncedMap[key] || null;
   let finalStr = localStr;
   let secReadFailed = false;
-  const isEmptyVal = (v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
-  const txRes = await fbDb.ref(`stores/${storeId}/${key}`).transaction(remote => {
+  const isEmptyVal = (/** @type {any[]} */ v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
+  const txRes = await fbDb.ref(`stores/${storeId}/${key}`).transaction((/** @type {any} */ remote) => {
     finalStr = localStr;
     if (!remote || typeof remote.payload !== "string") {
       return { payload: localStr, updatedAt: nowTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
@@ -131,6 +157,10 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   }
 }
 
+/**
+ * @param {any} sec
+ * @param {string} secKey
+ */
 export function applyCloudSecurityPayloadObj(sec, secKey) {
   if (!sec || typeof sec !== "object") return;
   if (sec.auth && sec.auth.hash) safeStorageSet(AUTH_STORAGE_KEY, JSON.stringify(sec.auth));
@@ -177,10 +207,14 @@ export function getCloudBaseStorageKey() {
   return CLOUD_BASE_MAP_PREFIX + getCloudStoreId(cfg);
 }
 
+/**
+ * @param {Record<string, any>} parsed
+ */
 export function applyParsedCloudBaseMap(parsed) {
   setCloudBaseMapLoadedOnce(true);
   cloudPersistedEqDbKeys.clear();
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+  /** @type {Record<string, any>} */
   const restored = {};
   Object.keys(parsed).forEach(k => {
     const val = parsed[k];
@@ -222,6 +256,9 @@ export function loadPersistedCloudBaseMap() {
   return false;
 }
 
+/**
+ * @param {any[]} dirtyHint
+ */
 export function trackDirtyMetaOnSave(dirtyHint) {
   if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;
   if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) return;
@@ -268,6 +305,9 @@ export function trackDirtyMetaOnSave(dirtyHint) {
   }
 }
 
+/**
+ * @param {any} dirtyHint
+ */
 export function materializeCloudBaseForDirty(dirtyHint) {
   if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) {
     Array.from(cloudHydratedFlushPending).forEach(k => {
@@ -296,6 +336,7 @@ export function materializeCloudBaseForDirty(dirtyHint) {
 export function persistCloudBaseMap() {
   pruneCloudBaseMap();
   const isStaff = (typeof isRealStaffAccount === "function") && isRealStaffAccount();
+  /** @type {Record<string, any>} */
   const out = {};
   const nextEqKeys = new Set();
   Object.keys(cloudLastSyncedMap || {}).forEach(k => {
@@ -406,6 +447,10 @@ export function seedCloudFingerprintsFromLocal() {
   persistCloudBaseMap();
 }
 
+/**
+ * @param {any} cfg
+ * @param {any} [opts]
+ */
 export async function initFirebaseInstance(cfg, opts) {
   const skipAc = !!(opts && opts.skipAppCheck);
   await ensureFirebaseSDKLoaded(cfg, { withAppCheck: !skipAc });
@@ -413,7 +458,7 @@ export async function initFirebaseInstance(cfg, opts) {
   const authSid = (cfg && cfg.authStoreId) ? String(cfg.authStoreId).trim().replace(/[^a-zA-Z0-9_-]/g, "") : "";
   const appName = "hni23_" + (cfg.projectId || "default") + "_" + (authSid || getCloudStoreId(cfg));
   const cfgKey = `${cfg.apiKey}|${cfg.databaseURL}|${cfg.authDomain || ""}|${cfg.projectId || ""}|${getCloudStoreId(cfg)}|${String(cfg.appCheckSiteKey || "").trim()}`;
-  const existing = (window.firebase.apps || []).find(a => a.name === appName);
+  const existing = (window.firebase.apps || []).find((/** @type {any} */ a) => a.name === appName);
   if (existing && fbActiveConfigKey && fbActiveConfigKey !== cfgKey) {
     detachCloudListeners();
     if (fbAuthUnsubscribe) {

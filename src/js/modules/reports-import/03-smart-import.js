@@ -9,8 +9,8 @@ import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffE
 import { openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations.js";
-import { parseSpreadsheetMLToTSV, parseXlsxToTSV, processReportFileObject } from "./01-upload-parse-files.js";
+import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
+import { parseSpreadsheetMLToTSV, parseXlsxToTSV, processReportFileObject } from "./01-upload-parse-files-p2.js";
 import { processUploadedReport } from "./08-report-parsers.js";
 import { waitForManagerReconcileModalResolution } from "./06-import-commit.js";
 import { waitForBccsCcqModalResolution, waitForExtraStaffModalResolution } from "./06b-extra-staff-modal.js";

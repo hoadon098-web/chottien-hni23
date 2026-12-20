@@ -1,6 +1,7 @@
 import { applyQueuedRemoteNodesAfterPush, pushManagerDayItemToCloud, pushStaffDayItemToCloud } from "../core/ports.js";
 import { getMetaPseudoBase, persistCloudBaseMap, pushCloudSecNode } from "./03-conflict-backup.js";
-import { cloudChipHtml, getCloudRoleTagHtml, updateCloudStatusUI } from "./15-cloud-modal-ui.js";
+import { cloudChipHtml, getCloudRoleTagHtml } from "./15-cloud-modal-ui.js";
+import { updateCloudStatusUI } from "./15-cloud-modal-ui-p2.js";
 import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj, getCloudStoreId, getSavedCloudConfig } from "./02-firebase-sdk-session.js";
 import { buildInheritedMetaBaselineForMonth, getCloudNowMs, getCloudServerTimestamp, hasMonthCustomMeta, readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMetaBaselines, readPendingResetMonths } from "./01-cloud-config-core.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
@@ -9,7 +10,7 @@ import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwri
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { getStaffWriterSlots, isRealStaffAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { hasMeaningfulData, hasSingleDayMeaningfulData, syncLocalDiskOnly } from "../print-export-storage/07-folder-sync-portable.js";
-import { invalidatePerfCaches } from "../core/01-core-dialogs-state.js";
+import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { scheduleSafeRemoteUIRefresh } from "./06-remote-apply.js";
@@ -56,12 +57,15 @@ export function scheduleCloudDirtySync() {
 // Gom danh sách việc cần đẩy: tháng (meta) / ngày đã đổi so với bản Cloud đã biết, và các tháng chờ "xóa dữ liệu tháng".
 // Chỉ ĐỌC dữ liệu máy + bộ nhớ đồng bộ (và lấy hết hàng chờ cloudPendingDirtyKeys ra), không ghi Cloud.
 export function collectCloudDirtyWork() {
+  /** @type {any[]} */
   const dirtyMetas = [];
+  /** @type {any[]} */
   const dirtyDays = [];
   const hadAll = cloudPendingDirtyKeys.has("__ALL__");
   const snapshotKeys = Array.from(cloudPendingDirtyKeys);
   const scanAll = (cloudPendingDirtyKeys.size === 0 || hadAll || cloudForceOverwriteKeys.size > 0);
   const candidateKeys = scanAll ? null : new Set(cloudPendingDirtyKeys);
+  /** @type {any[]} */
   const cleanCheckedKeys = [];
 
   const dirtyMetaMonthsSet = new Set(readPendingDirtyMetaMonths());
@@ -69,7 +73,7 @@ export function collectCloudDirtyWork() {
   const pendingResetSet = new Set(pendingResets);
   const pendingPrunes = (!isRealStaffAccount() && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
   const pendingResetMetaBases = pendingResetSet.size ? readPendingResetMetaBaselines() : {};
-  const checkMeta = (mk, m) => {
+  const checkMeta = (/** @type {any} */ mk, /** @type {any} */ m) => {
     if (!m || typeof m !== "object" || isRealStaffAccount() || pendingResetSet.has(mk)) return;
     const metaKey = `${mk}/meta`;
     const isForce = cloudForceOverwriteKeys.has(metaKey);
@@ -89,7 +93,7 @@ export function collectCloudDirtyWork() {
       });
     }
   };
-  const checkDay = (mk, m, dk) => {
+  const checkDay = (/** @type {any} */ mk, /** @type {any} */ m, /** @type {any} */ dk) => {
     if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !m || !m.days || !m.days[dk]) return;
     const dKey = `${mk}/day/${dk}`;
     const dObj = extractDayForCloud(m.days[dk]);
@@ -209,6 +213,9 @@ export function collectCloudDirtyWork() {
 //   3. Từng ngày: Quản lý -> pushManagerDayItemToCloud(); Nhân viên -> pushStaffDayItemToCloud().
 //   4. Nút bảo mật, bản chiếu cho NV (syncStaffProjectionsForMonthDays), dọn dẹp sau chiếu.
 //   5. finally: applyQueuedRemoteNodesAfterPush() áp các thay đổi Cloud đến trong lúc đẩy, hẹn lượt sau nếu cần.
+/**
+ * @param {boolean} silent
+ */
 export async function pushDirtyChangesToCloud(silent) {
   if (window.__hni23StoreSwitching) return; // đang chuyển cửa hàng -> tuyệt đối không gửi
   if (otherTabActive) return; // app đang được dùng ở tab khác của trình duyệt này
@@ -257,19 +264,27 @@ export async function pushDirtyChangesToCloud(silent) {
   const committedStaffPaths = new Map();
   const cleanedDayKeys = new Map();
   const uncommittedPruneMonths = new Set();
-  const addCommittedStaffPath = (dKey, pth) => {
+  const addCommittedStaffPath = (/** @type {any} */ dKey, /** @type {any} */ pth) => {
     if (!committedStaffPaths.has(dKey)) committedStaffPaths.set(dKey, new Set());
     committedStaffPaths.get(dKey).add(pth);
   };
 
   try {
+    /** @type {Record<string, any>} */
     const batchUpdates = {};
+    /** @type {any[]} */
     const batchMetaItems = [];
+    /** @type {any[]} */
     const batchDayItems = [];
+    /** @type {any[]} */
     const batchDeletedDayItems = [];
+    /** @type {Record<string, any>} */
     const syncedProjMetas = {};
+    /** @type {Record<string, any>} */
     const syncedProjDays = {};
+    /** @type {Record<string, any>} */
     const deletedProjDays = {};
+    /** @type {any[]} */
     const deferredPostProjCleanups = [];
 
     const staffOnlyWrite = isRealStaffAccount();
@@ -334,6 +349,7 @@ export async function pushDirtyChangesToCloud(silent) {
       }
     }
     if (deferredPostProjCleanups.length) {
+      /** @type {number} */
       let rmTid = null;
       const cleanupTimeoutMs = (cloudConnected && (typeof navigator === "undefined" || navigator.onLine !== false)) ? 5000 : 1500;
       await Promise.race([
@@ -390,6 +406,7 @@ export async function pushDirtyChangesToCloud(silent) {
       scheduleCloudDirtySync();
     }
     updateCloudStatusUI(permStatusMsg || undefined);
+    /** @type {Function} */
     const doneResolve = resolvePushPromise;
     setCloudPushPromise(null);
     if (doneResolve) doneResolve();

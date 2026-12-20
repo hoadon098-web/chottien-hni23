@@ -1,15 +1,16 @@
 import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { closeStaffErpUnlockModal, isPinnedPersonalStaffAccount } from "./06-staff-code-unlock.js";
-import { clearStoredCloudVerifiedUid, getStoredCloudVerifiedRole, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate, signOutFirebaseCloud } from "../cloud-sync/05-login-gate-signout.js";
+import { clearStoredCloudVerifiedUid, getStoredCloudVerifiedRole, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "../cloud-sync/05-login-gate-signout.js";
+import { signOutFirebaseCloud } from "../cloud-sync/05-login-gate-signout-p2.js";
 import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudStaffPinnedSlot, retryRoleFetchInFlight, setAcctWatchBaselineRole, setAcctWatchRoleFailed, setCloudAccountLocked, setCloudRoleFetchFailed, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown, setRetryRoleFetchInFlight } from "../state/undo-auth-admin.js";
 import { cloudAuthAttemptSeq, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { fallbackCopyText } from "../data-mutations/08-debt-split-month-cfg.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
-import { readCloudStoreBranches } from "../core/ports.js";
+import { readCloudStoreBranches } from "../cloud-sync/10-pull-auth.js";
 import { renderApp, renderTabs } from "../render-views/02-render-views.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui.js";
+import { updateCloudStatusUI } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { swallow } from "../core/diag.js";
 

@@ -1,10 +1,10 @@
 // Kéo thả file vào trang: báo cáo (màn chính) và file cấu hình / JSON (màn đăng nhập Cloud) — tách từ 08-pwa-boot.js, V18.4.
 
-import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui.js";
-import { processCloudProfileFileObject } from "../cloud-sync/04-cloud-profile-file.js";
+import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
+import { processCloudProfileFileObject } from "../cloud-sync/04-cloud-profile-file-p2.js";
 import { callChunkFn } from "../core/chunk-loader.js";
 import { uiAlert } from "../core/ui-dialogs.js";
-import { isDayLocked } from "../data-mutations/04-data-mutations.js";
+import { isDayLocked } from "../data-mutations/04-data-mutations-p2.js";
 import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
 
 // Khởi động (5–5b): kéo thả file báo cáo vào cửa sổ nạp, thanh Dữ liệu ngày và 4 nút nạp báo cáo.

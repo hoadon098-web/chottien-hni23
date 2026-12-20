@@ -115,6 +115,15 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
 
+## Điểm mới V22.0
+
+Bản nâng chất lượng mã (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **Kiểu dữ liệu cho lớp đồng bộ Cloud:** `cloud-sync/` và kho trạng thái `state/` vào tầng kiểm tra mới `tsconfig.sync.json` (`noImplicitAny`). Mọi tham số và biến đều có kiểu, khoảng 830 chú thích. Kiểu được suy từ cách dùng (TypeScript `inferFromUsage`) rồi rút gọn: chỉ giữ kiểu đơn giản (`string`, `number`, `boolean`, `HniDay`, `Set` / `Map` / `Record`…), còn lại ghi `any` tường minh. Khoảng một nửa là `any`, có thể thu hẹp dần. Biến trạng thái khởi tạo `null` có kiểu `T | null`.
+- **Tách 31 file dài:** mọi file có hơn 450 dòng code được tách thành `<tên>-p2.js`. Phần tách ra chỉ gồm các khai báo mà phần còn lại của file gốc không dùng, nên file `-p2` chỉ import từ file gốc, không có import ngược và không tạo vòng. File `-p2` thuộc cùng khối tải lười với file gốc (`bundle-modules.mjs`, `bundle-test.mjs`).
+- **Luật E đếm dòng code thật:** không tính dòng trống, chú thích (kể cả JSDoc kiểu) và import. Mức chặn hạ từ 650 xuống **450** dòng code; file mới tối đa **400**. File dài nhất hiện 450 dòng code; 16 file trên 400 bị khóa mức.
+- **Giảm cổng gọi ngược 128 → 121:** tính lại thứ tự tầng trên đồ thị import mới (sau khi tách file). Số cổng còn lại là các lời gọi thật từ dữ liệu / đồng bộ lên giao diện. Muốn giảm tiếp thì phải tách logic khỏi giao diện, không chuyển hàm máy móc.
+
 ## Điểm mới V21.5
 
 Bản tái cấu trúc phụ thuộc giữa các module (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
@@ -136,12 +145,6 @@ Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ l
 - **Luật E đếm dòng code** (không tính dòng `import`), mức chặn hạ còn 650 dòng (file mới 450). Tách `reports-import/06-import-commit.js` → thêm `06b-extra-staff-modal.js`, `data-mutations/04-data-mutations.js` → thêm `04b-day-lock-auto.js`.
 - **Kiểm tra kiểu:** kho trạng thái `state/` và `core/diag.js`, `core/ui-toast.js` vào tầng `strictNullChecks`; 2 module mới vào tầng `noImplicitAny`.
 - **Test mô phỏng 2 máy cùng sửa** (`tests/m8-sync-two-devices.test.js`): dữ liệu ngẫu nhiên có hạt giống cố định, 300 lượt mỗi tính chất. Hai máy sửa ô khác nhau thì giữ đủ cả hai, bất kể thứ tự đẩy. Máy không sửa thì không đổi Cloud. Đẩy trùng không đổi kết quả. Máy NV không ghi được ô NV khác. Ghi chú hai ô khác nhau giữ cả hai. Có thêm test cho `core/diag.js`.
-
-## Điểm mới V21.3
-
-- **Biết khi nào bật bắt buộc App Check được:** Gateway đếm theo ngày (giờ VN) số yêu cầu tới các API được bảo vệ (`/api/auth/resolve-alias`, `/api/notify`, tạo / đặt lại tài khoản, bật lệnh Telegram) có mã App Check **hợp lệ / thiếu / sai** (`gatewayStats/appCheck/<yyyy-mm-dd>`, giữ 14 ngày, `worker/src/14-appcheck-stats.js`). Nút **🔍 Kiểm tra Gateway** trong app hiện thêm dòng *App Check (theo dõi) 7 ngày: …% hợp lệ / N yêu cầu* và báo **✓ đủ điều kiện bật bắt buộc** khi có từ 20 yêu cầu và ≥ 99% hợp lệ. `/api/health?appcheck=1` trả `appCheckMode` + `appCheckStats`.
-- **Cách bật bắt buộc khi đã đủ điều kiện:** (1) đổi `APP_CHECK_ENFORCE = "strict"` trong `worker/wrangler.toml` (CI deploy lại Gateway); (2) Firebase Console → App Check → APIs → **Realtime Database** và **Authentication** → **Enforce**. Lỗi thì đổi lại `"soft"` và bấm **Unenforce**, không mất dữ liệu.
-- Unit test: thống kê App Check (cộng dồn CAS theo ETag, giữ 14 ngày, ngày theo giờ VN, đánh giá sẵn sàng, `/api/health?appcheck=1`, yêu cầu chế độ mềm được đếm).
 
 ## Lịch sử phiên bản cũ hơn
 

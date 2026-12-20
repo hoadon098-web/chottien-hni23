@@ -1,7 +1,8 @@
 // Tách từ 10-month-search-card-detail.js (V21.2): hộp thoại Tìm trong tháng — mở / đóng, ô nhập, nhóm lọc, hiện kết quả và nhảy tới ô.
 import { monthSearchCategory, monthSearchDebounceTimer, monthSearchDisplayLimit, monthSearchLastResults, monthSearchPresetMode, setMonthSearchCategoryValue, setMonthSearchDebounceTimer, setMonthSearchDisplayLimit, setMonthSearchLastResults, setMonthSearchPresetMode } from "../state/reports-import.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { blockIfStaffCloudAccount, openDayLogModal } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { openDayLogModal } from "../undo-auth-admin/07-act-as-staff-p2.js";
 import { switchTab } from "../render-views/02-render-views.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";

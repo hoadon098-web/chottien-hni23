@@ -1,7 +1,8 @@
 // Giao diện Số gửi sau khóa sổ, Nhật ký thao tác Cloud, Danh sách sao lưu Cloud & Lỗi trên các máy (tách vào chunk-admin).
 import { DENOMS } from "../pure/app-constants.js";
 import { auditLogCachedRows, lateSubDoneKeys, lateSubItems, lateSubmitBusy, setAuditLogCachedRows, setLateSubmitBusy } from "../state/undo-auth-admin.js";
-import { blockIfNotRegion, isRealStaffAccount } from "./06-staff-code-unlock.js";
+import { isRealStaffAccount } from "./06-staff-code-unlock.js";
+import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";

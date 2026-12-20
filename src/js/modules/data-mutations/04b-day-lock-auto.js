@@ -1,6 +1,7 @@
 // // Sửa nhanh trong hộp kiểm tra trước khi khóa ngày + khóa ngày tự động sau giờ chốt (tách từ 04-data-mutations.js, V21.4).
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { freezeAutoDebtMerge } from "./08-debt-split-month-cfg.js";
 import { showQuickToast } from "../core/ui-toast.js";
@@ -14,12 +15,14 @@ import { cloudBaseMapLoadedOnce, cloudConnected, cloudUser } from "../state/clou
 import { currentMonth, currentYear } from "../state/core.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { hasFullManagerPrivilege, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { hasFullManagerPrivilege } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { addDayActivityLog, blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { swallow } from "../core/diag.js";
-import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBody, toggleDayLock } from "./04-data-mutations.js";
+import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBody } from "./04-data-mutations.js";
+import { toggleDayLock } from "./04-data-mutations-p2.js";
 
 export async function preLockQuickApproveCards(dayNum) {
   if (!checkPreLockTargetMk()) return;

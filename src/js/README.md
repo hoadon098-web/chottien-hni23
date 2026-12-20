@@ -68,8 +68,9 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 - **G.** Không module nào dùng `globalThis` (không còn cầu nối); chỉ `main.js` gắn `window.HNI`; `app-api.js` khớp đúng
   các tên `HNI.x` đang dùng, `action-registry.js` khớp các nút `data-act-*`, không còn thuộc tính `on...=`; trong `src/js` không có file code nào khác ngoài 3 script thường ở trên.
 - **D.** Không hàm nào dài quá 200 dòng (kể cả callback).
-- **E.** (V18.4, V21.2, V21.4) Đếm dòng code (không tính dòng `import`): không file nào quá 650; file mới tối đa 450; file cũ
-  dài hơn bị khóa mức trong `architecture-baseline.json` (mục `files`), chỉ được ngắn đi.
+- **E.** (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, `import`): không file nào quá 450;
+  file mới tối đa 400; file cũ dài hơn bị khóa mức trong `architecture-baseline.json` (mục `files`), chỉ được ngắn đi.
+  File quá dài tách thành `<tên>-p2.js` (chỉ import từ file gốc).
 - **J.** (V21.4, V21.5) Không có vòng import nào (A → B → … → A). Tầng dưới gọi hàm tầng trên qua cổng `core/ports.js`
   (module lá; `ports-bind.js` gắn hàm thật lúc nạp, cả hai do `gen-app-api.mjs` sinh). Số cổng chỉ được giảm (mục `ports`).
   Hàm dùng ở nhiều nơi đặt trong module lá (`core/diag.js`, `core/ui-toast.js`).
@@ -80,7 +81,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   có chủ đích: Firebase SDK, `window.HNI`, cờ đổi cửa hàng của `00-store-switch-guard.js`). ESLint `no-alert` chặn `alert()`.
 
 Kiểm tra kiểu (`tools/lint/typecheck.mjs`, V18.4 / V19.5): TypeScript đọc JSDoc trong code JS (không có file `.ts`, không đổi cách
-build) — toàn app, module thuần + kho trạng thái `state/` + `core/diag.js`, `core/ui-toast.js` thêm `strictNullChecks` (V21.4), cả 15 module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
+build) — toàn app, module thuần + kho trạng thái `state/` + `core/diag.js`, `core/ui-toast.js` thêm `strictNullChecks` (V21.4), `cloud-sync/` + `state/` thêm `noImplicitAny` (`tsconfig.sync.json`, V22.0), cả 15 module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
 Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts` và `tools/lint/types/worker.d.ts`.
 Độ phủ unit test (`tools/lint/coverage.mjs`, V18.4 / V19.5): CI đo bằng c8 cho cả code app và `worker/src/`, mức tối thiểu ở `tools/lint/coverage-baseline.json`.
 

@@ -1,0 +1,227 @@
+// Phần 2 của 09-gateway-notify.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
+import { NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY } from "../pure/app-keys.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "./06-staff-code-unlock.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../cloud-sync/02-firebase-sdk-session.js";
+import { fmt } from "../pure/format-vn.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { showQuickToast } from "../core/ui-toast.js";
+import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId } from "../state/undo-auth-admin.js";
+import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
+import { buildEndOfDayReportNotificationText, buildStaffCloseNotificationText, callHniCloudGateway, getGatewayPublicConfig, sanitizeNotifySafeKey, sendDirectBrowserNotification } from "./09-gateway-notify.js";
+
+export async function dispatchDirectFromManagerBrowser(storeId, opts) {
+  if (!fbDb || !cloudUser) return { ok: false, error: "NO_CLOUD" };
+  const dedupeKey = sanitizeNotifySafeKey(opts.dedupeKey);
+  if (dedupeKey && !opts.force) {
+    try {
+      const prev = (await fbDb.ref(`stores/${storeId}/notifySent/${dedupeKey}`).once("value")).val();
+      if (prev && prev.ok) return { ok: true, deduped: true, via: "direct-manager", channels: prev.channels || [] };
+    } catch (e) { swallow(e, "09-gateway-notify:364"); }
+  }
+
+  const pubCfg = getGatewayPublicConfig();
+  let sec = null;
+  try { sec = (await fbDb.ref(`stores/${storeId}/notifySecrets`).once("value")).val(); } catch (e) { swallow(e, "09-gateway-notify:369"); }
+  const merged = {
+    tgBotToken: (sec && sec.tgBotToken) || String(document.getElementById("inpTgBotToken")?.value || "").trim(),
+    tgChatId: (sec && sec.tgChatId) || pubCfg.tgChatId || String(document.getElementById("inpTgChatId")?.value || "").trim(),
+    zaloWebhookUrl: (sec && sec.zaloWebhookUrl) || pubCfg.zaloWebhookUrl || String(document.getElementById("inpZaloWebhookUrl")?.value || "").trim(),
+    zaloWebhookSecret: (sec && sec.zaloWebhookSecret) || String(document.getElementById("inpZaloWebhookSecret")?.value || "").trim()
+  };
+
+  const results = await sendDirectBrowserNotification(merged, {
+    storeId,
+    storeName: pubCfg.storeName || storeId,
+    eventType: opts.eventType || "custom",
+    title: opts.title || "",
+    text: opts.text
+  });
+  if (!results.length) return { ok: false, error: "NO_NOTIFY_CHANNELS", message: "Chưa cấu hình kênh Telegram hoặc Zalo." };
+  const anyOk = results.some(r => r.ok);
+  if (dedupeKey && anyOk) {
+    try {
+      await fbDb.ref(`stores/${storeId}/notifySent/${dedupeKey}`).set({
+        ok: true,
+        eventType: opts.eventType || "custom",
+        by: cloudUser.email || cloudUser.uid,
+        sentAt: new Date().toISOString(),
+        channels: results
+      });
+    } catch (e) { swallow(e, "09-gateway-notify:395"); }
+  }
+  return { ok: anyOk, via: "direct-manager", deduped: false, channels: results };
+}
+export async function dispatchHniNotification(opts) {
+  const o = (opts && typeof opts === "object") ? opts : {};
+  const text = String(o.text || "").trim();
+  if (!text) return { ok: false, error: "EMPTY_TEXT" };
+  if (!fbDb || !cloudUser) return { ok: false, skipped: "NO_CLOUD" };
+
+  const storeId = getCloudStoreId(getSavedCloudConfig());
+  const pubCfg = getGatewayPublicConfig();
+  if (pubCfg.gatewayUrl && (!o.forceDirectOnly)) {
+    try {
+      const gwRes = await callHniCloudGateway("/api/notify", "POST", {
+        storeId,
+        storeName: pubCfg.storeName || storeId,
+        eventType: o.eventType || "custom",
+        title: o.title || "",
+        text,
+        dedupeKey: o.force ? "" : sanitizeNotifySafeKey(o.dedupeKey),
+        force: !!o.force,
+        meta: o.meta || null
+      });
+      return { ...gwRes, via: "gateway" };
+    } catch (e) {
+      // Worker đã từ chối vì gửi quá nhiều: không đẩy vòng qua notifyQueue (tránh lách giới hạn chống spam).
+      if (isStaffCloudAccount() && !(e && e.code === "RATE_LIMITED")) {
+        // Fallback nếu Worker gặp sự cố tạm: đẩy vào notifyQueue để máy Quản lý chuyển tiếp
+        const qKey = sanitizeNotifySafeKey(o.dedupeKey || `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+        try {
+          await fbDb.ref(`stores/${storeId}/notifyQueue/${qKey}`).set({
+            eventType: String(o.eventType || "custom"),
+            title: String(o.title || ""),
+            text: text.slice(0, 4096),
+            dedupeKey: sanitizeNotifySafeKey(o.dedupeKey),
+            byUid: cloudUser.uid,
+            createdAt: Date.now()
+          });
+          return { ok: true, via: "notify_queue_fallback" };
+        } catch (e) { swallow(e, "09-gateway-notify:436"); }
+      }
+      throw e;
+    }
+  }
+
+  if (!isStaffCloudAccount()) {
+    return dispatchDirectFromManagerBrowser(storeId, o);
+  }
+
+  const qKey = sanitizeNotifySafeKey(o.dedupeKey || `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+  await fbDb.ref(`stores/${storeId}/notifyQueue/${qKey}`).set({
+    eventType: String(o.eventType || "custom"),
+    title: String(o.title || ""),
+    text: text.slice(0, 4096),
+    dedupeKey: sanitizeNotifySafeKey(o.dedupeKey),
+    byUid: cloudUser.uid,
+    createdAt: Date.now()
+  });
+  return { ok: true, via: "notify_queue" };
+}
+export function notifyQueueSenderAllowed(byUid, nowOpt) {
+  const uid = String(byUid || "").trim();
+  if (!uid) return false;
+  const now = Number(nowOpt) || Date.now();
+  let map = {};
+  try { map = JSON.parse(lsGet(NOTIFY_QUEUE_RATE_KEY) || "{}") || {}; } catch { map = {}; }
+  Object.keys(map).forEach(u => {
+    map[u] = (Array.isArray(map[u]) ? map[u] : []).filter(t => now - Number(t) < 3600000);
+    if (!map[u].length) delete map[u];
+  });
+  const list = map[uid] || [];
+  if (list.length >= NOTIFY_QUEUE_MAX_PER_HOUR) {
+    try { lsSetStrict(NOTIFY_QUEUE_RATE_KEY, JSON.stringify(map)); } catch (e) { swallow(e, "09-gateway-notify:470"); }
+    return false;
+  }
+  list.push(now);
+  map[uid] = list;
+  try { lsSetStrict(NOTIFY_QUEUE_RATE_KEY, JSON.stringify(map)); } catch (e) { swallow(e, "09-gateway-notify:475"); }
+  return true;
+}
+export function stopNotifyQueueWatcher() {
+  if (gwNotifyQueueRef) {
+    try { gwNotifyQueueRef.off(); } catch (e) { swallow(e, "09-gateway-notify:481"); }
+    setGwNotifyQueueRef(null);
+  }
+  setGwNotifyQueueStoreId("");
+}
+// khóa chống trùng của tin NV gửi qua hàng chờ chỉ được nằm trong vùng "staff_close_…".
+// Trước đây NV đặt dedupeKey tùy ý (VD "cron_eod_2026_12_d7") -> máy Quản lý gửi hộ rồi ghi notifySent đúng khóa đó
+// -> Cron tổng kết cuối ngày thấy "đã gửi" và bỏ qua.
+export function staffQueueDedupeKey(rawKey, queueKey) {
+  const a = sanitizeNotifySafeKey(rawKey);
+  if (a.indexOf("staff_close_") === 0) return a;
+  const b = sanitizeNotifySafeKey(queueKey);
+  if (b.indexOf("staff_close_") === 0) return b;
+  return sanitizeNotifySafeKey("staffq_" + b);
+}
+export function startNotifyQueueWatcher(storeId) {
+  if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode) return;
+  const sId = String(storeId || "").trim();
+  if (!sId) return;
+  if (gwNotifyQueueRef && gwNotifyQueueStoreId === sId) return;
+  stopNotifyQueueWatcher();
+  setGwNotifyQueueStoreId(sId);
+  setGwNotifyQueueRef(fbDb.ref(`stores/${sId}/notifyQueue`));
+  gwNotifyQueueRef.on("value", async snap => {
+    const val = snap ? snap.val() : null;
+    if (!val || typeof val !== "object") return;
+    const keys = Object.keys(val);
+    for (const k of keys) {
+      if (gwProcessedQueueKeys.has(k)) continue;
+      const item = val[k];
+      if (!item || typeof item !== "object" || !item.text) continue;
+      gwProcessedQueueKeys.add(k);
+      // hàng chờ do NV ghi -> chỉ chuyển tiếp đúng loại tin app tạo (NV chốt ca) và giới hạn theo từng người gửi,
+      // để NV không lách giới hạn 30 tin/giờ của Gateway bằng cách nhờ máy Quản lý gửi hộ.
+      if (String(item.eventType || "staff_close") !== "staff_close" || !notifyQueueSenderAllowed(item.byUid)) {
+        try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:518"); }
+        continue;
+      }
+      try {
+        await dispatchHniNotification({
+          eventType: item.eventType || "staff_close",
+          title: item.title || "",
+          text: item.text,
+          dedupeKey: staffQueueDedupeKey(item.dedupeKey, k),
+          force: false
+        });
+      } catch (e) { swallow(e, "09-gateway-notify:529"); }
+      try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:530"); }
+    }
+  }, () => {});
+}
+// NV chốt lệch từ mức đặt trước trở lên -> báo ngay (kể cả khi tắt "Nhắn ngay khi NV xác nhận chốt").
+export function isBigStaffDiff(info, cfg) {
+  const thr = Math.max(0, Number(cfg && cfg.diffAlertVnd) || 0);
+  return thr > 0 && Math.abs(Math.round(Number(info && info.diff) || 0)) >= thr;
+}
+export function maybeTriggerStaffCloseNotification(info) {
+  const cfg = getGatewayPublicConfig();
+  const big = isBigStaffDiff(info, cfg);
+  if (!cfg.notifyEnabled || (!cfg.notifyOnStaffClose && !big)) return;
+  const text = (big ? `🚨 LỆCH LỚN (từ ${fmt(cfg.diffAlertVnd)}đ trở lên)\n` : "") + buildStaffCloseNotificationText(info);
+  const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
+  const dedupeKey = sanitizeNotifySafeKey(`staff_close_${mk}_d${info.dayNum}_s${info.slot}_${info.ts || Date.now()}`);
+  dispatchHniNotification({
+    eventType: "staff_close",
+    title: `NV chốt tiền Ngày ${info.dayNum}`,
+    text,
+    dedupeKey,
+    meta: info
+  }).catch(e => {
+    console.warn("Thông báo chốt ca NV chưa gửi được:", e && e.message ? e.message : e);
+  });
+}
+export function maybeTriggerAutoEodOnLock(dayNum, opts) {
+  const cfg = getGatewayPublicConfig();
+  const o = (opts && typeof opts === "object") ? opts : {};
+  if (o.sendEodOverride === false) return;
+  const shouldSend = (o.sendEodOverride === true) || (cfg.notifyEnabled && cfg.notifyOnDayLock);
+  if (!shouldSend) return;
+  const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
+  const dedupeKey = sanitizeNotifySafeKey(`eod_lock_${mk}_d${dayNum}`);
+  const text = buildEndOfDayReportNotificationText(dayNum, { includeEmptyNoteLine: true });
+  dispatchHniNotification({
+    eventType: "eod_report",
+    title: `Tổng kết cuối ngày ${dayNum}`,
+    text,
+    dedupeKey,
+    force: o.sendEodOverride === true
+  }).then(res => {
+    if (res && res.ok && !res.deduped) showQuickToast("📤 Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
+  }).catch(e => {
+    console.warn("Báo cáo cuối ngày chưa gửi được:", e && e.message ? e.message : e);
+  });
+}

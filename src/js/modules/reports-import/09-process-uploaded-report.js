@@ -2,199 +2,31 @@ import { addDayActivityLog } from "../undo-auth-admin/07-act-as-staff.js";
 import { ckItemTxKey, ckUniqByRef, ckUniqExclByRef, clearMgrTouchedStaffOverlays, countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, markSharedReportPulled, upsertCrmNote } from "./00-reports-core-helpers.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { ckDvHash12, ckDvSigEx, cleanIdStr, cleanTextCap, parseCkDvPTx } from "../pure/data-sanitize.js";
-import { CARD_RULES, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
+import { CARD_RULES } from "../pure/app-constants.js";
 import { clampImportMoneyInt, isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-text.js";
-import { detectReportDateFromText } from "../pure/report-date.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
-import { matchCcqPairs, routeManagerImportOrReconcile } from "./06-import-commit.js";
-import { openExtraStaffModal } from "./06b-extra-staff-modal.js";
-import { commitImportPayload, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
-import { currentMonth, currentYear, uploadContext } from "../state/core.js";
+import { matchCcqPairs } from "./06-import-commit.js";
+import { commitImportPayload } from "./17-import-commit-rows-p2.js";
+import { uploadContext } from "../state/core.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, getStaffEditBlockReason, isStaffCloudAccount, openStaffErpUnlockModal } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { saveDayUndoSnapshot } from "./05-staff-matching.js";
+import { ensureStaffIdentityVerifiedOnView, getActiveStaffSelfEditIdx, isStaffCloudAccount } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
-import { parseBccsReportLines } from "./16-card-bccs-parsers.js";
-import { parseCardReportLines, parseErpReportLines } from "./15-erp-card-parsers.js";
-import { handleErpProductSummaryReport } from "./08-report-parsers.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-debt-split-month-cfg.js";
-import { isDayLocked, safeRenderApp } from "../data-mutations/04-data-mutations.js";
+import { isDayLocked, safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
 import { managerPreviewStaffMode, undoHistoryStack } from "../state/undo-auth-admin.js";
-import { mergeCardPoolInto, openCardPickModal, openCkDvDetailModal } from "./11-card-claims.js";
+import { mergeCardPoolInto, openCkDvDetailModal } from "./11-card-claims.js";
+import { openCardPickModal } from "./11-card-claims-p2.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { renderApp } from "../render-views/02-render-views.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
 import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
-
-export async function processUploadedReportInner() {
-  if (isStaffCloudAccount() && !uploadContext.fromFile) {
-    uiAlert("🛡️ Chế độ Nhân viên quầy chỉ cho phép nạp báo cáo trực tiếp từ file Excel (.xlsx / .csv)!");
-    return;
-  }
-  const raw = document.getElementById("reportPasteArea").value.trim();
-  if (!raw) { uiAlert("Chưa có dữ liệu để nạp!"); return; }
-
-  let m = ensureMonth();
-  const targetMk = (uploadContext && uploadContext.targetMk) || getMonthKey();
-  if (getMonthKey() !== targetMk) { setLastUploadCommitOutcome("cancelled"); return; }
-  const { day, type } = uploadContext;
-  const lines = raw.split(/\r\n?|\n/).filter(l => l.trim());
-
-  // Cảnh báo nếu ngày phát hiện trong báo cáo KHÁC ngày đang mở trên bảng hoặc là báo cáo cộng dồn nhiều ngày
-  const fmtD = (dt) => `${String(dt.day).padStart(2, "0")}/${String(dt.month).padStart(2, "0")}/${dt.year}`;
-  const detectedDt = detectReportDateFromText(lines, uploadContext.fileName);
-  const hasDateMismatch = !!(detectedDt && (detectedDt.day !== day || detectedDt.month !== currentMonth || detectedDt.year !== currentYear));
-  const isMultiRange = !!(detectedDt && detectedDt.isRange && detectedDt.fromDate && detectedDt.toDate);
-  if (detectedDt && ((isMultiRange && !uploadContext.fromShared) || hasDateMismatch)) {
-    const curStr = `${String(day).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
-    let confirmMsg = "";
-    if (isMultiRange) {
-      confirmMsg =
-        `⚠️ CẢNH BÁO BÁO CÁO NHIỀU NGÀY (CỘNG DỒN)!\n\n` +
-        `• Ngày đang mở trên bảng: ${curStr}\n` +
-        `• Khoảng ngày phát hiện từ ${detectedDt.source}: ${fmtD(detectedDt.fromDate)} → ${fmtD(detectedDt.toDate)}\n\n` +
-        `File này gom số liệu nhiều ngày (không phải riêng 1 ngày). Nếu nạp sẽ cộng dồn nhiều ngày vào Ngày ${curStr}.\n` +
-        `Bạn có chắc chắn vẫn muốn nạp vào Ngày ${curStr} không?\n` +
-        `(Bấm Hủy để KHÔNG nạp — hãy xuất báo cáo theo đúng 1 ngày rồi nạp lại)`;
-    } else {
-      confirmMsg =
-        `⚠️ CẢNH BÁO LỆCH NGÀY BÁO CÁO!\n\n` +
-        `• Ngày đang mở trên bảng: ${curStr}\n` +
-        `• Ngày phát hiện từ ${detectedDt.source}: ${fmtD(detectedDt)}\n\n` +
-        `Bạn có chắc chắn vẫn muốn nạp báo cáo này vào Ngày ${curStr} không?\n` +
-        `(Bấm Hủy để KHÔNG nạp file này — rồi mở đúng tab Ngày ${detectedDt.day} để nạp lại)`;
-    }
-    const okProceed = (await uiConfirm(confirmMsg));
-    if (!okProceed || getMonthKey() !== targetMk) { setLastUploadCommitOutcome("cancelled"); return; }
-  }
-  m = ensureMonth();
-  const postBlk = isStaffCloudAccount() ? getStaffEditBlockReason(day) : null;
-  if (isDayLocked(day) || postBlk) {
-    setLastUploadCommitOutcome("cancelled");
-    if (isDayLocked(day)) uiAlert(`Ngày ${day} vừa bị khóa chỉnh sửa!`);
-    else if (postBlk.code === "unverified") openStaffErpUnlockModal(true);
-    else uiAlert(postBlk.msg);
-    return;
-  }
-
-  if (type === "erp" && await handleErpProductSummaryReport(day, lines, uploadContext.fileName || "")) {
-    return;
-  }
-
-  // Chuẩn bị bản nháp BÁO CÁO CHUNG — chỉ lưu khi dữ liệu được commit thật sự
-  const sharedReportDraft = (SHARED_REPORT_TYPES.includes(type) && !uploadContext.fromShared && raw.length <= SHARED_REPORT_TEXT_CAP)
-    ? (() => {
-        const meIdx = isStaffCloudAccount() ? getActiveStaffSelfEditIdx(getMonthKey(), day) : -1;
-        const byName = meIdx >= 0 ? getDayStaffName(m, day, meIdx) : "Quản lý";
-        return { text: raw, fileName: String(uploadContext.fileName || ""), by: byName, bySlot: meIdx };
-      })()
-    : null;
-
-  if (type === "ck_dv") {
-    await commitCkDvBankReport(day, lines); return;
-  }
-  let knownMatchedRows = 0;
-  const unknownMap = {};
-
-  function getOrCreateUnknown(info) {
-    if (!unknownMap[info.key]) {
-      const values = type === "erp" ? { erp: 0 }
-        : type === "bccs" ? { dv098: 0, bank: 0 }
-        : CARD_RULES.reduce((acc, r) => { acc[r.key] = 0; return acc; }, {});
-      unknownMap[info.key] = { ...info, values, total: 0, rowCount: 0, items: [] };
-    }
-    return unknownMap[info.key];
-  }
-
-  let knownSums = {};
-  let knownCardItems = [];
-  let cardPoolItems = [];
-  let knownCcqItems = [];
-  const bccsInfo = { userHeaders: 0, fileTotal: 0, dv: 0, bank: 0 }; // nhận diện BCCS tổng cửa hàng (không chia theo NV)
-  let fileReportedTotal = null;
-  let hasBankInFile = false; // chỉ dùng cho BCCS: file có mục BankPlus không
-
-  // Ngữ cảnh dùng chung cho 3 bộ đọc dòng báo cáo (ERP / thẻ / BCCS): kết quả cộng dồn ghi ngược về biến bên trên.
-  const rctx = {
-    day, lines, unknownMap, getOrCreateUnknown, bccsInfo, knownCcqItems,
-    get m() { return m; },
-    get knownSums() { return knownSums; }, set knownSums(v) { knownSums = v; },
-    get knownMatchedRows() { return knownMatchedRows; }, set knownMatchedRows(v) { knownMatchedRows = v; },
-    get knownCardItems() { return knownCardItems; }, set knownCardItems(v) { knownCardItems = v; },
-    get cardPoolItems() { return cardPoolItems; }, set cardPoolItems(v) { cardPoolItems = v; },
-    get fileReportedTotal() { return fileReportedTotal; }, set fileReportedTotal(v) { fileReportedTotal = v; },
-    get hasBankInFile() { return hasBankInFile; }, set hasBankInFile(v) { hasBankInFile = v; },
-  };
-
-  if (type === "erp") {
-    parseErpReportLines(rctx);
-  } else if (type === "card") {
-    parseCardReportLines(rctx);
-  } else if (type === "bccs") {
-    parseBccsReportLines(rctx);
-  }
-
-  // File BCCS tổng cửa hàng (không có dòng "2200240005 | USER - Tên NV") -> không thể chia cho từng NV: báo rõ & đối chiếu tổng
-  if (type === "bccs" && bccsInfo.userHeaders === 0) {
-    setLastUploadCommitOutcome("reconciled_only");
-    const dd = m.days[day];
-    let curDv = 0, curBank = 0;
-    if (dd && dd.vals) for (let s = 0; s < 9; s++) { curDv += Math.round(Number(dd.vals.dv098?.[s]) || 0); curBank += Math.round(Number(dd.vals.bank?.[s]) || 0); }
-    const line1 = (label, f, c) => `• ${label}: file ${fmt(f)} — các NV đang có ${fmt(c)} → ` + (f === c ? "✅ KHỚP" : `⚠️ LỆCH ${c - f > 0 ? "+" : ""}${fmt(c - f)}`);
-    let cmp = "";
-    if (bccsInfo.dv || bccsInfo.bank || bccsInfo.fileTotal) {
-      cmp = `\n\nĐối chiếu ngày ${day} (chỉ để kiểm tra, KHÔNG nạp):\n` + line1("DV 098 (CTV/ĐL làm dịch vụ)", bccsInfo.dv, curDv) +
-        (bccsInfo.bank ? "\n" + line1("BankPlus thu tại quầy", bccsInfo.bank, curBank) : `\n• BankPlus: file không có mục này (các NV đang có ${fmt(curBank)})`) +
-        (bccsInfo.fileTotal ? `\n• Tổng cộng file (Tiền có VAT): ${fmt(bccsInfo.fileTotal)}` : "");
-    }
-    closeUploadModal && closeUploadModal();
-    uiAlert(`ℹ️ Đây là báo cáo BCCS TỔNG CỬA HÀNG (không chia theo từng nhân viên) nên không nạp được vào từng NV.\n\nHãy xuất báo cáo BCCS theo NHÂN VIÊN (có dòng "2200240005 | MÃ_USER - Họ tên") rồi nạp lại.${cmp}`);
-    return;
-  }
-
-  const unknownList = Object.values(unknownMap).filter(u => u.total > 0);
-  const payload = {
-    day,
-    targetMk,
-    type,
-    knownSums,
-    knownMatchedRows,
-    unknownList,
-    knownCardItems,
-    cardPoolItems,
-    knownCcqItems,
-    fileReportedTotal,
-    hasBankInFile: (type !== "bccs" || !!hasBankInFile),
-    sharedReportDraft: typeof sharedReportDraft !== "undefined" ? sharedReportDraft : null,
-    hd098Lines: (type === "bccs" ? lines : null),
-    hd098FileName: (type === "bccs" ? (uploadContext.fileName || "") : "")
-  };
-
-  // CHẾ ĐỘ USER NHÂN VIÊN: Chỉ lấy & nạp đúng dữ liệu gắn với nhân viên đang xác nhận ca — KHÔNG nạp sang nhân viên khác, KHÔNG hỏi gán NV1/NV2/NV3!
-  if (isStaffCloudAccount()) {
-    commitStaffUploadedReport(payload, m); return;
-  }
-
-  // CHẾ ĐỘ QUẢN LÝ: Nếu có nhân viên mới -> hỏi gán NV1/NV2/NV3 trước, sau đó tự kiểm tra đối soát với số nhân viên đã nhập!
-  if (unknownList.length > 0) {
-    openExtraStaffModal(payload);
-    return;
-  }
-
-  if (knownMatchedRows > 0 || (type === "bccs" && knownCcqItems.length > 0)) {
-    routeManagerImportOrReconcile(payload, [], false, false);
-  } else if (type === "card" && Array.isArray(cardPoolItems) && cardPoolItems.length > 0 && m.days?.[day]) {
-    saveUnmatchedCardPoolForManager(day, payload, m.days[day]);
-    uiAlert(`Chưa khớp được nhân sự nào trong bảng NHÂN SỰ, nhưng đã lưu ${cardPoolItems.length} khoản thẻ từ file vào danh sách chờ gán (bấm «Nhận / Gán thẻ» hoặc mục Thẻ trên bảng ngày để gán trực tiếp cho nhân viên).`);
-  } else {
-    uiAlert("Không khớp được nhân sự nào trong bảng NHÂN SỰ và cũng không phát hiện nhân sự mới. Kiểm tra lại dữ liệu nạp.");
-  }
-}
 
 // Tài khoản Nhân viên nạp báo cáo: chỉ nạp phần của chính NV đó; không có phần của mình thì lưu thành báo cáo chung
 // (và danh sách thẻ / CCQ chung) để NV khác tự lấy. Không đụng số của NV khác.

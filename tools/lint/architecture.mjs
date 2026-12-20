@@ -17,9 +17,9 @@
 //      window.addEventListener, ...) và vài tên ngoài khối module trong WINDOW_APP_ALLOW (Firebase SDK, cờ đổi cửa hàng của
 //      00-store-switch-guard.js). Dữ liệu dùng chung giữa module → kho trạng thái (luật C); công cụ tờ rơi → core/toroi-bridge.js.
 //   J. (V21.4, V21.5) Không có vòng import nào; gọi ngược lên tầng trên qua cổng core/ports.js, số cổng chỉ được giảm.
-//   E. (V18.4, V21.2, V21.4) Đếm dòng code (không tính các dòng import ở đầu file). Không file JS nào trong src/js hay
-//      worker/src quá 650 dòng code; file mới tối đa 450, file cũ dài hơn 450 chỉ được ngắn đi (architecture-baseline.json,
-//      mục "files").
+//   E. (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, import). Không file JS nào trong
+//      src/js hay worker/src quá 450 dòng code; file mới tối đa 400, file cũ dài hơn 400 chỉ được ngắn đi
+//      (architecture-baseline.json, mục "files").
 // Cập nhật danh sách D sau khi CHỦ ĐỘNG rút ngắn hàm: node architecture.mjs --update-baseline
 import fs from "node:fs";
 import path from "node:path";
@@ -58,7 +58,7 @@ const listJs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =
 const modules = listJs(MODULES_DIR).map(abs => ({
   abs,
   rel: path.relative(JS, abs).split(path.sep).join("/"),
-  ast: espree.parse(fs.readFileSync(abs, "utf8"), { ecmaVersion: 2023, sourceType: "module", loc: true, range: true })
+  ast: espree.parse(fs.readFileSync(abs, "utf8"), { ecmaVersion: 2023, sourceType: "module", loc: true, range: true, tokens: true })
 }));
 const exportsOf = (ast) => ast.body.filter(st => st.type === "ExportNamedDeclaration" && st.declaration).flatMap(st => {
   const d = st.declaration;
@@ -249,19 +249,27 @@ for (const { rel, ast } of htmlSinkTargets) {
 }
 
 // ---- E. Độ dài file ----
-// V21.4: đếm DÒNG CODE = tổng số dòng trừ các câu lệnh import (thêm một import không bị tính là "file dài thêm").
-// Bù lại, mức chặn hạ xuống: file mới tối đa 450 dòng code, không file nào quá 650 (V21.2 là 500 / 700 tính cả import).
-// File cũ dài hơn được ghi mức trong architecture-baseline.json (mục "files") và chỉ được ngắn đi. Áp cho cả worker/src/.
-const MAX_FILE_LINES = 650;
-const NEW_FILE_MAX_LINES = 450;
+// V21.4 / V22.0: đếm DÒNG CODE = dòng có mã thật, KHÔNG tính dòng trống, dòng chỉ có chú thích (kể cả JSDoc kiểu dữ liệu)
+// và các câu lệnh import — viết thêm chú thích / kiểu không bị coi là "file dài thêm". Bù lại mức chặn hạ mạnh:
+// không file nào quá 450 dòng code (V21.4: 650), file mới tối đa 400. File cũ dài hơn 400 được ghi mức trong
+// architecture-baseline.json (mục "files") và chỉ được ngắn đi. Áp cho cả worker/src/.
+const MAX_FILE_LINES = 450;
+const NEW_FILE_MAX_LINES = 400;
 /** @param {any} ast */
-const codeLines = (ast) => ast.loc.end.line - ast.body.filter((st) => st.type === "ImportDeclaration")
-  .reduce((a, st) => a + st.loc.end.line - st.loc.start.line + 1, 0);
+const codeLines = (ast) => {
+  /** @type {Set<number>} */
+  const imp = new Set();
+  for (const st of ast.body) if (st.type === "ImportDeclaration") for (let l = st.loc.start.line; l <= st.loc.end.line; l++) imp.add(l);
+  /** @type {Set<number>} */
+  const lines = new Set();
+  for (const t of ast.tokens || []) for (let l = t.loc.start.line; l <= t.loc.end.line; l++) if (!imp.has(l)) lines.add(l);
+  return lines.size;
+};
 const WORKER_SRC = path.join(ROOT, "worker/src");
 const fileLengthTargets = [
   ...htmlSinkTargets.map((t) => ({ rel: t.rel, lines: t.ast.sourceType === "module" ? codeLines(t.ast) : t.ast.loc.end.line })),
   ...fs.readdirSync(WORKER_SRC).filter((f) => f.endsWith(".js")).sort()
-    .map((f) => ({ rel: `worker/src/${f}`, lines: codeLines(espree.parse(fs.readFileSync(path.join(WORKER_SRC, f), "utf8"), { ecmaVersion: 2023, sourceType: "module", loc: true })) }))
+    .map((f) => ({ rel: `worker/src/${f}`, lines: codeLines(espree.parse(fs.readFileSync(path.join(WORKER_SRC, f), "utf8"), { ecmaVersion: 2023, sourceType: "module", loc: true, tokens: true })) }))
 ];
 /** @type {Record<string, number>} */
 const longFiles = {};

@@ -1,8 +1,9 @@
 // Ghi số nhập vào ngày: ô tiền, mệnh giá, ghi chú Nhân viên.
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply.js";
-import { getMonthKey, saveDB } from "../core/01-core-dialogs-state.js";
+import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-core-dialogs-state-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { isDayLocked, safeRenderApp } from "./04-data-mutations.js";
+import { isDayLocked, safeRenderApp } from "./04-data-mutations-p2.js";
 import { blockIfDayLockedUI, consumePendingFocusIfNoRender, resolveCalcInput } from "./05-money-calc-input.js";
 import { invalidateMergeSplitIfInRange } from "./08-debt-split-month-cfg.js";
 import { showQuickToast } from "../core/ui-toast.js";

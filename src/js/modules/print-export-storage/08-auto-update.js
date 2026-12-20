@@ -1,14 +1,16 @@
 import { APP_VERSION_IN_HTML_RE, AUTO_UPDATE_GUARD_KEY, SNAPSHOT_TS_KEY, SYNC_DATA_FILENAME } from "../pure/app-keys.js";
 import { applyFullSnapshot, buildFullSnapshot, deleteStoredHandle, flushActiveInputBeforeAction, hasMeaningfulData, saveStoredHandle, syncWithDirHandle } from "./07-folder-sync-portable.js";
 import { autoUpdateBlockedVer, autoUpdateBusy, autoUpdateModalWaitSince, autoUpdateTimer, folderSyncTimer, lastFolderStatusText, localServerActive, pendingDirHandle, pendingFileHandle, setAutoUpdateBlockedVer, setAutoUpdateBusy, setAutoUpdateModalWaitSince, setAutoUpdateTimer, setFolderSyncTimer, setLastFolderStatusText, setLocalServerActive, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/print-export-storage.js";
-import { flushPendingIdbWrites, getAppVersion, persistDbToLocalStorage } from "../core/01-core-dialogs-state.js";
+import { flushPendingIdbWrites, getAppVersion } from "../core/01-core-dialogs-state.js";
+import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
 import { isReportRowsLocked, toggleManagerStaffPreview } from "../undo-auth-admin/07-act-as-staff.js";
 import { getManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { cancelScheduledCloudPush, pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { cloudRemoteVersionNotice, cloudUser, fbDb } from "../state/cloud-sync.js";
-import { compareVersionStrings, isPublicWebHost, noteRemoteAppVersion, renderCloudVersionBanner } from "../cloud-sync/05-login-gate-signout.js";
+import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";
+import { compareVersionStrings, noteRemoteAppVersion, renderCloudVersionBanner } from "../cloud-sync/05-login-gate-signout-p2.js";
 import { db } from "../state/core.js";
 import { getAuthConfig } from "./05-file-password.js";
 import { getStaffAuthConfig } from "./06-staff-password.js";

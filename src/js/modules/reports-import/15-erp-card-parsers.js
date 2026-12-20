@@ -3,7 +3,8 @@ import { CARD_RULES } from "../pure/app-constants.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { clampImportMoneyInt, isReportSummaryRow, normalizeStr, parseNumberVN, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
-import { extractUnknownStaffInfo, getPreparedStaffMatcher, matchStaffIndex } from "./05-staff-matching.js";
+import { getPreparedStaffMatcher } from "./05-staff-matching.js";
+import { extractUnknownStaffInfo, matchStaffIndex } from "./05-staff-matching-p2.js";
 import { handleCardReportLine } from "./16-card-bccs-parsers.js";
 
 // Đọc báo cáo ERP (doanh thu theo mã NV): dò dòng tiêu đề / cột, cộng tiền cho từng NV đã cấu hình; NV lạ đưa vào danh sách chờ gán.
