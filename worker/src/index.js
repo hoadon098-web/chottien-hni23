@@ -12,7 +12,8 @@
  *  5) POST /api/auth/resolve-alias    — Tra cứu khóa bí danh đăng nhập có giới hạn tần suất & xác thực App Check tùy chọn.
  *  6) scheduled() Cron Trigger        — Tự động tổng kết cuối ngày theo giờ Việt Nam (UTC+7) kèm ghi chú & lý do NV,
  *                                       tổng kết Ca 1 lúc 16:00 cho NV chưa xác nhận chốt tiền,
- *                                       và sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET).
+ *                                       sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET),
+ *                                       và (V21.2, khi bật) tóm tắt lỗi trên các máy lúc 08:00.
  */
 // Mã nguồn chia theo chức năng trong worker/src/ (V21.1). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
 import { buildCorsHeaders, clearTokenCacheForTest as clearOAuthTokenCacheForTest, getNowMs, getProjectId, jsonResponse } from "./01-config-http.js";
@@ -20,6 +21,7 @@ import { getDbBaseUrl } from "./02-google-auth-rtdb.js";
 import { handleCreateUser, handleResetPassword } from "./05-admin-users.js";
 import { handleNotify } from "./06-notify-endpoint.js";
 import { runScheduledEod } from "./07-cron-eod.js";
+import { runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
 import { TG_WEBHOOK_PREFIX } from "./09-telegram-texts.js";
 import { handleTelegramWebhook, handleTelegramWebhookSetup } from "./10-telegram-bot.js";
 import { runScheduledBackup } from "./11-backup-r2.js";
@@ -38,6 +40,7 @@ export { buildTelegramPayload, buildZaloPayloads, capNotifyText, setNotifySleepF
 export { isReservedNotifyDedupeKey } from "./06-notify-endpoint.js";
 export { buildCronEodReportText, buildCronRemindText, listPendingStaff, mergeCronDay, runScheduledEod, textFingerprint } from "./07-cron-eod.js";
 export { applyNotifyScheduleV2, buildCronShift1Text, buildWeeklyReportText } from "./08-cron-weekly-remind.js";
+export { buildClientErrorDigestText, groupClientErrorsForDigest, maskEmail, runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
 export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayText, findStaffSlots, listHd098Days, parseDayArg, parseMonthArg, parseTelegramCommand } from "./09-telegram-texts.js";
 export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, handleTelegramWebhook, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
 export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildBackupDrillText, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes, verifyBackupRestorable } from "./11-backup-r2.js";
@@ -208,7 +211,8 @@ export default {
     });
     const promise = Promise.all([
       runTask("eod", () => runScheduledEod(event, env)),
-      runTask("backup", () => runScheduledBackup(event, env))
+      runTask("backup", () => runScheduledBackup(event, env)),
+      runTask("error_digest", () => runScheduledClientErrorDigest(event, env))
     ]);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(promise);
     return promise;

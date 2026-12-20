@@ -28,7 +28,7 @@ export function getDefaultGatewayPublicConfig() {
     remindMinuteVN: 0,
     notifySchedVer: 2,
     diffAlertVnd: 200000,
-    weeklyReport: true,
+    weeklyReport: true, errorDigest: false, // V21.2: errorDigest = tóm tắt lỗi trên các máy mỗi sáng (mặc định tắt)
     tgChatId: "",
     zaloMode: "oa",
     zaloChatId: "",
@@ -84,7 +84,7 @@ export function sanitizeGatewayPublicConfig(raw) {
     remindMinuteVN: (src.remindMinuteVN !== undefined && src.remindMinuteVN !== null && src.remindMinuteVN !== "" && Number.isInteger(rmRaw)) ? Math.max(0, Math.min(59, rmRaw)) : def.remindMinuteVN,
     // báo ngay khi NV chốt lệch từ mức này trở lên (0 = tắt); báo cáo tuần sáng thứ Hai.
     diffAlertVnd: (src.diffAlertVnd === undefined || src.diffAlertVnd === null || src.diffAlertVnd === "") ? def.diffAlertVnd : Math.max(0, Math.min(1000000000, Math.round(Number(src.diffAlertVnd) || 0))),
-    weeklyReport: src.weeklyReport !== false,
+    weeklyReport: src.weeklyReport !== false, errorDigest: src.errorDigest === true,
     tgChatId: String(src.tgChatId || "").trim().slice(0, 200),
     zaloMode: String(src.zaloMode || "oa").trim().toLowerCase() === "bot" ? "bot" : "oa",
     zaloChatId: String(src.zaloChatId || "").trim().slice(0, 200),
@@ -143,7 +143,7 @@ export function renderGatewayAndNotifyConfigUI() {
   setChk("chkNotifyOnStaffClose", cfg.notifyOnStaffClose);
   setChk("chkNotifyOnDayLock", cfg.notifyOnDayLock);
   setInp("inpDiffAlertVnd", String(cfg.diffAlertVnd));
-  setChk("chkWeeklyReport", cfg.weeklyReport);
+  setChk("chkWeeklyReport", cfg.weeklyReport); setChk("chkErrorDigest", cfg.errorDigest);
   setChk("chkAutoCronEod", cfg.autoCronEod);
   setInp("inpNotifyEodHour", String(cfg.eodHourVN));
   setInp("inpNotifyEodMinute", String(cfg.eodMinuteVN));

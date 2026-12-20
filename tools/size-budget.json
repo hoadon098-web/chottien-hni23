@@ -1,0 +1,15 @@
+{
+  "_comment": "V21.2: ngân sách dung lượng bản phát hành (build.py --minify). Tính bằng byte sau khi nén gzip (gần đúng dung lượng máy NV phải tải qua mạng), riêng toroi.b64 / html2canvas.min.js tính byte gốc. Vượt mức thì build báo lỗi. Chỉ nâng mức khi đã cân nhắc (VD thêm tính năng lớn), ghi lý do vào README.",
+  "gzip": {
+    "index.html": 610000,
+    "chunk-reports.js": 112000,
+    "chunk-export.js": 41000,
+    "chunk-admin.js": 30000,
+    "sw.js": 4000,
+    "hni-fonts.css": 156000
+  },
+  "raw": {
+    "toroi.b64": 870000,
+    "html2canvas.min.js": 200000
+  }
+}
