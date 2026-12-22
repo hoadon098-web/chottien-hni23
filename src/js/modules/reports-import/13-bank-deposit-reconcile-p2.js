@@ -120,7 +120,7 @@ export function renderBankReconcileBody() {
     <table id="bankReconcileTable" class="u-mt-6px">
       <thead><tr>
         <th class="u-w-70px">Giấy nộp ngày</th><th class="u-w-80px">TK</th><th class="u-w-120px">Số giấy nộp</th>
-        <th class="left">Tiền vào ngân hàng</th><th class="u-w-110px">Chênh lệch</th><th class="u-w-150px">Trạng thái</th><th class="u-w-60px"></th>
+        <th class="left">Tiền vào ngân hàng</th><th class="u-w-110px">Chênh lệch</th><th class="u-w-150px">Trạng thái</th><th class="u-w-60px"><span class="ui-sr">Thao tác</span></th>
       </tr></thead>
       <tbody>
         ${rows.length ? rows.map(r => {

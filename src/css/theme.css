@@ -249,7 +249,7 @@
     .v67-item.lv-warn { border-color: #fcd34d; background: #fffbeb; }
     .v67-item .v67-ico { font-size: 18px; line-height: 22px; }
     .v67-item .v67-txt { flex: 1 1 240px; min-width: 200px; font-size: 13px; color: #1e293b; }
-    .v67-item .v67-txt small { display: block; color: #64748b; font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+    .v67-item .v67-txt small { display: block; color: #475569; font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
     .v67-item .v67-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: 0 1 auto; max-width: 100%; margin-left: auto; }
     .v67-empty { padding: 18px; text-align: center; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; font-weight: 700; }
     .v67-warnbox { padding: 9px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-size: 12.5px; }

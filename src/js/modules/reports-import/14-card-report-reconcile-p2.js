@@ -116,7 +116,7 @@ export function renderCardReconcileBody() {
     <table id="cardReconcileTable" class="u-mt-6px">
       <thead><tr>
         <th class="u-w-60px">Ngày</th><th class="u-w-70px">Số GD</th><th class="u-w-130px">Báo cáo thẻ</th><th class="u-w-130px">App đã nhập</th>
-        <th class="u-w-110px">Chênh lệch</th><th class="left">Trạng thái</th><th class="u-w-60px"></th>
+        <th class="u-w-110px">Chênh lệch</th><th class="left">Trạng thái</th><th class="u-w-60px"><span class="ui-sr">Thao tác</span></th>
       </tr></thead>
       <tbody>
         ${rows.length ? rows.map(r => {

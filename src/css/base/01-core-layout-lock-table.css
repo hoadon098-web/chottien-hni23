@@ -247,7 +247,7 @@
     #lockScreen.unlocking .lock-icon {
       animation: lockIconPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    .lock-card h2 {
+    .lock-card h1 {
       margin: 0 0 6px;
       font-size: 24px;
       font-weight: 800;
@@ -255,7 +255,7 @@
       color: var(--primary);
       transition: color 0.25s ease;
     }
-    #lockScreen.unlocking .lock-card h2 {
+    #lockScreen.unlocking .lock-card h1 {
       color: #15803d;
     }
     .lock-card p {

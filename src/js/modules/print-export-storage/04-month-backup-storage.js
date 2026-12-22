@@ -373,7 +373,7 @@ export function renderMonthBackupModalBody() {
       <div class="u-c-64748b_fs-12px_mb-8px">Nén gọn chỉ xóa dữ liệu file thô (ERP/BCCS2/Thẻ, danh sách giao dịch chi tiết); toàn bộ <strong>số tiền chốt, mệnh giá, công nợ, ghi chú &amp; khóa sổ giữ nguyên 100%</strong>.</div>
     </div>
     <table class="mbk-table">
-      <thead><tr><th>Tháng</th><th class="num">Dung lượng</th><th>Sao lưu / Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Tháng</th><th class="num">Dung lượng</th><th>Sao lưu / Trạng thái</th><th><span class="ui-sr">Thao tác</span></th></tr></thead>
       <tbody>
         ${months.length ? months.map(mk => {
           const [y, m] = mk.split("-");

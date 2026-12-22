@@ -15,6 +15,7 @@
 
   <!-- CHÍNH GIỮA: LOGO VIETTEL STORE HNI23 -->
   <div class="nav-center-logo">
+    <h1 class="ui-sr">Chốt tiền siêu thị HNI23</h1>
     <div class="vs-brand-badge" title="Viettel Store — Chi nhánh HNI23 (282 Minh Khai, Hà Nội)">
       <img class="vs-brand-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
       <div class="vs-brand-text u-bl-1_5px-solid-e2e8f0_pl-9px">
@@ -382,7 +383,7 @@
     <p id="modalDesc" class="u-m-0-0-8px_c-muted_fs-13px"></p>
 
     <input type="file" id="reportFileInput" accept=".xlsx,.csv,.tsv,.txt,.xls,.html,.htm" class="u-d-none" data-act-change="handleReportFile(event)">
-    <div id="reportDropZone" class="file-drop-zone" data-act-click="clickEl('reportFileInput')" title="Kéo thả file Excel vào đây hoặc bấm để chọn file từ máy tính">
+    <div id="reportDropZone" class="file-drop-zone" role="button" tabindex="0" data-act-click="clickEl('reportFileInput')" title="Kéo thả file Excel vào đây hoặc bấm để chọn file từ máy tính">
       <div class="dz-icon" id="reportDropIcon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>
       <div class="dz-title" id="reportDropTitle">Kéo thả file Excel (.xlsx, .xls, .csv) vào đây</div>
       <div class="dz-sub fs-min12" id="reportDropSub">Hoặc bấm trực tiếp vào khung này để chọn file từ máy tính</div>
@@ -401,7 +402,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><strong>Nhân viên quầy:</strong> chỉ nạp file báo cáo Excel, không sửa tay nội dung file.
     </div>
     <div id="reportPasteWrap">
-      <label class="u-fw-600_mb-4px" style="display:block;">Hoặc dán trực tiếp dữ liệu từ Excel / PDF (Ctrl+C → Ctrl+V):</label>
+      <label for="reportPasteArea" class="u-fw-600_mb-4px" style="display:block;">Hoặc dán trực tiếp dữ liệu từ Excel / PDF (Ctrl+C → Ctrl+V):</label>
       <textarea id="reportPasteArea" placeholder="Dán dữ liệu bảng vào đây hoặc kéo thả file trực tiếp vào cửa sổ này..." class="fs-min12"></textarea>
     </div>
     <div id="modalLog" class="u-mt-6px_fs-13px_fw-600" style="color:#1d4ed8;"></div>
@@ -422,7 +423,7 @@
     <p class="u-m-0-0-10px_c-muted_fs-13px">
       Kéo thả file sao lưu <strong>(.json)</strong> vào khung bên dưới hoặc bấm để chọn file từ máy tính. Dữ liệu các tháng và cấu hình bảo mật sẽ được khôi phục ngay.
     </p>
-    <div id="jsonDropZone" class="file-drop-zone" data-act-click="clickEl('importJsonInput')" title="Kéo thả file .json vào đây hoặc bấm để chọn file">
+    <div id="jsonDropZone" class="file-drop-zone" role="button" tabindex="0" data-act-click="clickEl('importJsonInput')" title="Kéo thả file .json vào đây hoặc bấm để chọn file">
       <div class="dz-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg></div>
       <div class="dz-title" id="jsonDropTitle">Kéo thả file sao lưu (.json) vào đây</div>
       <div class="dz-sub fs-min12">Hỗ trợ file Sao_Luu_HNI23_*.json hoặc hni23_data_and_auth.json</div>
@@ -446,7 +447,7 @@
       Tự lập từ báo cáo <strong>BCCS2</strong> mỗi lần nạp, <strong>gộp các mục trùng tên</strong>. File Excel xuất đúng mẫu LẬP HĐ 098 để up lên hệ thống.
     </p>
     <input type="file" id="hd098Input" accept=".xlsx,.xls,.csv" class="u-d-none" data-act-change="@reset processHd098File(this.files[0])">
-    <div id="hd098DropZone" class="file-drop-zone" data-act-click="clickEl('hd098Input')" title="Kéo thả file BCCS2 vào đây hoặc bấm để chọn file">
+    <div id="hd098DropZone" class="file-drop-zone" role="button" tabindex="0" data-act-click="clickEl('hd098Input')" title="Kéo thả file BCCS2 vào đây hoặc bấm để chọn file">
       <div class="dz-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M4.9 19.1a10 10 0 0 1 0-14.2"></path><path d="M7.8 16.2a6 6 0 0 1 0-8.4"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8a6 6 0 0 1 0 8.4"></path><path d="M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg></div>
       <div class="dz-title" id="hd098DropTitle">Kéo thả file báo cáo BCCS2 (.xlsx) vào đây</div>
       <div class="dz-sub fs-min12">BÁO CÁO DOANH THU THEO LOẠI HÀNG (BCCS2_REPORT_SALE_DOANHTHU_…)</div>
@@ -645,7 +646,7 @@
 
 <!-- Cổng Đăng Nhập Bắt Buộc Khi Mở Link Web Công Khai (Netlify / Cloud) (V2.4) -->
 <div id="cloudLoginGate" class="no-print">
-  <div class="lock-card" id="cloudGateCard">
+  <div class="lock-card" id="cloudGateCard" role="dialog" aria-modal="true" aria-labelledby="gateCloudTitle" aria-describedby="gateCloudSub">
     <div class="lock-icon-wrap">
       <span class="lock-icon" id="gateLockIcon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
     </div>
@@ -653,7 +654,7 @@
       <img class="lock-vs-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
       <div class="fs-min12 u-fs-11_5px_fw-800_c-64748-d2e6">Siêu thị HNI23 • 282 Minh Khai</div>
     </div>
-    <h2 id="gateCloudTitle" class="u-fs-21px">Đăng nhập hệ thống</h2>
+    <h1 id="gateCloudTitle" class="u-fs-21px">Đăng nhập hệ thống</h1>
     <p id="gateCloudSub">Kho dữ liệu [HNI23] được bảo vệ bởi Firebase Cloud. Nhập Tên đăng nhập (hoặc Email) &amp; Mật khẩu được cấp để mở bảng chốt tiền.</p>
 
     <div class="gate-stack">
@@ -677,10 +678,10 @@
         <input type="checkbox" id="gateSharedMachineChk" data-act-change="setCloudSharedMachinePref(this.checked)">
         <span>🖥️ Máy dùng chung — tự đăng xuất khi đóng trình duyệt</span>
       </label>
-      <div id="gateCloudErr" class="lock-err"></div>
+      <div id="gateCloudErr" class="lock-err" role="alert"></div>
       <button type="button" id="gateCloudBtn" class="btn-blue u-w-100pct_p-10px_fs-13px_br-8px" data-act-click="submitCloudGateLogin()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg>Đăng nhập hệ thống</button>
       <input type="file" id="gateCloudProfileInput" accept=".json,.txt,.js,.hni23cloud" class="u-d-none" data-act-change="handleCloudProfileFileInput(event, 'gate')">
-      <div id="gateProfileDropZone" class="gate-profile-dz fs-min12" data-act-click="clickEl('gateCloudProfileInput')" title="Kéo thả hoặc chọn file Cau_Hinh_Cloud_HNI23.json để tự điền &amp; đăng nhập ngay">
+      <div id="gateProfileDropZone" class="gate-profile-dz fs-min12" role="button" tabindex="0" data-act-click="clickEl('gateCloudProfileInput')" title="Kéo thả hoặc chọn file Cau_Hinh_Cloud_HNI23.json để tự điền &amp; đăng nhập ngay">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Kéo thả hoặc bấm chọn <strong>File Cấu Hình Cloud (.json)</strong> để tự đăng nhập
       </div>
     </div>
@@ -694,7 +695,7 @@
 
 <!-- Màn hình khóa mật khẩu -->
 <div id="lockScreen" class="no-print">
-  <div class="lock-card" id="lockCard">
+  <div class="lock-card" id="lockCard" role="dialog" aria-modal="true" aria-labelledby="lockTitle" aria-describedby="lockSub">
     <div class="lock-icon-wrap">
       <span class="lock-icon" id="lockIcon">🔒</span>
     </div>
@@ -702,14 +703,14 @@
       <img class="lock-vs-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
       <div class="fs-min12 u-fs-11_5px_fw-800_c-64748-d2e6">Siêu thị HNI23 • 282 Minh Khai</div>
     </div>
-    <h2 id="lockTitle">Welcome</h2>
+    <h1 id="lockTitle">Welcome</h1>
     <p id="lockSub">Nhập mật khẩu để mở bảng chốt tiền Siêu thị HNI23.</p>
     <div class="pw-eye-wrap u-mb-10px">
-      <input type="password" id="unlockPwInput" class="lock-input u-mb-0" placeholder="Nhập mật khẩu mở file..." data-act-keydown="@enter submitUnlock()" autocomplete="current-password" value="">
+      <input type="password" id="unlockPwInput" aria-label="Mật khẩu mở file" class="lock-input u-mb-0" placeholder="Nhập mật khẩu mở file..." data-act-keydown="@enter submitUnlock()" autocomplete="current-password" value="">
       <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('unlockPwInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
     </div>
     <div id="unlockHint" class="u-fs-11_5px_c-64748b_mb-6px"></div>
-    <div id="unlockErr" class="lock-err"></div>
+    <div id="unlockErr" class="lock-err" role="alert"></div>
     <button id="unlockBtn" class="btn-blue u-w-100pct_p-10px_fs-13px_br-8px" data-act-click="submitUnlock()">Mở khóa</button>
   </div>
 </div>
@@ -721,7 +722,7 @@
     <p id="pwModalDesc" class="u-m-0-0-12px_c-muted_fs-13px"></p>
 
     <div class="pw-field-group" id="pwOldGroup" style="display:none;">
-      <label>Mật khẩu hiện tại:</label>
+      <label for="pwOldInput">Mật khẩu hiện tại:</label>
       <input type="password" id="pwOldInput" placeholder="Nhập mật khẩu hiện tại..." autocomplete="current-password" value="">
     </div>
     <div class="pw-field-group u-b-eff6ff_b-1px-solid-bfd-b574">
@@ -732,19 +733,19 @@
       <div id="pwDailyNote" class="u-fs-12px_c-334155_mt-4px">Mật khẩu = ngày + tháng hôm nay theo giờ Việt Nam. VD ngày 30/11 là <b>3011</b>, ngày 01/12 là <b>0112</b>. Tự đổi lúc 0h mỗi ngày.</div>
     </div>
     <div class="pw-field-group">
-      <label id="pwNewLabel">Mật khẩu mới (tối thiểu 6 ký tự):</label>
+      <label for="pwNewInput" id="pwNewLabel">Mật khẩu mới (tối thiểu 6 ký tự):</label>
       <input type="password" id="pwNewInput" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="">
     </div>
     <div class="pw-field-group">
-      <label>Nhập lại mật khẩu mới:</label>
+      <label for="pwConfirmInput">Nhập lại mật khẩu mới:</label>
       <input type="password" id="pwConfirmInput" placeholder="Xác nhận mật khẩu mới..." autocomplete="new-password" data-act-keydown="@enter savePasswordSettings()" value="">
     </div>
     <div class="pw-field-group">
-      <label>Gợi ý mật khẩu (tuỳ chọn, hiển thị khi mở khóa):</label>
+      <label for="pwHintInput">Gợi ý mật khẩu (tuỳ chọn, hiển thị khi mở khóa):</label>
       <input type="text" id="pwHintInput" placeholder="VD: Số điện thoại cửa hàng...">
     </div>
     <div class="pw-field-group">
-      <label>Tự động khóa khi không thao tác:</label>
+      <label for="pwIdleSelect">Tự động khóa khi không thao tác:</label>
       <select id="pwIdleSelect">
         <option value="0">Không tự động khóa (chỉ khóa khi mở lại file / bấm Khóa ngay)</option>
         <option value="5">Sau 5 phút không thao tác</option>
@@ -798,7 +799,7 @@
     <h3><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Nhập mật khẩu Nhân sự</h3>
     <p class="u-m-0-0-10px_c-muted_fs-13px">Cần nhập đúng mật khẩu riêng của phần nhân sự để mở khóa chỉnh sửa tên, mã ERP và User BCCS2.</p>
     <div class="pw-field-group">
-      <label>Mật khẩu phần nhân sự:</label>
+      <label for="staffUnlockInput">Mật khẩu phần nhân sự:</label>
       <div class="pw-eye-wrap">
         <input type="password" id="staffUnlockInput" placeholder="Nhập mật khẩu..." data-act-keydown="@enter submitStaffUnlock()" autocomplete="current-password" value="">
         <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('staffUnlockInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
@@ -820,19 +821,19 @@
     <p id="staffPwModalDesc" class="u-m-0-0-12px_c-muted_fs-13px"></p>
 
     <div class="pw-field-group" id="staffPwOldGroup" style="display:none;">
-      <label>Mật khẩu nhân sự hiện tại:</label>
+      <label for="staffPwOldInput">Mật khẩu nhân sự hiện tại:</label>
       <input type="password" id="staffPwOldInput" placeholder="Nhập mật khẩu hiện tại..." autocomplete="current-password" value="">
     </div>
     <div class="pw-field-group">
-      <label>Mật khẩu mới (tối thiểu 6 ký tự):</label>
+      <label for="staffPwNewInput">Mật khẩu mới (tối thiểu 6 ký tự):</label>
       <input type="password" id="staffPwNewInput" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="">
     </div>
     <div class="pw-field-group">
-      <label>Nhập lại mật khẩu mới:</label>
+      <label for="staffPwConfirmInput">Nhập lại mật khẩu mới:</label>
       <input type="password" id="staffPwConfirmInput" placeholder="Xác nhận mật khẩu mới..." autocomplete="new-password" data-act-keydown="@enter saveStaffPassword()" value="">
     </div>
     <div class="pw-field-group">
-      <label>Gợi ý mật khẩu (tuỳ chọn):</label>
+      <label for="staffPwHintInput">Gợi ý mật khẩu (tuỳ chọn):</label>
       <input type="text" id="staffPwHintInput" placeholder="VD: Mã quản lý...">
     </div>
 
@@ -854,7 +855,7 @@
     <h3 class="u-c-b91c1c"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-warn"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>Xác nhận mật khẩu Xóa dữ liệu tháng</h3>
     <p id="resetMonthPwDesc" class="u-m-0-0-10px_c-muted_fs-13px"></p>
     <div class="pw-field-group">
-      <label>Mật khẩu mở khóa sửa đổi nhân sự:</label>
+      <label for="resetMonthPwInput">Mật khẩu mở khóa sửa đổi nhân sự:</label>
       <input type="password" id="resetMonthPwInput" placeholder="Nhập mật khẩu..." data-act-keydown="@enter submitResetMonthPw()" autocomplete="current-password" value="">
     </div>
     <div id="resetMonthPwHint" class="u-fs-11_5px_c-64748b_mb-4px"></div>
@@ -956,7 +957,7 @@
 
       <div class="u-d-grid_gtc-repeat-auto-f-8522">
         <div>
-          <label class="u-fw-700_mb-4px_fs-13px" style="display:block;">Quản lý ca (Bên nhận):</label>
+          <label for="hoManagerSelect" class="u-fw-700_mb-4px_fs-13px" style="display:block;">Quản lý ca (Bên nhận):</label>
           <select id="hoManagerSelect" class="yellow-input" data-act-change="onHandoverManagerChange()">
             <option value="Lê Ngọc Toán">Lê Ngọc Toán</option>
             <option value="Phạm Văn Thắng">Phạm Văn Thắng</option>
@@ -966,12 +967,12 @@
         </div>
 
         <div>
-          <label id="lblHoTimeInput" class="u-fw-700_mb-4px_fs-13px" style="display:block;">Giờ bàn giao:</label>
+          <label for="hoTimeInput" id="lblHoTimeInput" class="u-fw-700_mb-4px_fs-13px" style="display:block;">Giờ bàn giao:</label>
           <input type="text" id="hoTimeInput" class="yellow-input" value="15:00" placeholder="VD: 15:00 hoặc 22:00" data-act-input="onHandoverTimeInput()">
         </div>
 
         <div>
-          <label class="u-fw-700_mb-4px_fs-13px" style="display:block;">Ghi chú trên sổ (tuỳ chọn):</label>
+          <label for="hoNoteInput" class="u-fw-700_mb-4px_fs-13px" style="display:block;">Ghi chú trên sổ (tuỳ chọn):</label>
           <input type="text" id="hoNoteInput" placeholder="VD: Bàn giao ca 1 / cuối ca..." data-act-input="renderHandoverPreview()">
         </div>
       </div>
@@ -985,12 +986,12 @@
         </div>
 
         <div>
-          <label class="u-fw-700_mb-4px_fs-13px" style="display:block;">Bên nhận cuối ca (tuỳ chọn):</label>
+          <label for="hoEndReceiverInput" class="u-fw-700_mb-4px_fs-13px" style="display:block;">Bên nhận cuối ca (tuỳ chọn):</label>
           <input type="text" id="hoEndReceiverInput" placeholder="Để trống để ký nhận hoặc nhập tên..." data-act-input="renderHandoverPreview()">
         </div>
 
         <div>
-          <label class="u-fw-700_mb-4px_fs-13px" style="display:block;">Ghi chú dòng Cuối ca:</label>
+          <label for="hoEndNoteInput" class="u-fw-700_mb-4px_fs-13px" style="display:block;">Ghi chú dòng Cuối ca:</label>
           <input type="text" id="hoEndNoteInput" value="Cuối ca bàn giao" data-act-input="renderHandoverPreview()">
         </div>
       </div>
@@ -1041,7 +1042,7 @@
       <div id="cloudModalStatusCard" class="cloud-status-card">⚪ Chưa đăng nhập Firebase Cloud.</div>
 
       <input type="file" id="cloudProfileFileInput" accept=".json,.txt,.js,.hni23cloud" class="u-d-none" data-act-change="handleCloudProfileFileInput(event, 'modal')">
-      <div id="cloudProfileDropZone" class="cloud-profile-dz" data-act-click="clickEl('cloudProfileFileInput')" title="Kéo thả hoặc bấm để nạp File Cấu Hình Cloud (.json / .txt) — tự động nhận diện dự án Firebase &amp; đăng nhập ngay">
+      <div id="cloudProfileDropZone" class="cloud-profile-dz" role="button" tabindex="0" data-act-click="clickEl('cloudProfileFileInput')" title="Kéo thả hoặc bấm để nạp File Cấu Hình Cloud (.json / .txt) — tự động nhận diện dự án Firebase &amp; đăng nhập ngay">
         <div class="cpdz-title" id="cloudProfileDzTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Kéo thả hoặc bấm chọn File Cấu Hình Cloud (.json / .txt)</div>
         <div class="cpdz-sub fs-min12" id="cloudProfileDzSub">Tự động nhận diện mã Firebase + Email + Mật khẩu &amp; đăng nhập đồng bộ ngay trong 1 chạm</div>
       </div>
@@ -1050,11 +1051,11 @@
         <div class="u-fw-700_mb-8px_c-0f172a"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Đăng nhập tài khoản quản trị Firebase (Email / Mật khẩu):</div>
         <div class="cloud-login-grid u-d-grid_gtc-1fr-1fr_g-8px">
           <div class="pw-field-group u-mb-0">
-            <label>Tên đăng nhập / Email:</label>
+            <label for="cloudLoginEmail">Tên đăng nhập / Email:</label>
             <input type="text" id="cloudLoginEmail" placeholder="Tên đăng nhập (VD: nv.lan) hoặc Email" autocomplete="username" value="">
           </div>
           <div class="pw-field-group u-mb-0">
-            <label>Mật khẩu Firebase Auth:</label>
+            <label for="cloudLoginPassword">Mật khẩu Firebase Auth:</label>
             <div class="pw-eye-wrap">
               <input type="password" id="cloudLoginPassword" placeholder="Nhập mật khẩu..." autocomplete="current-password" data-act-keydown="@enter signInFirebaseCloud()" value="">
               <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('cloudLoginPassword', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
@@ -1123,7 +1124,7 @@
             <summary><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"></path></svg>Thay đổi kết nối</summary>
             <div class="cfg-details-body">
               <div class="pw-field-group">
-                <label>Mã <code>firebaseConfig</code> (copy từ Firebase Console → Project settings → Your apps):</label>
+                <label for="cloudConfigInput">Mã <code>firebaseConfig</code> (copy từ Firebase Console → Project settings → Your apps):</label>
                 <textarea id="cloudConfigInput" placeholder="const firebaseConfig = {
   apiKey: &quot;AIzaSy...&quot;,
   authDomain: &quot;ten-du-an.firebaseapp.com&quot;,
@@ -1134,11 +1135,11 @@
               </div>
               <div class="cfg-grid2">
                 <div class="pw-field-group">
-                  <label>Database URL <span class="cfg-muted fs-min12">(nếu mã trên chưa có)</span>:</label>
+                  <label for="cloudDbUrlOverride">Database URL <span class="cfg-muted fs-min12">(nếu mã trên chưa có)</span>:</label>
                   <input type="text" id="cloudDbUrlOverride" placeholder="https://...firebasedatabase.app" value="">
                 </div>
                 <div class="pw-field-group">
-                  <label>Mã kho:</label>
+                  <label for="cloudStoreIdInput">Mã kho:</label>
                   <input type="text" id="cloudStoreIdInput" value="" placeholder="HNI23">
                 </div>
               </div>
@@ -1366,7 +1367,7 @@
     <h3 id="cloudActionPwTitle" class="u-c-1d4ed8_m-0-0-6px"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Xác nhận mật khẩu Nhân sự</h3>
     <p id="cloudActionPwDesc" class="u-m-0-0-10px_c-muted_fs-13-07f3"></p>
     <div class="pw-field-group">
-      <label>Mật khẩu Nhân sự / Quản lý:</label>
+      <label for="cloudActionPwInput">Mật khẩu Nhân sự / Quản lý:</label>
       <div class="pw-eye-wrap">
         <input type="password" id="cloudActionPwInput" placeholder="Nhập mật khẩu nhân sự / quản lý..." data-act-keydown="@enter submitCloudActionPw()" autocomplete="current-password" value="">
         <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('cloudActionPwInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
@@ -1536,12 +1537,12 @@
         <input type="text" id="monthSearchInput" placeholder="Nhập số tiền (VD: 15.490.000 hoặc 500k), mã bút toán (FT..., TT...), tên nhân viên, loại thẻ hoặc ghi chú..." data-act-input="onMonthSearchInput()" data-act-keydown="@enter @prevent renderMonthSearchResults()" value="">
         <button type="button" class="msearch-clear-btn fs-min12" id="btnMonthSearchClear" data-act-click="clearMonthSearchInput()" title="Xóa từ khóa">✕</button>
       </div>
-      <select id="monthSearchStaffSel" class="u-w-auto_mw-138px" data-act-change="renderMonthSearchResults()" title="Lọc theo nhân viên"></select>
+      <select id="monthSearchStaffSel" aria-label="Lọc theo nhân viên" class="u-w-auto_mw-138px" data-act-change="renderMonthSearchResults()" title="Lọc theo nhân viên"></select>
       <div class="u-d-inline-flex_ai-center-4fe4">
         <span class="u-c-475569_fw-600">Ngày:</span>
-        <input type="number" id="monthSearchFromDay" min="1" max="31" value="1" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="renderMonthSearchResults()" title="Từ ngày">
+        <input type="number" id="monthSearchFromDay" aria-label="Từ ngày" min="1" max="31" value="1" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="renderMonthSearchResults()" title="Từ ngày">
         <span>–</span>
-        <input type="number" id="monthSearchToDay" min="1" max="31" value="31" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="renderMonthSearchResults()" title="Đến ngày">
+        <input type="number" id="monthSearchToDay" aria-label="Đến ngày" min="1" max="31" value="31" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="renderMonthSearchResults()" title="Đến ngày">
       </div>
     </div>
 

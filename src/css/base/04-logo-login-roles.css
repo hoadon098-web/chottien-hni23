@@ -231,6 +231,8 @@
       border: none;
       color: #64748b;
       padding: 3px 6px;
+      min-width: 30px;
+      min-height: 28px;
       font-size: 15px;
       line-height: 1;
       cursor: pointer;

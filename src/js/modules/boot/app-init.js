@@ -3,6 +3,7 @@
 import { isCloudOfflineUidVerified, renderAuthorizedAppView, shouldRequireCloudLoginGate, showCloudLoginGate } from "../cloud-sync/05-login-gate-signout.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { initCloudSyncOnBoot } from "../cloud-sync/14-push-manager-day-boot-p2.js";
+import { installDialogA11y } from "./dialog-a11y.js";
 import { hydrateDbFromIndexedDB, installClientErrorListeners, loadDB } from "../core/01-core-dialogs-state-p2.js";
 import { applyViettelLogos, sanitizeAndValidateDb } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -71,6 +72,7 @@ export function runLoadTimeSetup() {
   installOnlineListener();
   installOfflineListener();
   installSingleWriterTabGuard();
+  installDialogA11y();
 }
 
 // Khởi động app: nạp dữ liệu IndexedDB, kiểm tra đăng nhập Cloud, vẽ giao diện.

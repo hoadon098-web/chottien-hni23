@@ -349,7 +349,7 @@ export function renderDayStaffTableRowsHtml(tv) {
                     <span>Tổng thanh toán thẻ (BM)</span>
                     <div class="grp-hdr-btns">
                       ${renderCardPickGroupBtnHtml(tv)}
-                      <button type="button" class="btn-toggle-group" data-act-click="@stop togglePaymentGroup('bm')">
+                      <button type="button" class="btn-toggle-group" aria-expanded="${!!expandPaymentGroups.bm}" data-act-click="@stop togglePaymentGroup('bm')">
                         ${expandPaymentGroups.bm ? `▼ Thu gọn (${tv.bmCountBadge})` : `▶ Chi tiết (${tv.bmCountBadge})`}
                       </button>
                       ${expandPaymentGroups.bm ? tv.bmZeroToggleHtml : ""}
