@@ -13,10 +13,10 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, `html2canvas.min.js`, 4 biểu tượng `.png`)
   - `src/firebase.rules.src.json` → `src/firebase.rules.json` — Nguồn macro và bản Rules bảo mật chuẩn cho Firebase Realtime Database (`scripts/gen_firebase_rules.py` sinh đồng bộ vào `src/firebase.rules.json` + `firebase.rules.json`, và `build.py` tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
-- `worker/` — **Cloudflare Worker Gateway (`V21.3`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
-- `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 18 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
-- `tests/*.test.js` — Bộ **18 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `m7-pure-robustness`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
-- `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **13 file PWA** (10 file nền gồm `index.html`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` tải riêng khi cần; từ V22.3 `index.html` không nhúng lại bản gzip của 3 gói này, file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng để chạy offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 18 bộ Node unit test.
+- `worker/` — **Cloudflare Worker Gateway (`V23.2`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
+- `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 36 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
+- `tests/*.test.js` — Bộ **36 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `m7-pure-robustness`, `m9-fast-login`, `m10-opening-debt`, `m11` đến `m24`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
+- `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **14 file PWA** (11 file nền gồm `index.html`, `app-core.js`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` tải riêng khi cần; từ V22.3 `index.html` không nhúng lại bản gzip của 3 gói này, file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng để chạy offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 36 bộ Node unit test.
 - `firebase.rules.json` — Bản Rules xuất ra ở thư mục gốc để tiện copy/publish lên Firebase Console (đã bổ sung `notifySecrets`, `notifyQueue`, `notifySent`).
 - `HUONG_DAN_SU_DUNG.md` — Tài liệu hướng dẫn sử dụng chi tiết cho Nhân viên quầy, Quản lý cửa hàng và Admin (*tài liệu sống*: luôn cập nhật kèm mỗi khi thay đổi giao diện, nút bấm, phân quyền hoặc cách dùng).
 - `HUONG_DAN_NHAN_VIEN.md` — Bản hướng dẫn nhanh 1 trang để in/dán tại quầy cho Nhân viên.
@@ -35,7 +35,7 @@ Cài đặt dependencies 1 lần cho cả 4 thư mục Node (`tools/minify`, `to
 Các lệnh build và kiểm tra chất lượng:
 
 ```bash
-# 1. Build gói web_<APP_VERSION>/, gom worker/hni23-gateway.js, kiểm tra cú pháp/CSP & chạy 18 bộ Node unit test
+# 1. Build gói web_<APP_VERSION>/, gom worker/hni23-gateway.js, kiểm tra cú pháp/CSP & chạy 36 bộ Node unit test
 python3 build.py
 python3 build.py --minify   # Bản phát hành thu gọn JS bằng esbuild
 TZ=Asia/Ho_Chi_Minh node --test tests/*.test.js
@@ -115,6 +115,17 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`. **Từ V22.5, trước khi Enforce Realtime Database phải** thêm `"appCheckEnforced": true` vào `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; thiếu bước này thì app kết nối trước khi có mã App Check và bị từ chối.
 
+## Điểm mới V23.2
+
+Bản nâng chất lượng: tải nhanh hơn, dễ dùng bằng bàn phím và trình đọc màn hình, canh sao lưu đêm (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Tải trang:** phần lõi app tách ra `app-core.js`, nên `index.html` còn khoảng 81 KB (gzip). Font không còn chặn lúc hiện trang. Mạng yếu thì Service Worker mở bản đã lưu trên máy thay vì chờ.
+- **Khả năng truy cập:** mọi hộp thoại dùng được bằng bàn phím (`Tab` chạy trong hộp, `Esc` đóng, đóng xong trở về nút vừa bấm), ô nhập có nhãn, trang có tiêu đề và vùng rõ ràng (`boot/dialog-a11y.js`). E2E quét WCAG 2.2 bằng axe, 0 lỗi.
+- **Gateway canh sao lưu đêm:** đêm nào sao lưu R2 thiếu hoặc hỏng thì Worker tự chạy bù và nhắn Telegram (`worker/src/15-cron-backup-watch.js`). Header bảo mật gom về 1 file.
+- **CSS:** gỡ khai báo thừa và `!important` không cần (266 → 168), kiểu viết thẳng còn 9 chỗ.
+- **Kiểu dữ liệu:** mọi tham số trong app đều có kiểu. `typecheck.mjs` thêm tầng `noImplicitAny` cho toàn app, khóa số chữ `any` (`any-baseline.json`) và số chỗ chưa kiểm null (`null-baseline.json`), cả hai chỉ được giảm.
+- **Unit test:** thêm các bộ `m11` đến `m24`, độ phủ dòng cả app và Worker lên trên 98%, `coverage-baseline.json` khóa mức mới.
+
 ## Điểm mới V23.1
 
 Bản siết bảo mật đăng nhập và chặn sai công nợ đầu tháng (không đổi dữ liệu, không đổi cách tính tiền):
@@ -136,20 +147,6 @@ Bản tăng tốc lúc bấm Đăng nhập (không đổi dữ liệu, không đ
 - Hiệu ứng mở khóa rút từ 0,42 xuống 0,16 giây.
 - **Đo trên máy thử** (Firebase giả, trễ 60 ms mỗi lượt đọc, Gateway trả lời sau 600 ms), từ lúc bấm Đăng nhập tới khi vào bảng: Nhân viên 2,9 → 1,6 giây, lần sau trên cùng máy 0,8 giây; Quản lý 2,6 → 1,2 giây.
 
-## Điểm mới V22.5
-
-Bản tăng tốc đăng nhập và tải lại trang (không đổi cách tính tiền, không đổi dữ liệu trên Cloud):
-
-- **Mở app ngay khi máy chủ xác nhận quyền:** máy đã có số tháng này của đúng tài khoản và đúng vai trò thì vào bảng luôn (`onCloudAuthenticated` có thêm `onReady`), số mới tải và gộp ở nền. Trong lúc gộp, mọi thay đổi nằm trong hàng chờ, gộp xong mới đẩy (`cloudMergeHolds`), nên vẫn đúng thứ tự "tải về gộp trước, đẩy lên sau".
-- **Chỉ tải tháng hiện tại:** trước đây lần nào mở cũng tải 3 tháng. Tháng khác tải từ Cloud khi mở xem lần đầu trong phiên (`cloud-sync/10b-month-on-demand.js`, tín hiệu `cloudMonthNeeded`). Tháng cũ đã có trên máy vẫn giữ để xem khi mất mạng. Cloud chưa có tháng này (đầu tháng mới) thì vẫn đọc 3 tháng gần nhất để chép nhân sự.
-- **Tự lấy tồn cuối tháng trước** và hộp hỏi nhân sự đầu tháng lấy bản Cloud mới nhất của tháng trước trước khi tính / so sánh. Không tải được thì hỏi lại trước khi dùng số trên máy.
-- **Đọc cùng lúc:** các nhánh và các ngày đọc song song thay vì nối đuôi. Quản lý bỏ 2 nhánh bản chiếu cho NV (`dayPublic`, `daySlots`).
-- **App Check không còn chặn kết nối dữ liệu:** xin mã sau khi đã kết nối. Khi bật **Enforce** phải đặt `"appCheckEnforced": true` trong `src/config/cloud-config.json` và phát hành **trước** (xem mục App Check ở trên).
-- **Điện thoại / Safari:** bỏ bước tải khung đăng nhập popup của Google (`apis.google.com`) mà app không dùng (`skipFirebaseAuthPopupFrame`).
-- **Mạng chậm thì tự kết nối lại** (sau 1,5 / 3 / 6 / 12 / 30 giây), nối được là tự vào app. Quyền đã xác nhận mà số tải lâu quá 6 giây thì vẫn mở app và tải tiếp, không ngắt đồng bộ như trước.
-- **Đo trên máy thử** (dữ liệu giả 22 ngày/tháng, trễ mạng 60 ms mỗi lượt đọc): Nhân viên 5,9 → 0,9 giây; trễ 150 ms: 6,3 → 1,6 giây. Quản lý khi App Check mất 2 giây: 2,7 → 0,7 giây.
-- Unit test mới: `tests/m9-fast-login.test.js`.
-
 ## Lịch sử phiên bản cũ hơn
 
-Lịch sử phát hành từ `V22.1` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.
+Lịch sử phát hành từ `V22.5` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.

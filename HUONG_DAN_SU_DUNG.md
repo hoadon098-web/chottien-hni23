@@ -249,6 +249,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V23.2` | 12/2026 | App mở nhanh hơn, mạng yếu vẫn mở được bản đã lưu trên máy. Hộp thoại dùng được bằng bàn phím (`Tab`, `Esc`). Sao lưu đêm bị hỏng thì hệ thống tự chạy bù và nhắn Telegram. Cách dùng không đổi. |
 | `V23.1` | 12/2026 | Mật khẩu Cloud đặt mới từ **8 ký tự** (mật khẩu cũ vẫn dùng được). Ngày 1 là ngày nghỉ mà **tồn tháng trước** trống hoặc lệch thì mục IV báo và có nút **⚡ Lấy lại tồn tháng trước**. Ngày 01/01, 30/4, 01/5, 02/9 chưa đánh dấu nghỉ thì có nút **📅 Đặt là ngày nghỉ lễ**. |
 | `V23.0` | 12/2026 | Bấm Đăng nhập vào bảng nhanh hơn, nhất là máy đã từng đăng nhập bằng tên đó. Cách dùng không đổi. |
 | `V22.5` | 12/2026 | Đăng nhập và tải lại trang nhanh hơn nhiều: vào bảng ngay, số mới tải ở nền. Mở app chỉ tải tháng này; chọn tháng khác thì app tải tháng đó. Mạng chậm thì app tự kết nối lại, không cần đăng nhập lại. |

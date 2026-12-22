@@ -4,8 +4,8 @@
   "files": {
     "worker/src/07-cron-eod.js": 450,
     "modules/pure/data-sanitize.js": 449,
-    "modules/pure/report-text.js": 447,
     "modules/pure/sync-conflicts.js": 441,
+    "modules/pure/report-text.js": 439,
     "worker/src/11-backup-r2.js": 436,
     "modules/pure/sync-merge.js": 434,
     "modules/data-mutations/05-money-calc-input.js": 433,
