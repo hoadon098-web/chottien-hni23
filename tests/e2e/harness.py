@@ -1845,11 +1845,19 @@ def _dispatch_mock_gateway_post(
                     "error": "INVALID_ALIAS_KEY",
                     "message": "Khóa tra cứu không hợp lệ.",
                 }
-            node = ns_obj.get_tree(f"stores/{store_id}/loginAlias/{alias_key}")
-            em = node.get("email") if isinstance(node, dict) else None
-            if isinstance(em, str) and re.match(r"^[a-z0-9._-]+@hni23[.]local$", em, re.I):
-                return 200, {"ok": True, "email": em}
-            return 200, {"ok": False, "error": "ALIAS_NOT_FOUND"}
+            # V23.0: kèm loginKey thì dò cả 3 kiểu khóa trong 1 yêu cầu (như worker/src/12-auth-appcheck.js)
+            login_key = str(body.get("loginKey") or "").strip()
+            keys = [alias_key]
+            if login_key:
+                h = hashlib.sha256(f"hni23_alias_v1|{store_id.upper()}|{login_key}".encode()).hexdigest()[:32]
+                keys += [f"h_{h}", login_key]
+            extra = {"all": True} if login_key else {}
+            for k in keys:
+                node = ns_obj.get_tree(f"stores/{store_id}/loginAlias/{k}")
+                em = node.get("email") if isinstance(node, dict) else None
+                if isinstance(em, str) and re.match(r"^[a-z0-9._-]+@hni23[.]local$", em, re.I):
+                    return 200, {"ok": True, "email": em, **({"aliasKey": k} if login_key else {}), **extra}
+            return 200, {"ok": False, "error": "ALIAS_NOT_FOUND", **extra}
 
     auth_hdr = headers.get("authorization") or headers.get("Authorization") or ""
     caller_uid, auth_time_ms, malformed_auth = _parse_mock_auth(auth_header=auth_hdr)

@@ -979,7 +979,8 @@ test("M4-1: App Check conditional loading + Gateway X-Firebase-AppCheck retry + 
   `);
   const resolved = await sb.resolveLoginEmail("phuong", "Temp123");
   assert.equal(resolved.email, "phuong.t12@hni23.local");
-  assert.equal(fetchReqs.length, 2);
+  // V23.0: Gateway bản cũ (không trả all: true) -> hỏi khóa đầu, rồi hỏi các khóa còn lại cùng lúc
+  assert.equal(fetchReqs.length, 3);
   assert.equal(fetchReqs[0].headers["Authorization"], undefined);
   assert.ok(fetchReqs[0].headers["X-Firebase-AppCheck"]);
 

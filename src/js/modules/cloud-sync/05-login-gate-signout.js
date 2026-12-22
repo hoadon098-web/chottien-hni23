@@ -186,5 +186,5 @@ export function unlockCloudLoginGateSmooth(applyAppLockAfter) {
     }
     ensureStaffIdentityVerifiedOnView();
     setTimeout(() => document.body.classList.remove("app-just-unlocked"), 600);
-  }, 420));
+  }, 160));
 }

@@ -12,9 +12,10 @@ import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudDeniedKeys, cloudFo
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudServerRoleChecked, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
-import { stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
+import { loginGatewayBase, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
 import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { clearAllowPayloadMatchSelfDeletes, getCloudNowMs } from "./01-cloud-config-core.js";
+import { getCloudAppCheckSiteKey, getFirebaseAppCheckToken } from "./02-firebase-sdk-session.js";
 import { buildCloudDayNode, loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
 import { initFirebaseInstance, saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { clearWebBrowserCacheOnSignOut } from "./05-login-gate-signout-p2.js";
@@ -305,6 +306,26 @@ async function runBootAuth(notifyBoot, attempt) {
   notifyBoot(verifiedOk);
 }
 
+// V23.0: đang hiện form đăng nhập thì mở sẵn kết nối dữ liệu, rồi xin sẵn mã App Check nếu lát nữa cần gửi cho Gateway.
+// Phải kết nối TRƯỚC khi bật App Check: bật rồi thì Firebase chờ mã mới kết nối.
+function warmUpCloudForLogin() {
+  if (!fbDb) return;
+  const cfg = getSavedCloudConfig();
+  let done = false;
+  try {
+    const ref = fbDb.ref(".info/connected");
+    const onConnected = (/** @type {FbDataSnapshot} */ snap) => {
+      if (done || !snap.val()) return;
+      done = true;
+      setTimeout(() => { try { ref.off("value", onConnected); } catch (e) { swallow(e, "14-push-manager-day-boot:warm-off"); } }, 0);
+      if (getCloudAppCheckSiteKey(cfg) && loginGatewayBase(cfg)) {
+        getFirebaseAppCheckToken(false).catch(e => { swallow(e, "14-push-manager-day-boot:warm-ac"); });
+      }
+    };
+    ref.on("value", onConnected);
+  } catch (e) { swallow(e, "14-push-manager-day-boot:warm"); }
+}
+
 /**
  * @param {(ok: boolean | null) => void} [onFirstAuth]
  */
@@ -339,6 +360,7 @@ export function attachCloudAuthStateListener(onFirstAuth) {
       if (shouldRequireCloudLoginGate() && !cloudManualSignInInProgress) {
         if (bootDone) clearWebBrowserCacheOnSignOut();
         showCloudLoginGate(false, undefined);
+        warmUpCloudForLogin();
       }
       notifyBoot(false);
     }

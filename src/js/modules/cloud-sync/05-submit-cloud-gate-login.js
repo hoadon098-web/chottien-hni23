@@ -6,7 +6,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudManualSignInInProgress, cloudReadDenied, cloudUser, fbAuth, fbAuthUnsubscribe, isCloudGateUnlocking, setCloudAuthAttemptSeq, setCloudBootBranchesChecked, setCloudLastSyncedMap, setCloudManualSignInInProgress, setCloudReadDenied, setCloudUser } from "../state/cloud-sync.js";
 import { cloudAccountLocked, cloudServerRole, cloudServerRoleChecked, setCloudAccountLocked, setCloudRoleFetchFailed, setCloudServerRole, setCloudServerRoleChecked } from "../state/undo-auth-admin.js";
-import { signInWithLoginId, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
+import { forgetDirectLoginIds, signInWithLoginId, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
 import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { applySafeFirebasePersistence, formatFirebaseAuthErrorVN, isAppCheckEnforced } from "./02-firebase-sdk-session.js";
@@ -144,6 +144,7 @@ export async function submitCloudGateLogin() {
       }
     }
     if (cloudReadDenied || (authRes && authRes.denied)) {
+      forgetDirectLoginIds();
       const uidTxt = (authRes && authRes.uid) || (cloudUser && cloudUser.uid) || signedUid || "";
       if (cloudAuthAttemptSeq === myLoginSeq) setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
       try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "05-login-gate-signout:309"); }

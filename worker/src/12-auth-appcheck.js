@@ -6,6 +6,7 @@ import { getDbBaseUrl, getGoogleAccessToken, rtdbCasUpdate, rtdbRequest, rtdbReq
 export const ALIAS_KEY_RE = /^(?:p_[0-9a-f]{40}|h_[0-9a-f]{32}|[a-z0-9,_-]{3,30})$/;
 export const APP_CHECK_JWKS_DEFAULT_URL = "https://firebaseappcheck.googleapis.com/v1/jwks";
 
+const LOGIN_KEY_RE = /^[a-z0-9,_-]{3,30}$/;
 const ALIAS_RATE_CACHE_MAX = 2000;
 const APP_CHECK_JWKS_MIN_TTL_MS = 60000;
 const APP_CHECK_JWKS_MAX_TTL_MS = 21600000;
@@ -180,6 +181,14 @@ export async function handleResolveAlias(request, env, deps) {
     return jsonResponse({ ok: false, error: "INVALID_ALIAS_KEY", message: "Khóa tra cứu không hợp lệ." }, 400, request, env);
   }
 
+  // V23.0: app gửi kèm loginKey (tên đăng nhập dạng khóa) để dò cả 3 kiểu khóa trong 1 yêu cầu thay vì 3 yêu cầu nối đuôi.
+  // Khóa h_ do Gateway tự băm từ chính loginKey, nên 1 yêu cầu chỉ dò được 1 tên đăng nhập; giới hạn tần suất tính theo loginKey.
+  const loginKey = body.loginKey === undefined ? "" : (typeof body.loginKey === "string" ? body.loginKey.trim() : "?");
+  if (loginKey && !LOGIN_KEY_RE.test(loginKey)) {
+    return jsonResponse({ ok: false, error: "INVALID_ALIAS_KEY", message: "Khóa tra cứu không hợp lệ." }, 400, request, env);
+  }
+  const rateKey = loginKey || aliasKey;
+
   const nowMs = getNowMs(deps);
   const windowMs = parsePositiveInt(env && env.ALIAS_RATE_LIMIT_WINDOW_MS, 300000);
   const maxPerIp = parsePositiveInt(env && env.ALIAS_RATE_LIMIT_MAX, 30);
@@ -187,7 +196,7 @@ export async function handleResolveAlias(request, env, deps) {
   const clientIp = getClientIp(request);
 
   const ipCacheKey = `ip|${clientIp}`;
-  const akCacheKey = `${storeId}|ak|${aliasKey}`;
+  const akCacheKey = `${storeId}|ak|${rateKey}`;
   const ipRate = peekIsolateAliasRate(ipCacheKey, maxPerIp, windowMs, nowMs);
   const akRate = peekIsolateAliasRate(akCacheKey, maxPerAlias, windowMs, nowMs);
   if (!ipRate.allowed || !akRate.allowed) {
@@ -218,7 +227,7 @@ export async function handleResolveAlias(request, env, deps) {
 
   const [ipHashHex, akHashHex] = await Promise.all([
     sha256Hex(`alias_rl|ip|${storeId}|${clientIp}`),
-    sha256Hex(`alias_rl|ak|${storeId}|${aliasKey}`)
+    sha256Hex(`alias_rl|ak|${storeId}|${rateKey}`)
   ]);
   const ipShard = `ip_${ipHashHex.slice(0, 16)}`;
   const akShard = `ak_${akHashHex.slice(0, 16)}`;
@@ -305,14 +314,20 @@ export async function handleResolveAlias(request, env, deps) {
   }
   bumpIsolateAliasRate(akCacheKey, windowMs, nowMs);
 
-  const node = await rtdbRequest(env, accessToken, `stores/${storeId}/loginAlias/${aliasKey}`, null, deps);
-  const email = node && typeof node === "object" && typeof node.email === "string"
-    ? node.email.trim().toLowerCase()
-    : "";
-  if (email && email.length <= 80 && /^[a-z0-9._-]+@hni23\.local$/.test(email)) {
-    return jsonResponse({ ok: true, email }, 200, request, env);
+  const keys = [aliasKey];
+  if (loginKey) keys.push("h_" + (await sha256Hex(`hni23_alias_v1|${storeId.toUpperCase()}|${loginKey}`)).slice(0, 32), loginKey);
+  const nodes = await Promise.all(keys.map(k => rtdbRequest(env, accessToken, `stores/${storeId}/loginAlias/${k}`, null, deps)));
+  const all = loginKey ? { all: true } : {}; // báo cho app biết đã dò đủ các kiểu khóa
+  for (let i = 0; i < keys.length; i++) {
+    const node = nodes[i];
+    const email = node && typeof node === "object" && typeof node.email === "string"
+      ? node.email.trim().toLowerCase()
+      : "";
+    if (email && email.length <= 80 && /^[a-z0-9._-]+@hni23\.local$/.test(email)) {
+      return jsonResponse({ ok: true, email, ...(loginKey ? { aliasKey: keys[i] } : {}), ...all }, 200, request, env);
+    }
   }
-  return jsonResponse({ ok: false, error: "ALIAS_NOT_FOUND" }, 200, request, env);
+  return jsonResponse({ ok: false, error: "ALIAS_NOT_FOUND", ...all }, 200, request, env);
 }
 
 // ==================== Firebase App Check tùy chọn ====================

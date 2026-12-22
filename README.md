@@ -115,6 +115,17 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`. **Từ V22.5, trước khi Enforce Realtime Database phải** thêm `"appCheckEnforced": true` vào `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; thiếu bước này thì app kết nối trước khi có mã App Check và bị từ chối.
 
+## Điểm mới V23.0
+
+Bản tăng tốc lúc bấm Đăng nhập (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Dò tên đăng nhập trong 1 yêu cầu:** trước đây app hỏi Gateway 3 lần nối đuôi nhau (khóa `p_`, `h_`, tên thường) rồi mới kiểm tra mật khẩu. Nay `POST /api/auth/resolve-alias` nhận thêm `loginKey`, Gateway tự dò cả 3 kiểu và tính giới hạn tần suất theo tên đăng nhập. Gateway bản cũ vẫn dùng được. Không có Gateway thì đọc 3 khóa trên Firebase cùng lúc.
+- **Máy từng đăng nhập bằng tên đó:** vào thẳng, không dò nữa (lưu tên đã băm, `hni23_direct_login_ids_v1`). Sai mật khẩu hoặc bị từ chối quyền thì dò lại như thường.
+- **Hiện form đăng nhập là mở sẵn kết nối dữ liệu** và xin sẵn mã App Check (khi có Gateway), nên bấm Đăng nhập không phải chờ hai việc này.
+- **Gateway không trả lời sau 5 giây** thì dò thẳng trên Firebase.
+- Hiệu ứng mở khóa rút từ 0,42 xuống 0,16 giây.
+- **Đo trên máy thử** (Firebase giả, trễ 60 ms mỗi lượt đọc, Gateway trả lời sau 600 ms), từ lúc bấm Đăng nhập tới khi vào bảng: Nhân viên 2,9 → 1,6 giây, lần sau trên cùng máy 0,8 giây; Quản lý 2,6 → 1,2 giây.
+
 ## Điểm mới V22.5
 
 Bản tăng tốc đăng nhập và tải lại trang (không đổi cách tính tiền, không đổi dữ liệu trên Cloud):
@@ -148,22 +159,6 @@ Bản dọn CSS / giao diện tận gốc (không đổi dữ liệu, không đ�
 - **Cách kiểm giao diện giữ nguyên:** dựng bản V22.3 và V22.4, chạy cùng một luồng trên app thật (QL, nạp 4 file báo cáo mẫu, khổ 1366 và 390; ngày trống, bảng tổng hợp sau nạp, ngày có số liệu, menu tính năng; mỗi trạng thái thêm hộp thoại mở, nút nổi, vai trò NV, chế độ in), so toàn bộ `getComputedStyle` của khoảng 2.700 phần tử kể cả `::before` / `::after`. Kết quả khớp hết, chỉ lệch khung hình của hiệu ứng đang chạy (chuông rung, nút nhấp nháy). Bài axe-core T9-03 / T9-04 đạt.
 - **Dung lượng:** `index.html` 417 → 421 KB gzip (+4 KB cho `utilities.css`), vẫn dưới ngân sách 450 KB.
 - **CSP `style-src` vẫn để `'unsafe-inline'`:** bỏ được cần viết lại phần in (biên bản bàn giao tạo thẻ `<style>` theo khổ giấy, in PDF chép CSS vào khung in) và công cụ tờ rơi sang `CSSStyleSheet`, cùng 115 kiểu theo dữ liệu sang CSSOM. Rủi ro hỏng bản in cao, lợi ích bảo mật thấp vì `script-src` đã khóa chặt (không có `'unsafe-inline'`), nên để thành việc riêng.
-
-## Điểm mới V22.3
-
-Bản giảm dung lượng và dọn mã (không đổi dữ liệu, không đổi cách tính tiền, giao diện giữ nguyên):
-
-- **`index.html` nhẹ hơn 30%:** từ 598 KB còn 417 KB sau nén gzip. Trước đây `index.html` nhúng thêm bản gzip + base64 của 3 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, khoảng 180 KB). Trình duyệt tải phần này mỗi lần mở trang nhưng web không bao giờ dùng, vì web luôn nạp file `chunk-*.js` riêng. Nay `index.html` bỏ phần nhúng này. Riêng file `index.html` do nút **Tải bộ file đưa lên Web** xuất ra vẫn được nhúng lại (`embedChunksForStandalone`), nên mở file này một mình qua `file://` vẫn chạy như trước.
-- **Ngân sách dung lượng (`tools/size-budget.json`):** `index.html` hạ từ 610 000 xuống **450 000** byte gzip để khóa mức mới. `chunk-export.js` nâng từ 41 000 lên **43 000**, vì khối này chứa thêm hàm nhúng khối cho file HTML đơn lẻ và trước đó đã sát mức trần (40 087).
-- **CSS bớt 13 chỗ `!important` (282 → 269) và 8 nhóm selector lặp (19 → 11):**
-  - Chỉ sửa khi không làm đổi kiểu hiển thị nào. Cách kiểm: so toàn bộ thuộc tính `getComputedStyle` của mọi phần tử, kể cả `::before` / `::after`, trước và sau khi sửa. Kiểm trên app thật có dữ liệu ngày (QL, khổ 1366 và 390, có hộp thoại, nút nổi, vai trò NV, chế độ in).
-  - Phần lớn `!important` còn lại là cần thiết, vì chúng đè lên:
-    - kiểu ghi thẳng `style="..."` trong template;
-    - thuộc tính JS gán trực tiếp;
-    - quy tắc in;
-    - trạng thái chỉ có khi đang thao tác (kéo thả file, ô đang sửa công thức, trạng thái Cloud…).
-  - Thử bỏ hàng loạt đã làm sai màu nút mở mục (bài axe-core T9-03 bắt được), nên chỉ giữ 13 chỗ đã chứng minh an toàn.
-- **Tên ngoài khối module trên `window` gom về 1 chỗ (72 → 7):** `core/app-globals.js` là nơi duy nhất đọc `window.firebase` và các cờ đổi cửa hàng (`firebaseSdk()`, `isStoreSwitching()`, `isCloudBlockedByStoreSwitch()`, `getStoreSwitchResult()`, `getStoreSwitchError()`, `isAutoLockDisabledForTest()`). Firebase SDK có kiểu đầy đủ (`FbNamespace` trong `tools/lint/types/firebase-compat.d.ts`). Luật I của `architecture.mjs` chặn module khác đọc thẳng các tên này.
 
 ## Lịch sử phiên bản cũ hơn
 

@@ -1,4 +1,4 @@
-# HNI23 Cloudflare Worker Gateway (`V22.5`)
+# HNI23 Cloudflare Worker Gateway (`V23.0`)
 
 Worker miễn phí chạy trên Cloudflare Workers (đã cài sẵn cấu hình mặc định của project `chot-tien-hni23`, cửa hàng `HNI23`, tổng kết Ca 1 `16:00` và tổng kết cuối ngày `22:30` giờ Việt Nam `UTC+7`), đóng vai trò lớp trung gian bảo mật cho **Chốt Tiền HNI23**:
 
@@ -12,7 +12,7 @@ Worker miễn phí chạy trên Cloudflare Workers (đã cài sẵn cấu hình 
      - Secret `ZALO_WEBHOOK_SECRET` của Worker chỉ được gửi kèm `ZALO_WEBHOOK_URL` cũng cài trên Worker. URL webhook do cửa hàng tự điền phải là `https://` và chỉ dùng secret lưu trong `notifySecrets` của cửa hàng.
    - `scheduled()` Cron Trigger (`*/15 * * * *`): Tự động chạy theo múi giờ Việt Nam (`UTC+7`) dù không ai mở trình duyệt: tổng kết Ca 1 lúc `16:00`, tổng kết cuối ngày lúc `22:30` (kèm gửi bù từ `07:00` sáng hôm sau nếu lỗi), báo cáo tuần vào sáng Thứ Hai từ `08:00`, và sao lưu hằng đêm lên R2 trong khung `03:00–03:59`.
 3. **Tra cứu bí danh đăng nhập & xác thực Firebase App Check tùy chọn**
-   - `POST /api/auth/resolve-alias`: Tra cứu khóa bí danh (`p_*`, `h_*`, hoặc tên ngắn) sang email nội bộ `@hni23.local` mà không cần mở danh sách `loginAlias`. Giới hạn tần suất 2 tầng (bộ nhớ isolate theo IP toàn cục + CAS trên RTDB theo shard 64-bit), kiểm tra cửa hàng tồn tại / `ALLOWED_STORE_IDS` để tránh ghi rác `aliasRate` cho `storeId` giả.
+   - `POST /api/auth/resolve-alias`: Tra cứu khóa bí danh (`p_*`, `h_*`, hoặc tên ngắn) sang email nội bộ `@hni23.local` mà không cần mở danh sách `loginAlias`. Kèm `loginKey` (V23.0) thì dò cả 3 kiểu khóa của 1 tên đăng nhập trong 1 yêu cầu, trả thêm `aliasKey` và `all: true`. Giới hạn tần suất 2 tầng (bộ nhớ isolate theo IP toàn cục + CAS trên RTDB theo shard 64-bit), kiểm tra cửa hàng tồn tại / `ALLOWED_STORE_IDS` để tránh ghi rác `aliasRate` cho `storeId` giả.
    - `APP_CHECK_ENFORCE`: Hỗ trợ `strict` (mặc định khi có `FIREBASE_PROJECT_NUMBER`), `soft`/`optional`, hoặc tắt tường minh bằng `false`/`0`/`off`.
 
 ## Mã nguồn (từ V18.3)
