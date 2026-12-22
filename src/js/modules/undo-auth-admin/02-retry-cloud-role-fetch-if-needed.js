@@ -33,15 +33,15 @@ export async function startAccountWatchers(storeId) {
   acctWatchRoleRef.on("value", snap => {
     const v = String(snap.val() || "").trim().toLowerCase();
     if (v.indexOf("off:") === 0) {
-      try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:340"); }
+      try { clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:340"); }
       signOutFirebaseCloud("⏸ Tài khoản của bạn vừa bị ADMIN TẠM KHÓA.\nĐã đăng xuất trên máy này.");
       return;
     }
     if (!v) {
       if (acctWatchBaselineRole) {
-        try { if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:346"); }
+        try { clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:346"); }
         signOutFirebaseCloud("⛔ Tài khoản của bạn vừa bị THU QUYỀN.\nĐã đăng xuất trên máy này.");
-      } else if (acctWatchRoleFailed && typeof retryCloudRoleFetchIfNeeded === "function") {
+      } else if (acctWatchRoleFailed) {
         retryCloudRoleFetchIfNeeded();
       }
       return;
@@ -49,7 +49,7 @@ export async function startAccountWatchers(storeId) {
     if (acctWatchRoleFailed) {
       setAcctWatchBaselineRole(v);
       setAcctWatchRoleFailed(false);
-      if (cloudRoleFetchFailed && typeof retryCloudRoleFetchIfNeeded === "function") retryCloudRoleFetchIfNeeded();
+      if (cloudRoleFetchFailed) retryCloudRoleFetchIfNeeded();
       return;
     }
     if (v === acctWatchBaselineRole) return;
@@ -67,31 +67,29 @@ export async function retryCloudRoleFetchIfNeeded() {
   setRetryRoleFetchInFlight(true);
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
-    const prevVerifiedRole = (typeof getStoredCloudVerifiedRole === "function") ? getStoredCloudVerifiedRole(storeId) : "";
+    const prevVerifiedRole = getStoredCloudVerifiedRole(storeId);
     const role = await fetchCloudServerRole(storeId);
     if (!cloudUser) return;
     if (cloudAccountLocked) {
-      if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid();
+      clearStoredCloudVerifiedUid();
       await signOutFirebaseCloud("⏸ Tài khoản này đang bị ADMIN TẠM KHÓA.\nLiên hệ Admin để mở lại.");
       return;
     }
     if (!cloudRoleFetchFailed && !role) {
       let deniedOrRevoked = !!(prevVerifiedRole && (prevVerifiedRole === "region" || prevVerifiedRole === "manager" || prevVerifiedRole === "staff"));
-      if (!deniedOrRevoked && typeof readCloudStoreBranches === "function") {
+      if (!deniedOrRevoked) {
         try {
           const b = await readCloudStoreBranches(storeId, { recentOnly: true });
           if (!b || b.monthsDenied) deniedOrRevoked = true;
         } catch {
           deniedOrRevoked = true;
         }
-      } else if (!deniedOrRevoked && typeof shouldRequireCloudLoginGate === "function" && shouldRequireCloudLoginGate()) {
-        deniedOrRevoked = true;
       }
       if (deniedOrRevoked) {
-        if (typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid();
+        clearStoredCloudVerifiedUid();
         const uidTxt = (cloudUser && cloudUser.uid) ? cloudUser.uid : "";
         await signOutFirebaseCloud("⛔ Tài khoản của bạn chưa được cấp quyền hoặc vừa bị THU QUYỀN.\nĐã đăng xuất trên máy này.");
-        if (typeof shouldRequireCloudLoginGate === "function" && shouldRequireCloudLoginGate() && typeof showCloudLoginGate === "function") {
+        if (shouldRequireCloudLoginGate()) {
           showCloudLoginGate(false, `⛔ Tài khoản chưa được Quản lý cấp quyền trên Firebase. Gửi mã UID này cho Quản lý: ${uidTxt}`);
         }
         return;
@@ -103,14 +101,14 @@ export async function retryCloudRoleFetchIfNeeded() {
     if (!cloudRoleFetchFailed && role) {
       setAcctWatchBaselineRole(role);
       setAcctWatchRoleFailed(false);
-      if (typeof setStoredCloudVerifiedUid === "function") setStoredCloudVerifiedUid(cloudUser.uid, storeId, role);
-      if ((role === "manager" || role === "region" || isPinnedPersonalStaffAccount()) && typeof closeStaffErpUnlockModal === "function") {
+      setStoredCloudVerifiedUid(cloudUser.uid, storeId, role);
+      if ((role === "manager" || role === "region" || isPinnedPersonalStaffAccount())) {
         closeStaffErpUnlockModal(true);
       }
-      if (typeof attachCloudRealtimeListeners === "function") attachCloudRealtimeListeners();
+      attachCloudRealtimeListeners();
       updateCloudStatusUI();
-      if (typeof renderTabs === "function") renderTabs();
-      if (typeof renderApp === "function") renderApp();
+      renderTabs();
+      renderApp();
       showQuickToast("✅ Đã xác nhận lại quyền tài khoản sau khi có mạng!");
     }
   } catch (e) { swallow(e, "05-admin-accounts-roles:115"); } finally {

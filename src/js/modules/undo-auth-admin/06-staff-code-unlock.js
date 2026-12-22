@@ -70,7 +70,7 @@ export function lockStaffSelfEditNow(silent) {
   staffSelfEditCtx.mandatoryOpen = false;
   try { sessionStorage.removeItem(STAFF_SESSION_ERP_KEY); } catch (e) { swallow(e, "06-staff-code-unlock:157"); }
   if (isRealStaffAccount()) {
-    if (typeof detachStaffActiveSlotListeners === "function") detachStaffActiveSlotListeners();
+    detachStaffActiveSlotListeners();
     try { persistDbToLocalStorage(); } catch (e) { swallow(e, "06-staff-code-unlock:160"); }
   }
   const modal = document.getElementById("staffErpUnlockModal");

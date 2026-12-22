@@ -79,7 +79,7 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
       else anyMutatedMidPush = true;
     });
     try { clearStaffPendingSlots(item.mk, item.dk, confirmedSlots); } catch (e) { swallow(e, "13-push-staff:233"); }
-    const remPend = (typeof readStaffPendingSlots === "function") ? (readStaffPendingSlots()[`${item.mk}/${item.dk}`] || []) : [];
+    const remPend = (readStaffPendingSlots()[`${item.mk}/${item.dk}`] || []);
     if (itemSkippedHydrating || anyMutatedMidPush || remPend.length > 0) {
       cloudPendingDirtyKeys.add(item.key);
       setCloudPushNeedsRetry(true);

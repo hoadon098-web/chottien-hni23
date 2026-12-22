@@ -53,7 +53,7 @@ export async function managerDedupeCkDv(dayNum) {
   pushUndoState(`Gỡ ${nNow} khoản CK DV trùng mã (Ngày ${dayNum})`, null, dayNum);
   const r = dedupeCkDvReportItems(d);
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   if (r.changedSlots && r.changedSlots.length) clearMgrTouchedStaffOverlays(targetMk, dayNum, r.changedSlots);
   addDayActivityLog(dayNum, `🏦 Gỡ ${r.removed} khoản CK DV trùng mã giao dịch (−${fmt(r.removedAmt)}đ) → BC ${fmt(d.ckDvReport.total)}đ`);
   saveDB(mergeInv ? [`${targetMk}/day/${dayNum}`, `${targetMk}/meta`] : `${targetMk}/day/${dayNum}`);
@@ -120,7 +120,7 @@ export async function managerAssignCk(dayNum, id, el) {
   d.ckClaims[slot].push(id);
   d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) + amt);
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [...others, slot]);
   addDayActivityLog(dayNum, `🏦 QL gán khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""})${others.length ? " từ " + others.map((/** @type {string} */ s) => getDayStaffName(m, dayNum, s)).join(", ") : ""} → ${name}`);
@@ -181,7 +181,7 @@ export async function toggleMyCkClaim(dayNum, id, el) {
   if (!Array.isArray(d.vals.ck_dv)) d.vals.ck_dv = Array(9).fill(0);
   d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) + (mine ? -amt : amt));
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   addDayActivityLog(dayNum, `🏦 ${name} ${mine ? "bỏ chọn" : "chọn"} khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""}) → CK DV = ${fmt(d.vals.ck_dv[slot])}đ`);
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);

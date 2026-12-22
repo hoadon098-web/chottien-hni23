@@ -38,7 +38,7 @@ export function getStaffEditBlockReason(dayNum, optSlot) {
   if (optSlot !== undefined && optSlot !== null && Number(optSlot) !== activeSlot) {
     return { code: "wrong_slot", msg: "🔒 Bạn chỉ được chỉnh sửa số liệu ở cột của chính mình!" };
   }
-  if (!(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())) {
+  if (!(isManagerActingAsStaff())) {
     const dr = getStaffDayEditRestriction(currentYear, currentMonth, dayNum);
     if (!dr.allowed) {
       return { code: dr.code, msg: "🔒 " + dr.msg };
@@ -62,7 +62,7 @@ export function recordStaffPendingFromDirty(dirtyHint) {
         if (!isValidMonthKey(mk) || !m || !m.days) return;
         for (let di = 1; di <= 31; di++) {
           const s = getActiveStaffSelfEditIdx(mk, di);
-          if (s < 0 || !m.days[di] || typeof extractStaffSlotSlice !== "function") continue;
+          if (s < 0 || !m.days[di]) continue;
           const curSl = JSON.stringify(extractStaffSlotSlice(m.days[di], s));
           const bStr = (typeof cloudLastSyncedMap === "object" && cloudLastSyncedMap) ? cloudLastSyncedMap[`${mk}/day/${di}`] : null;
           const refDay = bStr ? JSON.parse(bStr) : createEmptyDay();

@@ -173,7 +173,7 @@ export function reassignCardItem(itemId) {
   }
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [staffIdx, targetIdx]);
   addDayActivityLog(dayNum, `⇄ Gán khoản thẻ ${fmt(amt)}đ từ ${getDayStaffName(m, dayNum, staffIdx)} → ${getDayStaffName(m, dayNum, targetIdx)}`);

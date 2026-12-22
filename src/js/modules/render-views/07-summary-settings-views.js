@@ -48,7 +48,7 @@ export function setSummaryRange(from, to) {
   let f = Math.trunc(Number(from)), t = Math.trunc(Number(to));
   if (!Number.isInteger(f) || !Number.isInteger(t)) { setSummaryRangeSel(null); }
   else { if (f > t) { const x = f; f = t; t = x; } setSummaryRangeSel({ mk, from: f, to: t }); }
-  if (typeof renderSummaryPopupContent === "function") renderSummaryPopupContent();
+  renderSummaryPopupContent();
 }
 /** @param {"from" | "to"} which @param {string} val */
 export function onSummaryRangeSelect(which, val) {

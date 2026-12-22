@@ -39,7 +39,7 @@ export function exportExcelOfflineVerified() {
   const m = ensureMonth();
   let auditRows = `<Row>${["Ngày","Thứ","TM Bán máy","TM Dịch vụ","Chốt tiền","Tiền nộp NV","Chênh lệch","CK DV (NV)","CK DV (BC)","Lệch CK DV","Kê tiền nộp","Ghi chú"].map(h=>xmlCell(h,"String","H")).join("")}</Row>`;
   let daySheets = "";
-  const auditCarriedMap = (typeof getDebtMergeCarriedMap === "function") ? getDebtMergeCarriedMap() : {};
+  const auditCarriedMap = getDebtMergeCarriedMap();
 
   for (let i = 1; i <= 31; i++) {
     const c = calcDay(i);
@@ -67,7 +67,7 @@ export function exportExcelOfflineVerified() {
 
     auditRows += `<Row>${xmlCell("Ngày "+i)}${xmlCell(c.meta.dowText)}${xmlCell(c.tongBM,"Number","N")}${xmlCell(c.tongDV,"Number","N")}${xmlCell(c.tongChot,"Number","N")}${xmlCell(c.tongNopNV,"Number","N")}${xmlCell(c.tongDiffNV,"Number","N")}${xmlCell(ckManual,"Number","N")}${hasCkRep?xmlCell(ckRepTotal,"Number","N"):xmlCell("")}${hasCkRep?xmlCell(ckDiff,"Number","N"):xmlCell("")}${xmlCell(spStatus)}${xmlCell(auditNoteCombined,"String","Wrap")}</Row>`;
     const visIdx = getVisibleStaffIndices(i).slice();
-    const pendCardArr = (typeof getPendingCardAdjByStaff === "function") ? getPendingCardAdjByStaff(d) : Array(9).fill(0);
+    const pendCardArr = getPendingCardAdjByStaff(d);
     if (!isStExcel) {
       for (let s = 6; s <= 8; s++) {
         if (!visIdx.includes(s) && ((Number(pendCardArr[s]) || 0) !== 0 || (Number(c.bmCash[s]) || 0) !== 0)) visIdx.push(s);

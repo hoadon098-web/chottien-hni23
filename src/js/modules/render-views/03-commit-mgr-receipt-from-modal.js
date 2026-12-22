@@ -42,7 +42,7 @@ export async function commitMgrReceiptFromModal(dayNum) {
   }
   if (btn) btn.disabled = true;
   try {
-    const devOk = (typeof finishDayDeviceCheck === "function") ? await finishDayDeviceCheck(dayN) : true;
+    const devOk = await finishDayDeviceCheck(dayN);
     if (!devOk) {
       if (btn && btn.isConnected) {
         btn.dataset.armed = "";

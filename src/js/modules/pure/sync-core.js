@@ -181,9 +181,7 @@ export function extractDayForCloud(dayObj) {
           const ov = dayObj.dayStaffOverrides[sk];
           if (ov && typeof ov === "object" && ov.name && String(ov.name).trim()) {
             const ovErp = cleanTextCap(dedupeCsvTokens(ov.erpCode || ""), 60);
-            const ovHashes = (typeof buildStaffErpHashes === "function")
-              ? buildStaffErpHashes(ovErp, ov.erpHashes)
-              : (Array.isArray(ov.erpHashes) ? ov.erpHashes : []);
+            const ovHashes = buildStaffErpHashes(ovErp, ov.erpHashes);
             /** @type {HniStaff} */
             const ovOut = {
               name: cleanTextCap(String(ov.name).trim(), 40),
@@ -252,9 +250,7 @@ export function extractMonthMetaForCloud(m) {
       ? srcM.staff[idx]
       : DEFAULT_STAFF[idx];
     const erpCodeClean = cleanTextCap(dedupeCsvTokens(rawSt.erpCode || ""), 60);
-    const hashes = (typeof buildStaffErpHashes === "function")
-      ? buildStaffErpHashes(erpCodeClean, rawSt.erpHashes)
-      : (Array.isArray(rawSt.erpHashes) ? rawSt.erpHashes : []);
+    const hashes = buildStaffErpHashes(erpCodeClean, rawSt.erpHashes);
     /** @type {HniStaff} */
     const stOut = {
       name: cleanTextCap(String(rawSt.name || DEFAULT_STAFF[idx].name).trim(), 40),
@@ -282,7 +278,7 @@ export function extractMonthMetaForCloud(m) {
     staffReviewedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.staffReviewedAt) || 0))), // QL đã xác nhận nhân sự đầu tháng
     backedUpAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.backedUpAt) || 0))), // đã tải sao lưu tháng này (đồng bộ Cloud -> mọi máy, mọi phiên bản)
     prunedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.prunedAt) || 0))), // đã nén gọn báo cáo thô tháng cũ
-    bankDeps: (typeof sanitizeBankDeps === "function") ? sanitizeBankDeps(srcM.bankDeps) : null // sao kê nộp tiền NH để đối chiếu giấy nộp
+    bankDeps: sanitizeBankDeps(srcM.bankDeps) // sao kê nộp tiền NH để đối chiếu giấy nộp
   };
 }
 
@@ -293,9 +289,7 @@ export function extractMonthMetaStaffForCloud(mRaw) {
   const staff = Array.from({ length: 9 }, (_, idx) => {
     const st = meta.staff[idx] || DEFAULT_STAFF[idx];
     const rawSt = srcStaff[idx] || st;
-    const hashes = (typeof buildStaffErpHashes === "function")
-      ? buildStaffErpHashes(st.erpCode || rawSt.erpCode || "", st.erpHashes || rawSt.erpHashes)
-      : (Array.isArray(st.erpHashes) ? st.erpHashes : []);
+    const hashes = buildStaffErpHashes(st.erpCode || rawSt.erpCode || "", st.erpHashes || rawSt.erpHashes);
     return {
       name: cleanTextCap(String(st.name || DEFAULT_STAFF[idx].name).trim(), 40),
       fullName: cleanTextCap(String(st.fullName || rawSt.fullName || "").trim(), 80),
@@ -321,9 +315,7 @@ export function extractDayPublicForCloud(dayRaw) {
       const idx = Number(sk);
       const ov = d.dayStaffOverrides[sk];
       if (!Number.isInteger(idx) || idx < 0 || idx > 8 || !ov || !ov.name) return;
-      const hashes = (typeof buildStaffErpHashes === "function")
-        ? buildStaffErpHashes(ov.erpCode || "", ov.erpHashes)
-        : (Array.isArray(ov.erpHashes) ? ov.erpHashes : []);
+      const hashes = buildStaffErpHashes(ov.erpCode || "", ov.erpHashes);
       ovOut[String(idx)] = {
         name: cleanTextCap(String(ov.name || "").trim(), 40),
         fullName: cleanTextCap(String(ov.fullName || "").trim(), 80),

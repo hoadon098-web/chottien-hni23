@@ -53,7 +53,7 @@ export function onStaffSlipNoteChange() {
   const { dayNum, staffIdx } = activeStaffSlipCtx;
   if (isDayLocked(dayNum)) return;
   const canSave = !isRealStaffAccount() || (
-    (typeof isStaffSlotSoftLocked !== "function" || !isStaffSlotSoftLocked(dayNum, staffIdx))
+    (!isStaffSlotSoftLocked(dayNum, staffIdx))
     && isStaffSelfEditActiveFor(staffIdx)
     && getStaffDayEditRestriction(currentYear, currentMonth, dayNum).allowed
   );
@@ -71,7 +71,7 @@ export function onStaffSlipNoteChange() {
   if (noteEl) noteEl.dataset.prevVal = nextVal;
   const snippet = nextVal.trim().replace(/\s+/g, " ").slice(0, 60);
   addDayActivityLog(dayNum, snippet ? `📝 [Ghi chú NV] ${stName}: ${snippet}` : `📝 [Xóa ghi chú NV] ${stName}`);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayNum, staffIdx);
   }
   saveDB(`${getMonthKey()}/day/${dayNum}`);

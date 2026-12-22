@@ -146,7 +146,7 @@ export function applyBccsCcqSelection() {
   if (anyChanged) {
     d.splitBM = null;
     d.splitDV = null;
-    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+    const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();
     if (!isStaffCcq && touchedSlots.size) clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);

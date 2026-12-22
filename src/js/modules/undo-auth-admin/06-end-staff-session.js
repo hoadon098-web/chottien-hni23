@@ -44,7 +44,7 @@ export function endStaffSession(reason, note) {
   const idx = getActiveStaffSelfEditIdx();
   const name = idx >= 0 ? (dayNum ? getDayStaffName(m, dayNum, idx) : (m.staff[idx]?.name || "")) : "";
   lockStaffSelfEditNow(true);
-  try { if (typeof hideCalcPreviewTip === "function") hideCalcPreviewTip(); } catch (e) { swallow(e, "06-staff-code-unlock:193"); }
+  try { hideCalcPreviewTip(); } catch (e) { swallow(e, "06-staff-code-unlock:193"); }
   staffSelfEditCtx.endNote = note || (reason === "idle"
     ? `⏱️ Phiên của ${name || "nhân viên trước"} đã tự kết thúc sau 10 phút không thao tác.`
     : `🚪 ${name || "Nhân viên trước"} đã kết thúc phiên.`);
@@ -52,7 +52,7 @@ export function endStaffSession(reason, note) {
   renderTabs();
   emitSignal("render");
   updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:201"); }
+  try { pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:201"); }
   openStaffErpUnlockModal(true);
 }
 

@@ -69,7 +69,7 @@ export function loadPersistedCloudBaseMap() {
  * @param {unknown[]} dirtyHint
  */
 export function trackDirtyMetaOnSave(dirtyHint) {
-  if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;
+  if (isRealStaffAccount()) return;
   if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) return;
   const hints = Array.isArray(dirtyHint) ? dirtyHint.map(x => String(x || "").trim()) : [String(dirtyHint || "").trim()];
   const isAll = hints.some(h => !h || h === "all" || h === "__ALL__");
@@ -96,10 +96,10 @@ export function trackDirtyMetaOnSave(dirtyHint) {
     Object.keys(db).forEach(mk => {
       if (!isValidMonthKey(mk) || !db[mk] || typeof db[mk] !== "object") return;
       const curMetaStr = JSON.stringify(extractMonthMetaForCloud(db[mk]));
-      const pseudoBase = (typeof getMetaPseudoBase === "function") ? getMetaPseudoBase(mk) : null;
+      const pseudoBase = getMetaPseudoBase(mk);
       const inheritedStr = JSON.stringify(buildInheritedMetaBaselineForMonth(mk));
       if (mk in resetBases) {
-        if (!pseudoBase && curMetaStr === resetBases[mk] && typeof setMetaPseudoBase === "function") {
+        if (!pseudoBase && curMetaStr === resetBases[mk]) {
           setMetaPseudoBase(mk, curMetaStr);
         }
         if ((pseudoBase && curMetaStr !== pseudoBase) || (curMetaStr !== resetBases[mk] && curMetaStr !== inheritedStr)) {

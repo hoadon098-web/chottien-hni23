@@ -76,7 +76,7 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
     await fbDb.ref(`stores/${pushCtx.storeId}`).update(pushCtx.batchUpdates);
     pushCtx.batchMetaItems.forEach((item) => {
       cloudLastSyncedMap[item.key] = item.localStr;
-      if (typeof getMetaPseudoBase === "function" && getMetaPseudoBase(item.mk)) setMetaPseudoBase(item.mk, null);
+      if (getMetaPseudoBase(item.mk)) setMetaPseudoBase(item.mk, null);
       cloudForceOverwriteKeys.delete(item.key);
       clearPendingDirtyMetaMonth(item.mk);
       deleteRecentlyResetMetaBase(item.mk);

@@ -20,7 +20,7 @@ export function renderActiveSessionsModalBody() {
   if (!wrap) return;
   const adjNow = Date.now() + (Number(typeof cloudServerTimeOffsetMs !== "undefined" ? cloudServerTimeOffsetMs : 0) || 0);
   const sum = getActiveSessionsSummary(adjNow);
-  const isReg = (typeof isRegionManager === "function") && isRegionManager();
+  const isReg = isRegionManager();
   const mgrAndAdminCnt = (sum.roleCounts.region || 0) + (sum.roleCounts.manager || 0);
   /** @param {HniActiveSession} it @param {boolean} isOn */
   const renderCard = (it, isOn) => {
@@ -126,7 +126,7 @@ export async function cleanupOfflineDeviceRecords() {
   /** @type {Record<string, unknown>} */
   const upd = {};
   (sum.offlineList || []).forEach(it => {
-    if (it && it.cid && (typeof HNI_DEVICE_ID === "undefined" || it.cid !== HNI_DEVICE_ID)) upd[it.cid] = null;
+    if (it && it.cid && (it.cid !== HNI_DEVICE_ID)) upd[it.cid] = null;
   });
   if (!Object.keys(upd).length) { showQuickToast("✓ Không còn thiết bị offline cần dọn"); return; }
   try {

@@ -50,14 +50,14 @@ export function applyCloudRoleBodyClass() {
   if (ddCloudPw) ddCloudPw.style.display = (signedIn && !isStaff) ? "flex" : "none";
   if (signedIn && !region) {
     const sp = document.getElementById("cloudTabSetup");
-    if (sp && sp.style.display !== "none" && typeof switchCloudModalTab === "function") { try { switchCloudModalTab("conn"); } catch (e) { swallow(e, "07-act-as-staff:266"); } }
+    if (sp && sp.style.display !== "none") { try { switchCloudModalTab("conn"); } catch (e) { swallow(e, "07-act-as-staff:266"); } }
   }
 }
 
 /** @param {string} actionLabel */
 export function blockIfStaffCloudAccount(actionLabel) {
   if (!isStaffCloudAccount()) return false;
-  if (typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff()) {
+  if (isManagerActingAsStaff()) {
     uiAlert(
       `👤 Bạn đang ở chế độ «Làm thay nhân viên» — chưa thể thực hiện thao tác Quản lý:\n` +
       `• ${actionLabel}\n\n` +

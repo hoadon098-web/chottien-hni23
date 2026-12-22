@@ -75,15 +75,9 @@ export function buildCompactDbForStorage(dbObj) {
   let pendingPruneSet = null;
   if (isLiveDb) {
     try {
-      if (typeof readPendingDirtyMetaMonths === "function") {
-        pendingDirtyMetaSet = new Set(readPendingDirtyMetaMonths());
-      }
-      if (typeof readPendingResetMonths === "function") {
-        pendingResetSet = new Set(readPendingResetMonths());
-      }
-      if (typeof readPendingPruneMonths === "function") {
-        pendingPruneSet = new Set(readPendingPruneMonths());
-      }
+      pendingDirtyMetaSet = new Set(readPendingDirtyMetaMonths());
+      pendingResetSet = new Set(readPendingResetMonths());
+      pendingPruneSet = new Set(readPendingPruneMonths());
     } catch (e) { swallow(e, "01-core-dialogs-state:134"); }
   }
   const monthKeys = Object.keys(dbObj).filter(isValidMonthKey).sort();

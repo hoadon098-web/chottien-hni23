@@ -12,7 +12,7 @@ export function getCloudRole() {
 
 export function isPinnedPersonalStaffAccount() {
   return !managerPreviewStaffMode
-    && !(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())
+    && !(isManagerActingAsStaff())
     && isRealStaffAccount()
     && Number.isInteger(cloudStaffPinnedSlot)
     && cloudStaffPinnedSlot >= 0
@@ -22,7 +22,7 @@ export function isPinnedPersonalStaffAccount() {
 // TK Nhân viên thật, đã đọc được staffSlots nhưng chưa có cột nào (Rules không cho đọc/ghi cột NV).
 export function isStaffAccountWithoutSlot() {
   return !managerPreviewStaffMode
-    && !(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())
+    && !(isManagerActingAsStaff())
     && isRealStaffAccount()
     && cloudStaffPinnedSlotKnown
     && cloudStaffPinnedSlot === null;

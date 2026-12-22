@@ -1,21 +1,11 @@
 // Đọc chữ trong file báo cáo: tách dòng, nhận ngày, đọc số kiểu Việt Nam, tách tên nhân viên, đọc báo cáo CK DV / ERP.
 // Module thuần: chỉ nhận chữ và trả kết quả, không đọc trạng thái app.
 
-import { MAX_MONEY_ABS } from "./app-constants.js";
 import { clampMoneyInt, cleanTextCap } from "./data-sanitize.js";
-
-export const IMPORT_MAX_MONEY_ABS = (typeof MAX_MONEY_ABS === "number" && Number.isFinite(MAX_MONEY_ABS) && MAX_MONEY_ABS > 0) ? MAX_MONEY_ABS : 1000000000000;
 
 /** @param {unknown} v @returns {number} */
 export function clampImportMoneyInt(v) {
-  if (typeof clampMoneyInt === "function") return clampMoneyInt(v);
-  const n = Number(v);
-  if (!Number.isFinite(n)) return 0;
-  const r = Math.round(n);
-  if (r === 0) return 0;
-  if (r > IMPORT_MAX_MONEY_ABS) return IMPORT_MAX_MONEY_ABS;
-  if (r < -IMPORT_MAX_MONEY_ABS) return -IMPORT_MAX_MONEY_ABS;
-  return r;
+  return clampMoneyInt(v);
 }
 
 /**

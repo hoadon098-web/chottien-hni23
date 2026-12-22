@@ -232,7 +232,7 @@ export function scrubDayForStaffRole(dayRaw, allowedSlot) {
     Object.keys(d.dayStaffOverrides).forEach(sk => {
       const ov = d.dayStaffOverrides[sk];
       if (!ov || typeof ov !== "object") return;
-      if (typeof buildStaffErpHashes === "function") ov.erpHashes = buildStaffErpHashes(ov.erpCode || "", ov.erpHashes);
+      ov.erpHashes = buildStaffErpHashes(ov.erpCode || "", ov.erpHashes);
       ov.erpCode = "";
     });
   }

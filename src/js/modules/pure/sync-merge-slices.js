@@ -45,9 +45,7 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
         : (merged.staff[i].erpCode !== (remote.staff[i]?.erpCode || "")
             ? local.staff[i]?.erpHashes
             : (remote.staff[i]?.erpHashes || local.staff[i]?.erpHashes));
-      const hashes = (typeof buildStaffErpHashes === "function")
-        ? buildStaffErpHashes(merged.staff[i].erpCode || "", baseExistingHashes)
-        : (baseExistingHashes || []);
+      const hashes = buildStaffErpHashes(merged.staff[i].erpCode || "", baseExistingHashes);
       if (hashes.length) merged.staff[i].erpHashes = hashes;
       else delete merged.staff[i].erpHashes;
     }

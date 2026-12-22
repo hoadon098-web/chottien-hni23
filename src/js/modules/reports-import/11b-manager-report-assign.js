@@ -95,7 +95,7 @@ export async function managerAssignCard(dayNum, id, el) {
   if (!res.ok) return;
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots);
   addDayActivityLog(dayNum, fromLabel
@@ -141,7 +141,7 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   if (!res.ok) return;
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots);
   addDayActivityLog(dayNum, `💳 QL nạp khoản thẻ ${fmt(res.amt)}đ → ${toName}`);
@@ -213,7 +213,7 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
   if (!appliedN) return;
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(allTouched));
   addDayActivityLog(dayNum, `💳 QL nạp nhanh ${appliedN} khoản thẻ theo thu ngân (${fmt(appliedSum)}đ)`);
@@ -277,7 +277,7 @@ export async function managerUnassignCardItem(dayNum, id) {
 
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));
   addDayActivityLog(dayNum, `💳 QL gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName} (chờ gán lại)`);

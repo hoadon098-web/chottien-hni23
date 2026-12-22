@@ -89,7 +89,7 @@ export function applyCloudSecurityPayloadObj(sec, secKey) {
       toroiApi().post("presets", trp);
     }
   }
-  if (secKey === "securityPublic" && hasOwn(sec, "gatewayCfg") && typeof applyGatewayPublicConfigFromCloud === "function") {
+  if (secKey === "securityPublic" && hasOwn(sec, "gatewayCfg")) {
     try { applyGatewayPublicConfigFromCloud(sec.gatewayCfg || null); } catch (e) { swallow(e, "03-conflict-backup:151"); }
   }
   if (secKey === "securityPublic") {

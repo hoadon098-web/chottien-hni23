@@ -22,7 +22,7 @@ import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
 export function openCkDvDetailModal(dayNum, presetQuery, onlyUnclaimed) {
   // NV quầy được XEM (chỉ đọc) danh sách CK DV đã nạp để tự đối soát số nhập tay của mình
   if (isStaffCloudAccount() && getActiveStaffSelfEditIdx(getMonthKey(), dayNum) < 0) {
-    if (typeof openStaffErpUnlockModal === "function") openStaffErpUnlockModal(true);
+    openStaffErpUnlockModal(true);
     return;
   }
   setActiveCkDvDetailDay(dayNum);

@@ -22,9 +22,9 @@ export function renderApp() {
     const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
     setCurrentTab("day-" + Math.min(vnDateParts(getCloudNowMs()).day, maxD)); // NV quầy chỉ được xem trang Ngày (số liệu riêng của mình)
   }
-  if (typeof renderStaffConfirmFab === "function") renderStaffConfirmFab();
-  if (typeof renderMgrReceiptFab === "function") renderMgrReceiptFab();
-  if (typeof updateFabBodyPadding === "function") updateFabBodyPadding();
+  renderStaffConfirmFab();
+  renderMgrReceiptFab();
+  updateFabBodyPadding();
   if (currentTab === "summary") setHtml(app, renderSummaryView());
   else if (currentTab === "staff") setHtml(app, renderStaffSettingsView());
   else if (currentTab === "audit") setHtml(app, renderAuditView());
@@ -45,12 +45,12 @@ export function renderApp() {
   const todoModal = document.getElementById("mgrTodoModal");
   if (todoModal && todoModal.classList.contains("open")) {
     if (isStaffCloudAccount()) closeMgrTodoModal();
-    else if (typeof renderMgrTodoModal === "function") renderMgrTodoModal();
+    else renderMgrTodoModal();
   }
   const rcModal = document.getElementById("mgrReceiptModal");
   if (rcModal && rcModal.classList.contains("open")) {
     if (isStaffCloudAccount()) closeMgrReceiptModal();
-    else if (typeof renderMgrReceiptModal === "function") renderMgrReceiptModal();
+    else renderMgrReceiptModal();
   }
   try { applySoftUiPolish(app); } catch (e) { swallow(e, "02-render-views:423"); }
   try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:424"); }

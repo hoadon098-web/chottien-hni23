@@ -41,7 +41,7 @@ export async function fetchCloudServerRole(storeId) {
     if ((typeof cloudAuthAttemptSeq === "number" && roleSeq !== cloudAuthAttemptSeq) || !cloudUser) return null;
     const v = String(snap.val() || "").trim().toLowerCase();
     setCloudAccountLocked(v.indexOf("off:") === 0);
-    if (cloudAccountLocked && typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid();
+    if (cloudAccountLocked) clearStoredCloudVerifiedUid();
     setCloudServerRole((v === "region" || v === "manager" || v === "staff") ? v : null);
     if (cloudServerRole === "staff") {
       await fetchCloudStaffPinnedSlot(storeId);

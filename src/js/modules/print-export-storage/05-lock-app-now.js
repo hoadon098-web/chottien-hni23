@@ -44,8 +44,7 @@ export function lockAppNow() {
   if (btnEl) btnEl.textContent = "Mở khóa";
   document.body.classList.remove("app-just-unlocked");
   document.body.classList.add("app-locked");
-  if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("unlockPwInput");
-  else document.getElementById("unlockPwInput").value = "";
+  resetPwFieldAndEye("unlockPwInput");
   document.getElementById("unlockErr").textContent = "";
   document.getElementById("unlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
   setTimeout(() => document.getElementById("unlockPwInput").focus(), 60);
@@ -81,8 +80,7 @@ export function submitUnlock() {
       if (screen) screen.classList.remove("unlocking");
       if (iconEl) iconEl.textContent = "🔒";
       if (btnEl) btnEl.textContent = "Mở khóa";
-      if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("unlockPwInput");
-      else document.getElementById("unlockPwInput").value = "";
+      resetPwFieldAndEye("unlockPwInput");
       setIsUnlockingAnim(false);
       resetIdleTimer();
       setTimeout(() => document.body.classList.remove("app-just-unlocked"), 600);

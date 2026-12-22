@@ -201,7 +201,7 @@ export function maybeTriggerStaffCloseNotification(info) {
   const big = isBigStaffDiff(info, cfg);
   if (!cfg.notifyEnabled || (!cfg.notifyOnStaffClose && !big)) return;
   const text = (big ? `🚨 LỆCH LỚN (từ ${fmt(cfg.diffAlertVnd)}đ trở lên)\n` : "") + buildStaffCloseNotificationText(info);
-  const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
+  const mk = getMonthKey();
   const dedupeKey = sanitizeNotifySafeKey(`staff_close_${mk}_d${info.dayNum}_s${info.slot}_${info.ts || Date.now()}`);
   dispatchHniNotification({
     eventType: "staff_close",
@@ -239,7 +239,7 @@ export async function callHniCloudGateway(endpointPath, method, bodyObj, overrid
     /** @type {Record<string, string>} */
     const headers = { "Content-Type": "application/json" };
     if (m !== "GET" && !skipAuth) headers["Authorization"] = `Bearer ${idToken}`;
-    if (m !== "GET" && typeof getFirebaseAppCheckToken === "function") {
+    if (m !== "GET") {
       const acTok = await getFirebaseAppCheckToken(!!forceAcRefresh);
       if (acTok) headers["X-Firebase-AppCheck"] = acTok;
     }
@@ -251,8 +251,7 @@ export async function callHniCloudGateway(endpointPath, method, bodyObj, overrid
     return { res, data };
   };
   let { res, data } = await sendReq(false);
-  if (m !== "GET" && res.status === 401 && data && data.error === "INVALID_APP_CHECK"
-      && typeof getCloudAppCheckSiteKey === "function" && getCloudAppCheckSiteKey()) {
+  if (m !== "GET" && res.status === 401 && data && data.error === "INVALID_APP_CHECK" && getCloudAppCheckSiteKey()) {
     ({ res, data } = await sendReq(true));
   }
   if (!res.ok || (data && data.ok === false)) {

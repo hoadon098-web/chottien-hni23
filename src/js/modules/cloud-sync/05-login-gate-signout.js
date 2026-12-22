@@ -116,8 +116,7 @@ export function showCloudLoginGate(isChecking, errMsg) {
     const emailEl = document.getElementById("gateCloudEmail");
     const pwEl = document.getElementById("gateCloudPassword");
     if (pwEl) {
-      if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye(pwEl);
-      else pwEl.value = "";
+      resetPwFieldAndEye(pwEl);
     }
     setTimeout(() => {
       if (emailEl && !emailEl.value.trim()) emailEl.focus();

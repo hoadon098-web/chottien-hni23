@@ -122,7 +122,7 @@ export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
     const m = ensureMonth();
     const d = m.days[day];
     if (!d) return null;
-    d.hd098 = sanitizeHd098Obj({ rows: res.rows, period: res.period, fileName, total: res.totalReport, uploadedAt: (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now()) });
+    d.hd098 = sanitizeHd098Obj({ rows: res.rows, period: res.period, fileName, total: res.totalReport, uploadedAt: getCloudNowMs() });
     if (!(opts && opts.skipSave)) saveDB(`${getMonthKey()}/day/${day}`);
     return d.hd098;
   } catch (err) {

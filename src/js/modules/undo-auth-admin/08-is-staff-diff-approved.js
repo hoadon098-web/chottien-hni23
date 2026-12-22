@@ -20,7 +20,7 @@ export function flashDayTarget(el, block) {
 }
 /** @param {string} secKey */
 export function expandSecIfCollapsed(secKey) {
-  try { if (typeof isSecCollapsed === "function" && isSecCollapsed(secKey) && typeof toggleSecCollapse === "function") toggleSecCollapse(secKey); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:36"); }
+  try { if (isSecCollapsed(secKey)) toggleSecCollapse(secKey); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:36"); }
 }
 /** @param {string} id @param {string} titleId */
 export function ensureV67ModalEl(id, titleId) {

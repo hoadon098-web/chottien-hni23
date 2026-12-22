@@ -66,7 +66,7 @@ export function findStaffErpConflict(m, idxN, erpVal) {
   for (let i = 0; i < 9; i++) {
     if (i === idxN || !m.staff[i]) continue;
     const otherTokens = String(m.staff[i].erpCode || "").split(/[,\s;/|]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
-    const conflictTok = newTokens.find(tok => otherTokens.includes(tok) || (typeof doesStaffMatchErpToken === "function" && doesStaffMatchErpToken(m.staff[i], tok)));
+    const conflictTok = newTokens.find(tok => otherTokens.includes(tok) || (doesStaffMatchErpToken(m.staff[i], tok)));
     if (conflictTok) {
       const otherName = m.staff[i].name || ("NV #" + (i + 1));
       return `✖ Mã ERP "${conflictTok}" đã được gán cho [${otherName}] (STT ${i + 1})! Mỗi nhân viên cần dùng Mã ERP riêng để tránh nhầm cột khi đăng nhập.`;
@@ -98,7 +98,7 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   const erp = cleanTextCap(String((info && info.erpCode) || "").trim(), 60);
   m.staff[idxN].erpCode = erp;
   delete m.staff[idxN].erpHashes;
-  if (erp && typeof buildStaffErpHashes === "function") {
+  if (erp) {
     const h = buildStaffErpHashes(erp, null);
     if (h.length) m.staff[idxN].erpHashes = h;
   }
@@ -385,7 +385,7 @@ export async function updStaffCfg(idx, field, val) {
   }
   pushUndoState(`Sửa thông tin nhân sự (${m.staff[idxN].name || ("#" + (idxN + 1))})`, null, "meta");
   slotCfg[field] = cleanVal;
-  if (field === "erpCode" && typeof buildStaffErpHashes === "function") {
+  if (field === "erpCode") {
     const nextHashes = buildStaffErpHashes(cleanVal, null);
     if (nextHashes.length) m.staff[idxN].erpHashes = nextHashes;
     else delete m.staff[idxN].erpHashes;

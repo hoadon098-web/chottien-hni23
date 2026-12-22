@@ -53,7 +53,7 @@ export function commitStaffUploadedReport(payload, m) {
   const saveSharedDraftIfPresent = (dd) => {
     if (!payload.sharedReportDraft || !payload.sharedReportDraft.text || !dd) return false;
     if (!dd.sharedReports || typeof dd.sharedReports !== "object") dd.sharedReports = {};
-    const upTs = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+    const upTs = getCloudNowMs();
     dd.sharedReports[type] = {
       text: payload.sharedReportDraft.text,
       fileName: payload.sharedReportDraft.fileName,
@@ -214,7 +214,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
     let mergeInv = false;
     if (dedupeMutated && fixRes.changedSlots && fixRes.changedSlots.length) {
       d.splitBM = null; d.splitDV = null;
-      if (typeof invalidateMergeSplitIfInRange === "function") mergeInv = !!invalidateMergeSplitIfInRange(day);
+      mergeInv = !!invalidateMergeSplitIfInRange(day);
       if (!isStaffCloudAccount()) clearMgrTouchedStaffOverlays(targetMk, day, fixRes.changedSlots);
     }
     if (dedupeMutated || crmNoteUpdated) {
@@ -344,7 +344,7 @@ export async function commitCkDvBankReport(day, lines) {
   parsed.items = mergedItems;
   parsed.excludedItems = mergedExcl;
   parsed.excludedTotal = sumAmt(mergedExcl);
-  const upTs = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+  const upTs = getCloudNowMs();
   const nextRepId = mergeMode
     ? cleanIdStr(latestOldRep.repId, 24)
     : cleanIdStr(`r${Math.round(upTs).toString(36)}${Math.random().toString(36).slice(2, 8)}`, 24);
@@ -364,7 +364,7 @@ export async function commitCkDvBankReport(day, lines) {
   let mergeInv = false;
   if (!mergeMode || ckChangedSlots.length) {
     d.splitBM = null; d.splitDV = null;
-    if (typeof invalidateMergeSplitIfInRange === "function") mergeInv = !!invalidateMergeSplitIfInRange(day);
+    mergeInv = !!invalidateMergeSplitIfInRange(day);
     if (ckChangedSlots.length && !isStaffCloudAccount()) clearMgrTouchedStaffOverlays(targetMk, day, ckChangedSlots);
   }
   addDayActivityLog(day, mergeMode

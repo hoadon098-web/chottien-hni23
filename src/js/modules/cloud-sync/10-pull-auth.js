@@ -114,13 +114,13 @@ export async function pushAllLocalToCloud() {
     if (pm && pm.metaObj) {
       clearPendingDirtyMetaMonth(pmk);
       deleteRecentlyResetMetaBase(pmk);
-      if (typeof getMetaPseudoBase === "function" && getMetaPseudoBase(pmk)) setMetaPseudoBase(pmk, null);
+      if (getMetaPseudoBase(pmk)) setMetaPseudoBase(pmk, null);
     }
     if (cloudRemoteDayStaffCache[pmk]) delete cloudRemoteDayStaffCache[pmk];
     if (cloudRemoteDaySharedCache[pmk]) delete cloudRemoteDaySharedCache[pmk];
   });
   persistDbToLocalStorage();
-  if (!isRealStaffAccount() && typeof syncStaffProjectionsForMonthDays === "function") {
+  if (!isRealStaffAccount()) {
     for (const pmk of Object.keys(projByMonth)) {
       const pm = projByMonth[pmk];
       if (pm.metaObj || Object.keys(pm.days).length || pm.deletedDks.length) {
@@ -316,7 +316,7 @@ export async function readCloudStoreBranches(storeId, opts) {
         q = q.orderByKey().startAt(startMk);
       }
       const rawLegacy = (await q.once("value")).val();
-      out.months = (typeof scrubLegacyMonthsForStaff === "function") ? scrubLegacyMonthsForStaff(rawLegacy) : rawLegacy;
+      out.months = scrubLegacyMonthsForStaff(rawLegacy);
       out.queriedMonths = mks;
       out.minQueriedMk = startMk;
       out.anyCloudMonth = !!(out.months && typeof out.months === "object" && Object.keys(out.months).length);
@@ -352,8 +352,8 @@ export async function readCloudStoreBranches(storeId, opts) {
     out.minQueriedMk = startMk;
     if (recentOnly) {
       const extraMks = Array.from(new Set([
-        ...(typeof readPendingPruneMonths === "function" ? readPendingPruneMonths() : []),
-        ...(typeof readPendingResetMonths === "function" ? readPendingResetMonths() : [])
+        ...readPendingPruneMonths(),
+        ...readPendingResetMonths()
       ])).filter(mk => isValidMonthKey(mk) && (!startMk || mk < startMk));
       for (const emk of extraMks) {
         try {

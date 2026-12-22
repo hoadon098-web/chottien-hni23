@@ -32,7 +32,7 @@ export function countUnsyncedDaysThisMonth() {
     const mk = getMonthKey();
     const m = db[mk];
     if (!m || !m.days) return out;
-    const isStaffRole = (typeof isRealStaffAccount === "function") && isRealStaffAccount();
+    const isStaffRole = isRealStaffAccount();
     for (let i = 1; i <= 31; i++) {
       const d = m.days[i];
       if (!d) continue;
@@ -45,7 +45,7 @@ export function countUnsyncedDaysThisMonth() {
         if (base && str === base) continue;
         if (typeof cloudPendingDirtyKeys !== "undefined" && cloudPendingDirtyKeys.has(key)) { out.push(i); continue; }
         const baseObj = base ? extractDayForCloud(JSON.parse(base)) : extractDayForCloud(createEmptyDay());
-        const slots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, i) : [];
+        const slots = getStaffWriterSlots(mk, i);
         let staffDirty = false;
         for (const s of slots) {
           const slStr = JSON.stringify(extractStaffSlotSlice(clean, s));
@@ -54,7 +54,7 @@ export function countUnsyncedDaysThisMonth() {
           const slotCached = (typeof cloudRemoteDayStaffCache !== "undefined") ? cloudRemoteDayStaffCache?.[mk]?.[String(i)]?.[String(s)]?.payload : undefined;
           if (slStr !== bSlStr && slStr !== slotSynced && slStr !== slotCached) { staffDirty = true; break; }
         }
-        if (!staffDirty && typeof extractSharedDaySlice === "function") {
+        if (!staffDirty) {
           const shStr = JSON.stringify(extractSharedDaySlice(clean));
           const bShStr = JSON.stringify(extractSharedDaySlice(baseObj));
           const shSynced = (typeof cloudLastSharedSyncedMap !== "undefined") ? cloudLastSharedSyncedMap[`${mk}/dayShared/${i}`] : undefined;
@@ -76,7 +76,7 @@ export function hniDeviceLabel() {
 }
 
 export function buildCurrentDevicePresenceMeta() {
-  const role = String((typeof getCloudRole === "function" ? getCloudRole() : "") || "").slice(0, 20);
+  const role = String(getCloudRole() || "").slice(0, 20);
   const uid = String((cloudUser && cloudUser.uid) || "").slice(0, 128);
   const tab = String((typeof currentTab !== "undefined" ? currentTab : "") || "").slice(0, 24);
   const pinnedSlot = (typeof cloudStaffPinnedSlot !== "undefined" && Number.isInteger(cloudStaffPinnedSlot) && cloudStaffPinnedSlot >= 0 && cloudStaffPinnedSlot <= 8)
@@ -84,28 +84,28 @@ export function buildCurrentDevicePresenceMeta() {
   let staffSlot = -1, staffName = "", actAsName = "";
   const curDay = /^day-(\d+)$/.test(tab) ? Number(tab.slice(4)) : 0;
   try {
-    const m = (typeof ensureMonth === "function" && typeof db !== "undefined" && db) ? ensureMonth() : null;
-    if (role === "staff" && typeof getActiveStaffSelfEditIdx === "function") {
-      const mkArg = (typeof getMonthKey === "function") ? getMonthKey() : undefined;
+    const m = (typeof db !== "undefined" && db) ? ensureMonth() : null;
+    if (role === "staff") {
+      const mkArg = getMonthKey();
       const sIdx = getActiveStaffSelfEditIdx(mkArg, curDay || undefined);
       if (Number.isInteger(sIdx) && sIdx >= 0 && sIdx <= 8) {
         staffSlot = sIdx;
-        const nm = (m && curDay && typeof getDayStaffName === "function")
+        const nm = (m && curDay)
           ? getDayStaffName(m, curDay, sIdx)
           : (m && m.staff && m.staff[sIdx] && m.staff[sIdx].name ? m.staff[sIdx].name : "");
         staffName = String(nm || ("NV #" + (sIdx + 1))).slice(0, 60);
       }
-    } else if ((role === "manager" || role === "region") && typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff()) {
+    } else if ((role === "manager" || role === "region") && isManagerActingAsStaff()) {
       const aSlot = typeof managerActAsStaffSlot !== "undefined" ? Number(managerActAsStaffSlot) : -1;
       if (Number.isInteger(aSlot) && aSlot >= 0 && aSlot <= 8) {
-        const nm = (m && curDay && typeof getDayStaffName === "function")
+        const nm = (m && curDay)
           ? getDayStaffName(m, curDay, aSlot)
           : (m && m.staff && m.staff[aSlot] && m.staff[aSlot].name ? m.staff[aSlot].name : "");
         actAsName = String(nm || ("NV #" + (aSlot + 1))).slice(0, 60);
       }
     }
   } catch (e) { swallow(e, "03-device-presence:103"); }
-  const sharedMachine = !!(typeof isCloudSharedMachinePref === "function" && isCloudSharedMachinePref());
+  const sharedMachine = !!(isCloudSharedMachinePref());
   return { uid, role, tab, pinnedSlot, staffSlot, staffName, actAsName, sharedMachine };
 }
 
@@ -131,7 +131,7 @@ export function stopDeviceStatusReporter() {
     if (typeof ref.onDisconnect === "function") Promise.resolve(ref.onDisconnect().cancel()).catch(() => {});
   } catch (e) { swallow(e, "03-device-presence:128"); }
   try {
-    const role = (typeof getCloudRole === "function") ? getCloudRole() : "";
+    const role = getCloudRole();
     if (!cloudUser || (typeof fbAuth !== "undefined" && fbAuth && !fbAuth.currentUser) || cloudAccountLocked || (role !== "staff" && role !== "manager" && role !== "region")) {
       return Promise.resolve();
     }
@@ -171,7 +171,7 @@ export function startDeviceStatusReporter(storeId) {
     if (!devStatusRef || !cloudUser) return;
     const days = countUnsyncedDaysThisMonth();
     const meta = buildCurrentDevicePresenceMeta();
-    const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
+    const mk = getMonthKey();
     const sig = `${mk}|${days.join(",")}|${meta.role}|${meta.staffSlot}|${meta.staffName}|${meta.actAsName}|${meta.tab}|${meta.pinnedSlot}|${meta.sharedMachine ? 1 : 0}`;
     if (sig === devStatusLastSig && Date.now() - devStatusLastAt < 45000) return;
     setDevStatusLastSig(sig);
@@ -219,7 +219,7 @@ export function isDeviceRecordOnline(cid, rec, nowMsOpt) {
   const selfOnline = typeof cloudUser !== "undefined" && cloudUser && cloudUser.email
     && typeof cloudConnected !== "undefined" && cloudConnected
     && (typeof navigator === "undefined" || navigator.onLine !== false);
-  if (typeof HNI_DEVICE_ID !== "undefined" && cid === HNI_DEVICE_ID && selfOnline && rec.by === cloudUser.email && rec.online !== false) {
+  if (cid === HNI_DEVICE_ID && selfOnline && rec.by === cloudUser.email && rec.online !== false) {
     return true;
   }
   if (rec.online !== true) return false;
@@ -265,9 +265,9 @@ export function getActiveSessionsSummary(nowMsOpt) {
       entries[cid] = activeDevicesMap[cid];
     }
   });
-  const selfRole = (typeof getCloudRole === "function") ? getCloudRole() : "";
+  const selfRole = getCloudRole();
   const isMgrSelf = !!(typeof cloudUser !== "undefined" && cloudUser && cloudUser.email && (selfRole === "manager" || selfRole === "region"));
-  if (isMgrSelf && typeof HNI_DEVICE_ID !== "undefined" && !entries[HNI_DEVICE_ID] && typeof cloudConnected !== "undefined" && cloudConnected && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+  if (isMgrSelf && !entries[HNI_DEVICE_ID] && typeof cloudConnected !== "undefined" && cloudConnected && (typeof navigator === "undefined" || navigator.onLine !== false)) {
     const meta = buildCurrentDevicePresenceMeta();
     const days = countUnsyncedDaysThisMonth();
     entries[HNI_DEVICE_ID] = {
@@ -283,7 +283,7 @@ export function getActiveSessionsSummary(nowMsOpt) {
       staffName: meta.staffName,
       actAsName: meta.actAsName,
       sharedMachine: meta.sharedMachine,
-      month: (typeof getMonthKey === "function") ? getMonthKey() : "",
+      month: getMonthKey(),
       pendingDays: days.join(",").slice(0, 120),
       pending: days.length,
       label: hniDeviceLabel().slice(0, 40),
@@ -299,7 +299,7 @@ export function getActiveSessionsSummary(nowMsOpt) {
   Object.keys(entries).forEach(cid => {
     const rec = entries[cid];
     if (!rec || !rec.by) return;
-    const isSelf = (typeof HNI_DEVICE_ID !== "undefined" && cid === HNI_DEVICE_ID);
+    const isSelf = (cid === HNI_DEVICE_ID);
     const on = isDeviceRecordOnline(cid, rec, adjNow);
     const r = String(rec.role || "").trim();
     const item = { cid, isSelf, online: on, role: r, ...rec };
@@ -343,7 +343,7 @@ export function stopActiveDevicesWatcher() {
 /** @param {string} storeId */
 export function startActiveDevicesWatcher(storeId) {
   stopActiveDevicesWatcher();
-  const r = (typeof getCloudRole === "function") ? getCloudRole() : "";
+  const r = getCloudRole();
   if (!fbDb || !cloudUser || (r !== "manager" && r !== "region")) return;
   setActiveDevicesRef(fbDb.ref(`stores/${storeId}/devices`));
   /** @param {any} sn */
@@ -377,7 +377,7 @@ export function startActiveDevicesWatcher(storeId) {
 /** @param {{ skipChipUpdate: boolean }} [opts] */
 export function refreshActiveSessionsUI(opts) {
   const skipChipUpdate = !!(opts && opts.skipChipUpdate);
-  const canView = !!(typeof cloudUser !== "undefined" && cloudUser && typeof isStaffCloudAccount === "function" && !isStaffCloudAccount());
+  const canView = !!(typeof cloudUser !== "undefined" && cloudUser && !isStaffCloudAccount());
   const sum = canView ? getActiveSessionsSummary() : { onlineList: /** @type {HniActiveSession[]} */ ([]), offlineList: /** @type {HniActiveSession[]} */ ([]), onlineDeviceCount: 0, uniqueAccountCount: 0, roleCounts: { region: 0, manager: 0, staff: 0 } };
   const ddCnt = document.getElementById("lblDdOnlineCnt");
   if (ddCnt) ddCnt.textContent = String(sum.onlineDeviceCount);
@@ -467,10 +467,10 @@ export async function finishDayDeviceCheck(dayNum) {
 export function installDevicePresenceVisibilityListener() {
   if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && typeof pingDeviceStatusNow === "function" && devStatusRef && cloudUser) {
+      if (!document.hidden && devStatusRef && cloudUser) {
         pingDeviceStatusNow();
       }
-      if (!document.hidden && typeof refreshActiveSessionsUI === "function" && activeDevicesRef) {
+      if (!document.hidden && activeDevicesRef) {
         refreshActiveSessionsUI();
       }
     });

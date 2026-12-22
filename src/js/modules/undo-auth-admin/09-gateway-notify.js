@@ -100,7 +100,7 @@ export function getGatewayPublicConfig() {
     if (raw) base = sanitizeGatewayPublicConfig(JSON.parse(raw));
   } catch (e) { swallow(e, "09-gateway-notify:101"); }
   if (!base) base = getDefaultGatewayPublicConfig();
-  if (!base.gatewayUrl && typeof getSavedCloudConfig === "function") {
+  if (!base.gatewayUrl) {
     try {
       const fbCfg = getSavedCloudConfig();
       if (fbCfg && fbCfg.gatewayUrl) base.gatewayUrl = normalizeGatewayUrl(fbCfg.gatewayUrl);
@@ -113,8 +113,7 @@ export function getGatewayPublicConfig() {
 export function saveGatewayPublicConfigLocal(cfg) {
   const clean = sanitizeGatewayPublicConfig(cfg);
   try {
-    if (typeof safeStorageSet === "function") safeStorageSet(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
-    else lsSetStrict(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
+    safeStorageSet(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
   } catch (e) { swallow(e, "09-gateway-notify:117"); }
   return clean;
 }
@@ -203,7 +202,7 @@ export function buildStaffCloseNotificationText(info) {
   /** @type {Partial<HniStaffCloseInfo>} */
   const i = (info && typeof info === "object") ? info : {};
   const cfg = getGatewayPublicConfig();
-  const storeName = cfg.storeName || ((typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") ? getCloudStoreId(getSavedCloudConfig()) : "") || "HNI23";
+  const storeName = cfg.storeName || getCloudStoreId(getSavedCloudConfig()) || "HNI23";
   const dStr = `${String(i.dayNum || "").padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
   const diff = Math.round(Number(i.diff) || 0);
   const diffLine = diff === 0

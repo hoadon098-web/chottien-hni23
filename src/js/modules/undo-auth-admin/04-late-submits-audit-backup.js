@@ -190,7 +190,7 @@ export function startLateSubmitWatcher(storeId) {
     setLateSubDoneLoaded(true);
     // Dọn chữ ký quá cũ cho gọn (chỉ cần nhớ ~4 tháng).
     try {
-      const oldCut = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now()) - LATE_SUB_DONE_KEEP_MS;
+      const oldCut = getCloudNowMs() - LATE_SUB_DONE_KEEP_MS;
       Object.keys(v || {}).forEach(k => {
         if ((Number(v[k] && v[k].ts) || 0) > 0 && Number(v[k].ts) < oldCut) fbDb.ref(`stores/${storeId}/lateSubmitsDone/${k}`).remove().catch(() => {});
       });
@@ -224,8 +224,8 @@ export function visibleLateSubmitKeys() {
 }
 export function renderLateSubmitChip() {
   let el = document.getElementById("lateSubmitChip");
-  const canShow = (typeof isAuthenticatedCloudManager === "function" ? isAuthenticatedCloudManager() : false)
-    && !(typeof isStaffCloudAccount === "function" && isStaffCloudAccount());
+  const canShow = isAuthenticatedCloudManager()
+    && !(isStaffCloudAccount());
   const n = canShow ? visibleLateSubmitKeys().length : 0;
   if (!n) {
     if (el) el.remove();

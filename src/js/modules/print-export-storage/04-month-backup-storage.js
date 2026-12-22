@@ -157,7 +157,7 @@ export async function pruneOldMonthData(mk, opts) {
   const m = db[mk];
   const willPushCloud = !!(fbDb && cloudUser && !isRealStaffAccount());
   const prevPrunedAt = Number(m.prunedAt) || 0;
-  if (!willPushCloud && !cloudBaseMapLoadedOnce && Object.keys(cloudLastSyncedMap || {}).length === 0 && typeof loadPersistedCloudBaseMap === "function") {
+  if (!willPushCloud && !cloudBaseMapLoadedOnce && Object.keys(cloudLastSyncedMap || {}).length === 0) {
     loadPersistedCloudBaseMap();
   }
   // Bản ngày TRƯỚC khi nén (dạng Cloud) — làm mốc gộp 3 chiều dự phòng nếu ghi Cloud lỗi mà ngày chưa có mốc đồng bộ.
@@ -175,13 +175,13 @@ export async function pruneOldMonthData(mk, opts) {
       }
     });
   }
-  const nowTs = (typeof getCloudNowMs === "function") ? getCloudNowMs() : Date.now();
-  const srvTs = (typeof getCloudServerTimestamp === "function") ? getCloudServerTimestamp() : nowTs;
+  const nowTs = getCloudNowMs();
+  const srvTs = getCloudServerTimestamp();
   m.prunedAt = nowTs;
   invalidatePerfCaches();
   if (!willPushCloud) {
-    const materialized = (typeof materializeCloudBaseForDirty === "function") ? materializeCloudBaseForDirty(mk) : false;
-    if (!materialized && typeof persistCloudBaseMap === "function" && Object.keys(cloudLastSyncedMap || {}).some(k => k.startsWith(`${mk}/`))) {
+    const materialized = materializeCloudBaseForDirty(mk);
+    if (!materialized && Object.keys(cloudLastSyncedMap || {}).some(k => k.startsWith(`${mk}/`))) {
       try { persistCloudBaseMap(); } catch (e) { swallow(e, "04-month-backup-storage:179"); }
     }
   }
@@ -242,9 +242,7 @@ export async function pruneOldMonthData(mk, opts) {
         local.sharedMergedAt = projDayMap[dk].sharedMergedAt;
       });
       persistDbToLocalStorage();
-      if (typeof syncStaffProjectionsForMonthDays === "function") {
-        await syncStaffProjectionsForMonthDays(storeId, mk, metaObj, projDayMap, deletedDks.length ? deletedDks : null, who);
-      }
+      await syncStaffProjectionsForMonthDays(storeId, mk, metaObj, projDayMap, deletedDks.length ? deletedDks : null, who);
       if (cloudRemoteDayStaffCache[mk]) delete cloudRemoteDayStaffCache[mk];
       if (cloudRemoteDaySharedCache[mk]) delete cloudRemoteDaySharedCache[mk];
       const newVal = (await fbDb.ref(`stores/${storeId}/months/${mk}`).once("value")).val();

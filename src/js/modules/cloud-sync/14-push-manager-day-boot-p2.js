@@ -277,7 +277,7 @@ async function runBootAuth(notifyBoot, attempt) {
     if (opened) res = await authRun;
   }
   const timedOut = !!(res && res.__bootTimeout);
-  const verifiedOfflineFallback = !!(cloudRoleFetchFailed && typeof isCloudOfflineUidVerified === "function" && isCloudOfflineUidVerified());
+  const verifiedOfflineFallback = !!(cloudRoleFetchFailed && isCloudOfflineUidVerified());
   const verifiedOk = !timedOut && !!(cloudUser && !cloudAccountLocked && !cloudReadDenied
     && !(res && (res.locked || res.denied || res.aborted || (!res.ok && !verifiedOfflineFallback)))
     && cloudServerRoleChecked && (cloudServerRole || cloudBootBranchesChecked || verifiedOfflineFallback));

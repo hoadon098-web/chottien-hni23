@@ -83,7 +83,7 @@ export function toggleDayLock(day, opts) {
     if (wasLocked && o.reopenPreLockGuard) {
       try { openPreLockGuardModal(dayN, { inspectOnly: true }); } catch (e) { swallow(e, "04-data-mutations:516"); }
     }
-    if (!wasLocked && typeof maybeTriggerAutoEodOnLock === "function") {
+    if (!wasLocked) {
       try { maybeTriggerAutoEodOnLock(dayN, o); } catch (e) { swallow(e, "04-data-mutations:519"); }
     }
     return true;

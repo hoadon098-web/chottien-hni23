@@ -21,17 +21,13 @@ import { firebaseSdk } from "../core/app-globals.js";
  */
 export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
   if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return;
-  if (typeof isRealStaffAccount !== "function" || !isRealStaffAccount()) return;
-  const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : [];
+  if (!isRealStaffAccount()) return;
+  const writerSlots = getStaffWriterSlots(mk, dk);
   if (!writerSlots.length) return;
   let sigBase = "";
   try {
     const pObj = JSON.parse(payloadStr);
-    if (typeof extractStaffSlotSlice === "function") {
-      sigBase = JSON.stringify(writerSlots.map((/** @type {string} */ s) => extractStaffSlotSlice(pObj, s)));
-    } else {
-      sigBase = String(payloadStr || "");
-    }
+    sigBase = JSON.stringify(writerSlots.map((/** @type {string} */ s) => extractStaffSlotSlice(pObj, s)));
   } catch {
     sigBase = String(payloadStr || "");
   }

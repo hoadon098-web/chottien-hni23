@@ -86,15 +86,9 @@ export function openPwModalVerified() {
     : "Đặt mật khẩu để yêu cầu xác thực mỗi khi mở file này trên trình duyệt.";
   document.getElementById("pwOldGroup").style.display = hasPw ? "block" : "none";
   document.getElementById("btnRemovePw").style.display = hasPw ? "inline-block" : "none";
-  if (typeof resetPwFieldAndEye === "function") {
-    resetPwFieldAndEye("pwOldInput");
-    resetPwFieldAndEye("pwNewInput");
-    resetPwFieldAndEye("pwConfirmInput");
-  } else {
-    document.getElementById("pwOldInput").value = "";
-    document.getElementById("pwNewInput").value = "";
-    document.getElementById("pwConfirmInput").value = "";
-  }
+  resetPwFieldAndEye("pwOldInput");
+  resetPwFieldAndEye("pwNewInput");
+  resetPwFieldAndEye("pwConfirmInput");
   document.getElementById("pwHintInput").value = hasPw ? (cfg.hint || "") : "";
   document.getElementById("pwIdleSelect").value = hasPw ? String(cfg.idleMinutes || 0) : "0";
   const dailyChk = document.getElementById("pwDailyChk");
@@ -116,10 +110,8 @@ export function syncPwDailyUI() {
 }
 
 export function closePwModal() {
-  if (typeof resetPwFieldAndEye === "function") {
-    resetPwFieldAndEye("pwOldInput");
-    resetPwFieldAndEye("pwNewInput");
-    resetPwFieldAndEye("pwConfirmInput");
-  }
+  resetPwFieldAndEye("pwOldInput");
+  resetPwFieldAndEye("pwNewInput");
+  resetPwFieldAndEye("pwConfirmInput");
   document.getElementById("pwModal").classList.remove("open");
 }

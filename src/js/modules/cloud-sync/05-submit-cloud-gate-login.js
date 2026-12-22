@@ -44,7 +44,7 @@ export async function signInFirebaseCloud() {
   setCloudBootBranchesChecked(false);
   try {
     await initFirebaseInstance(cfg, { skipAppCheck: !isAppCheckEnforced(cfg) });
-    if (!fbAuthUnsubscribe && typeof attachCloudAuthStateListener === "function") attachCloudAuthStateListener();
+    if (!fbAuthUnsubscribe) attachCloudAuthStateListener();
     await applySafeFirebasePersistence();
     const cred = await signInWithLoginId(email, pw);
     setCloudUser(cred.user);
@@ -105,7 +105,7 @@ export async function submitCloudGateLogin() {
   let signedUid = "";
   try {
     await initFirebaseInstance(cfg, { skipAppCheck: !isAppCheckEnforced(cfg) });
-    if (!fbAuthUnsubscribe && typeof attachCloudAuthStateListener === "function") attachCloudAuthStateListener();
+    if (!fbAuthUnsubscribe) attachCloudAuthStateListener();
     await applySafeFirebasePersistence();
     const cred = await signInWithLoginId(email, pw);
     setCloudUser(cred.user);

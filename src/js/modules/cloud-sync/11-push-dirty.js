@@ -64,9 +64,9 @@ export function collectCloudDirtyWork() {
   const cleanCheckedKeys = [];
 
   const dirtyMetaMonthsSet = new Set(readPendingDirtyMetaMonths());
-  const pendingResets = (!isRealStaffAccount() && typeof readPendingResetMonths === "function") ? readPendingResetMonths() : [];
+  const pendingResets = (!isRealStaffAccount()) ? readPendingResetMonths() : [];
   const pendingResetSet = new Set(pendingResets);
-  const pendingPrunes = (!isRealStaffAccount() && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
+  const pendingPrunes = (!isRealStaffAccount()) ? readPendingPruneMonths() : [];
   const pendingResetMetaBases = pendingResetSet.size ? readPendingResetMetaBaselines() : {};
   /** @param {string} mk @param {unknown} m */
   const checkMeta = (mk, m) => {
@@ -97,7 +97,7 @@ export function collectCloudDirtyWork() {
     const isForce = cloudForceOverwriteKeys.has(dKey);
     const hasBase = !!cloudLastSyncedMap[dKey];
     let staffSlotPushNeeded = false;
-    if (isRealStaffAccount() && typeof getStaffWriterSlots === "function") {
+    if (isRealStaffAccount()) {
       const wSlots = getStaffWriterSlots(mk, dk);
       for (const ws of wSlots) {
         const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
@@ -343,7 +343,7 @@ export async function pushDirtyChangesToCloud(silent) {
       anySucceeded = true;
     }
 
-    if (!staffOnlyWrite && typeof syncStaffProjectionsForMonthDays === "function") {
+    if (!staffOnlyWrite) {
       const projMonths = Array.from(new Set([...Object.keys(syncedProjMetas), ...Object.keys(syncedProjDays), ...Object.keys(deletedProjDays)]));
       for (const pmk of projMonths) {
         await syncStaffProjectionsForMonthDays(storeId, pmk, syncedProjMetas[pmk] || null, syncedProjDays[pmk] || null, deletedProjDays[pmk] || null, who);

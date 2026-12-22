@@ -29,7 +29,7 @@ import { isAutoLockDisabledForTest } from "../core/app-globals.js";
 /** @param {number} [dayNum] */
 export async function preLockQuickApproveCards(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoApproveAllCards === "function") await mgrTodoApproveAllCards(dayNum, true);
+  await mgrTodoApproveAllCards(dayNum, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
@@ -43,28 +43,28 @@ export async function preLockQuickDedupeCkDv(dayNum) {
 /** @param {number} [dayNum] */
 export async function preLockQuickConfirmStaff(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoConfirmForStaff === "function") await mgrTodoConfirmForStaff(dayNum, -1, true);
+  await mgrTodoConfirmForStaff(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 /** @param {number} [dayNum] */
 export async function preLockQuickAcceptChanged(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoAcceptChanged === "function") await mgrTodoAcceptChanged(dayNum, -1, true);
+  await mgrTodoAcceptChanged(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 /** @param {number} [dayNum] @param {number} [slot] */
 export async function preLockQuickApproveSingleDiff(dayNum, slot) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoApproveDiff === "function") await mgrTodoApproveDiff(dayNum, slot, true);
+  await mgrTodoApproveDiff(dayNum, slot, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
 /** @param {number} [dayNum] */
 export async function preLockQuickApproveDiffs(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoApproveDiff === "function") await mgrTodoApproveDiff(dayNum, -1, true);
+  await mgrTodoApproveDiff(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }

@@ -86,7 +86,7 @@ export function enterActAsStaff(slot) {
   renderActAsBanner();
   applyCloudRoleBodyClass();
   renderTabs(); emitSignal("render"); updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:80"); }
+  try { pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:80"); }
   showQuickToast(`👤 Đang làm việc thay NV ${name} — số liệu được lưu & đồng bộ thật`);
 }
 /** @param {boolean} silent */
@@ -98,7 +98,7 @@ export function exitActAsStaff(silent) {
   renderActAsBanner();
   applyCloudRoleBodyClass();
   renderTabs(); emitSignal("render"); updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:91"); }
+  try { pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:91"); }
   if (!silent) showQuickToast("👑 Đã về giao diện Quản lý");
 }
 export function renderActAsBanner() {
@@ -218,7 +218,7 @@ export function toggleManagerStaffPreview(enable) {
     if (previewDeferredCloudPull && cloudUser && fbDb) {
       setPreviewDeferredCloudPull(false);
       const needsFlush = cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0
-        || (typeof readPendingResetMonths === "function" && readPendingResetMonths().length > 0);
+        || (readPendingResetMonths().length > 0);
       const flushFirst = (needsFlush && hasSignalListener("cloudPushNow"))
         ? emitSignal("cloudPushNow", true).catch(() => {})
         : Promise.resolve();
@@ -301,7 +301,7 @@ export function addDayActivityLog(dayNum, msg) {
   const nowMs = getCloudNowMs();
   const timeStr = new Date(nowMs).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const who = (cloudUser && cloudUser.email) ? cloudUser.email.split("@")[0] : "Máy quầy";
-  const actAsPrefix = (typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff()) ? `[QL làm thay ${getDayStaffName(m, dayNum, managerActAsStaffSlot)}] ` : "";
+  const actAsPrefix = (isManagerActingAsStaff()) ? `[QL làm thay ${getDayStaffName(m, dayNum, managerActAsStaffSlot)}] ` : "";
   d.dayLog.push({ ts: nowMs, time: timeStr, who, msg: actAsPrefix + String(msg || "") });
   if (d.dayLog.length > DAY_LOG_MAX) d.dayLog = d.dayLog.slice(-DAY_LOG_MAX);
 }

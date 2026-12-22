@@ -189,7 +189,7 @@ export function mgrTodoAfter(dayNum, msg) {
   const rb = document.getElementById("mgrReceiptModal");
   if (rb && rb.classList.contains("open")) renderMgrReceiptModal();
   const pl = document.getElementById("preLockGuardModal");
-  if (pl && pl.classList.contains("open") && typeof renderPreLockGuardModalBody === "function") renderPreLockGuardModalBody();
+  if (pl && pl.classList.contains("open")) renderPreLockGuardModalBody();
   showQuickToast(msg);
 }
 /** @param {number} dayNum @param {number} slot @param {boolean} noAsk */
@@ -215,7 +215,7 @@ export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
     base.apTs = now.getTime(); base.apBy = who; base.apSig = sig;
     base.diff = x.diff; // luôn ghi số lệch ĐANG duyệt (trước đây giữ số lệch cũ nếu NV đã sửa số sau khi xác nhận)
     d.staffConfirms[x.s] = base;
-    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
+    clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
     addDayActivityLog(dayNum, `✓ QL duyệt lệch ${fmtSigned(x.diff)}đ của ${x.name} lúc ${time}${x.cf && x.cf.reason ? " (Lý do NV: " + x.cf.reason + ")" : ""}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã duyệt lệch tiền cho ${list.map(x => x.name).join(", ")}`);
@@ -239,7 +239,7 @@ export async function mgrTodoConfirmForStaff(dayNum, slot, noAsk) {
   const { now, time, who } = mgrNowStamp();
   list.forEach(x => {
     d.staffConfirms[x.s] = { ts: now.getTime(), time, who, sig: getStaffConfirmSig(c, x.s), byMgr: true, ...(x.diff ? { diff: x.diff } : {}) };
-    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
+    clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
     addDayActivityLog(dayNum, `✓ QL xác nhận chốt tiền thay ${x.name} lúc ${time}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã xác nhận thay ${list.length} NV`);
@@ -276,7 +276,7 @@ export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
       }
     }
     d.staffConfirms[x.s] = cf;
-    if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
+    clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
     addDayActivityLog(dayNum, `✓ QL chấp nhận số mới của ${x.name} (sửa sau XN ${x.cf.time}) lúc ${time}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã chấp nhận số mới của ${list.length} NV`);
@@ -330,9 +330,7 @@ export function commitManagerReceiptSilent(dayNum, src) {
   try { auditLog("Đã nhận tiền & khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:361"); } // V8.3.1
   addDayActivityLog(dayNum, `📥 Quản lý ${src === "manual" ? "xác nhận" : "hoàn tất ngày —"} đã nhận tiền lúc ${time} (${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ) • 🔒 Khóa sổ`);
   saveDB(`${getMonthKey()}/day/${dayNum}`);
-  if (typeof maybeTriggerAutoEodOnLock === "function") {
-    try { maybeTriggerAutoEodOnLock(dayNum, { trigger: "mgr_receipt" }); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:365"); }
-  }
+  try { maybeTriggerAutoEodOnLock(dayNum, { trigger: "mgr_receipt" }); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:365"); }
   return time;
 }
 
@@ -351,7 +349,7 @@ export function maybeTriggerAutoEodOnLock(dayNum, opts) {
   if (o.sendEodOverride === false) return;
   const shouldSend = (o.sendEodOverride === true) || (cfg.notifyEnabled && cfg.notifyOnDayLock);
   if (!shouldSend) return;
-  const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
+  const mk = getMonthKey();
   const dedupeKey = sanitizeNotifySafeKey(`eod_lock_${mk}_d${dayNum}`);
   const text = buildEndOfDayReportNotificationText(dayNum, { includeEmptyNoteLine: true });
   dispatchHniNotification({
@@ -375,7 +373,7 @@ export function buildEndOfDayReportNotificationText(dayNum, opts) {
   const c = calcDay(dayN);
   const st = getMgrReceiptStatus(dayN);
   const cfg = getGatewayPublicConfig();
-  const storeName = cfg.storeName || ((typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") ? getCloudStoreId(getSavedCloudConfig()) : "") || "HNI23";
+  const storeName = cfg.storeName || getCloudStoreId(getSavedCloudConfig()) || "HNI23";
   const dStr = `${String(dayN).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
   const lockTxt = d.locked ? "🔒 Đã khóa sổ" : "🔓 Chưa khóa sổ";
 

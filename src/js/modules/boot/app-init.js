@@ -50,11 +50,7 @@ export function runLoadTimeSetup() {
   installClientErrorListeners();
 
   // Băm mã ERP (modules/pure/erp-hash.js) cần mã cửa hàng đang cấu hình: cài hàm đọc cấu hình cloud vào module.
-  setErpHashStoreIdProvider(() => (
-    typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function"
-      ? getCloudStoreId(getSavedCloudConfig())
-      : "HNI23"
-  ));
+  setErpHashStoreIdProvider(() => getCloudStoreId(getSavedCloudConfig()));
   setDb(loadDB());
 
   try { lsRemove(SEC_COLLAPSE_KEY); } catch (e) { swallow(e, "boot:49"); }
@@ -78,7 +74,7 @@ export function runLoadTimeSetup() {
 // Khởi động app: nạp dữ liệu IndexedDB, kiểm tra đăng nhập Cloud, vẽ giao diện.
 export async function init() {
   try {
-    if (typeof hydrateDbFromIndexedDB === "function") await hydrateDbFromIndexedDB();
+    await hydrateDbFromIndexedDB();
   } catch (e) { console.warn("hydrateDbFromIndexedDB:", e); }
   try {
     if (db && typeof db === "object" && Object.keys(db).length > 0) {
@@ -150,7 +146,7 @@ export async function init() {
   // 5c. Kéo thả trong Modal Khôi phục JSON (#importJsonModal)
   installJsonCloudGateDropHandlers();
 
-  const cloudOfflineVerifiedOk = !!(cloudRoleFetchFailed && typeof isCloudOfflineUidVerified === "function" && isCloudOfflineUidVerified());
+  const cloudOfflineVerifiedOk = !!(cloudRoleFetchFailed && isCloudOfflineUidVerified());
   if (shouldRequireCloudLoginGate() && (!cloudUser || cloudAccountLocked || cloudReadDenied || !cloudServerRoleChecked || (!cloudServerRole && !cloudBootBranchesChecked && !cloudOfflineVerifiedOk))) {
     // Đang trên link Web công khai và chưa đăng nhập Firebase -> GIỮ KHÓA TUYỆT ĐỐI, KHÔNG render dữ liệu hay giao diện bên trong!
     const appEl0 = document.getElementById("app");

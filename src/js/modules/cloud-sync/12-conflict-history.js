@@ -254,9 +254,7 @@ export function pendingCloudCount() {
   if (typeof cloudForceOverwriteKeys !== "undefined" && cloudForceOverwriteKeys) {
     cloudForceOverwriteKeys.forEach(k => { if (k && k !== "__ALL__") keys.add(k); });
   }
-  if (typeof readPendingResetMonths === "function") {
-    try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch (e) { swallow(e, "12-conflict-history:211"); }
-  }
+  try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch (e) { swallow(e, "12-conflict-history:211"); }
   if (keys.size > 0) return keys.size;
   if (hasAll || cloudPushInFlight || cloudPushNeedsRetry) return 1;
   return 0;

@@ -274,7 +274,7 @@ export function switchTab(t, skipHistory) {
     }
   }
   setCurrentTab(nextTab); renderTabs(); emitSignal("render");
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "02-render-views:273"); }
+  try { pingDeviceStatusNow(); } catch (e) { swallow(e, "02-render-views:273"); }
 }
 
 export function goBackTab() {

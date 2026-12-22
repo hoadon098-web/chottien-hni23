@@ -48,7 +48,7 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   d.ckClaims[slot] = d.ckClaims[slot].filter(x => x !== id);
   if (Array.isArray(d.vals.ck_dv)) d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) - amt);
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [slot]);
   addDayActivityLog(dayNum, `🏦 QL bỏ khoản CK DV ${fmt(amt)}đ khỏi ${name}`);
@@ -107,7 +107,7 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
     reason: cleanNote,
     manualExcluded: true,
     excludedBy: String(byName || "Quản lý").trim().slice(0, 60) || "Quản lý",
-    excludedAt: (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now())
+    excludedAt: getCloudNowMs()
   };
   rep.excludedItems.push(exclEntry);
   rep.items = kept;
@@ -119,7 +119,7 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
     rep.total = kept.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
   }
   rep.excludedTotal = rep.excludedItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
-  rep.uploadedAt = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+  rep.uploadedAt = getCloudNowMs();
   return { ok: true, item: exclEntry, total: rep.total, count: rep.count, remappedSlots };
 }
 /** @param {HniDay} d @param {number} exclIdx */
@@ -163,7 +163,7 @@ export function restoreExcludedCkDvItemToDay(d, exclIdx) {
     rep.total = newItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
   }
   rep.excludedTotal = rep.excludedItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
-  rep.uploadedAt = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+  rep.uploadedAt = getCloudNowMs();
   return { ok: true, item: restored, total: rep.total, count: rep.count };
 }
 /** @param {number} [dayNum] @param {string} [id] */
@@ -246,7 +246,7 @@ export async function managerEditExcludedCkNote(dayNum, exclIdx) {
   if (cleanNextNote === String(it.reason || "").trim()) { showQuickToast("ℹ️ Ghi chú không thay đổi"); return; }
   pushUndoState(`QL sửa ghi chú loại trừ CK DV (Ngày ${dayNum})`, null, dayNum);
   it.reason = cleanNextNote;
-  rep.uploadedAt = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+  rep.uploadedAt = getCloudNowMs();
   addDayActivityLog(dayNum, `✏️ QL sửa ghi chú khoản CK DV đã bỏ (${fmt(it.amount)}đ): ${it.reason}`);
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   renderCkDvDetailModal();

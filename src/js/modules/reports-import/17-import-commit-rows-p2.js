@@ -135,7 +135,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     d.sharedReports[type] = {
       text: payload.sharedReportDraft.text,
       fileName: payload.sharedReportDraft.fileName,
-      uploadedAt: (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now()),
+      uploadedAt: getCloudNowMs(),
       by: payload.sharedReportDraft.by
     };
     d.sharedReports = sanitizeSharedReports(d.sharedReports);
@@ -147,7 +147,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
 
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(day) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(day);
   if (!isStaffMode) clearMgrTouchedStaffOverlays(getMonthKey(), day, appliedSlotIndices);
   const tempTag = replacedTempLog.length ? ` • Đổi cột ngày ${day}: ${replacedTempLog.join(", ")}` : "";
   const scopeLogTag = isStaffMode

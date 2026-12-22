@@ -347,7 +347,7 @@ export function renderPreLockGuardModalBody() {
     </div>`;
   }).join("");
 
-  const nCfg = (typeof getGatewayPublicConfig === "function") ? getGatewayPublicConfig() : null;
+  const nCfg = getGatewayPublicConfig();
   const eodOptHtml = (!isLocked && nCfg && nCfg.notifyEnabled)
     ? `<label class="plg-eod-chk"><input type="checkbox" id="chkPreLockSendEod" ${nCfg.notifyOnDayLock ? "checked" : ""}> <span>📤 Tự gửi Báo cáo tổng kết cuối ngày + ghi chú NV qua Telegram / Zalo ngay khi khóa</span></label>`
     : "";

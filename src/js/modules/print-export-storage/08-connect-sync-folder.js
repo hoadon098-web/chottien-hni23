@@ -56,7 +56,7 @@ export async function performAutoUpdate(newVer, opts) {
   if (!manual && !autoUpdateGuardAllows(newVer)) {
     // Tránh tải lại vòng lặp nếu trình duyệt còn giữ bản cũ: chuyển sang hiện nút để người dùng tự bấm.
     setAutoUpdateBlockedVer(newVer);
-    if (typeof renderCloudVersionBanner === "function") renderCloudVersionBanner();
+    renderCloudVersionBanner();
     return;
   }
   setAutoUpdateBusy(true);
@@ -72,7 +72,7 @@ export async function performAutoUpdate(newVer, opts) {
   }
   try {
     persistDbToLocalStorage();
-    if (typeof flushPendingIdbWrites === "function") await withTimeout(flushPendingIdbWrites(), 2500);
+    await withTimeout(flushPendingIdbWrites(), 2500);
   } catch (e) { swallow(e, "08-auto-update:108"); }
   // Lưu xong lên máy chủ local / Cloud rồi mới tải lại (số đã nằm trong bộ nhớ trình duyệt nên không mất)
   try {
@@ -82,7 +82,7 @@ export async function performAutoUpdate(newVer, opts) {
     }
   } catch (e) { swallow(e, "08-auto-update:115"); }
   try {
-    if (typeof cancelScheduledCloudPush === "function") cancelScheduledCloudPush();
+    cancelScheduledCloudPush();
     if (fbDb && cloudUser) await withTimeout(pushDirtyChangesToCloud(true), 4000);
   } catch (e) { swallow(e, "08-auto-update:119"); }
   try {

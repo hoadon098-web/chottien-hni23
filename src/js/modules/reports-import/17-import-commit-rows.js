@@ -24,7 +24,7 @@ export function saveUnmatchedCardPoolForManager(day, payload, d) {
   let wroteShared = false;
   if (payload.sharedReportDraft && payload.sharedReportDraft.text) {
     if (!d.sharedReports || typeof d.sharedReports !== "object") d.sharedReports = {};
-    const upTs = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+    const upTs = getCloudNowMs();
     d.sharedReports.card = {
       text: payload.sharedReportDraft.text,
       fileName: payload.sharedReportDraft.fileName,

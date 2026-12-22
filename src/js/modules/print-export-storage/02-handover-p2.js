@@ -238,15 +238,13 @@ export function printStaffSlipSheet() {
     setStaffSlipAfterPrint(null);
     setStaffSlipOnClose(null);
   } else if (
-    typeof isPinnedPersonalStaffAccount === "function"
-    && isPinnedPersonalStaffAccount()
-    && typeof isStaffSlotSoftLocked === "function"
+    isPinnedPersonalStaffAccount()
     && isStaffSlotSoftLocked(snapDay, snapSlot)
   ) {
     postPrintFn = () => {
       const nm = getDayStaffName(ensureMonth(), snapDay, snapSlot);
       try { if (activeStaffSlipCtx) closeStaffSlipModal(); } catch (e) { swallow(e, "01-staff-slip-print:511"); }
-      if (typeof autoSignOutPersonalStaffAfterPrint === "function") autoSignOutPersonalStaffAfterPrint(nm);
+      autoSignOutPersonalStaffAfterPrint(nm);
     };
   }
   closeFeatureMenu();

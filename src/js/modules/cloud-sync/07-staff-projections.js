@@ -396,7 +396,7 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     const localClean = extractDayForCloud(existingLocal);
     const localCleanStr = JSON.stringify(localClean);
     const mySlot = getActiveStaffSelfEditIdx(mk, Number(dk));
-    const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : (mySlot >= 0 ? [mySlot] : []);
+    const writerSlots = getStaffWriterSlots(mk, dk);
     const baseDayObj = baseDayStr ? extractDayForCloud(JSON.parse(baseDayStr)) : extractDayForCloud(createEmptyDay());
     const slotProjNode = (mySlot >= 0) ? cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(mySlot)] : null;
     let slotRaw = null;
@@ -417,7 +417,7 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     cloudRemoteDayPublicCache[mk] = cloudRemoteDayPublicCache[mk] || {};
     cloudRemoteDayPublicCache[mk][String(dk)] = pubNode;
 
-    const pendArr = (typeof readStaffPendingSlots === "function") ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : [];
+    const pendArr = (readStaffPendingSlots()[`${mk}/${dk}`] || []);
     const hasLocalChanges = (!baseDayStr && hasSingleDayMeaningfulData(localClean))
       || (!!baseDayStr && localCleanStr !== baseDayStr)
       || pendArr.some((/** @type {number} */ s) => hasStaffSlotMeaningfulDiff(localClean, remoteDay, s));
@@ -464,7 +464,7 @@ export function applyRemoteDaySlotProjectionNode(mk, dk, slot, slotNode) {
     if (slotNodeMergedTs > 0) {
       remoteDay.slotMergedAt[String(s)] = Math.max(Number(remoteDay.slotMergedAt?.[String(s)]) || 0, slotNodeMergedTs);
     }
-    const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : [s];
+    const writerSlots = getStaffWriterSlots(mk, dk);
     const hasLocalChanges = !baseDayStr ? (localCleanStr !== emptyCleanStr) : (localCleanStr !== baseDayStr);
     return finalizeStaffDayMerge(mk, dk, remoteDay, baseDayObj, hasLocalChanges, localClean, localCleanStr, existingLocal.undoSnapshot || null, s, writerSlots, true, !!baseDayStr);
   } catch {

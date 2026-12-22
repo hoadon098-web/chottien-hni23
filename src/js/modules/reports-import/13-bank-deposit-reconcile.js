@@ -203,7 +203,7 @@ export function getNextBankDepositDay(dayNum, metaFn, year, month, nextHolidaysO
  */
 export function buildBankDepositSlips(calcFn, metaFn, year, month) {
   const dim = new Date(year, month, 0).getDate();
-  const carried = (typeof getDebtMergeCarriedMap === "function") ? getDebtMergeCarriedMap(calcFn) : {};
+  const carried = getDebtMergeCarriedMap(calcFn);
   /** @type {HniBankSlip[]} */
   const slips = [];
   for (let x = 1; x <= dim; x++) {

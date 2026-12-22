@@ -319,7 +319,7 @@ export function executeClearDataAction() {
         pushUndoState(`Xóa dữ liệu [${stName}] (Ngày ${dayNum})`, null, dayNum);
         clearSingleStaffInDayObj(mNow.days[dayNum], sIdx);
         const mergeInv = invalidateMergeSplitIfInRange(mNow, dayNum);
-        if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(mkNow, dayNum, sIdx);
+        clearCloudStaffSlotOverlay(mkNow, dayNum, sIdx);
         addDayActivityLog(dayNum, `🗑️ [Quản lý] Xóa toàn bộ dữ liệu của ${stName} trong Ngày ${dayNum}`);
         try { auditLog("Xóa dữ liệu 1 nhân viên", `${stName} • Ngày ${dayNum}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "07-clear-data:382"); }
         // Không gọi markDayForceOverwriteForCloud để gộp 3 chiều theo từng ô — giữ nguyên dữ liệu NV khác đang nhập song song!
@@ -361,7 +361,7 @@ export function executeClearDataAction() {
       finalDays.forEach(di => {
         clearSingleStaffInDayObj(mNow.days[di], sIdx);
         if (invalidateMergeSplitIfInRange(mNow, di)) mergeInv = true;
-        if (typeof clearCloudStaffSlotOverlay === "function") clearCloudStaffSlotOverlay(mkNow, di, sIdx);
+        clearCloudStaffSlotOverlay(mkNow, di, sIdx);
         addDayActivityLog(di, `🗑️ [Quản lý] Xóa toàn bộ dữ liệu của ${stName} (Xóa theo tháng)`);
       });
       const dirtyKeys = finalDays.map(di => `${mkNow}/day/${di}`);

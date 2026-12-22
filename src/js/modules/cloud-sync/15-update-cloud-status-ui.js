@@ -51,8 +51,8 @@ export function updateCloudStatusUI(modeText) {
   applyCloudRoleBodyClass();
   updateManagerSessionUI();
   try { renderCloudSetupSummary(); } catch (e) { console.warn(e); }
-  try { if (typeof refreshStorageEngineBadge === "function") refreshStorageEngineBadge(); } catch (e) { swallow(e, "15-cloud-modal-ui:173"); }
-  try { if (typeof renderGatewayAndNotifyConfigUI === "function") renderGatewayAndNotifyConfigUI(); } catch (e) { swallow(e, "15-cloud-modal-ui:174"); }
+  try { refreshStorageEngineBadge(); } catch (e) { swallow(e, "15-cloud-modal-ui:173"); }
+  try { renderGatewayAndNotifyConfigUI(); } catch (e) { swallow(e, "15-cloud-modal-ui:174"); }
 
   if (!cfg) {
     if (btn) {
@@ -68,7 +68,7 @@ export function updateCloudStatusUI(modeText) {
     if (dzBox0) dzBox0.style.display = "block";
     if (loginBox) loginBox.style.display = "block";
     if (actBox) actBox.style.display = "none";
-    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:190"); }
+    try { refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:190"); }
     return;
   }
   const mgrList = getManagerEmailsList();
@@ -142,7 +142,7 @@ export function updateCloudStatusUI(modeText) {
     if (dzBox) dzBox.style.display = "none";
     if (loginBox) loginBox.style.display = "none";
     if (actBox) actBox.style.display = "block";
-    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:264"); }
+    try { refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:264"); }
   } else {
     if (btn) {
       btn.className = "nav-tool-btn btn-cloud-warn";
@@ -163,7 +163,7 @@ export function updateCloudStatusUI(modeText) {
     if (dzBox) dzBox.style.display = "block";
     if (loginBox) loginBox.style.display = "block";
     if (actBox) actBox.style.display = "none";
-    try { if (typeof refreshActiveSessionsUI === "function") refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:285"); }
+    try { refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:285"); }
   }
 }
 export function lockCloudSetupPanelNow() {
@@ -225,9 +225,9 @@ export function submitCloudActionPw() {
 export function cloudChipHtml(st, pendingCnt, roleTag, sending, storeIdOpt, staleMinOpt) {
   const staleTxt = staleMinOpt > 0 ? ` · ${staleMinOpt} phút` : "";
   const label = st === "ok" ? "Đã đồng bộ" : (st === "off" ? `Mất kết nối${pendingCnt > 0 ? " · chờ gửi " + pendingCnt : ""}${staleTxt}` : (sending ? "Đang gửi…" : (staleMinOpt > 0 ? `Chưa gửi được ${pendingCnt}${staleTxt}` : `Chờ gửi ${pendingCnt}`)));
-  const sid = storeIdOpt || ((typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") ? getCloudStoreId(getSavedCloudConfig()) : "") || "";
+  const sid = storeIdOpt || getCloudStoreId(getSavedCloudConfig()) || "";
   let onlinePart = "";
-  if (typeof isStaffCloudAccount === "function" && !isStaffCloudAccount() && typeof getActiveSessionsSummary === "function") {
+  if (!isStaffCloudAccount()) {
     const sum = getActiveSessionsSummary();
     if (sum && sum.onlineDeviceCount > 0) onlinePart = ` · <span class="st-dot" aria-hidden="true"></span>${sum.onlineDeviceCount} online`;
   }

@@ -43,7 +43,7 @@ export function attachCloudRealtimeListeners() {
   if (!isValidMonthKey(mk)) return;
   const isStaffRole = isRealStaffAccount();
   if (cloudActiveListenMonth === mk && cloudActiveListenIsStaff === isStaffRole && cloudMonthMetaRef && cloudMonthDaysRef) {
-    if (isStaffRole && typeof syncActiveStaffSlotFromCloud === "function") {
+    if (isStaffRole) {
       const curSlot = getActiveStaffSelfEditIdx(mk);
       if (curSlot !== cloudActiveListenStaffSlot || (curSlot >= 0 && (!cloudMonthDaySlotRef || !cloudActiveSlotHydratedOk))) {
         syncActiveStaffSlotFromCloud(mk, curSlot, { force: true }).catch(() => {});
@@ -105,7 +105,7 @@ export function attachCloudConnectionWatchers() {
         setCloudNextRetryAt(0);
         setCloudPermissionBlocked(false);
         emitSignal("cloudReconnected");
-        if (cloudActiveListenMonth && isRealStaffAccount() && typeof syncActiveStaffSlotFromCloud === "function") {
+        if (cloudActiveListenMonth && isRealStaffAccount()) {
           const connMk = getMonthKey();
           const curSlot = getActiveStaffSelfEditIdx(connMk);
           if (curSlot >= 0 && (!cloudMonthDaySlotRef || !cloudActiveSlotHydratedOk || curSlot !== cloudActiveListenStaffSlot)) {
@@ -198,7 +198,7 @@ export function switchCloudListenMonth(mk, isStaffRole) {
   if (cloudMonthDaysRef) { try { cloudMonthDaysRef.off(); } catch (e) { swallow(e, "09-realtime-listeners:168"); } setCloudMonthDaysRef(null); }
   if (cloudMonthDayStaffRef) { try { cloudMonthDayStaffRef.off(); } catch (e) { swallow(e, "09-realtime-listeners:169"); } setCloudMonthDayStaffRef(null); }
   if (cloudMonthDaySharedRef) { try { cloudMonthDaySharedRef.off(); } catch (e) { swallow(e, "09-realtime-listeners:170"); } setCloudMonthDaySharedRef(null); }
-  if (typeof detachStaffActiveSlotListeners === "function") detachStaffActiveSlotListeners();
+  detachStaffActiveSlotListeners();
   setCloudActiveListenMonth(mk);
   setCloudActiveListenIsStaff(isStaffRole);
 }
@@ -326,7 +326,7 @@ export function attachStaffMonthListeners(storeId, mk) {
   cloudMonthDaySharedRef.on("child_removed", (snap) => handleCloudDaySharedRemoved(mk, snap));
 
   const activeSlot = getActiveStaffSelfEditIdx(mk);
-  if (activeSlot >= 0 && typeof syncActiveStaffSlotFromCloud === "function") {
+  if (activeSlot >= 0) {
     syncActiveStaffSlotFromCloud(mk, activeSlot, { attachOnly: !cloudStaffSlotNeedsHydration && !monthNotLoadedYet(mk) }).catch(() => {});
   }
 }

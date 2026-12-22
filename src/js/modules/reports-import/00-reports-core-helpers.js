@@ -70,7 +70,7 @@ export function getSharedReportsForDay(day) {
 /** @param {HniSharedReport} rep */
 export function isSharedReportFresh(rep) {
   const up = Number(rep && rep.uploadedAt) || 0;
-  const nowMs = (typeof getCloudNowMs === "function") ? getCloudNowMs() : Date.now();
+  const nowMs = getCloudNowMs();
   return up > 0 && (nowMs - up) <= SHARED_REPORT_MAX_AGE_MS;
 }
 /** @param {number} day @param {number} slot */

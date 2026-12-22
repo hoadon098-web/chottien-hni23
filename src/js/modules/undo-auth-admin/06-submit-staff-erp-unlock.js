@@ -35,7 +35,7 @@ export function submitStaffErpUnlock() {
   const err = document.getElementById("staffErpModalErr");
   const inp = document.getElementById("staffErpCodeInput");
   const now = Date.now();
-  const rlSec = (typeof checkPwRateLimit === "function") ? checkPwRateLimit("staff_erp_unlock") : 0; // khóa giữ nguyên sau F5
+  const rlSec = checkPwRateLimit("staff_erp_unlock"); // khóa giữ nguyên sau F5
   if (staffSelfEditCtx.lockUntil > now || rlSec > 0) {
     const secLeft = Math.max(rlSec, Math.ceil((staffSelfEditCtx.lockUntil - now) / 1000));
     if (err) err.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${secLeft} giây rồi thử lại!`;
@@ -60,7 +60,7 @@ export function submitStaffErpUnlock() {
     }
   }
   if (matchedIdx < 0) {
-    const f = (typeof recordPwFail === "function") ? recordPwFail("staff_erp_unlock") : null;
+    const f = recordPwFail("staff_erp_unlock");
     if (f) {
       if (f.locked) {
         staffSelfEditCtx.lockUntil = Date.now() + (f.secLeft || 30) * 1000;
@@ -97,7 +97,7 @@ export function submitStaffErpUnlock() {
 
   staffSelfEditCtx.fails = 0;
   staffSelfEditCtx.lockUntil = 0;
-  try { if (typeof resetPwFail === "function") resetPwFail("staff_erp_unlock"); } catch (e) { swallow(e, "06-staff-code-unlock:430"); }
+  try { resetPwFail("staff_erp_unlock"); } catch (e) { swallow(e, "06-staff-code-unlock:430"); }
   flushStaffPendingSyncNow();
   staffSelfEditCtx.erpCode = entered;
   staffSelfEditCtx.mandatoryOpen = false;
@@ -124,7 +124,7 @@ export function submitStaffErpUnlock() {
     }
   } catch (e) { console.warn("V6.7 jump today:", e); }
   if (jumpedToToday) m = ensureMonth();
-  const slotHydPromise = (typeof syncActiveStaffSlotFromCloud === "function" && isRealStaffAccount() && !managerPreviewStaffMode)
+  const slotHydPromise = (isRealStaffAccount() && !managerPreviewStaffMode)
     ? syncActiveStaffSlotFromCloud(getMonthKey(), matchedIdx, { force: true }).catch(() => false)
     : Promise.resolve(false);
 
@@ -139,7 +139,7 @@ export function submitStaffErpUnlock() {
   renderTabs();
   renderApp();
   updateCloudStatusUI();
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:472"); }
+  try { pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:472"); }
   showQuickToast(`👤 Đã xác nhận nhân viên [${stName}]${jumpedToToday ? " • đã chuyển về hôm nay " + curDayNum + "/" + currentMonth : ""}`);
   // Đã có báo cáo chung chưa lấy -> TỰ lấy số của NV luôn (nếu cột hôm nay chưa khóa/soft-lock)
   if (curDayNum && m.days[curDayNum] && !getStaffEditBlockReason(curDayNum, matchedIdx)) {

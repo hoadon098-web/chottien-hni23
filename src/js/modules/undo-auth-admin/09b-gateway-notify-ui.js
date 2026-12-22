@@ -124,12 +124,7 @@ export async function saveGatewayAndNotifyConfigFromUI() {
         updatedBy: cloudUser.email || cloudUser.uid
       };
       await fbDb.ref(`stores/${storeId}/notifySecrets`).set(secretsObj);
-      if (typeof pushCloudSecNode === "function") {
-        await pushCloudSecNode(storeId, "securityPublic", buildCloudSecurityPublicPayloadObj(), Date.now(), cloudUser.email || "manager");
-      } else if (typeof cloudPendingDirtyKeys !== "undefined") {
-        cloudPendingDirtyKeys.add("securityPublic");
-        if (typeof scheduleCloudDirtySync === "function") scheduleCloudDirtySync();
-      }
+      await pushCloudSecNode(storeId, "securityPublic", buildCloudSecurityPublicPayloadObj(), Date.now(), cloudUser.email || "manager");
       if (msgEl) { msgEl.style.color = "#15803d"; msgEl.textContent = "✅ Đã lưu cấu hình Gateway & Thông báo lên Cloud."; }
     } catch (err) {
       if (msgEl) { msgEl.style.color = "#b45309"; msgEl.textContent = `⚠️ Đã lưu trên máy này, lỗi đồng bộ Cloud: ${err && err.message ? err.message : err}`; }
@@ -219,8 +214,7 @@ export function openRegionDirectResetPwModal(uid) {
   if (infoEl) {
     setHtml(infoEl, `<strong>${escXml(meta.displayName || cleanUid)}</strong> <span class="cfg-muted">(${escXml(RR_ROLE_LABEL[meta.role] || meta.role || "Tài khoản")})</span><br><span class="fs-min12 cfg-muted">UID: <code>${escXml(cleanUid)}</code></span>`);
   }
-  if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("rrResetNewPw");
-  else if (pwInp) { pwInp.value = ""; pwInp.type = "password"; }
+  resetPwFieldAndEye("rrResetNewPw");
   if (chkEl) chkEl.checked = true;
   if (errEl) errEl.textContent = "";
   const bd = document.getElementById("regionResetPwModal");
@@ -229,7 +223,7 @@ export function openRegionDirectResetPwModal(uid) {
 }
 
 export function closeRegionDirectResetPwModal() {
-  if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("rrResetNewPw");
+  resetPwFieldAndEye("rrResetNewPw");
   const errEl = document.getElementById("rrResetPwErr");
   if (errEl) errEl.textContent = "";
   const bd = document.getElementById("regionResetPwModal");

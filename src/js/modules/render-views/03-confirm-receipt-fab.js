@@ -59,7 +59,7 @@ export async function confirmStaffCashClose() {
     }
     return;
   }
-  if (!(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())) {
+  if (!(isManagerActingAsStaff())) {
     const dr = getStaffDayEditRestriction(currentYear, currentMonth, dayNum);
     if (!dr.allowed) {
       uiAlert("🔒 " + dr.msg);
@@ -112,7 +112,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
     uiAlert("🔒 Ngày này đã được Quản lý khóa sổ — không thể mở sửa lại.");
     return;
   }
-  if (!(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())) {
+  if (!(isManagerActingAsStaff())) {
     const dr = getStaffDayEditRestriction(currentYear, currentMonth, dNum);
     if (!dr.allowed) {
       uiAlert("🔒 " + dr.msg);
@@ -134,7 +134,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
   if (getMonthKey() !== targetMk) return;
   // sau await, Cloud có thể đã thay object ngày / QL đã khóa sổ → đọc lại rồi mới ghi
   if (isDayLocked(dNum)) { uiAlert("🔒 Ngày này vừa được Quản lý khóa sổ — không thể mở sửa lại."); return; }
-  if (!(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())) {
+  if (!(isManagerActingAsStaff())) {
     const dr2 = getStaffDayEditRestriction(currentYear, currentMonth, dNum);
     if (!dr2.allowed) { uiAlert("🔒 " + dr2.msg); return; }
   }
@@ -146,7 +146,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
   pushUndoState(`Mở sửa lại sau khi chốt ${name} (Ngày ${dNum})`, null, dNum);
   dNow.staffConfirms[slot] = null;
   addDayActivityLog(dNum, `✏️ ${name} mở sửa lại sau khi đã xác nhận chốt lúc ${cf.time}`);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(targetMk, dNum, slot);
   }
   saveDB(`${targetMk}/day/${dNum}`);
@@ -235,7 +235,7 @@ export function finalizeStaffCashClose(info, reason) {
     if (d) uiAlert("🔒 Ngày này vừa được Quản lý khóa sổ — không thể xác nhận nữa.");
     return;
   }
-  if (!(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())) {
+  if (!(isManagerActingAsStaff())) {
     const dr = getStaffDayEditRestriction(currentYear, currentMonth, dayNum);
     if (!dr.allowed) {
       uiAlert("🔒 " + dr.msg);
@@ -278,34 +278,32 @@ export function finalizeStaffCashClose(info, reason) {
   d.staffNotes[slot] = keepNotes.filter(Boolean).join("\n").slice(0, 500);
   d.staffConfirms[slot] = cf;
   addDayActivityLog(dayNum, `✅ ${name} xác nhận đã chốt tiền lúc ${time} (Chốt ${fmt(chot)}đ • Nộp ${fmt(nop)}đ • ${diff === 0 ? "Khớp" : "Lệch " + fmtSigned(diff) + "đ"})${reason ? " • Lý do: " + reason : ""}`);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayNum, slot);
   }
   saveDB(`${getMonthKey()}/day/${dayNum}`);
-  if (typeof maybeTriggerStaffCloseNotification === "function") {
-    try {
-      const mInfo = ensureMonth();
-      const dInfo = mInfo && mInfo.days ? mInfo.days[dayNum] : null;
-      const cInfo = calcDay(dayNum);
-      const cfInfo = (dInfo && Array.isArray(dInfo.staffConfirms)) ? dInfo.staffConfirms[slot] : null;
-      const closeChot = Math.round(Number(cfInfo?.chot ?? cInfo.staffChot?.[slot] ?? chot) || 0);
-      const closeNop = Math.round(Number(cfInfo?.nop ?? cInfo.staffNop?.[slot] ?? nop) || 0);
-      const closeDiff = Math.round(Number(cfInfo?.diff ?? cInfo.staffDiff?.[slot] ?? diff) || (closeNop - closeChot));
-      const staffNote = (dInfo && Array.isArray(dInfo.staffNotes)) ? String(dInfo.staffNotes[slot] || "").trim() : "";
-      maybeTriggerStaffCloseNotification({
-        dayNum,
-        slot,
-        staffName: name,
-        time,
-        ts: Number(cfInfo?.ts) || Date.now(),
-        chot: closeChot,
-        nop: closeNop,
-        diff: closeDiff,
-        reason: String(cfInfo?.reason || reason || "").trim(),
-        note: staffNote
-      });
-    } catch (e) { swallow(e, "03-confirm-receipt-fab:388"); }
-  }
+  try {
+    const mInfo = ensureMonth();
+    const dInfo = mInfo && mInfo.days ? mInfo.days[dayNum] : null;
+    const cInfo = calcDay(dayNum);
+    const cfInfo = (dInfo && Array.isArray(dInfo.staffConfirms)) ? dInfo.staffConfirms[slot] : null;
+    const closeChot = Math.round(Number(cfInfo?.chot ?? cInfo.staffChot?.[slot] ?? chot) || 0);
+    const closeNop = Math.round(Number(cfInfo?.nop ?? cInfo.staffNop?.[slot] ?? nop) || 0);
+    const closeDiff = Math.round(Number(cfInfo?.diff ?? cInfo.staffDiff?.[slot] ?? diff) || (closeNop - closeChot));
+    const staffNote = (dInfo && Array.isArray(dInfo.staffNotes)) ? String(dInfo.staffNotes[slot] || "").trim() : "";
+    maybeTriggerStaffCloseNotification({
+      dayNum,
+      slot,
+      staffName: name,
+      time,
+      ts: Number(cfInfo?.ts) || Date.now(),
+      chot: closeChot,
+      nop: closeNop,
+      diff: closeDiff,
+      reason: String(cfInfo?.reason || reason || "").trim(),
+      note: staffNote
+    });
+  } catch (e) { swallow(e, "03-confirm-receipt-fab:388"); }
   showQuickToast(`✅ ${name} đã xác nhận chốt tiền lúc ${time}`);
   // hỏi in phiếu bàn giao tiền — Có: in rồi kết thúc phiên • Không: kết thúc phiên luôn
   // chốt kèm giải trình chênh lệch -> mở phiếu in luôn (nút đã ghi "& in phiếu").

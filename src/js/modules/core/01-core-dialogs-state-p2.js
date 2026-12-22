@@ -16,7 +16,7 @@ import { isRealStaffAccount } from "./session-role.js";
 export function persistDbToLocalStorage() {
   if (otherTabActive) return; // tab này đã nhường cho tab khác -> chỉ xem, không ghi
   const compact = buildCompactDbForStorage(db);
-  if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) {
+  if (isRealStaffAccount()) {
     scrubCompactDbForStaffStorage(compact);
   }
   const jsonStr = JSON.stringify(compact);
@@ -48,7 +48,7 @@ export function persistDbToLocalStorage() {
       lsSetStrict(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: stub.length, isPrimaryStub: true }));
     } catch {
       try {
-        const baseKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
+        const baseKey = getCloudBaseStorageKey();
         if (baseKey) lsRemove(baseKey);
         lsRemove("hni23_cloud_conflict_backups_v1");
         lsSetStrict(STORAGE_KEY, stub);
@@ -113,7 +113,7 @@ export async function hydrateDbFromIndexedDB() {
     setDb(sanitizeAndValidateDb(lsObj));
     invalidatePerfCaches();
     const compact = buildCompactDbForStorage(db);
-    if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) {
+    if (isRealStaffAccount()) {
       scrubCompactDbForStaffStorage(compact);
     }
     const snapTs = Math.max(Date.now(), _hniIdbLastPersistTs + 1);
@@ -142,15 +142,15 @@ export async function hydrateDbFromIndexedDB() {
   try {
     const cbIdbKey = `cloud_base::${scope}`;
     const cbRec = await idbGetRecord(cbIdbKey);
-    const baseLsKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
+    const baseLsKey = getCloudBaseStorageKey();
     const cbLsRaw = baseLsKey ? lsGet(baseLsKey) : null;
     if (cbRec && cbRec.map && typeof cbRec.map === "object" && !Array.isArray(cbRec.map)) {
-      if (typeof applyParsedCloudBaseMap === "function") applyParsedCloudBaseMap(cbRec.map);
+      applyParsedCloudBaseMap(cbRec.map);
     } else if (cbLsRaw) {
       const parsedCb = JSON.parse(cbLsRaw);
       if (parsedCb && typeof parsedCb === "object" && !Array.isArray(parsedCb)) {
         await idbSetRecord(cbIdbKey, { savedAt: Date.now(), map: parsedCb });
-        if (typeof applyParsedCloudBaseMap === "function") applyParsedCloudBaseMap(parsedCb);
+        applyParsedCloudBaseMap(parsedCb);
       }
     }
   } catch (e) { swallow(e, "01-core-dialogs-state:504"); }
@@ -218,7 +218,7 @@ export function recordClientError(msg, where, stack) {
       const list = (Array.isArray(prev) ? prev : []).concat([item]).slice(-30);
       lsSetStrict(CLIENT_ERR_LOCAL_KEY, JSON.stringify(list));
     } catch (e) { swallow(e, "01-core-dialogs-state:51"); }
-    try { if (typeof flushClientErrors === "function") flushClientErrors(); } catch (e) { swallow(e, "01-core-dialogs-state:52"); }
+    try { flushClientErrors(); } catch (e) { swallow(e, "01-core-dialogs-state:52"); }
     return true;
   } catch { return false; }
 }
@@ -241,10 +241,8 @@ export function installClientErrorListeners() {
 
 export function getActiveLocalStoreScopeId() {
   try {
-    if (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") {
-      const sid = String(getCloudStoreId(getSavedCloudConfig()) || "HNI23").trim().toUpperCase();
-      return sid || "HNI23";
-    }
+    const sid = String(getCloudStoreId(getSavedCloudConfig()) || "HNI23").trim().toUpperCase();
+    return sid || "HNI23";
   } catch (e) { swallow(e, "01-core-dialogs-state:229"); }
   return "HNI23";
 }

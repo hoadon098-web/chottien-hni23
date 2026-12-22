@@ -68,7 +68,7 @@ export async function exportCloudConflictBackups() {
  * @param {any} dirtyHint
  */
 export function materializeCloudBaseForDirty(dirtyHint) {
-  if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) {
+  if (isRealStaffAccount()) {
     Array.from(cloudHydratedFlushPending).forEach(k => {
       if (!cloudHydratingStaffSlots.has(k)) cloudHydratedFlushPending.delete(k);
     });
@@ -94,7 +94,7 @@ export function materializeCloudBaseForDirty(dirtyHint) {
 
 export function persistCloudBaseMap() {
   pruneCloudBaseMap();
-  const isStaff = (typeof isRealStaffAccount === "function") && isRealStaffAccount();
+  const isStaff = isRealStaffAccount();
   /** @type {Record<string, unknown>} */
   const out = {};
   const nextEqKeys = new Set();
@@ -127,9 +127,9 @@ export function persistCloudBaseMap() {
     cloudPersistedEqDbKeys.clear();
     nextEqKeys.forEach(k => cloudPersistedEqDbKeys.add(k));
   };
-  if (typeof idbSetRecord === "function" && typeof indexedDB !== "undefined" && indexedDB) {
+  if (typeof indexedDB !== "undefined" && indexedDB) {
     try {
-      const scope = (typeof getActiveLocalStoreScopeId === "function") ? getActiveLocalStoreScopeId() : getCloudStoreId(getSavedCloudConfig());
+      const scope = getActiveLocalStoreScopeId();
       idbSetRecord(`cloud_base::${scope}`, { savedAt: Date.now(), map: out }).catch(() => {});
     } catch (e) { swallow(e, "03-conflict-backup:334"); }
   }
@@ -163,9 +163,9 @@ export function clearPersistedCloudBaseMap() {
   try {
     lsRemove(getCloudBaseStorageKey());
   } catch (e) { swallow(e, "03-conflict-backup:365"); }
-  if (typeof idbDeleteRecord === "function" && typeof indexedDB !== "undefined" && indexedDB) {
+  if (typeof indexedDB !== "undefined" && indexedDB) {
     try {
-      const scope = (typeof getActiveLocalStoreScopeId === "function") ? getActiveLocalStoreScopeId() : getCloudStoreId(getSavedCloudConfig());
+      const scope = getActiveLocalStoreScopeId();
       idbDeleteRecord(`cloud_base::${scope}`).catch(() => {});
     } catch (e) { swallow(e, "03-conflict-backup:370"); }
   }

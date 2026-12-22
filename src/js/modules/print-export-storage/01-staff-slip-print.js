@@ -58,9 +58,9 @@ export function getStaffSlipBccsLines(m, d, dayNum, staffIdx) {
       }
       continue;
     }
-    if (typeof isReportSummaryRow === "function" && isReportSummaryRow(cols, line)) { cur = -1; continue; }
+    if (isReportSummaryRow(cols, line)) { cur = -1; continue; }
     const c0 = String(cols[0] || "").trim();
-    const isPipeHdr = (typeof isBccsPipeHeaderStr === "function" && isBccsPipeHeaderStr(c0)) || /^\d{4,}\s*\|/.test(c0);
+    const isPipeHdr = (isBccsPipeHeaderStr(c0)) || /^\d{4,}\s*\|/.test(c0);
     const hdText = /^\d{6,}$/.test(c0) && / - /.test(String(cols[1] || "")) ? `${c0} | ${String(cols[1]).trim()}` : ((extractBccsUserInfo(c0) || isPipeHdr) ? c0 : "");
     if (hdText) {
       if ((isPipeHdr || /^\d+\s*\|/.test(hdText)) && !extractBccsUserInfo(hdText)) {
@@ -131,7 +131,7 @@ export function buildStaffSlipData(dayNum, staffIdx) {
     const details = cardKeySet.has(r.key) ? getStaffSlipCardLines(d, r.key, staffIdx) : [];
     bmItems.push({ key: r.key, label, sign: r.sign, amount: val, details });
   });
-  const pendingCardAdj = Math.round(Number(typeof getPendingCardAdjByStaff === "function" ? getPendingCardAdjByStaff(d)[staffIdx] : 0) || 0);
+  const pendingCardAdj = Math.round(Number(getPendingCardAdjByStaff(d)[staffIdx]) || 0);
   if (pendingCardAdj !== 0) {
     bmItems.push({
       key: "card_pending_adj",
@@ -185,11 +185,7 @@ export function buildStaffSlipData(dayNum, staffIdx) {
       const det = Array.isArray(it.details) ? it.details : [];
       const sum = det.reduce((a, x) => a + (Math.round(Number(x.amount) || 0)), 0);
       const base = String(it.label).replace(/\s*\(\d+ khoản\)$/, "");
-      if (false && det.length > 1 && sum === it.amount) { // mỗi mục 1 dòng tổng (gộp các khoản cùng mục), theo yêu cầu QL
-        det.forEach(x => out.push({ key: it.key, label: base, sign: it.sign, amount: Math.round(Number(x.amount) || 0), details: [], split: true }));
-        out.push({ key: it.key, label: `Tổng ${base} (${det.length} khoản)`, sign: it.sign, amount: sum, details: [], isSub: true }); // dòng cộng tổng từng mục
-      }
-      else out.push({ ...it, label: base, details: [] });
+      out.push({ ...it, label: base, details: [] });
     });
     return out;
   };

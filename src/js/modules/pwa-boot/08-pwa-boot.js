@@ -454,8 +454,8 @@ export function installSingleWriterTabGuard() {
     function lockThisTab() {
       if (otherTabActive) return;
       setOtherTabActive(true);
-      try { if (typeof cancelScheduledCloudPush === "function") cancelScheduledCloudPush(); } catch (e) { swallow(e, "08-pwa-boot:431"); }
-      try { if (typeof detachCloudListeners === "function") detachCloudListeners(); } catch (e) { swallow(e, "08-pwa-boot:432"); }
+      try { cancelScheduledCloudPush(); } catch (e) { swallow(e, "08-pwa-boot:431"); }
+      try { detachCloudListeners(); } catch (e) { swallow(e, "08-pwa-boot:432"); }
       if (document.body) showOverlay(); else document.addEventListener("DOMContentLoaded", showOverlay);
     }
     ch.onmessage = function (e) {

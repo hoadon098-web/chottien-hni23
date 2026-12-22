@@ -135,7 +135,7 @@ export async function updVal(day, key, sIdx, val, el) {
   }
   d.splitBM = null; d.splitDV = null;
   const mergeInv = invalidateMergeSplitIfInRange(mNow, dayN);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(targetMk, dayN, sN);
   }
   saveDB(mergeInv ? [`${targetMk}/day/${dayN}`, `${targetMk}/meta`] : `${targetMk}/day/${dayN}`); safeRenderApp();
@@ -228,7 +228,7 @@ export function updStaffDenom(day, sIdx, dIdx, val) {
   dRec.staffDenoms[sN][dN] = newCnt;
   dRec.splitBM = null; dRec.splitDV = null;
   const mergeInv = invalidateMergeSplitIfInRange(m, dayN);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayN, sN);
   }
   const mk = getMonthKey();
@@ -262,7 +262,7 @@ export function updStaffNote(day, sIdx, val) {
   d.staffNotes[sN] = nextVal;
   const snippet = nextVal.trim().replace(/\s+/g, " ").slice(0, 60);
   addDayActivityLog(dayN, snippet ? `📝 [Ghi chú NV] ${stName}: ${snippet}` : `📝 [Xóa ghi chú NV] ${stName}`);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayN, sN);
   }
   saveDB(`${getMonthKey()}/day/${dayN}`);
@@ -332,7 +332,7 @@ export async function clearStaffDenoms(day, sIdx) {
   d2.splitBM = null;
   d2.splitDV = null;
   const mergeInv = invalidateMergeSplitIfInRange(m2, dayN);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(targetMk, dayN, sN);
   }
   saveDB(mergeInv ? [`${targetMk}/day/${dayN}`, `${targetMk}/meta`] : `${targetMk}/day/${dayN}`);
@@ -352,8 +352,6 @@ export function blockIfDayLockedUI(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;
   if (!isDayLocked(dayN)) return false;
-  if (typeof showQuickToast === "function") {
-    showQuickToast(`🔒 Ngày ${dayN} đang khóa sổ — bấm [🔓 Mở khóa để sửa] để chỉnh sửa!`);
-  }
+  showQuickToast(`🔒 Ngày ${dayN} đang khóa sổ — bấm [🔓 Mở khóa để sửa] để chỉnh sửa!`);
   return true;
 }

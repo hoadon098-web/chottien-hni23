@@ -246,7 +246,7 @@ export async function applySafeFirebasePersistence(preferSession) {
 // Firebase cho đổi persistence khi đang đăng nhập: phiên hiện tại được chuyển từ localStorage sang sessionStorage.
 export async function enforcePersonalStaffSessionPersistence() {
   if (!fbAuth || !cloudUser || !firebaseSdk() || !firebaseSdk().auth || !firebaseSdk().auth.Auth) return false;
-  if (typeof isPinnedPersonalStaffAccount !== "function" || !isPinnedPersonalStaffAccount()) return false;
+  if (!isPinnedPersonalStaffAccount()) return false;
   if (cloudAuthPersistenceMode === "SESSION" || cloudAuthPersistenceMode === "NONE") return true;
   try {
     await fbAuth.setPersistence(firebaseSdk().auth.Auth.Persistence.SESSION);
@@ -307,9 +307,7 @@ export function buildCloudSecurityPublicPayloadObj() {
   // mẫu Tiêu đề / Dòng quảng cáo / Lời chào của Tờ rơi (chỉ gửi khi máy này đã có mẫu lưu, tránh đè mẫu của máy khác bằng mẫu mặc định)
   const trp = toroiApi()?.getPresetsLocal() || null;
   if (trp) out.toRoiPresets = trp;
-  if (typeof getGatewayPublicConfig === "function") {
-    const gw = getGatewayPublicConfig();
-    if (gw) out.gatewayCfg = gw;
-  }
+  const gw = getGatewayPublicConfig();
+  if (gw) out.gatewayCfg = gw;
   return out;
 }

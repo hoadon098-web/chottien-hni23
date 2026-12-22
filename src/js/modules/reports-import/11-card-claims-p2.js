@@ -30,7 +30,7 @@ import { getCkAssignableSlots } from "./12-ckdv-claims.js";
 /** @param {number} dayNum @param {boolean} [onlyPending] @param {boolean} [onlyUnassigned] */
 export function openCardPickModal(dayNum, onlyPending, onlyUnassigned) {
   if (isStaffCloudAccount() && getActiveStaffSelfEditIdx(getMonthKey(), dayNum) < 0) {
-    if (typeof openStaffErpUnlockModal === "function") openStaffErpUnlockModal(true);
+    openStaffErpUnlockModal(true);
     return;
   }
   const el = ensureCardPickModalEl();
@@ -186,11 +186,11 @@ export async function toggleMyCardClaim(dayNum, id, el) {
     }
   }
   pushUndoState(`${mine ? "Bỏ" : "Xin nhận"} khoản thẻ ${fmt(amt)}đ (${name})`, null, dayNum);
-  const nowTs = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
+  const nowTs = getCloudNowMs();
   if (mine) d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
   else d.cardClaims[slot].push({ id, from: Number(it.staffIdx), ts: nowTs });
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   addDayActivityLog(dayNum, `💳 ${name} ${mine ? "bỏ xin nhận" : "xin nhận"} khoản thẻ ${fmt(amt)}đ do ${ownerName} lên hộ (chờ QL duyệt)`);
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
@@ -262,7 +262,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ`);
     }
     d.splitBM = null; d.splitDV = null;
-    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+    const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`); emitSignal("render"); renderCardPickModal();
     return;
@@ -319,7 +319,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
     addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ (giữ cho ${fromName})`);
   }
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   emitSignal("render");

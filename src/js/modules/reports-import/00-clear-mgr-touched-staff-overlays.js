@@ -10,9 +10,8 @@ import { fmtSharedTime, getSharedReportsForDay, getUnpulledSharedReports, isShar
 
 /** @param {string} mk @param {number} dayNum @param {number[]} slots */
 export function clearMgrTouchedStaffOverlays(mk, dayNum, slots) {
-  if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;
+  if (isRealStaffAccount()) return;
   if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) return;
-  if (typeof clearCloudStaffSlotOverlay !== "function") return;
   const uniq = new Set((Array.isArray(slots) ? slots : [slots]).map(Number).filter(s => Number.isInteger(s) && s >= 0 && s <= 8));
   uniq.forEach(s => clearCloudStaffSlotOverlay(mk, dayNum, s));
 }

@@ -77,7 +77,7 @@ export function undoDayImport(dayNum) {
     d.splitBM = snap.splitBM ? [...snap.splitBM] : null;
     d.splitDV = snap.splitDV ? [...snap.splitDV] : null;
     d.undoSnapshot = null;
-    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+    const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();
     clearMgrTouchedStaffOverlays(mkNow, dayNum, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
     addDayActivityLog(dayNum, `↩ Hoàn tác nạp báo cáo (${snap.label || ""})`);

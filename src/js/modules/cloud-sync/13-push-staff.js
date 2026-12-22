@@ -83,7 +83,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
               const checkPaths = [`stores/${storeId}/months/${q.mk}/dayPublic/${q.dk}`];
               const extraSet = committedStaffPaths.get(dKey);
               if (extraSet) extraSet.forEach((p) => checkPaths.push(p));
-              const actSlot = (typeof getActiveStaffSelfEditIdx === "function") ? getActiveStaffSelfEditIdx(q.mk, Number(q.dk)) : -1;
+              const actSlot = getActiveStaffSelfEditIdx(q.mk, Number(q.dk));
               if (actSlot >= 0) {
                 const actP = `stores/${storeId}/months/${q.mk}/dayStaff/${q.dk}/${actSlot}`;
                 if (!checkPaths.includes(actP)) checkPaths.push(actP);
@@ -380,8 +380,8 @@ export function clearCloudMonthStateLocal(mk) {
   } catch (e) { swallow(e, "01-cloud-config-core:269"); }
   try { clearPendingDirtyMetaMonth(mk); } catch (e) { swallow(e, "01-cloud-config-core:270"); }
   try { clearPendingMonthPruneForCloud(mk); } catch (e) { swallow(e, "01-cloud-config-core:271"); }
-  try { if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:272"); }
-  try { if (typeof recordCloudMonthSize === "function") recordCloudMonthSize(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:273"); }
+  try { setMetaPseudoBase(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:272"); }
+  try { recordCloudMonthSize(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:273"); }
 }
 /**
  * @param {string} mk
@@ -427,7 +427,7 @@ export function handleRemoteMetaRemoved(mk, skipPersist) {
   const hasUnsynced = hasLocalMetaEdit || !!(m && m.days && Object.keys(m.days).some(dk => isValidDayKey(dk) && m.days[dk] && hasSingleDayMeaningfulData(m.days[dk]) && (!cloudLastSyncedMap[`${mk}/day/${dk}`] || JSON.stringify(extractDayForCloud(m.days[dk])) !== cloudLastSyncedMap[`${mk}/day/${dk}`])));
   if (hasUnsynced) {
     delete cloudLastSyncedMap[mKey];
-    if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null);
+    setMetaPseudoBase(mk, null);
     if (hasLocalMetaEdit || (m && !isRealStaffAccount() && hasMonthCustomMeta(mk, m))) {
       addPendingDirtyMetaMonth(mk);
     }

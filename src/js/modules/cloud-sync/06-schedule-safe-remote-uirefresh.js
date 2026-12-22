@@ -50,8 +50,8 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   const localUndo = existingLocal.undoSnapshot || null;
   const localClean = extractDayForCloud(existingLocal);
   const localCleanStr = JSON.stringify(localClean);
-  const isSt = typeof isRealStaffAccount === "function" && isRealStaffAccount();
-  const pendSet = new Set((isSt && typeof readStaffPendingSlots === "function" ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : []).map(Number));
+  const isSt = isRealStaffAccount();
+  const pendSet = new Set((isSt ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : []).map(Number));
   const baseStr = cloudLastSyncedMap[`${mk}/day/${dk}`];
   let baseDayParsed = null;
   if (baseStr) { try { baseDayParsed = JSON.parse(baseStr); } catch (e) { swallow(e, "06-remote-apply:209"); } }
@@ -97,7 +97,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
       if (ovS.applied) {
         cur = mergeDayThreeWay(baseDayObj, cur, ovS.day, false, -1).merged;
         if (JSON.stringify(extractDayForCloud(cur)) !== localCleanStr) anyApplied = true;
-        if (typeof noteRemoteStaffSlotArrival === "function") noteRemoteStaffSlotArrival(mk, dk, s);
+        noteRemoteStaffSlotArrival(mk, dk, s);
         if (ovS.ccqAdjusted) anyCcqAdjusted = true;
         if (ovS.ckAdjusted) anyCkAdjusted = true;
       }
@@ -107,7 +107,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
     if (ov.applied) {
       cur = ov.day;
       anyApplied = true;
-      if (!isSt && typeof noteRemoteStaffSlotArrival === "function") noteRemoteStaffSlotArrival(mk, dk, s); // V15.3
+      if (!isSt) noteRemoteStaffSlotArrival(mk, dk, s); // V15.3
       if (ov.ccqAdjusted) anyCcqAdjusted = true;
       if (ov.ckAdjusted) anyCkAdjusted = true;
       if (isSt) {
@@ -137,7 +137,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
     cloudLastSyncedMap[syncKey] = JSON.stringify(updatedBaseFromSelf);
   }
   const needsPushBack = (!isSt || anySlotAdjusted) && !cur.locked;
-  if (isSt && anySlotAdjusted && !cur.locked && typeof getStaffWriterSlots === "function") {
+  if (isSt && anySlotAdjusted && !cur.locked) {
     getStaffWriterSlots(mk, dk).forEach((/** @type {number} */ ws) => {
       const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
       const curSlStr = JSON.stringify(extractStaffSlotSlice(cur, ws));
@@ -176,10 +176,10 @@ export function applyRemoteDaySharedNode(mk, dk, shNode) {
   ov.day.undoSnapshot = localUndo;
   m.days[dk] = ov.day;
   const syncKey = `${mk}/day/${dk}`;
-  const isSt = typeof isRealStaffAccount === "function" && isRealStaffAccount();
+  const isSt = isRealStaffAccount();
   const needsPushBack = ((!isSt && (!!ov.needsPushBack || finalStr !== localCleanStr)) || (isSt && !!ov.ccqAdjusted)) && !ov.day.locked;
   if (isSt) {
-    if (ov.ccqAdjusted && !ov.day.locked && typeof getStaffWriterSlots === "function") {
+    if (ov.ccqAdjusted && !ov.day.locked) {
       getStaffWriterSlots(mk, dk).forEach((/** @type {number} */ ws) => {
         const curSlStr = JSON.stringify(extractStaffSlotSlice(ov.day, ws));
         const cachedStStr = cloudRemoteDayStaffCache?.[mk]?.[String(dk)]?.[String(ws)]?.payload;
@@ -246,7 +246,7 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
       if (ov.applied) {
         cur = ov.day;
         overlaid = true;
-        if (typeof noteRemoteStaffSlotArrival === "function") noteRemoteStaffSlotArrival(mk, dk, s); // V15.3
+        noteRemoteStaffSlotArrival(mk, dk, s); // V15.3
       }
       if (ov.ccqAdjusted) ccqAdjusted = true;
       if (ov.ckAdjusted) ckAdjusted = true;
@@ -344,7 +344,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     day.bccsCcqItems = outCcq;
 
     const nextById = new Map(outCcq.filter(x => x && x.id).map(x => [x.id, x]));
-    const stSet = isSt ? new Set((typeof getStaffWriterSlots === "function" && mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : [getActiveStaffSelfEditIdx(mkOpt, Number(dkOpt))].filter(x => x >= 0)) : null;
+    const stSet = isSt ? new Set((mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : [getActiveStaffSelfEditIdx(mkOpt, Number(dkOpt))].filter(x => x >= 0)) : null;
     nextById.forEach((nIt, id) => {
       const pIt = prevCcqMap.get(id);
       if (pIt && pIt.status === "applied" && pIt.assignedStaffIdx >= 0 && (nIt.status !== "applied" || nIt.assignedStaffIdx !== pIt.assignedStaffIdx)) {
@@ -388,7 +388,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   }
   day.sharedMergedAt = nodeTs;
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)
-      && day.sharedReports?.bccs?.text && typeof buildHd098FromLines === "function") {
+      && day.sharedReports?.bccs?.text) {
     const bccsTs = Number(day.sharedReports.bccs.uploadedAt) || 0;
     const hdTs = Number(day.hd098?.uploadedAt) || 0;
     if (!day.hd098 || bccsTs > hdTs) {
@@ -407,10 +407,9 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
       } catch (e) { swallow(e, "06-remote-apply:557"); }
     }
   }
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)
-      && typeof upsertCrmNote === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     const excluded = Array.isArray(day.ckDvReport?.excludedItems) ? day.ckDvReport.excludedItems : [];
-    const crmItems = excluded.filter((it) => it && (it.crm || (typeof isCrmDepositAcc === "function" && isCrmDepositAcc(it.counterAcc))));
+    const crmItems = excluded.filter((it) => it && (it.crm || (isCrmDepositAcc(it.counterAcc))));
     if (crmItems.length) upsertCrmNote(day, crmItems);
   }
   return { day: extractDayForCloud(day), applied: true, updatedAt: nodeTs, ccqAdjusted, needsPushBack };

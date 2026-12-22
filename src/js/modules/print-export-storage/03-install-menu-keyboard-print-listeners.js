@@ -170,6 +170,6 @@ export function installMenuKeyboardPrintListeners() {
   window.addEventListener("beforeprint", () => {
     try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "03-export-excel-json:263"); }
     try { closeFeatureMenu(); } catch (e) { swallow(e, "03-export-excel-json:264"); }
-    try { if (typeof closeDayActionMenus === "function") closeDayActionMenus(); } catch (e) { swallow(e, "03-export-excel-json:265"); }
+    try { closeDayActionMenus(); } catch (e) { swallow(e, "03-export-excel-json:265"); }
   });
 }
