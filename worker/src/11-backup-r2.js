@@ -371,7 +371,7 @@ async function runBackupDrillForStore({ env, bucket, accessToken, storeId, key, 
 }
 
 /**
- * @param {ScheduledEvent | null} event
+ * @param {(ScheduledEvent | { hniBackupRetry?: boolean }) | null} event hniBackupRetry = chạy bù ngoài giờ (15-cron-backup-watch.js)
  * @param {WorkerEnv} [env]
  * @param {WorkerDeps} [deps]
  */
@@ -384,7 +384,7 @@ export async function runScheduledBackup(event, env, deps) {
   const nowMs = getNowMs(deps);
   const vn = getVietnamDateParts(nowMs);
   const backupHour = parseFiniteIntOpt(env && env.BACKUP_HOUR_VN) ?? DEFAULT_BACKUP_HOUR_VN;
-  if (vn.hour !== backupHour) return { ok: true, skipped: "NOT_BACKUP_HOUR" };
+  if (vn.hour !== backupHour && !(event && "hniBackupRetry" in event)) return { ok: true, skipped: "NOT_BACKUP_HOUR" };
 
   const accessToken = await getGoogleAccessToken(env, deps);
   const storeIds = await discoverCronStoreIds(env, accessToken, deps);

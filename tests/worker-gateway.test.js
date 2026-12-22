@@ -1070,7 +1070,7 @@ describe("Worker Gateway — Cron tổng kết cuối ngày (nhánh bỏ qua & b
       const waited = [];
       const p = gw.default.scheduled({}, { FIREBASE_DB_URL: "https://x" }, { waitUntil: pr => waited.push(pr) });
       assert.equal(waited.length, 1);
-      assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }, { ok: false, skipped: "NO_SERVICE_ACCOUNT" }]);
+      assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }, { ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: true, skipped: "NO_BUCKET" }]);
     });
   });
 });
@@ -1562,6 +1562,42 @@ describe("Worker Gateway — nhắc chốt tiền 21:30 & sao lưu R2 (V12.4)", 
     const d2 = r2.processed.find(x => x.drill);
     assert.ok(d2 && !d2.ok && d2.error, JSON.stringify(r2.processed));
     assert.ok(mock2.tgCalls.some(c => c.url.endsWith("/sendMessage") && c.body.text.startsWith("🚨 KIỂM TRA KHÔI PHỤC")));
+  });
+
+  it("V23.2 canh sao lưu đêm: 07:00 thiếu bản thì chạy bù; bù vẫn hỏng thì nhắn Telegram đúng 1 lần/ngày", async () => {
+    const db = remindStore();
+    db.stores.hni23.securityPublic = { payload: JSON.stringify({ gatewayCfg: { notifySchedVer: 2, notifyEnabled: true, tgChatId: "-100555", storeName: "HNI23" } }) };
+    db.stores.hni23.notifySecrets = { tgBotToken: "bot_tg", tgChatId: "-100555" };
+    const missedMsgs = (m) => m.tgCalls.filter(c => c.url.endsWith("/sendMessage") && c.body.text.includes("SAO LƯU ĐÊM"));
+
+    // Ngoài khung giờ / không bật R2 -> không làm gì.
+    const idle = createMockBackend(db);
+    assert.equal((await gw.runScheduledBackupWatch(null, makeEnv(), { fetch: idle.mockFetch, now: () => vnMs("07:00", "2026-12-08") })).skipped, "NO_BUCKET");
+    assert.equal((await gw.runScheduledBackupWatch(null, { ...env(), BACKUP_BUCKET: makeBucket() }, { fetch: idle.mockFetch, now: () => vnMs("06:45", "2026-12-08") })).skipped, "OUTSIDE_WINDOW");
+
+    // Đêm qua lỡ nhịp nhưng R2 vẫn tốt -> chạy bù thành công, không nhắn ai.
+    const okMock = createMockBackend(db);
+    const okBucket = makeBucket();
+    const r1 = await gw.runScheduledBackupWatch(null, { ...env(), BACKUP_BUCKET: okBucket }, { fetch: okMock.mockFetch, now: () => vnMs("07:00", "2026-12-08") });
+    assert.deepEqual(r1, { ok: true, processed: [{ storeId: "hni23", ok: true, recovered: true }] });
+    assert.ok(okBucket.objs.has("hni23-backup/hni23/2026-12-08/manifest.json.gz"));
+    assert.equal(missedMsgs(okMock).length, 0);
+
+    // R2 hỏng -> báo lỗi 1 lần, lượt Cron sau không nhắn lại; ngày hôm sau nhắn tiếp.
+    const mock = createMockBackend(db);
+    const bad = makeBucket();
+    bad.put = async () => { throw new Error("R2 down https://r2.example/x?access_token=abc"); };
+    const e = { ...env(), BACKUP_BUCKET: bad };
+    const r2 = await gw.runScheduledBackupWatch(null, e, { fetch: mock.mockFetch, now: () => vnMs("07:15", "2026-12-08") });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.processed[0].alerted, true);
+    assert.equal(missedMsgs(mock).length, 1);
+    const text = missedMsgs(mock)[0].body.text;
+    assert.ok(text.startsWith("🚨 SAO LƯU ĐÊM 08/12/2026 THẤT BẠI — HNI23") && text.includes("R2 down") && !text.includes("abc"), text);
+    await gw.runScheduledBackupWatch(null, e, { fetch: mock.mockFetch, now: () => vnMs("07:30", "2026-12-08") });
+    assert.equal(missedMsgs(mock).length, 1);
+    await gw.runScheduledBackupWatch(null, e, { fetch: mock.mockFetch, now: () => vnMs("07:30", "2026-12-09") });
+    assert.equal(missedMsgs(mock).length, 2);
   });
 
   it("Lỗi sao lưu 1 cửa hàng không chặn cửa hàng khác; BACKUP_HOUR_VN đổi được giờ", async () => {
@@ -2578,7 +2614,7 @@ describe("M2 Feature #6: Wrangler config, CORS, Health & Structured Error Loggin
           const sp = gw.default.scheduled({ cron: "*/15 * * * *" }, makeEnv({ BACKUP_BUCKET: { put() {} } }), { waitUntil: p => waited.push(p) });
           assert.equal(waited.length, 1);
           const sRes = await sp;
-          assert.equal(sRes.length, 3);
+          assert.equal(sRes.length, 4);
           assert.equal(sRes[0].ok, false);
           assert.equal(sRes[1].ok, false);
           assert.equal(sRes[2].skipped, "OUTSIDE_WINDOW"); // V21.2: tóm tắt lỗi chỉ chạy 08:00–12:00 giờ VN
@@ -2712,7 +2748,7 @@ describe("M2 Feature #6: Wrangler config, CORS, Health & Structured Error Loggin
             makeEnv({ BACKUP_BUCKET: { put() {} } }),
             { waitUntil() {} }
           );
-          assert.equal(sErrRes.length, 3, label);
+          assert.equal(sErrRes.length, 4, label);
           assert.equal(sErrRes[0].ok, false, label);
           assert.equal(sErrRes[1].ok, false, label);
           assert.equal(sErrRes[2].skipped, "OUTSIDE_WINDOW", label);
