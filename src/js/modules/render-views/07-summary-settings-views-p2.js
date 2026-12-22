@@ -133,6 +133,7 @@ export function closeSummaryPopup() {
   emitSignal("renderTabs");
 }
 // ==================== SANG THÁNG MỚI — HỎI QUẢN LÝ NHÂN SỰ CÓ THAY ĐỔI KHÔNG ====================
+/** @param {string} mk */
 export function getPrevMonthWithStaff(mk) {
   const keys = Object.keys(db || {}).filter(k => /^\d{4}-\d{2}$/.test(k) && k < mk && db[k] && Array.isArray(db[k].staff) && db[k].staff.length === 9).sort();
   return keys.length ? keys[keys.length - 1] : null;
@@ -140,6 +141,7 @@ export function getPrevMonthWithStaff(mk) {
 export function realNowMonthKey() {
   return vnDateParts(getCloudNowMs()).mk;
 }
+/** @param {HniStaff} st */
 export function staffSig(st) { return st ? `${normalizeStr(st.name || "")}|${String(st.erpCode || "").trim()}|${String(st.bccs || "").trim()}` : ""; }
 export function needMonthStaffReview() {
   if (isRealStaffAccount() || isStaffCloudAccount() || managerPreviewStaffMode) return false;

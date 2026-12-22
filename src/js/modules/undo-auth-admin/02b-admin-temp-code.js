@@ -106,6 +106,7 @@ export function closeCloudChangePwModal() {
   if (m) m.classList.remove("open");
 }
 
+/** @param {boolean} show */
 export function toggleCloudChangePwVisibility(show) {
   const t = show ? "text" : "password";
   ["ccpCurrentPw", "ccpNewPw", "ccpNewPw2"].forEach(id => {
@@ -214,6 +215,7 @@ export async function submitCloudChangePw() {
   }
 }
 
+/** @param {string} uid @param {boolean} lockIt */
 export async function regionToggleLock(uid, lockIt) {
   if (blockIfNotRegion("Tạm khóa / mở khóa tài khoản")) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
@@ -232,6 +234,7 @@ export async function regionToggleLock(uid, lockIt) {
   loadRegionRolesList();
 }
 
+/** @param {string} uid */
 export async function regionKickSessions(uid) {
   if (blockIfNotRegion("Đăng xuất tài khoản trên mọi máy")) return;
   if (!(await uiConfirm(`⎋ ĐĂNG XUẤT tài khoản ${uid} trên MỌI máy?\nNgười đó phải đăng nhập lại mới dùng tiếp được.`))) return;
@@ -250,12 +253,14 @@ export function makeTempCode() {
   return Array.from(r, x => A[x % A.length]).join("");
 }
 
+/** @param {string} uid */
 export async function regionIssueTempCode(uid) {
   if (regionIssueTempCodeBusy) { showQuickToast("⏳ Đang cấp mã tạm — vui lòng chờ..."); return; }
   setRegionIssueTempCodeBusy(true);
   try { return await regionIssueTempCodeInner(uid); } finally { setRegionIssueTempCodeBusy(false); }
 }
 
+/** @param {string} uid */
 export async function regionIssueTempCodeInner(uid) {
   if (blockIfNotRegion("Cấp mã tạm đăng nhập")) return;
   if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud."); return; }
@@ -278,7 +283,8 @@ export async function regionIssueTempCodeInner(uid) {
     createdUser = cred.user;
     const newUid = createdUser.uid;
     const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
-    const up = {};
+    /** @type {Record<string, unknown>} */
+  const up = {};
     up[`roles/${newUid}`] = roleRaw.indexOf("off:") === 0 ? roleRaw : role;
     up[`roleNames/${newUid}`] = nameFull;
     if (prevSlot === "*" || /^[0-8]$/.test(prevSlot)) {

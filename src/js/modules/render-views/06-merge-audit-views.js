@@ -16,12 +16,14 @@ import { fmt, fmtSigned, formatStaffNoteLine, getDiffClass } from "../pure/forma
 import { currentMonth, currentYear } from "../state/core.js";
 
 // ngày tiền phiếu nộp (gộp công nợ -> "06/12-07/12/2026")
+/** @param {HniDayCalc} c */
 export function getDebtMergeSlipDateStr(c) {
   if (!c || !c.debtMerged || !Array.isArray(c.debtChainDays) || c.debtChainDays.length < 2) return c ? c.meta.dateStr : "";
   const mm = String(currentMonth).padStart(2, "0");
   const a = c.debtChainDays[0], b = c.debtChainDays[c.debtChainDays.length - 1];
   return `${String(a).padStart(2, "0")}/${mm}-${String(b).padStart(2, "0")}/${mm}/${currentYear}`;
 }
+/** @param {number} dayNum @param {HniDayCalc} c @param {HniDay} d @param {string} disAttr @param {boolean} isStaffRole */
 export function renderDebtMergeBar(dayNum, c, d, disAttr, isStaffRole) {
   if (!c || !c.meta.valid || !c.hasCarriedDebt || !Array.isArray(c.debtChainAll) || c.debtChainAll.length < 2) return "";
   const daysTxt = c.debtChainDays.join(", ");
@@ -45,6 +47,7 @@ export function renderDebtMergeBar(dayNum, c, d, disAttr, isStaffRole) {
     ${prevMonthNote}
   </div>`;
 }
+/** @param {number} dayNum */
 export function findDebtMergeTargetDay(dayNum) {
   let found = 0;
   const maxDay = new Date(currentYear, currentMonth, 0).getDate();
@@ -57,6 +60,7 @@ export function findDebtMergeTargetDay(dayNum) {
   }
   return found;
 }
+/** @param {number} dayNum @param {HniDayCalc} c */
 export function renderDebtMergeSlipNote(dayNum, c) {
   // Ngày này đã được gộp vào phiếu của ngày sau? (VD Thứ 7 không nộp -> gộp vào phiếu Chủ nhật)
   const nx = findDebtMergeTargetDay(dayNum);
