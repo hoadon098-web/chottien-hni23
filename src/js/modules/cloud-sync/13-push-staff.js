@@ -82,7 +82,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
             } else {
               const checkPaths = [`stores/${storeId}/months/${q.mk}/dayPublic/${q.dk}`];
               const extraSet = committedStaffPaths.get(dKey);
-              if (extraSet) extraSet.forEach((/** @type {string} */ p) => checkPaths.push(p));
+              if (extraSet) extraSet.forEach((p) => checkPaths.push(p));
               const actSlot = (typeof getActiveStaffSelfEditIdx === "function") ? getActiveStaffSelfEditIdx(q.mk, Number(q.dk)) : -1;
               if (actSlot >= 0) {
                 const actP = `stores/${storeId}/months/${q.mk}/dayStaff/${q.dk}/${actSlot}`;

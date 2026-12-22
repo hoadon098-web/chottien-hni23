@@ -23,6 +23,7 @@ import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overl
 import { ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
 import { getCkDvActionTargetMk, renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
+/** @param {number} [dayNum] @param {number} [slot] @param {string} [id] */
 export async function managerRemoveCkClaim(dayNum, slot, id) {
   if (blockIfStaffCloudAccount("Bỏ khoản CK DV khỏi nhân viên")) return;
   const modalMk = getCkDvActionTargetMk();
@@ -56,6 +57,12 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   renderCkDvDetailModal();
 }
 // Quản lý ghi chú & bỏ khoản không ai nhận khỏi Báo cáo CK DV (có thể sửa ghi chú / khôi phục lại)
+/**
+ * @param {HniDay} d
+ * @param {string} id
+ * @param {string} note
+ * @param {string} byName
+ */
 export function excludeCkDvItemFromDay(d, id, note, byName) {
   const rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.items)) return { ok: false, error: "no_report" };
@@ -71,6 +78,7 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
 
   const kept = oldItems.filter(it => it !== target);
   const newIdMap = buildCkItemIdMap(kept);
+  /** @type {Record<string, any>} */
   const idRemap = {};
   oldItems.forEach(it => {
     if (it === target) return;
@@ -82,8 +90,8 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
       if (!Array.isArray(d.ckClaims[s]) || !d.ckClaims[s].length) continue;
       const prev = d.ckClaims[s];
       const next = prev
-        .filter(cid => cid !== id)
-        .map(cid => (Object.prototype.hasOwnProperty.call(idRemap, cid) ? idRemap[cid] : cid));
+        .filter((cid) => cid !== id)
+        .map((cid) => (Object.prototype.hasOwnProperty.call(idRemap, cid) ? idRemap[cid] : cid));
       if (JSON.stringify(next) !== JSON.stringify(prev)) remappedSlots.push(s);
       d.ckClaims[s] = next;
     }
@@ -104,7 +112,7 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
   rep.excludedItems.push(exclEntry);
   rep.items = kept;
   if (rep.pruned) {
-    rep.count = Math.max(0, (parseInt(rep.count, 10) || 0) - 1);
+    rep.count = Math.max(0, (Math.trunc(Number(rep.count)) || 0) - 1);
     rep.total = Math.max(0, Math.round(Number(rep.total) || 0) - exclEntry.amount);
   } else {
     rep.count = kept.length;
@@ -114,6 +122,7 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
   rep.uploadedAt = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
   return { ok: true, item: exclEntry, total: rep.total, count: rep.count, remappedSlots };
 }
+/** @param {HniDay} d @param {number} exclIdx */
 export function restoreExcludedCkDvItemToDay(d, exclIdx) {
   const rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.excludedItems)) return { ok: false, error: "no_report" };
@@ -134,19 +143,20 @@ export function restoreExcludedCkDvItemToDay(d, exclIdx) {
   };
   const newItems = [...oldItems, restored];
   const newIdMap = buildCkItemIdMap(newItems);
+  /** @type {Record<string, any>} */
   const idRemap = {};
   oldItems.forEach(it => { idRemap[oldIdMap.get(it)] = newIdMap.get(it); });
   if (Array.isArray(d.ckClaims)) {
     for (let s = 0; s < d.ckClaims.length; s++) {
       if (!Array.isArray(d.ckClaims[s]) || !d.ckClaims[s].length) continue;
-      d.ckClaims[s] = d.ckClaims[s].map(cid => (Object.prototype.hasOwnProperty.call(idRemap, cid) ? idRemap[cid] : cid));
+      d.ckClaims[s] = d.ckClaims[s].map((cid) => (Object.prototype.hasOwnProperty.call(idRemap, cid) ? idRemap[cid] : cid));
     }
   }
 
   rep.excludedItems.splice(idx, 1);
   rep.items = newItems;
   if (rep.pruned) {
-    rep.count = Math.max(0, parseInt(rep.count, 10) || 0) + 1;
+    rep.count = Math.max(0, Math.trunc(Number(rep.count)) || 0) + 1;
     rep.total = Math.max(0, Math.round(Number(rep.total) || 0) + restored.amount);
   } else {
     rep.count = newItems.length;
@@ -156,6 +166,7 @@ export function restoreExcludedCkDvItemToDay(d, exclIdx) {
   rep.uploadedAt = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now());
   return { ok: true, item: restored, total: rep.total, count: rep.count };
 }
+/** @param {number} [dayNum] @param {string} [id] */
 export async function managerExcludeCkItem(dayNum, id) {
   if (blockIfStaffCloudAccount("Loại trừ khoản CK DV khỏi danh sách")) return;
   const modalMk = getCkDvActionTargetMk();
@@ -207,6 +218,7 @@ export async function managerExcludeCkItem(dayNum, id) {
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã bỏ khoản ${fmt(amt)}đ khỏi danh sách — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
 }
+/** @param {number} [dayNum] @param {number} [exclIdx] */
 export async function managerEditExcludedCkNote(dayNum, exclIdx) {
   if (blockIfStaffCloudAccount("Sửa ghi chú khoản CK DV đã loại trừ")) return;
   const modalMk = getCkDvActionTargetMk();
@@ -227,6 +239,7 @@ export async function managerEditExcludedCkNote(dayNum, exclIdx) {
   rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.excludedItems)) { renderCkDvDetailModal(); return; }
   if (isDayLocked(dayNum)) { uiAlert("🔒 Ngày đã khóa sổ — mở khóa trước khi sửa ghi chú."); return; }
+  /** @param {HniBankTxn} [x] */
   const matchSig = (x) => x && x.manualExcluded && `${Math.round(Number(x.amount) || 0)}|${x.ref || ""}|${x.date || ""}|${x.desc || ""}` === origSig;
   it = matchSig(rep.excludedItems[exclIdx]) ? rep.excludedItems[exclIdx] : rep.excludedItems.find(matchSig);
   if (!it) { renderCkDvDetailModal(); return; }
@@ -239,6 +252,7 @@ export async function managerEditExcludedCkNote(dayNum, exclIdx) {
   renderCkDvDetailModal();
   showQuickToast("✅ Đã cập nhật ghi chú loại trừ");
 }
+/** @param {number} [dayNum] @param {number} [exclIdx] */
 export async function managerRestoreExcludedCkItem(dayNum, exclIdx) {
   if (blockIfStaffCloudAccount("Khôi phục khoản CK DV vào danh sách")) return;
   const modalMk = getCkDvActionTargetMk();
@@ -257,6 +271,7 @@ export async function managerRestoreExcludedCkItem(dayNum, exclIdx) {
   rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.excludedItems)) { renderCkDvDetailModal(); return; }
   if (isDayLocked(dayNum)) { uiAlert("🔒 Ngày đã khóa sổ — mở khóa trước khi khôi phục khoản."); return; }
+  /** @param {HniBankTxn} [x] */
   const matchSig = (x) => x && x.manualExcluded && `${Math.round(Number(x.amount) || 0)}|${x.ref || ""}|${x.date || ""}|${x.desc || ""}` === origSig;
   const realIdx = matchSig(rep.excludedItems[exclIdx]) ? exclIdx : rep.excludedItems.findIndex(matchSig);
   if (realIdx < 0) { renderCkDvDetailModal(); return; }

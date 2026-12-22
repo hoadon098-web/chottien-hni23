@@ -363,7 +363,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   } else {
     cloudLastSyncedMap[dKey] = preAdjBaseStr;
     if (needsPushBack) {
-      writerSlots.forEach((/** @type {number} */ ws) => {
+      writerSlots.forEach((ws) => {
         const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
         const curSlStr = JSON.stringify(extractStaffSlotSlice(finalDay, ws));
         const preSlStr = JSON.stringify(extractStaffSlotSlice(preAdjDayObj, ws));

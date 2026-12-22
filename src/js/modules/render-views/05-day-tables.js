@@ -16,6 +16,7 @@ import { getMgrReceiptSig } from "./03-confirm-receipt-fab-p2.js";
 import { getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 
 // Màn hình ngày — Bảng chốt tiền nhân viên (khung, tiêu đề cột NV, dòng tổng).
+/** @param {HniDayViewCtx} dv */
 export function renderDayStaffTableHtml(dv) {
   return `    <!-- BẢNG CHỐT TIỀN NHÂN VIÊN (TỰ ĐỘNG ẨN/HIỆN NV1-NV3 THEO DỮ LIỆU) -->
     <div class="card no-print" id="sec1-card">
@@ -61,7 +62,7 @@ export function renderDayStaffTableHtml(dv) {
         <thead>
           <tr>
             <th class="left th-pay-method">Hình thức thanh toán</th>
-            ${dv.visibleStaffIndices.map(idx => {
+            ${dv.visibleStaffIndices.map((idx) => {
               const effSt = getEffectiveStaffForDay(dv.m, dv.dayNum, idx);
               const effFull = getStaffFullDisplayName(effSt, idx);
               const tempBadge = effSt.isDayTemp
@@ -85,22 +86,22 @@ export function renderDayStaffTableHtml(dv) {
 
           <tr class="row-total">
             <td class="left">Chốt tiền (BM + DV)</td>
-            ${dv.visibleStaffIndices.map(idx => `<td>${fmt(dv.c.staffChot[idx])}</td>`).join("")}
+            ${dv.visibleStaffIndices.map((idx) => `<td>${fmt(dv.c.staffChot[idx])}</td>`).join("")}
             <td>${fmt(dv.c.tongChot)}</td>
           </tr>
           <tr class="row-total">
             <td class="left">Tiền nộp (từ bảng kê NV)</td>
-            ${dv.visibleStaffIndices.map(idx => `<td>${fmt(dv.c.staffNop[idx])}</td>`).join("")}
+            ${dv.visibleStaffIndices.map((idx) => `<td>${fmt(dv.c.staffNop[idx])}</td>`).join("")}
             <td>${fmt(dv.c.tongNopNV)}</td>
           </tr>
           <tr>
             <td class="left"><strong>Thừa / thiếu</strong></td>
-            ${dv.visibleStaffIndices.map(idx => `<td class="${getDiffClass(dv.c.staffDiff[idx])}">${fmtSigned(dv.c.staffDiff[idx])}</td>`).join("")}
+            ${dv.visibleStaffIndices.map((idx) => `<td class="${getDiffClass(dv.c.staffDiff[idx])}">${fmtSigned(dv.c.staffDiff[idx])}</td>`).join("")}
             <td class="${getDiffClass(dv.c.tongDiffNV)}">${fmtSigned(dv.c.tongDiffNV)}</td>
           </tr>
           <tr class="row-staff-confirm">
             <td class="left"><strong>✅ NV xác nhận chốt</strong></td>
-            ${dv.visibleStaffIndices.map(idx => {
+            ${dv.visibleStaffIndices.map((idx) => {
               const cf = Array.isArray(dv.d.staffConfirms) ? dv.d.staffConfirms[idx] : null;
               if (!cf || !cf.ts) return `<td class="u-c-64748b">—</td>`;
               const changed = cf.sig && cf.sig !== getStaffConfirmSig(dv.c, idx);
@@ -124,6 +125,7 @@ export function renderDayStaffTableHtml(dv) {
 `;
 }
 
+/** @param {HniDayViewCtx} dv @param {string} rowLabel @param {number} rowSum */
 export function renderManagerCkDvLabelHtml(dv, rowLabel, rowSum) {
   const rep = dv.d.ckDvReport;
   if (rep && typeof rep.total === "number") {
@@ -158,6 +160,7 @@ export function renderManagerCkDvLabelHtml(dv, rowLabel, rowSum) {
   };
 }
 
+/** @param {HniDayTableCtx} tv */
 export function renderCardPickGroupBtnHtml(tv) {
   const d = tv.dv.d;
   const hasCards = (Array.isArray(d.cardItems) && d.cardItems.length > 0) || (Array.isArray(d.cardPool) && d.cardPool.length > 0);
@@ -182,6 +185,7 @@ export function renderCardPickGroupBtnHtml(tv) {
 }
 
 // Màn hình ngày — tính sẵn số liệu & hàm vẽ dòng cho thân Bảng chốt tiền NV.
+/** @param {HniDayViewCtx} dv */
 export function renderDayStaffTableBodyHtml(dv) {
   const bmCardKeys = new Set(CARD_RULES.map(cr => cr.key));
   const bmDetailRows = BM_ROWS.filter(r => bmCardKeys.has(r.key));
@@ -205,6 +209,7 @@ export function renderDayStaffTableBodyHtml(dv) {
   const calcLogs = (dv.d.calcLog && typeof dv.d.calcLog === "object") ? dv.d.calcLog : {};
   const repLocked = isEffectiveReportRowsLocked();
   const repBadge = repLocked ? `<span class="rep-lock-tag" title="Dòng số liệu báo cáo đang khóa chống gõ nhầm">🔒 BC</span>` : "";
+  /** @param {string} [key] @param {number} [idx] */
   const buildCalcInputHtml = (key, idx) => {
     const rawNum = Math.round(Number(dv.d.vals[key][idx]) || 0);
     const isStaffRestrictedRow = dv.isStaffRole && !STAFF_ALWAYS_OPEN_KEYS.has(key);
@@ -217,7 +222,7 @@ export function renderDayStaffTableBodyHtml(dv) {
       + (isCellRepLocked ? " report-cell-locked" : "")
       + (isSelfEditable ? " staff-self-edit-cell" : "");
     const tipText = isSelfEditable
-      ? (logs.length ? ("🔢 Lịch sử cộng/trừ nhanh:\n" + logs.map(l => `• ${l.time}: ${l.expr} = ${fmt(l.result)} đ`).join("\n")) : `✏️ Cột của bạn (${getDayStaffName(dv.m, dv.dayNum, idx)}) — mọi chỉnh sửa được lưu vào Nhật ký ngày`)
+      ? (logs.length ? ("🔢 Lịch sử cộng/trừ nhanh:\n" + logs.map((/** @type {HniCalcLogEntry} */ l) => `• ${l.time}: ${l.expr} = ${fmt(l.result)} đ`).join("\n")) : `✏️ Cột của bạn (${getDayStaffName(dv.m, dv.dayNum, idx)}) — mọi chỉnh sửa được lưu vào Nhật ký ngày`)
       : (dv.isStaffRole
           ? (!isStaffSelfEditActiveFor(idx)
               ? "🔒 Chỉ xem — bạn chỉ được chỉnh sửa số liệu ở cột của mình"
@@ -228,19 +233,20 @@ export function renderDayStaffTableBodyHtml(dv) {
                       : "🛡️ Dòng này khóa gõ tay trên giao diện Nhân viên — hãy nạp file báo cáo hoặc bấm [⬇ Lấy dữ liệu chốt của tôi]")))
           : (isCellRepLocked
               ? "🛡️ Dòng báo cáo đang khóa chống sửa nhầm tay — Upload lại file hoặc bật công tắc [Dòng BC] sang Mở sửa"
-              : (logs.length ? ("🔢 Lịch sử cộng/trừ nhanh:\n" + logs.map(l => `• ${l.time}: ${l.expr} = ${fmt(l.result)} đ`).join("\n")) : "")));
+              : (logs.length ? ("🔢 Lịch sử cộng/trừ nhanh:\n" + logs.map((/** @type {{ time: string; expr: string; result: number }} */ l) => `• ${l.time}: ${l.expr} = ${fmt(l.result)} đ`).join("\n")) : "")));
     const tipAttr = tipText ? ` title="${escXml(tipText)}"` : "";
     return `<input type="text" inputmode="decimal" data-calc="1" data-raw="${rawNum}" draggable="false" class="calc-input${logCls}" data-fid="v-${dv.dayNum}-${key}-${idx}" placeholder="0" ${cellDisAttr}${tipAttr} value="${fmt(rawNum)}" data-act-change="updVal(${dv.dayNum},'${key}',${idx},this.value,this)" />`;
   };
 
+  /** @param {HniMoneyRow} r */
   const renderDetailRow = (r) => {
     const rowSum = dv.d.vals[r.key].reduce((a, b) => a + (Number(b) || 0), 0);
     const isCardKey = bmCardKeys.has(r.key);
     return `<tr class="sub-detail-row">
                 <td class="left">↳ ${r.label}</td>
-                ${dv.visibleStaffIndices.map(idx => {
+                ${dv.visibleStaffIndices.map((idx) => {
         if (isCardKey) {
-          const cnt = dayCardItems.filter(it => it.key === r.key && it.staffIdx === idx).length;
+          const cnt = dayCardItems.filter((it) => it.key === r.key && it.staffIdx === idx).length;
           const badge = cnt > 0
             ? `<button type="button" class="btn-detail-badge" data-act-click="openCardDetailModal(${dv.dayNum},'${r.key}',${idx})" title="Xem chi tiết ${cnt} khoản & gán sang nhân viên khác">${cnt} khoản</button>`
             : "";
@@ -252,6 +258,7 @@ export function renderDayStaffTableBodyHtml(dv) {
               </tr>`;
   };
 
+  /** @param {HniMoneyRow} r */
   const renderOutsideRow = (r) => {
     const rowSum = dv.d.vals[r.key].reduce((a, b) => a + (Number(b) || 0), 0);
     let labelCellHtml = `<strong>${r.label}</strong>`;
@@ -273,7 +280,7 @@ export function renderDayStaffTableBodyHtml(dv) {
     }
     return `<tr>
                 <td class="left">${labelCellHtml}</td>
-                ${dv.visibleStaffIndices.map(idx => {
+                ${dv.visibleStaffIndices.map((idx) => {
       if (r.key === "ck_dv" && !dv.isStaffRole) {
         const cnt = Array.isArray(dv.d.ckClaims?.[idx]) ? dv.d.ckClaims[idx].length : 0;
         const badge = cnt > 0
@@ -292,14 +299,16 @@ export function renderDayStaffTableBodyHtml(dv) {
   // Giảm trừ tiền dịch vụ & Thu khác dịch vụ gom vào "Khoản khác" (chỉ hiện khi NV có số)
   // V19.1: Trả góp tài chính / Thu khác ERP / Giảm trừ ERP luôn hiện ở màn Nhân viên; màn Quản lý chỉ hiện khi có NV phát sinh số.
   const ALWAYS_SHOW_OTHER_KEYS = dv.isStaffRole ? ["tragop_taichinh", "thukhac_erp", "giamtru_erp", "ck_dv"] : ["ck_dv"];
-  const isOtherRowActive = (r) => ALWAYS_SHOW_OTHER_KEYS.includes(r.key) || dv.visibleStaffIndices.some(idx => (Number(dv.d.vals[r.key][idx]) || 0) !== 0)
+  /** @param {HniMoneyRow} r */
+  const isOtherRowActive = (r) => ALWAYS_SHOW_OTHER_KEYS.includes(r.key) || dv.visibleStaffIndices.some((idx) => (Number(dv.d.vals[r.key][idx]) || 0) !== 0)
     || (r.key === "ck_dv" && !!(dv.realM.days[dv.dayNum] && dv.realM.days[dv.dayNum].ckDvReport));
+  /** @param {HniMoneyRow[]} rows @param {string} grp @param {Set<string>} alwaysKeys */
   const renderOtherRowsBlock = (rows, grp, alwaysKeys) => {
-    const shown = showAllOtherRows ? rows : rows.filter(r => (alwaysKeys && alwaysKeys.has(r.key)) || isOtherRowActive(r));
-    const hiddenRows = rows.filter(r => !shown.includes(r));
+    const shown = showAllOtherRows ? rows : rows.filter((r) => (alwaysKeys && alwaysKeys.has(r.key)) || isOtherRowActive(r));
+    const hiddenRows = rows.filter((r) => !shown.includes(r));
     let html = shown.map(renderOutsideRow).join("");
     if (hiddenRows.length || showAllOtherRows) {
-      const names = hiddenRows.map(r => String(r.label).replace(/<[^>]*>/g, "")).join(", ");
+      const names = hiddenRows.map((r) => String(r.label).replace(/<[^>]*>/g, "")).join(", ");
       html += `<tr class="row-other-toggle no-print"><td colspan="${secColSpan}">
                   <button type="button" class="btn-other-rows" data-act-click="toggleAllOtherRows()" title="${escXml(names)}">${showAllOtherRows ? "− Thu gọn các khoản = 0" : `＋ Khoản khác (${hiddenRows.length}): <span>${escXml(names)}</span>`}</button>
                 </td></tr>`;
@@ -308,9 +317,10 @@ export function renderDayStaffTableBodyHtml(dv) {
   };
   const erpSum = dv.d.vals.erp.reduce((a, b) => a + (Number(b) || 0), 0);
   const dv098Sum = dv.d.vals.dv098.reduce((a, b) => a + (Number(b) || 0), 0);
+  /** @param {HniMoneyRow} r */
   const isBmRowActive = (r) => {
-    const hasNonZero = (dv.d.vals[r.key] || []).some(v => (Number(v) || 0) !== 0);
-    const hasItems = dayCardItems.some(it => it.key === r.key);
+    const hasNonZero = (dv.d.vals[r.key] || []).some((v) => (Number(v) || 0) !== 0);
+    const hasItems = dayCardItems.some((it) => it.key === r.key);
     return hasNonZero || hasItems;
   };
   const activeBmRows = bmDetailRows.filter(isBmRowActive);
@@ -326,6 +336,7 @@ export function renderDayStaffTableBodyHtml(dv) {
         : "");
 
   // Dữ liệu đã tính sẵn cho các phần HTML bên dưới (chỉ đọc).
+  /** @type {HniDayTableCtx} */
   const tv = {
     bmCountBadge, bmOtherNetByStaff, bmOtherSum, bmOutsideRows, bmVisibleDetailRows,
     bmZeroToggleHtml, buildCalcInputHtml, cardPendAdj, cardPendCount, dv, dv098Sum, erpSum,
@@ -335,12 +346,13 @@ export function renderDayStaffTableBodyHtml(dv) {
 }
 
 // Màn hình ngày — các dòng BM / DV / khoản khác trong thân Bảng chốt tiền NV.
+/** @param {HniDayTableCtx} tv */
 export function renderDayStaffTableRowsHtml(tv) {
   return `
               <tr class="row-sec-bm"><td colspan="${tv.secColSpan}"><span class="sec-sticky-lbl">📱 Bán máy (ERP)</span></td></tr>
               <tr class="row-main-bm">
                 <td class="left"><strong>ERP (Doanh số bán máy)</strong>${tv.repBadge}</td>
-                ${tv.dv.visibleStaffIndices.map(idx => `<td>${tv.buildCalcInputHtml("erp", idx)}</td>`).join("")}
+                ${tv.dv.visibleStaffIndices.map((/** @type {number} */ idx) => `<td>${tv.buildCalcInputHtml("erp", idx)}</td>`).join("")}
                 <td class="row-total">${fmt(tv.erpSum)}</td>
               </tr>
               <tr class="row-group-summary" data-act-click="togglePaymentGroup('bm')" title="Bấm để xem/ẩn chi tiết 12 hình thức thanh toán thẻ">
@@ -356,22 +368,22 @@ export function renderDayStaffTableRowsHtml(tv) {
                     </div>
                   </div>
                 </td>
-                ${tv.dv.visibleStaffIndices.map(idx => `<td>${fmt(-tv.bmOtherNetByStaff[idx])}</td>`).join("")}
+                ${tv.dv.visibleStaffIndices.map((/** @type {number} */ idx) => `<td>${fmt(-tv.bmOtherNetByStaff[idx])}</td>`).join("")}
                 <td>${fmt(-tv.bmOtherSum)}</td>
               </tr>
               ${expandPaymentGroups.bm ? tv.bmVisibleDetailRows.map(tv.renderDetailRow).join("") : ""}
-              ${tv.cardPendAdj.some((v, i) => v !== 0 && tv.dv.visibleStaffIndices.includes(i)) ? (() => {
-                const cardPendVisSum = tv.dv.visibleStaffIndices.reduce((s, idx) => s + (tv.cardPendAdj[idx] || 0), 0);
+              ${tv.cardPendAdj.some((/** @type {number | string} */ v, /** @type {number} */ i) => v !== 0 && tv.dv.visibleStaffIndices.includes(i)) ? (() => {
+                const cardPendVisSum = tv.dv.visibleStaffIndices.reduce((/** @type {number} */ s, /** @type {number} */ idx) => s + (tv.cardPendAdj[idx] || 0), 0);
                 return `<tr class="row-card-pending">
                 <td class="left">⏳ Thẻ lên hộ — tính tạm<br><small>(chờ Quản lý duyệt)</small></td>
-                ${tv.dv.visibleStaffIndices.map(idx => `<td>${tv.cardPendAdj[idx] ? (tv.cardPendAdj[idx] > 0 ? "+" : "−") + fmt(Math.abs(tv.cardPendAdj[idx])) : ""}</td>`).join("")}
+                ${tv.dv.visibleStaffIndices.map((/** @type {number} */ idx) => `<td>${tv.cardPendAdj[idx] ? (tv.cardPendAdj[idx] > 0 ? "+" : "−") + fmt(Math.abs(tv.cardPendAdj[idx])) : ""}</td>`).join("")}
                 <td>${cardPendVisSum ? (cardPendVisSum > 0 ? "+" : "−") + fmt(Math.abs(cardPendVisSum)) : "0"}</td>
               </tr>`;
               })() : ""}
               ${tv.renderOtherRowsBlock(tv.bmOutsideRows, "bm")}
               <tr class="row-highlight row-cash-bm">
                 <td class="left">Tiền mặt bán máy (ERP)</td>
-                ${tv.dv.visibleStaffIndices.map(idx => `<td>${fmt(tv.dv.c.bmCash[idx])}</td>`).join("")}
+                ${tv.dv.visibleStaffIndices.map((/** @type {number} */ idx) => `<td>${fmt(tv.dv.c.bmCash[idx])}</td>`).join("")}
                 <td>${fmt(tv.dv.c.tongBM)}</td>
               </tr>
 
@@ -381,7 +393,8 @@ export function renderDayStaffTableRowsHtml(tv) {
                   const ccqList = Array.isArray(tv.dv.d.bccsCcqItems) ? tv.dv.d.bccsCcqItems : [];
                   if (!ccqList.length) return `<strong>DV 098</strong>${tv.repBadge}`;
                   const pendItems = ccqList.filter(it => it && it.status === "pending");
-                  const appItems = ccqList.filter(it => it && it.status === "applied" && it.assignedStaffIdx >= 0);
+                  const appItems = ccqList.filter((/** @type {HniCcqItem} */ it) => it && it.status === "applied" && it.assignedStaffIdx >= 0);
+                  /** @param {HniCcqItem[]} arr */
                   const sumAmt = (arr) => arr.reduce((s, it) => s + (Number(it.amount) || 0), 0);
                   let cls = "is-skipped", chkMark = "", labelTxt = "", tipTxt = "";
                   if (pendItems.length > 0) {
@@ -392,7 +405,7 @@ export function renderDayStaffTableRowsHtml(tv) {
                   } else if (appItems.length > 0) {
                     cls = "is-applied";
                     chkMark = "✓";
-                    const names = Array.from(new Set(appItems.map(it => getDayStaffName(tv.dv.m, tv.dv.dayNum, it.assignedStaffIdx)))).join(", ");
+                    const names = Array.from(new Set(appItems.map((/** @type {HniCcqItem} */ it) => getDayStaffName(tv.dv.m, tv.dv.dayNum, it.assignedStaffIdx)))).join(", ");
                     labelTxt = `CCQ: +${fmt(sumAmt(appItems))}đ (${names})`;
                     tipTxt = `Đã cộng ${appItems.length} khoản "Chuyển chủ quyền không cấp SIM" vào DV 098 (${names}). Bấm để xem lại, đổi nhân viên hoặc bỏ chọn.`;
                   } else {
@@ -406,7 +419,7 @@ export function renderDayStaffTableRowsHtml(tv) {
                     <button type="button" class="ccq-dv-badge ${cls}" data-act-click="openBccsCcqModal(${tv.dv.dayNum})" title="${escXml(tipTxt)}"><span class="ccq-chk-box">${chkMark}</span><span>${escXml(labelTxt)}</span></button>
                   </div>`;
                 })()}</td>
-                ${tv.dv.visibleStaffIndices.map(idx => `<td>${tv.buildCalcInputHtml("dv098", idx)}</td>`).join("")}
+                ${tv.dv.visibleStaffIndices.map((/** @type {number} */ idx) => `<td>${tv.buildCalcInputHtml("dv098", idx)}</td>`).join("")}
                 <td class="row-total">${fmt(tv.dv098Sum)}</td>
               </tr>
               ${/* các mục DV hiện đúng thứ tự DV_ROWS; NV thấy đủ mọi khoản.
@@ -417,7 +430,7 @@ export function renderDayStaffTableRowsHtml(tv) {
                   : tv.renderOtherRowsBlock(DV_ROWS.filter(r => r.key !== "dv098"), "dv", DV_MANAGER_ALWAYS_SHOW_KEYS)}
               <tr class="row-highlight row-cash-dv">
                 <td class="left">Tiền mặt dịch vụ (DV 098)</td>
-                ${tv.dv.visibleStaffIndices.map(idx => `<td>${fmt(tv.dv.c.dvCash[idx])}</td>`).join("")}
+                ${tv.dv.visibleStaffIndices.map((/** @type {number} */ idx) => `<td>${fmt(tv.dv.c.dvCash[idx])}</td>`).join("")}
                 <td>${fmt(tv.dv.c.tongDV)}</td>
               </tr>
             `;

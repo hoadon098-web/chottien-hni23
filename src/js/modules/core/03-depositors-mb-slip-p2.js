@@ -8,6 +8,7 @@ import { renderMbSlipPrintPage } from "./03-render-depositor-selector-bar.js";
 import { swallow } from "./diag.js";
 import { escXml } from "./ui-toast.js";
 
+/** @param {string} key */
 export function toggleSecCollapse(key) {
   if (key !== "sec2" && key !== "sec3") return;
   const st = getSecCollapseState();
@@ -43,6 +44,10 @@ export function installSecCollapseClickListener() {
     toggleSecCollapse(btn.getAttribute("data-sec"));
   });
 }
+/**
+ * @param {{ kind: "bm" | "dv"; dateStr: string; splitArr: number[]; sumAmount: number; targetAmount: number; diffAmount: number;
+ *   remDenoms: number[]; isMerge?: boolean; dayNum?: number; disAttr?: string }} slip
+ */
 export function renderMBDepositSlip({
   kind, // 'bm' | 'dv'
   dateStr,

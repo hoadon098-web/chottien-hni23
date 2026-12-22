@@ -94,6 +94,7 @@ export function getCloudBaseStorageKey() {
   const cfg = getSavedCloudConfig();
   return CLOUD_BASE_MAP_PREFIX + getCloudStoreId(cfg);
 }
+/** @param {string} key @param {string} val */
 export function safeStorageSet(key, val) {
   try {
     lsSetStrict(key, val);

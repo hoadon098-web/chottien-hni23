@@ -38,6 +38,8 @@ interface Element extends FormLikeProps {
 interface HTMLElement extends FormLikeProps {
   /** Đánh dấu phần tử đã gắn sự kiện (tránh gắn 2 lần) — modules/render-views, print-export-storage. */
   __hniBound?: boolean;
+  /** Đã xét cỡ chữ tối thiểu (09-ui-polish.js). */
+  __hniMf?: number;
   /** Đã gắn chạm-ngoài-để-đóng. */
   __hniTapClose?: boolean;
 }

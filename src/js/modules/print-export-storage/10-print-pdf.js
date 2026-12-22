@@ -11,9 +11,10 @@ import { vnDateParts } from "../pure/format-vn.js";
 import { swallow } from "../core/diag.js";
 
 const MM_PX = 96 / 25.4; // 1mm theo CSS px
+/** @type {Record<string, number[]>} */
 const PAGE_SIZES_MM = { A4: [210, 297], A5: [148, 210] };
 
-/** Đọc khổ giấy + lề từ CSS @page mà nút In vừa đặt. @returns {{w:number,h:number,margin:number}} (mm) */
+/** Đọc khổ giấy + lề từ CSS @page mà nút In vừa đặt. @returns {{w:number,h:number,margin:number}} (mm) @param {string} cssText */
 export function readPrintPageSetup(cssText) {
   const txt = String(cssText || "");
   const sizeM = /size:\s*([^;}]+)/i.exec(txt);
@@ -35,7 +36,9 @@ export function readPrintPageSetup(cssText) {
 
 // Gom CSS của trang, coi như đang in: khối @media print được mở ra, khối @media screen bỏ đi, @page bỏ đi.
 function collectPrintCss() {
+  /** @type {string[]} */
   const out = [];
+  /** @param {CSSRuleList} rules */
   const walk = (rules) => {
     for (const r of Array.from(rules || [])) {
       if (typeof CSSMediaRule !== "undefined" && r instanceof CSSMediaRule) {
@@ -62,6 +65,7 @@ function collectPrintCss() {
 }
 
 // Chép trạng thái ô nhập (giá trị gõ tay không nằm trong outerHTML) sang bản sao.
+/** @param {HTMLElement} src @param {HTMLElement} dst */
 function syncFormState(src, dst) {
   const a = src.querySelectorAll("input, textarea, select");
   const b = dst.querySelectorAll("input, textarea, select");
@@ -93,11 +97,13 @@ export function snapshotPrintPage() {
 }
 
 // Chọn chỗ ngắt trang: ưu tiên chỗ ngắt bắt buộc (break-after: page), rồi đáy dòng bảng / khối gần sát cuối trang.
+/** @param {Document} doc @param {number} totalH @param {number} pageH */
 function computePageSlices(doc, totalH, pageH) {
   const forced = new Set();
+  /** @type {number[]} */
   const soft = [];
   const top0 = doc.body.getBoundingClientRect().top;
-  doc.body.querySelectorAll("*").forEach(el => {
+  doc.body.querySelectorAll("*").forEach((el) => {
     const cs = doc.defaultView.getComputedStyle(el);
     if (cs.display === "none") return;
     const r = el.getBoundingClientRect();
@@ -126,17 +132,29 @@ function computePageSlices(doc, totalH, pageH) {
 }
 
 // Bộ ghi PDF tối giản: mỗi trang 1 ảnh JPEG (DCTDecode) phủ vùng in.
+/**
+ * @param {{ w: any; h: any; jpeg: Uint8Array<ArrayBuffer> }[]} pages
+ * @param {number} pageWmm
+ * @param {number} pageHmm
+ * @param {number} marginMm
+ */
 export function buildImagePdf(pages, pageWmm, pageHmm, marginMm) {
+  /** @param {number} mm */
   const pt = (mm) => (mm * 72) / 25.4;
   const W = pt(pageWmm), H = pt(pageHmm), M = pt(marginMm);
   const enc = new TextEncoder();
+  /** @type {Uint8Array[]} */
   const chunks = [];
+  /** @type {number[]} */
   const offsets = [];
   let len = 0;
+  /** @param {string | Uint8Array} data */
   const push = (data) => { const u = typeof data === "string" ? enc.encode(data) : data; chunks.push(u); len += u.length; };
+  /** @param {number} n @param {() => void} body */
   const obj = (n, body) => { offsets[n] = len; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
   const n = pages.length;
+  /** @type {string[]} */
   const kids = [];
   for (let i = 0; i < n; i++) kids.push(`${3 + i * 3} 0 R`);
   obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
@@ -162,9 +180,10 @@ export function buildImagePdf(pages, pageWmm, pageHmm, marginMm) {
   for (let i = 1; i < total; i++) x += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
   push(x);
   push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
-  return new Blob(chunks, { type: "application/pdf" });
+  return new Blob(/** @type {BlobPart[]} */ (chunks), { type: "application/pdf" });
 }
 
+/** @param {string} url */
 function dataUrlToBytes(url) {
   const b64 = url.split(",")[1] || "";
   const bin = atob(b64);
@@ -173,6 +192,7 @@ function dataUrlToBytes(url) {
   return out;
 }
 
+/** @type {Promise<any>} */
 let h2cPromise = null;
 /** Nạp html2canvas khi cần. @returns {Promise<Function>} */
 function loadHtml2Canvas() {
@@ -192,7 +212,7 @@ function loadHtml2Canvas() {
   return h2cPromise;
 }
 
-/** Dựng PDF từ ảnh chụp snapshotPrintPage(). @returns {Promise<Blob>} */
+/** Dựng PDF từ ảnh chụp snapshotPrintPage(). @returns {Promise<Blob>} @param {{ setup: { w: number; h: number; margin: number }; css: string; htmlClass: string; bodyClass: string; bodyHtml: string }} snap */
 export async function renderSnapshotToPdf(snap) {
   const html2canvas = await loadHtml2Canvas();
   const { w, h, margin } = snap.setup;
@@ -234,11 +254,13 @@ export async function renderSnapshotToPdf(snap) {
 
 function pdfFileName() {
   const vn = vnDateParts();
+  /** @param {number} n */
   const p = (n) => String(n).padStart(2, "0");
   return `HNI23-in-${p(vn.day)}${p(vn.month)}-${p(vn.h)}${p(vn.m)}.pdf`;
 }
 
 // Mở bảng Chia sẻ (có nút In). Máy không hỗ trợ chia sẻ file thì mở PDF ở thẻ mới / tải về.
+/** @param {Blob} blob */
 async function sharePdf(blob) {
   const file = new File([blob], pdfFileName(), { type: "application/pdf" });
   if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
@@ -257,7 +279,7 @@ async function sharePdf(blob) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-/** In bằng PDF (snapOpt: ảnh chụp có sẵn từ snapshotPrintPage): chụp trang in, báo app đã in xong (gỡ giao diện in), dựng PDF rồi mở bảng Chia sẻ. */
+/** In bằng PDF (snapOpt: ảnh chụp có sẵn từ snapshotPrintPage): chụp trang in, báo app đã in xong (gỡ giao diện in), dựng PDF rồi mở bảng Chia sẻ. @param {{ setup: { w: number; h: number; margin: number }; css: string; htmlClass: string; bodyClass: string; bodyHtml: string }} [snapOpt] */
 export function hniPrintViaPdf(snapOpt) {
   let snap = snapOpt;
   if (!snap) {

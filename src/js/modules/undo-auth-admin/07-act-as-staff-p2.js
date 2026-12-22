@@ -41,6 +41,7 @@ export function updateManagerSessionUI() {
     if (sEl) sEl.textContent = "Bảo vệ nhân sự & cấu hình khi không đăng nhập Cloud";
   }
 }
+/** @param {number} dayNum */
 export function openDayLogModal(dayNum) {
   if (blockIfStaffCloudAccount("Xem nhật ký thao tác ngày")) return;
   const m = ensureMonth();

@@ -46,6 +46,7 @@ export async function fetchLatestAppVersion() {
   return "";
 }
 
+/** @param {string} target */
 export function autoUpdateGuardAllows(target) {
   try {
     const g = JSON.parse(sessionStorage.getItem(AUTO_UPDATE_GUARD_KEY) || "null");
@@ -56,6 +57,7 @@ export function autoUpdateGuardAllows(target) {
   return true;
 }
 
+/** @param {Promise<any>} promise @param {number} ms */
 export async function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise(r => setTimeout(r, ms))]);
 }
@@ -70,6 +72,7 @@ export function isAutoUpdateBlockedByOpenDialog() {
   } catch { return false; }
 }
 
+/** @param {string} filename @param {string} textContent */
 export async function writeTextToSyncedFolder(filename, textContent) {
   if (!syncedDirHandle) throw new Error("Chưa kết nối thư mục");
   const fileHandle = await syncedDirHandle.getFileHandle(filename, { create: true });
@@ -82,6 +85,7 @@ export function refreshFolderStatusBarUI() {
   updateFolderStatusBar(lastFolderStatusText);
 }
 
+/** @param {string} text */
 export function updateFolderStatusBar(text) {
   if (text !== undefined) setLastFolderStatusText(text);
   const bar = document.getElementById("folderStatusBar");

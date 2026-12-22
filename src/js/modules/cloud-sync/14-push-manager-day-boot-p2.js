@@ -314,7 +314,8 @@ function warmUpCloudForLogin() {
   let done = false;
   try {
     const ref = fbDb.ref(".info/connected");
-    const onConnected = (/** @type {FbDataSnapshot} */ snap) => {
+    /** @param {FbDataSnapshot} snap */
+    const onConnected = (snap) => {
       if (done || !snap.val()) return;
       done = true;
       setTimeout(() => { try { ref.off("value", onConnected); } catch (e) { swallow(e, "14-push-manager-day-boot:warm-off"); } }, 0);
@@ -338,7 +339,8 @@ export function attachCloudAuthStateListener(onFirstAuth) {
   let bootDone = false;
   setFbAuthUnsubscribe(fbAuth.onAuthStateChanged(async (user) => {
     setCloudUser(user || null);
-    const notifyBoot = (/** @type {boolean | null} */ ok) => {
+    /** @param {boolean | null} ok */
+    const notifyBoot = (ok) => {
       if (!bootDone && typeof onFirstAuth === "function") {
         if (ok !== null) bootDone = true;
         onFirstAuth(ok);
@@ -385,7 +387,7 @@ export async function initCloudSyncOnBoot() {
           resolve(false);
         }
       }, 4500);
-      attachCloudAuthStateListener((/** @type {boolean | null} */ state) => {
+      attachCloudAuthStateListener((state) => {
         if (bootWaitTimer) { clearTimeout(bootWaitTimer); bootWaitTimer = null; }
         if (state === null) return;
         if (!resolved) {

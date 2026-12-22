@@ -28,6 +28,7 @@
     "types/firebase-compat.d.ts",
     "types/cloud-sync.d.ts",
     "types/data.d.ts",
+    "types/contexts.d.ts",
     "types/dom-loose.d.ts",
     "types/hni.d.ts"
   ]

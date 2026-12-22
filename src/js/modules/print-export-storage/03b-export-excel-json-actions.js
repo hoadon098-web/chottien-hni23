@@ -74,6 +74,7 @@ export function exportExcelOfflineVerified() {
       }
       visIdx.sort((a, b) => a - b);
     }
+    /** @param {number[]} arr */
     const sumVis = (arr) => visIdx.reduce((a, idx) => a + (Number(arr?.[idx]) || 0), 0);
     let rows = `<Row>${xmlCell("Hạng mục","String","H")}${visIdx.map(idx=>xmlCell(getDayStaffName(m, i, idx),"String","H")).join("")}${xmlCell("TỔNG","String","H")}</Row>`;
     [...BM_ROWS, ...DV_ROWS].forEach(r => {
@@ -146,6 +147,7 @@ export function exportExcelOfflineVerified() {
   }
 }
 
+/** @param {boolean} fromCtrlS */
 export function exportJSON(fromCtrlS) {
   if (blockIfStaffCloudAccount("Tải file sao lưu dự phòng (.json)")) return;
   requireStaffPwForCloud("Sao lưu dự phòng dữ liệu (.json)", () => {

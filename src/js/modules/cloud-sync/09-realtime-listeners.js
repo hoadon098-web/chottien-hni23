@@ -128,7 +128,8 @@ export function attachCloudConnectionWatchers() {
 export function attachCloudSessionWatchers(storeId) {
   attachCloudConnectionWatchers();
   // 2. Nghe đồng bộ cấu hình bảo mật (2 lớp mật khẩu)
-  const makeSecListener = (/** @type {string} */ secKey) => (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {string} secKey */
+  const makeSecListener = (secKey) => (/** @type {FbDataSnapshot} */ snap) => {
     const val = snap.val();
     if (!val || typeof val.payload !== "string") return;
     if (val.clientId === CLOUD_CLIENT_ID) return;
@@ -266,7 +267,8 @@ export function attachStaffMonthListeners(storeId, mk) {
     commitCloudRemotePatch(res.changed, false, `nhân sự Tháng ${mk}`, null);
   });
 
-  const handleDayPubSnap = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleDayPubSnap = (snap) => {
     const dk = snap.key;
     const val = snap.val();
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
@@ -282,7 +284,8 @@ export function attachStaffMonthListeners(storeId, mk) {
     finally { setCloudApplyingRemote(false); }
     commitCloudRemotePatch(res.changed, !!res.needsPushBack, `Ngày ${dk}/${mk.slice(5)}`, dKey);
   };
-  const handleDayPubRemoved = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleDayPubRemoved = (snap) => {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
@@ -300,7 +303,8 @@ export function attachStaffMonthListeners(storeId, mk) {
   cloudMonthDaysRef.on("child_changed", handleDayPubSnap);
   cloudMonthDaysRef.on("child_removed", handleDayPubRemoved);
 
-  const handleStaffSharedSnap = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleStaffSharedSnap = (snap) => {
     const dk = snap.key;
     const val = snap.val();
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
@@ -358,7 +362,8 @@ export function attachManagerMonthListeners(storeId, mk) {
     commitCloudRemotePatch(res.changed, res.needsPushBack, `cấu hình Tháng ${mk}`, mKey);
   });
 
-  const handleDayChildSnap = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleDayChildSnap = (snap) => {
     const dk = snap.key;
     const val = snap.val();
     if (!dk || !val || val.clientId === CLOUD_CLIENT_ID) return;
@@ -377,7 +382,8 @@ export function attachManagerMonthListeners(storeId, mk) {
     commitCloudRemotePatch(res.changed, res.needsPushBack, `Ngày ${dk}/${mk.slice(5)}`, dKey);
   };
 
-  const handleDayChildRemoved = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleDayChildRemoved = (snap) => {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     clearCloudProjWriteCache(mk, dk);
@@ -399,7 +405,8 @@ export function attachManagerMonthListeners(storeId, mk) {
   cloudMonthDaysRef.on("child_changed", handleDayChildSnap);
   cloudMonthDaysRef.on("child_removed", handleDayChildRemoved);
 
-  const handleDayStaffSnap = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleDayStaffSnap = (snap) => {
     const dk = snap.key;
     const slotMap = snap.val();
     if (!isValidDayKey(dk) || !slotMap || typeof slotMap !== "object") return;
@@ -418,7 +425,8 @@ export function attachManagerMonthListeners(storeId, mk) {
     finally { setCloudApplyingRemote(false); }
     commitCloudRemotePatch(res.changed, res.needsPushBack, res.changed ? `NV Ngày ${dk}/${mk.slice(5)}` : "", dKey);
   };
-  const handleDayStaffRemoved = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleDayStaffRemoved = (snap) => {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
@@ -434,7 +442,8 @@ export function attachManagerMonthListeners(storeId, mk) {
   cloudMonthDayStaffRef.on("child_changed", handleDayStaffSnap);
   cloudMonthDayStaffRef.on("child_removed", handleDayStaffRemoved);
 
-  const handleDaySharedSnap = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleDaySharedSnap = (snap) => {
     const dk = snap.key;
     const val = snap.val();
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;

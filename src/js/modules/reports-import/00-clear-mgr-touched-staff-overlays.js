@@ -8,6 +8,7 @@ import { escXml } from "../core/ui-toast.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { fmtSharedTime, getSharedReportsForDay, getUnpulledSharedReports, isSharedReportFresh, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
 
+/** @param {string} mk @param {number} dayNum @param {number[]} slots */
 export function clearMgrTouchedStaffOverlays(mk, dayNum, slots) {
   if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;
   if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) return;
@@ -15,6 +16,7 @@ export function clearMgrTouchedStaffOverlays(mk, dayNum, slots) {
   const uniq = new Set((Array.isArray(slots) ? slots : [slots]).map(Number).filter(s => Number.isInteger(s) && s >= 0 && s <= 8));
   uniq.forEach(s => clearCloudStaffSlotOverlay(mk, dayNum, s));
 }
+/** @param {number} dayNum @param {string} disAttr */
 export function renderSharedPullButton(dayNum, disAttr) {
   if (!isStaffCloudAccount()) return "";
   const slot = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);

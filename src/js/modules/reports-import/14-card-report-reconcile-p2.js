@@ -24,6 +24,7 @@ export function openCardReconcileModal() {
   renderCardReconcileBody();
   el.classList.add("open");
 }
+/** @param {string} field @param {string} val */
 export function setCardRecFilter(field, val) {
   if (field === "status" && ["all", "issue", "ok"].includes(val)) cardRecFilter.status = val;
   else if (field === "view" && ["case", "day"].includes(val)) cardRecFilter.view = val;
@@ -33,32 +34,36 @@ export function setCardRecFilter(field, val) {
   } else return;
   renderCardReconcileBody();
 }
+/** @param {HniCardRecResult} rec @param {number} lo @param {number} hi */
 export function cardRecCasesHtml(rec, lo, hi) {
-  const inRange = x => x.day >= lo && x.day <= hi;
+  /** @param {{ day: number }} x */
+  const inRange = (x) => x.day >= lo && x.day <= hi;
   const cases = rec.cases.filter(inRange);
   const tx = rec.txCases.filter(inRange);
   if (!cases.length && !tx.length) return `<div id="cardRecCases" class="u-mt-10px_p-10px_b-1px-sol-2520">✅ Không có chỗ lệch nào trong ngày ${lo} → ${hi}.</div>`;
+  /** @param {number} day */
   const openBtn = (day) => `<button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeCardReconcileModal(); switchTab('day-${day}')" title="Mở ngày ${day}">Mở</button>`;
   const blocks = CARD_REC_CASES.map(cd => {
-    const list = cases.filter(x => x.kind === cd.kind).sort((a, b) => a.day - b.day || String(a.name).localeCompare(String(b.name)));
+    const list = cases.filter((x) => x.kind === cd.kind).sort((a, b) => a.day - b.day || String(a.name).localeCompare(String(b.name)));
     if (!list.length) return "";
     const sum = list.reduce((a, x) => a + x.diff, 0);
     return `<div data-card-case="${cd.kind}" class="u-mt-10px">
       <div class="u-fw-700">${cd.ico} ${cd.title} (${list.length}) <small class="u-fw-400_c-64748b">— ${cd.hint}</small></div>
       <div class="tbl-scroll u-ox-auto"><table class="u-mt-4px">
         <thead><tr><th class="u-w-50px">Ngày</th><th class="left">Nhân viên</th><th class="left">Loại thẻ</th><th class="u-w-120px">Báo cáo</th><th class="u-w-120px">App đã nhập</th><th class="u-w-110px">Chênh (app − BC)</th><th class="u-w-56px"></th></tr></thead>
-        <tbody>${list.map(x => `<tr><td><strong>${x.day}</strong></td><td class="left">${escXml(x.name)}</td><td class="left">${escXml(x.label)}</td><td>${fmt(x.rep)}</td><td>${fmt(x.app)}</td><td class="u-c-b45309_fw-700">${fmtSigned(x.diff)}</td><td>${openBtn(x.day)}</td></tr>`).join("")}
+        <tbody>${list.map((x) => `<tr><td><strong>${x.day}</strong></td><td class="left">${escXml(x.name)}</td><td class="left">${escXml(x.label)}</td><td>${fmt(x.rep)}</td><td>${fmt(x.app)}</td><td class="u-c-b45309_fw-700">${fmtSigned(x.diff)}</td><td>${openBtn(x.day)}</td></tr>`).join("")}
         ${cd.kind !== "wrongStaff" ? `<tr><td colspan="5" class="left"><strong>Cộng</strong></td><td class="u-fw-700">${fmtSigned(sum)}</td><td></td></tr>` : ""}</tbody>
       </table></div></div>`;
   }).join("");
+  /** @param {string} kind @param {string} title @param {string} hint */
   const txBlock = (kind, title, hint) => {
-    const list = tx.filter(x => x.kind === kind);
+    const list = tx.filter((x) => x.kind === kind);
     if (!list.length) return "";
     return `<div data-card-case="${kind}" class="u-mt-10px">
       <div class="u-fw-700">🧾 ${title} (${list.length}) <small class="u-fw-400_c-64748b">— ${hint}</small></div>
       <div class="tbl-scroll u-ox-auto"><table class="u-mt-4px">
         <thead><tr><th class="u-w-50px">Ngày</th><th class="left">Nhân viên</th><th class="left">Loại thẻ</th><th class="u-w-120px">Số tiền</th><th class="left">Mã phiếu / HĐ cà thẻ</th><th class="left">Khách</th><th class="u-w-56px"></th></tr></thead>
-        <tbody>${list.map(x => `<tr><td><strong>${x.day}</strong></td><td class="left">${escXml(x.name || "—")}</td><td class="left">${escXml(x.label)}</td><td>${fmt(x.amt)}</td><td class="left"><small>${escXml(x.ref)}</small></td><td class="left"><small>${escXml(x.cust || "")}</small></td><td>${openBtn(x.day)}</td></tr>`).join("")}</tbody>
+        <tbody>${list.map((x) => `<tr><td><strong>${x.day}</strong></td><td class="left">${escXml(x.name || "—")}</td><td class="left">${escXml(x.label)}</td><td>${fmt(x.amt)}</td><td class="left"><small>${escXml(x.ref)}</small></td><td class="left"><small>${escXml(x.cust || "")}</small></td><td>${openBtn(x.day)}</td></tr>`).join("")}</tbody>
       </table></div></div>`;
   };
   return `<div id="cardRecCases">${blocks}
@@ -140,6 +145,7 @@ export function renderCardReconcileBody() {
     </div>
     ${infoHtml}${tableHtml}`);
 }
+/** @param {FileList | File[]} [fileList] */
 export async function handleCardReconcileFiles(fileList) {
   if (blockIfStaffCloudAccount("Nạp báo cáo thẻ để đối chiếu")) return;
   const files = Array.from(fileList || []).filter(Boolean);
@@ -170,9 +176,11 @@ export async function handleCardReconcileFiles(fileList) {
   if (errs.length) uiAlert("Một số file không đọc được:\n\n" + errs.join("\n"));
 }
 // Chọn tháng theo file (tháng có nhiều giao dịch nhất), gộp với file đã nạp trước của cùng tháng.
+/** @param {HniCardRecFile[]} parsed */
 export function applyCardRecParsedFiles(parsed) {
+  /** @type {Record<string, any>} */
   const cnt = {};
-  parsed.forEach(pf => pf.rows.forEach(r => { const k = `${r.y}-${r.mo}`; cnt[k] = (cnt[k] || 0) + 1; }));
+  parsed.forEach(pf => pf.rows.forEach((r) => { const k = `${r.y}-${r.mo}`; cnt[k] = (cnt[k] || 0) + 1; }));
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
   if (!best) return;
   const [y, mo] = best[0].split("-").map(Number);

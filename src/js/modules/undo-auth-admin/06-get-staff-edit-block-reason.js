@@ -15,6 +15,7 @@ import { currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";
 import { addStaffPendingSlot, getStaffDayEditRestriction, resetPwFieldAndEye } from "./06-staff-code-unlock.js";
 
+/** @param {number} dayNum @param {number} slot */
 export function isStaffSlotSoftLocked(dayNum, slot) {
   if (!isStaffCloudAccount() || isDayLocked(dayNum)) return false;
   const s = Number(slot);
@@ -24,6 +25,7 @@ export function isStaffSlotSoftLocked(dayNum, slot) {
   return !!(cf && cf.ts);
 }
 
+/** @param {number} dayNum @param {number} [optSlot] */
 export function getStaffEditBlockReason(dayNum, optSlot) {
   if (!isStaffCloudAccount()) return null;
   if (isDayLocked(dayNum)) {
@@ -47,6 +49,7 @@ export function getStaffEditBlockReason(dayNum, optSlot) {
   }
   return null;
 }
+/** @param {{ mk?: string; dk?: string | number; slot?: number; [k: string]: any }} dirtyHint */
 export function recordStaffPendingFromDirty(dirtyHint) {
   if (!isRealStaffAccount()) return;
   const list = !dirtyHint ? ["__ALL__"] : (Array.isArray(dirtyHint) ? dirtyHint : [dirtyHint]);
@@ -86,6 +89,7 @@ export function ensureStaffIdentityVerifiedOnView() {
   openStaffErpUnlockModal(true);
 }
 
+/** @param {boolean} isMandatory */
 export function openStaffErpUnlockModal(isMandatory) {
   if (!isStaffCloudAccount()) return;
   flushActiveInputBeforeAction();
@@ -136,6 +140,7 @@ export function openStaffErpUnlockModal(isMandatory) {
   }, 60);
 }
 
+/** @param {boolean} [forceClose] */
 export function closeStaffErpUnlockModal(forceClose) {
   if (!forceClose && isStaffCloudAccount() && getActiveStaffSelfEditIdx() < 0) {
     const err = document.getElementById("staffErpModalErr");

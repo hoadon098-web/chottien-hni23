@@ -43,7 +43,7 @@ export function installMenuKeyboardPrintListeners() {
     const lockedOverlay = document.body.classList.contains("app-locked") || document.body.classList.contains("cloud-gate-locked");
 
     if (e.key === "Escape") {
-      const active = document.activeElement;
+      const active = /** @type {HTMLElement} */ (document.activeElement);
       if (active && active.tagName === "INPUT" && active.dataset && (active.dataset.calc === "1" || active.dataset.qty === "1")) {
         if ((active.dataset.calc === "1" && hasCalcOperator(active.value)) || isCalcInputDirty(active)) return;
       }

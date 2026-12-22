@@ -18,6 +18,7 @@ export function getCustomDepositors() {
   }
 }
 
+/** @param {undefined[] | HniDepositor[]} list @param {boolean} [skipSync] */
 export function saveCustomDepositors(list, skipSync) {
   const clean = normalizeCustomDepositorsList(list);
   try {
@@ -55,6 +56,7 @@ export function closeDepositorManagerModal() {
 }
 
 export function resetDepositorForm() {
+  /** @param {string} id @param {string} v */
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   setVal("depEditId", "");
   setVal("depInpName", "");
@@ -72,6 +74,7 @@ export function resetDepositorForm() {
   if (cancelBtn) cancelBtn.style.display = "none";
 }
 
+/** @param {string} id */
 export function editCustomDepositor(id) {
   const item = getCustomDepositors().find(x => x.id === id) || (hasOwn(DEPOSITOR_PRESETS, id) ? { ...DEPOSITOR_PRESETS[id] } : null);
   if (!item) return;
@@ -96,10 +99,12 @@ export function getSecCollapseState() {
   if (k !== secCollapseDayKey) { setSecCollapseDayKey(k); secCollapseMem.sec2 = true; secCollapseMem.sec3 = true; }
   return secCollapseMem;
 }
+/** @param {string} key */
 export function isSecCollapsed(key) {
   if (key !== "sec2" && key !== "sec3") return false;
   return !!getSecCollapseState()[key];
 }
+/** @param {string} key */
 export function secCollapseBtnHtml(key) {
   // giữ nút Thu nhỏ / Mở rộng, đồng thời bấm vào chỗ trống trên thanh tiêu đề cũng thu nhỏ / mở rộng
   const col = isSecCollapsed(key);

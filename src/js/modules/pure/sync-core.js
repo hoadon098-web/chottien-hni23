@@ -60,7 +60,8 @@ export function extractDayForCloud(dayObj) {
     delete empty.undoSnapshot;
     return empty;
   }
-  const sanitizeDebtVal = (/** @type {unknown} */ v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) ? clampMoneyInt(v) : null;
+  /** @param {unknown} v */
+  const sanitizeDebtVal = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) ? clampMoneyInt(v) : null;
   const rawSat = String(dayObj.satSubmit || "");
   const cleanSat = (rawSat === "Có" || rawSat === "Không") ? rawSat : "";
 
@@ -342,10 +343,10 @@ export function extractDayPublicForCloud(dayRaw) {
     sharedMergedAt: Math.max(0, Math.round(Number(d.sharedMergedAt) || 0)),
     sharedReports: d.sharedReports || {},
     ckDvReport: d.ckDvReport || null,
-    ckClaims: Array.isArray(d.ckClaims) ? d.ckClaims : Array.from({ length: 9 }, () => []),
+    ckClaims: Array.isArray(d.ckClaims) ? d.ckClaims : Array.from({ length: 9 }, () => /** @type {string[]} */ ([])),
     cardPool: Array.isArray(d.cardPool) ? d.cardPool : [],
     cardItems: Array.isArray(d.cardItems) ? d.cardItems : [],
-    cardClaims: Array.isArray(d.cardClaims) ? d.cardClaims : Array.from({ length: 9 }, () => []),
+    cardClaims: Array.isArray(d.cardClaims) ? d.cardClaims : Array.from({ length: 9 }, () => /** @type {HniCardClaim[]} */ ([])),
     bccsCcqItems: Array.isArray(d.bccsCcqItems) ? d.bccsCcqItems : []
   };
 }

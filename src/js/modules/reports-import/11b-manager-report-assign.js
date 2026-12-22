@@ -20,6 +20,7 @@ import { processUploadedReport } from "./09-process-uploaded-report-p2.js";
 import { openCardPickModal, renderCardPickModal } from "./11-card-claims-p2.js";
 import { applyCardAssignmentToDay, closeCardPickModal, getOtherCardClaimants, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
 
+/** @param {boolean} [checked] */
 export function setCardPickOnlyUnassigned(checked) {
   if (cardPickCtx) cardPickCtx.onlyUnassigned = !!checked;
   renderCardPickModal();
@@ -41,6 +42,7 @@ export function reuploadCardFromModal() {
   openUploadModal(dayNum, "card");
 }
 
+/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
 export async function managerAssignCard(dayNum, id, el) {
   const raw = el ? String(el.value || "") : "";
   if (el) el.value = "";
@@ -105,6 +107,7 @@ export async function managerAssignCard(dayNum, id, el) {
   showQuickToast(fromLabel ? `✅ Đã chuyển khoản thẻ ${fmt(res.amt)}đ sang ${toName}` : `✅ Đã gán khoản thẻ ${fmt(res.amt)}đ cho ${toName}`);
 }
 
+/** @param {number} [dayNum] @param {string} [id] @param {number} [targetSlot] */
 export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   const slot = Number(targetSlot);
   if (!Number.isInteger(slot) || slot < 0 || slot > 8) return;
@@ -148,13 +151,16 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   showQuickToast(`✅ Đã gán ${fmt(res.amt)}đ vào ô thẻ của ${toName}`);
 }
 
+/** @param {number} [dayNum] */
 export async function managerAssignAllMatchedPoolCards(dayNum) {
   if (blockIfStaffCloudAccount("Nạp nhanh các khoản thẻ theo tên thu ngân")) return;
   const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
   const targetMk = modalMk || getMonthKey();
   if (modalMk && getMonthKey() !== modalMk) { closeCardPickModal(); return; }
 
+  /** @param {HniMonth} mObj @param {HniDay} dObj */
   const collectMatches = (mObj, dObj) => {
+    /** @type {{ id: any; slot: any; amt: number }[]} */
     const out = [];
     getCardPickItems(dObj).forEach(it => {
       if (!it || !it.id || !it.poolOnly) return;
@@ -217,6 +223,7 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
   showQuickToast(`✅ Đã nạp ${appliedN} khoản thẻ (${fmt(appliedSum)}đ) vào bảng`);
 }
 
+/** @param {number} [dayNum] @param {string} [id] */
 export async function managerUnassignCardItem(dayNum, id) {
   if (blockIfStaffCloudAccount("Gỡ khoản thẻ khỏi nhân viên")) return;
   const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
@@ -280,6 +287,7 @@ export async function managerUnassignCardItem(dayNum, id) {
   showQuickToast(`✅ Đã gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName}`);
 }
 
+/** @param {number} [dayNum] @param {string} [type] */
 export async function managerApplyLatestSharedReport(dayNum, type) {
   if (blockIfStaffCloudAccount("Lấy báo cáo mới nhất trong ngày")) return;
   if (isDayLocked(dayNum)) {

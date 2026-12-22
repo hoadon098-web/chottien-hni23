@@ -14,6 +14,7 @@ import { cloudBackupDoneDay, cloudBackupRunning, managerPreviewStaffMode, setClo
 import { backupPayloadSig, localDateKey } from "./04-late-submits-audit-backup.js";
 import { firebaseSdk, isCloudBlockedByStoreSwitch } from "../core/app-globals.js";
 
+/** @param {boolean} force */
 export async function maybeRunDailyCloudBackup(force) {
   try {
     if (cloudBackupRunning || !fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return false;
@@ -61,6 +62,7 @@ export async function maybeRunDailyCloudBackup(force) {
       } catch (e) { swallow(e, "04-late-submits-audit-backup:380"); }
     }
     const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
+    /** @type {Record<string, any>} */
     const up = {};
     up[`backups/${today}`] = { payload, createdAt: TS, by: cloudUser.email, size: payload.length, version: getAppVersion() };
     up[`backupIndex/${today}`] = { createdAt: TS, by: cloudUser.email, size: payload.length, sig, months: Object.keys(snap.db || {}).sort().join(",").slice(0, 300) };

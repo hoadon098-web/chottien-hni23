@@ -9,6 +9,7 @@ import { ensureMonth } from "./02-month-day-calc.js";
 import { readStaffPendingSlots } from "./diag.js";
 import { isManagerActingAsStaff, isPinnedPersonalStaffAccount, isStaffCloudAccount } from "./session-role.js";
 
+/** @param {string | number} [optMk] @param {number} [optDayNum] */
 export function getActiveStaffSelfEditIdx(optMk, optDayNum) {
   if (!isStaffCloudAccount()) return -1;
   if (isManagerActingAsStaff()) return managerActAsStaffSlot;
@@ -28,16 +29,18 @@ export function getActiveStaffSelfEditIdx(optMk, optDayNum) {
   return -1;
 }
 
+/** @param {number} sIdx */
 export function isStaffSelfEditActiveFor(sIdx) {
   return isStaffCloudAccount() && getActiveStaffSelfEditIdx() === Number(sIdx);
 }
+/** @param {string | number} mk @param {number | string} dk */
 export function getStaffWriterSlots(mk, dk) {
   const o = readStaffPendingSlots();
   const out = Array.isArray(o[`${mk}/${dk}`]) ? o[`${mk}/${dk}`].slice() : [];
   const cur = getActiveStaffSelfEditIdx(mk, Number(dk));
   if (cur >= 0 && !out.includes(cur)) out.push(cur);
   if (Number.isInteger(cloudStaffPinnedSlot) && cloudStaffPinnedSlot >= 0 && cloudStaffPinnedSlot <= 8) {
-    return out.filter(s => s === cloudStaffPinnedSlot);
+    return out.filter((/** @type {string} */ s) => s === cloudStaffPinnedSlot);
   }
   return out;
 }

@@ -68,7 +68,8 @@ export function collectCloudDirtyWork() {
   const pendingResetSet = new Set(pendingResets);
   const pendingPrunes = (!isRealStaffAccount() && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
   const pendingResetMetaBases = pendingResetSet.size ? readPendingResetMetaBaselines() : {};
-  const checkMeta = (/** @type {string} */ mk, /** @type {any} */ m) => {
+  /** @param {string} mk @param {any} m */
+  const checkMeta = (mk, m) => {
     if (!m || typeof m !== "object" || isRealStaffAccount() || pendingResetSet.has(mk)) return;
     const metaKey = `${mk}/meta`;
     const isForce = cloudForceOverwriteKeys.has(metaKey);
@@ -88,7 +89,8 @@ export function collectCloudDirtyWork() {
       });
     }
   };
-  const checkDay = (/** @type {string} */ mk, /** @type {any} */ m, /** @type {any} */ dk) => {
+  /** @param {string} mk @param {any} m @param {any} dk */
+  const checkDay = (mk, m, dk) => {
     if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !m || !m.days || !m.days[dk]) return;
     const dKey = `${mk}/day/${dk}`;
     const dObj = extractDayForCloud(m.days[dk]);
@@ -262,7 +264,8 @@ export async function pushDirtyChangesToCloud(silent) {
   const committedStaffPaths = new Map();
   const cleanedDayKeys = new Map();
   const uncommittedPruneMonths = new Set();
-  const addCommittedStaffPath = (/** @type {string} */ dKey, /** @type {string} */ pth) => {
+  /** @param {string} dKey @param {string} pth */
+  const addCommittedStaffPath = (dKey, pth) => {
     if (!committedStaffPaths.has(dKey)) committedStaffPaths.set(dKey, new Set());
     committedStaffPaths.get(dKey).add(pth);
   };

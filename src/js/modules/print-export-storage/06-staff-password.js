@@ -14,6 +14,7 @@ import { checkPwRateLimit, generateSecureSalt, recordPwFail, resetPwFail } from 
 import { scheduleHashUpgrade } from "./05-update-auth-buttons.js";
 import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 
+/** @param {string} pw @param {string} salt @param {string} storedHash */
 export function verifyStaffPasswordHash(pw, salt, storedHash) {
   const target = String(storedHash || "");
   if (!target) return false;

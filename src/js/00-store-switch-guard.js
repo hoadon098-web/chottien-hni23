@@ -10,6 +10,7 @@
     "hni23_cloud_shared_machine_v1": 1, "hni23_pw_rate_limit_v1": 1, "hni23_late_submit_sent_v1": 1
   };
   window.__HNI23_STORE_SWITCH_KEYS = { PEND: PEND, STASH: STASH, GLOBAL_KEYS: GLOBAL_KEYS };
+  /** @param {string} k */
   function isStoreKey(k) { return typeof k === "string" && k.indexOf("hni") === 0 && !Object.prototype.hasOwnProperty.call(GLOBAL_KEYS, k) && k.indexOf(STASH) !== 0; }
   // Tab khác vừa chuyển cửa hàng -> tab này ngừng ghi bộ nhớ ngay rồi tải lại (tránh ghi số liệu cửa hàng cũ đè lên cửa hàng mới)
   window.addEventListener("storage", function (e) {
@@ -39,6 +40,7 @@
   }
   var keys = [];
   for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (isStoreKey(k)) keys.push(k); }
+  /** @type {Record<string, any>} */
   var data = {};
   keys.forEach(function (k) {
     var val = localStorage.getItem(k);
@@ -58,6 +60,7 @@
     return;
   }
   keys.forEach(function (k) { localStorage.removeItem(k); });
+  /** @type {any} */
   var incoming = null;
   try { incoming = JSON.parse(localStorage.getItem(STASH + p.to) || "null"); } catch (e) { incoming = null; }
   if (incoming && !Array.isArray(incoming) && incoming.data && typeof incoming.data === "object" && !Array.isArray(incoming.data)) {
@@ -74,7 +77,9 @@
 // Mạng rớt đúng lúc tải mã app thì trang chỉ có khung đăng nhập. Thử lại 3 lần, rồi chờ có mạng.
 (function () {
   var WAITS = [1500, 4000, 10000], tries = 0;
+  /** @param {string} txt */
   function note(txt) { var b = document.getElementById("gateCheckingBox"); if (b) b.textContent = txt; }
+  /** @param {HTMLElement} oldEl */
   function again(oldEl) {
     var s = document.createElement("script");
     s.id = "hniCoreScript";
@@ -82,7 +87,7 @@
     if (oldEl.parentNode) oldEl.parentNode.replaceChild(s, oldEl);
   }
   window.addEventListener("error", function (e) {
-    var el = e.target;
+    var el = /** @type {HTMLElement} */ (e.target);
     if (!el || el.id !== "hniCoreScript") return;
     var wait = WAITS[tries++];
     if (wait) { note("⏳ Mạng yếu, đang tải lại ứng dụng (lần " + tries + ")..."); setTimeout(function () { again(el); }, wait); return; }

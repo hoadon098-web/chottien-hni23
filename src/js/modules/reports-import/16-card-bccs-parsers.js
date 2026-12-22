@@ -8,6 +8,7 @@ import { getDayStaffName } from "../pure/day-staff.js";
 import { sha256Hex } from "../pure/password-hash.js";
 
 // Xử lý 1 dòng của báo cáo thẻ: nhận diện loại thẻ, NV thu ngân, số tiền; cộng vào NV đã biết hoặc NV lạ; lập khoản thẻ.
+/** @param {HniCardLineCtx} cl @param {string} line @param {number} lineIdx */
 export function handleCardReportLine(cl, line, lineIdx) {
   if (cl.headerRowIdx >= 0 && lineIdx <= cl.headerRowIdx) return;
   const cols = splitReportLine(line);
@@ -67,16 +68,19 @@ export function handleCardReportLine(cl, line, lineIdx) {
   };
   detectHeaderlessCardColumns(hctx);
 
+  /** @param {number} [ci] */
   const isZeroFeeOrChi = (ci) => {
     if (ci !== cl.thuFeeColIdx && ci !== cl.chiColIdx && ci !== cl.chiFeeColIdx && ci !== cl.thuColIdx) return false;
     const nv = parseNumberVN(cols[ci]);
     return Number.isFinite(nv) && nv === 0;
   };
+  /** @param {number} [ci] @param {number} [cap] */
   const cleanCell = (ci, cap) => {
     if (ci < 0 || ci >= cols.length) return "";
     const s = String(cols[ci] || "").replace(/\|/g, "/").trim().replace(/\s+/g, " ");
     return cap && s.length > cap ? s.slice(0, cap).trim() : s;
   };
+  /** @param {string} [raw] */
   const compactSieuThi = (raw) => {
     if (!raw) return "";
     const dash = raw.indexOf("-");
@@ -123,11 +127,13 @@ export function handleCardReportLine(cl, line, lineIdx) {
   const legacyDetail = cols.filter((c, ci) => ci !== amtCol && String(c || "").trim()).join(" | ").slice(0, 180) || line.slice(0, 180);
   const legacyCardId = cl.stableLegacyCardId(rule.key, amt, legacyDetail);
   const ownerText = String(hasExplicitCashier ? explicitTarget : "").trim().replace(/^\d+\s*-\s*/, "");
+  /** @type {HniCardPoolItem} */
   const poolObj = { id: cardId, key: rule.key, owner: sIdx, ownerName: sIdx >= 0 ? getDayStaffName(cl.rctx.m, cl.rctx.day, sIdx) : ownerText, amount: amt, detail: cardDetail };
   if (legacyCardId !== cardId) poolObj._legacyId = legacyCardId;
   cl.rctx.cardPoolItems.push(poolObj);
   if (sIdx >= 0) {
     cl.rctx.knownSums[rule.key][sIdx] = clampImportMoneyInt(cl.rctx.knownSums[rule.key][sIdx] + amt);
+    /** @type {HniCardItem} */
     const itemObj = {
       id: cardId,
       key: rule.key,
@@ -159,6 +165,7 @@ export function handleCardReportLine(cl, line, lineIdx) {
       u.values[rule.key] = clampImportMoneyInt(u.values[rule.key] + amt);
       u.total = clampImportMoneyInt(u.total + Math.abs(amt));
       u.rowCount++;
+      /** @type {Omit<HniCardItem, "staffIdx">} */
       const uItem = {
         id: cardId,
         key: rule.key,
@@ -172,10 +179,12 @@ export function handleCardReportLine(cl, line, lineIdx) {
 }
 
 // Báo cáo thẻ không có dòng tiêu đề: đoán cột ngày / mã phiếu / siêu thị / thu ngân / khách hàng / HĐ cà thẻ / loại thẻ từ nội dung ô.
+/** @param {HniHeaderlessCtx} hctx */
 export function detectHeaderlessCardColumns(hctx) {
   if (hctx.cl.headerRowIdx < 0) {
     const firstColStr = String(hctx.cols[0] || "").trim();
     const firstColIsDate = /^\d{1,2}[\/\-]\d{1,2}[\/\-](?:20)?\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.test(firstColStr);
+    /** @param {string} sNoAcc */
     const isHeaderlessStoreTag = (sNoAcc) => {
       if (!/^\d{5,8}\s*[-–—]\s*[a-z]/i.test(sNoAcc)) return false;
       const tail = sNoAcc.replace(/^\d{5,8}\s*[-–—]\s*/, "").trim();
@@ -248,6 +257,7 @@ export function detectHeaderlessCardColumns(hctx) {
 }
 
 // Dựng chuỗi mô tả 1 khoản thẻ theo các cột đã biết (định dạng cố định, phiếu in NV đọc lại theo vị trí).
+/** @param {HniCardDetailCtx} dctx */
 export function buildCardDetailText(dctx) {
   if (dctx.effLoaiTheCol >= 0 && dctx.effMaPhieuCol >= 0 && dctx.effHdCaTheCol >= 0 && dctx.effThuNganCol >= 0 && dctx.effKhachHangCol >= 0) {
     // Giữ nguyên vị trí p[1]=MÃ PHIẾU, p[4]=KHÁCH HÀNG, p[5]=HĐ CÀ THẺ cho getStaffSlipCardLines (06-print-export-storage/01-staff-slip-print.js)
@@ -297,7 +307,7 @@ export function buildCardDetailText(dctx) {
     const secondaryCols = [dctx.effThuNganCol, dctx.effKhachHangCol, dctx.effNgayCol]
       .filter((ci, pos, arr) => ci >= 0 && ci !== dctx.amtCol && !criticalCols.some(x => x.ci === ci) && arr.indexOf(ci) === pos);
     const usedSet = new Set([dctx.amtCol, dctx.effSieuThiCol, ...criticalCols.map(x => x.ci), ...secondaryCols]);
-    const critParts = [];
+    /** @type {string[]} */ const critParts = [];
     criticalCols.forEach(x => {
       const v = dctx.cleanCell(x.ci, x.cap);
       if (v) critParts.push(v);
@@ -332,6 +342,7 @@ export function buildCardDetailText(dctx) {
 }
 
 // Đọc báo cáo BCCS theo NV: cộng DV 098 / BankPlus cho từng NV, lập danh sách khoản CCQ; nhận biết file BCCS tổng cửa hàng.
+/** @param {HniReportCtx} rctx */
 export function parseBccsReportLines(rctx) {
   rctx.knownSums = { dv098: Array(9).fill(0), bank: Array(9).fill(0) };
   let vatColIdx = -1, totalColIdx = -1;

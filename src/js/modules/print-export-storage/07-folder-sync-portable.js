@@ -23,6 +23,7 @@ export function openHandleDB() {
   });
 }
 
+/** @param {string} key @param {FileSystemFileHandle} handle */
 export async function saveStoredHandle(key, handle) {
   try {
     const idb = await openHandleDB();
@@ -37,6 +38,7 @@ export async function saveStoredHandle(key, handle) {
   } catch (e) { swallow(e, "07-folder-sync-portable:59"); }
 }
 
+/** @param {string} key */
 export async function loadStoredHandle(key) {
   try {
     const idb = await openHandleDB();
@@ -54,6 +56,7 @@ export async function loadStoredHandle(key) {
   }
 }
 
+/** @param {string} key */
 export async function deleteStoredHandle(key) {
   try {
     const idb = await openHandleDB();
@@ -68,8 +71,9 @@ export async function deleteStoredHandle(key) {
   } catch (e) { swallow(e, "07-folder-sync-portable:90"); }
 }
 
+/** @param {string | Uint8Array} content @param {string} filename @param {string} mime */
 export function downloadBlobFile(content, filename, mime) {
-  const blob = new Blob([content], { type: mime });
+  const blob = new Blob([/** @type {BlobPart} */ (content)], { type: mime });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -78,7 +82,7 @@ export function downloadBlobFile(content, filename, mime) {
 }
 
 export function flushActiveInputBeforeAction() {
-  const active = document.activeElement;
+  const active = /** @type {HTMLElement} */ (document.activeElement);
   if (active && (active.tagName === "INPUT" || active.tagName === "SELECT" || active.tagName === "TEXTAREA")) {
     if (active.tagName === "TEXTAREA" || (active.tagName === "INPUT" && active.type === "text" && active.dataset.calc !== "1" && active.dataset.qty !== "1")) {
       if (active.dataset.prevVal === undefined || active.value !== active.dataset.prevVal) {
@@ -93,6 +97,7 @@ export function flushActiveInputBeforeAction() {
   }
 }
 
+/** @param {HniDay} d */
 export function hasSingleDayMeaningfulData(d) {
   if (!d || typeof d !== "object") return false;
   if (d.mgrReceipt && d.mgrReceipt.ts) return true;
@@ -108,7 +113,7 @@ export function hasSingleDayMeaningfulData(d) {
   if (Array.isArray(d.cardItems) && d.cardItems.length > 0) return true;
   if ((Number(d.nopN1_ERP) || 0) !== 0 || (Number(d.nopN1_DV) || 0) !== 0) return true;
   if ((Number(d.nopDay_ERP) || 0) !== 0 || (Number(d.nopDay_DV) || 0) !== 0) return true;
-  if (d.debtOverride && Object.values(d.debtOverride).some(v => v !== null && v !== undefined && v !== "")) return true;
+  if (d.debtOverride && Object.values(d.debtOverride).some((/** @type {unknown} */ v) => v !== null && v !== undefined && v !== "")) return true;
   if (d.vals && typeof d.vals === "object") {
     for (const k of Object.keys(d.vals)) {
       const arr = d.vals[k];
@@ -123,6 +128,7 @@ export function hasSingleDayMeaningfulData(d) {
   return false;
 }
 
+/** @param {Record<string, any>} dbObj */
 export function hasMeaningfulData(dbObj) {
   if (!dbObj || typeof dbObj !== "object") return false;
   for (const mk of Object.keys(dbObj)) {

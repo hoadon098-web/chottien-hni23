@@ -3,6 +3,7 @@ import { closeFeatureMenu, escXml } from "../core/ui-toast.js";
 import { currentMonth, currentYear, db, setCurrentMonth, setCurrentYear } from "../state/core.js";
 
 // ==================== EXPORT EXCEL (UTF-8 BOM) & JSON ====================
+/** @param {string | number} v @param {string} [type] @param {string} [style] */
 export function xmlCell(v, type="String", style="") {
   const safeVal = type === "Number" ? (Number.isFinite(Number(v)) ? Number(v) : 0) : v;
   const encoded = type === "String" ? escXml(safeVal).replace(/\r?\n/g, "&#10;") : escXml(safeVal);
@@ -12,6 +13,7 @@ export function xmlCell(v, type="String", style="") {
 export function closeDayActionMenus() {
   document.querySelectorAll(".day-action-menu.open").forEach(el => el.classList.remove("open"));
 }
+/** @param {string} menuId @param {Event} e */
 export function toggleDayActionMenu(menuId, e) {
   if (e) e.stopPropagation();
   closeFeatureMenu();
@@ -22,6 +24,7 @@ export function toggleDayActionMenu(menuId, e) {
   if (willOpen) target.classList.add("open");
 }
 
+/** @param {Event} [e] */
 export function toggleFeatureMenu(e) {
   if (e) e.stopPropagation();
   closeDayActionMenus();
@@ -32,6 +35,7 @@ export function toggleFeatureMenu(e) {
 }
 
 // Menu Tính năng gọn 7 mục — 4 nhóm bấm để mở danh sách con (chỉ mở 1 nhóm một lúc)
+/** @param {string} [key] @param {Event} [e] */
 export function toggleFeatureGroup(key, e) {
   if (e) e.stopPropagation();
   document.querySelectorAll("#featureDropdownMenu .dd-group-head").forEach(h => {

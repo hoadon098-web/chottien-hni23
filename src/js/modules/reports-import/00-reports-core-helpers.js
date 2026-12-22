@@ -14,6 +14,7 @@ import { fmt, vnClockOf } from "../pure/format-vn.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 
+/** @param {number} dayNum */
 export function getHd098Store(dayNum) {
   const m = db && db[getMonthKey()];
   const d = m && m.days && m.days[dayNum];
@@ -24,10 +25,12 @@ export function canStoreHd098() {
   return !isStaffCloudAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode);
 }
 
+/** @param {number} dayNum */
 export function hd098DayTag(dayNum) {
   return `${String(dayNum).padStart(2, "0")}.${String(currentMonth).padStart(2, "0")}.${currentYear}`;
 }
 
+/** @param {number} dayNum */
 export function renderHd098Btn(dayNum) {
   const h = getHd098Store(dayNum);
   if (h) {
@@ -41,8 +44,11 @@ export function renderHd098Btn(dayNum) {
   return `<button type="button" class="hd098-empty admin-only-ui" data-act-click="openHd098Modal(${dayNum})" title="Chưa có dữ liệu Hóa đơn 098 — hãy nạp báo cáo BCCS2 của ngày này (hoặc bấm để chọn file BCCS2)">📄 HĐ 098 — chưa nạp</button>`;
 }
 
+/** @type {Record<string, string>} */
 export const SHARED_TYPE_LABEL = { erp: "ERP", bccs: "BCCS2", card: "Thẻ" };
+/** @param {number} day @param {number} slot */
 export function sharedPullKey(day, slot) { return `hni23_shared_pull_${getMonthKey()}_${day}_${slot}`; }
+/** @param {number} day @param {number} slot */
 export function readSharedPulled(day, slot) {
   try {
     const raw = lsGet(sharedPullKey(day, slot)) ?? lsGet(`hni_shared_pull_${getMonthKey()}_${day}_${slot}`);
@@ -50,34 +56,42 @@ export function readSharedPulled(day, slot) {
     return (o && typeof o === "object") ? o : {};
   } catch (e) { return {}; }
 }
+/** @param {number} day @param {number} slot @param {string} type @param {HniSharedReport} rep */
 export function markSharedReportPulled(day, slot, type, rep) {
   try { const o = readSharedPulled(day, slot); o[type] = Number(rep && rep.uploadedAt) || 0; lsSetStrict(sharedPullKey(day, slot), JSON.stringify(o)); } catch (e) { swallow(e, "00-reports-core-helpers:64"); }
 }
+/** @param {number} day */
 export function getSharedReportsForDay(day) {
   const m = db && db[getMonthKey()];
   const d = m && m.days ? m.days[day] : null;
   const sr = d && d.sharedReports && typeof d.sharedReports === "object" ? d.sharedReports : {};
   return SHARED_REPORT_TYPES.filter(t => sr[t] && sr[t].text).map(t => ({ type: t, rep: sr[t] }));
 }
+/** @param {HniSharedReport} rep */
 export function isSharedReportFresh(rep) {
   const up = Number(rep && rep.uploadedAt) || 0;
   const nowMs = (typeof getCloudNowMs === "function") ? getCloudNowMs() : Date.now();
   return up > 0 && (nowMs - up) <= SHARED_REPORT_MAX_AGE_MS;
 }
+/** @param {number} day @param {number} slot */
 export function getUnpulledSharedReports(day, slot) {
   const got = readSharedPulled(day, slot);
   return getSharedReportsForDay(day).filter(x => isSharedReportFresh(x.rep) && (Number(got[x.type]) || 0) < (Number(x.rep.uploadedAt) || 0));
 }
+/** @param {number} ts */
 export function fmtSharedTime(ts) {
   return vnClockOf(Number(ts) || 0).hhmm;
 }
+/** @param {{ type: string; rep: any }[]} list */
 export function sharedReportsSummaryText(list) {
   return list.map(x => `${SHARED_TYPE_LABEL[x.type]} ${fmtSharedTime(x.rep.uploadedAt)}`).join(" • ");
 }
 
+/** @param {HniDay} d */
 export function getUnassignedCardPoolCount(d) {
   return getCardPickItems(d).filter(it => it && it.id && it.poolOnly).length;
 }
+/** @param {HniDay} d */
 export function getUnclaimedCkDvCount(d) {
   const items = Array.isArray(d?.ckDvReport?.items) ? d.ckDvReport.items : [];
   if (!items.length) return 0;
@@ -85,6 +99,7 @@ export function getUnclaimedCkDvCount(d) {
   const claimsBy = getCkClaimantsMap(d);
   return items.filter(it => !(claimsBy[idMap.get(it)] || []).length).length;
 }
+/** @param {number} dayNum @param {string} disAttr */
 export function renderManagerLatestReportsBar(dayNum, disAttr) {
   if (isStaffCloudAccount()) return "";
   const d = db?.[getMonthKey()]?.days?.[dayNum];
@@ -128,10 +143,12 @@ export function renderManagerLatestReportsBar(dayNum, disAttr) {
   return `<div class="mgr-latest-reps-wrap admin-only-ui u-d-inline-flex_g-5px_ai-c-cea9"><span class="u-fs-12px_c-475569_fw-600">📄 BC mới nhất:</span>${btns.join("")}</div>`;
 }
 
+/** @param {number} amt */
 export function fmtCrmK(amt) {
   const v = Math.round(Number(amt) || 0);
   return v % 1000 === 0 ? `${(v / 1000).toLocaleString("vi-VN")}K` : `${fmt(v)}đ`;
 }
+/** @param {HniDay | { note: string }} d @param {HniBankTxn[]} crmItems */
 export function upsertCrmNote(d, crmItems) {
   if (!d || !Array.isArray(crmItems) || !crmItems.length) return "";
   const total = crmItems.reduce((a, it) => a + Math.round(Number(it.amount) || 0), 0);
@@ -143,12 +160,14 @@ export function upsertCrmNote(d, crmItems) {
   return line;
 }
 
+/** @param {HniDay} d */
 export function ensureCardClaimsArr(d) {
   if (!Array.isArray(d.cardClaims) || d.cardClaims.length !== 9) d.cardClaims = Array.from({ length: 9 }, (_, s) => sanitizeCardClaimList(d.cardClaims?.[s], s));
   for (let s = 0; s < 9; s++) if (!Array.isArray(d.cardClaims[s])) d.cardClaims[s] = [];
 }
+/** @param {HniDay} d @returns {HniCardPickItem[]} */
 export function getCardPickItems(d) {
-  const items = (Array.isArray(d?.cardItems) ? d.cardItems : []).filter(it => it && it.id).map(it => ({ ...it, poolOnly: false }));
+  const items = (Array.isArray(d?.cardItems) ? d.cardItems : []).filter(it => it && it.id).map(it => /** @type {HniCardPickItem} */ ({ ...it, poolOnly: false }));
   const ids = new Set(items.map(it => it.id));
   (Array.isArray(d?.cardPool) ? d.cardPool : []).forEach(p => {
     if (!p || !p.id || ids.has(p.id)) return;
@@ -157,13 +176,16 @@ export function getCardPickItems(d) {
   });
   return items;
 }
+/** @param {HniDay} d */
 export function getPendingCardClaimState(d) {
+  /** @type {Record<string, number[]>} */
   const adjVals = {};
-  const list = [];
+  /** @type {HniPendingCardClaim[]} */ const list = [];
   const items = getCardPickItems(d);
   if (!items.length || !Array.isArray(d?.cardClaims)) return { adjVals, list, byId: {} };
   const itemById = new Map();
   items.forEach(x => { if (x && x.id && !itemById.has(x.id)) itemById.set(x.id, x); });
+  /** @type {Record<string, HniPendingCardClaim[]>} */
   const byId = {};
   for (let s = 0; s < 9; s++) {
     (Array.isArray(d.cardClaims[s]) ? d.cardClaims[s] : []).forEach(c => {
@@ -174,8 +196,8 @@ export function getPendingCardClaimState(d) {
     });
   }
   Object.values(byId).forEach(arr => {
-    arr.sort((a, b) => a.ts - b.ts || a.slot - b.slot);
-    arr.forEach((c, i) => {
+    arr.sort((/** @type {HniPendingCardClaim} */ a, /** @type {HniPendingCardClaim} */ b) => a.ts - b.ts || a.slot - b.slot);
+    arr.forEach((/** @type {HniPendingCardClaim} */ c, /** @type {number} */ i) => {
       c.dup = arr.length > 1;
       c.counted = i === 0;
       list.push(c);
@@ -189,24 +211,29 @@ export function getPendingCardClaimState(d) {
   });
   return { adjVals, list, byId };
 }
+/** @param {HniDay} d */
 export function getPendingCardAdjByStaff(d) {
   const out = Array(9).fill(0);
   const { adjVals } = getPendingCardClaimState(d);
-  Object.keys(adjVals).forEach(k => adjVals[k].forEach((v, s) => { out[s] += v; }));
+  Object.keys(adjVals).forEach(k => adjVals[k].forEach((/** @type {number | string} */ v, /** @type {number} */ s) => { out[s] += v; }));
   return out;
 }
 
+/** @param {HniBankTxn} [it] */
 export function ckItemTxKey(it) {
   const ref = String((it && it.ref) || "").trim().toUpperCase().replace(/\s+/g, "");
   const amt = Math.round(Number(it && it.amount) || 0);
   if (ref.length >= 6) return `R|${ref}|${amt}`;
   return `B|${ckItemBaseId(it || {})}`;
 }
+/** @param {HniBankTxn[]} arr */
 export function ckUniqByRef(arr) {
   const seen = new Set();
   return (arr || []).filter(it => { const k = ckItemTxKey(it); if (!k.startsWith("R|")) return true; if (seen.has(k)) return false; seen.add(k); return true; });
 }
+/** @param {HniBankTxn[]} arr */
 export function ckUniqExclByRef(arr) {
+  /** @type {HniBankTxn[]} */
   const out = [];
   const idxByKey = new Map();
   (arr || []).forEach(it => {
@@ -218,35 +245,46 @@ export function ckUniqExclByRef(arr) {
   });
   return out;
 }
+/** @param {HniBankTxn[]} items */
 export function countCkDvTxDuplicates(items) {
   const seen = new Set(); let n = 0;
   (items || []).forEach(it => { const k = ckItemTxKey(it); if (!k.startsWith("R|")) return; if (seen.has(k)) n++; else seen.add(k); });
   return n;
 }
+/** @param {HniDay} d */
 export function getCkClaimantsMap(d) {
+  /** @type {Record<string, any>} */
   const out = {};
   for (let s = 0; s < 9; s++) {
     const arr = Array.isArray(d?.ckClaims?.[s]) ? d.ckClaims[s] : [];
-    arr.forEach(id => { (out[id] = out[id] || []).push(s); });
+    arr.forEach((id) => { (out[id] = out[id] || []).push(s); });
   }
   return out;
 }
+/** @param {HniDay} d @param {string} id */
 export function findCkItemById(d, id) {
   const items = Array.isArray(d?.ckDvReport?.items) ? d.ckDvReport.items : [];
   const map = buildCkItemIdMap(items);
   return items.find(it => map.get(it) === id) || null;
 }
+/** @param {HniDay} d */
 export function ensureCkClaimsArr(d) {
   if (!Array.isArray(d.ckClaims) || d.ckClaims.length !== 9) d.ckClaims = Array.from({ length: 9 }, (_, s) => sanitizeCkClaimList(d.ckClaims?.[s]));
   for (let s = 0; s < 9; s++) if (!Array.isArray(d.ckClaims[s])) d.ckClaims[s] = [];
 }
+/** @param {HniDay} d */
 export function dedupeCkDvReportItems(d) {
+  /** @type {{ removed: number; removedAmt: number; claimFix: number; changedSlots: number[] }} */
   const res = { removed: 0, removedAmt: 0, claimFix: 0, changedSlots: [] };
   const rep = d && d.ckDvReport;
   if (!rep || !Array.isArray(rep.items)) return res;
   const oldItems = rep.items;
   const oldIdMap = buildCkItemIdMap(oldItems);
-  const keeperByKey = {}; const kept = []; const twinOf = new Map();
+  /** @type {Record<string, HniBankTxn>} */
+  const keeperByKey = {};
+  /** @type {HniBankTxn[]} */
+  const kept = [];
+  const twinOf = new Map();
   oldItems.forEach(it => {
     const k = ckItemTxKey(it);
     if (k.startsWith("R|") && keeperByKey[k]) { twinOf.set(it, keeperByKey[k]); res.removed++; res.removedAmt += Math.round(Number(it.amount) || 0); }
@@ -258,14 +296,17 @@ export function dedupeCkDvReportItems(d) {
   }
   if (kept.length === oldItems.length) return res;
   const newIdMap = buildCkItemIdMap(kept);
-  const idRemap = {}; const amtById = {};
+  /** @type {Record<string, any>} */
+  const idRemap = {};
+  /** @type {Record<string, number>} */
+  const amtById = {};
   oldItems.forEach(it => { const keeper = twinOf.get(it) || it; idRemap[oldIdMap.get(it)] = newIdMap.get(keeper); });
   kept.forEach(it => { amtById[newIdMap.get(it)] = Math.round(Number(it.amount) || 0); });
   if (Array.isArray(d.ckClaims)) {
     for (let s = 0; s < d.ckClaims.length; s++) {
       const arr = d.ckClaims[s];
       if (!Array.isArray(arr) || !arr.length) continue;
-      const out = []; let dropAmt = 0;
+      /** @type {string[]} */ const out = []; let dropAmt = 0;
       arr.forEach(id => {
         const nid = Object.prototype.hasOwnProperty.call(idRemap, id) ? idRemap[id] : id;
         if (out.includes(nid)) { dropAmt += amtById[nid] || 0; res.claimFix++; }
@@ -280,7 +321,7 @@ export function dedupeCkDvReportItems(d) {
   }
   rep.items = kept;
   if (rep.pruned) {
-    rep.count = Math.max(0, (parseInt(rep.count, 10) || 0) - (oldItems.length - kept.length));
+    rep.count = Math.max(0, (Math.trunc(Number(rep.count)) || 0) - (oldItems.length - kept.length));
     rep.total = Math.max(0, Math.round(Number(rep.total) || 0) - res.removedAmt);
   } else {
     rep.count = kept.length;
@@ -289,6 +330,7 @@ export function dedupeCkDvReportItems(d) {
   return res;
 }
 
+/** @param {number} dayNum */
 export function renderBankDepositDayBadgeCore(dayNum) {
   try {
     if (isStaffCloudAccount()) return "";
@@ -311,5 +353,6 @@ export function renderBankDepositDayBadgeCore(dayNum) {
 
 export const HD098_QTY1_NAMES = ["phi phuc vu", "nap tien"];
 
+/** @param {string} [s] */
 export const stripXmlControlChars = (s) => String(s ?? "")
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");

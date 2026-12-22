@@ -13,6 +13,7 @@ import { parseSpreadsheetMLToTSV, parseXlsxToTSV } from "./01-upload-parse-files
 
 // ==================== NẠP TỰ ĐỘNG ĐA FILE 1 CHẠM (TỰ NHẬN DIỆN 4 LOẠI BÁO CÁO) ====================
 
+/** @param {number} dayNum */
 export function triggerSmartMultiUpload(dayNum) {
   if (isStaffCloudAccount()) {
     const blk = getStaffEditBlockReason(dayNum);
@@ -34,6 +35,7 @@ export function triggerSmartMultiUpload(dayNum) {
   }
 }
 
+/** @param {string} str */
 export function flattenQuotedCsvNewlines(str) {
   const s = String(str || "").replace(/\r\n?/g, "\n");
   if (!s.includes('"')) return s;
@@ -76,6 +78,7 @@ export function flattenQuotedCsvNewlines(str) {
   return out;
 }
 
+/** @param {File} file */
 export async function readReportFileToText(file) {
   const name = file.name || "file";
   const lowerName = name.toLowerCase();
@@ -137,6 +140,7 @@ export async function readReportFileToText(file) {
   return text;
 }
 
+/** @param {string[]} lines @param {string} fileName */
 export function autoDetectReportType(lines, fileName) {
   const sample = (lines || []).slice(0, 60);
   let hasGhiCo = false, hasBankCols = false;
@@ -183,6 +187,7 @@ export function autoDetectReportType(lines, fileName) {
   return null;
 }
 
+/** @type {Record<string, { ico: string; lbl: string; cls: string }>} */
 export const IMPORT_BATCH_STATUS = {
   ok: { ico: "✅", lbl: "Thành công", cls: "is-ok" },
   info: { ico: "⚖️", lbl: "Đối soát", cls: "is-info" },
@@ -191,8 +196,10 @@ export const IMPORT_BATCH_STATUS = {
   unknown: { ico: "❓", lbl: "Chưa nhận diện", cls: "is-warn" },
   err: { ico: "✖", lbl: "Lỗi", cls: "is-err" }
 };
+/** @param {number} dayNum @param {{ name: any; type: string; status: string; text: any; msgs: any[] }[]} results */
 export function buildImportBatchSummaryHtml(dayNum, results) {
   const list = Array.isArray(results) ? results : [];
+  /** @type {Record<string, any>} */
   const cnt = {};
   list.forEach(r => { cnt[r.status] = (cnt[r.status] || 0) + 1; });
   const pills = Object.keys(IMPORT_BATCH_STATUS).filter(k => cnt[k]).map(k => {
@@ -221,6 +228,7 @@ export function buildImportBatchSummaryHtml(dayNum, results) {
     <div class="ibs-foot"><button type="button" class="btn-blue" data-act-click="closeEl('importBatchSummaryModal')">Đã hiểu</button></div>
   </div>`;
 }
+/** @param {number} dayNum @param {{ name: any; type: string; status: string; text: any; msgs: any[] }[]} results */
 export function showImportBatchSummary(dayNum, results) {
   try {
     openV751Modal("importBatchSummaryModal", `⚡ Kết quả nạp ${Array.isArray(results) ? results.length : 0} file báo cáo`, buildImportBatchSummaryHtml(dayNum, results), 680);

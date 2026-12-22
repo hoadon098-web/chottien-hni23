@@ -1,6 +1,7 @@
 /* ==================== V6.2: LỚP UI/UX — biểu tượng SVG, nhãn cho ô nhập, chữ ≥12px, thanh ngày tự cuộn ==================== */
 (function () {
   "use strict";
+  /** @type {Record<string, string>} */
   var P = {
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.8-1.2"/>',
@@ -62,6 +63,7 @@
     hand: '<path d="M7 11V5a2 2 0 0 1 4 0v5"/><path d="M11 10V4a2 2 0 0 1 4 0v6"/><path d="M15 9a2 2 0 0 1 4 0v5a8 8 0 0 1-8 8H10a7 7 0 0 1-6-3l-2-4a2 2 0 0 1 3.4-2L7 15"/>'
   };
   // emoji -> [icon, tone, tên đọc màn hình]
+  /** @type {Record<string, string[]>} */
   var M = {
     "🔒": ["lock", "", "Khóa"], "🔐": ["lock", "", "Khóa"], "🔓": ["unlock", "", "Mở khóa"],
     "⚠": ["alert", "t-warn", "Cảnh báo"], "🚨": ["alert", "t-warn", "Cảnh báo"], "✅": ["okc", "t-ok", "Đạt"], "⛔": ["ban", "t-bad", "Chặn"],
@@ -79,16 +81,20 @@
     "↩": ["undo", "", "Hoàn tác"], "☑": ["checksq", "", ""], "🔔": ["bell", "", ""], "⏳": ["clock", "", ""], "▶": ["chevr", "", ""], "▼": ["chevd", "", ""], "▲": ["chevu", "", ""]
   };
   var RE = /(🔒|🔐|🔓|⚠|🚨|✅|⛔|🛡|⛑|📥|📤|⚡|🔑|🗑|👤|👥|📋|💾|💽|⚙|🏦|☁|👁|🙈|📡|🖨|✏|📝|🛠|🔧|📊|👑|📁|📂|🚪|📄|🔍|🔎|🔬|💳|🗓|📅|📆|💡|🔄|🔁|📱|📍|➕|🕒|🕐|🖥|📦|✨|⚖|🔢|🚀|💰|💵|⬅|🤝|🔌|⬇|⬆|📜|🐞|🧹|↩|☑|🔔|⏳|▶|▼|▲)️?\s?/u;
+  /** @type {Record<string, number>} */
   var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, OPTGROUP: 1, SELECT: 1, INPUT: 1, TITLE: 1, svg: 1, SVG: 1 };
   var SKIP_SEL = ".mb-form1111-sheet, .mbx-page, .print-only, [contenteditable], .no-ui-ico";
+  /** @param {string} k */
   function svg(k) {
     var m = M[k], s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("focusable", "false");
     s.setAttribute("class", "ui-ico" + (m[1] ? " " + m[1] : "")); s.innerHTML = P[m[0]]; return s;
   }
+  /** @param {ParentNode} el */
   function skipEl(el) { return !el || SKIP_TAGS[el.tagName] || (el.closest && (el.closest("svg") || el.closest(SKIP_SEL))); }
+  /** @param {HTMLElement} root */
   function iconize(root) {
-    if (root.nodeType === 3) root = root.parentNode;
+    if (root.nodeType === 3) root = /** @type {HTMLElement} */ (root.parentNode);
     if (!root || root.nodeType !== 1 || skipEl(root)) return;
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
     while ((n = w.nextNode())) if (RE.test(n.nodeValue)) list.push(n);
@@ -96,7 +102,7 @@
       var p = t.parentNode; if (!p || skipEl(p)) return;
       var guard = 0, m;
       while (t && (m = RE.exec(t.nodeValue)) && guard++ < 12) {
-        var k = m[1], after = t.splitText(m.index), rest = after.splitText(m[0].length);
+        var k = m[1], after = /** @type {Text} */ (t).splitText(m.index), rest = after.splitText(m[0].length);
         var host = after.parentNode, ic = svg(k);
         host.replaceChild(ic, after);
         if (!(rest.nodeValue || "").trim() && !ic.nextSibling) ic.classList.add("solo"); else if (!(rest.nodeValue || "").trim() && ic.nextSibling === rest && !rest.nextSibling) ic.classList.add("solo");
@@ -107,7 +113,9 @@
     });
   }
   // V18.4: dấu ✓ / ✖ ở ĐẦU chữ trên nút → biểu tượng SVG (chỉ trong nút; ✓ trong ô bảng giữ nguyên là chữ)
+  /** @type {Record<string, string>} */
   var BTN_MARK = { "✓": "check", "✔": "check", "✖": "xmark", "✗": "xmark" };
+  /** @param {HTMLElement} root */
   function iconizeBtnMarks(root) {
     if (!root.querySelectorAll) return;
     var btns = root.matches && root.matches("button") ? [root] : root.querySelectorAll("button");
@@ -124,7 +132,9 @@
     });
   }
   // Mục 6: nhãn đọc màn hình cho ô nhập trong bảng (vd "NV1 – 500.000 – Số tờ")
+  /** @param {HTMLElement} c */
   function cellText(c) { return c ? (c.innerText || c.textContent || "").split("\n")[0].replace(/\s+/g, " ").trim() : ""; }
+  /** @param {HTMLElement} root */
   function labelInputs(root) {
     if (!root.querySelectorAll) return;
     var ins = root.matches && root.matches("td input") ? [root] : root.querySelectorAll("td input:not([type=hidden]):not([type=checkbox]):not([aria-label])");
@@ -141,6 +151,7 @@
     });
   }
   // Mục 4: chữ dưới 12px trên màn hình → 12px (không áp dụng mẫu giấy nộp tiền MB vì phải giống bản giấy)
+  /** @param {HTMLElement} root */
   function minFont(root) {
     if (root.nodeType !== 1 || !root.querySelectorAll) return;
     if (SKIP_TAGS[root.tagName] && root.tagName !== "INPUT" && root.tagName !== "SELECT" && root.tagName !== "TEXTAREA") return;
@@ -170,7 +181,7 @@
     var target = a.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2;
     if (Math.abs(bar.scrollLeft - target) > 4) bar.scrollLeft = Math.max(0, target);
   }
-  var queue = [], scheduled = false, lastActive = "";
+  var /** @type {Array<Node | Element | HTMLElement>} */ queue = [], scheduled = false, lastActive = "";
   function syncCenterDay() {
     var barEl = document.querySelector(".tabs-bar");
     var a = barEl && barEl.querySelector(".day-pill.active"), key = a ? a.textContent : "";
@@ -183,13 +194,14 @@
       var r = q[i]; if (r.nodeType === 3) r = r.parentNode; if (!r || seen.has(r) || !r.isConnected) continue; seen.add(r); roots.push(r);
     }
     for (var k = 0; k < roots.length; k++) {
-      var rt = roots[k], covered = false;
+      var rt = /** @type {HTMLElement} */ (roots[k]), covered = false;
       for (var p = rt.parentNode; p && p.nodeType === 1; p = p.parentNode) { if (seen.has(p)) { covered = true; break; } }
       if (covered) continue;
       try { iconize(rt); iconizeBtnMarks(rt); labelInputs(rt); minFont(rt); } catch (e) { /* lớp giao diện: không làm hỏng nghiệp vụ */ }
     }
     syncCenterDay();
   }
+  /** @param {HTMLElement | Node | Element} n */
   function enqueue(n) { queue.push(n); if (!scheduled) { scheduled = true; requestAnimationFrame(run); } }
   function start() {
     enqueue(document.body);

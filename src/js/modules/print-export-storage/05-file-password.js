@@ -32,12 +32,14 @@ export function persistPwRateLimit() {
     else lsSetStrict(PW_RATE_LIMIT_KEY, JSON.stringify(pwRateLimitBuckets));
   } catch (e) { swallow(e, "05-file-password:39"); }
 }
+/** @param {string} bucket */
 export function checkPwRateLimit(bucket) {
   const st = pwRateLimitBuckets[bucket];
   if (!st) return 0;
   const rem = st.lockUntil - Date.now();
   return rem > 0 ? Math.ceil(rem / 1000) : 0;
 }
+/** @param {string} bucket */
 export function recordPwFail(bucket) {
   if (!pwRateLimitBuckets[bucket]) pwRateLimitBuckets[bucket] = { fails: 0, lockUntil: 0 };
   const st = pwRateLimitBuckets[bucket];
@@ -51,12 +53,14 @@ export function recordPwFail(bucket) {
   persistPwRateLimit();
   return { locked: false, secLeft: 0, failsLeft: 5 - st.fails };
 }
+/** @param {string} bucket */
 export function resetPwFail(bucket) {
   delete pwRateLimitBuckets[bucket];
   persistPwRateLimit();
 }
 
 // Mật khẩu mở file tự đổi theo ngày — ngày/tháng hiện tại theo giờ Việt Nam (DDMM), VD 30/11 -> "3011"
+/** @param {Date} [now] */
 export function todayDDMM(now) {
   const d = now instanceof Date ? now : new Date();
   try {
@@ -68,6 +72,7 @@ export function todayDDMM(now) {
   const vn = new Date(d.getTime() + 7 * 3600 * 1000);
   return String(vn.getUTCDate()).padStart(2, "0") + String(vn.getUTCMonth() + 1).padStart(2, "0");
 }
+/** @param {HniPwConfig} cfg */
 export function isDailyPwMode(cfg) {
   return !!(cfg && cfg.hash && cfg.dailyMode !== false);
 }

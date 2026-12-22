@@ -16,6 +16,7 @@ export function applyViettelLogos() {
     if (!img.getAttribute("src")) img.setAttribute("src", VIETTEL_LOGO_DATA_URI);
   });
 }
+/** @param {string} verStr */
 export function nextHniAppVersion(verStr) {
   const m = String(verStr || getAppVersion()).trim().match(/^V?(\d+)\.(\d+)(?:\.\d+)?$/i);
   if (!m) return "V10.0";
@@ -30,7 +31,9 @@ export function getMonthKey() {
 }
 
 // Chuẩn hóa & lọc sạch toàn bộ DB chống khóa độc hại (__proto__), số NaN/tràn, ngày lỗi
+/** @param {Record<string, any>} rawDb */
 export function sanitizeAndValidateDb(rawDb) {
+  /** @type {Record<string, any>} */
   const out = {};
   if (!rawDb || typeof rawDb !== "object" || Array.isArray(rawDb)) return out;
   Object.keys(rawDb).forEach(mk => {
@@ -43,6 +46,7 @@ export function sanitizeAndValidateDb(rawDb) {
     meta.depositorKey = (cleanDepKey && cleanDepKey === rawDepKey && !UNSAFE_OBJ_KEYS.has(cleanDepKey) && !Object.prototype.hasOwnProperty.call(Object.prototype, cleanDepKey))
       ? cleanDepKey
       : "toan";
+    /** @type {Record<string, any>} */
     const days = {};
     for (let i = 1; i <= 31; i++) {
       const rawD = (rawM.days && typeof rawM.days === "object") ? (rawM.days[i] || rawM.days[String(i)]) : null;
@@ -60,7 +64,9 @@ export function sanitizeAndValidateDb(rawDb) {
 }
 
 // Lược bỏ dữ liệu thừa (undoSnapshot & ngày trống hoàn toàn) trước khi lưu ổ cứng / localStorage / xuất JSON (tiết kiệm 50–75% dung lượng!)
+/** @param {Record<string, any>} dbObj */
 export function buildCompactDbForStorage(dbObj) {
+  /** @type {Record<string, any>} */
   const compact = {};
   if (!dbObj || typeof dbObj !== "object") return compact;
   const isLiveDb = (typeof db !== "undefined" && dbObj === db);
@@ -90,6 +96,7 @@ export function buildCompactDbForStorage(dbObj) {
     const m = dbObj[mk];
     if (!m || typeof m !== "object") return;
     const meta = extractMonthMetaForCloud(m);
+    /** @type {Record<string, any>} */
     const compactDays = {};
     let hasDayData = false;
     if (m.days && typeof m.days === "object") {
@@ -132,6 +139,7 @@ export function buildCompactDbForStorage(dbObj) {
   return compact;
 }
 
+/** @param {Record<string, any>} compactObj */
 export function scrubCompactDbForStaffStorage(compactObj) {
   if (!compactObj || typeof compactObj !== "object") return compactObj;
   Object.keys(compactObj).forEach(mk => {
@@ -140,7 +148,7 @@ export function scrubCompactDbForStaffStorage(compactObj) {
     m.prevERP = 0;
     m.prevDV = 0;
     if (Array.isArray(m.staff)) {
-      m.staff.forEach(st => {
+      m.staff.forEach((/** @type {HniStaff} */ st) => {
         if (!st || typeof st !== "object") return;
         st.erpHashes = buildStaffErpHashes(st.erpCode, st.erpHashes);
         st.erpCode = "";
@@ -229,6 +237,7 @@ export function openHniIndexedDB() {
   return _hniIdbConnPromise;
 }
 
+/** @param {string} key */
 export async function idbGetRecord(key) {
   const conn = await openHniIndexedDB();
   if (!conn) return undefined;
@@ -244,6 +253,7 @@ export async function idbGetRecord(key) {
   });
 }
 
+/** @param {string} key @param {HniIdbRecord} val */
 export async function idbSetRecord(key, val) {
   const conn = await openHniIndexedDB();
   if (!conn) return false;
@@ -260,6 +270,7 @@ export async function idbSetRecord(key, val) {
   });
 }
 
+/** @param {string} key */
 export async function idbDeleteRecord(key) {
   const conn = await openHniIndexedDB();
   if (!conn) return false;

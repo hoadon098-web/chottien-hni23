@@ -102,6 +102,7 @@ export function submitUnlock() {
   }
 }
 
+/** @param {Event} [ev] */
 export function resetIdleTimer(ev) {
   const now = Date.now();
   if (ev && ev.type === "mousemove" && (now - lastIdleResetTs) < 5000) return;

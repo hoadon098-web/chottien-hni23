@@ -25,6 +25,12 @@ import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { renderCardPickModal } from "./11-card-claims-p2.js";
 import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
+/**
+ * @param {number} dayNum
+ * @param {string} key
+ * @param {number} staffIdx
+ * @param {string} presetQuery
+ */
 export function openCardDetailModal(dayNum, key, staffIdx, presetQuery) {
   if (isStaffCloudAccount() && !isStaffSelfEditActiveFor(staffIdx)) {
     uiAlert("🔒 Bạn chỉ được xem chi tiết thẻ của chính mình!");
@@ -118,6 +124,7 @@ export function renderCardDetailModal() {
   `);
 }
 
+/** @param {string} itemId */
 export function reassignCardItem(itemId) {
   if (blockIfStaffCloudAccount("Gán chuyển khoản thẻ sang nhân viên khác")) return;
   if (!activeCardDetailCtx) return;

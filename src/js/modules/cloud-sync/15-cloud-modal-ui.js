@@ -64,7 +64,8 @@ export function shouldMaskCloudSecrets() {
 }
 
 export function wipeCloudSetupInputsDOM() {
-  const setEmpty = (/** @type {string} */ id) => {
+  /** @param {string} id */
+  const setEmpty = (id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   };

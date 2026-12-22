@@ -62,6 +62,7 @@ export function registerWebServiceWorkerIfAny() {
   } catch (e) { swallow(e, "08-pwa-boot:58"); }
 }
 
+/** @param {string} b64 */
 export function hniBase64ToBytes(b64) {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
@@ -69,6 +70,7 @@ export function hniBase64ToBytes(b64) {
   return out;
 }
 
+/** @param {number} size */
 export function hniBuildCanvasFallbackIconBytes(size) {
   try {
     if (typeof document !== "undefined") {
@@ -136,6 +138,15 @@ export function extractFontsCssFromStyleSheets() {
 }
 
 // Tạo đủ bộ file của bản web + app (HNI_PWA_FILES; dùng chung cho nút xuất và cho kiểm tra)
+/**
+ * @param {string} webHtml
+ * @param {string} toroiFallbackB64
+ * @param {HniBundleFile[]} iconFilesOpt
+ * @param {string} fontsCssOpt
+ * @param {string} html2canvasJsOpt
+ * @param {HniBundleFile[]} chunkFilesOpt
+ * @param {{ allowEmptyToroi: boolean }} opts
+ */
 export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, fontsCssOpt, html2canvasJsOpt, chunkFilesOpt, opts) {
   // Gắn ngay sau <meta charset> (khai báo bảng mã vẫn nằm trong 1024 byte đầu)
   const src = String(webHtml);
@@ -150,6 +161,7 @@ export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, 
   toroiB64 = toroiApi() ? toroiApi().unwrapB64(toroiB64) : String(toroiB64 || "").trim();
   const toroiFileData = toroiB64 ? `window.__HNI_TOROI_B64="${toroiB64}";` : "";
   const allowEmptyToroi = !!(opts && opts.allowEmptyToroi);
+  /** @type {HniBundleFile[]} */
   const files = [
     { name: "index.html", data: html2, mime: "text/html;charset=utf-8" },
     ...(toroiFileData || allowEmptyToroi ? [{ name: "toroi.b64", data: toroiFileData, mime: "application/javascript;charset=utf-8" }] : []),
@@ -171,9 +183,11 @@ export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, 
   return files;
 }
 
+/** @param {Record<string, any>} cfg */
 export function buildWebAppHtmlForExport(cfg) {
   // File index.html đưa lên Web KHÔNG nhúng sẵn dữ liệu nhạy cảm (trống {}),
   // chỉ nhúng sẵn cấu hình kết nối Firebase để bắt buộc đăng nhập Email/Mật khẩu mới tải dữ liệu!
+  /** @type {Record<string, unknown>} */
   const blankSnap = {
     __hni23_snapshot: true,
     version: getAppVersion(),
@@ -185,6 +199,7 @@ export function buildWebAppHtmlForExport(cfg) {
     customDepositors: [],
     managerEmails: []
   };
+  /** @type {Record<string, boolean>} */
   const webCfg = { requireCloudLogin: true };
   ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "storeId", "appCheckSiteKey", "appCheckProvider", "gatewayUrl"].forEach(k => {
     if (cfg && cfg[k]) webCfg[k] = cfg[k];
@@ -193,6 +208,7 @@ export function buildWebAppHtmlForExport(cfg) {
 }
 
 // ghi TỪNG file; file nào trình duyệt không cho ghi (VD Chrome trên Windows chặn ghi sw.js) thì trả về để tải riêng
+/** @param {HniBundleFile[]} files @param {FileSystemDirectoryHandle} dirHandle */
 export async function writeWebAppBundleToFolder(dirHandle, files) {
   const failed = [];
   const order = files.filter(f => !/\.js$/i.test(f.name)).concat(files.filter(f => /\.js$/i.test(f.name)));
@@ -200,7 +216,7 @@ export async function writeWebAppBundleToFolder(dirHandle, files) {
     try {
       const fh = await dirHandle.getFileHandle(f.name, { create: true });
       const w = await fh.createWritable();
-      await w.write(new Blob([f.data], { type: f.mime }));
+      await w.write(new Blob([/** @type {BlobPart} */ (f.data)], { type: f.mime }));
       await w.close();
     } catch (err) {
       failed.push(f);
@@ -209,6 +225,7 @@ export async function writeWebAppBundleToFolder(dirHandle, files) {
   return failed;
 }
 
+/** @param {HniBundleFile[]} files */
 export async function downloadWebAppBundleFiles(files) {
   for (const f of files) {
     downloadBlobFile(f.data, f.name, f.mime);
@@ -266,8 +283,8 @@ export function exportWebNetlifyHTML() {
         })).then(xs => xs.filter(Boolean))
       ]);
       const fontsCss = fetchedFontsCss || extractFontsCssFromStyleSheets();
-      return { err: null, iconFiles, fontsCss, html2canvasJs, chunkFiles };
-    })().catch(err => ({ err, iconFiles: [], fontsCss: "", html2canvasJs: "", chunkFiles: [] }));
+      return { err: /** @type {unknown} */ (null), iconFiles, fontsCss, html2canvasJs, chunkFiles };
+    })().catch(err => ({ err, iconFiles: /** @type {HniBundleFile[]} */ ([]), fontsCss: "", html2canvasJs: "", chunkFiles: /** @type {HniBundleFile[]} */ ([]) }));
     // lấy công cụ Tờ rơi từ file toroi.b64 hiện tại nếu trang này không nhúng sẵn (hỗ trợ cả file:// lẫn web, bỏ qua khi file đơn lẻ không có thư mục đi kèm)
     let toroiFallback = "";
     let toroiConfirmedEmpty = false;
@@ -280,6 +297,7 @@ export function exportWebNetlifyHTML() {
         toroiConfirmedEmpty = true;
       }
     }
+    /** @type {HniBundleFile[]} */
     let files;
     try {
       const prep = await prepPromise;

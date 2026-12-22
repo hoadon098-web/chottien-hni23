@@ -21,6 +21,7 @@ import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, mo
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { hasMeaningfulData } from "./07-folder-sync-portable.js";
 
+/** * @param {number} idx @param {HniStaff} st */
 export function getStaffFullDisplayName(st, idx) {
   if (!st) return "";
   if (st.fullName && String(st.fullName).trim()) return String(st.fullName).trim();
@@ -36,6 +37,7 @@ export function getStaffFullDisplayName(st, idx) {
       return rawBccs;
     }
   }
+  /** @type {Record<string, string>} */
   const shortMap = {
     "toán": "Lê Ngọc Toán",
     "thắng": "Phạm Văn Thắng",
@@ -50,6 +52,7 @@ export function getStaffFullDisplayName(st, idx) {
   return (st.name || `Nhân viên ${idx + 1}`).trim();
 }
 
+/** @param {number} dayNum */
 export function getHandoverActiveStaffIndices(dayNum) {
   const m = ensureMonth();
   const d = m.days[dayNum];
@@ -70,6 +73,7 @@ export function getHandoverActiveStaffIndices(dayNum) {
 export function isAutoPruneOldMonthsEnabled() {
   try { return lsGet(AUTO_PRUNE_PREF_KEY) !== "0"; } catch { return true; }
 }
+/** @param {boolean} enabled */
 export function setAutoPruneOldMonthsEnabled(enabled) {
   safeStorageSet(AUTO_PRUNE_PREF_KEY, enabled ? "1" : "0");
   renderMonthBackupBanner();
@@ -79,6 +83,7 @@ export function setAutoPruneOldMonthsEnabled(enabled) {
   }
 }
 
+/** @param {string} mk @param {Date} [refDate] */
 export function monthAgeInMonths(mk, refDate) {
   if (!isValidMonthKey(mk)) return -1;
   const parts = String(mk).split("-");
@@ -88,10 +93,12 @@ export function monthAgeInMonths(mk, refDate) {
   return (vn.year - y) * 12 + (vn.month - m);
 }
 
+/** @param {string} key @param {any} fallback */
 export function readJsonLS(key, fallback) {
   try { const v = JSON.parse(lsGet(key) || "null"); return (v && typeof v === "object") ? v : fallback; } catch { return fallback; }
 }
 export function getMonthBackupLog() { return readJsonLS(MONTH_BACKUP_LOG_KEY, {}); }
+/** @param {string} mk @param {boolean} [localOnly] */
 export function markMonthBackedUp(mk, localOnly) {
   const ts = Date.now();
   const log = getMonthBackupLog(); log[mk] = log[mk] || ts;
@@ -104,6 +111,7 @@ export function markMonthBackedUp(mk, localOnly) {
     }
   } catch (e) { swallow(e, "00-export-core-helpers:105"); }
 }
+/** @param {string} mk */
 export function isMonthBackedUp(mk) {
   if (getMonthBackupLog()[mk]) {
     if (!monthBackupMigrated.has(mk) && db && db[mk] && !(Number(db[mk].backedUpAt) > 0) && !isStaffCloudAccount()) {
@@ -115,6 +123,7 @@ export function isMonthBackedUp(mk) {
   try { if (db && db[mk] && Number(db[mk].backedUpAt) > 0) { markMonthBackedUp(mk, true); return true; } } catch (e) { swallow(e, "00-export-core-helpers:115"); }
   return false;
 }
+/** @param {string} mk */
 export async function checkMonthBackedUpOnCloud(mk) {
   if (monthBackupCloudChecked.has(mk) || !fbDb || !cloudUser || isRealStaffAccount()) return;
   monthBackupCloudChecked.add(mk);
@@ -143,7 +152,9 @@ export function getCloudUsageInfo() {
   if (!Array.isArray(u.monthKeys)) u.monthKeys = [];
   return u;
 }
+/** @param {string} u */
 export function saveCloudUsageInfo(u) { safeStorageSet(CLOUD_USAGE_KEY, JSON.stringify(u)); }
+/** @param {unknown} monthVal @param {string | number} mk */
 export function recordCloudMonthSize(mk, monthVal) {
   if (!isValidMonthKey(mk)) return;
   const u = getCloudUsageInfo();
@@ -152,22 +163,25 @@ export function recordCloudMonthSize(mk, monthVal) {
     if (!u.monthKeys.includes(mk)) u.monthKeys.push(mk);
   } else {
     delete u.months[mk];
-    u.monthKeys = u.monthKeys.filter(k => k !== mk);
+    u.monthKeys = u.monthKeys.filter((/** @type {string} */ k) => k !== mk);
   }
   saveCloudUsageInfo(u);
 }
+/** @param {number} date */
 export function prevMonthKeyOf(date) {
   const vn = vnDateParts(date != null ? date : getCloudNowMs());
   let y = vn.year, m = vn.month - 1;
   if (m === 0) { m = 12; y--; }
   return `${y}-${String(m).padStart(2, "0")}`;
 }
+/** @param {number} b */
 export function fmtBytesVN(b) {
   const n = Number(b) || 0;
   if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2).replace(".", ",") + " GB";
   if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
   return Math.max(1, Math.round(n / 1024)) + " KB";
 }
+/** @param {string} mk */
 export function monthHasLocalData(mk) {
   try { return !!(db && db[mk] && hasMeaningfulData({ [mk]: db[mk] })); } catch { return false; }
 }
@@ -196,9 +210,9 @@ export async function refreshCloudMonthKeys() {
 export function getCloudUsageEstimate() {
   const u = getCloudUsageInfo();
   const keys = u.monthKeys.length ? u.monthKeys : Object.keys(u.months);
-  const measured = keys.filter(k => Number(u.months[k]) > 0);
-  const avg = measured.length ? measured.reduce((a, k) => a + Number(u.months[k]), 0) / measured.length : 0;
-  const total = keys.reduce((a, k) => a + (Number(u.months[k]) > 0 ? Number(u.months[k]) : avg), 0);
+  const measured = keys.filter((/** @type {string} */ k) => Number(u.months[k]) > 0);
+  const avg = measured.length ? measured.reduce((/** @type {number} */ a, /** @type {string} */ k) => a + Number(u.months[k]), 0) / measured.length : 0;
+  const total = keys.reduce((/** @type {number} */ a, /** @type {string} */ k) => a + (Number(u.months[k]) > 0 ? Number(u.months[k]) : avg), 0);
   const oldMonths = Array.from(new Set([
     ...keys,
     ...Object.keys(db || {}).filter(k => isValidMonthKey(k) && monthHasLocalData(k))
@@ -239,7 +253,7 @@ export function renderMonthBackupBanner() {
   if (pruneBtn) pruneBtn.style.display = unprunedOld.length ? "inline-flex" : "none";
 
   if ((est.ratio >= CLOUD_WARN_RATIO || est.backupWarn) && !snoozed) {
-    const oldest = est.keys.find(k => !isMonthBackedUp(k)) || est.oldMonths[0] || est.keys[0] || prevMk;
+    const oldest = est.keys.find((/** @type {string} */ k) => !isMonthBackedUp(k)) || est.oldMonths[0] || est.keys[0] || prevMk;
     setMonthBackupBannerTarget(oldest);
     bar.classList.add("is-danger");
     if (est.ratio >= CLOUD_WARN_RATIO) {
@@ -274,7 +288,7 @@ export async function maybeAutoPruneOldMonthsOnBoot() {
   setAutoPruneBootDone(true);
   try {
     const keys = await refreshCloudMonthKeys();
-    const list = (keys || getCloudUsageInfo().monthKeys || []).filter(k => monthAgeInMonths(k) >= PRUNE_KEEP_RECENT_MONTHS);
+    const list = (keys || getCloudUsageInfo().monthKeys || []).filter((/** @type {string} */ k) => monthAgeInMonths(k) >= PRUNE_KEEP_RECENT_MONTHS);
     if (!list.length) return;
     const ready = [];
     for (const mk of list) {

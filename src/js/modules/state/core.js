@@ -10,7 +10,7 @@ export let clientErrCount = 0;
  */
 export function setClientErrCount(v) { return (clientErrCount = v); }
 
-/** @type {Record<string, any>} */
+/** @type {HniDb} */
 export let db;
 /**
  * @param {typeof db} v
@@ -37,6 +37,7 @@ export let currentTab = "day-" + _vnBoot.day;
  */
 export function setCurrentTab(v) { return (currentTab = v); }
 
+/** @type {HniUploadContext} */
 export let uploadContext = { day: 1, type: "erp" };
 /**
  * @param {typeof uploadContext} v
@@ -80,7 +81,7 @@ export let dbDataRevision = 1;
  */
 export function setDbDataRevision(v) { return (dbDataRevision = v); }
 
-/** @type {any} */
+/** @type {Record<string, HniDayCalc> | null} */
 export let calcDayRenderCache = null;
 /**
  * @param {typeof calcDayRenderCache} v

@@ -90,9 +90,9 @@ export function createEmptyDay() {
     autoLocked: 0, // V19.0: mốc (ms) app tự khóa sổ lúc 23h giờ VN; khác 0 thì không tự khóa lại sau khi QL mở khóa
     staffShifts: Array(9).fill("ca2"),
     shiftTimes: { ca1: "15:00", ca2: "22:00" },
-    ckClaims: Array.from({ length: 9 }, () => []), // id các khoản CK DV mỗi NV tích chọn là của mình
+    ckClaims: Array.from({ length: 9 }, () => /** @type {string[]} */ ([])), // id các khoản CK DV mỗi NV tích chọn là của mình
     cardPool: [], // toàn bộ khoản thẻ trong báo cáo (mọi NV, kể cả NV chưa nạp) — dùng chung để NV tìm & nhận khoản lên hộ
-    cardClaims: Array.from({ length: 9 }, () => []), // khoản thẻ NV khác lên hộ mà NV này xin nhận [{id, from, ts}]
+    cardClaims: Array.from({ length: 9 }, () => /** @type {HniCardClaim[]} */ ([])), // khoản thẻ NV khác lên hộ mà NV này xin nhận [{id, from, ts}]
     mgrReceipt: null, // Quản lý bấm [📥 Đã nhận tiền] -> { ts, time, who, sig }
     staffConfirms: Array(9).fill(null), // NV quầy bấm [✅ Xác nhận đã chốt tiền] -> { ts, time, who }
     cardItems: [],
@@ -233,7 +233,8 @@ export function dedupeMonthDataSilent(m) {
 /** @param {any} raw @returns {{ rows: HniHd098Row[], period: string, fileName: string, total: number | null, uploadedAt: number } | null} */
 export function sanitizeHd098Obj(raw) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.rows) || !raw.rows.length) return null;
-  const num = (/** @type {unknown} */ v) => { const n = Number(v); return Number.isFinite(n) ? Math.max(-MAX_MONEY_ABS, Math.min(MAX_MONEY_ABS, n)) : 0; };
+  /** @param {unknown} v */
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.max(-MAX_MONEY_ABS, Math.min(MAX_MONEY_ABS, n)) : 0; };
   const rows = raw.rows.slice(0, 300).filter((/** @type {any} */ r) => r && typeof r === "object").map((/** @type {any} */ r) => {
     /** @type {HniHd098Row} */
     const o = { code: cleanTextCap(String(r.code || ""), 60), name: cleanTextCap(String(r.name || ""), 200), price: num(r.price), qty: num(r.qty), amt: Math.round(num(r.amt)), cat: cleanTextCap(String(r.cat || ""), 120) };
@@ -423,7 +424,8 @@ export function serializeCkDvPTx(tokens) {
 export function sanitizeCkDvReportObj(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const total = clampMoneyInt(raw.total);
-  const sanitizeTx = (/** @type {any} */ it, /** @type {boolean} */ includeReason) => {
+  /** @param {any} it @param {boolean} includeReason */
+  const sanitizeTx = (it, includeReason) => {
     if (!it || typeof it !== "object") return null;
     /** @type {HniBankTxn} */
     const obj = {
@@ -477,7 +479,8 @@ export function detectWipedCkDvPrePruneDedupe(bCk, side, sideAdded, sideRestored
   /** @type {Set<string>} */ const seenSideTx = new Set();
   /** @type {{ it: any, fromRestored: boolean }[]} */ const sideDeduped = [];
   /** @type {{ it: any, fromRestored: boolean }[]} */ const addTwinCand = [];
-  const scanPool = (/** @type {any[]} */ arr, /** @type {boolean} */ fromRest) => {
+  /** @param {any[]} arr @param {boolean} fromRest */
+  const scanPool = (arr, fromRest) => {
     arr.forEach(it => {
       if (!fromRest) {
         const s = ckDvSigEx(it), sd = remSideDrop.get(s) || 0;

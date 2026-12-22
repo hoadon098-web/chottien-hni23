@@ -9,6 +9,9 @@ interface HniStaff {
   /** Mã ERP đã băm (eh1:...) — đồng bộ không lộ mã gốc. */
   erpHashes?: string[];
   bccs: string;
+  /** Tên chỉ dùng cho riêng ngày này (dayStaffOverrides). */
+  isDayTemp?: boolean;
+  baseSlotName?: string;
 }
 
 /** NV quầy bấm "Xác nhận đã chốt tiền" (day.staffConfirms[i]). */
@@ -19,6 +22,8 @@ interface HniStaffConfirm {
   sig: string;
   reason?: string;
   diff?: number;
+  chot?: number;
+  nop?: number;
   apTs?: number;
   apBy?: string;
   apSig?: string;
@@ -40,6 +45,42 @@ interface HniBankTxn {
 /** Dòng Hóa đơn 098. */
 interface HniHd098Row { code: string; name: string; price: number; qty: number; amt: number; cat: string; qtyGoc?: number }
 
+/** Khoản thẻ / khoản thu của một NV (day.cardItems). `key` là dòng của Bảng I (the, bs_the...). */
+interface HniCardItem {
+  id: string; key: string; staffIdx: number; amount: number; detail?: string;
+  /** Mã tạm sinh từ dữ liệu bản cũ (chưa có id). */
+  _wasLegacy?: boolean;
+  _legacyId?: string;
+  [k: string]: unknown;
+}
+
+/** Khoản thẻ dùng chung của ngày (day.cardPool); owner = -1 khi chưa biết NV. */
+interface HniCardPoolItem { id: string; key: string; owner: number; ownerName: string; amount: number; detail?: string; _legacyId?: string }
+
+/** Khoản thẻ NV khác lên hộ mà NV này xin nhận (day.cardClaims[i]). */
+interface HniCardClaim { id: string; from: number; ts: number }
+
+/** Khoản CCQ / BCCS chờ gán (day.bccsCcqItems). */
+interface HniCcqItem {
+  id: string; status: string; amount: number; assignedStaffIdx?: number | null; hintStaffIdx?: number | null;
+  key?: string; label?: string; detail?: string; ts?: number;
+  /** Bản cũ: đã áp dụng (nay dùng status === "applied"). */
+  applied?: boolean;
+}
+
+/** Báo cáo chuyển khoản dịch vụ của ngày (day.ckDvReport). */
+interface HniCkDvReport {
+  total: number; count: number; fileName: string; uploadedAt: number; items: HniBankTxn[];
+  excludedItems?: HniBankTxn[]; excludedTotal?: number; pruned?: boolean; repId?: string; pTx?: any;
+  [k: string]: any;
+}
+
+/** Một dòng nhật ký của ngày (day.dayLog). */
+interface HniDayLogEntry { ts: number; time: string; who: string; msg: string; [k: string]: any }
+
+/** Hóa đơn 098 của ngày (day.hd098). */
+interface HniHd098 { rows: HniHd098Row[]; [k: string]: any }
+
 /** Một ngày của tháng (createEmptyDay). Trường đồng bộ thêm sau (slotMergedAt...) là tùy chọn. */
 interface HniDay {
   vals: Record<string, number[]>;
@@ -60,19 +101,19 @@ interface HniDay {
   locked: boolean;
   staffShifts: string[];
   shiftTimes: Record<string, string>;
-  ckClaims: any[][];
-  cardPool: any[];
-  cardClaims: any[][];
+  ckClaims: string[][];
+  cardPool: HniCardPoolItem[];
+  cardClaims: HniCardClaim[][];
   mgrReceipt: HniMgrReceipt | null;
   staffConfirms: (HniStaffConfirm | null)[];
-  cardItems: any[];
-  ckDvReport: any;
+  cardItems: HniCardItem[];
+  ckDvReport: HniCkDvReport | null;
   sharedReports: Record<string, any>;
-  hd098: any;
-  bccsCcqItems: any[];
+  hd098: HniHd098 | null;
+  bccsCcqItems: HniCcqItem[];
   dayStaffOverrides: Record<string, any>;
   calcLog: Record<string, any>;
-  dayLog: any[];
+  dayLog: HniDayLogEntry[];
   /** Chỉ có trên máy (không gửi lên Cloud). */
   undoSnapshot?: any;
   /** Lúc gộp lần cuối theo cột NV (đồng bộ). */
@@ -86,7 +127,44 @@ interface HniDay {
 interface HniMonth {
   staff: HniStaff[];
   days: Record<string, HniDay>;
+  defaultSatSubmit?: string;
+  depositorKey?: string;
+  prevERP?: number;
+  prevDV?: number;
+  holidays?: number[];
+  mergeFrom?: number;
+  mergeTo?: number;
+  mergeSplitBM?: number[] | null;
+  mergeSplitDV?: number[] | null;
   [k: string]: any;
+}
+
+/** Toàn bộ dữ liệu app: khóa "YYYY-MM" là tháng. */
+type HniDb = Record<string, HniMonth>;
+
+/** Tính cho tháng khác tháng đang xem. */
+interface HniMonthCtx { m: HniMonth; year: number; month: number }
+
+/** Thông tin lịch của một ngày (getDayMeta). */
+interface HniDayMeta {
+  valid: boolean; dowText: string; isHoliday: boolean; isSat: boolean; isSun: boolean; isOff: boolean;
+  dateStr?: string; satChoice?: string;
+}
+
+interface HniDebtSet<T> { n1_erp: T; n1_dv: T; n2_erp: T; n2_dv: T }
+
+/** Kết quả tính tiền một ngày (calcDay). */
+interface HniDayCalc extends HniDebtSet<number> {
+  meta: HniDayMeta;
+  bmCash: number[]; dvCash: number[]; staffChot: number[]; staffNop: number[]; staffDiff: number[]; totalDenoms: number[];
+  tongBM: number; tongDV: number; tongChot: number; tongNopNV: number; tongDiffNV: number;
+  autoDebt: HniDebtSet<number>; debtManual: HniDebtSet<boolean>;
+  nopDayERP: number; nopDayDV: number; totalDebtERP: number; totalDebtDV: number;
+  splitBM: number[]; splitDV: number[]; remDenoms: number[];
+  sumSplitBM: number; sumSplitDV: number; diffSplitBM: number; diffSplitDV: number;
+  splitPool: number[]; splitTargetBM: number; splitTargetDV: number; depositedDenoms: number[]; depositedBeforeAmt: number;
+  debtMerged: boolean; debtMergeMode: string; debtMergeAuto: boolean; hasCarriedDebt: boolean;
+  debtChainDays: number[]; debtChainAll: number[]; debtChainHitsPrevMonth: boolean;
 }
 
 /** Người nộp tiền (giấy nộp tiền ngân hàng). */

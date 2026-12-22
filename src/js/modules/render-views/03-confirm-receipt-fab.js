@@ -31,10 +31,12 @@ import { maybeTriggerStaffCloseNotification } from "../undo-auth-admin/09-gatewa
 import { renderTabs } from "./02-render-views.js";
 
 // ==================== NÚT NỔI [✅ XÁC NHẬN ĐÃ CHỐT TIỀN] CHO NHÂN VIÊN QUẦY ====================
+/** @param {HniDayCalc} c @param {number} slot */
 export function getStaffConfirmSig(c, slot) {
   return `${Math.round(Number(c.staffChot[slot]) || 0)}|${Math.round(Number(c.staffNop[slot]) || 0)}`;
 }
 
+/** @param {Date} dt */
 export function guessShiftByTime(dt) {
   const c = vnClockOf(dt || new Date());
   return (c.h * 60 + c.m) < (18 * 60 + 30) ? "ca1" : "ca2";
@@ -93,6 +95,7 @@ export async function confirmStaffCashClose() {
   finalizeStaffCashClose(info, "");
 }
 
+/** @param {number} dayNum */
 export async function unlockMyStaffConfirmToEdit(dayNum) {
   if (!isStaffCloudAccount()) return;
   let dNum;
@@ -152,6 +155,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
 }
 
 // Hộp nhập LÝ DO CHÊNH LỆCH (bắt buộc khi thừa / thiếu)
+/** @param {{ mk: string; dayNum: number; slot: number; name: string; chot: number; nop: number; diff: number; prev: HniStaffConfirm | null; autoPrint?: boolean }} info */
 export function openStaffDiffReasonModal(info) {
   const bd = ensureV67ModalEl("staffDiffReasonModal", "staffDiffReasonTitle");
   const { dayNum, name, chot, nop, diff, prev } = info;
@@ -212,6 +216,10 @@ export function openStaffDiffReasonModal(info) {
   };
 }
 
+/**
+ * @param {{ mk: string; dayNum: number; slot: number; name: string; chot: number; nop: number; diff: number; prev: HniStaffConfirm | null; autoPrint?: boolean }} info
+ * @param {string} reason
+ */
 export function finalizeStaffCashClose(info, reason) {
   if (!info || typeof info !== "object") return;
   const dayNum = parseStrictIntIndex(info.dayNum), slot = parseStrictIntIndex(info.slot);
@@ -257,6 +265,7 @@ export function finalizeStaffCashClose(info, reason) {
   const autoShift = guessShiftByTime(now);
   if (!Array.isArray(d.staffShifts) || d.staffShifts.length !== 9) d.staffShifts = Array(9).fill("ca2");
   if (d.staffShifts[slot] !== autoShift) d.staffShifts[slot] = autoShift;
+  /** @type {HniStaffConfirm} */
   const cf = { ts: now.getTime(), time, who: (cloudUser && cloudUser.email) ? cloudUser.email : "", sig: getStaffConfirmSig(c, slot) };
   if (diff !== 0) cf.diff = diff;
   if (!Array.isArray(d.staffNotes) || d.staffNotes.length !== 9) d.staffNotes = Array(9).fill("");
@@ -303,6 +312,12 @@ export function finalizeStaffCashClose(info, reason) {
   askPrintHandoverSlipThenEnd(dayNum, slot, `✅ ${name} đã xác nhận chốt tiền lúc ${time}. Phiên đã kết thúc, số liệu đã được lưu.`, !!info.autoPrint);
 }
 
+/**
+ * @param {number} dayNum
+ * @param {number} slot
+ * @param {string} endNote
+ * @param {boolean} printNow
+ */
 export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
   const isPinned = isPinnedPersonalStaffAccount();
   let bd = document.getElementById("askPrintSlipModal");
@@ -332,6 +347,7 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
   }
   if (noBtn) noBtn.textContent = isPinned ? "Chưa in (giữ màn hình)" : "Không, kết thúc phiên";
   let done = false;
+  /** @param {boolean} didPrint */
   const finish = (didPrint) => {
     if (done) return; done = true;
     bd.classList.remove("open");
@@ -353,6 +369,7 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
     }
     endStaffSession("confirmed", endNote);
   };
+  /** @param {KeyboardEvent} [e] */
   const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); finish(false); } };
   bd.querySelector("#btnAskPrintNo").onclick = () => finish(false);
   bd.querySelector("#btnAskPrintYes").onclick = async () => {

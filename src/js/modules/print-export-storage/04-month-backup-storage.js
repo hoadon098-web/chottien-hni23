@@ -33,6 +33,7 @@ import { downloadBlobFile, flushActiveInputBeforeAction, hasSingleDayMeaningfulD
 
 // ==================== V5.5.2 + V10.0: SAO LƯU THEO THÁNG • CẢNH BÁO DUNG LƯỢNG • DỌN THÁNG CŨ (>3 THÁNG) ====================
 
+/** @param {HniDay} d */
 export function estimateDayHeavyBytes(d) {
   if (!d || typeof d !== "object") return 0;
   let bytes = 0;
@@ -48,6 +49,7 @@ export function estimateDayHeavyBytes(d) {
   return bytes;
 }
 
+/** @param {HniMonth} m */
 export function estimateMonthHeavyBytes(m) {
   if (!m || typeof m !== "object" || !m.days || typeof m.days !== "object") return 0;
   let sum = 0;
@@ -55,10 +57,12 @@ export function estimateMonthHeavyBytes(m) {
   return sum;
 }
 
+/** @param {HniDay} dayRaw */
 export function pruneDayHeavyDetails(dayRaw) {
   return stripDayHeavyDetails(dayRaw);
 }
 
+/** @param {string} mk */
 export async function downloadMonthBackupDirect(mk) {
   flushActiveInputBeforeAction();
   let fromCloud = false;
@@ -107,6 +111,7 @@ export async function downloadMonthBackupDirect(mk) {
 }
 
 // Tải file sao lưu CHỈ 1 tháng (lấy bản mới nhất từ Cloud nếu đang đăng nhập)
+/** @param {string} [mk] */
 export function downloadMonthBackup(mk) {
   if (!isValidMonthKey(mk)) return;
   if (blockIfStaffCloudAccount("Tải file sao lưu theo tháng (.json)")) return;
@@ -120,6 +125,7 @@ export function downloadMonthBackup(mk) {
   }, { alwaysPrompt: true });
 }
 
+/** @param {string} mk @param {{ autoDownloadIfNeeded: boolean; silent: boolean }} opts */
 export async function pruneOldMonthData(mk, opts) {
   const silent = !!(opts && opts.silent);
   const autoDownloadIfNeeded = !(opts && opts.autoDownloadIfNeeded === false);
@@ -155,6 +161,7 @@ export async function pruneOldMonthData(mk, opts) {
     loadPersistedCloudBaseMap();
   }
   // Bản ngày TRƯỚC khi nén (dạng Cloud) — làm mốc gộp 3 chiều dự phòng nếu ghi Cloud lỗi mà ngày chưa có mốc đồng bộ.
+  /** @type {Record<string, any>} */
   const prePruneDayStr = {};
   if (m.days && typeof m.days === "object") {
     Object.keys(m.days).forEach(dk => {
@@ -185,6 +192,7 @@ export async function pruneOldMonthData(mk, opts) {
     const metaKey = `${mk}/meta`;
     // Mốc đồng bộ TRƯỚC khi nén: nếu ghi Cloud lỗi phải trả lại đúng mốc này (không xóa trắng) để lượt gửi lại gộp 3 chiều đúng.
     const prevMetaBase = cloudLastSyncedMap[metaKey];
+    /** @type {Record<string, any>} */
     const prevDayBases = {};
     Object.keys(prePruneDayStr).forEach(dk => { prevDayBases[dk] = cloudLastSyncedMap[`${mk}/day/${dk}`]; });
     let cloudUpdateCommitted = false;
@@ -192,12 +200,15 @@ export async function pruneOldMonthData(mk, opts) {
       const cfg = getSavedCloudConfig();
       const storeId = getCloudStoreId(cfg);
       const who = cloudUser.email || "manager";
+      /** @type {Record<string, any>} */
       const updates = {};
       const metaObj = extractMonthMetaForCloud(m);
       const metaStr = JSON.stringify(metaObj);
       updates[`months/${mk}/meta`] = { payload: metaStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
       cloudLastSyncedMap[metaKey] = metaStr;
+      /** @type {Record<string, any>} */
       const projDayMap = {};
+      /** @type {string[]} */
       const deletedDks = [];
       if (m.days && typeof m.days === "object") {
         Object.keys(m.days).forEach(dk => {
@@ -273,6 +284,7 @@ export async function pruneOldMonthData(mk, opts) {
   return { ok: true, mk, savedBytes, prunedDays };
 }
 
+/** @param {string} [mk] */
 export function pruneSingleOldMonthUI(mk) {
   if (!isValidMonthKey(mk)) return;
   if (blockIfStaffCloudAccount("Nén gọn báo cáo thô tháng cũ")) return;

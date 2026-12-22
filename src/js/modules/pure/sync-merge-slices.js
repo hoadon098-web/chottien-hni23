@@ -162,7 +162,8 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   const lDay = buildDayWithSingleSlotSlice(s, lSlice);
   const rDay = buildDayWithSingleSlotSlice(s, rSlice);
   if (dayCkDvOpt && typeof dayCkDvOpt === "object") {
-    const cloneCk = (/** @type {any} */ ck) => (ck && typeof ck === "object") ? JSON.parse(JSON.stringify(ck)) : null;
+    /** @param {any} ck */
+    const cloneCk = (ck) => (ck && typeof ck === "object") ? JSON.parse(JSON.stringify(ck)) : null;
     if ("base" in dayCkDvOpt || "local" in dayCkDvOpt || "remote" in dayCkDvOpt) {
       bDay.ckDvReport = cloneCk(dayCkDvOpt.base);
       lDay.ckDvReport = cloneCk(dayCkDvOpt.local);

@@ -33,8 +33,10 @@ const isManagerLike = () => { try { return !isStaffCloudAccount(); } catch { ret
 export function newConflictRecordId() {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-z0-9_]/g, "");
 }
-const vnTime = (/** @type {number} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
-const dayLabel = (/** @type {string} */ mk, /** @type {string | number} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
+/** @param {number} ts */
+const vnTime = (ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+/** @param {string} mk @param {string | number} dk */
+const dayLabel = (mk, dk) => `${dk}/${String(mk || "").slice(5)}`;
 
 // ---------- Bản ghi trên máy ----------
 /**

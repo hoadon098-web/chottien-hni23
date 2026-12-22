@@ -24,6 +24,7 @@ import { maybeTriggerAutoEodOnLock } from "../undo-auth-admin/08-manager-shortcu
 import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, openPreLockGuardModal } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 
+/** @param {number} [dayNum] */
 export function confirmPreLockAndLockDay(dayNum) {
   if (!checkPreLockTargetMk()) return;
   const chkEl = document.getElementById("chkPreLockSendEod");
@@ -36,6 +37,10 @@ export function confirmPreLockAndLockDay(dayNum) {
     preLockWarnCount: (pre.errCount || 0) + (pre.warnCount || 0)
   });
 }
+/**
+ * @param {number} day
+ * @param {{ skipPreLockGuard: boolean; sendEodOverride: boolean; preLockWarnCount: number } | { reopenPreLockGuard: boolean }} opts
+ */
 export function toggleDayLock(day, opts) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
@@ -44,6 +49,7 @@ export function toggleDayLock(day, opts) {
   if (!m || !m.days || !hasOwn(m.days, String(dayN))) return;
   const wasLocked = !!m.days[dayN].locked;
   const targetMk = getMonthKey();
+  /** @type {HniDayLockOpts} */
   const o = (opts && typeof opts === "object") ? opts : {};
 
   if (!wasLocked && !o.skipPreLockGuard) {
@@ -97,6 +103,7 @@ export function toggleDayLock(day, opts) {
     doToggle();
   }
 }
+/** @param {string} fid */
 export function focusByFid(fid) {
   if (!fid) return;
   const nextEl = document.querySelector(`[data-fid="${fid}"]`);
@@ -137,4 +144,5 @@ export function safeRenderApp() {
   }
 }
 // nút kiểm tra trước khóa sổ trên thanh ngày (inspectOnly = ngày đã khóa, chỉ xem).
+/** @param {number} dayNum @param {boolean} inspectOnly */
 export function openPreLockGuardInspect(dayNum, inspectOnly) { return openPreLockGuardModal(dayNum, { inspectOnly }); }

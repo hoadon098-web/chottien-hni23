@@ -28,6 +28,7 @@ import { getStaffAuthConfig } from "./06-is-staff-protected.js";
 import { flushActiveInputBeforeAction, hasMeaningfulData } from "./07-folder-sync-portable.js";
 import { updateFolderStatusBar, writeTextToSyncedFolder } from "./08-auto-update.js";
 
+/** @param {boolean} [preserveZeroWhenEmpty] */
 export function buildFullSnapshot(preserveZeroWhenEmpty) {
   const auth = getAuthConfig();
   const staffAuth = getStaffAuthConfig();
@@ -46,6 +47,7 @@ export function buildFullSnapshot(preserveZeroWhenEmpty) {
   };
 }
 
+/** @param {any} parsed */
 export function applyFullSnapshot(parsed) {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid snapshot");
   invalidatePerfCaches();
@@ -103,6 +105,7 @@ export function loadEmbeddedSnapshotIfNewer() {
   }
 }
 
+/** @param {Event} [ev] */
 export function flushAllPendingBeforeLeave(ev) {
   if (managerPreviewStaffMode) return; // Tuyệt đối không gửi dữ liệu test lên Cloud hoặc Local Server khi đóng tab!
   try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-folder-sync-portable:241"); }
@@ -168,6 +171,7 @@ export function markLocalUpdatedAndSync() {
   syncLocalDiskOnly();
 }
 
+/** @param {FileSystemDirectoryHandle} dirHandle @param {boolean} isAutoReconnect */
 export async function syncWithDirHandle(dirHandle, isAutoReconnect) {
   setSyncedDirHandle(dirHandle);
   setPendingDirHandle(null);
@@ -218,6 +222,7 @@ export async function syncWithDirHandle(dirHandle, isAutoReconnect) {
   }
 }
 
+/** @param {FileSystemFileHandle} fh @param {boolean} isAutoReconnect */
 export async function syncWithFileHandle(fh, isAutoReconnect) {
   setSyncedFileHandle(fh);
   setPendingFileHandle(null);

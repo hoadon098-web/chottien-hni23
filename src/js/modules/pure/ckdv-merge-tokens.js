@@ -84,7 +84,8 @@ function resolveTxHGroupFull(ctx) {
   }
 
   const extraApp = Math.max(Math.max(0, lAct + lAddExcl.length - bAct - lRealCount), Math.max(0, rAct + rAddExcl.length - bAct - rRealCount));
-  const pickExtra = (/** @type {CkActiveEntry[]} */ baseTaken) => {
+  /** @param {CkActiveEntry[]} baseTaken */
+  const pickExtra = (baseTaken) => {
     if (extraApp <= 0) return [];
     const used = countTokensBy(baseTaken.map(e => e.tok), sigKey);
     /** @type {CkActiveEntry[]} */ const extras = [];
@@ -114,7 +115,8 @@ function resolveTxHGroupFull(ctx) {
   }
 
   const lMod = lList.slice(bImmCnt), rMod = rList.slice(bImmCnt);
-  const dropPrefix = (/** @type {CkActiveEntry[]} */ sMod) => bModList.length >= 2 && sMod.length === 1 && sigKey(sMod[0].tok) !== sigKey(bModList[0].tok);
+  /** @param {CkActiveEntry[]} sMod */
+  const dropPrefix = (sMod) => bModList.length >= 2 && sMod.length === 1 && sigKey(sMod[0].tok) !== sigKey(bModList[0].tok);
   const lActiveDed = lLostActive > 0 && Math.max(0, lAct - bImmCnt) === 1 && !(bManCnt > 0 && lRealCount === 0 && dropPrefix(lMod));
   const rActiveDed = rLostActive > 0 && Math.max(0, rAct - bImmCnt) === 1 && !(bManCnt > 0 && rRealCount === 0 && dropPrefix(rMod));
   const netRest = Math.max(0, uRestEntries.length - mAdded.length);
@@ -146,7 +148,8 @@ export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
   bEntries.forEach(e => { if (e.tok.txH && !seenTx.has(e.tok.txH)) { seenTx.add(e.tok.txH); orderedTxH.push(e.tok.txH); } });
   Array.from(txHashes).sort(cmpStr).forEach(h => { if (!seenTx.has(h)) { seenTx.add(h); orderedTxH.push(h); } });
 
-  const toRestEnt = (/** @type {any} */ it) => ({ isPTx: false, tok: ckDvItemToken(it), item: cloneBankItem(it) });
+  /** @param {any} it */
+  const toRestEnt = (it) => ({ isPTx: false, tok: ckDvItemToken(it), item: cloneBankItem(it) });
   orderedTxH.forEach(txH => {
     const bList = bEntries.filter(e => e.tok.txH === txH);
     let bImmCnt = 0;
@@ -170,8 +173,10 @@ export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
   Array.from(noRefSigs).sort(cmpStr).forEach(sg => { if (!seenNoRef.has(sg)) { seenNoRef.add(sg); orderedNoRef.push(sg); } });
 
   orderedNoRef.forEach(sg => {
-    const matchEnt = (/** @type {CkActiveEntry} */ e) => !e.tok.txH && sigKey(e.tok) === sg;
-    const matchIt = (/** @type {any} */ it) => { const t = ckDvItemToken(it); return !t.txH && sigKey(t) === sg; };
+    /** @param {CkActiveEntry} e */
+    const matchEnt = (e) => !e.tok.txH && sigKey(e.tok) === sg;
+    /** @param {any} it */
+    const matchIt = (it) => { const t = ckDvItemToken(it); return !t.txH && sigKey(t) === sg; };
     const bList = bEntries.filter(matchEnt), lList = lEntries.filter(matchEnt), rList = rEntries.filter(matchEnt);
     const bCnt = bList.length;
     const lAddMan = manRes.lAlign.addedSide.filter(matchIt).length, rAddMan = manRes.rAlign.addedSide.filter(matchIt).length;
@@ -242,7 +247,8 @@ export function mergeCkDvActiveLegacy(bCk, lCk, rCk, manRes, shouldPrune) {
   const bTot = clampMoneyInt(bCk?.total), bCnt = bCk?.pruned ? Math.max(0, parseInt(bCk.count, 10) || 0) : bItems.length;
   const bOpaqueAmt = bCk?.pruned ? Math.max(0, bTot - bItems.reduce((a, x) => a + clampMoneyInt(x?.amount), 0)) : 0;
   const bOpaqueCnt = bCk?.pruned ? Math.max(0, bCnt - bItems.length) : 0;
-  const isWiped = (/** @type {any} */ side, /** @type {any[]} */ added) => !!(side?.pruned && bItems.length && arrOf(side).every(w => !bItemSigs.has(ckDvSigEx(w))) && bItems.some(x => !new Set(added.map(ckDvSigEx)).has(ckDvSigEx(x))));
+  /** @param {any} side @param {any[]} added */
+  const isWiped = (side, added) => !!(side?.pruned && bItems.length && arrOf(side).every(w => !bItemSigs.has(ckDvSigEx(w))) && bItems.some(x => !new Set(added.map(ckDvSigEx)).has(ckDvSigEx(x))));
   const lWiped = isWiped(lCk, manRes.lAlign.addedSide), rWiped = isWiped(rCk, manRes.rAlign.addedSide);
   const lAna = analyzeLegacySide(bCk, lCk, manRes.lAlign.addedSide, manRes.lRestoredList, manRes.addedItems, manRes.removedItems, bItems, lWiped);
   const rAna = analyzeLegacySide(bCk, rCk, manRes.rAlign.addedSide, manRes.rRestoredList, manRes.addedItems, manRes.removedItems, bItems, rWiped);

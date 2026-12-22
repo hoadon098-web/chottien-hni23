@@ -23,7 +23,7 @@ import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 /**
  * @param {Uint8Array} bytes
  */
-export function bytesToB64(bytes) { let bin = ""; bytes.forEach((/** @type {number} */ b) => { bin += String.fromCharCode(b); }); return btoa(bin); }
+export function bytesToB64(bytes) { let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); }); return btoa(bin); }
 /**
  * @param {string} b64
  */

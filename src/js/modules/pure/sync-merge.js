@@ -49,18 +49,22 @@ export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, a
   if (hasStrictStaffSlot && mySlot < 0) {
     return { merged, anyLocalDiffApplied: false };
   }
-  const isMySlot = (/** @type {unknown} */ x) => mySlots.includes(Number(x));
-  const canWriteSlot = (/** @type {number} */ s) => (!hasStrictStaffSlot || isMySlot(s));
+  /** @param {unknown} x */
+  const isMySlot = (x) => mySlots.includes(Number(x));
+  /** @param {number} s */
+  const canWriteSlot = (s) => (!hasStrictStaffSlot || isMySlot(s));
   // Máy Quản lý khác đã chốt/duyệt ô NV này MUỘN HƠN bản trên máy này (slotMergedAt mới hơn)
   // -> các trường "quyết định" của ô (xác nhận/duyệt lệch, ghi chú NV, khoản CK/thẻ NV xin nhận) lấy theo Cloud,
   // không để bản cũ (chép từ nhánh NV trước đó) đè mất dấu duyệt của máy kia.
-  const remoteSlotDecidedNewer = (/** @type {number} */ s) => {
+  /** @param {number} s */
+  const remoteSlotDecidedNewer = (s) => {
     if (hasStrictStaffSlot) return false;
     const ks = String(s);
     const rT = Number(remote.slotMergedAt?.[ks]) || 0;
     return rT > (Number(local.slotMergedAt?.[ks]) || 0) && rT > (Number(base.slotMergedAt?.[ks]) || 0);
   };
-  const confirmStamp = (/** @type {any} */ cf) => (cf && typeof cf === "object") ? Math.max(Number(cf.ts) || 0, Number(cf.apTs) || 0) : 0;
+  /** @param {any} cf */
+  const confirmStamp = (cf) => (cf && typeof cf === "object") ? Math.max(Number(cf.ts) || 0, Number(cf.apTs) || 0) : 0;
 
   // Ngữ cảnh dùng chung cho các bước gộp bên dưới: đọc biến của lượt gộp này; 2 cờ anyLocalDiffApplied /
   // valsOrDenomsTouched ghi ngược lại đúng biến cục bộ ở đây (mỗi bước chỉ tính trên base/local/remote, không chạm trạng thái app).
@@ -521,7 +525,8 @@ export function mergeDayOverridesCalcLogDayLog(mctx) {
   });
 
   // 8. Gộp Nhật ký thao tác ngày (hợp nhất & loại trùng chặt theo giây + người dùng + nội dung, giữ 25 dòng mới nhất)
-  const logSig = (/** @type {any} */ item) => `${Math.floor((Number(item.ts) || 0) / 1000)}|${item.who || ""}|${item.msg}`;
+  /** @param {any} item */
+  const logSig = (item) => `${Math.floor((Number(item.ts) || 0) / 1000)}|${item.who || ""}|${item.msg}`;
   const baseLogs = mctx.base.dayLog || [];
   const localLogs = mctx.local.dayLog || [];
   const remoteLogs = mctx.remote.dayLog || [];

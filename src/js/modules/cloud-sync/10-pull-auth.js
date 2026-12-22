@@ -135,7 +135,8 @@ export async function pushAllLocalToCloud() {
   updateCloudStatusUI();
 }
 
-const isDeniedErr = (/** @type {{ message?: string } | null} */ e) => /permission_denied/i.test(String(e && e.message ? e.message : e || ""));
+/** @param {{ message?: string } | null} e */
+const isDeniedErr = (e) => /permission_denied/i.test(String(e && e.message ? e.message : e || ""));
 
 /**
  * Đọc 1 nhánh; bị Rules chặn thì trả null và gọi onDenied, lỗi khác (mạng) thì ném ra.
@@ -224,7 +225,8 @@ export async function readCloudMonths(storeId, monthKeys, withSecurity) {
   const mks = Array.from(new Set(monthKeys)).filter(isValidMonthKey);
   const nowMs = getCloudNowMs();
   let denied = false;
-  const readMonth = async (/** @type {string} */ mk) => {
+  /** @param {string} mk */
+  const readMonth = async (mk) => {
     if (isStaff) return readStaffMonthProjection(storeId, mk, nowMs, () => { denied = true; });
     try { return await readManagerMonth(storeId, mk); } catch (e) {
       if (!isDeniedErr(e)) throw e;

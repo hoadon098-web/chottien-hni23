@@ -2,24 +2,28 @@
 // Phần 2 của 01-upload-parse-files.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { colRefToIndex, parseXlsxDateStyles, parseXlsxWorkbookRels, parseXlsxWorkbookSheets, unzipXlsxEntries } from "./01-upload-parse-files.js";
 
+/** @param {ArrayBuffer} arrayBuffer */
 export async function parseXlsxToTSV(arrayBuffer) {
   const files = await unzipXlsxEntries(arrayBuffer);
   const parser = new DOMParser();
+  /** @param {Document | Element} root @param {string} name @returns {Element[]} */
   const xmlTags = (root, name) => {
     if (!root) return [];
     if (typeof root.getElementsByTagNameNS === "function") {
       const ns = root.getElementsByTagNameNS("*", name);
-      if (ns && ns.length) return ns;
+      if (ns && ns.length) return Array.from(ns);
     }
-    return root.getElementsByTagName(name);
+    return Array.from(root.getElementsByTagName(name));
   };
 
   // 0. Parse xl/_rels/workbook.xml.rels trước để lấy đường dẫn sharedStrings/styles/worksheets (kể cả khi đổi vị trí)
+  /** @param {string} target */
   const normalizeRelTarget = (target) => {
     let t = String(target || "").trim().replace(/\\/g, "/");
     if (!t) return "";
     if (t.startsWith("/")) t = t.slice(1);
     else t = "xl/" + t;
+    /** @type {string[]} */
     const parts = [];
     t.split("/").forEach(seg => {
       if (!seg || seg === ".") return;
@@ -58,6 +62,7 @@ export async function parseXlsxToTSV(arrayBuffer) {
   }
 
   // 1b. Parse styles.xml để tự động chuyển số serial ngày Excel (loại trừ định dạng chỉ giờ/phút/giây)
+  /** @param {string} rawCode */
   const isCustomDateFormatCode = (rawCode) => {
     const firstSec = String(rawCode || "").split(";")[0];
     let clean = firstSec
@@ -84,8 +89,8 @@ export async function parseXlsxToTSV(arrayBuffer) {
   // 1c. Parse workbook.xml để lấy đúng thứ tự tab sheet & mốc năm 1904 nếu có
 
   let isDate1904 = false;
-  const visibleSheets = [];
-  const hiddenSheets = [];
+  /** @type {string[]} */ const visibleSheets = [];
+  /** @type {string[]} */ const hiddenSheets = [];
   // Đọc workbook.xml: thứ tự sheet hiện/ẩn, mốc năm 1904 (ghi ngược isDate1904).
   const wbx = {
     files, hiddenSheets, parser, relMap, visibleSheets, xmlTags,
@@ -93,6 +98,7 @@ export async function parseXlsxToTSV(arrayBuffer) {
   };
   parseXlsxWorkbookSheets(wbx);
 
+  /** @param {string} serial */
   const formatExcelSerialDate = (serial) => {
     const rawN = Number(serial);
     if (!Number.isFinite(rawN) || rawN < 1) return null;
@@ -130,7 +136,7 @@ export async function parseXlsxToTSV(arrayBuffer) {
       if (mB) return 1;
       return a < b ? -1 : (a > b ? 1 : 0);
     });
-  const sheetNames = [];
+  /** @type {string[]} */ const sheetNames = [];
   const seenSheets = new Set();
   [...visibleSheets, ...hiddenSheets, ...fallbackSheets].forEach(name => {
     if (name && files[name] && !seenSheets.has(name)) {
@@ -192,17 +198,20 @@ export async function parseXlsxToTSV(arrayBuffer) {
   }
   return outLines.join("\n");
 }
+/** @param {string} xmlText */
 export function parseSpreadsheetMLToTSV(xmlText) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(xmlText, "application/xml");
+  /** @param {Document | Element} root @param {string} name @returns {Element[]} */
   const xmlTags = (root, name) => {
     if (!root) return [];
     if (typeof root.getElementsByTagNameNS === "function") {
       const ns = root.getElementsByTagNameNS("*", name);
-      if (ns && ns.length) return ns;
+      if (ns && ns.length) return Array.from(ns);
     }
-    return root.getElementsByTagName(name);
+    return Array.from(root.getElementsByTagName(name));
   };
+  /** @param {any} el @param {string} localName */
   const xmlAttr = (el, localName) => {
     if (!el) return null;
     const ssVal = typeof el.getAttribute === "function" ? el.getAttribute("ss:" + localName) : null;
@@ -220,6 +229,7 @@ export function parseSpreadsheetMLToTSV(xmlText) {
     }
     return null;
   };
+  /** @param {any} el */
   const localTagName = (el) => String((el && (el.localName || (el.tagName ? el.tagName.split(":").pop() : ""))) || "").toLowerCase();
   const rows = xmlTags(doc, "Row");
   const outLines = [];
@@ -240,7 +250,7 @@ export function parseSpreadsheetMLToTSV(xmlText) {
         || null;
       const val = dataNode
         ? (dataNode.textContent || "")
-        : directChildren.filter(ch => ch && ch.nodeType === 3).map(ch => ch.data ?? ch.textContent ?? "").join("");
+        : directChildren.filter(ch => ch && ch.nodeType === 3).map(ch => ch.nodeValue ?? ch.textContent ?? "").join("");
       rowArr[colPos] = String(val).replace(/[\r\n\t]+/g, " ").trim();
       const mergeAttr = xmlAttr(cell, "MergeAcross");
       const mergeAcross = mergeAttr ? parseInt(mergeAttr, 10) : 0;

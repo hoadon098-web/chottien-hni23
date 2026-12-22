@@ -95,8 +95,10 @@ export function splitReportLine(line) {
   const s = String(line || "");
   const qCheck = s.includes('"') ? scanDelimitedQuotes(s, ",", false, true) : null;
   const allowLeadSp = !!(qCheck && !qCheck.unclosed && !qCheck.badClose);
-  const countUnquoted = (/** @type {string} */ str, /** @type {string} */ chTarget) => scanDelimitedQuotes(str, chTarget, true, allowLeadSp);
-  const parseDelimited = (/** @type {string} */ str, /** @type {string} */ delim) => {
+  /** @param {string} str @param {string} chTarget */
+  const countUnquoted = (str, chTarget) => scanDelimitedQuotes(str, chTarget, true, allowLeadSp);
+  /** @param {string} str @param {string} delim */
+  const parseDelimited = (str, delim) => {
     /** @type {string[]} */
     const out = [];
     let cur = "", inQuotes = false, atFieldStart = true;

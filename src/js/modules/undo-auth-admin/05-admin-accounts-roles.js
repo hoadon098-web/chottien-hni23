@@ -10,6 +10,7 @@ import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 
 // ==================== QUYỀN TÀI KHOẢN & ĐỒNG BỘ VAI TRÒ ====================
 
+/** @param {string} storeId */
 export async function fetchCloudStaffPinnedSlot(storeId) {
   setCloudStaffPinnedSlot(null);
   setCloudStaffPinnedSlotKnown(false);
@@ -26,6 +27,7 @@ export async function fetchCloudStaffPinnedSlot(storeId) {
   return cloudStaffPinnedSlot;
 }
 
+/** @param {string} storeId */
 export async function fetchCloudServerRole(storeId) {
   setCloudServerRole(null);
   setCloudServerRoleChecked(false);

@@ -21,6 +21,7 @@ import { confirmStaffCashClose, getStaffConfirmSig } from "./03-confirm-receipt-
 
 // ==================== NÚT NỔI THU GỌN HÌNH TRÒN — di chuột vào tự bung ngang ====================
 // Điện thoại (không có chuột): chạm lần 1 để bung xem chữ, chạm lần 2 mới thực hiện (tránh bấm nhầm).
+/** @param {HTMLElement} el */
 export function compactFab(el) {
   if (!el) return;
   el.classList.add("fab-compact");
@@ -110,12 +111,14 @@ export function renderStaffConfirmFabInner() {
   setHtml(fab, `✅ Xác nhận đã chốt tiền<small>${nopF ? `Đã đếm ${fmt(nopF)}đ • ` : ""}Tiền mặt khớp 0đ</small>`);
 }
 // ==================== NÚT NỔI [📥 ĐÃ NHẬN TIỀN] CHO QUẢN LÝ ====================
+/** @param {number} dayNum */
 export function getMgrReceiptSig(dayNum) {
   const dN = parseStrictIntIndex(dayNum);
   if (!Number.isInteger(dN) || dN < 1 || dN > 31) return "";
   const c = calcDay(dN);
   return getHandoverActiveStaffIndices(dN).map(s => `${s}:${getStaffConfirmSig(c, s)}`).join(",");
 }
+/** @param {number} dayNum */
 export function getMgrReceiptStatus(dayNum) {
   const dN = parseStrictIntIndex(dayNum);
   const m = ensureMonth();
@@ -190,6 +193,7 @@ export function confirmManagerReceipt() {
   ensureV67ModalEl("mgrReceiptModal", "mgrReceiptTitle").classList.add("open");
 }
 // mở bảng Nhận tiền cho 1 ngày cụ thể (nút trong Pre-Lock Guard gọi, trước đây hàm này bị thiếu).
+/** @param {number} [dayNum] */
 export function openMgrReceiptModal(dayNum) {
   const n = Number(dayNum) || 0;
   if (!n) return;

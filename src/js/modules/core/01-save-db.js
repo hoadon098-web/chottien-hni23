@@ -7,6 +7,7 @@ import { invalidatePerfCaches, persistDbToLocalStorage, updateSaveIndicator } fr
 import { swallow } from "./diag.js";
 import { emitSignal } from "./signals.js";
 
+/** @param {string | string[]} dirtyHint */
 export function saveDB(dirtyHint) {
   invalidatePerfCaches();
   if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) {

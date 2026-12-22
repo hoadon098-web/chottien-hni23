@@ -17,6 +17,7 @@ import { isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approve
 import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
 
 // Màn hình ngày — lưới bảng kê tiền nộp từng NV (mệnh giá).
+/** @param {HniDayViewCtx} dv */
 export function renderDayDepositGridHtml(dv) {
   return `    <!-- LƯỚI BẢNG KÊ TIỀN NỘP NHÂN VIÊN (QUẢN LÝ XEM ĐỦ — NHÂN VIÊN CHỈ XEM & NHẬP CỦA CHÍNH MÌNH) -->
     ${(() => {
@@ -35,7 +36,7 @@ export function renderDayDepositGridHtml(dv) {
              <div class="u-mb-8px">🔐 Vui lòng nhập đúng <strong>Mã nhân viên ERP</strong> của bạn để hiển thị Bảng kê tiền nộp cá nhân.</div>
              <button type="button" class="btn-blue btn-sm" data-act-click="openStaffErpUnlockModal(true)">🔑 Nhập Mã nhân viên</button>
            </div>`
-        : sec2StaffIndices.map(sIdx => {
+        : sec2StaffIndices.map((sIdx) => {
             const st = getEffectiveStaffForDay(dv.m, dv.dayNum, sIdx);
             const fullName = getStaffFullDisplayName(st, sIdx);
             const showFullSub = fullName && normalizeStr(fullName) !== normalizeStr(st.name);
@@ -134,6 +135,7 @@ export function renderDayDepositGridHtml(dv) {
 `;
 }
 // Màn hình ngày — phần cuối chỉ Quản lý thấy: công nợ, tiền nộp trong ngày, ghi chú, chia mệnh giá & in giấy nộp MB.
+/** @param {HniDayViewCtx} dv */
 export function renderDayManagerBottomHtml(dv) {
   return `    <!-- CÔNG NỢ CUỐI NGÀY & TIỀN NỘP TRONG NGÀY & GHI CHÚ (ẨN VỚI TÀI KHOẢN NHÂN VIÊN QUẦY) -->
     ${dv.isStaffRole ? "" : `
@@ -169,6 +171,7 @@ export function renderDayManagerBottomHtml(dv) {
           <span>IV. Công nợ cuối ngày, tiền nộp trong ngày &amp; ghi chú</span>
         </div>
         ${(() => {
+          /** @param {string} fieldKey @param {number | string} val @param {boolean} isManual @param {number | string} autoVal */
           const renderDebtCell = (fieldKey, val, isManual, autoVal) => {
             const fid = `debt-${dv.dayNum}-${fieldKey}`;
             const roAttr = (!dv.isLocked && !dv.isStaffRole && !isManual) ? "readonly" : "";

@@ -17,6 +17,7 @@ import { matchCcqPairs, matchCcqPairsDetailed } from "./06-import-commit.js";
 import { openCardPickModal } from "./11-card-claims-p2.js";
 import { mergeCardPoolInto } from "./11-card-claims.js";
 
+/** @param {number} day @param {HniImportPayload} payload @param {HniDay} [d] */
 export function saveUnmatchedCardPoolForManager(day, payload, d) {
   if (!d || payload?.type !== "card" || !Array.isArray(payload.cardPoolItems) || !payload.cardPoolItems.length) return false;
   const added = mergeCardPoolInto(d, payload.cardPoolItems);
@@ -44,8 +45,9 @@ export function saveUnmatchedCardPoolForManager(day, payload, d) {
 
 // Cộng số của các NV lạ mà Quản lý đã chọn gán vào cột (chỉ cột được phép ghi); tùy chọn lưu tên vào cấu hình
 // hoặc đổi tên tạm trong ngày.
+/** @param {HniExtraSumsCtx} xctx */
 export function applySelectedExtraStaffToSums(xctx) {
-  (xctx.selectedExtras || []).forEach(item => {
+  (xctx.selectedExtras || []).forEach((item) => {
     const slot = item.targetSlot;
     if (slot < 0 || slot > 8 || !xctx.shouldUpdateSlot(slot)) return;
     if (xctx.type === "erp") {
@@ -104,15 +106,17 @@ export function applySelectedExtraStaffToSums(xctx) {
 }
 
 // Ghi số báo cáo BCCS vào ngày: DV 098 / BankPlus cho từng NV được phép ghi và danh sách khoản CCQ.
+/** @param {HniImportCtx} ictx */
 export function commitBccsImportRows(ictx) {
-  ictx.appliedSlotIndices.forEach(s => {
+  ictx.appliedSlotIndices.forEach((s) => {
     ictx.d.vals.dv098[s] = clampImportMoneyInt(ictx.finalSums.dv098[s]);
     if (ictx.payload.hasBankInFile !== false) ictx.d.vals.bank[s] = clampImportMoneyInt(ictx.finalSums.bank[s]);
   });
   const prevCcq = Array.isArray(ictx.d.bccsCcqItems) ? ictx.d.bccsCcqItems : [];
+  /** @param {HniCcqItem[]} list */
   const mergeCcqListPreserve = (list) => {
     const matched = matchCcqPairs(prevCcq, list);
-    return JSON.parse(JSON.stringify(list)).map((c, idx) => {
+    return JSON.parse(JSON.stringify(list)).map((/** @type {HniCcqItem} */ c, /** @type {number} */ idx) => {
       const prev = matched[idx];
       if (prev && (prev.status === "applied" || prev.status === "skipped")) {
         c.status = prev.status;
@@ -125,7 +129,7 @@ export function commitBccsImportRows(ictx) {
   if (ictx.isStaffMode) {
     // Giữ nguyên các khoản CCQ đã gán cho nhân viên khác; chỉ bổ sung khoản mới thuộc nhân viên này nếu chưa có
     const mySlot = ictx.appliedSlotIndices[0];
-    const myCcqIncoming = ictx.ccqListInPayload.filter(it => it && (it.hintStaffIdx === mySlot || it.hintStaffIdx < 0));
+    const myCcqIncoming = ictx.ccqListInPayload.filter((it) => it && (it.hintStaffIdx === mySlot || it.hintStaffIdx < 0));
     if (myCcqIncoming.length > 0) {
       const matched = matchCcqPairs(prevCcq, myCcqIncoming);
       const toAdd = myCcqIncoming.filter((it, idx) => it && !matched[idx]);
@@ -136,6 +140,7 @@ export function commitBccsImportRows(ictx) {
   } else {
     const okSlotSet = new Set(Array.isArray(ictx.reconcileMeta && ictx.reconcileMeta.okModalSlots) ? ictx.reconcileMeta.okModalSlots : []);
     const hasUncheckedDiffs = ictx.reconcileMeta ? !!ictx.reconcileMeta.hasUncheckedDiffs : true;
+    /** @param {number} s */
     const isSlotReconciled = (s) => ictx.shouldUpdateSlot(s) || okSlotSet.has(s);
     const { matched, usedPrev } = matchCcqPairsDetailed(prevCcq, ictx.ccqListInPayload);
     const keptPrev = prevCcq.filter((prev, pIdx) => {
@@ -156,7 +161,7 @@ export function commitBccsImportRows(ictx) {
     ];
   }
   if (Array.isArray(ictx.d.bccsCcqItems)) {
-    ictx.d.bccsCcqItems.forEach(it => {
+    ictx.d.bccsCcqItems.forEach((it) => {
       if (it && it.status === "applied" && it.assignedStaffIdx >= 0 && it.assignedStaffIdx <= 8 && ictx.shouldUpdateSlot(it.assignedStaffIdx)) {
         const ccqAmt = clampImportMoneyInt(it.amount);
         ictx.d.vals.dv098[it.assignedStaffIdx] = clampImportMoneyInt((Number(ictx.d.vals.dv098[it.assignedStaffIdx]) || 0) + ccqAmt);
@@ -168,6 +173,13 @@ export function commitBccsImportRows(ictx) {
 }
 
 // Quản lý nạp lại thẻ: khoản trùng bị bỏ ở cột NV không được ghi lần này thì trừ lại tiền đã cộng trùng (chỉ khi khoản giữ lại cần bù).
+/**
+ * @param {HniImportCtx} ictx
+ * @param {Map<string, { idx: number }>} existingByNid
+ * @param {HniCardItem[]} normalizedExistingItems
+ * @param {Record<string, number[]>} preCardVals
+ * @param {{ dup: HniCardItem; nid: string }[]} droppedDupItems
+ */
 export function handleDroppedDuplicateCardItems(ictx, droppedDupItems, existingByNid, normalizedExistingItems, preCardVals) {
   if (!ictx.isStaffMode && droppedDupItems.length) {
     const keptSumBySlotKey = new Map();
@@ -207,13 +219,15 @@ export function handleDroppedDuplicateCardItems(ictx, droppedDupItems, existingB
 }
 
 // Khoản thẻ đổi sang mã mới (từ mã cũ trước nâng cấp): đổi theo trong danh sách NV đã nhận hộ, bỏ trùng.
+/** @param {HniImportCtx} ictx @param {Map<string, string>} legacyToNewId */
 export function remapCardClaimsToNewIds(ictx, legacyToNewId) {
   if (legacyToNewId.size && Array.isArray(ictx.d.cardClaims)) {
     for (let s = 0; s < ictx.d.cardClaims.length; s++) {
       if (!Array.isArray(ictx.d.cardClaims[s]) || !ictx.d.cardClaims[s].length) continue;
       const seenClaim = new Map();
+      /** @type {HniCardClaim[]} */
       const nextClaims = [];
-      ictx.d.cardClaims[s].forEach(c => {
+      ictx.d.cardClaims[s].forEach((c) => {
         if (!c || !c.id) return;
         const mapped = legacyToNewId.get(c.id) || c.id;
         const nextObj = mapped !== c.id ? { ...c, id: mapped } : c;

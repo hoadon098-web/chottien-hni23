@@ -8,6 +8,7 @@ import { uiAlert } from "../core/ui-dialogs.js";
 import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 
 // Khởi động (5–5b): kéo thả file báo cáo vào cửa sổ nạp, thanh Dữ liệu ngày và 4 nút nạp báo cáo.
+/** @param {HTMLElement} appEl */
 export function installReportFileDropHandlers(appEl) {
   window.addEventListener("dragover", function(e) {
     if (hasDraggedFiles(e, true)) {
@@ -78,7 +79,7 @@ export function installReportFileDropHandlers(appEl) {
   });
   appEl.addEventListener("dragleave", function(e) {
     const bar = e.target.closest("#dayUploadBar");
-    if (bar && !bar.contains(e.relatedTarget)) bar.classList.remove("bar-dragover");
+    if (bar && !bar.contains(/** @type {Node} */ (e.relatedTarget))) bar.classList.remove("bar-dragover");
   });
   appEl.addEventListener("drop", function(e) {
     if (!hasDraggedFiles(e)) return;
@@ -119,7 +120,7 @@ export function installReportFileDropHandlers(appEl) {
   appEl.addEventListener("dragleave", function(e) {
     const btn = e.target.closest(".upload-drop-btn");
     if (!btn) return;
-    if (!btn.contains(e.relatedTarget)) btn.classList.remove("btn-dragover");
+    if (!btn.contains(/** @type {Node} */ (e.relatedTarget))) btn.classList.remove("btn-dragover");
   });
   appEl.addEventListener("drop", function(e) {
     const btn = e.target.closest(".upload-drop-btn");
@@ -294,6 +295,7 @@ export function installJsonCloudGateDropHandlers() {
 }
 
 // Sự kiện kéo thả có mang file không (bỏ qua khi app đang khóa; màn hình đăng nhập Cloud chỉ nhận khi allowCloudGate).
+/** @param {DragEvent} e @param {boolean} [allowCloudGate] */
 export function hasDraggedFiles(e, allowCloudGate) {
   if (document.body.classList.contains("app-locked")) return false;
   if (document.body.classList.contains("cloud-gate-locked") && !allowCloudGate) return false;

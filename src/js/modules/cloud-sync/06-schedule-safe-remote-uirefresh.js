@@ -410,7 +410,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)
       && typeof upsertCrmNote === "function") {
     const excluded = Array.isArray(day.ckDvReport?.excludedItems) ? day.ckDvReport.excludedItems : [];
-    const crmItems = excluded.filter((/** @type {Record<string, any>} */ it) => it && (it.crm || (typeof isCrmDepositAcc === "function" && isCrmDepositAcc(it.counterAcc))));
+    const crmItems = excluded.filter((it) => it && (it.crm || (typeof isCrmDepositAcc === "function" && isCrmDepositAcc(it.counterAcc))));
     if (crmItems.length) upsertCrmNote(day, crmItems);
   }
   return { day: extractDayForCloud(day), applied: true, updatedAt: nodeTs, ccqAdjusted, needsPushBack };

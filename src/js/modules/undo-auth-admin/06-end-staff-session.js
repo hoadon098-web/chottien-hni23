@@ -20,6 +20,7 @@ import { flushStaffPendingSyncNow, lockStaffSelfEditNow } from "./06-staff-code-
 import { exitActAsStaff, toggleManagerStaffPreview } from "./07-add-day-activity-log.js";
 
 // Kết thúc phiên nhân viên (máy dùng chung): xóa mã NV, xóa lịch sử Hoàn tác, bắt người tiếp theo nhập mã
+/** @param {string} reason @param {string} [note] */
 export function endStaffSession(reason, note) {
   if (!isStaffCloudAccount()) return;
   if (isManagerActingAsStaff()) { exitActAsStaff(true); showQuickToast("✅ Đã xong phần làm thay — về giao diện Quản lý"); return; }

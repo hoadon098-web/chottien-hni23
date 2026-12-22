@@ -66,6 +66,7 @@ export function closeImportJsonModal() {
     modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
   }
 }
+/** @param {File} file */
 export function processJsonFileObject(file) {
   if (!file) return;
   const modalEl = document.getElementById("importJsonModal");
@@ -167,8 +168,9 @@ export function processJsonFileObject(file) {
   };
   reader.readAsText(file, "UTF-8");
 }
+/** @param {Event} [e] */
 export function importJSON(e) {
-  const file = e.target.files && e.target.files[0];
+  const file = /** @type {HTMLInputElement} */ (e.target).files?.[0];
   e.target.value = "";
   if (!file) return;
   processJsonFileObject(file);
@@ -224,6 +226,7 @@ export async function submitResetMonthPw() {
   closeResetMonthPwModal();
   finishResetMonth(getMonthKey());
 }
+/** @param {string} mk */
 export async function finishResetMonth(mk) {
   if (isStaffCloudAccount()) return;
   const typed = (await uiPrompt(`XÓA TOÀN BỘ dữ liệu tháng ${mk}${(cloudUser && cloudUser.email) ? " (cả trên Cloud cho MỌI máy)" : ""}.\nMáy sẽ tự tải file sao lưu tháng này về trước khi xóa.\n\nGõ chữ XOA để xác nhận:`));

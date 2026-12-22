@@ -42,7 +42,8 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
   cloudHydratingStaffSlots.add(hydKey);
   try {
     const initialDks = collectStaffHydrationDayKeys(mk);
-    const fetchStaffDay = (/** @type {string | number} */ dk) => {
+    /** @param {string | number} dk */
+    const fetchStaffDay = (dk) => {
       if (cloudRemoteDayPublicCache?.[mk]?.[dk]?.locked) return Promise.resolve(null);
       return fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`).once("value")
         .then((sn) => ({ dk, sNode: sn ? sn.val() : null }))
@@ -51,7 +52,8 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
     const isDisconn = (typeof cloudConnected === "boolean" && !cloudConnected)
       || (typeof navigator !== "undefined" && navigator.onLine === false);
     const hydTimeoutMs = isDisconn ? 1500 : 8000;
-    const raceHyd = (/** @type {Promise<any>} */ p) => {
+    /** @param {Promise<any>} p */
+    const raceHyd = (p) => {
       /** @type {number} */
       let tid = null;
       return Promise.race([
@@ -164,7 +166,8 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   setCloudActiveListenStaffSlot(s);
   setCloudActiveSlotHydratedOk(hydOk);
 
-  const handleSlotProjSnap = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleSlotProjSnap = (snap) => {
     const dk = snap.key;
     const val = snap.val();
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
@@ -192,7 +195,8 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
       emitSignal("cloudPushSoon");
     }
   };
-  const handleSlotProjRemoved = (/** @type {FbDataSnapshot} */ snap) => {
+  /** @param {FbDataSnapshot} snap */
+  const handleSlotProjRemoved = (snap) => {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }

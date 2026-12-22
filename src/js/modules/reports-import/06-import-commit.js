@@ -22,6 +22,7 @@ import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 
+/** @param {number} [dayNum] */
 export function undoDayImport(dayNum) {
   if (blockIfStaffCloudAccount("Hoàn tác lần nạp báo cáo")) return;
   if (isDayLocked(dayNum)) {
@@ -92,10 +93,12 @@ export function undoDayImport(dayNum) {
   }
 }
 
+/** @param {HniCcqItem} x */
 export function ccqItemSig(x) {
   return `${stripAccentsVN(x && x.label ? x.label : "")}|${Math.round(Number(x && x.amount) || 0)}|${x && x.hintStaffIdx !== undefined ? x.hintStaffIdx : -1}`;
 }
 
+/** @param {HniCcqItem[]} prevList @param {HniCcqItem[]} incomingList */
 export function matchCcqPairsDetailed(prevList, incomingList) {
   const prev = Array.isArray(prevList) ? prevList : [];
   const inc = Array.isArray(incomingList) ? incomingList : [];
@@ -133,12 +136,15 @@ export function matchCcqPairsDetailed(prevList, incomingList) {
   return { matched: matchedPrevForInc, usedPrev };
 }
 
+/** @param {HniCcqItem[]} prevList @param {HniCcqItem[]} incomingList */
 export function matchCcqPairs(prevList, incomingList) {
   return matchCcqPairsDetailed(prevList, incomingList).matched;
 }
 
+/** @param {HniImportPayload} payload @param {HniSelectedExtra[]} selectedExtras @param {HniDay} dayObj */
 export function buildCombinedImportPreview(payload, selectedExtras, dayObj) {
   const { type, knownSums } = payload;
+  /** @type {Record<string, any>} */
   const combinedSums = {};
   if (type === "erp") {
     combinedSums.erp = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.erp?.[s]));
@@ -149,7 +155,7 @@ export function buildCombinedImportPreview(payload, selectedExtras, dayObj) {
     combinedSums.bank = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.bank?.[s]));
   }
   const combinedCardItems = (type === "card" && Array.isArray(payload.knownCardItems)) ? [...payload.knownCardItems] : [];
-  (selectedExtras || []).forEach(item => {
+  (selectedExtras || []).forEach((item) => {
     const slot = item.targetSlot;
     if (slot < 0 || slot > 8) return;
     if (type === "erp") {
@@ -157,7 +163,7 @@ export function buildCombinedImportPreview(payload, selectedExtras, dayObj) {
     } else if (type === "card") {
       CARD_RULES.forEach(r => { combinedSums[r.key][slot] = clampImportMoneyInt(combinedSums[r.key][slot] + (item.values[r.key] || 0)); });
       if (Array.isArray(item.items)) {
-        item.items.forEach(ci => combinedCardItems.push({ ...ci, staffIdx: slot }));
+        item.items.forEach((ci) => combinedCardItems.push({ ...ci, staffIdx: slot }));
       }
     } else if (type === "bccs") {
       combinedSums.dv098[slot] = clampImportMoneyInt(combinedSums.dv098[slot] + (item.values.dv098 || 0));
@@ -180,6 +186,7 @@ export function buildCombinedImportPreview(payload, selectedExtras, dayObj) {
   return { combinedSums, combinedCardItems };
 }
 
+/** @param {HniDay} d @param {string} type @param {number} sIdx @param {boolean} hasBankInFile */
 export function getStaffReportCurrentTotal(d, type, sIdx, hasBankInFile) {
   if (!d || !d.vals) return 0;
   if (type === "erp") return Math.round(Number(d.vals.erp?.[sIdx]) || 0);
@@ -188,6 +195,7 @@ export function getStaffReportCurrentTotal(d, type, sIdx, hasBankInFile) {
   return 0;
 }
 
+/** * @param {Record<string, any>} combinedSums @param {string} type @param {number} sIdx @param {boolean} hasBankInFile */
 export function getStaffReportIncomingTotal(combinedSums, type, sIdx, hasBankInFile) {
   if (type === "erp") return Math.round(Number(combinedSums.erp?.[sIdx]) || 0);
   if (type === "card") return CARD_RULES.reduce((s, r) => s + Math.round(Number(combinedSums[r.key]?.[sIdx]) || 0), 0);
@@ -195,6 +203,7 @@ export function getStaffReportIncomingTotal(combinedSums, type, sIdx, hasBankInF
   return 0;
 }
 
+/** @param {HniDay} d @param {string} type @param {boolean} hasBankInFile */
 export function hasAnyExistingDataForReportType(d, type, hasBankInFile) {
   if (!d || !d.vals) return false;
   for (let s = 0; s < 9; s++) {
@@ -217,6 +226,12 @@ export function notifyManagerReconcileModalResolved() {
   if (typeof fn === "function") fn();
 }
 
+/**
+ * @param {HniImportPayload} payload
+ * @param {HniSelectedExtra[]} selectedExtras
+ * @param {boolean} saveExtraToConfig
+ * @param {boolean} replaceDayOnlyNames
+ */
 export function openManagerReconcileModal(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames) {
   const targetMk = (payload && payload.targetMk) || getMonthKey();
   if (getMonthKey() !== targetMk) return;
@@ -224,6 +239,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
   const { day, type, fileReportedTotal } = payload;
   const d = m.days[day];
   const { combinedSums, combinedCardItems } = buildCombinedImportPreview(payload, selectedExtras, d);
+  /** @type {Record<string, string>} */
   const typeNames = { erp: "Báo cáo ERP (Doanh số bán)", card: "Báo cáo Thanh toán Thẻ / QR", bccs: "Báo cáo BCCS2 (DV 098 & Bank)" };
   const dateLbl = `${String(day).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
 
@@ -401,6 +417,7 @@ export function updateManagerReconcileBtnLabel() {
   }
 }
 
+/** @param {boolean} selectAll */
 export function toggleAllManagerReconcileDiffs(selectAll) {
   document.querySelectorAll(".mgr-reconcile-chk").forEach(chk => {
     if (chk.disabled) return;
@@ -411,6 +428,7 @@ export function toggleAllManagerReconcileDiffs(selectAll) {
   updateManagerReconcileBtnLabel();
 }
 
+/** @param {boolean} isAuditOnly */
 export function closeManagerReconcileModal(isAuditOnly) {
   if (pendingManagerReconcileState) {
     setLastUploadCommitOutcome(isAuditOnly ? "reconciled_only" : "cancelled");

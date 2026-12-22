@@ -27,6 +27,7 @@ import { ensureCardClaimsArr, fmtSharedTime, getCardPickItems, getPendingCardCla
 import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
 import { getCkAssignableSlots } from "./12-ckdv-claims.js";
 
+/** @param {number} dayNum @param {boolean} [onlyPending] @param {boolean} [onlyUnassigned] */
 export function openCardPickModal(dayNum, onlyPending, onlyUnassigned) {
   if (isStaffCloudAccount() && getActiveStaffSelfEditIdx(getMonthKey(), dayNum) < 0) {
     if (typeof openStaffErpUnlockModal === "function") openStaffErpUnlockModal(true);
@@ -52,10 +53,15 @@ export function renderCardPickModal() {
   const locked = isDayLocked(dayNum) || !!staffCardBlk;
   const st = getPendingCardClaimState(d);
   const items = getCardPickItems(d);
+  /** @param {number} [s] */
   const nameOf = s => (s >= 0 && s <= 8) ? getDayStaffName(m, dayNum, s) : "?";
+  /**
+   * @param {HniCardPickItem} it
+   */
   const ownerLabel = it => it.poolOnly
     ? `${escXml((it.staffIdx >= 0 ? nameOf(it.staffIdx) : "") || it.ownerName || "Chưa rõ NV")}<br><small class="u-c-b45309">(chưa nạp vào bảng)</small>`
     : escXml(nameOf(Number(it.staffIdx)));
+  /** @param {string} k */
   const labelOf = k => (BM_ROWS.find(r => r.key === k) || {}).label || k;
 
   const pendWrap = document.getElementById("cardPickPendWrap"); if (pendWrap) pendWrap.style.display = isStaff ? "none" : "flex";
@@ -80,7 +86,7 @@ export function renderCardPickModal() {
       const poolSum = poolOnlyItems.reduce((s, it) => s + Math.round(Number(it.amount) || 0), 0);
       const matchedPool = poolOnlyItems.filter(it => {
         const s = resolvePoolCardSuggestedSlot(m, dayNum, it);
-        return s >= 0 && !((st.byId[it.id] || []).some(c => c.slot !== s));
+        return s >= 0 && !((st.byId[it.id] || []).some((/** @type {HniPendingCardClaim} */ c) => c.slot !== s));
       });
       batchBar.style.display = "flex";
       setHtml(batchBar, `<span>⏳ Còn <strong>${poolOnlyItems.length}</strong> khoản thẻ chưa nạp vào bảng (<strong>${fmt(poolSum)} đ</strong>)</span>`
@@ -95,10 +101,11 @@ export function renderCardPickModal() {
   let rows = items.filter(it => it && it.id);
   if (!isStaff && cardPickCtx.onlyPending) rows = rows.filter(it => st.byId[it.id]);
   if (!isStaff && cardPickCtx.onlyUnassigned) rows = rows.filter(it => it.poolOnly);
-  if (q) rows = rows.filter(it => {
+  if (q) rows = rows.filter((/** @type {HniCardPickItem} */ it) => {
     const hay = stripAccentsVN(`${it.detail || ""} ${labelOf(it.key)} ${nameOf(it.staffIdx)} ${it.ownerName || ""} ${Math.round(Number(it.amount) || 0)}`);
     return q.split(/\s+/).every(tk => hay.includes(tk.replace(/[.,]/g, "")) || hay.replace(/[.,]/g, "").includes(tk.replace(/[.,]/g, "")));
   });
+  /** @param {HniCardPickItem} it */
   const rankOf = it => (st.byId[it.id] ? 4 : 0) + (isStaff ? ((Number(it.staffIdx) !== mySlot) ? 1 : 0) : (it.poolOnly ? 2 : 0));
   rows.sort((a, b) => rankOf(b) - rankOf(a));
   const assignSlots = isStaff ? [] : getCkAssignableSlots(m, dayNum);
@@ -129,6 +136,7 @@ export function renderCardPickModal() {
     setHtml(foot, `<span>⏳ Yêu cầu chờ duyệt: <strong>${ids.length}</strong> khoản${unassCnt ? ` • Chưa vào bảng: <strong class="u-c-b45309">${unassCnt}</strong>` : ""}${dup ? ` • <span class="u-c-b91c1c">⚠ ${dup} khoản bị 2 NV cùng xin</span>` : ""}</span><span>Tổng ${items.length} khoản thẻ trong ngày</span>`);
   }
 }
+/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
 export async function toggleMyCardClaim(dayNum, id, el) {
   const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
   const targetMk = modalMk || getMonthKey();
@@ -153,9 +161,9 @@ export async function toggleMyCardClaim(dayNum, id, el) {
   let name = getDayStaffName(m, dayNum, slot);
   let ownerName = (Number(it.staffIdx) >= 0 ? getDayStaffName(m, dayNum, it.staffIdx) : "") || it.ownerName || "NV khác";
   if (!mine) {
-    const others = (getPendingCardClaimState(d).byId[id] || []).filter(c => c.slot !== slot);
+    const others = (getPendingCardClaimState(d).byId[id] || []).filter((/** @type {HniPendingCardClaim} */ c) => c.slot !== slot);
     if (others.length) {
-      const names = others.map(c => { const stf = getEffectiveStaffForDay(m, dayNum, c.slot); return stf.name; }).join(", ");
+      const names = others.map((/** @type {HniPendingCardClaim} */ c) => { const stf = getEffectiveStaffForDay(m, dayNum, c.slot); return stf.name; }).join(", ");
       if (!(await uiConfirm(`⚠️ Nhân viên ${names} đã xin nhận khoản thẻ này:\n${fmt(amt)} đ • ${it.detail || ""}\n\nBạn có muốn thay đổi (xin nhận khoản này là của bạn) không?\nKhoản sẽ bị đánh dấu TRÙNG để Quản lý quyết định.`))) { revert(); return; }
       if (getMonthKey() !== targetMk) { revert(); closeCardPickModal(); return; }
       m = ensureMonth(); d = m.days[dayNum];
@@ -189,6 +197,13 @@ export async function toggleMyCardClaim(dayNum, id, el) {
   emitSignal("render");
   renderCardPickModal();
 }
+/**
+ * @param {number} dayNum
+ * @param {number} slot
+ * @param {string} id
+ * @param {boolean} approve
+ * @param {boolean} noAsk
+ */
 export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
   if (blockIfStaffCloudAccount("Duyệt khoản thẻ lên hộ")) return;
   const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
@@ -311,6 +326,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
   renderCardPickModal();
 }
 // ô "Chỉ hiện khoản chờ duyệt" trong bảng chọn Thẻ.
+/** @param {boolean} [checked] */
 export function setCardPickOnlyPending(checked) {
   if (cardPickCtx) cardPickCtx.onlyPending = checked;
   renderCardPickModal();

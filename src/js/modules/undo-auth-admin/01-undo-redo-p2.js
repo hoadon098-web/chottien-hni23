@@ -20,6 +20,7 @@ import { applyUndoRedoDayScope, captureUndoPayload, restoreStaffSlotInDay, staff
 import { ensureStaffIdentityVerifiedOnView, isStaffSlotSoftLocked } from "./06-get-staff-edit-block-reason.js";
 import { getStaffDayEditRestriction } from "./06-staff-code-unlock.js";
 
+/** @param {boolean} isUndo @param {HniUndoEntry} entry */
 export function applyUndoRedoEntry(entry, isUndo) {
   if (!entry || !entry.snapshotJson) return false;
   setIsUndoRedoApplying(true);
@@ -40,6 +41,7 @@ export function applyUndoRedoEntry(entry, isUndo) {
     }
 
     const staffModeUndo = isStaffCloudAccount();
+    /** @type {string | string[]} */
     let dirtySaveHint = "all";
     let undoKeptNote = "";
 
@@ -101,6 +103,7 @@ export function applyUndoRedoEntry(entry, isUndo) {
 }
 // Hoàn tác / làm lại phạm vi cả tháng: với NV chỉ khôi phục cột của mình ở các ngày còn được sửa.
 // Trả về false khi phải hủy (đã tự trả lại bước hoàn tác).
+/** @param {HniUndoCtx} uctx */
 export function applyUndoRedoMonthScope(uctx) {
   const prevMonthObj = db[uctx.entry.mk] || null;
   const restoredMonthObj = JSON.parse(uctx.entry.snapshotJson);
@@ -210,6 +213,7 @@ export function performAppRedo() {
   const entry = redoHistoryStack.pop();
   return applyUndoRedoEntry(entry, false);
 }
+/** @param {Element} el */
 export function isActiveInputDirtyForNativeUndo(el) {
   if (!el) return false;
   if (el.tagName === "TEXTAREA") return true;

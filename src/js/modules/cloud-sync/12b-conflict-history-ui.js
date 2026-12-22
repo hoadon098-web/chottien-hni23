@@ -29,8 +29,10 @@ let centerTab = "conflicts";
 const storeIdNow = () => { try { return getCloudStoreId(getSavedCloudConfig()) || ""; } catch { return ""; } };
 const canUseCloud = () => !!(fbDb && cloudUser && !managerPreviewStaffMode);
 const isManagerLike = () => { try { return !isStaffCloudAccount(); } catch { return false; } };
-const vnTime = (/** @type {number | string} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
-const dayLabel = (/** @type {string} */ mk, /** @type {string} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
+/** @param {number | string} ts */
+const vnTime = (ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+/** @param {string} mk @param {string} dk */
+const dayLabel = (mk, dk) => `${dk}/${String(mk || "").slice(5)}`;
 /**
  * @param {string | number} mk
  * @param {string | number} dk
@@ -160,7 +162,8 @@ function renderRecord(rec, idx) {
   const who = rec.who ? escXml(displayLoginName(rec.who)) : "máy này";
   const labelA = rec.kind === "conflict" ? `Số máy ${who}` : "Bản đã cất";
   const labelB = "Số máy khác (Cloud)";
-  const opt = (/** @type {number} */ ri, /** @type {string} */ side, /** @type {string} */ label, /** @type {HniDayCell} */ c, /** @type {any} */ val, /** @type {any} */ cur) => {
+  /** @param {number} ri @param {string} side @param {string} label @param {HniDayCell} c @param {any} val @param {any} cur */
+  const opt = (ri, side, label, c, val, cur) => {
     const isCur = val === cur;
     const act = isCur ? `<span class="cf-cur">✓ đang dùng</span>`
       : (locked ? "" : `<button type="button" class="btn-white btn-sm" data-act-click="applyConflictCell(${idx}, ${ri}, '${side}')">Dùng số này</button>`);

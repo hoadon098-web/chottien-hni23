@@ -12,19 +12,21 @@ export function getManagerEmailsList() {
   try {
     const raw = JSON.parse(lsGet(CLOUD_ROLES_STORAGE_KEY) || "null");
     const arr = (raw && Array.isArray(raw.managerEmails)) ? raw.managerEmails : [];
-    return arr.map(e => String(e || "").trim().toLowerCase()).filter(Boolean);
+    return arr.map((/** @type {Event} */ e) => String(e || "").trim().toLowerCase()).filter(Boolean);
   } catch {
     return [];
   }
 }
 
 // ==================== TÊN ĐĂNG NHẬP (không cần email thật) ====================
+/** @param {string} v @param {string} [domain] */
 export function normalizeLoginId(v, domain) {
   const s = String(v || "").trim();
   if (!s) return "";
   if (s.indexOf("@") >= 0) return s;
   return s.toLowerCase().replace(/[^a-z0-9._-]/g, "") + "@" + (domain || LOGIN_DOMAIN);
 }
+/** @param {string} email */
 export function displayLoginName(email) {
   const e = String(email || "");
   const lo = e.toLowerCase();
@@ -33,10 +35,13 @@ export function displayLoginName(email) {
   }
   return e;
 }
+/** @param {string} v */
 export function cleanUsername(v) { return String(v || "").trim().toLowerCase(); }
 
 // ==================== KHÓA TẠM / ĐĂNG XUẤT TỪ XA / MÃ TẠM ====================
+/** @param {string} u */
 export function loginAliasKey(u) { return cleanUsername(u).replace(/[^a-z0-9._-]/g, "").replace(/\./g, ","); }
+/** @param {string} email */
 export function aliasLoginBaseName(email) {
   const m = ALIAS_LOGIN_EMAIL_RE.exec(String(email || "").trim().toLowerCase());
   return m ? m[1] : "";
@@ -51,14 +56,17 @@ export function readPendingAliasKeyMap() {
 }
 
 // ==================== NHỚ LỰA CHỌN CÁC Ô TÍCH ====================
+/** @param {string} id @param {boolean} def */
 export function chkPrefGet(id, def) {
   try { const o = JSON.parse(lsGet(CHK_PREF_KEY) || "{}"); return (o && typeof o[id] === "boolean") ? o[id] : def; } catch { return def; }
 }
+/** @param {string} id @param {number | string} v */
 export function chkPrefSet(id, v) {
   try { const o = JSON.parse(lsGet(CHK_PREF_KEY) || "{}") || {}; o[id] = !!v; lsSetStrict(CHK_PREF_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "02-roles-login-session:418"); }
 }
 
 // ---------- Nút "Khóa ngay" khi đang mở khóa Quản lý (chế độ không Cloud) ----------
+/** @param {number} minsLeft */
 export function showMgrSessionChip(minsLeft) {
   let el = document.getElementById("mgrSessionChip");
   if (!minsLeft) { if (el) el.remove(); return; }

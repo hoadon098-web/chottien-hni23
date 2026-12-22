@@ -17,15 +17,23 @@ import { getStaffDayEditRestriction } from "./06-staff-code-unlock.js";
 import { isEffectiveReportRowsLocked } from "./07-act-as-staff.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
+/** @param {string} mk @param {string | number} dk @param {number} slot */
 export function noteRemoteStaffSlotArrival(mk, dk, slot) {
   const s = Number(slot);
   if (!(s >= 0 && s <= 8)) return;
   undoStaffSlotArrivalAt[`${mk}/${dk}/${s}`] = Date.now();
 }
+/**
+ * @param {string} mk
+ * @param {number} dk
+ * @param {number} slot
+ * @param {number} ts
+ */
 export function staffSlotArrivedAfter(mk, dk, slot, ts) {
   return (Number(undoStaffSlotArrivalAt[`${mk}/${dk}/${Number(slot)}`]) || 0) > (Number(ts) || 0);
 }
 
+/** @param {string | number} dayScopeNum @returns {HniUndoEntry} */
 export function captureUndoPayload(dayScopeNum) {
   const mk = getMonthKey();
   const m = ensureMonth();
@@ -82,6 +90,7 @@ export function captureUndoPayload(dayScopeNum) {
   };
 }
 
+/** @param {string} actionLabel @param {string} [focusFid] @param {string | number} [dayScopeNum] */
 export function pushUndoState(actionLabel, focusFid, dayScopeNum) {
   if (isUndoRedoApplying) return;
   try {
@@ -101,6 +110,7 @@ export function pushUndoState(actionLabel, focusFid, dayScopeNum) {
   }
 }
 
+/** @param {HniDay} curDay @param {HniDay} restoredDay @param {number} myIdx */
 export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
   if (!curDay || !restoredDay || myIdx < 0 || myIdx > 8) return false;
   if (!curDay.vals || typeof curDay.vals !== "object") curDay.vals = {};
@@ -136,11 +146,11 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
     const cf = restoredDay.staffConfirms[myIdx];
     curDay.staffConfirms[myIdx] = cf ? JSON.parse(JSON.stringify(cf)) : null;
   }
-  if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => []);
+  if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
   if (Array.isArray(restoredDay.ckClaims)) {
     curDay.ckClaims[myIdx] = Array.isArray(restoredDay.ckClaims[myIdx]) ? [...restoredDay.ckClaims[myIdx]] : [];
   }
-  if (!Array.isArray(curDay.cardClaims) || curDay.cardClaims.length !== 9) curDay.cardClaims = Array.from({ length: 9 }, () => []);
+  if (!Array.isArray(curDay.cardClaims) || curDay.cardClaims.length !== 9) curDay.cardClaims = Array.from({ length: 9 }, () => /** @type {HniCardClaim[]} */ ([]));
   if (Array.isArray(restoredDay.cardClaims)) {
     curDay.cardClaims[myIdx] = Array.isArray(restoredDay.cardClaims[myIdx]) ? JSON.parse(JSON.stringify(restoredDay.cardClaims[myIdx])) : [];
   }
@@ -171,6 +181,7 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
 
 // Hoàn tác / làm lại phạm vi 1 ngày: kiểm tra ngày khóa sổ / hạn sửa / cột NV rồi khôi phục dữ liệu ngày.
 // Trả về false khi phải hủy (đã tự trả lại bước hoàn tác).
+/** @param {HniUndoCtx} uctx */
 export function applyUndoRedoDayScope(uctx) {
   const targetM = db[uctx.entry.mk] || ensureMonth();
   const di = uctx.entry.dayNum;
@@ -218,7 +229,7 @@ export function applyUndoRedoDayScope(uctx) {
         if (curDay.vals?.[rowK] && restoredDay.vals?.[rowK]) {
           curDay.vals[rowK][myIdx] = Number(restoredDay.vals[rowK][myIdx]) || 0;
           if (rowK === "ck_dv" && Array.isArray(restoredDay.ckClaims?.[myIdx])) {
-            if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => []);
+            if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
             curDay.ckClaims[myIdx] = [...restoredDay.ckClaims[myIdx]];
           }
           const lk = `${rowK}-${myIdx}`;
@@ -279,7 +290,7 @@ export function applyUndoRedoDayScope(uctx) {
       const sI = Number(mVal[2]);
       curDay.vals[mVal[1]][sI] = Number(restoredDay.vals[mVal[1]][sI]) || 0;
       if (mVal[1] === "ck_dv" && Array.isArray(restoredDay.ckClaims?.[sI])) {
-        if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => []);
+        if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
         curDay.ckClaims[sI] = [...restoredDay.ckClaims[sI]];
       }
       const lk = `${mVal[1]}-${sI}`;

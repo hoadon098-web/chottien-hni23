@@ -179,7 +179,8 @@ export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
 
 /** @param {any} aRaw @param {any} bRaw @param {boolean} [ignorePrunedHeavy] @returns {boolean} */
 export function hasManagerBusinessDayDiff(aRaw, bRaw, ignorePrunedHeavy) {
-  const strip = (/** @type {any} */ obj) => {
+  /** @param {any} obj */
+  const strip = (obj) => {
     /** @type {Partial<HniDay>} */
     const c = extractDayForCloud(obj);
     delete c.locked;
@@ -272,10 +273,11 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   /** @type {Map<string, any>} */ const rById = new Map();
   /** @type {string[]} */ const allIds = [];
   /** @type {Set<string>} */ const seenAll = new Set();
-  /** @type {any[][]} */ const lNoId = Array.from({ length: 9 }, () => []);
-  /** @type {any[][]} */ const bNoId = Array.from({ length: 9 }, () => []);
-  /** @type {any[][]} */ const rNoId = Array.from({ length: 9 }, () => []);
-  const collect = (/** @type {any[]} */ arr, /** @type {Map<string, any>} */ byId, /** @type {any[][]} */ noId, /** @type {boolean} */ orderPush) => {
+  /** @type {any[][]} */ const lNoId = Array.from({ length: 9 }, () => /** @type {any[]} */ ([]));
+  /** @type {any[][]} */ const bNoId = Array.from({ length: 9 }, () => /** @type {any[]} */ ([]));
+  /** @type {any[][]} */ const rNoId = Array.from({ length: 9 }, () => /** @type {any[]} */ ([]));
+  /** @param {any[]} arr @param {Map<string, any>} byId @param {any[][]} noId @param {boolean} orderPush */
+  const collect = (arr, byId, noId, orderPush) => {
     arr.forEach(it => {
       if (!it || typeof it !== "object") return;
       const cid = it.id ? String(it.id).trim() : "";
@@ -324,7 +326,8 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   });
   merged.cardItems = mergedCards;
 
-  const cardSumMap = (/** @type {any[]} */ arr) => {
+  /** @param {any[]} arr */
+  const cardSumMap = (arr) => {
     /** @type {Map<string, number>} */ const out = new Map();
     arr.forEach(it => {
       if (!it || typeof it !== "object") return;
@@ -414,6 +417,7 @@ function sumCkIdsAmt(ids, amtMap, fallbackAmtMap, excludedBaseAmtMap) {
 export function reconcileCkClaimsAndValsThreeWay(mctx) {
   const { base, local, remote, merged, canWriteSlot, hasStrictStaffSlot, remoteSlotDecidedNewer } = mctx;
   const hasActiveTarget = hasActiveUnprunedCkDvItems(merged.ckDvReport);
+  /** @type {Partial<HniCkDvReport>} */
   const mRep = merged.ckDvReport || {};
   const anySideHadItems = [merged.ckDvReport, local.ckDvReport, remote.ckDvReport, base.ckDvReport]
     .some(rep => rep && typeof rep === "object" && Array.isArray(rep.items) && rep.items.length > 0);
@@ -471,7 +475,8 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
 
   const preserveUnknownIfPruned = !!mRep.pruned;
   const pTxSigs = preserveUnknownIfPruned ? new Set(parseCkDvPTx(mRep.pTx).map(t => `${t.sigH}:${t.amt}`)) : null;
-  const mapSideSlot = (/** @type {any} */ claims, /** @type {ReturnType<typeof buildSideCkMaps>} */ info, /** @type {Set<string>} */ otherClaimed) =>
+  /** @param {any} claims @param {ReturnType<typeof buildSideCkMaps>} info @param {Set<string>} otherClaimed */
+  const mapSideSlot = (claims, info, otherClaimed) =>
     hasReconcileTarget
       ? mapCkClaimsToTarget(claims, info ? info.itemById : fallbackItemById, fallbackItemById, targetInfo, otherClaimed, preserveUnknownIfPruned, pTxSigs)
       : sanitizeCkClaimList(claims);
@@ -514,7 +519,7 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
 
     const nextCk = sanitizeCkClaimList(mergeClaimSetThreeWay(bIds, lIdsForMerge, rIds, (/** @type {string} */ x) => x, (/** @type {string} */ x) => x));
     claimedBySlot[s] = new Set(nextCk);
-    if (!Array.isArray(merged.ckClaims)) merged.ckClaims = Array.from({ length: 9 }, () => []);
+    if (!Array.isArray(merged.ckClaims)) merged.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
     merged.ckClaims[s] = nextCk;
 
     const ckChangedFromRemote = JSON.stringify(nextCk) !== JSON.stringify(rRaw);

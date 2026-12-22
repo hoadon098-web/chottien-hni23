@@ -13,12 +13,19 @@ import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js"
 import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, openPwModalVerified, recordPwFail, resetPwFail, todayDDMM } from "./05-file-password.js";
 import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 
+/** @param {{ salt: string; hash: string; hint: any; idleMinutes: number; dailyMode: boolean }} cfg */
 export function saveAuthConfig(cfg) {
   setCachedAuthConfig(cfg || null);
   if (!cfg) lsRemove(AUTH_STORAGE_KEY);
   else safeStorageSet(AUTH_STORAGE_KEY, JSON.stringify(cfg));
   emitSignal("localChanged");
 }
+/**
+ * @param {string} kind
+ * @param {string} pw
+ * @param {string} salt
+ * @param {string} oldHash
+ */
 export function scheduleHashUpgrade(kind, pw, salt, oldHash) {
   setTimeout(() => {
     try {
@@ -32,6 +39,7 @@ export function scheduleHashUpgrade(kind, pw, salt, oldHash) {
     } catch (e) { swallow(e, "05-file-password:81"); }
   }, 80);
 }
+/** @param {string} pw @param {string} salt @param {string} storedHash */
 export function verifyPasswordHash(pw, salt, storedHash) {
   const target = String(storedHash || "");
   if (!target) return false;
@@ -42,6 +50,7 @@ export function verifyPasswordHash(pw, salt, storedHash) {
   if (okOld) scheduleHashUpgrade("app", pw, salt, target);
   return okOld;
 }
+/** @param {string} pw @param {HniPwConfig} cfg */
 export function verifyAppPassword(pw, cfg) {
   if (!cfg || !cfg.hash) return false;
   if (isDailyPwMode(cfg)) return timingSafeEqual(String(pw || "").trim(), todayDDMM());

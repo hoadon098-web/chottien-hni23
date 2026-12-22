@@ -68,6 +68,7 @@ export function openActAsStaffPicker() {
   </div>`);
   el.classList.add("open");
 }
+/** @param {number} [slot] */
 export function enterActAsStaff(slot) {
   if (isRealStaffAccount() || managerPreviewStaffMode || !(slot >= 0 && slot <= 8)) return;
   try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-act-as-staff:65"); }
@@ -88,6 +89,7 @@ export function enterActAsStaff(slot) {
   try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:80"); }
   showQuickToast(`👤 Đang làm việc thay NV ${name} — số liệu được lưu & đồng bộ thật`);
 }
+/** @param {boolean} silent */
 export function exitActAsStaff(silent) {
   if (managerActAsStaffSlot < 0) return;
   try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-act-as-staff:85"); }
@@ -117,6 +119,7 @@ export function renderActAsBanner() {
   document.body.classList.add("acting-as-staff");
 }
 
+/** @param {boolean} enable */
 export function toggleManagerStaffPreview(enable) {
   if (isRealStaffAccount()) {
     setManagerPreviewStaffMode(false);
@@ -240,8 +243,8 @@ export async function saveManagerEmailsFromUI() {
   if (blockIfNotRegion("Thay đổi phân quyền")) return;
   const inp = document.getElementById("cloudManagerEmailsInput");
   const raw = inp ? inp.value : "";
-  const parsed = raw.split(/[,\n;]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
-  const invalid = parsed.filter(e => !e.includes("@"));
+  const parsed = raw.split(/[,\n;]+/).map((/** @type {string} */ s) => s.trim().toLowerCase()).filter(Boolean);
+  const invalid = parsed.filter((/** @type {string} */ e) => !e.includes("@"));
   if (invalid.length) {
     uiAlert("Email không hợp lệ: " + invalid.join(", "));
     return;
@@ -266,6 +269,7 @@ export async function saveManagerEmailsFromUI() {
     }
   }, { alwaysPrompt: true });
 }
+/** @param {number} [dayNum] */
 export function toggleReportRowsLock(dayNum) {
   if (isStaffCloudAccount()) {
     uiAlert("🛡️ Chế độ Nhân viên quầy: KHÔNG chỉnh sửa tay được các dòng số liệu nạp từ báo cáo (ERP / Thẻ / DV 098). Hãy nạp file báo cáo.");
@@ -288,6 +292,7 @@ export function toggleReportRowsLock(dayNum) {
   else requireStaffPwForCloud("Mở sửa tay dòng số liệu Báo cáo (ERP / Thẻ / BCCS2)", doUnlock);
 }
 
+/** @param {number} dayNum @param {string} msg */
 export function addDayActivityLog(dayNum, msg) {
   const m = ensureMonth();
   const d = m.days[dayNum];

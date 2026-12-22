@@ -10,6 +10,7 @@ import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { parseCalcDisplayToRaw } from "./05-money-calc-input.js";
 
+/** @param {string} text */
 export async function fallbackCopyText(text) {
   const ta = document.createElement("textarea");
   ta.value = text;
@@ -26,6 +27,7 @@ export async function fallbackCopyText(text) {
   document.body.removeChild(ta);
 }
 
+/** @param {number} day @param {string} field @param {HTMLElement} el */
 export async function requestEditAutoDebt(day, field, el) {
   const dayN = parseStrictIntIndex(day);
   if (!el || !Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
@@ -42,6 +44,7 @@ export async function requestEditAutoDebt(day, field, el) {
     el.blur();
     return;
   }
+  /** @type {Record<string, string>} */
   const labels = { n1_erp: "N-1 ERP", n1_dv: "N-1 DV 098", n2_erp: "N-2 ERP", n2_dv: "N-2 DV 098" };
   requireStaffPwForCloud(`Sửa tay công nợ tự động ${labels[field]} (Ngày ${dayN})`, () => {
     if (getMonthKey() !== targetMk || isDayLocked(dayN) || isStaffCloudAccount()) return;
@@ -59,11 +62,14 @@ export async function requestEditAutoDebt(day, field, el) {
   });
 }
 // ngày đang TỰ ĐỘNG gộp công nợ vào phiếu nộp -> khi QL sửa chia tờ / khóa sổ thì chốt cứng "on" để phiếu không đổi kiểu.
+/** @param {HniDay} dRec @param {HniDayCalc} c */
 export function freezeAutoDebtMerge(dRec, c) {
   if (dRec && c && c.debtMerged && dRec.debtMerge !== "on" && dRec.debtMerge !== "off") dRec.debtMerge = "on";
 }
 // ngày nào đã được GỘP vào phiếu nộp của ngày sau (để không cộng 2 lần tiền nộp trong tổng tháng).
+/** @param {(dayNum?: number, optCtx?: HniMonthCtx) => HniDayCalc} [calcFn] */
 export function getDebtMergeCarriedMap(calcFn) {
+  /** @type {Record<string, any>} */
   const out = {};
   const fn = typeof calcFn === "function" ? calcFn : calcDay;
   for (let i = 1; i <= 31; i++) {
@@ -73,11 +79,16 @@ export function getDebtMergeCarriedMap(calcFn) {
   }
   return out;
 }
+/** @param {HniMonth | number} mOrDay @param {number} [dayOpt] */
 export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {
-  let m = mOrDay, dayNum = Number(dayOpt);
+  let dayNum = Number(dayOpt);
+  /** @type {HniMonth | null} */
+  let m = null;
   if (typeof mOrDay === "number" || dayOpt === undefined) {
     dayNum = Number(mOrDay);
     m = ensureMonth();
+  } else {
+    m = mOrDay;
   }
   if (!m || typeof m !== "object" || !Number.isFinite(dayNum)) return false;
   if (m.mergeSplitBM == null && m.mergeSplitDV == null) return false;

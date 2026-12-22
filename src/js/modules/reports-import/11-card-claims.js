@@ -18,6 +18,7 @@ import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
 // ==================== POPUP XEM CHI TIẾT BÁO CÁO CK DV (CHỈ ĐỌC — KHÔNG SỬA TAY) ====================
 
+/** @param {number} dayNum @param {string} [presetQuery] @param {boolean} [onlyUnclaimed] */
 export function openCkDvDetailModal(dayNum, presetQuery, onlyUnclaimed) {
   // NV quầy được XEM (chỉ đọc) danh sách CK DV đã nạp để tự đối soát số nhập tay của mình
   if (isStaffCloudAccount() && getActiveStaffSelfEditIdx(getMonthKey(), dayNum) < 0) {
@@ -63,6 +64,7 @@ export function reuploadCkDvFromModal() {
 }
 
 // ==================== NV NHẬN KHOẢN THẺ DO NV KHÁC LÊN HỘ (QUẢN LÝ DUYỆT SAU) ====================
+/** @param {HniDay} d @param {HniCardPoolItem[]} incoming */
 export function mergeCardPoolInto(d, incoming) {
   if (!d) return 0;
   const legacyToNew = new Map();
@@ -130,6 +132,7 @@ export function mergeCardPoolInto(d, incoming) {
   if (legacyToNew.size) {
     if (Array.isArray(d.cardItems)) {
       const itemById = new Map();
+      /** @type {{ detail?: any; id: any; key: string; staffIdx: number; amount: number; _wasLegacy?: boolean; _legacyId?: string }[]} */
       const collapsedItems = [];
       let cardItemsMutated = false;
       d.cardItems.forEach(it => {
@@ -170,6 +173,7 @@ export function mergeCardPoolInto(d, incoming) {
       for (let s = 0; s < d.cardClaims.length; s++) {
         if (!Array.isArray(d.cardClaims[s])) continue;
         const seenClaim = new Map();
+        /** @type {{ id: any; from: number; ts: number }[]} */
         const nextClaims = [];
         let slotClaimsMutated = false;
         d.cardClaims[s].forEach(c => {
@@ -270,6 +274,19 @@ export function closeCardPickModal() {
   const el = document.getElementById("cardPickModal");
   if (el) el.classList.remove("open");
 }
+/**
+ * @param {HniMonth} m
+ * @param {HniDay} d
+ * @param {number} dayNum
+ * @param {HniCardPickItem} it
+ * @param {number} owner
+ * @param {HniPendingCardClaim[]} claims
+ * @param {boolean} locked
+ * @param {boolean} isStaff
+ * @param {number} mySlot
+ * @param {(slot: number) => string} nameOf
+ * @param {number[]} assignSlots
+ */
 export function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked, isStaff, mySlot, nameOf, assignSlots) {
   const escId = escXml(cleanIdStr(it.id));
   if (isStaff) {
@@ -288,8 +305,8 @@ export function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked
   const quickBtn = (it.poolOnly && sugSlot >= 0 && sugSlot <= 8)
     ? `<button type="button" class="btn-blue btn-sm" data-act-click="managerQuickAssignPoolCard(${dayNum}, '${escId}', ${sugSlot})" title="Nạp ngay khoản này vào cột của ${escXml(nameOf(sugSlot))}">＋ Nạp cho ${escXml(nameOf(sugSlot))}</button>`
     : "";
-  const candSlots = it.poolOnly ? assignSlots : assignSlots.filter(s => s !== owner);
-  const opts = candSlots.map(s => `<option value="${s}">${escXml(nameOf(s))}</option>`).join("");
+  const candSlots = it.poolOnly ? assignSlots : assignSlots.filter((s) => s !== owner);
+  const opts = candSlots.map((s) => `<option value="${s}">${escXml(nameOf(s))}</option>`).join("");
   const selLbl = it.poolOnly ? (sugSlot >= 0 ? "＋ Gán NV khác…" : "＋ Gán NV…") : "⇄ Chuyển NV…";
   const selHtml = opts
     ? `<select class="ck-assign-sel card-assign-sel" aria-label="Gán khoản thẻ ${fmt(it.amount)} đồng cho nhân viên" data-act-change="managerAssignCard(${dayNum}, '${escId}', this)"><option value="">${selLbl}</option>${opts}</select>`
@@ -301,6 +318,11 @@ export function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked
 }
 
 // Gợi ý cột nhân viên cho khoản thẻ trong cardPool dựa trên chủ sở hữu hoặc tên thu ngân khớp bảng nhân sự.
+/**
+ * @param {HniMonth} m
+ * @param {number} dayNum
+ * @param {HniCardPickItem} it
+ */
 export function resolvePoolCardSuggestedSlot(m, dayNum, it) {
   if (!it || typeof it !== "object") return -1;
   const ow = Number(it.staffIdx);
@@ -316,6 +338,13 @@ export function resolvePoolCardSuggestedSlot(m, dayNum, it) {
 }
 
 // Gán hoặc chuyển 1 khoản thẻ (trong cardPool chưa vào bảng hoặc trong cardItems) sang cột targetSlot.
+/**
+ * @param {HniMonth} m
+ * @param {HniDay} d
+ * @param {number} dayNum
+ * @param {string} id
+ * @param {number} targetSlot
+ */
 export function applyCardAssignmentToDay(m, d, dayNum, id, targetSlot) {
   const pickIt = getCardPickItems(d).find(x => x && x.id === id);
   if (!pickIt) return { ok: false };
@@ -370,7 +399,9 @@ export function applyCardAssignmentToDay(m, d, dayNum, id, targetSlot) {
   };
 }
 
+/** @param {HniDay} d @param {string} id @param {number} slot */
 export function getOtherCardClaimants(d, id, slot) {
+  /** @type {number[]} */
   const out = [];
   if (!Array.isArray(d?.cardClaims)) return out;
   for (let s = 0; s < 9; s++) {

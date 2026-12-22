@@ -20,6 +20,7 @@ import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
 import { closeStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
 import { getStoreSwitchError, getStoreSwitchResult } from "../core/app-globals.js";
 
+/** @param {string} storeId */
 export async function startAccountWatchers(storeId) {
   stopAccountWatchers(true);
   if (!fbDb || !cloudUser || !fbAuth || !fbAuth.currentUser) return;

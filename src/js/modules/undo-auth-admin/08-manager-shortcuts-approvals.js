@@ -36,6 +36,7 @@ import { dispatchHniNotification } from "./09-gateway-notify-p2.js";
 import { getGatewayPublicConfig, sanitizeNotifySafeKey } from "./09-gateway-notify.js";
 
 // QL2: bấm từng bước của thanh tiến độ -> đi thẳng tới việc cần làm
+/** @param {number} dayNum @param {number} step */
 export function goChecklistStep(dayNum, step) {
   const m = ensureMonth(); const d = m.days[dayNum]; if (!d) return;
   const c = calcDay(dayNum);
@@ -75,7 +76,9 @@ export function goChecklistStep(dayNum, step) {
 }
 
 // QL3: gom mọi việc cần duyệt / kiểm tra trong ngày
+/** @param {number} dayNum */
 export function getMgrTodoItems(dayNum) {
+  /** @type {{ id: string; lv: string; ico: string; title: string; sub: string; acts: { lbl: string; cls: string; fn: string }[] }[]} */
   const out = [];
   try {
     const m = ensureMonth(); const d = m.days[dayNum];
@@ -144,6 +147,7 @@ export function getMgrTodoItems(dayNum) {
   } catch (e) { console.warn("V6.7 todo:", e); }
   return out;
 }
+/** @param {number} dayNum */
 export function markMgrTodoSeen(dayNum) {
   try {
     const sig = mgrTodoSig(getMgrTodoItems(dayNum));
@@ -151,6 +155,7 @@ export function markMgrTodoSeen(dayNum) {
     document.querySelectorAll(".todo-bell.ringing").forEach(el => el.classList.remove("ringing"));
   } catch (e) { swallow(e, "08-manager-shortcuts-approvals:175"); }
 }
+/** @param {number} [dayNum] */
 export function openMgrTodoModal(dayNum) {
   if (blockIfStaffCloudAccount("Xem việc cần duyệt")) return;
   flushActiveInputBeforeAction();
@@ -175,6 +180,7 @@ export function renderMgrTodoModal() {
       ${(() => { const dd = ensureMonth().days[dayNum]; return (dd && !dd.locked && getMgrReceiptStatus(dayNum).list.length) ? `<button type="button" class="btn-blue" data-act-click="mgrTodoOpenReceipt(${dayNum})">📥 Đã nhận tiền &amp; khóa sổ</button>` : ""; })()}
     </div></div>`);
 }
+/** @param {number} dayNum @param {string} msg */
 export function mgrTodoAfter(dayNum, msg) {
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   emitSignal("render");
@@ -186,6 +192,7 @@ export function mgrTodoAfter(dayNum, msg) {
   if (pl && pl.classList.contains("open") && typeof renderPreLockGuardModalBody === "function") renderPreLockGuardModalBody();
   showQuickToast(msg);
 }
+/** @param {number} dayNum @param {number} slot @param {boolean} noAsk */
 export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
   const g = mgrTodoGuard(dayNum); if (!g) return;
   const targetMk = getMonthKey();
@@ -213,6 +220,7 @@ export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
   });
   mgrTodoAfter(dayNum, `✓ Đã duyệt lệch tiền cho ${list.map(x => x.name).join(", ")}`);
 }
+/** @param {number} dayNum @param {number} slot @param {boolean} noAsk */
 export async function mgrTodoConfirmForStaff(dayNum, slot, noAsk) {
   if (slot === undefined || slot === null) slot = -1;
   const g = mgrTodoGuard(dayNum); if (!g) return;
@@ -236,6 +244,7 @@ export async function mgrTodoConfirmForStaff(dayNum, slot, noAsk) {
   });
   mgrTodoAfter(dayNum, `✓ Đã xác nhận thay ${list.length} NV`);
 }
+/** @param {number} dayNum @param {number} slot @param {boolean} noAsk */
 export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
   if (slot === undefined || slot === null) slot = -1;
   const g = mgrTodoGuard(dayNum); if (!g) return;
@@ -272,6 +281,7 @@ export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
   });
   mgrTodoAfter(dayNum, `✓ Đã chấp nhận số mới của ${list.length} NV`);
 }
+/** @param {number} dayNum @param {boolean} noAsk */
 export async function mgrTodoApproveAllCards(dayNum, noAsk) {
   if (blockIfStaffCloudAccount("Duyệt khoản thẻ lên hộ")) return;
   const targetMk = getMonthKey();
@@ -306,6 +316,7 @@ export async function mgrTodoApproveAllCards(dayNum, noAsk) {
   mgrTodoAfter(dayNum, `✅ Đã duyệt ${doneCount} khoản thẻ`);
 }
 
+/** @param {number} dayNum @param {string} src */
 export function commitManagerReceiptSilent(dayNum, src) {
   const { d, list, okCount } = getMgrReceiptStatus(dayNum);
   if (!d || d.locked) return false;
@@ -326,13 +337,16 @@ export function commitManagerReceiptSilent(dayNum, src) {
 }
 
 // việc cần làm của Quản lý → mở bảng Nhận tiền của ngày đó.
+/** @param {number} [dayNum] */
 export function mgrTodoOpenReceipt(dayNum) {
   closeMgrTodoModal();
   if (currentTab !== "day-" + dayNum) switchTab("day-" + dayNum);
   confirmManagerReceipt();
 }
+/** @param {number} dayNum @param {HniDayLockOpts} opts */
 export function maybeTriggerAutoEodOnLock(dayNum, opts) {
   const cfg = getGatewayPublicConfig();
+  /** @type {HniDayLockOpts} */
   const o = (opts && typeof opts === "object") ? opts : {};
   if (o.sendEodOverride === false) return;
   const shouldSend = (o.sendEodOverride === true) || (cfg.notifyEnabled && cfg.notifyOnDayLock);
@@ -353,6 +367,7 @@ export function maybeTriggerAutoEodOnLock(dayNum, opts) {
   });
 }
 
+/** @param {number} dayNum @param {{ includeEmptyNoteLine: boolean }} opts */
 export function buildEndOfDayReportNotificationText(dayNum, opts) {
   const dayN = parseStrictIntIndex(dayNum);
   const m = ensureMonth();
@@ -374,6 +389,7 @@ export function buildEndOfDayReportNotificationText(dayNum, opts) {
   ];
 
   // dòng NV gọn (BM/DV/lệch); lý do lệch & ghi chú chỉ ghi 1 lần ở "Ghi chú trong ngày".
+  /** @type {string[]} */
   const staffLines = [];
   const list = Array.isArray(st && st.list) ? st.list : [];
   list.forEach(x => {

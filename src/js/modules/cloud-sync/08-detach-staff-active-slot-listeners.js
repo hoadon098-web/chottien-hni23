@@ -39,7 +39,8 @@ export function collectStaffHydrationDayKeys(mk) {
     });
   }
   const nowMs = getCloudNowMs();
-  const addDayIfMk = (/** @type {number} */ ms) => {
+  /** @param {number} ms */
+  const addDayIfMk = (ms) => {
     const vp = vnDateParts(ms);
     if (vp.mk === mk) {
       const ds = String(vp.day);

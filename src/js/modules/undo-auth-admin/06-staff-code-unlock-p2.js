@@ -13,6 +13,7 @@ export function isAuthenticatedCloudManager() {
 export function isRegionManager() {
   return !!(cloudUser && cloudUser.email && cloudServerRole === "region");
 }
+/** @param {string} actionLabel @param {{ allowSignedOut: boolean }} [opts] */
 export function blockIfNotRegion(actionLabel, opts) {
   const allowSignedOut = !!(opts && opts.allowSignedOut);
   if (isRegionManager()) return false;

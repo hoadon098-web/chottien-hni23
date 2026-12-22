@@ -12,6 +12,7 @@ import { renderApp } from "./02-render-app.js";
 import { renderTabs } from "./02-render-views.js";
 import { closeMgrReceiptModal, getMgrReceiptStatus, renderMgrReceiptModal } from "./03-confirm-receipt-fab-p2.js";
 
+/** @param {number} [dayNum] */
 export async function commitMgrReceiptFromModal(dayNum) {
   const dayN = parseStrictIntIndex(dayNum);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;

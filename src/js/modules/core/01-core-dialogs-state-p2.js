@@ -166,6 +166,7 @@ export function invalidatePerfCaches() {
   setCalcDayRenderCache(null);
   if (typeof monthSearchCorpusCache !== "undefined") setMonthSearchCorpusCache(null);
 }
+/** @param {string | number} mk */
 export function getInheritedTemplateForNewMonth(mk) {
   // Khi tạo 1 tháng mới, kế thừa bản sao ĐỘC LẬP danh sách nhân sự từ tháng gần nhất trước đó (k < mk)
   // giúp tháng mới tự dùng nhân sự mới nhất mà KHÔNG ảnh hưởng dữ liệu / tên nhân sự của các tháng cũ!
@@ -194,6 +195,7 @@ export function getInheritedTemplateForNewMonth(mk) {
   };
 }
 
+/** @param {string} msg @param {string} [where] @param {string} [stack] */
 export function recordClientError(msg, where, stack) {
   try {
     const m = String(msg == null ? "" : msg).replace(/\s+/g, " ").trim().slice(0, 300);

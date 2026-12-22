@@ -20,6 +20,7 @@ import { waitForBccsCcqModalResolution, waitForExtraStaffModalResolution } from 
 import { processReportFileObject, processUploadedReport } from "./09-process-uploaded-report-p2.js";
 
 // ===== LẤY DỮ LIỆU CHỐT CỦA TÔI từ báo cáo chung =====
+/** @param {number} dayNum @param {string[]} onlyTypes @param {{ auto: boolean }} opts */
 export async function pullMySharedReports(dayNum, onlyTypes, opts) {
   const autoMode = !!(opts && opts.auto);
   if (sharedPullRunning) return;
@@ -51,6 +52,7 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
   try {
     for (const { type, rep } of list) {
       if (getMonthKey() !== targetMk) break;
+      /** @type {string[]} */
       const msgs = [];
       setAlertSink((t) => {
         if (pendingImportState || pendingManagerReconcileState || activeBccsCcqDay !== null) {
@@ -104,6 +106,7 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
   uiAlert(`LẤY DỮ LIỆU CHỐT CỦA TÔI (Ngày ${dayNum}/${currentMonth}):\n\n` + results.join("\n"));
 }
 
+/** @param {number} dayNum @param {FileList | File[]} fileList */
 export async function processSmartMultiFiles(dayNum, fileList) {
   if (isStaffCloudAccount()) {
     const blk = getStaffEditBlockReason(dayNum);
@@ -167,6 +170,7 @@ export async function processSmartMultiFiles(dayNum, fileList) {
     // Bước 2 — nạp lần lượt; khi nạp nhiều file thì gom thông báo của từng file vào 1 bảng tổng kết.
     for (const job of jobs) {
       if (getMonthKey() !== targetMk) break;
+      /** @type {string[]} */
       const msgs = [];
       if (isBatch) setAlertSink((t) => {
         // Đang mở hộp chọn (NV mới / đối soát / CCQ) → cảnh báo nhập liệu phải hiện ngay cho người dùng sửa.
@@ -211,8 +215,9 @@ export async function processSmartMultiFiles(dayNum, fileList) {
   return results;
 }
 
+/** @param {Event} [e] */
 export async function handleSmartMultiFileInput(e) {
-  const files = e.target.files;
+  const files = /** @type {HTMLInputElement} */ (e.target).files;
   if (!files || !files.length) return;
   const arr = Array.from(files);
   e.target.value = "";
@@ -221,8 +226,9 @@ export async function handleSmartMultiFileInput(e) {
   await processSmartMultiFiles(tabDay || smartUploadTargetDay, arr);
 }
 
+/** @param {Event} [e] */
 export async function handleReportFile(e) {
-  const file = e.target.files && e.target.files[0];
+  const file = /** @type {HTMLInputElement} */ (e.target).files && /** @type {HTMLInputElement} */ (e.target).files[0];
   e.target.value = "";
   if (!file) return;
   await processReportFileObject(file, false);

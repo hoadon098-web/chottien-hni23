@@ -24,6 +24,7 @@ import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync
 import { writeTextToSyncedFolder } from "./08-auto-update.js";
 import { hniRequestPrint } from "./09-mobile-print.js";
 
+/** @param {string} mode */
 export function setHandoverShiftMode(mode) {
   setActiveHandoverShiftMode((mode === "ca1" || mode === "ca2") ? mode : "all");
   const m = ensureMonth();
@@ -53,6 +54,7 @@ export function setHandoverShiftMode(mode) {
   renderHandoverStaffShiftPicker();
   renderHandoverPreview();
 }
+/** @param {number} [dayNum] */
 export function openHandoverModal(dayNum) {
   if (blockIfStaffCloudAccount("In Biên bản bàn giao ca")) return;
   flushActiveInputBeforeAction();
@@ -271,6 +273,7 @@ export function printStaffSlipSheet() {
   document.body.classList.add("printing-staff-slip");
   if (postPrintFn) {
     let printHandled = false;
+    /** @type {number} */
     let fbTimer = null;
     const runPostPrint = () => {
       if (printHandled) return;
@@ -282,6 +285,7 @@ export function printStaffSlipSheet() {
     const onAfterPrint = () => runPostPrint();
     window.addEventListener("afterprint", onAfterPrint);
     hniRequestPrint();
+    /** @param {number} delayMs */
     const schedulePostPrintFallback = (delayMs) => {
       fbTimer = setTimeout(() => {
         if (printHandled) return;

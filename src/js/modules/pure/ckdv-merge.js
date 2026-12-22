@@ -190,7 +190,8 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
   const lUp = Number(lCk?.uploadedAt) || 0, rUp = Number(rCk?.uploadedAt) || 0;
   /** @param {any} it @returns {string} */
   const fullManSig = (it) => `${ckDvSigEx(it)}|${it?.reason || ""}|${it?.excludedBy || ""}|${Number(it?.excludedAt) || 0}`;
-  const pickMeta = (/** @type {any} */ a, /** @type {any} */ b) => {
+  /** @param {any} a @param {any} b */
+  const pickMeta = (a, b) => {
     const fa = fullManSig(a), fb = fullManSig(b);
     if (fa === fb) return a;
     if (rUp !== lUp) return rUp > lUp ? b : a;
@@ -203,7 +204,8 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
 
   const bBaseTokens = (bCk?.pruned && hasFullActiveTokens(bCk)) ? activeTokensOf(bCk) : bItemList.map(ckDvItemToken);
   const bBaseTx = countTokensBy(bBaseTokens, t => t.txH), bBaseSig = countTokensBy(bBaseTokens, sigKey);
-  const buildSideInfo = (/** @type {any} */ side, /** @type {any[]} */ sideAdded, /** @type {(any | null)[]} */ matchArr) => {
+  /** @param {any} side @param {any[]} sideAdded @param {(any | null)[]} matchArr */
+  const buildSideInfo = (side, sideAdded, matchArr) => {
     /** @type {Map<string, number>} */ const restBudget = new Map();
     /** @type {Map<string, number>} */ const sigSpare = new Map();
     if (hasFullActiveTokens(side)) {
@@ -219,7 +221,8 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
   };
   const lInfo = buildSideInfo(lCk, lAlign.addedSide, lAlign.matchedSideByBase);
   const rInfo = buildSideInfo(rCk, rAlign.addedSide, rAlign.matchedSideByBase);
-  const resolveRest = (/** @type {any} */ side, /** @type {ReturnType<typeof buildSideInfo>} */ info, /** @type {(any | null)[]} */ matchArr) => {
+  /** @param {any} side @param {ReturnType<typeof buildSideInfo>} info @param {(any | null)[]} matchArr */
+  const resolveRest = (side, info, matchArr) => {
     const out = new Array(bMan.length).fill(false);
     if (side?.pruned && !hasFullActiveTokens(side)) { bMan.forEach((_, idx) => { if (!matchArr[idx] && !info.prunedDeduped.has(idx)) out[idx] = true; }); return out; }
     [true, false].forEach(preferSig => bMan.forEach((bIt, idx) => {
@@ -263,7 +266,8 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
   /** @type {boolean[]} */ const usedL = new Array(lSorted.length).fill(false);
   /** @type {boolean[]} */ const usedR = new Array(rSorted.length).fill(false);
   /** @type {any[]} */ const combinedAdded = [];
-  const pairAdded = (/** @type {(x: any) => string} */ sigFn) => lSorted.forEach((lIt, li) => {
+  /** @param {(x: any) => string} sigFn */
+  const pairAdded = (sigFn) => lSorted.forEach((lIt, li) => {
     if (usedL[li]) return;
     const sg = sigFn(lIt), ri = rSorted.findIndex((rIt, idx) => !usedR[idx] && sigFn(rIt) === sg);
     if (ri >= 0) { usedL[li] = true; usedR[ri] = true; combinedAdded.push({ ...pickMeta(lIt, rSorted[ri]) }); }
@@ -308,7 +312,8 @@ export function mergeCkDvReportForManager(bCk, lCk, rCk) {
     const out = sanitizeCkDvReportObj(pickR ? rCk : lCk);
     return { ckDvReport: out, anyLocalDiffApplied: JSON.stringify(out) !== JSON.stringify(rCk) };
   }
-  const ckContentKey = (/** @type {any} */ x) => {
+  /** @param {any} x */
+  const ckContentKey = (x) => {
     const s = sanitizeCkDvReportObj(x);
     return s ? JSON.stringify({ ...s, uploadedAt: 0 }) : "";
   };
@@ -389,7 +394,8 @@ export function buildCkTargetInfo(items, excludedItems) {
 export function mapCkClaimsToTarget(claimIds, sourceById, fallbackById, targetInfo, otherClaimedSet, preserveUnknownOpt, pTxSigsOpt) {
   /** @type {string[]} */ const out = [];
   /** @type {Set<string>} */ const seen = new Set();
-  const pickFrom = (/** @type {string[] | undefined} */ cands) => (!cands || !cands.length) ? "" : (cands.find(c => !seen.has(c) && !otherClaimedSet.has(c)) || cands.find(c => !seen.has(c)) || "");
+  /** @param {string[] | undefined} cands */
+  const pickFrom = (cands) => (!cands || !cands.length) ? "" : (cands.find(c => !seen.has(c) && !otherClaimedSet.has(c)) || cands.find(c => !seen.has(c)) || "");
   sanitizeCkClaimList(claimIds).forEach(cid => {
     if (targetInfo.validIds.has(cid)) { if (!seen.has(cid)) { seen.add(cid); out.push(cid); } return; }
     const baseId = cid.split("#")[0], bCands = targetInfo.baseToIds.get(baseId);

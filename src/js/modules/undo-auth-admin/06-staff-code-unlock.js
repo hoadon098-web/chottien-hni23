@@ -11,6 +11,7 @@ import { cloudSyncTimer, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";
 
+/** @param {{ keepValue?: boolean }} [opts] @param {HTMLElement | string} inputElOrId */
 export function resetPwFieldAndEye(inputElOrId, opts) {
   const inp = typeof inputElOrId === "string" ? document.getElementById(inputElOrId) : inputElOrId;
   if (!inp) return;
@@ -26,6 +27,12 @@ export function resetPwFieldAndEye(inputElOrId, opts) {
 // V19.0: giờ (VN) tự khóa sửa ngày hôm nay với tài khoản Nhân viên — phải khớp Rules (82800000 ms = 23h).
 export const STAFF_DAY_CUTOFF_HOUR_VN = 23;
 
+/**
+ * @param {number} year
+ * @param {number} month
+ * @param {number} dayNum
+ * @param {Date} [refDate]
+ */
 export function getStaffDayEditRestriction(year, month, dayNum, refDate) {
   const y = Number(year), mo = Number(month), dy = Number(dayNum);
   if (!Number.isInteger(y) || !Number.isInteger(mo) || !Number.isInteger(dy) || mo < 1 || mo > 12 || dy < 1 || dy > 31) {
@@ -57,6 +64,7 @@ export function getStaffDayEditRestriction(year, month, dayNum, refDate) {
   return { allowed: true, code: "", msg: "" };
 }
 
+/** @param {boolean} silent */
 export function lockStaffSelfEditNow(silent) {
   staffSelfEditCtx.erpCode = "";
   staffSelfEditCtx.mandatoryOpen = false;
@@ -71,6 +79,7 @@ export function lockStaffSelfEditNow(silent) {
     emitSignal("render");
   }
 }
+/** @param {string} mk @param {number | string} dk @param {number} slot */
 export function addStaffPendingSlot(mk, dk, slot) {
   if (!(slot >= 0 && slot <= 8)) return;
   const o = readStaffPendingSlots(); const k = `${mk}/${dk}`;
@@ -79,6 +88,7 @@ export function addStaffPendingSlot(mk, dk, slot) {
   o[k] = arr;
   try { lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "06-staff-code-unlock:214"); }
 }
+/** @param {string | number} dk @param {number[]} [slotsToRemoveOpt] @param {string | number} mk */
 export function clearStaffPendingSlots(mk, dk, slotsToRemoveOpt) {
   const o = readStaffPendingSlots(); const k = `${mk}/${dk}`;
   if (!(k in o)) return;

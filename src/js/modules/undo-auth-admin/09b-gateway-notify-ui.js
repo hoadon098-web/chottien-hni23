@@ -59,6 +59,7 @@ export async function testCloudGatewayFromUI() {
 }
 
 // V21.3: tóm tắt App Check 7 ngày từ /api/health?appcheck=1 — cho biết đã bật bắt buộc được chưa.
+/** @param {any} data */
 export function describeAppCheckStats(data) {
   if (!data || !data.hasAppCheck) return "";
   const st = data.appCheckStats;
@@ -142,6 +143,7 @@ export async function saveGatewayAndNotifyConfigFromUI() {
 
 export async function enableTelegramLookupFromUI() {
   const msgEl = document.getElementById("gwNotifyStatusMsg");
+  /** @param {string} color @param {string} text */
   const setMsg = (color, text) => { if (msgEl) { msgEl.style.color = color; msgEl.textContent = text; } };
   if (!getGatewayPublicConfig().gatewayUrl) {
     setMsg("#b91c1c", "✖ Chưa cài URL Cloud Gateway: điền URL Worker rồi bấm 💾 Lưu cấu hình trước.");
@@ -157,12 +159,12 @@ export async function enableTelegramLookupFromUI() {
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
     const data = await callHniCloudGateway("/api/admin/telegram-webhook", "POST", { storeId });
-    const kbIds = [...(Array.isArray(data.keyboard) ? data.keyboard : []), ...(Array.isArray(data.privateChats) ? data.privateChats.filter(x => !x.main) : [])]
+    const kbIds = [...(Array.isArray(data.keyboard) ? data.keyboard : []), ...(Array.isArray(data.privateChats) ? data.privateChats.filter((/** @type {HniTgChat} */ x) => !x.main) : [])]
       .filter(k => k && k.sent).map(k => String(k.chatId));
     const allPrivate = kbIds.length > 0 && kbIds.every(id => id.charAt(0) !== "-");
     const whereTxt = !kbIds.length ? "Telegram" : (allPrivate ? "chat riêng với bot" : (kbIds.some(id => id.charAt(0) !== "-") ? "nhóm và chat riêng" : "nhóm Telegram"));
-    const tgOkMsg = `✅ Đã bật tra cứu và gửi bảng nút cố định dưới khung chat vào ${whereTxt}${kbIds.length ? ` (ID ${kbIds.join(", ")})` : ""}. Gõ /menu để mở lại bảng nút, hoặc gõ lệnh ${(data.commands || ["/nv", "/ngay", "/help"]).filter(c => c !== "/menu").join(", ")} (vd: /nv An 5).`;
-    const removedGroups = (Array.isArray(data.keyboard) ? data.keyboard : []).filter(k => k && k.removed).map(k => String(k.chatId));
+    const tgOkMsg = `✅ Đã bật tra cứu và gửi bảng nút cố định dưới khung chat vào ${whereTxt}${kbIds.length ? ` (ID ${kbIds.join(", ")})` : ""}. Gõ /menu để mở lại bảng nút, hoặc gõ lệnh ${(data.commands || ["/nv", "/ngay", "/help"]).filter((/** @type {string} */ c) => c !== "/menu").join(", ")} (vd: /nv An 5).`;
+    const removedGroups = (Array.isArray(data.keyboard) ? data.keyboard : []).filter((/** @type {HniTgChat} */ k) => k && k.removed).map((/** @type {HniTgChat} */ k) => String(k.chatId));
     const tgOkMsgFull = removedGroups.length ? `${tgOkMsg} 🔒 Nhóm ${removedGroups.join(", ")} chỉ nhận thông báo (đã gỡ bảng nút tra cứu).` : tgOkMsg;
     if (data.warning) setMsg("#b45309", `${tgOkMsgFull} ⚠️ ${data.warning}`);
     else setMsg("#15803d", tgOkMsgFull);
@@ -174,6 +176,7 @@ export async function enableTelegramLookupFromUI() {
   }
 }
 
+/** @param {string} storeId @param {{ email: string; password: string; displayName: string; mustChangePw: boolean }} payload */
 export async function createAccountViaCloudGateway(storeId, payload) {
   return callHniCloudGateway("/api/admin/create-user", "POST", {
     storeId,
@@ -184,6 +187,7 @@ export async function createAccountViaCloudGateway(storeId, payload) {
   });
 }
 
+/** @param {string} storeId @param {{ uid: string; email?: string; newPassword: string; mustChangePw?: boolean }} payload */
 export async function resetPasswordViaCloudGateway(storeId, payload) {
   return callHniCloudGateway("/api/admin/reset-password", "POST", {
     storeId,
@@ -194,6 +198,7 @@ export async function resetPasswordViaCloudGateway(storeId, payload) {
   });
 }
 
+/** @param {string} [uid] */
 export function openRegionDirectResetPwModal(uid) {
   if (blockIfNotRegion("Đặt lại mật khẩu trực tiếp")) return;
   if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud để đặt lại mật khẩu."); return; }
@@ -273,6 +278,7 @@ export async function sendTestNotificationFromUI() {
   }
 }
 
+/** @param {number} [optDayNum] */
 export async function sendManualEndOfDayNotification(optDayNum) {
   if (blockIfStaffCloudAccount("Gửi báo cáo tổng kết cuối ngày")) return;
   if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước khi gửi báo cáo."); return; }

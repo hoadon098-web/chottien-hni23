@@ -36,6 +36,7 @@ export function onHandoverManagerChange() {
   renderHandoverPreview();
 }
 
+/** @param {number} [sIdx] @param {string} [shiftVal] */
 export function setHandoverStaffShift(sIdx, shiftVal) {
   if (isDayLocked(activeHandoverDay)) { showQuickToast("🔒 Ngày đã khóa sổ — không thể đổi ca!"); return; }
   if (isStaffCloudAccount() && !isStaffSelfEditActiveFor(sIdx)) {
@@ -54,6 +55,7 @@ export function setHandoverStaffShift(sIdx, shiftVal) {
   renderHandoverPreview();
 }
 
+/** @param {string} [shiftVal] */
 export function setAllHandoverStaffShift(shiftVal) {
   if (blockIfStaffCloudAccount("Đổi ca hàng loạt cho tất cả nhân viên")) return;
   if (isDayLocked(activeHandoverDay)) { showQuickToast("🔒 Ngày đã khóa sổ — không thể đổi ca!"); return; }
@@ -164,6 +166,7 @@ export function renderHandoverStaffShiftPicker() {
   }
 }
 
+/** @param {number} dayNum */
 export function buildHandoverRowsData(dayNum) {
   const m = ensureMonth();
   const d = m.days[dayNum];
@@ -183,7 +186,9 @@ export function buildHandoverRowsData(dayNum) {
   const shiftsArr = (Array.isArray(d.staffShifts) && d.staffShifts.length === 9) ? d.staffShifts : Array(9).fill("ca2");
   const activeIndices = getHandoverActiveStaffIndices(dayNum);
 
+  /** @type {{ dateStr: string; timeStr: string; confirmed?: boolean; giver: string; receiver: string; bm: number; dv: number; note: string; shift?: string }[]} */
   const ca1Rows = [];
+  /** @type {{ dateStr: string; timeStr: string; confirmed?: boolean; giver: string; receiver: string; bm: number; dv: number; note: string; shift?: string }[]} */
   const ca2Rows = [];
   activeIndices.forEach(s => {
     // biên bản bàn giao ghi SỐ TIỀN NỘP THỰC TẾ (tiền NV đã kê mệnh giá), không ghi số phải nộp.

@@ -48,6 +48,7 @@ export function renderCloudVersionBanner() {
 
 // V22.1: tầng dưới phát tín hiệu thay vì gọi thẳng (core/signals.js)
 onSignal("cloudVersion", renderCloudVersionBanner);
+/** @param {string} newVer @param {{ manual: boolean }} [opts] */
 export async function performAutoUpdate(newVer, opts) {
   const manual = !!(opts && opts.manual);
   if (autoUpdateBusy) return;

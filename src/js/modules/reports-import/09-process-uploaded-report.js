@@ -34,6 +34,7 @@ import { commitImportPayload } from "./17-import-commit-rows-p2.js";
 
 // Tài khoản Nhân viên nạp báo cáo: chỉ nạp phần của chính NV đó; không có phần của mình thì lưu thành báo cáo chung
 // (và danh sách thẻ / CCQ chung) để NV khác tự lấy. Không đụng số của NV khác.
+/** @param {HniImportPayload} payload @param {HniMonth} m */
 export function commitStaffUploadedReport(payload, m) {
   const { day, type, knownSums, knownMatchedRows, unknownList, knownCardItems, cardPoolItems, knownCcqItems } = payload;
   const myIdx = getActiveStaffSelfEditIdx(getMonthKey(), day);
@@ -45,9 +46,10 @@ export function commitStaffUploadedReport(payload, m) {
   const hasMyData = (type === "erp")
     ? (Math.round(Number(knownSums.erp[myIdx]) || 0) !== 0)
     : (type === "card")
-      ? (CARD_RULES.some(r => Math.round(Number(knownSums[r.key][myIdx]) || 0) !== 0) || knownCardItems.some(it => it.staffIdx === myIdx))
-      : ((Math.round(Number(knownSums.dv098[myIdx]) || 0) !== 0) || (Math.round(Number(knownSums.bank[myIdx]) || 0) !== 0) || knownCcqItems.some(it => it.hintStaffIdx === myIdx || it.hintStaffIdx < 0));
+      ? (CARD_RULES.some(r => Math.round(Number(knownSums[r.key][myIdx]) || 0) !== 0) || knownCardItems.some((it) => it.staffIdx === myIdx))
+      : ((Math.round(Number(knownSums.dv098[myIdx]) || 0) !== 0) || (Math.round(Number(knownSums.bank[myIdx]) || 0) !== 0) || knownCcqItems.some((it) => it.hintStaffIdx === myIdx || it.hintStaffIdx < 0));
 
+  /** @param {HniDay} dd */
   const saveSharedDraftIfPresent = (dd) => {
     if (!payload.sharedReportDraft || !payload.sharedReportDraft.text || !dd) return false;
     if (!dd.sharedReports || typeof dd.sharedReports !== "object") dd.sharedReports = {};
@@ -120,10 +122,18 @@ export function commitStaffUploadedReport(payload, m) {
   return;
 }
 
+/**
+ * @param {HniCkDvReport} oldRep
+ * @param {{ ok: boolean; error?: string; total?: number; count?: number; items?: HniBankTxn[]; excludedItems?: HniBankTxn[]; excludedTotal?: number }} parsed
+ * @param {number} day
+ * @param {string} targetMk
+ * @param {HniDay} d
+ */
 function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
   let mergePreUndoEntry = null;
   const mergePreDaySnap = d.undoSnapshot || null;
-  let fixRes = { removed: 0, removedAmt: 0, claimFix: 0, changedSlots: [] };
+  /** @type {{ removed: number; removedAmt: number; claimFix: number; changedSlots: number[] }} */
+    let fixRes = { removed: 0, removedAmt: 0, claimFix: 0, changedSlots: [] };
   let dedupeMutated = false;
   if (countCkDvTxDuplicates(oldRep.items) || (Array.isArray(oldRep.excludedItems) && ckUniqExclByRef(oldRep.excludedItems).length !== oldRep.excludedItems.length)) {
     const undoTopBefore = undoHistoryStack[undoHistoryStack.length - 1];
@@ -141,11 +151,15 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
       mergePreUndoEntry = null;
     }
   }
+  /** @param {HniBankTxn[]} newArr @param {HniBankTxn[]} oldArr */
   const unionBy = (oldArr, newArr) => {
-    const out = oldArr.slice(); const cnt = {};
+    const out = oldArr.slice();
+    /** @type {Record<string, number>} */
+    const cnt = {};
     oldArr.forEach(it => { const b = ckItemTxKey(it); cnt[b] = (cnt[b] || 0) + 1; });
+    /** @type {Record<string, number>} */
     const seenNew = {}; let added = 0;
-    newArr.forEach(it => {
+    newArr.forEach((it) => {
       const b = ckItemTxKey(it); seenNew[b] = (seenNew[b] || 0) + 1;
       const isNew = b.startsWith("R|") ? (!cnt[b] && seenNew[b] === 1) : (seenNew[b] > (cnt[b] || 0));
       if (isNew) { out.push(it); added++; }
@@ -165,7 +179,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
       }
     });
   }
-  const parsedItemsActive = parsed.items.filter(it => {
+  const parsedItemsActive = parsed.items.filter((it) => {
     const tk = ckItemTxKey(it);
     if (prevExclKeys.has(tk)) return false;
     if (prunedTxSet && tk.startsWith("R|") && prunedTxSet.has(ckDvHash12(tk))) return false;
@@ -216,7 +230,9 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
   return { done: false, mergedItems: u1.out, mergedExcl: u2.out, addedCount: u1.added, mergePreUndoEntry, changedSlots: fixRes.changedSlots || [] };
 }
 
+/** @param {HniDay} d @param {HniCkDvReport} oldRep @param {HniBankTxn[]} mergedItems */
 function reconcileCkClaimsOnReplace(d, oldRep, mergedItems) {
+  /** @type {number[]} */
   const ckChangedSlots = [];
   if (!oldRep || !Array.isArray(d.ckClaims)) return ckChangedSlots;
   const oldIdMap = buildCkItemIdMap(oldRep.items || []);
@@ -230,7 +246,7 @@ function reconcileCkClaimsOnReplace(d, oldRep, mergedItems) {
   for (let s = 0; s < 9; s++) {
     const prevList = Array.isArray(d.ckClaims[s]) ? d.ckClaims[s] : [];
     let dropAmt = 0;
-    d.ckClaims[s] = prevList.filter(id => {
+    d.ckClaims[s] = prevList.filter((id) => {
       const keep = newAmtById.has(id) && newAmtById.get(id) === oldAmtById.get(id);
       if (!keep) dropAmt += oldAmtById.get(id) || 0;
       return keep;
@@ -244,6 +260,7 @@ function reconcileCkClaimsOnReplace(d, oldRep, mergedItems) {
 }
 
 // Nạp báo cáo CK DV ngân hàng (dùng chung cả ca): gộp với báo cáo đã có hoặc thay hẳn (Quản lý chọn), ghi ngày, báo kết quả đối chiếu.
+/** @param {number} day @param {string[]} lines */
 export async function commitCkDvBankReport(day, lines) {
   const targetMk = (uploadContext && uploadContext.targetMk) || getMonthKey();
   if (getMonthKey() !== targetMk) {
@@ -270,7 +287,7 @@ export async function commitCkDvBankReport(day, lines) {
   if (oldRep && !isStaffCloudAccount()) {
     const isPrunedOld = !!oldRep.pruned;
     const oldSummary = isPrunedOld
-      ? `tổng ${fmt(oldRep.total)}đ • ${parseInt(oldRep.count, 10) || oldRep.items.length} GD (đã nén chi tiết cũ) — ${oldRep.fileName || ""}`
+      ? `tổng ${fmt(oldRep.total)}đ • ${Math.trunc(Number(oldRep.count)) || oldRep.items.length} GD (đã nén chi tiết cũ) — ${oldRep.fileName || ""}`
       : `${oldRep.items.length} GD — ${oldRep.fileName || ""}`;
     const prunedWarn = isPrunedOld
       ? `\n⚠️ Lưu ý: dữ liệu chi tiết tháng cũ đã được nén gọn — [Gộp thêm] sẽ cộng thêm khoản mới lên trên tổng ${fmt(oldRep.total)}đ cũ; nếu chọn [Thay hẳn] sẽ XÓA tổng cũ để thay bằng file mới.`
@@ -301,7 +318,8 @@ export async function commitCkDvBankReport(day, lines) {
   parsed.excludedItems = ckUniqByRef(parsed.excludedItems || []);
   let mergedItems = parsed.items, mergedExcl = parsed.excludedItems || [], addedCount = parsed.items.length;
   let mergePreUndoEntry = null;
-  let ckChangedSlots = [];
+  /** @type {number[]} */
+    let ckChangedSlots = [];
   if (mergeMode) {
     const res = mergeCkDvIntoOldReport(day, targetMk, d, latestOldRep, parsed);
     if (res.done) return;
@@ -316,10 +334,11 @@ export async function commitCkDvBankReport(day, lines) {
     saveDayUndoSnapshot(day, "Báo cáo CK DV (Ghi có)");
   }
   if (!mergeMode) ckChangedSlots = reconcileCkClaimsOnReplace(d, latestOldRep, mergedItems);
+  /** @param {HniBankTxn[]} arr */
   const sumAmt = arr => clampImportMoneyInt(arr.reduce((a, it) => a + clampImportMoneyInt(it.amount), 0));
   const keepPrunedBase = !!(mergeMode && latestOldRep && latestOldRep.pruned);
   const prunedBaseTotal = keepPrunedBase ? Math.max(0, clampImportMoneyInt(latestOldRep.total) - sumAmt(latestOldRep.items || [])) : 0;
-  const prunedBaseCount = keepPrunedBase ? Math.max(0, (parseInt(latestOldRep.count, 10) || 0) - (latestOldRep.items || []).length) : 0;
+  const prunedBaseCount = keepPrunedBase ? Math.max(0, (Math.trunc(Number(latestOldRep.count)) || 0) - (latestOldRep.items || []).length) : 0;
   parsed.total = clampImportMoneyInt(prunedBaseTotal + sumAmt(mergedItems));
   parsed.count = prunedBaseCount + mergedItems.length;
   parsed.items = mergedItems;

@@ -29,7 +29,7 @@ export function planCloudPushBatch(pushCtx, dirtyMetas, dirtyDays, pendingResetS
   const txMetas = [];
   /** @type {CloudDirtyDayItem[]} */
   const txDays = [];
-  pushCtx.pendingResets.forEach((/** @type {string} */ rmk) => {
+  pushCtx.pendingResets.forEach((rmk) => {
     Object.assign(pushCtx.batchUpdates, buildMonthClearUpdates(rmk));
   });
   dirtyMetas.forEach((item) => {

@@ -26,6 +26,7 @@ import { firebaseSdk } from "../core/app-globals.js";
 
 // ==================== TRẠNG THÁI TỪNG MÁY TRÊN CLOUD (mục 25) ====================
 export function countUnsyncedDaysThisMonth() {
+  /** @type {number[]} */
   const out = [];
   try {
     const mk = getMonthKey();
@@ -147,6 +148,7 @@ export function stopDeviceStatusReporter() {
   }
 }
 
+/** @param {string} storeId */
 export function startDeviceStatusReporter(storeId) {
   stopDeviceStatusReporter();
   if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return;
@@ -200,6 +202,7 @@ export function startDeviceStatusReporter(storeId) {
 }
 
 // V20.1: ghi lần đăng nhập/vào app cuối của tài khoản (Admin xem ở Cấu hình & Phân quyền). Lỗi (Rules cũ) thì bỏ qua.
+/** @param {string} storeId */
 export function recordLastLogin(storeId) {
   try {
     if (!fbDb || !cloudUser || !cloudUser.uid || !cloudUser.email || !firebaseSdk()) return;
@@ -210,6 +213,7 @@ export function recordLastLogin(storeId) {
   } catch (e) { swallow(e, "03-device-presence:207"); }
 }
 
+/** @param {string} cid @param {HniActiveSession} rec @param {number} [nowMsOpt] */
 export function isDeviceRecordOnline(cid, rec, nowMsOpt) {
   if (!rec || typeof rec !== "object" || !rec.by) return false;
   const selfOnline = typeof cloudUser !== "undefined" && cloudUser && cloudUser.email
@@ -225,6 +229,7 @@ export function isDeviceRecordOnline(cid, rec, nowMsOpt) {
   return (adjNow - at) <= DEVICE_ONLINE_TTL_MS;
 }
 
+/** @param {string} tabStr @param {string} [monthStr] */
 export function formatDeviceTabLabel(tabStr, monthStr) {
   const s = String(tabStr || "").trim();
   if (/^day-\d+$/.test(s)) return `Ngày ${s.slice(4)}${monthStr ? " (" + monthStr + ")" : ""}`;
@@ -234,6 +239,7 @@ export function formatDeviceTabLabel(tabStr, monthStr) {
   return s || (monthStr ? `Tháng ${monthStr}` : "Chưa rõ màn hình");
 }
 
+/** @param {number} ts @param {number} nowMsOpt */
 export function formatRelativeSessionTime(ts, nowMsOpt) {
   const t = Number(ts || 0);
   if (!(t > 0)) return "không rõ";
@@ -249,8 +255,10 @@ export function formatRelativeSessionTime(ts, nowMsOpt) {
   return new Date(t).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
+/** @param {number} [nowMsOpt] */
 export function getActiveSessionsSummary(nowMsOpt) {
   const adjNow = (Number(nowMsOpt) > 0 ? Number(nowMsOpt) : (Date.now() + (Number(typeof cloudServerTimeOffsetMs !== "undefined" ? cloudServerTimeOffsetMs : 0) || 0)));
+  /** @type {Record<string, any>} */
   const entries = {};
   Object.keys(activeDevicesMap || {}).forEach(cid => {
     if (activeDevicesMap[cid] && typeof activeDevicesMap[cid] === "object") {
@@ -282,9 +290,10 @@ export function getActiveSessionsSummary(nowMsOpt) {
       app: getAppVersion()
     };
   }
+  /** @type {Record<string, number>} */
   const roleRank = { region: 0, manager: 1, staff: 2 };
-  const onlineList = [];
-  const offlineList = [];
+  /** @type {HniActiveSession[]} */ const onlineList = [];
+  /** @type {HniActiveSession[]} */ const offlineList = [];
   const uniqueAccounts = new Set();
   const roleCounts = { region: 0, manager: 0, staff: 0, other: 0 };
   Object.keys(entries).forEach(cid => {
@@ -331,11 +340,13 @@ export function stopActiveDevicesWatcher() {
   refreshActiveSessionsUI({ skipChipUpdate: true });
 }
 
+/** @param {string} storeId */
 export function startActiveDevicesWatcher(storeId) {
   stopActiveDevicesWatcher();
   const r = (typeof getCloudRole === "function") ? getCloudRole() : "";
   if (!fbDb || !cloudUser || (r !== "manager" && r !== "region")) return;
   setActiveDevicesRef(fbDb.ref(`stores/${storeId}/devices`));
+  /** @param {any} sn */
   const handleUpsert = (sn) => {
     if (!sn || !sn.key) return;
     const v = sn.val();
@@ -363,10 +374,11 @@ export function startActiveDevicesWatcher(storeId) {
   refreshActiveSessionsUI();
 }
 
+/** @param {{ skipChipUpdate: boolean }} [opts] */
 export function refreshActiveSessionsUI(opts) {
   const skipChipUpdate = !!(opts && opts.skipChipUpdate);
   const canView = !!(typeof cloudUser !== "undefined" && cloudUser && typeof isStaffCloudAccount === "function" && !isStaffCloudAccount());
-  const sum = canView ? getActiveSessionsSummary() : { onlineList: [], offlineList: [], onlineDeviceCount: 0, uniqueAccountCount: 0, roleCounts: { region: 0, manager: 0, staff: 0 } };
+  const sum = canView ? getActiveSessionsSummary() : { onlineList: /** @type {HniActiveSession[]} */ ([]), offlineList: /** @type {HniActiveSession[]} */ ([]), onlineDeviceCount: 0, uniqueAccountCount: 0, roleCounts: { region: 0, manager: 0, staff: 0 } };
   const ddCnt = document.getElementById("lblDdOnlineCnt");
   if (ddCnt) ddCnt.textContent = String(sum.onlineDeviceCount);
   const btnCnt = document.getElementById("lblCloudBtnOnlineCnt");
@@ -410,12 +422,14 @@ export function refreshActiveSessionsUI(opts) {
   }
 }
 
+/** @param {string} storeId */
 export async function cleanupOldDeviceRecords(storeId) {
   if (deviceCleanupDone || !fbDb || !cloudUser || isRealStaffAccount()) return;
   setDeviceCleanupDone(true);
   try {
     const all = (await fbDb.ref(`stores/${storeId}/devices`).once("value")).val() || {};
     const cutoff = Date.now() - 7 * 86400000;
+    /** @type {Record<string, any>} */
     const upd = {};
     Object.keys(all).forEach(cid => {
       if (cid === HNI_DEVICE_ID) return;
@@ -425,6 +439,7 @@ export async function cleanupOldDeviceRecords(storeId) {
     if (Object.keys(upd).length) await fbDb.ref(`stores/${storeId}/devices`).update(upd);
   } catch (err) { console.warn("Không dọn được danh sách máy cũ:", err && err.message ? err.message : err); }
 }
+/** @param {number} dayNum */
 export async function finishDayDeviceCheck(dayNum) {
   try {
     if (!fbDb || !cloudUser || isRealStaffAccount()) return true;
@@ -432,6 +447,7 @@ export async function finishDayDeviceCheck(dayNum) {
     const all = (await fbDb.ref(`stores/${storeId}/devices`).once("value")).val() || {};
     const mk = getMonthKey();
     const now = Date.now();
+    /** @type {string[]} */
     const lines = [];
     Object.keys(all).forEach(cid => {
       const v = all[cid] || {};

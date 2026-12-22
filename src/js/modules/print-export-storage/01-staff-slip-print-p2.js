@@ -77,6 +77,7 @@ export function onStaffSlipNoteChange() {
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   safeRenderApp();
 }
+/** @param {number} [dayNum] @param {number} [staffIdx] */
 export function openStaffSlipModal(dayNum, staffIdx) {
   if (isStaffCloudAccount() && !isStaffSelfEditActiveFor(staffIdx)) {
     uiAlert("🔒 Bạn chỉ được xem và in phiếu chốt tiền của chính mình!");
@@ -166,7 +167,7 @@ export function exportStaffSlipExcel() {
     if (it.isSub) { rowsXml += `<Row>${xmlCell("", "String", "SubRow")}${xmlCell(it.label, "String", "SubRow")}${xmlCell("", "String", "SubRow")}${xmlCell(it.amount, "Number", "SubN")}</Row>`; return; }
     stt++;
     rowsXml += `<Row>${xmlCell(stt, "Number", "C")}${xmlCell(it.label)}${xmlCell("", "String", "C")}${xmlCell(it.amount, "Number", "N")}</Row>`;
-    (it.details || []).forEach(x => { rowsXml += `<Row>${xmlCell("", "String", "C")}${xmlCell("   ↳ " + x.text)}${xmlCell("", "String", "C")}${xmlCell(x.amount, "Number", "N")}</Row>`; });
+    (it.details || []).forEach((/** @type {HniSlipDetail} */ x) => { rowsXml += `<Row>${xmlCell("", "String", "C")}${xmlCell("   ↳ " + x.text)}${xmlCell("", "String", "C")}${xmlCell(x.amount, "Number", "N")}</Row>`; });
   });
   rowsXml += `<Row>${xmlCell("", "String", "SubRow")}${xmlCell("Tiền mặt Dịch vụ (DV 098) phải nộp", "String", "SubRow")}${xmlCell("", "String", "SubRow")}${xmlCell(info.dvCash, "Number", "SubN")}</Row>`;
   rowsXml += `<Row>${xmlCell("", "String", "Tot")}${xmlCell("TỔNG TIỀN MẶT PHẢI NỘP (CHỐT CA)", "String", "Tot")}${xmlCell("", "String", "Tot")}${xmlCell(info.staffChot, "Number", "TotN")}</Row>`;

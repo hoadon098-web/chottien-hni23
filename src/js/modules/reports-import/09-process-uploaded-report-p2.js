@@ -34,9 +34,10 @@ export async function processUploadedReportInner() {
   const targetMk = (uploadContext && uploadContext.targetMk) || getMonthKey();
   if (getMonthKey() !== targetMk) { setLastUploadCommitOutcome("cancelled"); return; }
   const { day, type } = uploadContext;
-  const lines = raw.split(/\r\n?|\n/).filter(l => l.trim());
+  const lines = raw.split(/\r\n?|\n/).filter((/** @type {string} */ l) => l.trim());
 
   // Cảnh báo nếu ngày phát hiện trong báo cáo KHÁC ngày đang mở trên bảng hoặc là báo cáo cộng dồn nhiều ngày
+  /** @param {{ day: number; month: number; year: number }} dt */
   const fmtD = (dt) => `${String(dt.day).padStart(2, "0")}/${String(dt.month).padStart(2, "0")}/${dt.year}`;
   const detectedDt = detectReportDateFromText(lines, uploadContext.fileName);
   const hasDateMismatch = !!(detectedDt && (detectedDt.day !== day || detectedDt.month !== currentMonth || detectedDt.year !== currentYear));
@@ -90,24 +91,26 @@ export async function processUploadedReportInner() {
     await commitCkDvBankReport(day, lines); return;
   }
   let knownMatchedRows = 0;
+  /** @type {Record<string, any>} */
   const unknownMap = {};
 
+  /** @param {Partial<HniUnknownStaff>} info */
   function getOrCreateUnknown(info) {
     if (!unknownMap[info.key]) {
       const values = type === "erp" ? { erp: 0 }
         : type === "bccs" ? { dv098: 0, bank: 0 }
-        : CARD_RULES.reduce((acc, r) => { acc[r.key] = 0; return acc; }, {});
+        : CARD_RULES.reduce((acc, r) => { acc[r.key] = 0; return acc; }, /** @type {Record<string, number>} */ ({}));
       unknownMap[info.key] = { ...info, values, total: 0, rowCount: 0, items: [] };
     }
     return unknownMap[info.key];
   }
 
   let knownSums = {};
-  let knownCardItems = [];
-  let cardPoolItems = [];
-  let knownCcqItems = [];
+  /** @type {HniCardItem[]} */ let knownCardItems = [];
+  /** @type {HniCardPoolItem[]} */ let cardPoolItems = [];
+  /** @type {HniCcqItem[]} */ let knownCcqItems = [];
   const bccsInfo = { userHeaders: 0, fileTotal: 0, dv: 0, bank: 0 }; // nhận diện BCCS tổng cửa hàng (không chia theo NV)
-  let fileReportedTotal = null;
+  /** @type {number | null} */ let fileReportedTotal = null;
   let hasBankInFile = false; // chỉ dùng cho BCCS: file có mục BankPlus không
 
   // Ngữ cảnh dùng chung cho 3 bộ đọc dòng báo cáo (ERP / thẻ / BCCS): kết quả cộng dồn ghi ngược về biến bên trên.
@@ -136,6 +139,7 @@ export async function processUploadedReportInner() {
     const dd = m.days[day];
     let curDv = 0, curBank = 0;
     if (dd && dd.vals) for (let s = 0; s < 9; s++) { curDv += Math.round(Number(dd.vals.dv098?.[s]) || 0); curBank += Math.round(Number(dd.vals.bank?.[s]) || 0); }
+    /** @param {string} label @param {number} f @param {number} c */
     const line1 = (label, f, c) => `• ${label}: file ${fmt(f)} — các NV đang có ${fmt(c)} → ` + (f === c ? "✅ KHỚP" : `⚠️ LỆCH ${c - f > 0 ? "+" : ""}${fmt(c - f)}`);
     let cmp = "";
     if (bccsInfo.dv || bccsInfo.bank || bccsInfo.fileTotal) {
@@ -186,6 +190,7 @@ export async function processUploadedReportInner() {
     uiAlert("Không khớp được nhân sự nào trong bảng NHÂN SỰ và cũng không phát hiện nhân sự mới. Kiểm tra lại dữ liệu nạp.");
   }
 }
+/** @param {File} file @param {boolean} forceAutoImport */
 export async function processReportFileObject(file, forceAutoImport) {
   if (!file) return false;
   const logEl = document.getElementById("modalLog");

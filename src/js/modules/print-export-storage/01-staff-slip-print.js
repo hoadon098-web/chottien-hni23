@@ -35,12 +35,19 @@ export function onStaffSlipManagerChange() {
 }
 
 // phiếu cá nhân in TỪNG KHOẢN phát sinh (không gộp)
+/**
+ * @param {HniMonth} m
+ * @param {HniDay} d
+ * @param {number} dayNum
+ * @param {number} staffIdx
+ */
 export function getStaffSlipBccsLines(m, d, dayNum, staffIdx) {
   const txt = d && d.sharedReports && d.sharedReports.bccs && d.sharedReports.bccs.text;
   if (!txt) return [];
   const lines = String(txt).split(/\r?\n/);
   let hdr = null, cur = -2;
   const out = [];
+  /** @param {string[]} cols @param {RegExp} re */
   const findCol = (cols, re) => cols.findIndex(c => re.test(normalizeStr(c || "").trim()));
   for (const line of lines) {
     const cols = line.split("\t");
@@ -69,6 +76,7 @@ export function getStaffSlipBccsLines(m, d, dayNum, staffIdx) {
     if (!/^\d+(\.0+)?$/.test(c0)) continue;
     const code = String(cols[hdr.code] || "").trim();
     if (!code) continue;
+    /** @param {number} i */
     const pick = (i) => (i >= 0 ? parseNumberVN(cols[i]) : NaN);
     let amt = pick(hdr.vat);
     if (isNaN(amt)) amt = pick(hdr.tot);
@@ -82,6 +90,7 @@ export function getStaffSlipBccsLines(m, d, dayNum, staffIdx) {
   }
   return out;
 }
+/** @param {HniDay} d @param {string} key @param {number} staffIdx */
 export function getStaffSlipCardLines(d, key, staffIdx) {
   const items = Array.isArray(d.cardItems) ? d.cardItems : [];
   return items.filter(it => it && it.key === key && Number(it.staffIdx) === staffIdx).map(it => {
@@ -90,6 +99,7 @@ export function getStaffSlipCardLines(d, key, staffIdx) {
     return { text: parts.length ? parts.join(" • ") : (String(it.detail || "").slice(0, 80) || "Giao dịch"), amount: Math.round(Number(it.amount) || 0) };
   });
 }
+/** @param {HniDay} d @param {number} staffIdx */
 export function getStaffSlipCkLines(d, staffIdx) {
   const ids = Array.isArray(d.ckClaims) && Array.isArray(d.ckClaims[staffIdx]) ? d.ckClaims[staffIdx] : [];
   return ids.map(id => findCkItemById(d, id)).filter(Boolean).map(it => ({
@@ -98,6 +108,7 @@ export function getStaffSlipCkLines(d, staffIdx) {
   }));
 }
 
+/** @param {number} dayNum @param {number} staffIdx */
 export function buildStaffSlipData(dayNum, staffIdx) {
   const m = ensureMonth();
   const d = m.days[dayNum];
@@ -107,6 +118,7 @@ export function buildStaffSlipData(dayNum, staffIdx) {
   const cardItems = Array.isArray(d.cardItems) ? d.cardItems : [];
   const cardKeySet = new Set(CARD_RULES.map(r => r.key));
 
+  /** @type {HniSlipItem[]} */
   const bmItems = [];
   BM_ROWS.forEach(r => {
     const val = Math.round(Number(d.vals?.[r.key]?.[staffIdx]) || 0);
@@ -132,11 +144,12 @@ export function buildStaffSlipData(dayNum, staffIdx) {
     });
   }
 
+  /** @type {HniSlipItem[]} */
   const dvItems = [];
   DV_ROWS.forEach(r => {
     const val = Math.round(Number(d.vals?.[r.key]?.[staffIdx]) || 0);
     if (val === 0) return;
-    let details = [];
+    /** @type {{ text: string; amount: number }[]} */ let details = [];
     if (r.key === "ck_dv") details = getStaffSlipCkLines(d, staffIdx);
     else if (cardKeySet.has(r.key)) details = getStaffSlipCardLines(d, r.key, staffIdx);
     else if (r.key === "dv098") details = getStaffSlipBccsLines(m, d, dayNum, staffIdx).filter(x => !x.bank);
@@ -147,10 +160,11 @@ export function buildStaffSlipData(dayNum, staffIdx) {
   });
 
   const onlyNonZero = true; // phiếu NV chỉ in các mệnh giá có số tờ
+  /** @type {{ denom: number; qty: number; subtotal: number }[]} */
   const denoms = [];
   let totalBills = 0;
   DENOMS.forEach((den, k) => {
-    const qty = Math.max(0, parseInt(d.staffDenoms?.[staffIdx]?.[k], 10) || 0);
+    const qty = Math.max(0, Math.trunc(Number(d.staffDenoms?.[staffIdx]?.[k])) || 0);
     totalBills += qty;
     if (!onlyNonZero || qty > 0) {
       denoms.push({ denom: den, qty, subtotal: den * qty });
@@ -163,7 +177,9 @@ export function buildStaffSlipData(dayNum, staffIdx) {
   const slipNote = (document.getElementById("ssNoteInp")?.value || "").trim();
 
   // mỗi khoản 1 dòng, chỉ ghi tên mục + số tiền (không ghi mã); nếu chi tiết không khớp tổng thì giữ 1 dòng tổng
+  /** @param {HniSlipItem[]} arr */
   const flatten = (arr) => {
+    /** @type {HniSlipItem[]} */
     const out = [];
     arr.forEach(it => {
       const det = Array.isArray(it.details) ? it.details : [];
@@ -232,7 +248,7 @@ export function renderStaffSlipPreview() {
           <td class="u-ta-center">${stt}</td>
           <td class="u-ta-left">${escXml(it.label)}</td>
           <td class="u-ta-right ${it.key === "dv098" && !it.split ? "u-fw-700" : "u-fw-400"}">${fmt(it.amount)}</td>
-        </tr>${(it.details || []).map(x => `<tr class="ss-detail-row"><td></td><td class="u-ta-left_pl-14px_fs-10px_c-334155">↳ ${escXml(x.text)}</td><td class="u-ta-right_fs-10px_c-334155">${fmt(x.amount)}</td></tr>`).join("")}`;
+        </tr>${(it.details || []).map((/** @type {HniSlipDetail} */ x) => `<tr class="ss-detail-row"><td></td><td class="u-ta-left_pl-14px_fs-10px_c-334155">↳ ${escXml(x.text)}</td><td class="u-ta-right_fs-10px_c-334155">${fmt(x.amount)}</td></tr>`).join("")}`;
       }).join("")
     : `<tr><td colspan="3" class="u-ta-center_fs-italic_c-475569">Không có phát sinh Dịch vụ (DV 098) trong ca</td></tr>`;
 

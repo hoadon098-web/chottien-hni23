@@ -27,6 +27,7 @@ import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js
 import { clearSingleStaffInDayObj, closeClearDataModal, getDefaultDayNumForClearModal } from "./07-close-clear-data-modal.js";
 import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
 
+/** @param {number} dayNum @param {number} sIdx */
 export function doesStaffHaveAnyDayDataFull(dayNum, sIdx) {
   const dayN = parseStrictIntIndex(dayNum), sN = parseStrictIntIndex(sIdx);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31 || !Number.isInteger(sN) || sN < 0 || sN > 8) return false;
@@ -46,6 +47,7 @@ export function doesStaffHaveAnyDayDataFull(dayNum, sIdx) {
   return false;
 }
 
+/** @param {number} selectedDay @param {number} selectedStaffIdx */
 export function populateClearDataDropdowns(selectedDay, selectedStaffIdx) {
   const m = ensureMonth();
   const maxD = new Date(currentYear, currentMonth, 0).getDate();
@@ -68,6 +70,7 @@ export function populateClearDataDropdowns(selectedDay, selectedStaffIdx) {
   populateClearStaffOptions(dayVal, selectedStaffIdx);
 }
 
+/** @param {number} dayNum @param {number} keepStaffIdx */
 export function populateClearStaffOptions(dayNum, keepStaffIdx) {
   const m = ensureMonth();
   const scope = document.getElementById("clearStaffScopeSel")?.value || "day";
@@ -106,6 +109,7 @@ export function populateClearStaffOptions(dayNum, keepStaffIdx) {
   setHtml(stSel, opts.map(o => `<option value="${o.idx}" ${o.idx === curVal ? "selected" : ""}>${escXml(o.label)}</option>`).join(""));
 }
 
+/** @param {string} mode @param {number} [optDay] @param {number} [optStaffIdx] */
 export function openClearDataModal(mode, optDay, optStaffIdx) {
   if (blockIfStaffCloudAccount("Xóa dữ liệu ngày / nhân viên")) return;
   flushActiveInputBeforeAction();
@@ -119,6 +123,7 @@ export function openClearDataModal(mode, optDay, optStaffIdx) {
   document.getElementById("clearDataModal").classList.add("open");
 }
 
+/** @param {string} tab */
 export function switchClearDataTab(tab) {
   setActiveClearDataTab((tab === "day") ? "day" : "staff");
   const bStaff = document.getElementById("btnClearTabStaff");
@@ -329,6 +334,7 @@ export function executeClearDataAction() {
     }
 
     // Xóa 1 nhân viên trên tất cả các ngày chưa khóa trong tháng
+    /** @type {number[]} */
     const targetDays = [];
     for (let di = 1; di <= maxD; di++) {
       if (doesStaffHaveAnyDayDataFull(di, sIdx) && !(m.days && hasOwn(m.days, String(di)) && m.days[di] && m.days[di].locked)) {
