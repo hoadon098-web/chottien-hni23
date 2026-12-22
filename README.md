@@ -113,7 +113,21 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Kiểm tra **Firebase Console → Authentication → Settings → Authorized domains** có `chottien.hni23.workers.dev` và `hni23.netlify.app`, đồng thời tắt **User actions → Enable create (sign-up)** khi đã vận hành tạo/đặt lại tài khoản qua Cloudflare Worker Gateway.
 2. **Firebase App Check (tùy chọn, tương thích ngược):**
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
-   - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`.
+   - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`. **Từ V22.5, trước khi Enforce Realtime Database phải** thêm `"appCheckEnforced": true` vào `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; thiếu bước này thì app kết nối trước khi có mã App Check và bị từ chối.
+
+## Điểm mới V22.5
+
+Bản tăng tốc đăng nhập và tải lại trang (không đổi cách tính tiền, không đổi dữ liệu trên Cloud):
+
+- **Mở app ngay khi máy chủ xác nhận quyền:** máy đã có số tháng này của đúng tài khoản và đúng vai trò thì vào bảng luôn (`onCloudAuthenticated` có thêm `onReady`), số mới tải và gộp ở nền. Trong lúc gộp, mọi thay đổi nằm trong hàng chờ, gộp xong mới đẩy (`cloudMergeHolds`), nên vẫn đúng thứ tự "tải về gộp trước, đẩy lên sau".
+- **Chỉ tải tháng hiện tại:** trước đây lần nào mở cũng tải 3 tháng. Tháng khác tải từ Cloud khi mở xem lần đầu trong phiên (`cloud-sync/10b-month-on-demand.js`, tín hiệu `cloudMonthNeeded`). Tháng cũ đã có trên máy vẫn giữ để xem khi mất mạng. Cloud chưa có tháng này (đầu tháng mới) thì vẫn đọc 3 tháng gần nhất để chép nhân sự.
+- **Tự lấy tồn cuối tháng trước** và hộp hỏi nhân sự đầu tháng lấy bản Cloud mới nhất của tháng trước trước khi tính / so sánh. Không tải được thì hỏi lại trước khi dùng số trên máy.
+- **Đọc cùng lúc:** các nhánh và các ngày đọc song song thay vì nối đuôi. Quản lý bỏ 2 nhánh bản chiếu cho NV (`dayPublic`, `daySlots`).
+- **App Check không còn chặn kết nối dữ liệu:** xin mã sau khi đã kết nối. Khi bật **Enforce** phải đặt `"appCheckEnforced": true` trong `src/config/cloud-config.json` và phát hành **trước** (xem mục App Check ở trên).
+- **Điện thoại / Safari:** bỏ bước tải khung đăng nhập popup của Google (`apis.google.com`) mà app không dùng (`skipFirebaseAuthPopupFrame`).
+- **Mạng chậm thì tự kết nối lại** (sau 1,5 / 3 / 6 / 12 / 30 giây), nối được là tự vào app. Quyền đã xác nhận mà số tải lâu quá 6 giây thì vẫn mở app và tải tiếp, không ngắt đồng bộ như trước.
+- **Đo trên máy thử** (dữ liệu giả 22 ngày/tháng, trễ mạng 60 ms mỗi lượt đọc): Nhân viên 5,9 → 0,9 giây; trễ 150 ms: 6,3 → 1,6 giây. Quản lý khi App Check mất 2 giây: 2,7 → 0,7 giây.
+- Unit test mới: `tests/m9-fast-login.test.js`.
 
 ## Điểm mới V22.4
 
@@ -150,17 +164,6 @@ Bản giảm dung lượng và dọn mã (không đổi dữ liệu, không đ�
     - trạng thái chỉ có khi đang thao tác (kéo thả file, ô đang sửa công thức, trạng thái Cloud…).
   - Thử bỏ hàng loạt đã làm sai màu nút mở mục (bài axe-core T9-03 bắt được), nên chỉ giữ 13 chỗ đã chứng minh an toàn.
 - **Tên ngoài khối module trên `window` gom về 1 chỗ (72 → 7):** `core/app-globals.js` là nơi duy nhất đọc `window.firebase` và các cờ đổi cửa hàng (`firebaseSdk()`, `isStoreSwitching()`, `isCloudBlockedByStoreSwitch()`, `getStoreSwitchResult()`, `getStoreSwitchError()`, `isAutoLockDisabledForTest()`). Firebase SDK có kiểu đầy đủ (`FbNamespace` trong `tools/lint/types/firebase-compat.d.ts`). Luật I của `architecture.mjs` chặn module khác đọc thẳng các tên này.
-
-## Điểm mới V22.2
-
-Bản nâng kiểu dữ liệu cho lớp đồng bộ (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
-
-- **`any` trong lớp đồng bộ giảm từ 501 xuống 128 (−74%):** `cloud-sync/` và `state/` dùng kiểu thật thay cho `any`.
-- **Kiểu Firebase compat (`tools/lint/types/firebase-compat.d.ts`):** `FbApp`, `FbAuth`, `FbUser`, `FbDatabase`, `FbReference`, `FbQuery`, `FbDataSnapshot`, `FbOnDisconnect`, `FbTransactionResult`. Mọi biến tham chiếu Cloud (`cloudMonth*Ref`, `acctWatch*Ref`, `devStatusRef`…) có kiểu `FbReference | null`, nên gọi sai tên hàm Firebase bị bắt ngay lúc kiểm tra kiểu.
-- **Kiểu luồng đồng bộ (`tools/lint/types/cloud-sync.d.ts`):** `CloudPushCtx` (ngữ cảnh 1 lượt đẩy), `CloudDirtyMetaItem` / `CloudDirtyDayItem` (mục chờ gửi), `CloudStaffDayCtx` (ngày NV đang đẩy), `CloudConflictRecord` (bản xung đột / bản cất), `CloudConfig`, `CloudPayloadNode`, `CloudSelfDeletedEntry`, `FbError`.
-- **Setter trạng thái theo đúng kiểu biến:** 229 hàm `setX(v)` trong `state/` khai `@param {typeof x} v`, nên gán sai kiểu vào kho trạng thái bị báo lỗi. Bản đồ dấu vân tay (`cloudLastSyncedMap`…) là `Record<string, string>`, bản đồ mốc giờ là `Record<string, number>`.
-- **Khóa số `any` chỉ được giảm:** `tools/lint/typecheck.mjs` đếm chữ `any` trong JSDoc của từng file `cloud-sync/` + `state/` và so với `tools/lint/any-baseline.json`. File nào tăng thì CI báo lỗi. Đã giảm thì chạy `node typecheck.mjs --update-baseline` để khóa mức mới.
-- Phần `any` còn lại chủ yếu là nút JSON đọc thẳng từ Firebase (`Record<string, any>`) và vài biến trạng thái mang nhiều dạng giá trị (vd `cloudStaffPinnedSlot`: `null`, `"*"` hoặc số cột).
 
 ## Lịch sử phiên bản cũ hơn
 

@@ -9,7 +9,7 @@ import { cloudAccountLocked, cloudServerRole, cloudServerRoleChecked, setCloudAc
 import { signInWithLoginId, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
 import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { applySafeFirebasePersistence, formatFirebaseAuthErrorVN } from "./02-firebase-sdk-session.js";
+import { applySafeFirebasePersistence, formatFirebaseAuthErrorVN, isAppCheckEnforced } from "./02-firebase-sdk-session.js";
 import { loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
 import { initFirebaseInstance } from "./03-persist-cloud-base-map.js";
 import { clearStoredCloudVerifiedUid, unlockCloudLoginGateSmooth } from "./05-login-gate-signout.js";
@@ -43,7 +43,7 @@ export async function signInFirebaseCloud() {
   setCloudAccountLocked(false);
   setCloudBootBranchesChecked(false);
   try {
-    await initFirebaseInstance(cfg);
+    await initFirebaseInstance(cfg, { skipAppCheck: !isAppCheckEnforced(cfg) });
     if (!fbAuthUnsubscribe && typeof attachCloudAuthStateListener === "function") attachCloudAuthStateListener();
     await applySafeFirebasePersistence();
     const cred = await signInWithLoginId(email, pw);
@@ -104,7 +104,7 @@ export async function submitCloudGateLogin() {
   setCloudBootBranchesChecked(false);
   let signedUid = "";
   try {
-    await initFirebaseInstance(cfg);
+    await initFirebaseInstance(cfg, { skipAppCheck: !isAppCheckEnforced(cfg) });
     if (!fbAuthUnsubscribe && typeof attachCloudAuthStateListener === "function") attachCloudAuthStateListener();
     await applySafeFirebasePersistence();
     const cred = await signInWithLoginId(email, pw);
@@ -117,8 +117,9 @@ export async function submitCloudGateLogin() {
     let syncWarn = "";
     let authRes = null;
     try {
+      // V22.5: mở bảng ngay khi số tháng hiện tại đã sẵn sàng, phần còn lại chạy tiếp ở nền
       authRes = await Promise.race([
-        onCloudAuthenticated(false),
+        new Promise((resolve, reject) => { onCloudAuthenticated(false, { onReady: () => resolve({ ok: true }) }).then(resolve, reject); }),
         new Promise((_, reject) => setTimeout(() => reject(new Error("TIMEOUT_SYNC")), 10000))
       ]);
     } catch (syncErr) {

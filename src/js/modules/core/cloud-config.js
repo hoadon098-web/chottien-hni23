@@ -71,6 +71,7 @@ export function getSavedCloudConfig() {
         if (emb && (!emb.storeId || !parsed.storeId || emb.storeId === parsed.storeId)
             && (!emb.projectId || !parsed.projectId || emb.projectId === parsed.projectId)) {
           if (emb.appCheckSiteKey && (!parsed.appCheckSiteKey || emb.requireCloudLogin)) parsed.appCheckSiteKey = emb.appCheckSiteKey;
+          if (emb.appCheckEnforced) parsed.appCheckEnforced = true;
           if (emb.gatewayUrl && (!parsed.gatewayUrl || emb.requireCloudLogin)) parsed.gatewayUrl = emb.gatewayUrl;
         }
         return parsed;

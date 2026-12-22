@@ -1,5 +1,6 @@
 // Phần 2 của 10-pull-auth.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
@@ -16,7 +17,7 @@ import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { renderTabs } from "../render-views/02-render-views.js";
-import { cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudUser, fbDb, setCloudApplyingRemote, setCloudLastSyncedMap, setCloudLastSyncTimeStr, setCloudPermissionBlocked } from "../state/cloud-sync.js";
+import { cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, cloudUser, fbDb, setCloudApplyingRemote, setCloudLastSyncedMap, setCloudLastSyncTimeStr, setCloudPermissionBlocked } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
@@ -29,6 +30,7 @@ import { applyCloudSecurityPayloadObj } from "./03-apply-cloud-security-payload-
 import { setMetaPseudoBase } from "./03-conflict-backup.js";
 import { clearPersistedCloudBaseMap, persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { requireStaffPwForCloud } from "./04-cloud-profile-file.js";
+import { scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
 import { applyRemoteMonthObject } from "./08-staff-active-slot.js";
 import { attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
 import { pushAllLocalToCloud, readCloudStoreBranches } from "./10-pull-auth.js";
@@ -38,8 +40,9 @@ import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 /**
  * @param {any} branches
+ * @param {{ background?: boolean }} [opts] background: người dùng có thể đang gõ số, vẽ lại kiểu an toàn như khi máy khác gửi số tới
  */
-export function applyCloudBranchesToLocal(branches) {
+export function applyCloudBranchesToLocal(branches, opts) {
   let anyApplied = false;
   let anyNeedsPushBack = false;
   const pendingResetSet = new Set(readPendingResetMonths());
@@ -132,6 +135,12 @@ export function applyCloudBranchesToLocal(branches) {
   } finally {
     setCloudApplyingRemote(false);
   }
+  if (!branches.monthsDenied) {
+    const got = Array.isArray(branches.queriedMonths) ? branches.queriedMonths : Object.keys(branches.months || {});
+    got.forEach((/** @type {string} */ mk) => cloudLoadedMonths.add(mk));
+    // Đọc theo khoảng (từ minQueriedMk trở đi): tháng đang xem nằm trong khoảng thì đã đọc rồi, kể cả khi Cloud chưa có tháng đó.
+    if (typeof branches.minQueriedMk === "string" && getMonthKey() >= branches.minQueriedMk) cloudLoadedMonths.add(getMonthKey());
+  }
   if (anyApplied) {
     invalidatePerfCaches();
     persistDbToLocalStorage();
@@ -139,11 +148,15 @@ export function applyCloudBranchesToLocal(branches) {
     persistCloudBaseMap();
     setCloudLastSyncTimeStr(new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }));
     syncLocalDiskOnly();
-    autoSwitchToRestoredMonthIfNeeded();
-    ensureMonth();
-    updateAuthButtons();
-    renderTabs();
-    emitSignal("render");
+    if (opts && opts.background) {
+      scheduleSafeRemoteUIRefresh();
+    } else {
+      autoSwitchToRestoredMonthIfNeeded();
+      ensureMonth();
+      updateAuthButtons();
+      renderTabs();
+      emitSignal("render");
+    }
   }
   if (anyNeedsPushBack) emitSignal("cloudPushSoon");
   return anyApplied;

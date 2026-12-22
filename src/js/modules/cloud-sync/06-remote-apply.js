@@ -4,7 +4,7 @@ import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { cloudApplyingRemote, cloudConnRef, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudSelfDeletedDayNodes, cloudServerTimeOffsetRef, cloudVersionRef, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudApplyingRemote, setCloudConnRef, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudQueuedRemoteNodes, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudVersionRef } from "../state/cloud-sync.js";
+import { cloudApplyingRemote, cloudConnRef, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudSelfDeletedDayNodes, cloudServerTimeOffsetRef, cloudVersionRef, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudApplyingRemote, setCloudConnRef, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudQueuedRemoteNodes, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudVersionRef, cloudLoadedMonths, cloudMergeHolds } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { clearPendingDirtyMetaMonth } from "./01-cloud-config-core.js";
 import { deleteRecentlyResetMetaBase } from "./01-has-month-custom-meta.js";
@@ -51,6 +51,8 @@ export function detachCloudListeners() {
   cloudHydratedFlushPending.clear();
   cloudSelfDeletedDayNodes.clear();
   setCloudQueuedRemoteNodes({});
+  cloudLoadedMonths.clear();
+  cloudMergeHolds.clear();
 }
 
 export function isUserCurrentlyTyping() {

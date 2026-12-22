@@ -195,7 +195,7 @@ const WINDOW_BROWSER_API = new Set([
 ]);
 // Tên ngoài khối module, có chủ đích: Firebase SDK (script gstatic), window.HNI (main.js gắn — luật G), cờ đổi cửa hàng do
 // src/js/00-store-switch-guard.js đặt TRƯỚC khi khối module chạy.
-const WINDOW_APP_ALLOW = new Set(["firebase", "HNI", "__hni23StoreSwitched", "__hni23StoreSwitching", "__hni23StoreSwitchError", "__hni23BlockCloud", "__hni23NoAutoLock"]); // V19.0: E2E tắt tự khóa sổ 23h (đặt từ add_init_script)
+const WINDOW_APP_ALLOW = new Set(["firebase", "gapi", "HNI", "__hni23StoreSwitched", "__hni23StoreSwitching", "__hni23StoreSwitchError", "__hni23BlockCloud", "__hni23NoAutoLock"]); // V19.0: E2E tắt tự khóa sổ 23h (đặt từ add_init_script)
 let windowRefCount = 0;
 for (const m of modules) {
   estraverse.traverse(m.ast, {
@@ -219,7 +219,8 @@ for (const m of modules) {
       if (name === "HNI" ? path.basename(m.abs) !== "main.js" : !rel.endsWith("modules/core/app-globals.js")) {
         errors.push(`[I] ${m.rel}:${n.loc.start.line} window.${name} — chỉ core/app-globals.js được đọc tên này: import hàm từ core/app-globals.js`);
       }
-      if (isWrite && !(name === "HNI" && path.basename(m.abs) === "main.js")) {
+      // V22.5: window.gapi là tên của thư viện Google mà Firebase Auth tìm khi khởi động; app đặt sẵn bản rỗng (skipFirebaseAuthPopupFrame).
+      if (isWrite && name !== "gapi" && !(name === "HNI" && path.basename(m.abs) === "main.js")) {
         errors.push(`[I] ${m.rel}:${n.loc.start.line} gán window.${name} — chỉ script ngoài khối module được đặt tên này`);
       }
     }

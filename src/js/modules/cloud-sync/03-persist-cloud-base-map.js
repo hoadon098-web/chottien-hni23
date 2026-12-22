@@ -18,7 +18,7 @@ import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, ensureFirebas
 import { getCloudConflictBackups, loadPersistedCloudBaseMap, pruneCloudBaseMap, trackDirtyMetaOnSave } from "./03-conflict-backup.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, skipFirebaseAuthPopupFrame } from "../core/app-globals.js";
 
 export function updateConflictCountLabel() {
   updateConflictBadge();
@@ -234,6 +234,7 @@ export async function initFirebaseInstance(cfg, opts) {
     if (await activateAppCheckOnInstance(cfg)) setCloudAppCheckActivatedKey(acKey);
   }
   setFbActiveConfigKey(cfgKey);
+  skipFirebaseAuthPopupFrame();
   setFbAuth(fbApp.auth());
   setFbDb(fbApp.database());
   return true;

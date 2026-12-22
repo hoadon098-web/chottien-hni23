@@ -6,7 +6,8 @@ import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getAllDepositorsMap } from "../core/03-depositors-mb-slip.js";
 import { swallow } from "../core/diag.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
-import { uiAlert } from "../core/ui-dialogs.js";
+import { emitSignal, hasSignalListener } from "../core/signals.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
 import { DENOMS } from "../pure/app-constants.js";
@@ -16,6 +17,7 @@ import { autoSplit, removeDepositedFromPool } from "../pure/deposit-split.js";
 import { fmt } from "../pure/format-vn.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { renderTabs } from "../render-views/02-render-views.js";
+import { cloudUser } from "../state/cloud-sync.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { setPendingFocusFid } from "../state/data-mutations.js";
 import { monthSettingsUnlocked } from "../state/undo-auth-admin.js";
@@ -79,13 +81,23 @@ export function resetDebtOverride(day, field) {
   });
 }
 
-export function autoPullPrevMonthDebt() {
+// V22.5: mở app không tải sẵn tháng trước nữa -> lấy bản Cloud mới nhất của tháng trước rồi mới tính tồn.
+export async function autoPullPrevMonthDebt() {
   if (blockIfStaffCloudAccount("Tự lấy tồn đầu tháng từ tháng trước")) return;
   if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) { uiAlert("Cài đặt đầu tháng đang khóa — hãy bấm Mở khóa sửa trước!"); return; }
   let prevM = currentMonth - 1;
   let prevY = currentYear;
   if (prevM < 1) { prevM = 12; prevY--; }
   const prevMk = `${prevY}-${String(prevM).padStart(2, "0")}`;
+  if (cloudUser && hasSignalListener("cloudMonthNeeded")) {
+    const mkBefore = getMonthKey();
+    const fresh = await Promise.race([
+      emitSignal("cloudMonthNeeded", prevMk, { force: true }),
+      new Promise(r => setTimeout(() => r(false), 15000))
+    ]);
+    if (!fresh && !(await uiConfirm(`⚠️ Chưa tải được số mới nhất của Tháng ${String(prevM).padStart(2, "0")}/${prevY} từ Cloud (mạng chậm hoặc mất mạng).\n\nVẫn lấy tồn theo số đang lưu trên máy này?`))) return;
+    if (getMonthKey() !== mkBefore) return; // đã chuyển sang tháng khác trong lúc chờ
+  }
   if (!isValidMonthKey(prevMk) || !hasOwn(db, prevMk) || !db[prevMk] || !db[prevMk].days) {
     uiAlert(`Không tìm thấy dữ liệu Tháng ${String(prevM).padStart(2, "0")}/${prevY} để lấy tồn cuối tháng!`);
     return;

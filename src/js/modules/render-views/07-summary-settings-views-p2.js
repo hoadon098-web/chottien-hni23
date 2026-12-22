@@ -157,7 +157,16 @@ export function scheduleMonthStaffReview() {
   if (el && el.classList.contains("open") && !needMonthStaffReview()) el.classList.remove("open");
   if (!needMonthStaffReview()) return;
   // chờ Cloud kịp tải nhân sự (nếu QL khác đã xác nhận trên máy khác thì không hỏi nữa)
-  setStaffReviewTimer(setTimeout(() => { if (needMonthStaffReview()) openMonthStaffReviewModal(); }, typeof cloudUser !== "undefined" && cloudUser ? 2500 : 600));
+  setStaffReviewTimer(setTimeout(async () => {
+    if (!needMonthStaffReview()) return;
+    if (cloudUser) {
+      // V22.5: mở app không tải sẵn tháng trước nữa -> lấy nhân sự mới nhất của tháng trước rồi mới so sánh (chờ tối đa 4 giây)
+      const mk = getMonthKey();
+      await Promise.race([emitSignal("cloudMonthNeeded", getPrevMonthWithStaff(mk)), new Promise(r => setTimeout(r, 4000))]);
+      if (getMonthKey() !== mk || !needMonthStaffReview()) return;
+    }
+    openMonthStaffReviewModal();
+  }, typeof cloudUser !== "undefined" && cloudUser ? 2500 : 600));
 }
 export function openMonthStaffReviewModal() {
   const mk = getMonthKey(); const m = ensureMonth(); const pk = getPrevMonthWithStaff(mk);
