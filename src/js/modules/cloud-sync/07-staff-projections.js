@@ -8,7 +8,7 @@ import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
 import { extractDayForCloud, extractDayPublicForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { buildDayFromPublicAndSlotProjection, extractSharedDaySlice, extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudLastSyncedMap, cloudProjWriteCache, cloudRemoteDayPublicCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudLastSyncedMap, cloudLoadedMonths, cloudProjWriteCache, cloudRemoteDayPublicCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
@@ -181,6 +181,7 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
   for (const mk of mks) {
     const m = db[mk];
     if (!m || typeof m !== "object") continue;
+    if (cloudLoadedMonths.size && !cloudLoadedMonths.has(mk)) continue; // V22.5: số trên máy của tháng này có thể đã cũ, không dựng bản chiếu từ đó
     let needsBackfill = false;
     try {
       const msSnap = await fbDb.ref(`stores/${storeId}/months/${mk}/metaStaff/updatedAt`).once("value");

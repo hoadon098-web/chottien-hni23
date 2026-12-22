@@ -10,7 +10,7 @@ import { hasMeaningfulData, hasSingleDayMeaningfulData } from "../print-export-s
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
-import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
+import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { otherTabActive } from "../state/pwa-boot.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
@@ -214,6 +214,7 @@ export function collectCloudDirtyWork() {
 export async function pushDirtyChangesToCloud(silent) {
   if (isStoreSwitching()) return; // đang chuyển cửa hàng -> tuyệt đối không gửi
   if (otherTabActive) return; // app đang được dùng ở tab khác của trình duyệt này
+  if (cloudMergeHolds.size) return; // V22.5: đang tải số Cloud về gộp, thay đổi vẫn nằm trong hàng chờ và được đẩy ngay khi gộp xong
   if (isCloudBlockedByStoreSwitch()) return; // máy còn kẹt số liệu cửa hàng khác -> không gửi lên HNI23
   if (managerPreviewStaffMode || cloudApplyingRemote || !fbDb || !cloudUser) return;
   if (cloudPushInFlight) {

@@ -102,6 +102,8 @@ interface CloudConfig {
   appCheckSiteKey?: string;
   appCheckProvider?: string;
   appCheckDebugToken?: string;
+  /** true khi Firebase Console đã Enforce App Check: phải có mã rồi mới kết nối dữ liệu. */
+  appCheckEnforced?: boolean;
   gatewayUrl?: string;
   requireCloudLogin?: boolean;
   [k: string]: unknown;

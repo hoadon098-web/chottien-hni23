@@ -2,6 +2,17 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V22.2
+
+Bản nâng kiểu dữ liệu cho lớp đồng bộ (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
+
+- **`any` trong lớp đồng bộ giảm từ 501 xuống 128 (−74%):** `cloud-sync/` và `state/` dùng kiểu thật thay cho `any`.
+- **Kiểu Firebase compat (`tools/lint/types/firebase-compat.d.ts`):** `FbApp`, `FbAuth`, `FbUser`, `FbDatabase`, `FbReference`, `FbQuery`, `FbDataSnapshot`, `FbOnDisconnect`, `FbTransactionResult`. Mọi biến tham chiếu Cloud (`cloudMonth*Ref`, `acctWatch*Ref`, `devStatusRef`…) có kiểu `FbReference | null`, nên gọi sai tên hàm Firebase bị bắt ngay lúc kiểm tra kiểu.
+- **Kiểu luồng đồng bộ (`tools/lint/types/cloud-sync.d.ts`):** `CloudPushCtx` (ngữ cảnh 1 lượt đẩy), `CloudDirtyMetaItem` / `CloudDirtyDayItem` (mục chờ gửi), `CloudStaffDayCtx` (ngày NV đang đẩy), `CloudConflictRecord` (bản xung đột / bản cất), `CloudConfig`, `CloudPayloadNode`, `CloudSelfDeletedEntry`, `FbError`.
+- **Setter trạng thái theo đúng kiểu biến:** 229 hàm `setX(v)` trong `state/` khai `@param {typeof x} v`, nên gán sai kiểu vào kho trạng thái bị báo lỗi. Bản đồ dấu vân tay (`cloudLastSyncedMap`…) là `Record<string, string>`, bản đồ mốc giờ là `Record<string, number>`.
+- **Khóa số `any` chỉ được giảm:** `tools/lint/typecheck.mjs` đếm chữ `any` trong JSDoc của từng file `cloud-sync/` + `state/` và so với `tools/lint/any-baseline.json`. File nào tăng thì CI báo lỗi. Đã giảm thì chạy `node typecheck.mjs --update-baseline` để khóa mức mới.
+- Phần `any` còn lại chủ yếu là nút JSON đọc thẳng từ Firebase (`Record<string, any>`) và vài biến trạng thái mang nhiều dạng giá trị (vd `cloudStaffPinnedSlot`: `null`, `"*"` hoặc số cột).
+
 ## Điểm mới V22.1
 
 Bản tái cấu trúc tầng (không đổi dữ liệu, không đổi cách tính tiền, không đổi giao diện):
@@ -47,7 +58,7 @@ Bản giảm rủi ro kiến trúc và chất lượng mã (không đổi dữ l
 ## Điểm mới V21.3
 
 - **Biết khi nào bật bắt buộc App Check được:** Gateway đếm theo ngày (giờ VN) số yêu cầu tới các API được bảo vệ (`/api/auth/resolve-alias`, `/api/notify`, tạo / đặt lại tài khoản, bật lệnh Telegram) có mã App Check **hợp lệ / thiếu / sai** (`gatewayStats/appCheck/<yyyy-mm-dd>`, giữ 14 ngày, `worker/src/14-appcheck-stats.js`). Nút **🔍 Kiểm tra Gateway** trong app hiện thêm dòng *App Check (theo dõi) 7 ngày: …% hợp lệ / N yêu cầu* và báo **✓ đủ điều kiện bật bắt buộc** khi có từ 20 yêu cầu và ≥ 99% hợp lệ. `/api/health?appcheck=1` trả `appCheckMode` + `appCheckStats`.
-- **Cách bật bắt buộc khi đã đủ điều kiện:** (1) đổi `APP_CHECK_ENFORCE = "strict"` trong `worker/wrangler.toml` (CI deploy lại Gateway); (2) Firebase Console → App Check → APIs → **Realtime Database** và **Authentication** → **Enforce**. Lỗi thì đổi lại `"soft"` và bấm **Unenforce**, không mất dữ liệu.
+- **Cách bật bắt buộc khi đã đủ điều kiện:** (0, từ V22.5) đặt `"appCheckEnforced": true` trong `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; (1) đổi `APP_CHECK_ENFORCE = "strict"` trong `worker/wrangler.toml` (CI deploy lại Gateway); (2) Firebase Console → App Check → APIs → **Realtime Database** và **Authentication** → **Enforce**. Lỗi thì đổi lại `"soft"` và bấm **Unenforce**, không mất dữ liệu.
 - Unit test: thống kê App Check (cộng dồn CAS theo ETag, giữ 14 ngày, ngày theo giờ VN, đánh giá sẵn sàng, `/api/health?appcheck=1`, yêu cầu chế độ mềm được đếm).
 
 ## Điểm mới V21.2

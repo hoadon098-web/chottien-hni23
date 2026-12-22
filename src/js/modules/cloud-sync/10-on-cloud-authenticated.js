@@ -1,5 +1,6 @@
 // V22.1: tách từ 10-pull-auth-p2.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: onCloudAuthenticated
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
@@ -7,9 +8,9 @@ import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { maybeAutoPruneOldMonthsOnBoot, refreshCloudMonthKeys, renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
 import { hasMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
-import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudLastSyncedMap, cloudManualSignInInProgress, cloudUser, fbAuth, fbDb, noRoleWarned, setCloudBootBranchesChecked, setCloudReadDenied, setCloudServerTimeOffsetMs, setCloudStaffSlotNeedsHydration, setCloudUser, setNoRoleWarned } from "../state/cloud-sync.js";
+import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudLastSyncedMap, cloudManualSignInInProgress, cloudMergeHolds, cloudUser, fbAuth, fbDb, isCloudGateUnlocking, noRoleWarned, setCloudBootBranchesChecked, setCloudReadDenied, setCloudServerTimeOffsetMs, setCloudStaffSlotNeedsHydration, setCloudUser, setNoRoleWarned } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { startAccountWatchers } from "../undo-auth-admin/02-retry-cloud-role-fetch-if-needed.js";
 import { checkMustChangePassword, stopAccountWatchers } from "../undo-auth-admin/02-roles-login-session.js";
 import { startActiveDevicesWatcher, startDeviceStatusReporter } from "../undo-auth-admin/03-device-presence.js";
@@ -18,23 +19,61 @@ import { fetchCloudServerRole, getCloudUidHelpText } from "../undo-auth-admin/05
 import { startNotifyQueueWatcher } from "../undo-auth-admin/09-gateway-notify-p2.js";
 import { readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
 import { hasAnyCustomMetaOrDirtyStaff } from "./01-has-month-custom-meta.js";
-import { activateAppCheckOnInstance, enforcePersonalStaffSessionPersistence } from "./02-firebase-sdk-session.js";
+import { activateAppCheckOnInstance, enforcePersonalStaffSessionPersistence, isAppCheckEnforced } from "./02-firebase-sdk-session.js";
 import { loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
 import { seedCloudFingerprintsFromLocal } from "./03-persist-cloud-base-map.js";
 import { publishCloudVersionIfNewer, signOutFirebaseCloud } from "./05-login-gate-signout-p2.js";
-import { clearStoredCloudVerifiedUid, isCloudOfflineUidVerified, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "./05-login-gate-signout.js";
+import { clearStoredCloudVerifiedUid, getStoredCloudVerifiedEntry, isCloudOfflineUidVerified, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "./05-login-gate-signout.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { backfillStaffProjectionsIfNeeded } from "./07-staff-projections.js";
-import { attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
+import { attachCloudConnectionWatchers, attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
 import { applyCloudBranchesToLocal, showCloudNoRoleWarning } from "./10-pull-auth-p2.js";
-import { readCloudStoreBranches } from "./10-pull-auth.js";
+import { readCloudBootBranches } from "./10-pull-auth.js";
 import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
+// V22.5: máy này còn số tháng hiện tại của ĐÚNG tài khoản + ĐÚNG vai trò vừa được máy chủ xác nhận -> mở app được ngay.
+/**
+ * @param {string} storeId
+ */
+function canOpenWithLocalData(storeId) {
+  const seen = getStoredCloudVerifiedEntry(storeId);
+  const mk = getMonthKey();
+  return !!(cloudServerRole && cloudUser && seen && seen.uid === cloudUser.uid && seen.role === cloudServerRole
+    && db && db[mk] && hasMeaningfulData({ [mk]: db[mk] }));
+}
+
+/**
+ * @param {string} storeId
+ */
+function startCloudSessionServices(storeId) {
+  startAccountWatchers(storeId);
+  try { startDeviceStatusReporter(storeId); startLateSubmitWatcher(storeId); if (typeof startActiveDevicesWatcher === "function") startActiveDevicesWatcher(storeId); if (typeof startNotifyQueueWatcher === "function") startNotifyQueueWatcher(storeId); } catch (e) { swallow(e, "10-pull-auth:510"); }
+  checkMustChangePassword(storeId);
+}
+
+/**
+ * Xác nhận quyền, tải & gộp số Cloud, bật đồng bộ. onReady (nếu có) được gọi 1 lần ngay khi mở app được,
+ * có thể sớm hơn lúc hàm này xong: khi đó phần tải & gộp chạy tiếp ở nền và chưa đẩy gì lên Cloud (cloudMergeHolds).
+ * @param {boolean} isInteractiveLogin
+ * @param {{ onReady?: () => void }} [opts]
+ */
+export async function onCloudAuthenticated(isInteractiveLogin, opts) {
+  const hold = {};
+  cloudMergeHolds.add(hold);
+  try {
+    return await runCloudAuthenticated(isInteractiveLogin, hold, (opts && opts.onReady) || null);
+  } finally {
+    cloudMergeHolds.delete(hold);
+  }
+}
+
 /**
  * @param {boolean} isInteractiveLogin
+ * @param {object} hold
+ * @param {(() => void) | null} onReady
  */
-export async function onCloudAuthenticated(isInteractiveLogin) {
+async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   if (!fbDb || !cloudUser) return { ok: false };
   const mySeq = cloudAuthAttemptSeq;
   const isStaleAuth = () => (mySeq !== cloudAuthAttemptSeq || !fbDb || !cloudUser);
@@ -42,21 +81,24 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
   setCloudBootBranchesChecked(false);
   const cfg = getSavedCloudConfig();
   const storeId = getCloudStoreId(cfg);
-  if (cfg && cfg.appCheckSiteKey) {
+  if (isAppCheckEnforced(cfg)) {
     try { await activateAppCheckOnInstance(cfg); } catch (e) { swallow(e, "10-pull-auth:443"); }
   }
   if (Object.keys(cloudLastSyncedMap || {}).length === 0) {
     loadPersistedCloudBaseMap();
   }
-  try {
+  const offsetReady = (async () => {
     await Promise.race([
       fbDb.ref(".info/serverTimeOffset").once("value").then((sn) => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); }),
       new Promise(r => setTimeout(r, 1200))
     ]);
-  } catch (e) { swallow(e, "10-pull-auth:453"); }
+  })().catch(e => { swallow(e, "10-pull-auth:453"); });
+  await Promise.all([offsetReady, fetchCloudServerRole(storeId)]);
   if (isStaleAuth()) return { ok: false, aborted: true };
-  await fetchCloudServerRole(storeId);
-  if (isStaleAuth()) return { ok: false, aborted: true };
+  // Đã kết nối xong -> xin mã App Check ở nền (chỉ khi Firebase chưa bắt buộc, xem isAppCheckEnforced)
+  if (cfg && cfg.appCheckSiteKey && !isAppCheckEnforced(cfg)) {
+    activateAppCheckOnInstance(cfg).catch(e => { swallow(e, "10-pull-auth:443"); });
+  }
   if (cloudAccountLocked) {
     clearStoredCloudVerifiedUid();
     await signOutFirebaseCloud("⏸ Tài khoản này đang bị ADMIN TẠM KHÓA.\nLiên hệ Admin để mở lại.");
@@ -66,12 +108,19 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
   try { await enforcePersonalStaffSessionPersistence(); } catch (e) { swallow(e, "10-pull-auth:463"); }
   if (isStaleAuth()) return { ok: false, aborted: true };
 
+  const openedEarly = !!(onReady && !cloudRoleFetchFailed && canOpenWithLocalData(storeId));
+  if (openedEarly) {
+    startCloudSessionServices(storeId);
+    attachCloudConnectionWatchers(); // nút Cloud báo đúng trạng thái kết nối trong lúc tải nền
+    onReady();
+  }
+
   /** @type {Record<string, any>} */
   let branches = { security: null, securityPublic: null, months: null, monthsDenied: false, anyCloudMonth: false };
   let branchesDenied = false;
   let branchesError = null;
   try {
-    branches = await readCloudStoreBranches(storeId, { recentOnly: true });
+    branches = await readCloudBootBranches(storeId);
     if (isStaleAuth()) return { ok: false, aborted: true };
     setCloudBootBranchesChecked(true);
     setCloudStaffSlotNeedsHydration(false);
@@ -110,9 +159,7 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
   if (cloudServerRole || (cloudBootBranchesChecked && !branchesDenied && !cloudRoleFetchFailed)) {
     setStoredCloudVerifiedUid(cloudUser.uid, storeId, cloudServerRole || "");
   }
-  startAccountWatchers(storeId);
-  try { startDeviceStatusReporter(storeId); startLateSubmitWatcher(storeId); if (typeof startActiveDevicesWatcher === "function") startActiveDevicesWatcher(storeId); if (typeof startNotifyQueueWatcher === "function") startNotifyQueueWatcher(storeId); } catch (e) { swallow(e, "10-pull-auth:510"); }
-  checkMustChangePassword(storeId);
+  if (!openedEarly) startCloudSessionServices(storeId);
   if (!cloudServerRole && !cloudRoleFetchFailed && !noRoleWarned) {
     setNoRoleWarned(true);
     setTimeout(() => {
@@ -128,7 +175,9 @@ export async function onCloudAuthenticated(isInteractiveLogin) {
 
   // KHÔNG còn hỏi "OK = tải / Cancel = ĐẨY GHI ĐÈ Cloud" (bấm nhầm Cancel từng làm mất số liệu máy khác).
   // Luôn GỘP 3 chiều từng ô: số liệu Cloud mới + số liệu chưa đồng bộ trên máy này đều được giữ lại.
-  applyCloudBranchesToLocal(branches);
+  if (managerPreviewStaffMode) setPreviewDeferredCloudPull(true); // vừa vào Xem thử NV trong lúc tải nền: để dành, thoát ra tự tải
+  else applyCloudBranchesToLocal(branches, { background: !!onReady && hasMeaningfulData(db) && (isCloudGateUnlocking || !document.body.classList.contains("cloud-gate-locked")) });
+  cloudMergeHolds.delete(hold); // gộp xong: từ đây được đẩy số lên Cloud
   const localNeedsPushAfterMerge = hasMeaningfulData(db) || (!isStaffRole && hasAnyCustomMetaOrDirtyStaff(db));
   if (!branches.anyCloudMonth && !localHasData && !localNeedsPushAfterMerge && !pendingPrunes.length && !pendingResets.length) {
     seedCloudFingerprintsFromLocal();

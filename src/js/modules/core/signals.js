@@ -1,11 +1,11 @@
 // TÍN HIỆU GIỮA CÁC TẦNG (V22.1) — module lá, không import gì.
 // Tầng dưới (dữ liệu, đồng bộ Cloud, phiên đăng nhập...) không gọi thẳng hàm của tầng trên (vẽ giao diện, đẩy Cloud)
 // mà phát tín hiệu; tầng trên tự đăng ký nghe ngay trong module của mình (onSignal ở cuối file).
-// Thay cho cổng gọi ngược core/ports.js (V21.5, 121 cổng): giờ chỉ còn đúng 10 tín hiệu dưới đây.
+// Thay cho cổng gọi ngược core/ports.js (V21.5, 121 cổng): giờ chỉ còn đúng 11 tín hiệu (V22.5 thêm cloudMonthNeeded) dưới đây.
 // Luật J (tools/lint/architecture.mjs) cấm mọi vòng import và cấm thêm tên tín hiệu ngoài danh sách này.
 
 /**
- * @typedef {"render" | "renderTabs" | "cloudStatus" | "cloudPushNow" | "cloudPushSoon" | "localChanged" | "staffDirty" | "cloudVersion" | "cloudReconnected" | "storageFull"} SignalName
+ * @typedef {"render" | "renderTabs" | "cloudStatus" | "cloudPushNow" | "cloudPushSoon" | "localChanged" | "staffDirty" | "cloudVersion" | "cloudReconnected" | "storageFull" | "cloudMonthNeeded"} SignalName
  * render        — dữ liệu đổi, cần vẽ lại màn hình chính (renderApp)
  * renderTabs    — cần vẽ lại thanh ngày / tab (renderTabs)
  * cloudStatus   — trạng thái Cloud / phiên đổi, cần vẽ lại chip Cloud (updateCloudStatusUI)
@@ -15,6 +15,7 @@
  * staffDirty    — NV vừa sửa ô, cần ghi danh sách ô chờ gửi (recordStaffPendingFromDirty)
  * cloudVersion  — Cloud báo có bản app mới, cần hiện dải báo (renderCloudVersionBanner)
  * cloudReconnected — vừa nối lại Cloud sau khi mất mạng, cần thử lấy lại vai trò tài khoản (retryCloudRoleFetchIfNeeded)
+ * cloudMonthNeeded — cần số liệu của 1 tháng chưa tải trong phiên này, tải từ Cloud về (ensureCloudMonthLoaded)
  * storageFull   — bộ nhớ trình duyệt đầy khi ghi khóa `key`, Cloud cần dọn / chuyển bản mốc (persistCloudBaseMap)
  */
 

@@ -226,6 +226,85 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     setCloudPushNeedsRetry(true);
   }
 }
+// Máy chủ đã xác nhận vai trò của tài khoản này (và không bị khóa / từ chối) -> được mở app.
+function isCloudRoleConfirmed() {
+  return !!(cloudUser && cloudServerRoleChecked && cloudServerRole && !cloudAccountLocked && !cloudReadDenied);
+}
+
+function unlockGateIfStillLocked() {
+  if (shouldRequireCloudLoginGate() && document.body.classList.contains("cloud-gate-locked") && !isCloudGateUnlocking) unlockCloudLoginGateSmooth(false);
+}
+
+/** Các mốc tự kết nối lại khi chưa hỏi được quyền tài khoản (ms). */
+const BOOT_AUTH_RETRY_MS = [1500, 3000, 6000, 12000, 30000];
+
+// V22.5: mạng chậm / đứt lúc mở app thì tự thử lại ở nền, người dùng không phải đăng nhập lại.
+/**
+ * @param {number} attempt
+ */
+function scheduleBootAuthRetry(attempt) {
+  const uid = cloudUser ? cloudUser.uid : "";
+  setTimeout(() => {
+    if (!uid || !cloudUser || cloudUser.uid !== uid || cloudManualSignInInProgress || isCloudGateUnlocking) return;
+    if (!document.body.classList.contains("cloud-gate-locked")) return;
+    runBootAuth(() => {}, attempt + 1).catch(e => { swallow(e, "14-push-manager-day-boot:retry"); });
+  }, BOOT_AUTH_RETRY_MS[Math.min(attempt, BOOT_AUTH_RETRY_MS.length - 1)]);
+}
+
+// Xác nhận quyền & tải số cho tài khoản đang nhớ trên máy. App mở ngay khi onCloudAuthenticated báo sẵn sàng (onReady),
+// hoặc sau 6 giây nếu quyền đã xác nhận mà số chưa tải xong (tải tiếp ở nền).
+/**
+ * @param {(ok: boolean) => void} notifyBoot
+ * @param {number} attempt 0 = lần đầu; > 0 = tự thử lại (không vẽ lại form để khỏi xóa chữ người dùng đang gõ)
+ */
+async function runBootAuth(notifyBoot, attempt) {
+  const bootSeq = setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
+  let opened = false;
+  const openNow = () => {
+    if (opened || cloudAuthAttemptSeq !== bootSeq || !isCloudRoleConfirmed()) return;
+    opened = true;
+    unlockGateIfStillLocked();
+    notifyBoot(true);
+  };
+  const authRun = onCloudAuthenticated(false, { onReady: openNow }).catch(e => { console.warn("Boot cloud sync error:", e); return /** @type {any} */ (null); });
+  let res = await Promise.race([
+    authRun,
+    new Promise(r => setTimeout(() => r({ __bootTimeout: true }), 6000))
+  ]);
+  if (res && res.__bootTimeout) {
+    openNow();
+    if (opened) res = await authRun;
+  }
+  const timedOut = !!(res && res.__bootTimeout);
+  const verifiedOfflineFallback = !!(cloudRoleFetchFailed && typeof isCloudOfflineUidVerified === "function" && isCloudOfflineUidVerified());
+  const verifiedOk = !timedOut && !!(cloudUser && !cloudAccountLocked && !cloudReadDenied
+    && !(res && (res.locked || res.denied || res.aborted || (!res.ok && !verifiedOfflineFallback)))
+    && cloudServerRoleChecked && (cloudServerRole || cloudBootBranchesChecked || verifiedOfflineFallback));
+  if (timedOut && cloudAuthAttemptSeq === bootSeq) {
+    setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
+    detachCloudListeners();
+    stopAccountWatchers();
+  }
+  if (shouldRequireCloudLoginGate()) {
+    if (res && (res.locked || res.denied)) {
+      // handled in onCloudAuthenticated
+    } else if (res && res.aborted) {
+      if (!cloudUser) showCloudLoginGate(false, undefined);
+    } else if (verifiedOk) {
+      unlockGateIfStillLocked();
+    } else if (!opened) {
+      const slow = timedOut || (cloudUser && !cloudServerRoleChecked);
+      if (attempt === 0) {
+        showCloudLoginGate(false, slow
+          ? "⚠️ Phản hồi chậm khi xác minh tài khoản — app đang tự kết nối lại, bạn chờ thêm chút hoặc đăng nhập lại."
+          : "⚠️ Không thể xác minh quyền tài khoản — vui lòng kiểm tra mạng hoặc đăng nhập lại.");
+      }
+      if (slow || cloudRoleFetchFailed) scheduleBootAuthRetry(attempt);
+    }
+  }
+  notifyBoot(verifiedOk);
+}
+
 /**
  * @param {(ok: boolean | null) => void} [onFirstAuth]
  */
@@ -245,42 +324,9 @@ export function attachCloudAuthStateListener(onFirstAuth) {
       }
     };
     if (user) {
-      let bootAuthRes = null;
       if (!cloudManualSignInInProgress) {
-        const bootSeq = setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
         notifyBoot(null);
-        try {
-          bootAuthRes = await Promise.race([
-            onCloudAuthenticated(false).catch(e => { console.warn("Boot cloud sync error:", e); return /** @type {any} */ (null); }),
-            new Promise(r => setTimeout(() => r({ __bootTimeout: true }), 6000))
-          ]);
-        } catch (e) {
-          console.warn("Boot cloud sync error:", e);
-        }
-        const timedOut = !!(bootAuthRes && bootAuthRes.__bootTimeout);
-        const verifiedOfflineFallback = !!(cloudRoleFetchFailed && typeof isCloudOfflineUidVerified === "function" && isCloudOfflineUidVerified());
-        const verifiedOk = !timedOut && !!(cloudUser && !cloudAccountLocked && !cloudReadDenied
-          && !(bootAuthRes && (bootAuthRes.locked || bootAuthRes.denied || bootAuthRes.aborted || (!bootAuthRes.ok && !verifiedOfflineFallback)))
-          && cloudServerRoleChecked && (cloudServerRole || cloudBootBranchesChecked || verifiedOfflineFallback));
-        if (timedOut && !verifiedOk && cloudAuthAttemptSeq === bootSeq) {
-          setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
-          detachCloudListeners();
-          stopAccountWatchers();
-        }
-        if (shouldRequireCloudLoginGate()) {
-          if (bootAuthRes && (bootAuthRes.locked || bootAuthRes.denied)) {
-            // handled in onCloudAuthenticated
-          } else if (bootAuthRes && bootAuthRes.aborted) {
-            if (!cloudUser) showCloudLoginGate(false, undefined);
-          } else if (!verifiedOk) {
-            showCloudLoginGate(false, (timedOut || (cloudUser && !cloudServerRoleChecked))
-              ? "⚠️ Phản hồi chậm khi xác minh tài khoản — vui lòng kiểm tra mạng hoặc đăng nhập lại."
-              : "⚠️ Không thể xác minh quyền tài khoản — vui lòng kiểm tra mạng hoặc đăng nhập lại.");
-          } else if (document.body.classList.contains("cloud-gate-locked") && !isCloudGateUnlocking) {
-            unlockCloudLoginGateSmooth(false);
-          }
-        }
-        notifyBoot(verifiedOk);
+        await runBootAuth(notifyBoot, 0);
       } else {
         notifyBoot(true);
       }

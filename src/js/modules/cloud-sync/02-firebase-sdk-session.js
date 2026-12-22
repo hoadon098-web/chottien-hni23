@@ -92,6 +92,15 @@ export function getCloudAppCheckSiteKey(cfgOpt) {
 }
 
 /**
+ * V22.5: Firebase đã bắt buộc (Enforce) App Check chưa. Chưa thì kết nối dữ liệu trước, xin mã App Check ở nền:
+ * thư viện Firebase chờ mã (tối đa 60 giây) mới mở kết nối nếu App Check được bật trước khi kết nối.
+ * @param {CloudConfig | null} [cfgOpt]
+ */
+export function isAppCheckEnforced(cfgOpt) {
+  return !!(cfgOpt && cfgOpt.appCheckEnforced && getCloudAppCheckSiteKey(cfgOpt));
+}
+
+/**
  * @param {CloudConfig} cfgOpt
  * @param {{ withAppCheck?: boolean }} [opts]
  */

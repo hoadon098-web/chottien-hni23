@@ -522,3 +522,20 @@ export let cloudSelfDeletedDayNodes = new Map();
  * @param {typeof cloudSelfDeletedDayNodes} v
  */
 export function setCloudSelfDeletedDayNodes(v) { return (cloudSelfDeletedDayNodes = v); }
+
+// V22.5: các lượt "tải số Cloud về gộp" đang chạy (lần đầu của phiên, hoặc 1 tháng vừa mở xem). Còn lượt nào thì CHƯA đẩy
+// gì lên Cloud: thay đổi nằm trong hàng chờ, đẩy ngay khi gộp xong (giữ đúng thứ tự: tải về gộp trước, đẩy lên sau).
+/** @type {Set<object>} */
+export let cloudMergeHolds = new Set();
+/**
+ * @param {typeof cloudMergeHolds} v
+ */
+export function setCloudMergeHolds(v) { return (cloudMergeHolds = v); }
+
+// V22.5: các tháng đã tải đủ từ Cloud trong phiên này (mở app chỉ tải tháng hiện tại, tháng khác tải khi mở xem).
+/** @type {Set<string>} */
+export let cloudLoadedMonths = new Set();
+/**
+ * @param {typeof cloudLoadedMonths} v
+ */
+export function setCloudLoadedMonths(v) { return (cloudLoadedMonths = v); }

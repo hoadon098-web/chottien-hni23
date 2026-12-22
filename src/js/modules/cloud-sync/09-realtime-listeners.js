@@ -11,7 +11,7 @@ import { syncLocalDiskOnly } from "../print-export-storage/07-build-full-snapsho
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnected, cloudConnRef, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnected, setCloudConnRef, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef } from "../state/cloud-sync.js";
+import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnected, cloudConnRef, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnected, setCloudConnRef, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { clearAllowPayloadMatchSelfDeletes, isSelfDeletedDayEcho, readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
@@ -58,14 +58,22 @@ export function attachCloudRealtimeListeners() {
   // (C)
   if (isStaffRole) attachStaffMonthListeners(storeId, mk);
   else attachManagerMonthListeners(storeId, mk);
+
+  // V22.5: tháng chưa tải trong phiên này -> tải đủ 1 lượt (gồm cả ngày đã bị xóa trên Cloud mà bộ nghe không báo)
+  // Chưa tải được tháng nào (lượt tải đầu lỗi mạng) thì để bộ nghe tự nhận số như trước.
+  if (monthNotLoadedYet(mk)) emitSignal("cloudMonthNeeded", mk);
 }
 
-// (A) Bộ nghe dùng chung cả phiên: lệch giờ máy chủ, trạng thái kết nối, cấu hình bảo mật, phiên bản Cloud, vòng thử lại đẩy.
-// Mỗi bộ chỉ gắn 1 lần (kiểm tra ref đã có).
+// Phiên này đã tải số Cloud nhưng chưa tải tháng mk (mở app chỉ tải tháng hiện tại).
 /**
- * @param {string} storeId
+ * @param {string} mk
  */
-export function attachCloudSessionWatchers(storeId) {
+function monthNotLoadedYet(mk) {
+  return cloudLoadedMonths.size > 0 && !cloudLoadedMonths.has(mk);
+}
+
+// Lệch giờ máy chủ + trạng thái kết nối. V22.5: tách riêng để gắn được ngay khi mở app, trước khi tải & gộp số xong.
+export function attachCloudConnectionWatchers() {
   // 0. V5.3+: Theo dõi liên tục độ lệch đồng hồ máy so với máy chủ Firebase (giờ Xác nhận chốt tiền & gộp 3 chiều dùng giờ chuẩn máy chủ)
   if (!cloudServerTimeOffsetRef) {
     try {
@@ -97,7 +105,7 @@ export function attachCloudSessionWatchers(storeId) {
         setCloudNextRetryAt(0);
         setCloudPermissionBlocked(false);
         emitSignal("cloudReconnected");
-        if (isRealStaffAccount() && typeof syncActiveStaffSlotFromCloud === "function") {
+        if (cloudActiveListenMonth && isRealStaffAccount() && typeof syncActiveStaffSlotFromCloud === "function") {
           const connMk = getMonthKey();
           const curSlot = getActiveStaffSelfEditIdx(connMk);
           if (curSlot >= 0 && (!cloudMonthDaySlotRef || !cloudActiveSlotHydratedOk || curSlot !== cloudActiveListenStaffSlot)) {
@@ -110,7 +118,15 @@ export function attachCloudSessionWatchers(storeId) {
       }
     });
   }
+}
 
+// (A) Bộ nghe dùng chung cả phiên: lệch giờ máy chủ, trạng thái kết nối, cấu hình bảo mật, phiên bản Cloud, vòng thử lại đẩy.
+// Mỗi bộ chỉ gắn 1 lần (kiểm tra ref đã có).
+/**
+ * @param {string} storeId
+ */
+export function attachCloudSessionWatchers(storeId) {
+  attachCloudConnectionWatchers();
   // 2. Nghe đồng bộ cấu hình bảo mật (2 lớp mật khẩu)
   const makeSecListener = (/** @type {string} */ secKey) => (/** @type {FbDataSnapshot} */ snap) => {
     const val = snap.val();
@@ -307,7 +323,7 @@ export function attachStaffMonthListeners(storeId, mk) {
 
   const activeSlot = getActiveStaffSelfEditIdx(mk);
   if (activeSlot >= 0 && typeof syncActiveStaffSlotFromCloud === "function") {
-    syncActiveStaffSlotFromCloud(mk, activeSlot, { attachOnly: !cloudStaffSlotNeedsHydration }).catch(() => {});
+    syncActiveStaffSlotFromCloud(mk, activeSlot, { attachOnly: !cloudStaffSlotNeedsHydration && !monthNotLoadedYet(mk) }).catch(() => {});
   }
 }
 

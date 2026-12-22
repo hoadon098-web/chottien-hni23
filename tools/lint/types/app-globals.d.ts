@@ -7,6 +7,8 @@ declare const APP_VERSION: string;
 interface Window {
   /** Firebase SDK bản compat (script gstatic). Module chỉ đọc qua core/app-globals.js. */
   firebase?: FbNamespace;
+  /** Bộ nạp khung popup của Google; app đặt bản rỗng (skipFirebaseAuthPopupFrame). */
+  gapi?: { load: (name: string, opts?: { ontimeout?: () => void }) => void };
   /** Danh sách khóa localStorage theo cửa hàng (00-store-switch-guard.js). */
   __HNI23_STORE_SWITCH_KEYS?: { PEND: string; STASH: string; GLOBAL_KEYS: Record<string, number> };
   /** Nội dung toroi.b64 khi nạp bằng thẻ script (chạy từ file://). */
