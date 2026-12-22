@@ -29,7 +29,7 @@ function snapWith(amount, savedAt, extra = {}) {
 const cuoc = () => ev(`db["2026-12"].days[12].vals.cuoc[0]`);
 
 test("Thư mục đã nhớ: mở app tự nối lại, nạp số mới hơn từ thư mục và khóa app khi thư mục có mật khẩu", async () => {
-  const snap = snapWith(125000, Date.now() + 60000, { auth: { salt: "s1", hash: "h".repeat(64), hint: "gợi ý", idleMinutes: 5, dailyMode: false }, staffAuth: { salt: "s2", hash: "k".repeat(64), hint: "nv" } });
+  const snap = snapWith(125000, ev("Date.now()") + 60000, { auth: { salt: "s1", hash: "h".repeat(64), hint: "gợi ý", idleMinutes: 5, dailyMode: false }, staffAuth: { salt: "s2", hash: "k".repeat(64), hint: "nv" } });
   const dir = fakeDir("ChotTien", { [DATA_FILE]: JSON.stringify(snap) });
   await sb.saveStoredHandle("dir", dir);
   await sb.restoreRememberedHandles();
@@ -116,7 +116,7 @@ test("Chọn thư mục: hỏi Nạp hay Ghi đè khi thư mục có dữ liệu
 });
 
 test("Gắn 1 file .json: mở file có sẵn nạp số vào app; tạo file mới ghi số hiện tại ra file", async () => {
-  const existing = fakeFile("cu.json", JSON.stringify(snapWith(43000, Date.now(), { auth: { salt: "a", hash: "b".repeat(64), dailyMode: false } })));
+  const existing = fakeFile("cu.json", JSON.stringify(snapWith(43000, ev("Date.now()"), { auth: { salt: "a", hash: "b".repeat(64), dailyMode: false } })));
   const fresh = fakeFile("moi.json");
   await kit.stub({ showOpenFilePicker: async () => [existing], showSaveFilePicker: async () => fresh }, async () => {
     kit.answers.confirm.push(true);
@@ -131,7 +131,7 @@ test("Gắn 1 file .json: mở file có sẵn nạp số vào app; tạo file m�
     assert.ok(fresh.text.includes("43000"));
     assert.equal((await sb.loadStoredHandle("file")).name, "moi.json");
     // Nối lại file có số mới hơn máy thì nạp từ file
-    fresh.text = JSON.stringify(snapWith(51000, Date.now() + 3600000));
+    fresh.text = JSON.stringify(snapWith(51000, ev("Date.now()") + 3600000));
     await sb.syncWithFileHandle(fresh, true);
     assert.equal(cuoc(), 51000);
     assert.ok(kit.said("Đã kết nối lại file [moi.json]"));
@@ -203,7 +203,7 @@ test("Dữ liệu nhúng trong file HTML xuất ra: chỉ nạp khi mới hơn s
   el.id = "hni23-embedded-data";
   sb.document.body.appendChild(el);
   ev(`ensureMonth().days[12].vals.cuoc[0] = 5000; saveDB();`);
-  const now = Number(sb.localStorage.getItem(ev("SNAPSHOT_TS_KEY"))) || Date.now();
+  const now = Number(sb.localStorage.getItem(ev("SNAPSHOT_TS_KEY"))) || ev("Date.now()");
   el.textContent = JSON.stringify(snapWith(8000, now - 100000));
   ev(`ensureMonth().days[12].vals.cuoc[0] = 5000`);
   sb.loadEmbeddedSnapshotIfNewer();
@@ -227,7 +227,7 @@ test("File sao lưu bản cũ (chỉ có db) vẫn nạp được", () => {
 
 test("Máy chủ local: số trên máy chủ mới hơn thì nạp, cũ hơn thì ghi ngược lên máy chủ", async () => {
   const posts = [];
-  const server = { data: snapWith(31000, Date.now() + 100000) };
+  const server = { data: snapWith(31000, ev("Date.now()") + 100000) };
   const fetchStub = async (url, init) => {
     if (init && init.method === "POST") { posts.push(JSON.parse(init.body)); return { ok: true }; }
     return { ok: true, json: async () => server.data };
