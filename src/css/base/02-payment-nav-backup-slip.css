@@ -581,9 +581,10 @@
       display: block;
       object-fit: contain;
     }
+    /* Khai sẵn tỉ lệ ảnh (360 x 136): logo do JS gắn sau, không đẩy khung đăng nhập xuống khi ảnh hiện ra. */
     .lock-vs-logo-img {
       height: 46px;
-      width: auto;
+      width: 122px;
       display: block;
       margin: 0 auto 8px;
       object-fit: contain;

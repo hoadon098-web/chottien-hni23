@@ -1,3 +1,22 @@
+/* bảng Quản lý nhận tiền */
+html body .mgr-rc-table td, html body .mgr-rc-table th { padding: 5px 6px !important; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+html body .mgr-rc-table td:first-child, html body .mgr-rc-table td:nth-child(5) { text-align: left !important; }
+html body .mgr-rc-table tr.lv-warn td:nth-child(5) { color: #b45309; font-weight: 600; }
+html body .mgr-rc-table tr.lv-ok td:nth-child(5) { color: #15803d; font-weight: 600; }
+html body .mgr-rc-table td:last-child button { margin: 2px 0 2px 4px; }
+@media (max-width: 600px) {
+  html body .mgr-rc-table thead { display: none; }
+  html body .mgr-rc-table, html body .mgr-rc-table tbody { display: block; }
+  html body .mgr-rc-table tr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px 8px; padding: 7px 4px; border-bottom: 1px solid #e2e8f0; }
+  html body .mgr-rc-table td { border: 0 !important; padding: 0 !important; text-align: left !important; font-size: 12.5px; }
+  html body .mgr-rc-table td:first-child { grid-column: 1 / 3; }
+  html body .mgr-rc-table td:nth-child(5) { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 11.5px; white-space: normal; }
+  html body .mgr-rc-table td:nth-child(2)::before { content: "Phải nộp "; color: #64748b; }
+  html body .mgr-rc-table td:nth-child(3)::before { content: "Đã kê "; color: #64748b; }
+  html body .mgr-rc-table td:nth-child(4)::before { content: "Lệch "; color: #64748b; }
+  html body .mgr-rc-table td:last-child { grid-column: 1 / 4; text-align: right !important; }
+  html body .mgr-rc-table td:last-child:empty { display: none; }
+}
 #staffSlipModal select.ss-required-miss, #staffSlipModal input.ss-required-miss { outline:3px solid #dc2626; outline-offset:1px; animation: ssShake .4s ease-in-out 2; }
 @keyframes ssShake { 0%,100% { transform:none; } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
 

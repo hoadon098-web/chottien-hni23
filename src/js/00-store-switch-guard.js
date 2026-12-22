@@ -70,3 +70,23 @@
   try { localStorage.removeItem(PEND); } catch (e) {}
   window.__hni23StoreSwitched = { from: p.from, to: p.to, restored: !!(incoming && incoming.data) };
 })();
+// ==================== V23.2: MÃ LÕI (app-core.js) TẢI LỖI -> TỰ THỬ LẠI ====================
+// Mạng rớt đúng lúc tải mã app thì trang chỉ có khung đăng nhập. Thử lại 3 lần, rồi chờ có mạng.
+(function () {
+  var WAITS = [1500, 4000, 10000], tries = 0;
+  function note(txt) { var b = document.getElementById("gateCheckingBox"); if (b) b.textContent = txt; }
+  function again(oldEl) {
+    var s = document.createElement("script");
+    s.id = "hniCoreScript";
+    s.src = String(oldEl.getAttribute("src")).replace(/&retry=\d+$/, "") + "&retry=" + tries;
+    if (oldEl.parentNode) oldEl.parentNode.replaceChild(s, oldEl);
+  }
+  window.addEventListener("error", function (e) {
+    var el = e.target;
+    if (!el || el.id !== "hniCoreScript") return;
+    var wait = WAITS[tries++];
+    if (wait) { note("⏳ Mạng yếu, đang tải lại ứng dụng (lần " + tries + ")..."); setTimeout(function () { again(el); }, wait); return; }
+    note("⚠️ Chưa tải được ứng dụng. Kiểm tra mạng, app sẽ tự thử lại khi có mạng.");
+    window.addEventListener("online", function () { again(el); }, { once: true });
+  }, true);
+})();

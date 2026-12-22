@@ -100,13 +100,14 @@ export function showCloudLoginGate(isChecking, errMsg) {
   const storeId = getCloudStoreId(cfg);
   const subEl = document.getElementById("gateCloudSub");
   if (subEl) {
-    subEl.textContent = `Kho dữ liệu [${storeId}] được bảo vệ bởi Firebase Cloud. Nhập Tên đăng nhập (hoặc Email) & Mật khẩu được cấp để mở bảng chốt tiền.`;
+    const sub = `Kho dữ liệu [${storeId}] được bảo vệ bởi Firebase Cloud. Nhập Tên đăng nhập (hoặc Email) & Mật khẩu được cấp để mở bảng chốt tiền.`;
+    if (subEl.textContent !== sub) subEl.textContent = sub; // chữ có sẵn trong trang thì không vẽ lại
   }
   if (gate) gate.classList.remove("unlocking");
   if (icoEl) icoEl.textContent = "🔐";
   if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔑 Đăng nhập hệ thống"; }
   if (chkBox) chkBox.style.display = isChecking ? "block" : "none";
-  if (formBox) formBox.style.display = isChecking ? "none" : "block";
+  if (formBox) { formBox.style.display = "block"; formBox.classList.toggle("is-waiting", !!isChecking); } // giữ chỗ sẵn, khung không nhảy
   try { syncCloudSharedMachineCheckboxes(); } catch (e) { swallow(e, "05-login-gate-signout:160"); }
   if (errEl && errMsg !== undefined) { errEl.style.color = ""; errEl.textContent = errMsg || ""; }
   document.body.classList.remove("app-just-unlocked");

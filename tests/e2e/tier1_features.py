@@ -27,8 +27,9 @@ from harness import (
 
 CheckTuple = tuple[str, str, str, Callable[[HNI23Harness], None]]
 
-HNI_PWA_13_FILES = (
+HNI_PWA_FILES_ALL = (
     "index.html",
+    "app-core.js",
     "sw.js",
     "manifest.webmanifest",
     "icon-192.png",
@@ -2318,7 +2319,7 @@ def t1_f24_05(h: HNI23Harness) -> None:
 
 def t1_f25_01(h: HNI23Harness) -> None:
     web = h.web_dir
-    for fn in HNI_PWA_13_FILES:
+    for fn in HNI_PWA_FILES_ALL:
         fp = web / fn
         assert fp.is_file() and fp.stat().st_size > 0, f"Missing or empty PWA file {fp}"
     mf = json.loads((web / "manifest.webmanifest").read_text(encoding="utf-8"))
@@ -2335,7 +2336,7 @@ def t1_f25_02(h: HNI23Harness) -> None:
     try:
         s.cloud_login("admin@hni23.vn", "Admin1234")
         s.page.locator("#btnCloudSync").click()
-        # Collect all 13 downloads matching HNI_PWA_FILES from exportWebNetlifyHTML
+        # Collect all 14 downloads matching HNI_PWA_FILES from exportWebNetlifyHTML
         downloads: list[str] = []
 
         def on_dl(dl):
@@ -2354,7 +2355,7 @@ def t1_f25_02(h: HNI23Harness) -> None:
                 s.page.remove_listener("download", on_dl)
             except Exception:
                 pass
-        assert len(downloads) == 13 and set(downloads) == set(HNI_PWA_13_FILES), f"Expected exact 13 HNI_PWA_FILES, got {downloads}"
+        assert len(downloads) == 14 and set(downloads) == set(HNI_PWA_FILES_ALL), f"Expected exact 14 HNI_PWA_FILES, got {downloads}"
         for cf in ("html2canvas.min.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"):
             assert (s.tmp_dir / cf).stat().st_size > 0, f"Empty exported asset {cf}"
         exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
@@ -2606,8 +2607,8 @@ def get_checks() -> list[CheckTuple]:
         ("T1-F24-04", "F24", "Two-context real-time sync preserves Manager & Staff edits", t1_f24_04),
         ("T1-F24-05", "F24", "Cloud Audit Log & 7-day Cloud Backup UI", t1_f24_05),
         # F25
-        ("T1-F25-01", "F25", "Built web_V* directory has valid 13 PWA files, manifest, and sw.js", t1_f25_01),
-        ("T1-F25-02", "F25", "Region Admin exportWebNetlifyHTML exports clean 13-file PWA bundle", t1_f25_02),
+        ("T1-F25-01", "F25", "Built web_V* directory has valid 14 PWA files, manifest, and sw.js", t1_f25_01),
+        ("T1-F25-02", "F25", "Region Admin exportWebNetlifyHTML exports clean 14-file PWA bundle", t1_f25_02),
         ("T1-F25-03", "F25", "Toroi lazy loader opens #toRoiOverlay iframe with #drop and #btnAuto", t1_f25_03),
         ("T1-F25-04", "F25", "Service Worker registers on 127.0.0.1 and caches app shell, chunks, fonts, and on-demand Tờ rơi", t1_f25_04),
         ("T1-F25-05", "F25", "09-ui-polish SVG iconization & input aria-labels applied", t1_f25_05),

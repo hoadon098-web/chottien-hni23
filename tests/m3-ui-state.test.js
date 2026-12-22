@@ -2288,7 +2288,8 @@ test("M3-BUILD-1: built output embeds M3 fixes and preserves bundle artifacts wh
   if (!builtHtmlPath || !fs.existsSync(builtHtmlPath)) return;
 
   const outDir = path.dirname(builtHtmlPath);
-  const html = fs.readFileSync(builtHtmlPath, "utf8");
+  // V23.2: mã app nằm ở app-core.js
+  const html = fs.readFileSync(builtHtmlPath, "utf8") + fs.readFileSync(path.join(outDir, "app-core.js"), "utf8");
 
   const curVer = vm.runInContext("APP_VERSION", sb);
   const escVer = curVer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

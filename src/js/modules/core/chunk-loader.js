@@ -55,6 +55,15 @@ function getChunkVersionTag() {
   }
 }
 
+/** Đã nạp được hni-fonts.css đi kèm chưa (không tính font tạm "HNI Sans Tam" có sẵn trong trang): dấu hiệu trang nằm trong đủ thư mục. */
+export function hasFontFileLoaded() {
+  try {
+    if (typeof document === "undefined" || !document.fonts) return false;
+    for (const f of document.fonts) if (/^["']?HNI (Sans|Num)["']?$/.test(f.family)) return true;
+  } catch (e) { swallow(e, "chunk-loader:font"); }
+  return false;
+}
+
 function loadChunkScriptTag(src, revokeOnDone) {
   return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -117,7 +126,7 @@ export function ensureChunkLoaded(chunkName) {
     if (isFileProto) {
       const el = document.getElementById(`hni23-chunk-${chunkName}`);
       const hasEmbedded = !!(el && el.textContent && el.textContent.trim());
-      const hasFolderAssets = !!(document.fonts && document.fonts.size > 0);
+      const hasFolderAssets = hasFontFileLoaded();
       if (hasFolderAssets) {
         try {
           await loadChunkScriptTag(relSrc, false);

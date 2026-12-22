@@ -656,11 +656,12 @@
     <h2 id="gateCloudTitle" class="u-fs-21px">Đăng nhập hệ thống</h2>
     <p id="gateCloudSub">Kho dữ liệu [HNI23] được bảo vệ bởi Firebase Cloud. Nhập Tên đăng nhập (hoặc Email) &amp; Mật khẩu được cấp để mở bảng chốt tiền.</p>
 
+    <div class="gate-stack">
     <div id="gateCheckingBox" class="gate-checking-box" style="display: block;">
       ⏳ Đang kiểm tra phiên đăng nhập bảo mật...
     </div>
 
-    <div id="gateFormBox" style="display: none;">
+    <div id="gateFormBox" class="is-waiting">
       <div class="pw-field-group">
         <label for="gateCloudEmail">Tên đăng nhập / Email:</label>
         <input type="text" id="gateCloudEmail" class="lock-input u-mb-6px" placeholder="Tên đăng nhập hoặc Email..." autocomplete="username" data-act-keydown="@enter focusEl('gateCloudPassword')" value="">
@@ -682,6 +683,7 @@
       <div id="gateProfileDropZone" class="gate-profile-dz fs-min12" data-act-click="clickEl('gateCloudProfileInput')" title="Kéo thả hoặc chọn file Cau_Hinh_Cloud_HNI23.json để tự điền &amp; đăng nhập ngay">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Kéo thả hoặc bấm chọn <strong>File Cấu Hình Cloud (.json)</strong> để tự đăng nhập
       </div>
+    </div>
     </div>
 
     <div class="gate-sec-foot fs-min12">

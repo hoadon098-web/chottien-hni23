@@ -6,7 +6,7 @@ import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-clou
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { switchCloudModalTab } from "../cloud-sync/15-cloud-modal-ui.js";
 import { getAppVersion } from "../core/01-core-dialogs-state.js";
-import { ensureChunkLoaded, readEmbeddedChunkCode } from "../core/chunk-loader.js";
+import { ensureChunkLoaded, hasFontFileLoaded, readEmbeddedChunkCode } from "../core/chunk-loader.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
@@ -16,7 +16,7 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
 import { buildCleanPortableHTMLString, embedChunksForStandalone } from "../print-export-storage/08b-portable-export-slips.js";
-import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
+import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_CORE_FILE, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { hniDeferredInstallPrompt, otherTabActive, setHniDeferredInstallPrompt, setOtherTabActive, setSingleTabChannel } from "../state/pwa-boot.js";
 import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
@@ -242,19 +242,23 @@ export function exportWebNetlifyHTML() {
     const isHttp = typeof fetch === "function" && typeof location !== "undefined" && location.protocol !== "file:";
     const hasInlineToroi = !!(((document.getElementById("hni23-toroi-gz") || {}).textContent || "").trim());
     const hasFolderAssets = isHttp || !!extractFontsCssFromStyleSheets()
-      || (typeof document !== "undefined" && !!(document.fonts && document.fonts.size > 0));
+      || hasFontFileLoaded();
     const prepPromise = (async () => {
       const [, iconFiles, fetchedFontsCss, html2canvasJs, chunkFiles] = await Promise.all([
         ensureChunkLoaded("export"),
         loadHniPwaIconFiles(),
         isHttp ? fetch("./hni-fonts.css", { cache: "force-cache" }).then(r => (r && r.ok ? r.text() : "")).catch(() => "") : Promise.resolve(""),
         isHttp ? fetch("./html2canvas.min.js", { cache: "force-cache" }).then(r => (r && r.ok ? r.text() : "")).catch(() => "") : Promise.resolve(""),
-        Promise.all(HNI_CHUNK_FILES.map(async fn => {
+        Promise.all([HNI_CORE_FILE, ...HNI_CHUNK_FILES].map(async fn => {
           let code = "";
           if (isHttp) {
             try { const r = await fetch(`./${fn}`, { cache: "force-cache" }); if (r && r.ok) code = await r.text(); } catch (e) { swallow(e, "08-pwa-boot:251"); }
           }
-          if (!code) {
+          if (!code && fn === HNI_CORE_FILE) {
+            // file HTML đơn lẻ: mã lõi nằm sẵn trong trang
+            const el = document.getElementById("hniCoreScript");
+            code = (el && !el.getAttribute("src") && el.textContent) || "";
+          } else if (!code) {
             const chunkName = fn.replace(/^chunk-/, "").replace(/\.js$/, "");
             try { code = await readEmbeddedChunkCode(chunkName); } catch (e) { swallow(e, "08-pwa-boot:255"); }
           }

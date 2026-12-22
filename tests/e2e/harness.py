@@ -2268,7 +2268,7 @@ class PageSession:
             """() => {
                 const locked = document.body.classList.contains('cloud-gate-locked');
                 const gateForm = document.getElementById('gateFormBox');
-                const gateReady = locked && gateForm && gateForm.style.display !== 'none';
+                const gateReady = locked && gateForm && !gateForm.classList.contains('is-waiting');
                 const app = document.getElementById('app');
                 const appReady = !locked && app && app.innerHTML.trim().length > 20;
                 const localLock = document.body.classList.contains('app-locked');

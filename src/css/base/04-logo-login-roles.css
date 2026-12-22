@@ -168,6 +168,9 @@
     body.cloud-gate-locked #cloudLoginGate {
       display: flex !important;
     }
+    /* Khung đăng nhập là thứ đầu tiên hiện ra: hiện ngay, không mờ dần (bớt chờ khi mở app). */
+    #cloudGateCard:not(.shake) { animation: none; }
+    img[data-vs-logo][src=""] { visibility: hidden; }
     #cloudLoginGate.unlocking {
       opacity: 0;
       pointer-events: none;
@@ -188,6 +191,10 @@
     #cloudLoginGate.unlocking #gateCloudBtn {
       background: #15803d;
     }
+    /* Dòng "Đang kiểm tra" và ô đăng nhập chồng cùng một chỗ: khung đăng nhập giữ nguyên chiều cao khi đổi qua lại. */
+    .gate-stack { display: grid; align-items: center; }
+    .gate-stack > * { grid-area: 1 / 1; min-width: 0; }
+    .gate-stack > .is-waiting { visibility: hidden; }
     .gate-checking-box {
       padding: 16px 10px 8px;
       font-size: 13px;

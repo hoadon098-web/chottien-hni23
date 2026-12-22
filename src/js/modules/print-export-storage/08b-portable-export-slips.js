@@ -2,6 +2,7 @@
 // Xuất HTML chuyển máy / đóng gói web và In giấy nộp tiền MB (tách từ 08-auto-update.js vào chunk-export).
 import { getSavedCloudConfig } from "../core/cloud-config.js";
 import { setHtml } from "../core/safe-html.js";
+import { HNI_CORE_FILE } from "../pure/app-keys.js";
 import { DEFAULT_HNI23_FULL_ADDR } from "../pure/deposit-split.js";
 
 export function buildCleanPortableHTMLString(snap, cloudCfgOverride) {
@@ -85,17 +86,31 @@ async function gzipBase64(text) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
   return btoa(bin);
 }
+// V23.2: file HTML đơn lẻ không có app-core.js đi kèm -> nhúng thẳng mã lõi vào trang và thêm mã băm của nó vào CSP.
+/** @param {string} html @param {string} code @returns {Promise<string>} */
+async function inlineCoreScript(html, code) {
+  const tag = /<script id="hniCoreScript" src="[^"]*"[^>]*><\/script>/;
+  if (!tag.test(html)) return html;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)));
+  const hash = "'sha256-" + btoa(String.fromCharCode(...digest)) + "'";
+  return html
+    .replace(tag, () => `<script id="hniCoreScript">${code}</script>`)
+    .replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src 'self' )/, (m) => m + hash + " ");
+}
 /**
  * @param {string} html
  * @param {Array<{ name: string, data: string }>} chunkFiles
  * @returns {Promise<string>}
  */
 export async function embedChunksForStandalone(html, chunkFiles) {
-  if (typeof CompressionStream !== "function" || !Array.isArray(chunkFiles)) return html;
+  if (!Array.isArray(chunkFiles)) return html;
+  const core = chunkFiles.find(cf => cf && cf.name === HNI_CORE_FILE);
+  if (core && core.data) html = await inlineCoreScript(html, String(core.data).replace(/\n+$/, ""));
+  if (typeof CompressionStream !== "function") return html;
   let tags = "";
   for (const cf of chunkFiles) {
     const short = String((cf && cf.name) || "").replace(/^chunk-/, "").replace(/\.js$/, "");
-    if (!short || !cf.data || html.includes(`id="hni23-chunk-${short}"`)) continue;
+    if (!short || cf.name === HNI_CORE_FILE || !cf.data || html.includes(`id="hni23-chunk-${short}"`)) continue;
     tags += `<script id="hni23-chunk-${short}" type="application/octet-stream">${await gzipBase64(String(cf.data).replace(/\n+$/, ""))}</script>`;
   }
   if (!tags) return html;
@@ -125,7 +140,7 @@ export function resetPortableCloneVisibility(px) {
    "#cardPickModal", "#dlgBlockedBar", "#dynamic-print-page-style", "#lateSubmitChip", "#mgrSessionChip", "#monthBackupModal",
    "#monthStaffReviewModal", "#bankReconcileModal", "#cardReconcileModal", "#conflictCenterModal", "#otherTabOverlay",
    ".staff-confirm-fab", ".staff-end-session-btn", ".hni-dlg-bd", ".v751-modal", ".v67-dyn-modal",
-   "[data-hni-pwa]", 'script[src*="firebasejs"]', 'script[src*="html2canvas"]', 'script[data-dynamic-sdk="1"]',
+   "[data-hni-pwa]", 'script[src*="firebasejs"]', 'link[rel="preload"][href*="firebasejs"]', 'script[src*="html2canvas"]', 'script[data-dynamic-sdk="1"]',
    'script[data-dynamic-chunk="1"]', 'script[src*="chunk-"]', 'script[src^="blob:"]']
     .forEach(sel => px.clone.querySelectorAll(sel).forEach(el => el.remove()));
 

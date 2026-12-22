@@ -3,7 +3,7 @@
 Tier 10: V19.5 Hardening, Refactoring, Modular Splitting & Runtime Invariants (58 checks).
 Covers:
   F32 (V195-SW)    — Persistent EXTRAS_CACHE, on-demand toroi.b64/html2canvas, offline & SW upgrade survival (10)
-  F33 (V195-PWA)   — 13-file Web PWA bundle, UI count accuracy, portable HTML scrubbing, inpRemindMinute=00 (10)
+  F33 (V195-PWA)   — 14-file Web PWA bundle, UI count accuracy, portable HTML scrubbing, inpRemindMinute=00 (10)
   F34 (V195-TZ)    — UTC+7 (Asia/Ho_Chi_Minh) calendar/cutoff parity under America/Los_Angeles, Asia/Tokyo, UTC (10)
   F35 (V195-AUTH)  — Real kick enforcement, RTDB rules parity, optional App Check, resolve-alias, file:// fallback, retention (10)
   F36 (V195-SPLIT) — Lazy-loaded JS chunks across HTTP, SW offline, file:// unzipped, standalone 1-file HTML, CSP/concurrency (10)
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import gzip
+import hashlib
 import json
 import re
 import shutil
@@ -46,8 +47,9 @@ ZALO_IOS_UA = (
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Zalo"
 )
 
-HNI_PWA_13_FILES = (
+HNI_PWA_FILES_ALL = (
     "index.html",
+    "app-core.js",
     "sw.js",
     "manifest.webmanifest",
     "icon-192.png",
@@ -312,6 +314,11 @@ def _make_standalone_offline_html(web_dir: Path, dest_dir: Path, *, filename: st
             continue
         code = cp.read_text(encoding="utf-8").rstrip("\n").encode("utf-8")
         tags += f'<script id="hni23-chunk-{short}" type="application/octet-stream">{base64.b64encode(gzip.compress(code, mtime=0)).decode("ascii")}</script>'
+    # V23.2: mã lõi ở app-core.js -> nhúng thẳng + thêm mã băm vào CSP (giống inlineCoreScript).
+    core = (web_dir / "app-core.js").read_text(encoding="utf-8").rstrip("\n")
+    core_hash = "'sha256-" + base64.b64encode(hashlib.sha256(core.encode("utf-8")).digest()).decode("ascii") + "'"
+    html = re.sub(r'<script id="hniCoreScript" src="[^"]*"[^>]*></script>', lambda _m: f'<script id="hniCoreScript">{core}</script>', html, count=1)
+    html = html.replace("script-src 'self' ", f"script-src 'self' {core_hash} ", 1)
     if tags:
         html = html.replace('<script id="hni23-cloud-config"', tags + '<script id="hni23-cloud-config"', 1)
     dest = dest_dir / filename
@@ -619,12 +626,12 @@ def t10_f32_t2_05(h: HNI23Harness) -> None:
         h.server.drop_ns(ns.ns)
 
 
-# ==================== F33 (V195-PWA): 13-File Bundle, UI Accuracy & Portable Scrubbing ====================
+# ==================== F33 (V195-PWA): 14-File Bundle, UI Accuracy & Portable Scrubbing ====================
 
 def t10_f33_t1_01(h: HNI23Harness) -> None:
-    # Built web_V* directory contains all 13 required PWA + chunk files
+    # Built web_V* directory contains all 14 required PWA + chunk files
     web = h.web_dir
-    for fn in HNI_PWA_13_FILES:
+    for fn in HNI_PWA_FILES_ALL:
         fp = web / fn
         assert fp.is_file() and fp.stat().st_size > 0, f"Missing or empty built PWA file: {fp}"
     html = (web / "index.html").read_text(encoding="utf-8")
@@ -633,7 +640,7 @@ def t10_f33_t1_01(h: HNI23Harness) -> None:
 
 
 def t10_f33_t1_02(h: HNI23Harness) -> None:
-    # Region Admin exportWebNetlifyHTML via #cloudConnectedActionsBox exports exact 13 HNI_PWA_FILES
+    # Region Admin exportWebNetlifyHTML via #cloudConnectedActionsBox exports exact 14 HNI_PWA_FILES
     ns = h.server.create_ns("t10_f33_t1_02")
     _seed_cloud_roles(ns)
     s = h.open_session(mode="cloud_gate", ns=ns)
@@ -644,7 +651,7 @@ def t10_f33_t1_02(h: HNI23Harness) -> None:
             s,
             lambda: s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click(),
         )
-        assert len(dls) == 13 and set(dls) == set(HNI_PWA_13_FILES), f"Expected exact 13 HNI_PWA_FILES, got {len(dls)}: {dls}"
+        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), f"Expected exact 14 HNI_PWA_FILES, got {len(dls)}: {dls}"
         h2c = (s.tmp_dir / "html2canvas.min.js").read_text(encoding="utf-8")
         assert len(h2c) > 50000 and "html2canvas" in h2c
         for cf in ("chunk-reports.js", "chunk-export.js", "chunk-admin.js"):
@@ -656,7 +663,7 @@ def t10_f33_t1_02(h: HNI23Harness) -> None:
 
 
 def t10_f33_t1_03(h: HNI23Harness) -> None:
-    # Second UI trigger (#cloudTabSetup "Xuất bản web") exports complete 13-file bundle and updates stale "8 file" copy
+    # Second UI trigger (#cloudTabSetup "Xuất bản web") exports complete 14-file bundle and updates stale "8 file" copy
     ns = h.server.create_ns("t10_f33_t1_03")
     _seed_cloud_roles(ns)
     s = h.open_session(mode="cloud_gate", ns=ns)
@@ -670,7 +677,7 @@ def t10_f33_t1_03(h: HNI23Harness) -> None:
             s,
             lambda: s.page.locator("#cloudTabSetup button:has-text('Xuất bản web')").click(),
         )
-        assert len(dls) == 13 and set(dls) == set(HNI_PWA_13_FILES), dls
+        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), dls
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -2109,7 +2116,7 @@ def t10_t3_03(h: HNI23Harness) -> None:
             lambda: admin.page.locator("#cloudTabSetup button:has-text('Xuất bản web')").click(),
         )
         exp_html = (admin.tmp_dir / "index.html").read_text(encoding="utf-8")
-        assert len(dls) == 13 and set(dls) == set(HNI_PWA_13_FILES), dls
+        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), dls
         assert "6LeComboKey" in exp_html
         admin.assert_no_runtime_errors()
     finally:
@@ -2249,7 +2256,7 @@ def t10_t4_02(h: HNI23Harness) -> None:
             s,
             lambda: s.page.locator("#cloudTabSetup button:has-text('Xuất bản web')").click(),
         )
-        assert len(dls) == 13 and set(dls) == set(HNI_PWA_13_FILES), dls
+        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), dls
         exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         assert re.search(r'data-dynamic-sdk=["\']1["\']', exp_html) is None
         assert re.search(r'data-dynamic-chunk=["\']1["\']', exp_html) is None
@@ -2454,8 +2461,8 @@ def get_checks() -> list[CheckTuple]:
         ("T10-F32-T2-04", "F32+V195", "SW never caches HTTP 500 for extras and serves warmed cache fallback", t10_f32_t2_04),
         ("T10-F32-T2-05", "F32+V195", "SW bypasses POST & RTDB/Gateway API calls without caching", t10_f32_t2_05),
         # F33: V195-PWA
-        ("T10-F33-T1-01", "F33+V195", "Built web_V* directory contains all 13 PWA & chunk assets", t10_f33_t1_01),
-        ("T10-F33-T1-02", "F33+V195", "Region Admin exportWebNetlifyHTML exports exact 13 PWA files including html2canvas.min.js & chunks", t10_f33_t1_02),
+        ("T10-F33-T1-01", "F33+V195", "Built web_V* directory contains all 14 PWA & chunk assets", t10_f33_t1_01),
+        ("T10-F33-T1-02", "F33+V195", "Region Admin exportWebNetlifyHTML exports exact 14 PWA files including html2canvas.min.js & chunks", t10_f33_t1_02),
         ("T10-F33-T1-03", "F33+V195", "#cloudTabSetup Xuất bản web exports full bundle and removes stale 8-file copy", t10_f33_t1_03),
         ("T10-F33-T1-04", "F33+V195", "Exported portable index.html scrubs dynamic SDK, html2canvas & chunk tags", t10_f33_t1_04),
         ("T10-F33-T1-05", "F33+V195", "inpRemindHour=16 & inpRemindMinute=00 on boot and in exported portable HTML", t10_f33_t1_05),
@@ -2500,7 +2507,7 @@ def get_checks() -> list[CheckTuple]:
         # Tier 3 Pairwise
         ("T10-T3-01", "F32+F36+F25+V195", "Pairwise: SW persistent EXTRAS_CACHE + lazy chunks survive offline reload", t10_t3_01),
         ("T10-T3-02", "F34+F35+V195", "Pairwise: UTC+7 calendar alignment + kick & RTDB day-write rule enforcement", t10_t3_02),
-        ("T10-T3-03", "F33+F35+V195", "Pairwise: App Check + resolve-alias + exported Web PWA 13-file bundle", t10_t3_03),
+        ("T10-T3-03", "F33+F35+V195", "Pairwise: App Check + resolve-alias + exported Web PWA 14-file bundle", t10_t3_03),
         # Tier 4 Real-World Scenarios
         ("T10-T4-01", "F35+V195", "Scenario 1: Staff offline entry -> sync -> lock -> Admin kick revocation -> fresh re-login", t10_t4_01),
         ("T10-T4-02", "F33+F34+V195", "Scenario 2: Overseas Manager (America/Los_Angeles) cross-midnight closing & Web PWA export", t10_t4_02),

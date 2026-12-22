@@ -15,7 +15,11 @@
       --warn-text: #92400e;
       --disabled-bg: #e2e8f0;
     }
-    * { box-sizing: border-box; font-family: "HNI Sans", "Segoe UI", Arial, sans-serif, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji"; }
+    /* V23.2: font tạm lúc "HNI Sans" chưa tải xong, chỉnh cho rộng/cao bằng font thật (đo trên chữ tiếng Việt)
+       nên khi font thật hiện ra chữ không nhảy dòng. */
+    @font-face { font-family: "HNI Sans Tam"; font-weight: 400 500; src: local("Arial"), local("Liberation Sans"), local("Roboto"); size-adjust: 107.8%; ascent-override: 92.8%; descent-override: 24.6%; line-gap-override: 0%; }
+    @font-face { font-family: "HNI Sans Tam"; font-weight: 600 900; src: local("Arial Bold"), local("Liberation Sans Bold"), local("Roboto Bold"); size-adjust: 104%; ascent-override: 96.2%; descent-override: 25.5%; line-gap-override: 0%; }
+    * { box-sizing: border-box; font-family: "HNI Sans", "HNI Sans Tam", "Segoe UI", Arial, sans-serif, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji"; }
     body { margin: 0; }
 
     header {

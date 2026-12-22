@@ -1,10 +1,11 @@
 {
   "_comment": "V21.2: ngân sách dung lượng bản phát hành (build.py --minify). Tính bằng byte sau khi nén gzip (gần đúng dung lượng máy NV phải tải qua mạng), riêng toroi.b64 / html2canvas.min.js tính byte gốc. Vượt mức thì build báo lỗi. Chỉ nâng mức khi đã cân nhắc (VD thêm tính năng lớn), ghi lý do vào README.",
   "gzip": {
-    "index.html": 450000,
-    "chunk-reports.js": 112000,
-    "chunk-export.js": 43000,
-    "chunk-admin.js": 30000,
+    "index.html": 95000,
+    "app-core.js": 300000,
+    "chunk-reports.js": 98000,
+    "chunk-export.js": 38500,
+    "chunk-admin.js": 27500,
     "sw.js": 4000,
     "hni-fonts.css": 156000
   },

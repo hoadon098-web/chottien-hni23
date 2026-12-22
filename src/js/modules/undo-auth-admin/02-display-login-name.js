@@ -78,8 +78,10 @@ export function installMonthSearchPrefOnLoad() {
     const t = e.target;
     if (t && t.type === "checkbox" && CHK_PREF_IDS.includes(t.id) && !t.disabled) chkPrefSet(t.id, t.checked);
   }, true);
-  window.addEventListener("DOMContentLoaded", () => {
+  const restore = () => {
     const ex = document.getElementById("chkMonthSearchExactAmt");
     if (ex) ex.checked = chkPrefGet("chkMonthSearchExactAmt", false);
-  });
+  };
+  // app-core.js tải lại sau khi mạng rớt thì DOMContentLoaded đã qua rồi
+  if (document.readyState === "complete") restore(); else window.addEventListener("DOMContentLoaded", restore);
 }
