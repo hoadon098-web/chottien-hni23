@@ -2,6 +2,26 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V22.4
+
+Bản dọn CSS / giao diện tận gốc (không đổi dữ liệu, không đổi cách tính tiền, giao diện và bản in giữ nguyên):
+
+- **Bỏ `style="..."` viết thẳng (1.065 → 115 chỗ):** kiểu cố định trong `src/html/body.html` và template JS chuyển sang lớp CSS trong file mới `src/css/utilities.css` (498 lớp, đặt tên theo khai báo, vd `u-fw-600_mb-4px`). 115 chỗ còn lại đều phải để nội tuyến:
+  - giá trị đổi theo dữ liệu (`${...}`: độ rộng thanh %, màu theo trạng thái, màu từng NV);
+  - thuộc tính JS tự gán lúc chạy (`el.style.display` bật/tắt, `color` của dòng báo lỗi…);
+  - nhãn `<label>` mà JS ẩn/hiện bằng cách xóa `display`.
+- **Lớp tiện ích giữ đúng quyền ưu tiên của kiểu nội tuyến cũ:** `utilities.css` nạp sau cùng và mỗi lớp có độ ưu tiên 4 id (`:not(#u-)` ×4), nên thắng mọi quy tắc thường như `style="..."` trước đây, còn quy tắc `!important` vẫn thắng như cũ.
+- **Gỡ gốc các luật CSS dò chuỗi `style` (16 → 0 selector `[style*=...]`):**
+  - Phần tử được gắn lớp có tên theo vai trò thay cho dò chuỗi: `.day-actions` (cụm nút thao tác ngày trên điện thoại), `.detail-scroll` (bảng chi tiết thẻ / CK DV), `.tbl-scroll` (khung cuộn bảng trong hộp thoại).
+  - Nút 🔒 khóa file: JS gán thẳng `inline-flex`, bỏ luật đổi `inline-block` → `inline-flex !important`.
+  - Ô "NV chưa xác nhận" ở bảng I ghi thẳng màu `#64748b`, bỏ luật `!important` đè màu.
+  - Xóa 2 luật không còn tác dụng (kiểu nội tuyến luôn thắng nên luật không bao giờ áp được): đổi màu chữ `#94a3b8` trong app và ẩn `display:none` trong cụm nút đầu trang.
+- **`!important` 269 → 266.** Phần còn lại vẫn cần thiết (đè thuộc tính JS gán, quy tắc in, trạng thái thao tác). Lớp tiện ích có độ ưu tiên như kiểu nội tuyến nên không làm `!important` nào thành thừa thêm.
+- **Cổng chặn mới trong `tools/lint/css-guard.mjs` (chạy trong CI):** cấm selector `[style...]`, và số `style="..."` nội tuyến trong `src/html` + `src/js/modules` chỉ được giảm (mốc `inlineStyles` trong `tools/lint/css-baseline.json`; trừ file sinh Excel/XML và module thuần).
+- **Cách kiểm giao diện giữ nguyên:** dựng bản V22.3 và V22.4, chạy cùng một luồng trên app thật (QL, nạp 4 file báo cáo mẫu, khổ 1366 và 390; ngày trống, bảng tổng hợp sau nạp, ngày có số liệu, menu tính năng; mỗi trạng thái thêm hộp thoại mở, nút nổi, vai trò NV, chế độ in), so toàn bộ `getComputedStyle` của khoảng 2.700 phần tử kể cả `::before` / `::after`. Kết quả khớp hết, chỉ lệch khung hình của hiệu ứng đang chạy (chuông rung, nút nhấp nháy). Bài axe-core T9-03 / T9-04 đạt.
+- **Dung lượng:** `index.html` 417 → 421 KB gzip (+4 KB cho `utilities.css`), vẫn dưới ngân sách 450 KB.
+- **CSP `style-src` vẫn để `'unsafe-inline'`:** bỏ được cần viết lại phần in (biên bản bàn giao tạo thẻ `<style>` theo khổ giấy, in PDF chép CSS vào khung in) và công cụ tờ rơi sang `CSSStyleSheet`, cùng 115 kiểu theo dữ liệu sang CSSOM. Rủi ro hỏng bản in cao, lợi ích bảo mật thấp vì `script-src` đã khóa chặt (không có `'unsafe-inline'`), nên để thành việc riêng.
+
 ## Điểm mới V22.3
 
 Bản giảm dung lượng và dọn mã (không đổi dữ liệu, không đổi cách tính tiền, giao diện giữ nguyên):

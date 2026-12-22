@@ -15,6 +15,7 @@ import { renderBankDepositDayBadgeCore } from "../reports-import/00-reports-core
 import { currentMonth } from "../state/core.js";
 import { isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approved.js";
 import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
+import { renderOpeningDebtBar } from "./06-opening-debt-bar.js";
 
 // Màn hình ngày — lưới bảng kê tiền nộp từng NV (mệnh giá).
 /** @param {HniDayViewCtx} dv */
@@ -210,6 +211,7 @@ export function renderDayManagerBottomHtml(dv) {
           </tbody>
         </table>`;
         })()}
+        ${renderOpeningDebtBar(dv.dayNum, dv.c, dv.d, dv.mgrDisAttr, dv.isStaffRole)}
         ${renderDebtMergeBar(dv.dayNum, dv.c, dv.d, dv.mgrDisAttr, dv.isStaffRole)}
 
         <div class="debt-nop-grid">

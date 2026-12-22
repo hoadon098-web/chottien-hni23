@@ -115,6 +115,16 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`. **Từ V22.5, trước khi Enforce Realtime Database phải** thêm `"appCheckEnforced": true` vào `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; thiếu bước này thì app kết nối trước khi có mã App Check và bị từ chối.
 
+## Điểm mới V23.1
+
+Bản siết bảo mật đăng nhập và chặn sai công nợ đầu tháng (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Tra tên đăng nhập chỉ qua Gateway:** Firebase Rules không còn cho đọc thẳng nhánh `loginAlias` (trừ Admin). Gateway tính giới hạn tần suất chặt hơn. Gateway lỗi hoặc mở file `index.html` thẳng trên máy: tài khoản thường vẫn đăng nhập được; tài khoản đang dùng mã tạm được báo "Chưa kiểm tra được mã tạm" thay vì "sai mật khẩu".
+- **Mật khẩu Cloud đặt mới tối thiểu 8 ký tự** (`MIN_CLOUD_PW_LEN`, `MIN_PASSWORD_LEN` của Worker). Mật khẩu cũ ngắn hơn vẫn đăng nhập được. Mật khẩu mở file và mật khẩu nhân sự giữ mức 6 ký tự.
+- **Cảnh báo tồn đầu tháng:** ngày 1 là ngày nghỉ mà tồn tháng trước trống hoặc khác công nợ cuối tháng trước thì mục IV báo cả hai số, kèm nút **⚡ Lấy lại tồn tháng trước** (`render-views/06-opening-debt-bar.js`). Tháng trước chưa tải thì app tự tải 1 lần để so.
+- **Gợi ý ngày lễ cố định** (01/01, 30/4, 01/5, 02/9): chưa đánh dấu nghỉ thì mục IV có nút **📅 Đặt là ngày nghỉ lễ**. Tết Âm lịch và Giỗ Tổ vẫn nhập tay.
+- Unit test mới: `tests/m10-opening-debt.test.js`.
+
 ## Điểm mới V23.0
 
 Bản tăng tốc lúc bấm Đăng nhập (không đổi dữ liệu, không đổi cách tính tiền):
@@ -139,26 +149,6 @@ Bản tăng tốc đăng nhập và tải lại trang (không đổi cách tính
 - **Mạng chậm thì tự kết nối lại** (sau 1,5 / 3 / 6 / 12 / 30 giây), nối được là tự vào app. Quyền đã xác nhận mà số tải lâu quá 6 giây thì vẫn mở app và tải tiếp, không ngắt đồng bộ như trước.
 - **Đo trên máy thử** (dữ liệu giả 22 ngày/tháng, trễ mạng 60 ms mỗi lượt đọc): Nhân viên 5,9 → 0,9 giây; trễ 150 ms: 6,3 → 1,6 giây. Quản lý khi App Check mất 2 giây: 2,7 → 0,7 giây.
 - Unit test mới: `tests/m9-fast-login.test.js`.
-
-## Điểm mới V22.4
-
-Bản dọn CSS / giao diện tận gốc (không đổi dữ liệu, không đổi cách tính tiền, giao diện và bản in giữ nguyên):
-
-- **Bỏ `style="..."` viết thẳng (1.065 → 115 chỗ):** kiểu cố định trong `src/html/body.html` và template JS chuyển sang lớp CSS trong file mới `src/css/utilities.css` (498 lớp, đặt tên theo khai báo, vd `u-fw-600_mb-4px`). 115 chỗ còn lại đều phải để nội tuyến:
-  - giá trị đổi theo dữ liệu (`${...}`: độ rộng thanh %, màu theo trạng thái, màu từng NV);
-  - thuộc tính JS tự gán lúc chạy (`el.style.display` bật/tắt, `color` của dòng báo lỗi…);
-  - nhãn `<label>` mà JS ẩn/hiện bằng cách xóa `display`.
-- **Lớp tiện ích giữ đúng quyền ưu tiên của kiểu nội tuyến cũ:** `utilities.css` nạp sau cùng và mỗi lớp có độ ưu tiên 4 id (`:not(#u-)` ×4), nên thắng mọi quy tắc thường như `style="..."` trước đây, còn quy tắc `!important` vẫn thắng như cũ.
-- **Gỡ gốc các luật CSS dò chuỗi `style` (16 → 0 selector `[style*=...]`):**
-  - Phần tử được gắn lớp có tên theo vai trò thay cho dò chuỗi: `.day-actions` (cụm nút thao tác ngày trên điện thoại), `.detail-scroll` (bảng chi tiết thẻ / CK DV), `.tbl-scroll` (khung cuộn bảng trong hộp thoại).
-  - Nút 🔒 khóa file: JS gán thẳng `inline-flex`, bỏ luật đổi `inline-block` → `inline-flex !important`.
-  - Ô "NV chưa xác nhận" ở bảng I ghi thẳng màu `#64748b`, bỏ luật `!important` đè màu.
-  - Xóa 2 luật không còn tác dụng (kiểu nội tuyến luôn thắng nên luật không bao giờ áp được): đổi màu chữ `#94a3b8` trong app và ẩn `display:none` trong cụm nút đầu trang.
-- **`!important` 269 → 266.** Phần còn lại vẫn cần thiết (đè thuộc tính JS gán, quy tắc in, trạng thái thao tác). Lớp tiện ích có độ ưu tiên như kiểu nội tuyến nên không làm `!important` nào thành thừa thêm.
-- **Cổng chặn mới trong `tools/lint/css-guard.mjs` (chạy trong CI):** cấm selector `[style...]`, và số `style="..."` nội tuyến trong `src/html` + `src/js/modules` chỉ được giảm (mốc `inlineStyles` trong `tools/lint/css-baseline.json`; trừ file sinh Excel/XML và module thuần).
-- **Cách kiểm giao diện giữ nguyên:** dựng bản V22.3 và V22.4, chạy cùng một luồng trên app thật (QL, nạp 4 file báo cáo mẫu, khổ 1366 và 390; ngày trống, bảng tổng hợp sau nạp, ngày có số liệu, menu tính năng; mỗi trạng thái thêm hộp thoại mở, nút nổi, vai trò NV, chế độ in), so toàn bộ `getComputedStyle` của khoảng 2.700 phần tử kể cả `::before` / `::after`. Kết quả khớp hết, chỉ lệch khung hình của hiệu ứng đang chạy (chuông rung, nút nhấp nháy). Bài axe-core T9-03 / T9-04 đạt.
-- **Dung lượng:** `index.html` 417 → 421 KB gzip (+4 KB cho `utilities.css`), vẫn dưới ngân sách 450 KB.
-- **CSP `style-src` vẫn để `'unsafe-inline'`:** bỏ được cần viết lại phần in (biên bản bàn giao tạo thẻ `<style>` theo khổ giấy, in PDF chép CSS vào khung in) và công cụ tờ rơi sang `CSSStyleSheet`, cùng 115 kiểu theo dữ liệu sang CSSOM. Rủi ro hỏng bản in cao, lợi ích bảo mật thấp vì `script-src` đã khóa chặt (không có `'unsafe-inline'`), nên để thành việc riêng.
 
 ## Lịch sử phiên bản cũ hơn
 

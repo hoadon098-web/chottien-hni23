@@ -5,6 +5,7 @@ import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getAllDepositorsMap } from "../core/03-depositors-mb-slip.js";
 import { swallow } from "../core/diag.js";
+import { getPrevMonthClosingDebt, getPrevMonthRef } from "../core/prev-month-debt.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal, hasSignalListener } from "../core/signals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
@@ -85,10 +86,7 @@ export function resetDebtOverride(day, field) {
 export async function autoPullPrevMonthDebt() {
   if (blockIfStaffCloudAccount("Tự lấy tồn đầu tháng từ tháng trước")) return;
   if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) { uiAlert("Cài đặt đầu tháng đang khóa — hãy bấm Mở khóa sửa trước!"); return; }
-  let prevM = currentMonth - 1;
-  let prevY = currentYear;
-  if (prevM < 1) { prevM = 12; prevY--; }
-  const prevMk = `${prevY}-${String(prevM).padStart(2, "0")}`;
+  const { year: prevY, month: prevM, mk: prevMk, lastDay } = getPrevMonthRef();
   if (cloudUser && hasSignalListener("cloudMonthNeeded")) {
     const mkBefore = getMonthKey();
     const fresh = await Promise.race([
@@ -98,17 +96,15 @@ export async function autoPullPrevMonthDebt() {
     if (!fresh && !(await uiConfirm(`⚠️ Chưa tải được số mới nhất của Tháng ${String(prevM).padStart(2, "0")}/${prevY} từ Cloud (mạng chậm hoặc mất mạng).\n\nVẫn lấy tồn theo số đang lưu trên máy này?`))) return;
     if (getMonthKey() !== mkBefore) return; // đã chuyển sang tháng khác trong lúc chờ
   }
-  if (!isValidMonthKey(prevMk) || !hasOwn(db, prevMk) || !db[prevMk] || !db[prevMk].days) {
+  const closing = getPrevMonthClosingDebt();
+  if (!closing) {
     uiAlert(`Không tìm thấy dữ liệu Tháng ${String(prevM).padStart(2, "0")}/${prevY} để lấy tồn cuối tháng!`);
     return;
   }
-  const lastDay = new Date(prevY, prevM, 0).getDate();
-  const lastCalc = calcDay(lastDay, { m: db[prevMk], year: prevY, month: prevM });
-  if (!lastCalc) return;
   const m = ensureMonth();
   pushUndoState(`Lấy tồn cuối Tháng ${String(prevM).padStart(2, "0")}/${prevY}`, null, "meta");
-  m.prevERP = clampMoneyInt(lastCalc.totalDebtERP || 0);
-  m.prevDV = clampMoneyInt(lastCalc.totalDebtDV || 0);
+  m.prevERP = closing.erp;
+  m.prevDV = closing.dv;
   saveDB(`${getMonthKey()}/meta`);
   renderTabs();
   renderApp();
@@ -386,6 +382,11 @@ export function updMonthCfgMoney(field, val, el) {
     return;
   }
   updMonthCfg(field, parsed.value);
+}
+// Nút "Đặt là ngày nghỉ lễ" trên màn hình ngày: thêm 1 ngày, giữ các ngày nghỉ đã nhập.
+export function markDayHoliday(day) {
+  const cur = ensureMonth().holidays;
+  updHolidays([...(Array.isArray(cur) ? cur : []), day]);
 }
 export function updHolidays(val) {
   if (blockIfStaffCloudAccount("Thay đổi danh sách ngày nghỉ lễ")) { renderApp(); return; }

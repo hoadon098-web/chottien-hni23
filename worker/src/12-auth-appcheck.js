@@ -187,7 +187,8 @@ export async function handleResolveAlias(request, env, deps) {
   if (loginKey && !LOGIN_KEY_RE.test(loginKey)) {
     return jsonResponse({ ok: false, error: "INVALID_ALIAS_KEY", message: "Khóa tra cứu không hợp lệ." }, 400, request, env);
   }
-  const rateKey = loginKey || aliasKey;
+  // V23.1: khóa p_ không kèm loginKey (app cũ) không cho biết đang dò tên nào -> mọi yêu cầu kiểu này dùng chung 1 giới hạn.
+  const rateKey = loginKey || (aliasKey.startsWith("p_") ? "p_" : aliasKey);
 
   const nowMs = getNowMs(deps);
   const windowMs = parsePositiveInt(env && env.ALIAS_RATE_LIMIT_WINDOW_MS, 300000);
@@ -323,6 +324,8 @@ export async function handleResolveAlias(request, env, deps) {
     const email = node && typeof node === "object" && typeof node.email === "string"
       ? node.email.trim().toLowerCase()
       : "";
+    // V23.1: khóa p_ phải trỏ về đúng tên trong loginKey, nếu không thì đổi loginKey sẽ né được giới hạn theo tên.
+    if (loginKey && i === 0 && aliasKey.startsWith("p_") && email.replace(/(\.t[0-9a-z]+)?@.*$/, "").replace(/\./g, ",") !== loginKey) continue;
     if (email && email.length <= 80 && /^[a-z0-9._-]+@hni23\.local$/.test(email)) {
       return jsonResponse({ ok: true, email, ...(loginKey ? { aliasKey: keys[i] } : {}), ...all }, 200, request, env);
     }

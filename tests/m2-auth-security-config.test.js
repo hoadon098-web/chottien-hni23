@@ -998,7 +998,7 @@ test("M4-1: App Check conditional loading + Gateway X-Firebase-AppCheck retry + 
   await assert.rejects(() => sb.resolveLoginEmail("phuong", "Temp123"), /Bad App Check/);
   assert.equal(rtdbReads.length, 0, "401 from Gateway must fail closed without RTDB fallback");
 
-  // 5. file:// + relative /__mock_gateway__/... falls back cleanly to RTDB without calling fetch("file:///...")
+  // 5. V23.1: file:// + relative /__mock_gateway__/... không gọi fetch("file:///...") và không đọc loginAlias trên RTDB
   fetchReqs.length = 0;
   sb.$eval(`
     location = { protocol: "file:", hostname: "", origin: "null", href: "file:///index.html" };
@@ -1008,19 +1008,12 @@ test("M4-1: App Check conditional loading + Gateway X-Firebase-AppCheck retry + 
       storeId: "HNI23",
       gatewayUrl: "/__mock_gateway__/hni23"
     });
-    fbDb = {
-      ref: (p) => ({
-        once: async () => {
-          window.__rtdbReads.push(p);
-          return { val: () => (String(p).includes("/p_") ? { email: "nv.t99@hni23.local" } : null) };
-        }
-      })
-    };
   `);
   const fileRes = await sb.resolveLoginEmail("nv", "Secret99");
-  assert.equal(fileRes.email, "nv.t99@hni23.local");
+  assert.equal(fileRes.email, sb.normalizeLoginId("nv"));
+  assert.equal(fileRes.aliasUnchecked, true);
   assert.equal(fetchReqs.length, 0);
-  assert.ok(rtdbReads.some(p => p.includes("stores/HNI23/loginAlias/p_")));
+  assert.equal(rtdbReads.length, 0);
 });
 
 test("M4-2: buildWebAppHtmlForExport, parseCloudProfileText, exportCloudProfileFileVerified, and getSavedCloudConfig preserve appCheckSiteKey/gatewayUrl & strip debug token", async (t) => {
