@@ -27,8 +27,10 @@ import { renderDayDepositGridHtml, renderDayManagerBottomHtml } from "./05b-day-
 import { renderDiffWarnBar } from "./07-summary-settings-views.js";
 
 // Bản xem riêng tư cho NV quầy — số liệu của NV khác & số tổng của cửa hàng được làm trống trước khi hiển thị
+/** @param {HniDay} dayObj @param {number} slot */
 export function buildStaffPrivateDayView(dayObj, slot) {
   const v = JSON.parse(JSON.stringify(dayObj || createEmptyDay()));
+  /** @param {number} s */
   const keep = (s) => slot >= 0 && s === slot;
   if (!v.vals || typeof v.vals !== "object") v.vals = {};
   [...BM_ROWS, ...DV_ROWS].forEach(r => {
@@ -41,29 +43,32 @@ export function buildStaffPrivateDayView(dayObj, slot) {
   if (slot >= 0) {
     const myClaimIds = new Set((Array.isArray(v.cardClaims?.[slot]) ? v.cardClaims[slot] : []).map(c => c && c.id));
     const pool = Array.isArray(v.cardPool) ? v.cardPool : [];
-    const poolIds = new Set(pool.map(p => p && p.id));
-    (Array.isArray(v.cardItems) ? v.cardItems : []).forEach(it => {
+    const poolIds = new Set(pool.map((/** @type {HniCardClaim} */ p) => p && p.id));
+    (Array.isArray(v.cardItems) ? v.cardItems : []).forEach((/** @type {HniCardItem} */ it) => {
       if (it && myClaimIds.has(it.id) && !keep(Number(it.staffIdx)) && !poolIds.has(it.id)) pool.push({ id: it.id, key: it.key, owner: Number(it.staffIdx), ownerName: "", amount: it.amount, detail: it.detail });
     });
     v.cardPool = pool;
   }
-  v.cardItems = (Array.isArray(v.cardItems) ? v.cardItems : []).filter(it => it && keep(Number(it.staffIdx)));
-  v.bccsCcqItems = (Array.isArray(v.bccsCcqItems) ? v.bccsCcqItems : []).filter(it => it && (it.status === "applied" ? keep(Number(it.assignedStaffIdx)) : (Number(it.hintStaffIdx) < 0 || keep(Number(it.hintStaffIdx)))));
+  v.cardItems = (Array.isArray(v.cardItems) ? v.cardItems : []).filter((/** @type {HniCardItem} */ it) => it && keep(Number(it.staffIdx)));
+  v.bccsCcqItems = (Array.isArray(v.bccsCcqItems) ? v.bccsCcqItems : []).filter((/** @type {HniCardItem} */ it) => it && (it.status === "applied" ? keep(Number(it.assignedStaffIdx)) : (Number(it.hintStaffIdx) < 0 || keep(Number(it.hintStaffIdx)))));
   v.ckDvReport = null;
   v.hd098 = null;
   v.splitBM = null;
   v.splitDV = null;
   v.note = "";
   v.dayLog = [];
+  /** @type {Record<string, unknown>} */
   const ov = {};
   if (v.dayStaffOverrides && slot >= 0 && v.dayStaffOverrides[String(slot)]) ov[String(slot)] = v.dayStaffOverrides[String(slot)];
   v.dayStaffOverrides = ov;
+  /** @type {Record<string, unknown>} */
   const cl = {};
   Object.keys(v.calcLog || {}).forEach(k => { if (slot >= 0 && new RegExp(`-${slot}$`).test(k)) cl[k] = v.calcLog[k]; });
   v.calcLog = cl;
   return v;
 }
 
+/** @param {string} rawDayNum */
 export function renderDay(rawDayNum) {
   const dayNum = parseStrictIntIndex(rawDayNum);
   if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31) {
@@ -159,6 +164,7 @@ export function renderDay(rawDayNum) {
       }
       const dSafe = (d && d.note !== undefined && typeof d.note !== "string") ? { ...d, note: "" } : d;
       const dayHas = hasSingleDayMeaningfulData(dSafe);
+      /** @param {number} v @param {boolean} [signed] */
       const kv = (v, signed) => dayHas ? `<div class="k-val">${signed ? fmtSigned(v) : fmt(v)} đ</div>` : `<div class="k-val k-empty">Chưa có số liệu</div>`;
       return `
     <div class="day-kpi-strip no-print">
@@ -195,6 +201,7 @@ export function renderDay(rawDayNum) {
 }
 
 // Màn hình ngày — thanh nạp báo cáo và nút thao tác (trên cùng).
+/** @param {HniDayViewCtx} dv */
 export function renderDayUploadBarHtml(dv) {
   return `
   <div class="${(dv.isLocked || dv.staffReadOnly) ? 'day-readonly' : ''}">
@@ -254,7 +261,7 @@ export function renderDayUploadBarHtml(dv) {
         <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-15803d" id="btnSendEodNotify" data-act-click="sendManualEndOfDayNotification(${dv.dayNum})" title="Gửi ngay báo cáo chốt tiền cuối ngày + ghi chú nhân viên qua Telegram / Zalo">
           📤 Báo cáo
         </button>
-        <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white'} btn-sm admin-only-ui" style="${dv.isLocked ? '' : 'border:1px solid #cbd5e1; color:#334155;'}" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
+        <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white btn-lock-day'} btn-sm admin-only-ui" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
           ${dv.isLocked ? '🔒 Đã khóa ngày' : '🔓 Khóa ngày'}
         </button>
       </div>
@@ -263,6 +270,7 @@ export function renderDayUploadBarHtml(dv) {
 }
 
 // V18.4: biểu tượng SVG cho các bước tiến độ (thay ký tự ✓ ✖ ⏳ ○ để đồng bộ bộ icon của app).
+/** @type {Record<string, string>} */
 const PILL_ICO = {
   "✓": '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   "✖": '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -270,6 +278,7 @@ const PILL_ICO = {
   "○": '<circle cx="12" cy="12" r="8"/>'
 };
 const PILL_RE = /^(✓|✖|⏳|○)\s*/u;
+/** @param {string} body @param {string} [cls] */
 const svgIco = (body, cls = "") => `<svg class="ui-ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
 /** @param {string} txt */
 function pillHtml(txt) {
@@ -279,13 +288,14 @@ function pillHtml(txt) {
 const BELL_ICO = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>';
 
 // Màn hình ngày — khối tóm tắt (Quản lý) và tiến độ nạp báo cáo / chốt ngày.
+/** @param {HniDayViewCtx} dv */
 export function renderDayKpiProgressHtml(dv) {
   return `
     ${dv.isStaffRole ? "" : dv.kpiStripHtml}
 
     ${dv.isStaffRole ? "" : (() => {
-      const hasErpVal = (dv.d.vals.erp || []).some(v => (Number(v) || 0) !== 0);
-      const hasDvVal = (dv.d.vals.dv098 || []).some(v => (Number(v) || 0) !== 0) || (dv.d.vals.bank || []).some(v => (Number(v) || 0) !== 0);
+      const hasErpVal = (dv.d.vals.erp || []).some((v) => (Number(v) || 0) !== 0);
+      const hasDvVal = (dv.d.vals.dv098 || []).some((v) => (Number(v) || 0) !== 0) || (dv.d.vals.bank || []).some((v) => (Number(v) || 0) !== 0);
       const repCls = (hasErpVal && hasDvVal) ? "is-ok" : ((hasErpVal || hasDvVal) ? "is-warn" : "");
       const repTxt = (hasErpVal && hasDvVal) ? "✓ 1. ERP & BCCS2" : (hasErpVal ? "⏳ 1. Thiếu BCCS2" : (hasDvVal ? "⏳ 1. Thiếu ERP" : "○ 1. Chưa nạp BC"));
 

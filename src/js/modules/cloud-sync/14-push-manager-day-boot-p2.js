@@ -267,7 +267,7 @@ async function runBootAuth(notifyBoot, attempt) {
     unlockGateIfStillLocked();
     notifyBoot(true);
   };
-  const authRun = onCloudAuthenticated(false, { onReady: openNow }).catch(e => { console.warn("Boot cloud sync error:", e); return /** @type {any} */ (null); });
+  const authRun = onCloudAuthenticated(false, { onReady: openNow }).catch(e => { console.warn("Boot cloud sync error:", e); return /** @type {unknown} */ (null); });
   let res = await Promise.race([
     authRun,
     new Promise(r => setTimeout(() => r({ __bootTimeout: true }), 6000))
@@ -277,7 +277,7 @@ async function runBootAuth(notifyBoot, attempt) {
     if (opened) res = await authRun;
   }
   const timedOut = !!(res && res.__bootTimeout);
-  const verifiedOfflineFallback = !!(cloudRoleFetchFailed && typeof isCloudOfflineUidVerified === "function" && isCloudOfflineUidVerified());
+  const verifiedOfflineFallback = !!(cloudRoleFetchFailed && isCloudOfflineUidVerified());
   const verifiedOk = !timedOut && !!(cloudUser && !cloudAccountLocked && !cloudReadDenied
     && !(res && (res.locked || res.denied || res.aborted || (!res.ok && !verifiedOfflineFallback)))
     && cloudServerRoleChecked && (cloudServerRole || cloudBootBranchesChecked || verifiedOfflineFallback));
@@ -314,7 +314,8 @@ function warmUpCloudForLogin() {
   let done = false;
   try {
     const ref = fbDb.ref(".info/connected");
-    const onConnected = (/** @type {FbDataSnapshot} */ snap) => {
+    /** @param {FbDataSnapshot} snap */
+    const onConnected = (snap) => {
       if (done || !snap.val()) return;
       done = true;
       setTimeout(() => { try { ref.off("value", onConnected); } catch (e) { swallow(e, "14-push-manager-day-boot:warm-off"); } }, 0);
@@ -338,7 +339,8 @@ export function attachCloudAuthStateListener(onFirstAuth) {
   let bootDone = false;
   setFbAuthUnsubscribe(fbAuth.onAuthStateChanged(async (user) => {
     setCloudUser(user || null);
-    const notifyBoot = (/** @type {boolean | null} */ ok) => {
+    /** @param {boolean | null} ok */
+    const notifyBoot = (ok) => {
       if (!bootDone && typeof onFirstAuth === "function") {
         if (ok !== null) bootDone = true;
         onFirstAuth(ok);
@@ -385,7 +387,7 @@ export async function initCloudSyncOnBoot() {
           resolve(false);
         }
       }, 4500);
-      attachCloudAuthStateListener((/** @type {boolean | null} */ state) => {
+      attachCloudAuthStateListener((state) => {
         if (bootWaitTimer) { clearTimeout(bootWaitTimer); bootWaitTimer = null; }
         if (state === null) return;
         if (!resolved) {

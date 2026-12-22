@@ -9,14 +9,6 @@
     .day-inline-dropzone {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 12px;
-      border: 1.5px dashed #60a5fa;
-      border-radius: 7px;
-      background: #f0f7ff;
-      color: #1e40af;
-      font-size: 12px;
-      font-weight: 700;
       cursor: pointer;
       transition: all 0.15s ease;
     }
@@ -28,14 +20,11 @@
     .day-inline-dropzone:disabled {
       opacity: 0.48;
       cursor: not-allowed;
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #64748b;
     }
     #dayUploadBar.bar-dragover .day-inline-dropzone {
-      border-color: #16a34a !important;
-      background: #bbf7d0 !important;
-      color: #14532d !important;
+      border-color: #16a34a;
+      background: #bbf7d0;
+      color: #14532d;
       box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
       transform: scale(1.02);
     }
@@ -45,30 +34,12 @@
       font-size: 13px;
     }
     .debt-summary-table th {
-      font-size: 13px;
-      padding: 8px 9px;
       background: #f1f5f9;
       color: #0f172a;
     }
-    .debt-summary-table td {
-      font-size: 13px;
-      padding: 8px 9px;
-      font-weight: 600;
-    }
-    .debt-summary-table td:first-child {
-      font-size: 13px;
-    }
     .debt-summary-table td.row-total {
-      font-size: 15px;
-      font-weight: 800;
       color: #1e3a8a;
       background: #eff6ff;
-    }
-    .debt-summary-table .debt-edit-input {
-      font-size: 13px;
-      padding: 5px 7px;
-      min-width: 88px;
-      font-weight: 700;
     }
     .debt-summary-table .btn-debt-reset {
       width: 24px;
@@ -306,12 +277,12 @@
         padding: 4mm 6mm;
         width: 100%;
       }
-      body.printing-handover #handoverPrintSheet table { font-size: 11.5px !important; }
+      body.printing-handover #handoverPrintSheet table { font-size: 11.5px; }
       body.printing-handover #handoverPrintSheet th,
-      body.printing-handover #handoverPrintSheet td { padding: 6px 8px !important; white-space: normal !important; }
+      body.printing-handover #handoverPrintSheet td { padding: 6px 8px; white-space: normal; }
       /* nhiều NV -> dòng thấp lại, biên bản vừa 1 trang */
       body.printing-handover #handoverPrintSheet.ho-compact th,
-      body.printing-handover #handoverPrintSheet.ho-compact td { padding: 3px 8px !important; }
+      body.printing-handover #handoverPrintSheet.ho-compact td { padding: 3px 8px; }
 
       /* Chế độ In Phiếu Chốt Tiền Cá Nhân Nhân Viên (A5 dọc) */
       body.printing-staff-slip main,
@@ -353,16 +324,16 @@
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      body.printing-staff-slip .ss-title-main { font-size: 13.5px !important; }
-      body.printing-staff-slip .ss-title-sub { font-size: 10px !important; }
-      body.printing-staff-slip .ss-meta-box { font-size: 10px !important; padding: 4px 6px !important; margin-bottom: 5px !important; }
-      body.printing-staff-slip .ss-sec-heading { font-size: 10px !important; margin: 5px 0 3px !important; }
+      body.printing-staff-slip .ss-title-main { font-size: 13.5px; }
+      body.printing-staff-slip .ss-title-sub { font-size: 10px; }
+      body.printing-staff-slip .ss-meta-box { font-size: 10px; padding: 4px 6px; margin-bottom: 5px; }
+      body.printing-staff-slip .ss-sec-heading { font-size: 10px; margin: 5px 0 3px; }
       body.printing-staff-slip .ss-table th,
-      body.printing-staff-slip .ss-table td { padding: 2.2px 4px !important; font-size: 9.8px !important; line-height: 1.2 !important; }
-      body.printing-staff-slip .ss-sum-lbl { font-size: 9px !important; }
-      body.printing-staff-slip .ss-sum-val { font-size: 11px !important; }
-      body.printing-staff-slip .ss-sign-grid { font-size: 10px !important; margin-top: 7px !important; }
-      body.printing-staff-slip .ss-sign-space { height: 38px !important; }
+      body.printing-staff-slip .ss-table td { padding: 2.2px 4px; font-size: 9.8px; line-height: 1.2; }
+      body.printing-staff-slip .ss-sum-lbl { font-size: 9px; }
+      body.printing-staff-slip .ss-sum-val { font-size: 11px; }
+      body.printing-staff-slip .ss-sign-grid { font-size: 10px; margin-top: 7px; }
+      body.printing-staff-slip .ss-sign-space { height: 38px; }
     }
     /* ==================== NV TÍCH CHỌN CK DV ==================== */
     .ck-claim-check { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #15803d; cursor: pointer; white-space: nowrap; }
@@ -373,9 +344,8 @@
     .ck-claim-chip button { background: none; border: none; padding: 0 0 0 2px; color: inherit; font-weight: 800; cursor: pointer; }
     .ck-dup-flag { color: #b91c1c; font-weight: 800; font-size: 11.5px; }
     /* QL gán khoản CK DV cho NV + gỡ khoản trùng mã giao dịch */
-    .ck-assign-sel { margin-top: 3px; max-width: 150px; font-size: 12px; padding: 2px 4px; border: 1px dashed #64748b; border-radius: 6px; background: #f8fafc; color: #0f172a; cursor: pointer; }
+    .ck-assign-sel { margin-top: 3px; max-width: 150px; font-size: 12px; padding: 2px 4px; border: 1px dashed #64748b; background: #f8fafc; color: #0f172a; cursor: pointer; }
     .ck-assign-sel:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
     .ck-txdup-box { margin: 6px 0 4px; padding: 7px 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .ck-txdup-box button { background: #c2410c; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; cursor: pointer; }
-    #ckDvDetailTbody tr.ck-row-dup td { background: #fef2f2 !important; }
     #ckDvDetailTbody tr.ck-row-mine td { background: #f0fdf4 !important; }

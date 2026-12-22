@@ -14,6 +14,7 @@ import { setLastUploadCommitOutcome } from "../state/reports-import.js";
 import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 
+/** @param {number} day @param {string[]} lines @param {string} fileName */
 export async function handleErpProductSummaryReport(day, lines, fileName) {
   const summary = parseErpProductSummary(lines);
   if (!summary) return false;

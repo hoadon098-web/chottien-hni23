@@ -1,7 +1,7 @@
 /* V18.3: nút ⚠️ Xung đột, ô Cloud báo đỏ khi chờ gửi quá lâu, màn hình Xung đột & Lịch sử sửa */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .nav-tool-btn.btn-conflict-center[hidden] { display: none; }
-.nav-tool-btn.btn-conflict-center { gap: 4px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-weight: 800; }
+.nav-tool-btn.btn-conflict-center { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; }
 .nav-tool-btn.btn-conflict-center.has-unseen { background: #dc2626; border-color: #b91c1c; color: #fff; }
 .conflict-badge-count { min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; }
 .nav-tool-btn.btn-cloud-live.cloud-st-stale { background: #fef2f2; border-color: #dc2626; color: #991b1b; }

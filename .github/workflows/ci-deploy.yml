@@ -195,17 +195,8 @@ jobs:
 
       - name: Add security headers (_headers)
         run: |
-          # Cloudflare Workers Assets và Netlify đều đọc file _headers trong thư mục web.
-          # Chặn trang web bị nhúng iframe ở tên miền khác (clickjacking), bật HSTS, chống đoán kiểu MIME.
-          cat > "${{ needs.build-and-test.outputs.web_dir }}/_headers" <<'HDR'
-          /*
-            X-Frame-Options: SAMEORIGIN
-            Content-Security-Policy: frame-ancestors 'self'
-            Strict-Transport-Security: max-age=31536000
-            X-Content-Type-Options: nosniff
-            Referrer-Policy: strict-origin-when-cross-origin
-            Permissions-Policy: camera=(), microphone=(), geolocation=()
-          HDR
+          # Nội dung và lý do từng header: scripts/web-headers.txt (Cloudflare và Netlify dùng chung).
+          cp scripts/web-headers.txt "${{ needs.build-and-test.outputs.web_dir }}/_headers"
           cat "${{ needs.build-and-test.outputs.web_dir }}/_headers"
 
       - name: Deploy Web to Cloudflare Workers Assets
@@ -314,16 +305,8 @@ jobs:
 
       - name: Add security headers (_headers)
         run: |
-          # Netlify đọc file _headers trong thư mục web (giống Cloudflare Workers Assets).
-          cat > "$WEB_DIR/_headers" <<'HDR'
-          /*
-            X-Frame-Options: SAMEORIGIN
-            Content-Security-Policy: frame-ancestors 'self'
-            Strict-Transport-Security: max-age=31536000
-            X-Content-Type-Options: nosniff
-            Referrer-Policy: strict-origin-when-cross-origin
-            Permissions-Policy: camera=(), microphone=(), geolocation=()
-          HDR
+          # Nội dung và lý do từng header: scripts/web-headers.txt (Cloudflare và Netlify dùng chung).
+          cp scripts/web-headers.txt "$WEB_DIR/_headers"
           cat "$WEB_DIR/_headers"
 
       - name: Deploy Web to Netlify

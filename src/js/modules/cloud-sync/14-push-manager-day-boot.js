@@ -21,7 +21,7 @@ export const dayPushCommitGenMap = new Map();
  * @param {any} priorRemoteObj
  */
 export function collectSeenSlotMergedAt(localObj, priorRemoteObj) {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const seen = {};
   for (let s = 0; s <= 8; s++) {
     const ks = String(s);
@@ -72,7 +72,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
           // Chỉ xóa nút ngày khi trên Cloud vẫn đúng là bản trống máy này vừa ghi (chưa ai ghi thêm / khóa).
           /** @type {any} */
           let pendingSelfDelEntry = null;
-          await fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(/** @returns {any} */ (cur) => {
+          await fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(/** @returns {unknown} */ (cur) => {
             if (pendingSelfDelEntry) {
               removeSelfDeletedDayEntry(fKey, pendingSelfDelEntry);
               pendingSelfDelEntry = null;
@@ -132,7 +132,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
           delete cloudLastSlotSyncedMap[`${item.mk}/dayStaff/${item.dk}/${ks}`];
           const stRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${ks}`);
           pushCtx.deferredPostProjCleanups.push(() =>
-            stRef.transaction(/** @returns {any} */ (cur) => {
+            stRef.transaction(/** @returns {unknown} */ (cur) => {
               if (!cur) return;
               if ((Number(cur.updatedAt) || 0) <= mergedSlotTs) return null;
               return;
@@ -149,7 +149,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         delete cloudLastSharedSyncedMap[`${item.mk}/dayShared/${item.dk}`];
         const shRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
         pushCtx.deferredPostProjCleanups.push(() =>
-          shRef.transaction(/** @returns {any} */ (cur) => {
+          shRef.transaction(/** @returns {unknown} */ (cur) => {
             if (!cur) return;
             if ((Number(cur.updatedAt) || 0) <= mergedSharedTs) return null;
             return;

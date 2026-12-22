@@ -20,6 +20,7 @@ import { applyUndoRedoDayScope, captureUndoPayload, restoreStaffSlotInDay, staff
 import { ensureStaffIdentityVerifiedOnView, isStaffSlotSoftLocked } from "./06-get-staff-edit-block-reason.js";
 import { getStaffDayEditRestriction } from "./06-staff-code-unlock.js";
 
+/** @param {boolean} isUndo @param {HniUndoEntry} entry */
 export function applyUndoRedoEntry(entry, isUndo) {
   if (!entry || !entry.snapshotJson) return false;
   setIsUndoRedoApplying(true);
@@ -40,6 +41,7 @@ export function applyUndoRedoEntry(entry, isUndo) {
     }
 
     const staffModeUndo = isStaffCloudAccount();
+    /** @type {string | string[]} */
     let dirtySaveHint = "all";
     let undoKeptNote = "";
 
@@ -101,6 +103,7 @@ export function applyUndoRedoEntry(entry, isUndo) {
 }
 // Hoàn tác / làm lại phạm vi cả tháng: với NV chỉ khôi phục cột của mình ở các ngày còn được sửa.
 // Trả về false khi phải hủy (đã tự trả lại bước hoàn tác).
+/** @param {HniUndoCtx} uctx */
 export function applyUndoRedoMonthScope(uctx) {
   const prevMonthObj = db[uctx.entry.mk] || null;
   const restoredMonthObj = JSON.parse(uctx.entry.snapshotJson);
@@ -114,8 +117,8 @@ export function applyUndoRedoMonthScope(uctx) {
       const daySlot = getActiveStaffSelfEditIdx(uctx.entry.mk, di);
       if (daySlot < 0) continue;
       anySlotResolved = true;
-      const curSlice = typeof extractStaffSlotSlice === "function" ? JSON.stringify(extractStaffSlotSlice(curDay, daySlot)) : JSON.stringify(extractDayForCloud(curDay));
-      const resSlice = typeof extractStaffSlotSlice === "function" ? JSON.stringify(extractStaffSlotSlice(resDay, daySlot)) : JSON.stringify(extractDayForCloud(resDay));
+      const curSlice = JSON.stringify(extractStaffSlotSlice(curDay, daySlot));
+      const resSlice = JSON.stringify(extractStaffSlotSlice(resDay, daySlot));
       if (curSlice !== resSlice) {
         if (curDay.locked) {
           uiAlert(`🔒 Ngày ${di} đã được khóa sổ — không thể hoàn tác!`);
@@ -130,7 +133,7 @@ export function applyUndoRedoMonthScope(uctx) {
             return false;
           }
         }
-        if (typeof isStaffSlotSoftLocked === "function" && isStaffSlotSoftLocked(di, daySlot)) {
+        if (isStaffSlotSoftLocked(di, daySlot)) {
           uiAlert(`✅ Bạn đã xác nhận chốt tiền Ngày ${di} — bấm [✏️ Mở sửa lại] trước khi hoàn tác.`);
           uctx.revertEntry();
           return false;
@@ -184,9 +187,7 @@ export function applyUndoRedoMonthScope(uctx) {
       const resS = JSON.stringify(extractDayForCloud(restoredMonthObj.days?.[di]));
       if (curS !== resS) {
         undoKeys.push(`${uctx.entry.mk}/day/${di}`);
-        if (typeof clearCloudStaffSlotOverlay === "function") {
-          for (let sI = 0; sI < 9; sI++) clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI);
-        }
+        for (let sI = 0; sI < 9; sI++) clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI);
       }
     }
     uctx.dirtySaveHint = undoKeys;
@@ -210,6 +211,7 @@ export function performAppRedo() {
   const entry = redoHistoryStack.pop();
   return applyUndoRedoEntry(entry, false);
 }
+/** @param {Element} el */
 export function isActiveInputDirtyForNativeUndo(el) {
   if (!el) return false;
   if (el.tagName === "TEXTAREA") return true;

@@ -92,4 +92,5 @@ export const SHARED_REPORT_TOTAL_CAP = 260000;
 export const SHARED_REPORT_MAX_AGE_MS = 15 * 60 * 1000;
 
 // Ngày lễ cố định (dương lịch) ngân hàng nghỉ: { tháng: [ngày] }. Tết Âm lịch, Giỗ Tổ đổi theo năm nên vẫn nhập tay.
+/** @type {Record<number, number[]>} */
 export const BANK_FIXED_HOLIDAYS = { 1: [1], 4: [30], 5: [1], 9: [2] };

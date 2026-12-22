@@ -117,7 +117,7 @@ export function applyCloudBranchesToLocal(branches, opts) {
                 : "";
               const hasLocalMetaEdit = !!(db[mk] && !isRealStaffAccount() && oldBaseMetaStr && curMetaStr !== oldBaseMetaStr);
               delete cloudLastSyncedMap[mKey];
-              if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null);
+              setMetaPseudoBase(mk, null);
               if (hasLocalMetaEdit) {
                 addPendingDirtyMetaMonth(mk);
               } else if (!hasMeaningfulData({ [mk]: db[mk] }) && !(db[mk] && !isRealStaffAccount() && (readPendingDirtyMetaMonths().includes(mk) || readPendingPruneMonths().includes(mk)))) {

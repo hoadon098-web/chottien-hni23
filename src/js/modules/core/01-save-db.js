@@ -7,6 +7,7 @@ import { invalidatePerfCaches, persistDbToLocalStorage, updateSaveIndicator } fr
 import { swallow } from "./diag.js";
 import { emitSignal } from "./signals.js";
 
+/** @param {string | string[]} dirtyHint */
 export function saveDB(dirtyHint) {
   invalidatePerfCaches();
   if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) {
@@ -25,7 +26,7 @@ export function saveDB(dirtyHint) {
     cloudPendingDirtyKeys.add(String(dirtyHint));
   }
   try { emitSignal("staffDirty", dirtyHint); } catch (e) { swallow(e, "01-core-dialogs-state:610"); }
-  try { if (typeof materializeCloudBaseForDirty === "function") materializeCloudBaseForDirty(dirtyHint); } catch (e) { swallow(e, "01-core-dialogs-state:611"); }
+  try { materializeCloudBaseForDirty(dirtyHint); } catch (e) { swallow(e, "01-core-dialogs-state:611"); }
   persistDbToLocalStorage();
   updateSaveIndicator();
   emitSignal("localChanged");

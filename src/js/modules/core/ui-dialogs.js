@@ -4,9 +4,11 @@
 import { setHtml } from "./safe-html.js";
 import { swallow } from "./diag.js";
 
+/** @type {Array<({ kind: string; msg: unknown } & object) | ({ kind: string; msg: unknown; def: unknown } & object)>} */
 const Q = [];
 let dlgSeq = 0;
 let busy = false;
+/** @param {string} msg */
 function tone(msg) {
   const m = String(msg || "");
   if (/^\s*(✖|⛔|🚫|❌)/.test(m)) return "err";
@@ -22,13 +24,14 @@ function next() {
   busy = true;
   show(Q.shift());
 }
+/** @param {HniDialogJob} job */
 function show(job) {
   const lastFocus = document.activeElement;
   const bd = document.createElement("div");
   bd.className = "hni-dlg-bd no-print";
   bd.setAttribute("role", job.kind === "alert" ? "alertdialog" : "dialog");
   bd.setAttribute("aria-modal", "true");
-  const t = tone(job.msg);
+  const t = tone(String(job.msg ?? ""));
   const okLbl = job.okLabel || (job.kind === "confirm" ? "Đồng ý" : "OK");
   const msgId = "hniDlgMsg" + (++dlgSeq);
   bd.setAttribute("aria-labelledby", msgId);
@@ -45,10 +48,11 @@ function show(job) {
   const inp = bd.querySelector(".hni-dlg-inp");
   if (inp) inp.value = job.def == null ? "" : String(job.def);
   let finished = false;
+  /** @param {KeyboardEvent} [e] */
   function onKey(e) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!job.noEscape) cancel(); }
     else if (e.key === "Enter") {
-      if (e.target && e.target.tagName === "BUTTON" && bd.contains(e.target)) return; // để nút đang chọn tự xử lý
+      if (e.target && e.target.tagName === "BUTTON" && bd.contains(/** @type {Node} */ (e.target))) return; // để nút đang chọn tự xử lý
       e.preventDefault(); e.stopPropagation(); ok();
     } else if (e.key === "Tab") {
       const f = Array.from(bd.querySelectorAll("button, input"));
@@ -58,6 +62,7 @@ function show(job) {
       f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
     }
   }
+  /** @param {unknown} val */
   function done(val) {
     if (finished) return;
     finished = true;
@@ -77,6 +82,7 @@ function show(job) {
   document.body.appendChild(bd);
   setTimeout(() => { try { (inp || bd.querySelector(".hni-dlg-okbtn")).focus(); if (inp) inp.select(); } catch (e) { swallow(e, "ui-dialogs:77"); } }, 30);
 }
+/** @param {HniDialogJob} job */
 function push(job) { return new Promise(r => { job.resolve = r; Q.push(job); next(); }); }
 
 // Nơi nhận thông báo tạm thời (nạp báo cáo chung hàng loạt gom lời nhắn thay vì hiện từng hộp).

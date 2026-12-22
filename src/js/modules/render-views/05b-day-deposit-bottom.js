@@ -18,6 +18,7 @@ import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } 
 import { renderOpeningDebtBar } from "./06-opening-debt-bar.js";
 
 // Màn hình ngày — lưới bảng kê tiền nộp từng NV (mệnh giá).
+/** @param {HniDayViewCtx} dv */
 export function renderDayDepositGridHtml(dv) {
   return `    <!-- LƯỚI BẢNG KÊ TIỀN NỘP NHÂN VIÊN (QUẢN LÝ XEM ĐỦ — NHÂN VIÊN CHỈ XEM & NHẬP CỦA CHÍNH MÌNH) -->
     ${(() => {
@@ -31,25 +32,13 @@ export function renderDayDepositGridHtml(dv) {
             : `II. Bảng kê tiền nộp cá nhân (chưa nhập mã NV)`)
         : `II. Bảng kê tiền nộp của ${dv.visibleStaffIndices.length} nhân viên (nhập số tờ)`;
       const singleCls = sec2StaffIndices.length === 1 ? " is-single-staff" : "";
-      const STAFF_THEMES = [
-        { accent: "#be123c", bg: "#fff1f2", border: "#fecdd3", text: "#881337" },
-        { accent: "#1d4ed8", bg: "#eff6ff", border: "#bfdbfe", text: "#1e3a8a" },
-        { accent: "#047857", bg: "#ecfdf5", border: "#a7f3d0", text: "#064e3b" },
-        { accent: "#b45309", bg: "#fffbeb", border: "#fde68a", text: "#78350f" },
-        { accent: "#6d28d9", bg: "#f5f3ff", border: "#ddd6fe", text: "#4c1d95" },
-        { accent: "#0f766e", bg: "#f0fdfa", border: "#99f6e4", text: "#134e4a" },
-        { accent: "#4338ca", bg: "#eef2ff", border: "#c7d2fe", text: "#312e81" },
-        { accent: "#a21caf", bg: "#fdf4ff", border: "#f5d0fe", text: "#701a75" },
-        { accent: "#334155", bg: "#f1f5f9", border: "#cbd5e1", text: "#0f172a" }
-      ];
       const cardsHtml = sec2StaffIndices.length === 0
         ? `<div class="staff-verify-empty-box">
              <div class="u-mb-8px">🔐 Vui lòng nhập đúng <strong>Mã nhân viên ERP</strong> của bạn để hiển thị Bảng kê tiền nộp cá nhân.</div>
              <button type="button" class="btn-blue btn-sm" data-act-click="openStaffErpUnlockModal(true)">🔑 Nhập Mã nhân viên</button>
            </div>`
-        : sec2StaffIndices.map(sIdx => {
+        : sec2StaffIndices.map((sIdx) => {
             const st = getEffectiveStaffForDay(dv.m, dv.dayNum, sIdx);
-            const th = STAFF_THEMES[sIdx % STAFF_THEMES.length];
             const fullName = getStaffFullDisplayName(st, sIdx);
             const showFullSub = fullName && normalizeStr(fullName) !== normalizeStr(st.name);
             const subParts = [];
@@ -65,18 +54,18 @@ export function renderDayDepositGridHtml(dv) {
             const chotR = Math.round(Number(dv.c.staffChot[sIdx]) || 0);
             const nopR = Math.round(Number(dv.c.staffNop[sIdx]) || 0);
             const hasRealDiff = Math.round(Number(diffVal) || 0) !== 0 && (chotR !== 0 || nopR !== 0);
-            const isDiffAppr = hasRealDiff && typeof isStaffDiffApproved === "function"
+            const isDiffAppr = hasRealDiff
               ? isStaffDiffApproved({ cf: cfSlot, chot: chotR, nop: nopR })
               : false;
             const sec2ReadOnly = dv.isLocked || dv.staffReadOnly;
             const sec2DisAttr = sec2ReadOnly ? "disabled" : "";
             return `
-            <div class="staff-denom-card" data-chot="${Math.round(dv.c.staffChot[sIdx])}" style="border-top: 4px solid ${th.accent}; border-color: ${th.border};">
-              <div class="staff-card-banner" style="background: ${th.bg}; border-bottom-color: ${th.border};">
+            <div class="staff-denom-card sc-tone-${sIdx % 9}" data-chot="${Math.round(dv.c.staffChot[sIdx])}">
+              <div class="staff-card-banner">
                 <div class="staff-id-left">
-                  <span class="staff-num-pill" style="background: ${th.accent};">#${sIdx + 1}</span>
+                  <span class="staff-num-pill">#${sIdx + 1}</span>
                   <div class="staff-name-stack">
-                    <span class="staff-main-name" style="color: ${th.text};" title="${escXml(fullName)}">${escXml(st.name)}</span>
+                    <span class="staff-main-name" title="${escXml(fullName)}">${escXml(st.name)}</span>
                     ${subParts.length ? `<span class="staff-sub-meta" title="${escXml(subParts.join(' • '))}">${escXml(subParts.join(" • "))}</span>` : ""}
                     <span class="staff-due">Phải nộp: <b>${fmt(dv.c.staffChot[sIdx])} đ</b></span>
                   </div>
@@ -147,6 +136,7 @@ export function renderDayDepositGridHtml(dv) {
 `;
 }
 // Màn hình ngày — phần cuối chỉ Quản lý thấy: công nợ, tiền nộp trong ngày, ghi chú, chia mệnh giá & in giấy nộp MB.
+/** @param {HniDayViewCtx} dv */
 export function renderDayManagerBottomHtml(dv) {
   return `    <!-- CÔNG NỢ CUỐI NGÀY & TIỀN NỘP TRONG NGÀY & GHI CHÚ (ẨN VỚI TÀI KHOẢN NHÂN VIÊN QUẦY) -->
     ${dv.isStaffRole ? "" : `
@@ -182,6 +172,7 @@ export function renderDayManagerBottomHtml(dv) {
           <span>IV. Công nợ cuối ngày, tiền nộp trong ngày &amp; ghi chú</span>
         </div>
         ${(() => {
+          /** @param {string} fieldKey @param {number | string} val @param {boolean} isManual @param {number | string} autoVal */
           const renderDebtCell = (fieldKey, val, isManual, autoVal) => {
             const fid = `debt-${dv.dayNum}-${fieldKey}`;
             const roAttr = (!dv.isLocked && !dv.isStaffRole && !isManual) ? "readonly" : "";
@@ -295,7 +286,7 @@ export function renderDayManagerBottomHtml(dv) {
 
       ${renderDebtMergeSlipNote(dv.dayNum, dv.c)}
       ${dv.c.depositedBeforeAmt > 0 ? `<div class="no-print debt-nopday-slip-note">💡 Hôm nay đã nộp trước <strong>${fmt(dv.c.depositedBeforeAmt)}đ</strong> (ô Tiền nộp trong ngày ở Mục IV). Giấy nộp dưới đây chỉ in <strong>phần còn lại</strong>; app đã tách sẵn các tờ đã nộp trước ra khỏi tổng tờ: ${escXml(DENOMS.map((den, k) => dv.c.depositedDenoms[k] ? `${fmt(den)}đ × ${dv.c.depositedDenoms[k]}` : "").filter(Boolean).join(", ") || "—")}.</div>` : ""}
-      ${(!dv.isStaffRole && typeof renderBankDepositDayBadgeCore === "function") ? renderBankDepositDayBadgeCore(dv.dayNum) : ""}
+      ${(!dv.isStaffRole) ? renderBankDepositDayBadgeCore(dv.dayNum) : ""}
       ${renderDepositorSelectorBar()}
 
       <div class="grid-2">

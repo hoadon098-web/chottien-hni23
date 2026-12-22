@@ -60,15 +60,16 @@ export function collectCloudDirtyWork() {
   const snapshotKeys = Array.from(cloudPendingDirtyKeys);
   const scanAll = (cloudPendingDirtyKeys.size === 0 || hadAll || cloudForceOverwriteKeys.size > 0);
   const candidateKeys = scanAll ? null : new Set(cloudPendingDirtyKeys);
-  /** @type {any[]} */
+  /** @type {unknown[]} */
   const cleanCheckedKeys = [];
 
   const dirtyMetaMonthsSet = new Set(readPendingDirtyMetaMonths());
-  const pendingResets = (!isRealStaffAccount() && typeof readPendingResetMonths === "function") ? readPendingResetMonths() : [];
+  const pendingResets = (!isRealStaffAccount()) ? readPendingResetMonths() : [];
   const pendingResetSet = new Set(pendingResets);
-  const pendingPrunes = (!isRealStaffAccount() && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
+  const pendingPrunes = (!isRealStaffAccount()) ? readPendingPruneMonths() : [];
   const pendingResetMetaBases = pendingResetSet.size ? readPendingResetMetaBaselines() : {};
-  const checkMeta = (/** @type {string} */ mk, /** @type {any} */ m) => {
+  /** @param {string} mk @param {HniMonth} m */
+  const checkMeta = (mk, m) => {
     if (!m || typeof m !== "object" || isRealStaffAccount() || pendingResetSet.has(mk)) return;
     const metaKey = `${mk}/meta`;
     const isForce = cloudForceOverwriteKeys.has(metaKey);
@@ -88,14 +89,15 @@ export function collectCloudDirtyWork() {
       });
     }
   };
-  const checkDay = (/** @type {string} */ mk, /** @type {any} */ m, /** @type {any} */ dk) => {
+  /** @param {string} mk @param {HniMonth} m @param {string} dk */
+  const checkDay = (mk, m, dk) => {
     if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !m || !m.days || !m.days[dk]) return;
     const dKey = `${mk}/day/${dk}`;
     const dObj = extractDayForCloud(m.days[dk]);
     const isForce = cloudForceOverwriteKeys.has(dKey);
     const hasBase = !!cloudLastSyncedMap[dKey];
     let staffSlotPushNeeded = false;
-    if (isRealStaffAccount() && typeof getStaffWriterSlots === "function") {
+    if (isRealStaffAccount()) {
       const wSlots = getStaffWriterSlots(mk, dk);
       for (const ws of wSlots) {
         const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
@@ -262,13 +264,14 @@ export async function pushDirtyChangesToCloud(silent) {
   const committedStaffPaths = new Map();
   const cleanedDayKeys = new Map();
   const uncommittedPruneMonths = new Set();
-  const addCommittedStaffPath = (/** @type {string} */ dKey, /** @type {string} */ pth) => {
+  /** @param {string} dKey @param {string} pth */
+  const addCommittedStaffPath = (dKey, pth) => {
     if (!committedStaffPaths.has(dKey)) committedStaffPaths.set(dKey, new Set());
     committedStaffPaths.get(dKey).add(pth);
   };
 
   try {
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const batchUpdates = {};
     /** @type {CloudDirtyMetaItem[]} */
     const batchMetaItems = [];
@@ -276,13 +279,13 @@ export async function pushDirtyChangesToCloud(silent) {
     const batchDayItems = [];
     /** @type {CloudDirtyDayItem[]} */
     const batchDeletedDayItems = [];
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const syncedProjMetas = {};
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, Record<string, HniDay>>} */
     const syncedProjDays = {};
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, string[]>} */
     const deletedProjDays = {};
-    /** @type {any[]} */
+    /** @type {(() => unknown)[]} */
     const deferredPostProjCleanups = [];
 
     const staffOnlyWrite = isRealStaffAccount();
@@ -340,7 +343,7 @@ export async function pushDirtyChangesToCloud(silent) {
       anySucceeded = true;
     }
 
-    if (!staffOnlyWrite && typeof syncStaffProjectionsForMonthDays === "function") {
+    if (!staffOnlyWrite) {
       const projMonths = Array.from(new Set([...Object.keys(syncedProjMetas), ...Object.keys(syncedProjDays), ...Object.keys(deletedProjDays)]));
       for (const pmk of projMonths) {
         await syncStaffProjectionsForMonthDays(storeId, pmk, syncedProjMetas[pmk] || null, syncedProjDays[pmk] || null, deletedProjDays[pmk] || null, who);

@@ -15,6 +15,7 @@ import { currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";
 import { addStaffPendingSlot, getStaffDayEditRestriction, resetPwFieldAndEye } from "./06-staff-code-unlock.js";
 
+/** @param {number} dayNum @param {number} slot */
 export function isStaffSlotSoftLocked(dayNum, slot) {
   if (!isStaffCloudAccount() || isDayLocked(dayNum)) return false;
   const s = Number(slot);
@@ -24,6 +25,7 @@ export function isStaffSlotSoftLocked(dayNum, slot) {
   return !!(cf && cf.ts);
 }
 
+/** @param {number} dayNum @param {number} [optSlot] */
 export function getStaffEditBlockReason(dayNum, optSlot) {
   if (!isStaffCloudAccount()) return null;
   if (isDayLocked(dayNum)) {
@@ -36,7 +38,7 @@ export function getStaffEditBlockReason(dayNum, optSlot) {
   if (optSlot !== undefined && optSlot !== null && Number(optSlot) !== activeSlot) {
     return { code: "wrong_slot", msg: "🔒 Bạn chỉ được chỉnh sửa số liệu ở cột của chính mình!" };
   }
-  if (!(typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())) {
+  if (!(isManagerActingAsStaff())) {
     const dr = getStaffDayEditRestriction(currentYear, currentMonth, dayNum);
     if (!dr.allowed) {
       return { code: dr.code, msg: "🔒 " + dr.msg };
@@ -47,6 +49,7 @@ export function getStaffEditBlockReason(dayNum, optSlot) {
   }
   return null;
 }
+/** @param {{ mk?: string; dk?: string | number; slot?: number; [k: string]: unknown }} dirtyHint */
 export function recordStaffPendingFromDirty(dirtyHint) {
   if (!isRealStaffAccount()) return;
   const list = !dirtyHint ? ["__ALL__"] : (Array.isArray(dirtyHint) ? dirtyHint : [dirtyHint]);
@@ -59,7 +62,7 @@ export function recordStaffPendingFromDirty(dirtyHint) {
         if (!isValidMonthKey(mk) || !m || !m.days) return;
         for (let di = 1; di <= 31; di++) {
           const s = getActiveStaffSelfEditIdx(mk, di);
-          if (s < 0 || !m.days[di] || typeof extractStaffSlotSlice !== "function") continue;
+          if (s < 0 || !m.days[di]) continue;
           const curSl = JSON.stringify(extractStaffSlotSlice(m.days[di], s));
           const bStr = (typeof cloudLastSyncedMap === "object" && cloudLastSyncedMap) ? cloudLastSyncedMap[`${mk}/day/${di}`] : null;
           const refDay = bStr ? JSON.parse(bStr) : createEmptyDay();
@@ -86,6 +89,7 @@ export function ensureStaffIdentityVerifiedOnView() {
   openStaffErpUnlockModal(true);
 }
 
+/** @param {boolean} isMandatory */
 export function openStaffErpUnlockModal(isMandatory) {
   if (!isStaffCloudAccount()) return;
   flushActiveInputBeforeAction();
@@ -136,6 +140,7 @@ export function openStaffErpUnlockModal(isMandatory) {
   }, 60);
 }
 
+/** @param {boolean} [forceClose] */
 export function closeStaffErpUnlockModal(forceClose) {
   if (!forceClose && isStaffCloudAccount() && getActiveStaffSelfEditIdx() < 0) {
     const err = document.getElementById("staffErpModalErr");

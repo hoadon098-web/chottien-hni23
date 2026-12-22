@@ -2,6 +2,20 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V22.5
+
+Bản tăng tốc đăng nhập và tải lại trang (không đổi cách tính tiền, không đổi dữ liệu trên Cloud):
+
+- **Mở app ngay khi máy chủ xác nhận quyền:** máy đã có số tháng này của đúng tài khoản và đúng vai trò thì vào bảng luôn (`onCloudAuthenticated` có thêm `onReady`), số mới tải và gộp ở nền. Trong lúc gộp, mọi thay đổi nằm trong hàng chờ, gộp xong mới đẩy (`cloudMergeHolds`), nên vẫn đúng thứ tự "tải về gộp trước, đẩy lên sau".
+- **Chỉ tải tháng hiện tại:** trước đây lần nào mở cũng tải 3 tháng. Tháng khác tải từ Cloud khi mở xem lần đầu trong phiên (`cloud-sync/10b-month-on-demand.js`, tín hiệu `cloudMonthNeeded`). Tháng cũ đã có trên máy vẫn giữ để xem khi mất mạng. Cloud chưa có tháng này (đầu tháng mới) thì vẫn đọc 3 tháng gần nhất để chép nhân sự.
+- **Tự lấy tồn cuối tháng trước** và hộp hỏi nhân sự đầu tháng lấy bản Cloud mới nhất của tháng trước trước khi tính / so sánh. Không tải được thì hỏi lại trước khi dùng số trên máy.
+- **Đọc cùng lúc:** các nhánh và các ngày đọc song song thay vì nối đuôi. Quản lý bỏ 2 nhánh bản chiếu cho NV (`dayPublic`, `daySlots`).
+- **App Check không còn chặn kết nối dữ liệu:** xin mã sau khi đã kết nối. Khi bật **Enforce** phải đặt `"appCheckEnforced": true` trong `src/config/cloud-config.json` và phát hành **trước** (xem mục App Check ở trên).
+- **Điện thoại / Safari:** bỏ bước tải khung đăng nhập popup của Google (`apis.google.com`) mà app không dùng (`skipFirebaseAuthPopupFrame`).
+- **Mạng chậm thì tự kết nối lại** (sau 1,5 / 3 / 6 / 12 / 30 giây), nối được là tự vào app. Quyền đã xác nhận mà số tải lâu quá 6 giây thì vẫn mở app và tải tiếp, không ngắt đồng bộ như trước.
+- **Đo trên máy thử** (dữ liệu giả 22 ngày/tháng, trễ mạng 60 ms mỗi lượt đọc): Nhân viên 5,9 → 0,9 giây; trễ 150 ms: 6,3 → 1,6 giây. Quản lý khi App Check mất 2 giây: 2,7 → 0,7 giây.
+- Unit test mới: `tests/m9-fast-login.test.js`.
+
 ## Điểm mới V22.4
 
 Bản dọn CSS / giao diện tận gốc (không đổi dữ liệu, không đổi cách tính tiền, giao diện và bản in giữ nguyên):

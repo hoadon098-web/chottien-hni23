@@ -43,8 +43,8 @@ export function clearCloudProjWriteCache(mk, dk) {
 /**
  * @param {string} storeId
  * @param {string} mk
- * @param {any} metaObjOpt
- * @param {Record<string, any>} dayMapOpt
+ * @param {unknown} metaObjOpt
+ * @param {Partial<HniDay>} dayMapOpt
  * @param {string[] | null} deletedDksOpt
  * @param {string} whoOpt
  */
@@ -52,7 +52,7 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode || !isValidMonthKey(mk)) return false;
   const who = whoOpt || cloudUser.email || "manager";
   const srvTs = getCloudServerTimestamp();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const up = {};
   let hasOps = false;
   if (metaObjOpt && typeof metaObjOpt === "object") {
@@ -198,7 +198,7 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
     }
     if (needsBackfill) {
       clearCloudProjWriteCache(mk);
-      /** @type {Record<string, any>} */
+      /** @type {Record<string, unknown>} */
       const dayMap = {};
       if (m.days && typeof m.days === "object") {
         Object.keys(m.days).forEach(dk => {
@@ -215,7 +215,7 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
  */
 export function scrubLegacyMonthsForStaff(rawMonths) {
   if (!rawMonths || typeof rawMonths !== "object") return rawMonths;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const out = {};
   Object.keys(rawMonths).forEach(mk => {
     if (!isValidMonthKey(mk) || !rawMonths[mk] || typeof rawMonths[mk] !== "object") return;
@@ -290,7 +290,7 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
  * @param {boolean} hasLocalChanges
  * @param {HniDay} localClean
  * @param {string} localCleanStr
- * @param {any} localUndo
+ * @param {unknown} localUndo
  * @param {number} keepSlot
  * @param {any[]} writerSlots
  */
@@ -313,7 +313,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
             ? Math.max(0, Math.round(slotProjNode.slotMergedAt))
             : (Number(slotProjNode.updatedAt) || 0);
           if (!stNodeCached || projTs >= stTs) {
-            sp.ccqApplied.forEach((/** @type {Record<string, any>} */ c) => {
+            sp.ccqApplied.forEach((/** @type {Record<string, string>} */ c) => {
               const it = c && c.id ? ccqById.get(c.id) : null;
               const amt = clampMoneyInt(c?.amount);
               if (it && ((it.status === "applied" && it.assignedStaffIdx !== keepSlot) || it.status === "skipped")
@@ -363,7 +363,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   } else {
     cloudLastSyncedMap[dKey] = preAdjBaseStr;
     if (needsPushBack) {
-      writerSlots.forEach((/** @type {number} */ ws) => {
+      writerSlots.forEach((ws) => {
         const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
         const curSlStr = JSON.stringify(extractStaffSlotSlice(finalDay, ws));
         const preSlStr = JSON.stringify(extractStaffSlotSlice(preAdjDayObj, ws));
@@ -396,7 +396,7 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     const localClean = extractDayForCloud(existingLocal);
     const localCleanStr = JSON.stringify(localClean);
     const mySlot = getActiveStaffSelfEditIdx(mk, Number(dk));
-    const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : (mySlot >= 0 ? [mySlot] : []);
+    const writerSlots = getStaffWriterSlots(mk, dk);
     const baseDayObj = baseDayStr ? extractDayForCloud(JSON.parse(baseDayStr)) : extractDayForCloud(createEmptyDay());
     const slotProjNode = (mySlot >= 0) ? cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(mySlot)] : null;
     let slotRaw = null;
@@ -417,7 +417,7 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     cloudRemoteDayPublicCache[mk] = cloudRemoteDayPublicCache[mk] || {};
     cloudRemoteDayPublicCache[mk][String(dk)] = pubNode;
 
-    const pendArr = (typeof readStaffPendingSlots === "function") ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : [];
+    const pendArr = (readStaffPendingSlots()[`${mk}/${dk}`] || []);
     const hasLocalChanges = (!baseDayStr && hasSingleDayMeaningfulData(localClean))
       || (!!baseDayStr && localCleanStr !== baseDayStr)
       || pendArr.some((/** @type {number} */ s) => hasStaffSlotMeaningfulDiff(localClean, remoteDay, s));
@@ -464,7 +464,7 @@ export function applyRemoteDaySlotProjectionNode(mk, dk, slot, slotNode) {
     if (slotNodeMergedTs > 0) {
       remoteDay.slotMergedAt[String(s)] = Math.max(Number(remoteDay.slotMergedAt?.[String(s)]) || 0, slotNodeMergedTs);
     }
-    const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : [s];
+    const writerSlots = getStaffWriterSlots(mk, dk);
     const hasLocalChanges = !baseDayStr ? (localCleanStr !== emptyCleanStr) : (localCleanStr !== baseDayStr);
     return finalizeStaffDayMerge(mk, dk, remoteDay, baseDayObj, hasLocalChanges, localClean, localCleanStr, existingLocal.undoSnapshot || null, s, writerSlots, true, !!baseDayStr);
   } catch {

@@ -12,6 +12,7 @@ export function getStaffAuthConfig() {
   try { return JSON.parse(lsGet(STAFF_AUTH_STORAGE_KEY)) || null; }
   catch { return null; }
 }
+/** @param {{ salt: string; hash: string; hint: unknown }} cfg */
 export function saveStaffAuthConfig(cfg) {
   if (!cfg) lsRemove(STAFF_AUTH_STORAGE_KEY);
   else safeStorageSet(STAFF_AUTH_STORAGE_KEY, JSON.stringify(cfg));
@@ -21,6 +22,7 @@ export function isStaffProtected() {
   const cfg = getStaffAuthConfig();
   return !!(cfg && cfg.hash);
 }
+/** @param {string} pw @param {string} salt */
 export function hashStaffPassword(pw, salt) {
   return deriveStretchedHashV3("HNI23_STAFF_SALT", pw, salt);
 }

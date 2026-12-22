@@ -20,8 +20,9 @@ export function renderActiveSessionsModalBody() {
   if (!wrap) return;
   const adjNow = Date.now() + (Number(typeof cloudServerTimeOffsetMs !== "undefined" ? cloudServerTimeOffsetMs : 0) || 0);
   const sum = getActiveSessionsSummary(adjNow);
-  const isReg = (typeof isRegionManager === "function") && isRegionManager();
+  const isReg = isRegionManager();
   const mgrAndAdminCnt = (sum.roleCounts.region || 0) + (sum.roleCounts.manager || 0);
+  /** @param {HniActiveSession} it @param {boolean} isOn */
   const renderCard = (it, isOn) => {
     const r = it.role || "";
     const rolePill = r === "region"
@@ -107,7 +108,7 @@ export async function refreshActiveSessionsFromCloud() {
   try {
     const [ds, ns] = await Promise.all([
       fbDb.ref(`stores/${storeId}/devices`).once("value"),
-      isRegionManager() ? fbDb.ref(`stores/${storeId}/roleNames`).once("value").catch(() => null) : Promise.resolve(null)
+      isRegionManager() ? fbDb.ref(`stores/${storeId}/roleNames`).once("value").catch(() => /** @type {null} */ (null)) : Promise.resolve(null)
     ]);
     setActiveDevicesMap((ds && ds.val()) || {});
     if (ns && ns.val()) setActiveRoleNamesCache(ns.val());
@@ -122,9 +123,10 @@ export async function cleanupOfflineDeviceRecords() {
   if (!fbDb || !cloudUser || isRealStaffAccount()) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   const sum = getActiveSessionsSummary();
+  /** @type {Record<string, unknown>} */
   const upd = {};
   (sum.offlineList || []).forEach(it => {
-    if (it && it.cid && (typeof HNI_DEVICE_ID === "undefined" || it.cid !== HNI_DEVICE_ID)) upd[it.cid] = null;
+    if (it && it.cid && (it.cid !== HNI_DEVICE_ID)) upd[it.cid] = null;
   });
   if (!Object.keys(upd).length) { showQuickToast("✓ Không còn thiết bị offline cần dọn"); return; }
   try {
@@ -137,6 +139,7 @@ export async function cleanupOfflineDeviceRecords() {
   }
 }
 
+/** @param {string} [uid] */
 export async function regionKickFromSessionsModal(uid) {
   await regionKickSessions(uid);
   renderActiveSessionsModalBody();
@@ -156,7 +159,7 @@ export async function openActiveSessionsModal() {
     const storeId = getCloudStoreId(getSavedCloudConfig());
     const [ds, ns] = await Promise.all([
       fbDb.ref(`stores/${storeId}/devices`).once("value"),
-      isRegionManager() ? fbDb.ref(`stores/${storeId}/roleNames`).once("value").catch(() => null) : Promise.resolve(null)
+      isRegionManager() ? fbDb.ref(`stores/${storeId}/roleNames`).once("value").catch(() => /** @type {null} */ (null)) : Promise.resolve(null)
     ]);
     setActiveDevicesMap((ds && ds.val()) || {});
     if (ns && ns.val()) setActiveRoleNamesCache(ns.val());

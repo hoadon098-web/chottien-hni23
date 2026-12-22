@@ -27,9 +27,6 @@
     }
 
     /* ==================== NÂNG CẤP GIAO DIỆN CHÍNH THỨC BẢN V1.0 ==================== */
-    body {
-      -webkit-font-smoothing: antialiased;
-    }
     .card {
       border: 1px solid #dbe2ea;
       padding: 14px 16px;
@@ -44,8 +41,6 @@
       padding-bottom: 8px;
       margin-bottom: 12px;
     }
-    .upload-bar {
-    }
     .day-kpi-box {
       border-radius: 10px;
       padding: 10px 14px;
@@ -57,12 +52,10 @@
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
     }
     .day-kpi-box.kpi-ok {
-      border-left-color: #16a34a;
       border-color: #bbf7d0;
       background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
     }
     .day-kpi-box.kpi-err {
-      border-left-color: #dc2626;
       border-color: #fecaca;
       background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
     }
@@ -117,17 +110,6 @@
       color: #475569;
       border: 1px solid #cbd5e1;
     }
-    #sec1-table tr.row-highlight td {
-      background: #dbeafe;
-      color: #1e3a8a;
-      font-weight: 800;
-      border-top: 1.5px solid #93c5fd;
-      border-bottom: 1.5px solid #93c5fd;
-    }
-    #sec1-table tr.row-highlight td:first-child {
-      background: #dbeafe;
-      color: #1e3a8a;
-    }
     .modal {
       border-radius: 12px;
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.32);
@@ -137,14 +119,8 @@
       padding: 10px 14px;
       font-size: 13px;
     }
-    ::-webkit-scrollbar {
-    }
     ::-webkit-scrollbar-track {
       background: #f1f5f9;
-    }
-    ::-webkit-scrollbar-thumb {
-    }
-    ::-webkit-scrollbar-thumb:hover {
     }
 
     /* ==================== CHỌN CA IN BIÊN BẢN BÀN GIAO ==================== */
@@ -214,7 +190,6 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: #f8fafc;
       border: 1px solid #cbd5e1;
       border-radius: 7px;
       padding: 4px 6px 4px 9px;
@@ -234,7 +209,7 @@
     }
     .ho-chip-amt {
       font-size: 11.5px;
-      color: #64748b;
+      color: #475569;
     }
     .ho-chip-toggle {
       display: inline-flex;
@@ -361,13 +336,10 @@
       padding: 2px 7px;
       border-radius: 5px;
       font-size: 12px;
-      font-weight: 700;
       cursor: pointer;
       user-select: none;
       line-height: 1.25;
       border: 1px solid #cbd5e1;
-      background: #f1f5f9;
-      color: #475569;
       transition: filter 0.12s ease, transform 0.1s ease;
     }
     .ckdv-ro-badge:hover {
@@ -388,7 +360,6 @@
       border-style: dashed;
       border-color: #94a3b8;
       color: #64748b;
-      font-weight: 600;
     }
 
     /* ==================== KÉO THẢ FILE UPLOAD & LOẠI TRỪ BÚT TOÁN NỘP QUẦY ==================== */
@@ -408,7 +379,7 @@
       background: #eff6ff;
     }
     .file-drop-zone.is-dragover {
-      border-color: #16a34a !important;
+      border-color: #16a34a;
       background: #dcfce7 !important;
       transform: scale(1.01);
       box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
@@ -446,10 +417,10 @@
       color: #166534;
     }
     .upload-drop-btn.btn-dragover {
-      outline: 3px dashed #fde047 !important;
+      outline: 3px dashed #fde047;
       outline-offset: 2px;
       transform: scale(1.05);
-      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35) !important;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35);
     }
     .ckdv-excluded-box {
       margin-top: 8px;
@@ -469,51 +440,23 @@
     /* ==================== TÔ SÁNG BÁN MÁY (ERP) & DỊCH VỤ (DV 098) + LỊCH SỬ TÍNH NHANH ==================== */
     #sec1-table tr.row-sec-bm td,
     #sec1-table tr.row-sec-bm td:first-child {
-      background: linear-gradient(90deg, #1e40af 0%, #2563eb 65%, #3b82f6 100%) !important;
-      color: #ffffff;
       font-weight: 800;
-      font-size: 13px;
-      letter-spacing: 0.45px;
       text-align: left;
       padding: 7px 10px;
-      border-left: 5px solid #facc15;
-      text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
     }
     #sec1-table tbody tr.row-sec-bm:hover td {
       background: linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 65%, #2563eb 100%) !important;
       color: #ffffff;
     }
-    #sec1-table tr.row-main-bm td {
-      background: #eff6ff;
-    }
-    #sec1-table tr.row-main-bm td:first-child {
-      background: #dbeafe !important;
-      color: #1e3a8a;
-      border-left: 4px solid #2563eb;
-    }
     #sec1-table tr.row-sec-dv td,
     #sec1-table tr.row-sec-dv td:first-child {
-      background: linear-gradient(90deg, #065f46 0%, #059669 65%, #10b981 100%) !important;
-      color: #ffffff;
       font-weight: 800;
-      font-size: 13px;
-      letter-spacing: 0.45px;
       text-align: left;
       padding: 7px 10px;
-      border-left: 5px solid #fde047;
-      text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
     }
     #sec1-table tbody tr.row-sec-dv:hover td {
       background: linear-gradient(90deg, #064e3b 0%, #047857 65%, #059669 100%) !important;
       color: #ffffff;
-    }
-    #sec1-table tr.row-main-dv td {
-      background: #ecfdf5;
-    }
-    #sec1-table tr.row-main-dv td:first-child {
-      background: #d1fae5;
-      color: #065f46;
-      border-left: 4px solid #059669;
     }
     input.calc-input.has-calc-log {
       background-image: linear-gradient(135deg, #2563eb 0, #2563eb 6px, transparent 6px);
@@ -527,12 +470,6 @@
       border: 1.5px solid #93c5fd;
     }
     .btn-cloud-idle:hover { background: #eff6ff; }
-    .btn-cloud-live {
-      background: linear-gradient(135deg, #15803d 0%, #166534 100%);
-      color: #ffffff;
-      border: 1.5px solid #86efac;
-      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
-    }
     .btn-cloud-warn {
       background: #b45309;
       color: #ffffff;
@@ -540,11 +477,7 @@
     }
     .cloud-dot {
       display: inline-block;
-      width: 8px;
-      height: 8px;
       border-radius: 50%;
-      background: #4ade80;
-      margin-right: 4px;
       vertical-align: middle;
     }
     @keyframes cloudPulse {
@@ -613,8 +546,6 @@
       gap: 10px;
       flex-wrap: wrap;
       border-bottom: 1.5px solid #93c5fd;
-      background: #eff6ff;
-      color: #1e40af;
     }
     .cloud-banner-bar.is-live {
       background: #ecfdf5;

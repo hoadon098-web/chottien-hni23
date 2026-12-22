@@ -103,28 +103,28 @@ export let cloudStaffSlotNeedsHydration = false;
  */
 export function setCloudStaffSlotNeedsHydration(v) { return (cloudStaffSlotNeedsHydration = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, Record<string, Record<string, CloudPayloadNode>>>} */
 export let cloudRemoteDayStaffCache = {};
 /**
  * @param {typeof cloudRemoteDayStaffCache} v
  */
 export function setCloudRemoteDayStaffCache(v) { return (cloudRemoteDayStaffCache = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, Record<string, CloudPayloadNode>>} */
 export let cloudRemoteDaySharedCache = {};
 /**
  * @param {typeof cloudRemoteDaySharedCache} v
  */
 export function setCloudRemoteDaySharedCache(v) { return (cloudRemoteDaySharedCache = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, Record<string, CloudPayloadNode>>} */
 export let cloudRemoteDayPublicCache = {};
 /**
  * @param {typeof cloudRemoteDayPublicCache} v
  */
 export function setCloudRemoteDayPublicCache(v) { return (cloudRemoteDayPublicCache = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, Record<string, Record<string, CloudPayloadNode>>>} */
 export let cloudRemoteDaySlotProjCache = {};
 /**
  * @param {typeof cloudRemoteDaySlotProjCache} v
@@ -313,7 +313,7 @@ export let fbActiveConfigKey = "";
  */
 export function setFbActiveConfigKey(v) { return (fbActiveConfigKey = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, HniStaffSlotNode>} */
 export let cloudQueuedRemoteNodes = {};
 /**
  * @param {typeof cloudQueuedRemoteNodes} v

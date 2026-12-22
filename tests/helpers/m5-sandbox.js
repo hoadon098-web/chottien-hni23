@@ -477,6 +477,7 @@ function createM5Sandbox() {
     confirm: () => true,
     prompt: () => null,
     document: docOwner,
+    HTMLElement: class { static [Symbol.hasInstance](/** @type {any} */ o) { return !!o && o.nodeType === 1; } },
     addEventListener(ev, fn) {
       if (!winListeners.has(ev)) winListeners.set(ev, []);
       winListeners.get(ev).push(fn);

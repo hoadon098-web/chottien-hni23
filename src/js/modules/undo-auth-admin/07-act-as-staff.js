@@ -47,16 +47,17 @@ export function applyCloudRoleBodyClass() {
   document.body.classList.toggle("cloud-nonregion-strict", !region);
   document.body.classList.toggle("role-region-account", region);
   const ddCloudPw = document.getElementById("btnDdCloudChangePw");
-  if (ddCloudPw) ddCloudPw.style.display = (signedIn && !isStaff) ? "" : "none";
+  if (ddCloudPw) ddCloudPw.style.display = (signedIn && !isStaff) ? "flex" : "none";
   if (signedIn && !region) {
     const sp = document.getElementById("cloudTabSetup");
-    if (sp && sp.style.display !== "none" && typeof switchCloudModalTab === "function") { try { switchCloudModalTab("conn"); } catch (e) { swallow(e, "07-act-as-staff:266"); } }
+    if (sp && sp.style.display !== "none") { try { switchCloudModalTab("conn"); } catch (e) { swallow(e, "07-act-as-staff:266"); } }
   }
 }
 
+/** @param {string} actionLabel */
 export function blockIfStaffCloudAccount(actionLabel) {
   if (!isStaffCloudAccount()) return false;
-  if (typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff()) {
+  if (isManagerActingAsStaff()) {
     uiAlert(
       `👤 Bạn đang ở chế độ «Làm thay nhân viên» — chưa thể thực hiện thao tác Quản lý:\n` +
       `• ${actionLabel}\n\n` +
@@ -87,7 +88,7 @@ export function fillCurrentEmailAsManager() {
   }
   const inp = document.getElementById("cloudManagerEmailsInput");
   if (!inp) return;
-  const existing = inp.value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  const existing = inp.value.split(",").map((/** @type {string} */ s) => s.trim().toLowerCase()).filter(Boolean);
   const me = cloudUser.email.trim().toLowerCase();
   if (!existing.includes(me)) existing.push(me);
   inp.value = existing.join(", ");
@@ -97,6 +98,7 @@ export function isReportRowsLocked() {
   try { return lsGet(REPORT_LOCK_STORAGE_KEY) === "1"; }
   catch { return false; }
 }
+/** @param {boolean} flag @param {boolean} skipSync */
 export function setReportRowsLocked(flag, skipSync) {
   try {
     if (flag) safeStorageSet(REPORT_LOCK_STORAGE_KEY, "1");

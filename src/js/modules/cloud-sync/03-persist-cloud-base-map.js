@@ -68,7 +68,7 @@ export async function exportCloudConflictBackups() {
  * @param {any} dirtyHint
  */
 export function materializeCloudBaseForDirty(dirtyHint) {
-  if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) {
+  if (isRealStaffAccount()) {
     Array.from(cloudHydratedFlushPending).forEach(k => {
       if (!cloudHydratingStaffSlots.has(k)) cloudHydratedFlushPending.delete(k);
     });
@@ -94,8 +94,8 @@ export function materializeCloudBaseForDirty(dirtyHint) {
 
 export function persistCloudBaseMap() {
   pruneCloudBaseMap();
-  const isStaff = (typeof isRealStaffAccount === "function") && isRealStaffAccount();
-  /** @type {Record<string, any>} */
+  const isStaff = isRealStaffAccount();
+  /** @type {Record<string, unknown>} */
   const out = {};
   const nextEqKeys = new Set();
   Object.keys(cloudLastSyncedMap || {}).forEach(k => {
@@ -127,9 +127,9 @@ export function persistCloudBaseMap() {
     cloudPersistedEqDbKeys.clear();
     nextEqKeys.forEach(k => cloudPersistedEqDbKeys.add(k));
   };
-  if (typeof idbSetRecord === "function" && typeof indexedDB !== "undefined" && indexedDB) {
+  if (typeof indexedDB !== "undefined" && indexedDB) {
     try {
-      const scope = (typeof getActiveLocalStoreScopeId === "function") ? getActiveLocalStoreScopeId() : getCloudStoreId(getSavedCloudConfig());
+      const scope = getActiveLocalStoreScopeId();
       idbSetRecord(`cloud_base::${scope}`, { savedAt: Date.now(), map: out }).catch(() => {});
     } catch (e) { swallow(e, "03-conflict-backup:334"); }
   }
@@ -163,9 +163,9 @@ export function clearPersistedCloudBaseMap() {
   try {
     lsRemove(getCloudBaseStorageKey());
   } catch (e) { swallow(e, "03-conflict-backup:365"); }
-  if (typeof idbDeleteRecord === "function" && typeof indexedDB !== "undefined" && indexedDB) {
+  if (typeof indexedDB !== "undefined" && indexedDB) {
     try {
-      const scope = (typeof getActiveLocalStoreScopeId === "function") ? getActiveLocalStoreScopeId() : getCloudStoreId(getSavedCloudConfig());
+      const scope = getActiveLocalStoreScopeId();
       idbDeleteRecord(`cloud_base::${scope}`).catch(() => {});
     } catch (e) { swallow(e, "03-conflict-backup:370"); }
   }
@@ -203,7 +203,7 @@ export async function initFirebaseInstance(cfg, opts) {
   const authSid = (cfg && cfg.authStoreId) ? String(cfg.authStoreId).trim().replace(/[^a-zA-Z0-9_-]/g, "") : "";
   const appName = "hni23_" + (cfg.projectId || "default") + "_" + (authSid || getCloudStoreId(cfg));
   const cfgKey = `${cfg.apiKey}|${cfg.databaseURL}|${cfg.authDomain || ""}|${cfg.projectId || ""}|${getCloudStoreId(cfg)}|${String(cfg.appCheckSiteKey || "").trim()}`;
-  const existing = (firebaseSdk().apps || []).find((/** @type {FbApp} */ a) => a.name === appName);
+  const existing = (firebaseSdk().apps || []).find((a) => a.name === appName);
   if (existing && fbActiveConfigKey && fbActiveConfigKey !== cfgKey) {
     detachCloudListeners();
     if (fbAuthUnsubscribe) {

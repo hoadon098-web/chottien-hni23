@@ -7,12 +7,14 @@ import { swallow } from "./diag.js";
 const loadedChunks = new Map();
 const loadingPromises = new Map();
 const chunkStateSyncListeners = new Set();
-let chunkModuleResolver = null;
+/** @type {((spec: string) => Promise<unknown>) | null} */ let chunkModuleResolver = null;
 
+/** @param {(spec: string) => Promise<unknown>} resolver */
 export function registerChunkRuntime(resolver) {
   chunkModuleResolver = (typeof resolver === "function") ? resolver : null;
 }
 
+/** @param {string} spec */
 export function resolveChunkModule(spec) {
   if (typeof chunkModuleResolver !== "function") {
     throw new Error("Chunk runtime chưa sẵn sàng cho module: " + spec);
@@ -20,6 +22,7 @@ export function resolveChunkModule(spec) {
   return chunkModuleResolver(spec);
 }
 
+/** @param {string} chunkName @param {Record<string, (...args: unknown[]) => unknown>} exportsObj */
 export function registerChunkExports(chunkName, exportsObj) {
   const prev = loadedChunks.get(chunkName) || {};
   const merged = Object.assign({}, prev, exportsObj || {});
@@ -27,6 +30,7 @@ export function registerChunkExports(chunkName, exportsObj) {
   return merged;
 }
 
+/** @param {() => void} fn */
 export function onChunkStateSync(fn) {
   if (typeof fn === "function") chunkStateSyncListeners.add(fn);
 }
@@ -38,10 +42,12 @@ export function notifyChunkStateSync() {
   }
 }
 
+/** @param {string} [chunkName] */
 export function isChunkLoaded(chunkName) {
   return loadedChunks.has(chunkName);
 }
 
+/** @param {string} chunkName @param {string} fnName */
 export function getChunkFnSync(chunkName, fnName) {
   const mod = loadedChunks.get(chunkName);
   return (mod && typeof mod[fnName] === "function") ? mod[fnName] : null;
@@ -55,6 +61,16 @@ function getChunkVersionTag() {
   }
 }
 
+/** Đã nạp được hni-fonts.css đi kèm chưa (không tính font tạm "HNI Sans Tam" có sẵn trong trang): dấu hiệu trang nằm trong đủ thư mục. */
+export function hasFontFileLoaded() {
+  try {
+    if (typeof document === "undefined" || !document.fonts) return false;
+    for (const f of document.fonts) if (/^["']?HNI (Sans|Num)["']?$/.test(f.family)) return true;
+  } catch (e) { swallow(e, "chunk-loader:font"); }
+  return false;
+}
+
+/** @param {string} src @param {boolean} revokeOnDone */
 function loadChunkScriptTag(src, revokeOnDone) {
   return /** @type {Promise<void>} */ (new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -76,6 +92,7 @@ function loadChunkScriptTag(src, revokeOnDone) {
   }));
 }
 
+/** @param {string} b64 */
 async function gunzipBase64Text(b64) {
   const bin = atob(String(b64 || "").replace(/\s+/g, ""));
   const bytes = new Uint8Array(bin.length);
@@ -87,6 +104,7 @@ async function gunzipBase64Text(b64) {
   return await new Response(ds).text();
 }
 
+/** @param {string} chunkName */
 export async function readEmbeddedChunkCode(chunkName) {
   const el = (typeof document !== "undefined") ? document.getElementById(`hni23-chunk-${chunkName}`) : null;
   const b64 = (el && el.textContent) ? el.textContent.trim() : "";
@@ -94,6 +112,7 @@ export async function readEmbeddedChunkCode(chunkName) {
   return await gunzipBase64Text(b64);
 }
 
+/** @param {string} chunkName */
 async function loadChunkFromEmbeddedBlob(chunkName) {
   const jsText = await readEmbeddedChunkCode(chunkName);
   if (!jsText) {
@@ -103,6 +122,7 @@ async function loadChunkFromEmbeddedBlob(chunkName) {
   await loadChunkScriptTag(blobUrl, true);
 }
 
+/** @param {string} chunkName */
 export function ensureChunkLoaded(chunkName) {
   if (loadedChunks.has(chunkName)) return Promise.resolve(loadedChunks.get(chunkName));
   if (loadingPromises.has(chunkName)) return loadingPromises.get(chunkName);
@@ -117,7 +137,7 @@ export function ensureChunkLoaded(chunkName) {
     if (isFileProto) {
       const el = document.getElementById(`hni23-chunk-${chunkName}`);
       const hasEmbedded = !!(el && el.textContent && el.textContent.trim());
-      const hasFolderAssets = !!(document.fonts && document.fonts.size > 0);
+      const hasFolderAssets = hasFontFileLoaded();
       if (hasFolderAssets) {
         try {
           await loadChunkScriptTag(relSrc, false);
@@ -145,10 +165,11 @@ export function ensureChunkLoaded(chunkName) {
   return p;
 }
 
+/** @param {string} chunkName @param {string} fnName @param {unknown[]} args */
 export function callChunkFn(chunkName, fnName, ...args) {
   const syncFn = getChunkFnSync(chunkName, fnName);
   if (syncFn) return syncFn(...args);
-  return ensureChunkLoaded(chunkName).then(mod => {
+  return ensureChunkLoaded(chunkName).then((/** @type {any} */ mod) => {
     const fn = mod && mod[fnName];
     if (typeof fn !== "function") {
       throw new Error(`Không tìm thấy hàm "${fnName}" trong khối "${chunkName}".`);
@@ -157,12 +178,14 @@ export function callChunkFn(chunkName, fnName, ...args) {
   });
 }
 
+/** @param {string} [chunkName] @param {string} [fnName] */
 export function lazyAction(chunkName, fnName) {
-  return function (...args) {
+  return function (/** @type {unknown[]} */ ...args) {
     return callChunkFn(chunkName, fnName, ...args);
   };
 }
 
+/** @param {string} chunkName @param {string} closerFnName @param {string} modalId */
 export function closeChunkModal(chunkName, closerFnName, modalId) {
   const fn = getChunkFnSync(chunkName, closerFnName);
   if (fn) {

@@ -27,6 +27,7 @@ export function getSelectedDepositor() {
   return all[key];
 }
 
+/** @param {number | string} val */
 export function updDepositor(val) {
   if (blockIfStaffCloudAccount("Thay đổi Người nộp tiền ngân hàng MB")) { emitSignal("render"); return; }
   const m = ensureMonth();
@@ -39,6 +40,7 @@ export function updDepositor(val) {
   emitSignal("render");
 }
 
+/** @param {boolean} editSelected */
 export function openDepositorManagerModal(editSelected) {
   if (blockIfStaffCloudAccount("Quản lý / Thêm Người nộp tiền tùy chỉnh")) return;
   requireStaffPwForCloud("Quản lý danh sách Người nộp tiền ngân hàng MB", () => {
@@ -84,6 +86,7 @@ export function renderDepositorManagerList() {
   `).join(""));
 }
 
+/** @param {string} [id] */
 export async function deleteCustomDepositor(id) {
   if (blockIfStaffCloudAccount("Quản lý danh sách Người nộp tiền")) return;
   if (typeof id !== "string" || hasOwn(DEPOSITOR_PRESETS, id)) return;
@@ -197,6 +200,7 @@ export function renderDepositorSelectorBar() {
   `;
 }
 
+/** @param {{ kind: any; dateStr: unknown; splitArr: number[]; sumAmount: unknown }} opts */
 export function renderMbSlipPrintPage({ kind, dateStr, splitArr, sumAmount }) {
   const dep = getSelectedDepositor();
   const isBM = (kind === "bm");
@@ -205,6 +209,7 @@ export function renderMbSlipPrintPage({ kind, dateStr, splitArr, sumAmount }) {
     : "TTKD THIET BI SO - CN CT TNHH MTV TCT TM VA XNK VIETTEL";
   const accountNo = isBM ? "VACXNKVT2HNI23" : "8151185191557";
   const bankName = isBM ? "NH TMCP Quân Đội CN Hoàng Quốc Việt" : "Ngân hàng TMCP Quân Đội CN Hoàng Quốc Việt";
+  /** @param {number} n */
   const enNum = n => (Math.round(Number(n) || 0)).toLocaleString("en-US");
   const safeSplit = Array.from({ length: 9 }, (_, i) => clampDenomQty(Array.isArray(splitArr) ? splitArr[i] : 0));
   const sum = DENOMS.reduce((acc, den, i) => acc + den * safeSplit[i], 0) || Math.round(Number(sumAmount) || 0);

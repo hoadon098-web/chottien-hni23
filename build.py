@@ -54,8 +54,10 @@ ASSET_FILES = [
     "html2canvas.min.js",  # V19.1: in PDF trên điện thoại, chỉ tải khi cần (src/js/modules/print-export-storage/10-print-pdf.js)
 ]
 EXTRAS_FILES = ("toroi.b64", "html2canvas.min.js")
+# V23.2: phần lõi của app nằm ở file riêng (trước đây nhúng trong index.html) -> trang đăng nhập hiện ngay, không chờ tải hết mã app.
+CORE_FILE = "app-core.js"
 CHUNK_FILES = ("chunk-reports.js", "chunk-export.js", "chunk-admin.js")
-CHUNKS_SHELL_STR = ', "./chunk-reports.js", "./chunk-export.js", "./chunk-admin.js"'
+CHUNKS_SHELL_STR = ', "./app-core.js", "./chunk-reports.js", "./chunk-export.js", "./chunk-admin.js"'
 
 
 def compute_extras_version():
@@ -81,6 +83,13 @@ def read_text(rel_path):
     p = os.path.join(SRC, rel_path)
     with open(p, "r", encoding="utf-8-sig") as f:
         return f.read().replace("\r\n", "\n").replace("\r", "\n")
+
+
+def firebase_sdk_version():
+    m = re.search(r'FIREBASE_SDK_VER\s*=\s*"([\d.]+)"', read_text("js/modules/pure/app-keys.js"))
+    if not m:
+        raise RuntimeError("Khong tim thay FIREBASE_SDK_VER trong src/js/modules/pure/app-keys.js")
+    return m.group(1)
 
 
 def next_app_version(ver_str):
@@ -326,7 +335,21 @@ def assemble_html(app_version, minify=False):
     for fname, attrs in CSS_FILES:
         css_txt = compact_css_for_bundle(read_css(fname))
         style_blocks.append(f"<style{attrs}>\n{css_txt}\n</style>")
-    styles_joined = "\n".join([f'<link rel="stylesheet" id="hniFontEmbed" href="{FONTS_CSS_OUT}">'] + style_blocks)
+    # V23.2: font (~150 KB) tải song song, không chặn hiển thị: media="print" rồi chuyển sang "all" khi tải xong.
+    # Trong lúc chờ dùng "HNI Sans Tam" (Arial / Roboto chỉnh cỡ bằng font thật, src/css/theme.css) nên chữ không nhảy dòng.
+    font_js = (
+        "(function(){var l=document.getElementById('hniFontEmbed');if(!l)return;"
+        "function on(){l.media='all';}"
+        "if(l.sheet)on();else{l.addEventListener('load',on);l.addEventListener('error',on);}})();"
+        # Tải sẵn Firebase SDK cùng lúc với app-core.js (trước đây đợi app-core.js chạy xong mới tải).
+        "(function(){if(location.protocol!=='https:')return;"
+        f"['app','auth','database'].forEach(function(n){{var p=document.createElement('link');p.rel='preload';p.as='script';p.fetchPriority='low';"
+        f"p.href='https://www.gstatic.com/firebasejs/{firebase_sdk_version()}/firebase-'+n+'-compat.js';document.head.appendChild(p);}});}})();"
+    )
+    styles_joined = "\n".join(style_blocks + [
+        f'<link rel="stylesheet" id="hniFontEmbed" href="{FONTS_CSS_OUT}" media="print">',
+        f"<script>{font_js}</script>",
+    ])
     if "<!-- @@STYLES@@ -->" not in head_tpl:
         raise RuntimeError("Thieu marker <!-- @@STYLES@@ --> trong src/html/head.html")
     head_html = head_tpl.replace("<!-- @@STYLES@@ -->", styles_joined)
@@ -376,7 +399,9 @@ def assemble_html(app_version, minify=False):
         guard_js, main_js, polish_js, toroi_js = minified[:4]
         chunk_codes = minified[4:]
 
-    chunks_out = dict(zip(chunk_names, chunk_codes))
+    # Thứ tự chạy giữ như cũ: APP_VERSION + khối module -> lớp biểu tượng -> công cụ tờ rơi. Nạp bằng defer nên chạy sau khi có đủ HTML.
+    chunks_out = {CORE_FILE: ";\n".join([main_js, polish_js, toroi_js])}
+    chunks_out.update(zip(chunk_names, chunk_codes))
     # V22.3: index.html KHÔNG còn nhúng bản gzip của 3 khối tải lười (~180 KB gzip mỗi lần tải trang mà web không dùng tới).
     # Web / PWA / thư mục giải nén nạp ./chunk-*.js; file HTML đơn lẻ (file://) do nút "Tải bộ file đưa lên Web" xuất ra
     # tự nhúng lại khối (src/js/modules/pwa-boot/08-pwa-boot.js: embedChunksForStandalone).
@@ -387,13 +412,11 @@ def assemble_html(app_version, minify=False):
         f'<script id="hni23-embedded-data" type="application/json">{emb_json}</script>',
         f'<script id="hni23-cloud-config" type="application/json">{cfg_json}</script>',
         f"<script>\n{guard_js}\n</script>",
-        f"<script>{main_js}\n</script>",
-        f"<script>\n{polish_js}\n</script>",
+        f'<script id="hniCoreScript" src="./{CORE_FILE}?v={app_version}" defer></script>',
         "",
         "<!-- V7.4.2: Tạo tờ rơi SP trọng điểm (công cụ chạy trong khung riêng, không đụng số liệu chốt tiền) -->",
         f"<style>\n{toroi_css}\n</style>",
         toroi_html,
-        f"<script>\n{toroi_js}\n</script>",
         "",
         "</body></html>",
     ]
@@ -509,9 +532,8 @@ def run_checks(out_dir, html_out, app_version, chunks_out=None):
                 json.loads(body)
             continue
         idx += 1
-        b_len = len(body.encode("utf-8"))
-        if b_len > core_script_bytes:
-            core_script_bytes = b_len
+        if re.search(r"\bsrc\s*=", attrs):
+            continue
         snippets.append((f"index.html script #{idx}", body))
     sw_txt = open(os.path.join(out_dir, "sw.js"), "r", encoding="utf-8").read()
     assert app_version in sw_txt, "sw.js khong chua APP_VERSION"
@@ -521,6 +543,15 @@ def run_checks(out_dir, html_out, app_version, chunks_out=None):
     assert "toroi.b64" not in shell_m.group(1) and "html2canvas.min.js" not in shell_m.group(1), "SHELL khong duoc precache toroi.b64/html2canvas.min.js"
     assert "hni-extras-" in sw_txt and "./toroi.b64" in sw_txt and "./html2canvas.min.js" in sw_txt, "sw.js thieu cache rieng cho toroi.b64/html2canvas.min.js"
     assert f"./{FONTS_CSS_OUT}" in sw_txt, f"sw.js thieu ./{FONTS_CSS_OUT} (cache font)"
+
+    core_path = os.path.join(out_dir, CORE_FILE)
+    core_txt = open(core_path, "r", encoding="utf-8").read().rstrip("\n")
+    if chunks_out is not None:
+        assert core_txt == chunks_out[CORE_FILE], f"{CORE_FILE} tren dia khong khop ket qua bundle"
+    assert f"./{CORE_FILE}" in shell_m.group(1), f"sw.js SHELL thieu ./{CORE_FILE}"
+    assert f'<script id="hniCoreScript" src="./{CORE_FILE}?v={app_version}" defer></script>' in html_out, f"index.html khong nap {CORE_FILE}"
+    core_script_bytes = len(core_txt.encode("utf-8"))
+    snippets.append((CORE_FILE, core_txt))
 
     total_chunk_bytes = 0
     for fn in CHUNK_FILES:
@@ -677,7 +708,7 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
             f.write(rules_formatted + "\n")
 
     print(f"✅ Build thanh cong {app_version} -> {out_dir}")
-    print(f"   13 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG + 3 chunk JS ({', '.join(CHUNK_FILES)})")
+    print(f"   14 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG, {CORE_FILE} + 3 chunk JS ({', '.join(CHUNK_FILES)})")
     if run_verify:
         print("🔍 Dang kiem tra tu dong...")
         run_checks(out_dir, html_out, app_version, chunks_out)
@@ -688,10 +719,10 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
             snippets = [
                 (f"index.html (minify) script #{i + 1}", m.group(2))
                 for i, m in enumerate(re.finditer(r"<script([^>]*)>([\s\S]*?)</script>", min_html))
-                if 'type="application/' not in m.group(1)
+                if 'type="application/' not in m.group(1) and " src=" not in m.group(1)
             ] + [(f"{fn} (minify)", code) for fn, code in min_chunks.items()]
             check_js_syntax(snippets)
-            for fn in min_chunks:
+            for fn in CHUNK_FILES:
                 short = fn.removeprefix("chunk-").removesuffix(".js")
                 assert f'id="hni23-chunk-{short}"' not in min_html, f"V22.3: index.html (minify) khong duoc nhung #hni23-chunk-{short}"
         with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8", newline="\n") as f:

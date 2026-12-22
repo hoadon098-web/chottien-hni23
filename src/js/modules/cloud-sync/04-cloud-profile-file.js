@@ -23,7 +23,7 @@ import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 /**
  * @param {Uint8Array} bytes
  */
-export function bytesToB64(bytes) { let bin = ""; bytes.forEach((/** @type {number} */ b) => { bin += String.fromCharCode(b); }); return btoa(bin); }
+export function bytesToB64(bytes) { let bin = ""; bytes.forEach((b) => { bin += String.fromCharCode(b); }); return btoa(bin); }
 /**
  * @param {string} b64
  */
@@ -148,7 +148,7 @@ export function parseCloudProfileText(rawText) {
       pinIter = (Number.isFinite(rawIter) && rawIter > 0) ? clampCloudPinIter(rawIter) : 0;
     }
     if (Array.isArray(parsedJson.managerEmails)) {
-      managerEmails = parsedJson.managerEmails.map((/** @type {unknown} */ e) => String(e || "").trim().toLowerCase()).filter((/** @type {any[]} */ e) => e.includes("@"));
+      managerEmails = parsedJson.managerEmails.map((/** @type {unknown} */ e) => String(e || "").trim().toLowerCase()).filter((/** @type {unknown[]} */ e) => e.includes("@"));
     }
   } else {
     // Hỗ trợ đọc trực tiếp file .txt / .js copy từ Firebase Console (có thể kèm dòng email / password)
@@ -268,7 +268,7 @@ export async function exportCloudProfileFileVerified(cfg) {
     password = askPw;
   }
 
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const loginNode = { email };
   if (password) {
     const pin = (await uiPrompt(

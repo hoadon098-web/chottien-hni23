@@ -43,6 +43,7 @@ export function grantManagerSession() {
   emitSignal("renderTabs");
   emitSignal("render");
 }
+/** @param {boolean} [silent] */
 export function lockManagerSessionNow(silent) {
   setManagerSessionUntil(0);
   setStaffConfigUnlocked(false);

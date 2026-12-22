@@ -33,7 +33,7 @@ export function detachCloudListeners() {
   try { if (cloudVersionRef) cloudVersionRef.off(); } catch (e) { swallow(e, "06-remote-apply:40"); }
   try { if (cloudConnRef) cloudConnRef.off(); } catch (e) { swallow(e, "06-remote-apply:41"); }
   try { if (cloudServerTimeOffsetRef) cloudServerTimeOffsetRef.off(); } catch (e) { swallow(e, "06-remote-apply:42"); }
-  if (typeof detachStaffActiveSlotListeners === "function") detachStaffActiveSlotListeners();
+  detachStaffActiveSlotListeners();
   if (cloudRetryInterval) { clearInterval(cloudRetryInterval); setCloudRetryInterval(null); }
   setCloudMonthMetaRef(null);
   setCloudMonthDaysRef(null);

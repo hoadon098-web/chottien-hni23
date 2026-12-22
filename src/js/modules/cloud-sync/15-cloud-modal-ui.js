@@ -64,7 +64,8 @@ export function shouldMaskCloudSecrets() {
 }
 
 export function wipeCloudSetupInputsDOM() {
-  const setEmpty = (/** @type {string} */ id) => {
+  /** @param {string} id */
+  const setEmpty = (id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   };
@@ -203,7 +204,7 @@ export function refreshCloudGuideTabVisibility() {
   if (!btn) return;
   let need = true;
   try { need = !getSavedCloudConfig() || !(cloudUser && cloudUser.email); } catch (e) { swallow(e, "15-cloud-modal-ui:483"); }
-  btn.style.display = need ? "" : "none";
+  btn.style.display = need ? "inline-block" : "none";
   const g = document.getElementById("cloudTabGuide");
   if (!need && g && g.style.display !== "none") switchCloudModalTab("conn");
 }

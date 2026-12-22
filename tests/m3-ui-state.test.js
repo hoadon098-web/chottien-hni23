@@ -346,7 +346,7 @@ test("M3-PW-1: #pwModal and #staffPwModal labels match PW_MIN_LEN = 6 in source 
 
   const bodyHtml = fs.readFileSync(path.join(ROOT, "src/html/body.html"), "utf8");
   assert.equal(bodyHtml.includes("tối thiểu 4 ký tự"), false, "body.html must not contain stale 'tối thiểu 4 ký tự'");
-  assert.match(bodyHtml, /<label id="pwNewLabel">Mật khẩu mới \(tối thiểu 6 ký tự\):<\/label>/);
+  assert.match(bodyHtml, /<label [^>]*id="pwNewLabel">Mật khẩu mới \(tối thiểu 6 ký tự\):<\/label>/);
   const staffModalChunk = bodyHtml.slice(bodyHtml.indexOf('id="staffPwModal"'), bodyHtml.indexOf('id="resetMonthPwModal"'));
   assert.match(staffModalChunk, /Mật khẩu mới \(tối thiểu 6 ký tự\):/);
 
@@ -354,7 +354,7 @@ test("M3-PW-1: #pwModal and #staffPwModal labels match PW_MIN_LEN = 6 in source 
   if (builtHtmlPath && fs.existsSync(builtHtmlPath)) {
     const builtHtml = fs.readFileSync(builtHtmlPath, "utf8");
     assert.equal(builtHtml.includes("tối thiểu 4 ký tự"), false, "Built index.html must not contain stale 'tối thiểu 4 ký tự'");
-    assert.match(builtHtml, /<label id="pwNewLabel">Mật khẩu mới \(tối thiểu 6 ký tự\):<\/label>/);
+    assert.match(builtHtml, /<label [^>]*id="pwNewLabel">Mật khẩu mới \(tối thiểu 6 ký tự\):<\/label>/);
   }
 });
 
@@ -1972,10 +1972,8 @@ test("M3-UI-CSS-6: mobile <=640px day-action-menu, acting-as-staff #featureDropd
   assert.ok(baseCss.includes("font-size: clamp(12px, 0.92vw, 14px);"));
 
   // Base CSS <=640px fixes
-  const idxHdr640 = baseCss.indexOf("#featureDropdownMenu { right: 0;");
-  assert.ok(idxHdr640 >= 0);
-  const hdr640Chunk = baseCss.slice(idxHdr640, idxHdr640 + 250);
-  assert.match(hdr640Chunk, /body\.acting-as-staff\s+#featureDropdownMenu\s*\{\s*left:\s*0(?:(?:\s*!important)?)?;\s*right:\s*auto(?:(?:\s*!important)?)?;\s*\}/);
+  // Menu mặc định bám mép phải; khi đóng vai NV thì bám mép trái (luật ở theme.css, kiểm bên dưới).
+  assert.match(baseCss, /#featureDropdownMenu\s*\{\s*left:\s*auto;\s*right:\s*0;\s*\}/);
   const mobDdStart = baseCss.indexOf(".day-action-menu {\n        left: 8px;");
   const mobMediaStart = baseCss.lastIndexOf("@media (max-width: 640px) {", mobDdStart);
   assert.ok(mobMediaStart >= 0 && mobDdStart > mobMediaStart);
@@ -2288,7 +2286,8 @@ test("M3-BUILD-1: built output embeds M3 fixes and preserves bundle artifacts wh
   if (!builtHtmlPath || !fs.existsSync(builtHtmlPath)) return;
 
   const outDir = path.dirname(builtHtmlPath);
-  const html = fs.readFileSync(builtHtmlPath, "utf8");
+  // V23.2: mã app nằm ở app-core.js
+  const html = fs.readFileSync(builtHtmlPath, "utf8") + fs.readFileSync(path.join(outDir, "app-core.js"), "utf8");
 
   const curVer = vm.runInContext("APP_VERSION", sb);
   const escVer = curVer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

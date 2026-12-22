@@ -60,6 +60,7 @@ interface FbDatabase {
 }
 
 interface FbUser {
+  delete(): Promise<void>;
   readonly uid: string;
   readonly email: string | null;
   getIdToken(forceRefresh?: boolean): Promise<string>;
@@ -73,6 +74,7 @@ interface FbUserCredential { user: FbUser | null }
 interface FbAuth {
   readonly currentUser: FbUser | null;
   signInWithEmailAndPassword(email: string, password: string): Promise<FbUserCredential>;
+  createUserWithEmailAndPassword(email: string, password: string): Promise<FbUserCredential>;
   signOut(): Promise<void>;
   setPersistence(persistence: string): Promise<void>;
   onAuthStateChanged(next: (user: FbUser | null) => void, error?: (err: Error) => void): () => void;

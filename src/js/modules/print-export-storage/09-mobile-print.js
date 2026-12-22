@@ -29,6 +29,7 @@ export function hniPrintEnv() {
   };
 }
 
+/** @param {{ isIOS: boolean; isAndroid: boolean; isMobile: boolean; inAppName: string; iosStandalone: boolean }} env */
 export function hniOpenInSystemBrowserUrl(env) {
   const href = String(location.href || "").split("#")[0];
   if (!/^https?:\/\//i.test(href)) return "";
@@ -41,6 +42,10 @@ export function hniOpenInSystemBrowserUrl(env) {
   return "";
 }
 
+/**
+ * @param {{ isIOS: boolean; isAndroid: boolean; isMobile: boolean; inAppName: string; iosStandalone: boolean }} env
+ * @param {{ setup: { w: number; h: number; margin: number }; css: string; htmlClass: string; bodyClass: string; bodyHtml: string }} snap
+ */
 export function hniShowMobilePrintHelp(env, snap) {
   if (snap) {
     // V19.1: đã chụp sẵn bản in -> mời in bằng PDF ngay trong app
@@ -78,6 +83,7 @@ export function hniRequestPrint() {
   const mark = () => { opened = true; };
   const onVis = () => { if (document.visibilityState === "hidden") opened = true; };
   let mql = null;
+  /** @param {{ matches?: boolean }} [e] */
   const onMql = (e) => { if (e && e.matches) opened = true; };
   window.addEventListener("beforeprint", mark);
   window.addEventListener("afterprint", mark);

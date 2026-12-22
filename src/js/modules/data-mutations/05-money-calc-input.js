@@ -5,6 +5,7 @@ import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { clampMoneyInt } from "../pure/data-sanitize.js";
 import { fmt, fmtSigned, getDiffClass, numberToVietnameseWords } from "../pure/format-vn.js";
 
+/** @param {EventTarget} inp */
 export function previewDenomRow(inp) {
   if (!inp) return;
   let cleaned = String(inp.value || "").replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
@@ -29,10 +30,11 @@ export function previewDenomRow(inp) {
   const slipSheet = tr.closest(".mb-form1111-sheet");
   if (slipSheet) {
     let liveSum = 0, liveQty = 0;
-    slipSheet.querySelectorAll("input[data-denom]").forEach(el => {
+    slipSheet.querySelectorAll("input[data-denom]").forEach((el) => {
       const q = Math.min(99999, Math.max(0, parseInt(String(el.value || "").replace(/[^\d]/g, ""), 10) || 0));
       liveQty += q; liveSum += q * (Number(el.dataset.denom) || 0);
     });
+    /** @param {string} sel @param {string} t */
     const setT = (sel, t) => { const e = slipSheet.querySelector(sel); if (e) e.textContent = t; };
     setT(".f11-live-sum", liveSum.toLocaleString("en-US") + " VND");
     setT(".f11-live-words", numberToVietnameseWords(liveSum, true));
@@ -43,7 +45,7 @@ export function previewDenomRow(inp) {
   if (staffCard) {
     tr.classList.toggle("denom-has-val", cnt > 0);
     let liveTotal = 0;
-    staffCard.querySelectorAll('input[data-denom]').forEach(el => {
+    staffCard.querySelectorAll('input[data-denom]').forEach((el) => {
       liveTotal += (Number(el.dataset.denom) || 0) * Math.min(99999, Math.max(0, parseInt(String(el.value || "").replace(/[^\d]/g, ""), 10) || 0));
     });
     const chot = Number(staffCard.dataset.chot) || 0;
@@ -65,6 +67,7 @@ export function previewDenomRow(inp) {
 }
 
 // ==================== TÍNH NHANH TRONG Ô TIỀN CHUẨN XÁC TUYỆT ĐỐI ====================
+/** @param {string} raw */
 export function hasCalcOperator(raw) {
   let s = String(raw ?? "");
   try { s = s.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:72"); }
@@ -78,6 +81,7 @@ export function hasCalcOperator(raw) {
     || /\d+tr\d{1,3}\b/i.test(s);
 }
 
+/** @param {HTMLElement} el @param {number} [fallbackVal] */
 export function getCalcInputBaseValue(el, fallbackVal) {
   if (typeof fallbackVal === "number" && Number.isFinite(fallbackVal)) {
     return Math.round(fallbackVal);
@@ -94,6 +98,7 @@ export function getCalcInputBaseValue(el, fallbackVal) {
   return 0;
 }
 
+/** @param {HTMLElement} el */
 export function isCalcInputDirty(el) {
   if (!el) return false;
   if (el.id === "inpYear" || el.id === "calInpYear" || el.id === "selMonth" || el.id === "calSelMonth" || el.tagName === "SELECT") {
@@ -118,6 +123,7 @@ export function isCalcInputDirty(el) {
   return el.dataset.prevVal === undefined || norm !== String(el.dataset.prevVal).trim();
 }
 
+/** @param {string} raw @param {number} prevVal */
 export function normalizeCalcExpr(raw, prevVal) {
   let s = String(raw ?? "");
   try { s = s.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:125"); }
@@ -204,6 +210,7 @@ export function normalizeCalcExpr(raw, prevVal) {
   return { expr, isRelative: false, forceAbsolute, isFormula, rawTail: s, baseNum, invalidReason: "" };
 }
 
+/** @param {string} expr */
 export function tokenizeArithmetic(expr) {
   const tokens = [];
   let i = 0;
@@ -234,6 +241,7 @@ export function tokenizeArithmetic(expr) {
   return tokens;
 }
 
+/** @param {string} expr */
 export function evalSafeArithmetic(expr) {
   // Tokenizer & Recursive Descent Parser (không dùng eval, 100% an toàn & chính xác thứ tự nhân/chia trước cộng/trừ)
   if (typeof expr !== "string" || expr.length > 500) return NaN;
@@ -244,6 +252,7 @@ export function evalSafeArithmetic(expr) {
   function peek() { return tokens[pos]; }
   function consume() { return tokens[pos++]; }
 
+  /** @param {number} depth @returns {number} */
   function parseExpr(depth) {
     let left = parseTerm(depth);
     while (peek() && peek().type === "op" && (peek().val === "+" || peek().val === "-")) {
@@ -253,6 +262,7 @@ export function evalSafeArithmetic(expr) {
     }
     return left;
   }
+  /** @param {number} depth @returns {number} */
   function parseTerm(depth) {
     let left = parseFactor(depth);
     while (peek() && peek().type === "op" && (peek().val === "*" || peek().val === "/")) {
@@ -267,6 +277,7 @@ export function evalSafeArithmetic(expr) {
     }
     return left;
   }
+  /** @param {number} depth @returns {number} */
   function parseFactor(depth) {
     const d = depth || 0;
     if (d > 64) return NaN;
@@ -286,7 +297,7 @@ export function evalSafeArithmetic(expr) {
     }
     if (t.type === "num") {
       consume();
-      return t.val;
+      return Number(t.val);
     }
     return NaN;
   }
@@ -297,6 +308,7 @@ export function evalSafeArithmetic(expr) {
   return r === 0 ? 0 : r;
 }
 
+/** @param {string} expr */
 export function formatReadableCalcExpr(expr) {
   // Chuyển biểu thức thực tế (VD: 75000+35000+35000 hoặc 75000+(35*1000)+(35*1000)) thành chuỗi dễ đọc 100% chuẩn xác
   let simplified = String(expr || "")
@@ -323,6 +335,7 @@ export function formatReadableCalcExpr(expr) {
 }
 
 // làm sạch số tiền dán / gõ từ nơi khác trước khi tính
+/** @param {string} str @param {string} suffixPad */
 export function stripCurrencyTokens(str, suffixPad) {
   let s = String(str ?? "");
   if (/^\s*(?:vnđ|vnd|đồng|dong|đ|₫)\s*$/i.test(s)) return "";
@@ -333,6 +346,7 @@ export function stripCurrencyTokens(str, suffixPad) {
   s = s.replace(/(?<![a-zA-ZÀ-ỹ_])(?<!\d)(?:vnđ|vnd|đồng|dong|đ|₫)(?=\s*[-−–—]?\d)/gi, "");
   return s;
 }
+/** @param {string} raw */
 export function cleanMoneyInputText(raw) {
   let t = String(raw ?? "");
   try { t = t.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:340"); }          // chữ số toàn chiều rộng (１２３) từ bàn phím điện thoại
@@ -344,6 +358,7 @@ export function cleanMoneyInputText(raw) {
   if (m && m[2] !== m[3]) t = m[1];
   return t;
 }
+/** @param {string} raw @param {number} prevVal */
 export function evalMoneyExpression(raw, prevVal) {
   if (/[\t\r\n]/.test(String(raw ?? "").trim())) {
     const bn = Number.isFinite(Number(prevVal)) ? Math.round(Number(prevVal)) : 0;
@@ -381,6 +396,7 @@ export function hideCalcPreviewTip() {
   if (tip) tip.style.display = "none";
 }
 
+/** @param {HTMLElement} el */
 export function updateCalcPreviewTip(el) {
   const tip = document.getElementById("calcPreviewTip");
   if (!tip || !el || el.dataset.calc !== "1") return;
@@ -429,6 +445,7 @@ export function updateCalcPreviewTip(el) {
   tip.style.top = top + "px";
 }
 
+/** @param {string} str */
 export function parseCalcDisplayToRaw(str) {
   let s = String(str ?? "");
   try { s = s.normalize("NFKC"); } catch (e) { swallow(e, "05-money-calc-input:436"); }
@@ -445,6 +462,7 @@ export function parseCalcDisplayToRaw(str) {
   return clampMoneyInt(n);
 }
 
+/** @param {HTMLElement} el @param {number} [authoritativePrev] @param {string | number} rawVal */
 export function resolveCalcInput(el, rawVal, authoritativePrev) {
   const prev = getCalcInputBaseValue(el, authoritativePrev);
   const rawStr = String(rawVal ?? "").trim();
@@ -456,7 +474,7 @@ export function resolveCalcInput(el, rawVal, authoritativePrev) {
       return { changed: false, value: prev, isFormula: false, exprLabel: "" };
     }
   }
-  const res = evalMoneyExpression(rawVal, prev);
+  const res = evalMoneyExpression(String(rawVal), prev);
   hideCalcPreviewTip();
   if (el) el.classList.remove("is-formula-editing");
   if (!res.ok) {
@@ -482,6 +500,7 @@ export function resolveCalcInput(el, rawVal, authoritativePrev) {
   return { changed: true, value: res.value, isFormula: res.isFormula, exprLabel: res.exprLabel };
 }
 
+/** @param {EventTarget} el */
 export function isNumericOrCalcInput(el) {
   return !!(el && el.tagName === "INPUT" && (el.type === "number" || el.dataset.calc === "1" || el.dataset.qty === "1"));
 }

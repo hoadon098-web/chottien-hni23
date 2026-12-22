@@ -14,6 +14,7 @@ import { checkPwRateLimit, generateSecureSalt, recordPwFail, resetPwFail } from 
 import { scheduleHashUpgrade } from "./05-update-auth-buttons.js";
 import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 
+/** @param {string} pw @param {string} salt @param {string} storedHash */
 export function verifyStaffPasswordHash(pw, salt, storedHash) {
   const target = String(storedHash || "");
   if (!target) return false;
@@ -33,15 +34,14 @@ export function openStaffUnlockModal() {
     emitSignal("render");
     return;
   }
-  if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("staffUnlockInput");
-  else { const stInp = document.getElementById("staffUnlockInput"); if (stInp) { stInp.value = ""; stInp.type = "password"; } }
+  resetPwFieldAndEye("staffUnlockInput");
   document.getElementById("staffUnlockErr").textContent = "";
   document.getElementById("staffUnlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
   document.getElementById("staffUnlockModal").classList.add("open");
   setTimeout(() => document.getElementById("staffUnlockInput").focus(), 50);
 }
 export function closeStaffUnlockModal() {
-  if (typeof resetPwFieldAndEye === "function") resetPwFieldAndEye("staffUnlockInput");
+  resetPwFieldAndEye("staffUnlockInput");
   document.getElementById("staffUnlockModal").classList.remove("open");
 }
 
@@ -55,26 +55,18 @@ export function openStaffPwModal() {
     : "Đặt mật khẩu nhân sự để tự động bảo vệ cùng lúc: chỉnh sửa Nhân sự, Xóa dữ liệu tháng, Khôi phục JSON và các nút thao tác Quản lý Cloud Real-time.";
   document.getElementById("staffPwOldGroup").style.display = hasPw ? "block" : "none";
   document.getElementById("btnRemoveStaffPw").style.display = hasPw ? "inline-block" : "none";
-  if (typeof resetPwFieldAndEye === "function") {
-    resetPwFieldAndEye("staffPwOldInput");
-    resetPwFieldAndEye("staffPwNewInput");
-    resetPwFieldAndEye("staffPwConfirmInput");
-  } else {
-    document.getElementById("staffPwOldInput").value = "";
-    document.getElementById("staffPwNewInput").value = "";
-    document.getElementById("staffPwConfirmInput").value = "";
-  }
+  resetPwFieldAndEye("staffPwOldInput");
+  resetPwFieldAndEye("staffPwNewInput");
+  resetPwFieldAndEye("staffPwConfirmInput");
   document.getElementById("staffPwHintInput").value = hasPw ? (cfg.hint || "") : "";
   document.getElementById("staffPwModalMsg").textContent = "";
   document.getElementById("staffPwModal").classList.add("open");
   setTimeout(() => (hasPw ? document.getElementById("staffPwOldInput") : document.getElementById("staffPwNewInput")).focus(), 50);
 }
 export function closeStaffPwModal() {
-  if (typeof resetPwFieldAndEye === "function") {
-    resetPwFieldAndEye("staffPwOldInput");
-    resetPwFieldAndEye("staffPwNewInput");
-    resetPwFieldAndEye("staffPwConfirmInput");
-  }
+  resetPwFieldAndEye("staffPwOldInput");
+  resetPwFieldAndEye("staffPwNewInput");
+  resetPwFieldAndEye("staffPwConfirmInput");
   document.getElementById("staffPwModal").classList.remove("open");
 }
 export function saveStaffPassword() {

@@ -8,6 +8,7 @@ import { renderMbSlipPrintPage } from "./03-render-depositor-selector-bar.js";
 import { swallow } from "./diag.js";
 import { escXml } from "./ui-toast.js";
 
+/** @param {string} key */
 export function toggleSecCollapse(key) {
   if (key !== "sec2" && key !== "sec3") return;
   const st = getSecCollapseState();
@@ -43,6 +44,10 @@ export function installSecCollapseClickListener() {
     toggleSecCollapse(btn.getAttribute("data-sec"));
   });
 }
+/**
+ * @param {{ kind: "bm" | "dv"; dateStr: string; splitArr: number[]; sumAmount: number; targetAmount: number; diffAmount: number;
+ *   remDenoms: number[]; isMerge?: boolean; dayNum?: number; disAttr?: string }} slip
+ */
 export function renderMBDepositSlip({
   kind, // 'bm' | 'dv'
   dateStr,
@@ -90,9 +95,9 @@ export function renderMBDepositSlip({
       <div class="f11-sec-title u-mb-2px">BẢNG KÊ TIỀN NỘP <span>(LIST OF CURRENCY)</span></div>
       <table class="f11-denom-table">
         <colgroup>
-          <col class="col-f11-mg" style="width:${isBM ? '34%' : '31%'};" />
-          <col class="col-f11-qty" style="width:${isBM ? '28%' : '24%'};" />
-          <col class="col-f11-amt" style="width:${isBM ? '38%' : '33%'};" />
+          <col class="col-f11-mg${isBM ? ' is-bm' : ''}" />
+          <col class="col-f11-qty${isBM ? ' is-bm' : ''}" />
+          <col class="col-f11-amt${isBM ? ' is-bm' : ''}" />
           ${!isBM ? `<col class="no-print u-w-12pct" />` : ""}
         </colgroup>
         <thead>

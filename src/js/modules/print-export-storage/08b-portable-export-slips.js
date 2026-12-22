@@ -2,12 +2,16 @@
 // Xuất HTML chuyển máy / đóng gói web và In giấy nộp tiền MB (tách từ 08-auto-update.js vào chunk-export).
 import { getSavedCloudConfig } from "../core/cloud-config.js";
 import { setHtml } from "../core/safe-html.js";
+import { HNI_CORE_FILE } from "../pure/app-keys.js";
 import { DEFAULT_HNI23_FULL_ADDR } from "../pure/deposit-split.js";
 
+/** @param {Record<string, boolean>} cloudCfgOverride @param {HniPortableSnap} snap */
 export function buildCleanPortableHTMLString(snap, cloudCfgOverride) {
   const safeJson = JSON.stringify(snap).replace(/<\//g, "<\\/");
   const clone = /** @type {HTMLElement} */ (document.documentElement.cloneNode(true));
+  /** @param {string} sel @returns {HTMLInputElement} */
   const q = (sel) => clone.querySelector(sel);
+  /** @param {string} sel @param {string} v */
   const setVal = (sel, v) => {
     const el = q(sel);
     if (!el) return;
@@ -15,19 +19,23 @@ export function buildCleanPortableHTMLString(snap, cloudCfgOverride) {
     if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") el.setAttribute("value", v);
     if (el.tagName === "TEXTAREA") el.textContent = v;
   };
+  /** @param {string} sel @param {string} d */
   const setDisp = (sel, d) => { const el = q(sel); if (el) el.style.display = d; };
+  /** @param {string} sel @param {number | string} v */
   const setSel = (sel, v) => {
     const el = q(sel);
     if (!el) return;
-    el.value = v;
-    el.querySelectorAll("option").forEach(o => { if (o.value === v) o.setAttribute("selected", ""); else o.removeAttribute("selected"); });
+    el.value = String(v);
+    el.querySelectorAll("option").forEach(o => { if (o.value === String(v)) o.setAttribute("selected", ""); else o.removeAttribute("selected"); });
   };
+  /** @param {string} sel @param {boolean} c */
   const setChk = (sel, c) => {
     const el = q(sel);
     if (!el) return;
     el.checked = !!c;
     if (c) el.setAttribute("checked", ""); else el.removeAttribute("checked");
   };
+  /** @param {string} sel @param {boolean} d */
   const setDis = (sel, d) => {
     const el = q(sel);
     if (!el) return;
@@ -48,6 +56,7 @@ export function buildCleanPortableHTMLString(snap, cloudCfgOverride) {
   resetPortableCloneVisibility(px);
   resetPortableCloneTextsAndInputs(px);
 
+  /** @param {string} sel @param {string} cls */
   const setCls = (sel, cls) => { const el = q(sel); if (el) el.className = cls; };
   setCls("#managerReconcileFileCheck", "");
   setCls("#btnManagerSession", "nav-dd-item admin-only-ui");
@@ -85,17 +94,31 @@ async function gzipBase64(text) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
   return btoa(bin);
 }
+// V23.2: file HTML đơn lẻ không có app-core.js đi kèm -> nhúng thẳng mã lõi vào trang và thêm mã băm của nó vào CSP.
+/** @param {string} html @param {string} code @returns {Promise<string>} */
+async function inlineCoreScript(html, code) {
+  const tag = /<script id="hniCoreScript" src="[^"]*"[^>]*><\/script>/;
+  if (!tag.test(html)) return html;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)));
+  const hash = "'sha256-" + btoa(String.fromCharCode(...digest)) + "'";
+  return html
+    .replace(tag, () => `<script id="hniCoreScript">${code}</script>`)
+    .replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*script-src 'self' )/, (m) => m + hash + " ");
+}
 /**
  * @param {string} html
- * @param {Array<{ name: string, data: string }>} chunkFiles
+ * @param {HniBundleFile[]} chunkFiles
  * @returns {Promise<string>}
  */
 export async function embedChunksForStandalone(html, chunkFiles) {
-  if (typeof CompressionStream !== "function" || !Array.isArray(chunkFiles)) return html;
+  if (!Array.isArray(chunkFiles)) return html;
+  const core = chunkFiles.find(cf => cf && cf.name === HNI_CORE_FILE);
+  if (core && core.data) html = await inlineCoreScript(html, String(core.data).replace(/\n+$/, ""));
+  if (typeof CompressionStream !== "function") return html;
   let tags = "";
   for (const cf of chunkFiles) {
     const short = String((cf && cf.name) || "").replace(/^chunk-/, "").replace(/\.js$/, "");
-    if (!short || !cf.data || html.includes(`id="hni23-chunk-${short}"`)) continue;
+    if (!short || cf.name === HNI_CORE_FILE || !cf.data || html.includes(`id="hni23-chunk-${short}"`)) continue;
     tags += `<script id="hni23-chunk-${short}" type="application/octet-stream">${await gzipBase64(String(cf.data).replace(/\n+$/, ""))}</script>`;
   }
   if (!tags) return html;
@@ -105,15 +128,16 @@ export async function embedChunksForStandalone(html, chunkFiles) {
   return end >= 0 ? html.slice(0, end) + tags + html.slice(end) : html + tags;
 }
 
+/** @param {HniPortableCloneCtx} px */
 export function resetPortableCloneVisibility(px) {
-  px.clone.querySelectorAll(".modal-backdrop").forEach(el => el.classList.remove("open"));
+  px.clone.querySelectorAll(".modal-backdrop").forEach((el) => el.classList.remove("open"));
   ["#cloudLoginGate", "#lockScreen"].forEach(s => { const el = px.q(s); if (el) el.classList.remove("unlocking"); });
   ["#btnHeaderSummary", "#btnFeatureMenu"].forEach(s => { const el = px.q(s); if (el) el.classList.remove("is-active-tab", "is-open"); });
   ["#monthSettingsModal", "#featureDropdownMenu", "#toRoiOverlay", "#ddGroup-cfg", "#ddGroup-bk", "#ddGroup-sec", "#ddGroup-clean"]
     .forEach(s => { const el = px.q(s); if (el) el.classList.remove("open"); });
-  px.clone.querySelectorAll(".dd-group-body").forEach(el => el.classList.remove("open"));
-  px.clone.querySelectorAll(".dd-group-head").forEach(el => { el.classList.remove("is-open"); el.setAttribute("aria-expanded", "false"); });
-  px.clone.querySelectorAll(".dd-active-item").forEach(el => el.classList.remove("dd-active-item"));
+  px.clone.querySelectorAll(".dd-group-body").forEach((el) => el.classList.remove("open"));
+  px.clone.querySelectorAll(".dd-group-head").forEach((el) => { el.classList.remove("is-open"); el.setAttribute("aria-expanded", "false"); });
+  px.clone.querySelectorAll(".dd-active-item").forEach((el) => el.classList.remove("dd-active-item"));
   ["#ddItemAudit", "#ddItemMerge", "#ddItemStaff", "#ddItemMonthCfg"].forEach(s => { const el = px.q(s); if (el) el.classList.remove("dd-active-item"); });
   ["#folderStatusBar", "#hniToast"].forEach(s => { const el = px.q(s); if (el) el.classList.remove("is-pending", "show"); });
   const cTip = px.q("#calcPreviewTip"); if (cTip) cTip.classList.remove("is-err");
@@ -125,9 +149,9 @@ export function resetPortableCloneVisibility(px) {
    "#cardPickModal", "#dlgBlockedBar", "#dynamic-print-page-style", "#lateSubmitChip", "#mgrSessionChip", "#monthBackupModal",
    "#monthStaffReviewModal", "#bankReconcileModal", "#cardReconcileModal", "#conflictCenterModal", "#otherTabOverlay",
    ".staff-confirm-fab", ".staff-end-session-btn", ".hni-dlg-bd", ".v751-modal", ".v67-dyn-modal",
-   "[data-hni-pwa]", 'script[src*="firebasejs"]', 'script[src*="html2canvas"]', 'script[data-dynamic-sdk="1"]',
+   "[data-hni-pwa]", 'script[src*="firebasejs"]', 'link[rel="preload"][href*="firebasejs"]', 'script[src*="html2canvas"]', 'script[data-dynamic-sdk="1"]',
    'script[data-dynamic-chunk="1"]', 'script[src*="chunk-"]', 'script[src^="blob:"]']
-    .forEach(sel => px.clone.querySelectorAll(sel).forEach(el => el.remove()));
+    .forEach(sel => px.clone.querySelectorAll(sel).forEach((el) => el.remove()));
 
   [
     "#tabsBar", "#calGridContainer", "#handoverPrintSheet", "#staffSlipPrintSheet", "#hoStaffShiftGrid",
@@ -209,7 +233,9 @@ export function resetPortableCloneVisibility(px) {
   px.setDisp("#btnLockNow", (px.snap && px.snap.auth && px.snap.auth.hash) ? "inline-flex" : "none");
 }
 
+/** @param {HniPortableCloneCtx} px */
 export function resetPortableCloneTextsAndInputs(px) {
+  /** @type {Record<string, string>} */
   const txtMap = {
     "#lockIcon": "🔒", "#unlockBtn": "Mở khóa", "#btnFeatureMenu": "🛠️ Tính năng ▾",
     "#cloudRoleSummaryHint": "ℹ️ Đăng nhập để xem quyền của tài khoản.", "#btnCloudSync": "☁️ Cloud",
@@ -251,6 +277,7 @@ export function resetPortableCloneTextsAndInputs(px) {
   };
   Object.keys(txtMap).forEach(s => { const el = px.q(s); if (el) el.textContent = txtMap[s]; });
 
+  /** @type {Record<string, string>} */
   const htmlMap = {
     "#uploadStaffFileOnlyNote": "🛡️ <strong>Nhân viên quầy:</strong> chỉ nạp file báo cáo Excel, không sửa tay nội dung file.",
     "#lblReplaceNameDayOnly": "Đổi tên cột NV <strong>chỉ riêng ngày này</strong>",
@@ -259,6 +286,7 @@ export function resetPortableCloneTextsAndInputs(px) {
   };
   Object.keys(htmlMap).forEach(s => { const el = px.q(s); if (el) setHtml(el, htmlMap[s]); });
 
+  /** @type {Record<string, string>} */
   const valMap = {
     "#depInpPlace": "Cục trưởng Cục cảnh sát QLHC về TTXH", "#depInpIssuedBy": "Bộ Công An",
     "#depInpAddr": DEFAULT_HNI23_FULL_ADDR, "#hoTimeInput": "15:00", "#hoEndNoteInput": "Cuối ca bàn giao",
@@ -266,12 +294,14 @@ export function resetPortableCloneTextsAndInputs(px) {
   };
   Object.keys(valMap).forEach(s => px.setVal(s, valMap[s]));
 
+  /** @type {Record<string, string>} */
   const selMap = {
     "#clearStaffScopeSel": "day", "#pwIdleSelect": "0", "#ssShiftSel": "", "#ssManagerSel": "",
     "#hoManagerSelect": "Lê Ngọc Toán", "#rrNewRole": "staff", "#rrNewStaffSlot": "*", "#rrRoleSelect": "manager"
   };
   Object.keys(selMap).forEach(s => px.setSel(s, selMap[s]));
 
+  /** @type {Record<string, boolean>} */
   const chkMap = {
     "#gateSharedMachineChk": false, "#cloudSharedMachineChk": false, "#chkSaveExtraToConfig": false,
     "#chkRememberManagerSession": false, "#chkMonthSearchExactAmt": false, "#chkAutoImportOnFile": true,
@@ -279,6 +309,7 @@ export function resetPortableCloneTextsAndInputs(px) {
   };
   Object.keys(chkMap).forEach(s => px.setChk(s, chkMap[s]));
 
+  /** @type {Record<string, boolean>} */
   const disMap = {
     "#chkAutoImportOnFile": false, "#chkSaveExtraToConfig": false, "#btnConfirmClearData": false,
     "#btnReuploadCkDv": false, "#btnApplyBccsCcq": false, "#gateCloudBtn": false, "#btnHd098Download": true,
@@ -288,7 +319,7 @@ export function resetPortableCloneTextsAndInputs(px) {
 
   ["gateCloudPassword", "unlockPwInput", "cloudLoginPassword", "staffUnlockInput", "cloudActionPwInput", "staffErpCodeInput", "pwOldInput", "pwNewInput", "pwConfirmInput", "staffPwOldInput", "staffPwNewInput", "staffPwConfirmInput", "resetMonthPwInput"]
     .forEach(id => { const el = px.q(`#${id}`); if (el) el.setAttribute("type", "password"); });
-  px.clone.querySelectorAll('input[type="password"]').forEach(el => { el.value = ""; el.setAttribute("value", ""); });
-  px.clone.querySelectorAll('img[data-vs-logo="1"]').forEach(el => el.setAttribute("src", ""));
-  px.clone.querySelectorAll(".pw-eye-btn").forEach(el => { el.textContent = "👁"; });
+  px.clone.querySelectorAll('input[type="password"]').forEach((el) => { el.value = ""; el.setAttribute("value", ""); });
+  px.clone.querySelectorAll('img[data-vs-logo="1"]').forEach((el) => el.setAttribute("src", ""));
+  px.clone.querySelectorAll(".pw-eye-btn").forEach((el) => { el.textContent = "👁"; });
 }

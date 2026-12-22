@@ -36,7 +36,7 @@ function loadMainScriptSource(opts = {}) {
     sw = sw.replace(/@@EXTRAS_VERSION@@/g, computeExtrasVersion());
   }
   if (sw.includes("@@CHUNKS_SHELL@@")) {
-    sw = sw.replace(/@@CHUNKS_SHELL@@/g, ', "./chunk-reports.js", "./chunk-export.js", "./chunk-admin.js"');
+    sw = sw.replace(/@@CHUNKS_SHELL@@/g, ', "./app-core.js", "./chunk-reports.js", "./chunk-export.js", "./chunk-admin.js"');
   }
   const bundle = loadModulesBundle().replace('"@@SW_TEMPLATE_JSON@@"', () => JSON.stringify(sw));
   // Đo độ phủ: APP_VERSION đã nằm trong banner của bản gom (giữ đúng số dòng cho source map).

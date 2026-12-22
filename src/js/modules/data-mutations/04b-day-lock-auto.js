@@ -26,47 +26,55 @@ import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBo
 import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 import { isAutoLockDisabledForTest } from "../core/app-globals.js";
 
+/** @param {number} [dayNum] */
 export async function preLockQuickApproveCards(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoApproveAllCards === "function") await mgrTodoApproveAllCards(dayNum, true);
+  await mgrTodoApproveAllCards(dayNum, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
+/** @param {number} [dayNum] */
 export async function preLockQuickDedupeCkDv(dayNum) {
   if (!checkPreLockTargetMk()) return;
   await callChunkFn("reports", "managerDedupeCkDv", dayNum);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
+/** @param {number} [dayNum] */
 export async function preLockQuickConfirmStaff(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoConfirmForStaff === "function") await mgrTodoConfirmForStaff(dayNum, -1, true);
+  await mgrTodoConfirmForStaff(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
+/** @param {number} [dayNum] */
 export async function preLockQuickAcceptChanged(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoAcceptChanged === "function") await mgrTodoAcceptChanged(dayNum, -1, true);
+  await mgrTodoAcceptChanged(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
+/** @param {number} [dayNum] @param {number} [slot] */
 export async function preLockQuickApproveSingleDiff(dayNum, slot) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoApproveDiff === "function") await mgrTodoApproveDiff(dayNum, slot, true);
+  await mgrTodoApproveDiff(dayNum, slot, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
+/** @param {number} [dayNum] */
 export async function preLockQuickApproveDiffs(dayNum) {
   if (!checkPreLockTargetMk()) return;
-  if (typeof mgrTodoApproveDiff === "function") await mgrTodoApproveDiff(dayNum, -1, true);
+  await mgrTodoApproveDiff(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
+/** @param {number} [dayNum] */
 export function preLockUnlockToEdit(dayNum) {
   if (!checkPreLockTargetMk()) return;
   closePreLockGuardModal();
   toggleDayLock(dayNum, { reopenPreLockGuard: true });
 }
+/** @param {number} [dayNum] */
 export function preLockQuickFixMbSplit(dayNum) {
   if (!checkPreLockTargetMk()) return;
   const dayN = parseStrictIntIndex(dayNum);
@@ -143,7 +151,9 @@ export const AUTO_LOCK_HOUR_VN = 23;
 export const AUTO_LOCK_LOOKBACK_DAYS = 3;
 // V19.0: danh sách ngày (thuộc tháng mk) đã quá 23h giờ VN mà chưa khóa và chưa từng được tự khóa.
 // Ngày đã tự khóa 1 lần (autoLocked > 0) mà Quản lý mở lại thì KHÔNG tự khóa lại. Hàm thuần (nowMs = giờ máy chủ).
+/** @param {HniMonth} monthObj @param {string} mk @param {number} nowMs */
 export function listDaysDueForAutoLock(monthObj, mk, nowMs) {
+  /** @type {number[]} */
   const out = [];
   if (!monthObj || !monthObj.days || typeof mk !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mk)) return out;
   const y = Number(mk.slice(0, 4)), mo = Number(mk.slice(5, 7));

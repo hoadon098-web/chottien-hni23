@@ -2,6 +2,7 @@
 // Mỗi biến chỉ đổi được qua hàm set... đi kèm (module khác không gán được biến export).
 // Module khác import để đọc; muốn đổi thì gọi hàm set... tương ứng (gán thẳng biến import là lỗi của ngôn ngữ).
 
+/** @type {{ dayNum: number; inspectOnly: boolean; targetMk?: string }} */
 export let preLockGuardState = { dayNum: 0, inspectOnly: false };
 /**
  * @param {typeof preLockGuardState} v

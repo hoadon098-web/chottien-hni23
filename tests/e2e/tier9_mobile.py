@@ -2,7 +2,7 @@
 """Tier 9: dùng thử trên KHUNG ĐIỆN THOẠI (390×844, cảm ứng) — cả Nhân viên và Quản lý (V18.2).
 
 - QL nạp ERP → NV đếm thiếu, chạm nút xác nhận 1 lần mở hộp giải trình → sửa khớp → chạm 1 lần xác nhận → QL thấy ✓ và khóa sổ.
-- V18.4: kiểm tra khả năng truy cập bằng axe-core (WCAG 2.1 A/AA) ở màn đăng nhập, QL (máy tính) và NV (điện thoại).
+- V18.4: kiểm tra khả năng truy cập bằng axe-core (WCAG 2.2 A/AA + khuyến nghị) ở màn đăng nhập, QL (máy tính) và NV (điện thoại).
   Số lỗi mỗi loại không được vượt mốc tests/e2e/axe-baseline.json (chỉ được giảm). Ghi lại mốc: HNI_AXE_UPDATE=1.
 - Bố cục điện thoại: không tràn ngang, thanh trên 2 hàng, NV thấy Bảng kê tiền nộp trước Bảng I,
   thông báo nổi ở trên (không che nút xác nhận ở đáy), nút/ô nhập đủ to để bấm.
@@ -147,7 +147,7 @@ def t9_02(h: HNI23Harness) -> None:
 
 AXE_JS = Path(__file__).with_name("node_modules") / "axe-core" / "axe.min.js"
 AXE_BASELINE = Path(__file__).with_name("axe-baseline.json")
-AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
+AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]
 
 
 def _axe(s, label: str, counts: dict[str, int], examples: dict[str, str]) -> None:
@@ -168,7 +168,14 @@ def _axe(s, label: str, counts: dict[str, int], examples: dict[str, str]) -> Non
 
 
 def _raf_settle(s) -> None:
-    s.page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    """Chờ vẽ xong và mọi hiệu ứng có điểm dừng (trang hiện dần 160ms...) chạy hết: chữ đang mờ dở bị axe tính là thiếu tương phản."""
+    s.page.evaluate("""async () => {
+      const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await raf2();
+      const finite = document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().endTime !== Infinity);
+      await Promise.race([Promise.all(finite.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 3000))]);
+      await raf2();
+    }""")
 
 
 def _wait_ui_polish_settled(s, timeout_ms: int = 12000) -> None:
@@ -236,7 +243,26 @@ MGR_MODALS = [
     ("Đồng bộ Cloud", "HNI.openCloudSyncModal()"),
     ("Sao lưu tháng", "HNI.openMonthBackupModal()"),
     ("Nhập file JSON", "HNI.openImportJsonModal()"),
+    # V23.2: mở qua đúng đường nút bấm của app (data-act-click) để quét thêm các hộp còn lại.
+    *[(label, f"window.__hniAct({json.dumps(act)})") for label, act in [
+        ("Tìm giao dịch cả tháng", "openMonthSearchModal()"),
+        ("Cài đặt nhân viên", "openStaffSettingsPopup()"),
+        ("Cấu hình tháng", "openMonthSettingsModal()"),
+        ("Mật khẩu mở file", "openPwModal()"),
+        ("Bàn giao ca", "openHandoverModal(6)"),
+        ("Nạp báo cáo ERP", "openUploadModal(6,'erp')"),
+        ("Phiếu nhân viên", "openStaffSlipModal(6,0)"),
+        ("Nhật ký ngày", "openDayLogModal(6)"),
+        ("Việc cần làm của QL", "openMgrTodoModal(6)"),
+        ("Xóa dữ liệu", "openClearDataModal('day', 6)"),
+        ("Chuyển sang nhân viên", "openActAsStaffPicker()"),
+        ("Trung tâm xung đột", "openConflictCenter()"),
+        ("Chi tiết chuyển khoản DV", "openCkDvDetailModal(6)"),
+    ]],
 ]
+# Bấm một hành động của app y như người dùng bấm nút (đi qua bộ điều phối data-act-click).
+ACT_JS = """() => { window.__hniAct = (act) => { const b = document.createElement('button'); b.type = 'button';
+  b.setAttribute('data-act-click', act); document.body.appendChild(b); b.click(); b.remove(); }; }"""
 OPEN_MODAL_SEL = ".modal-backdrop.open, .hni-dlg-bd"
 
 
@@ -306,6 +332,7 @@ def t9_04(h: HNI23Harness) -> None:
         mgr.wait_cloud_synced(timeout_ms=15000)
         _raf_settle(mgr)
         mgr.page.evaluate(AXE_JS.read_text(encoding="utf-8") + "\n;void 0")
+        mgr.page.evaluate(ACT_JS)
         for label, call in MGR_MODALS:
             mgr.page.evaluate(f"async () => {{ await Promise.resolve({call}); }}")
             _wait_modal_settled(mgr, timeout_ms=8000)
@@ -444,11 +471,52 @@ def t9_05(h: HNI23Harness) -> None:
     assert not errs, "Chưa đạt chuẩn UX:\n" + "\n".join(errs)
 
 
+def t9_06(h: HNI23Harness) -> None:
+    """V23.2: dùng hộp thoại hoàn toàn bằng bàn phím — con trỏ vào hộp, Tab chạy vòng, Esc đóng và trả về nút đã bấm."""
+    s = h.open_session(mode="offline")
+    try:
+        s.select_date(2026, 12, 6)
+        p = s.page
+        inside = "(sel) => document.querySelector(sel).contains(document.activeElement)"
+        p.locator("button:has-text('Lịch')").first.focus()
+        p.keyboard.press("Enter")
+        p.locator("#calendarNavModal.open").wait_for(state="visible", timeout=4000)
+        p.wait_for_function(inside, arg="#calendarNavModal", timeout=3000)
+        box = p.locator("#calendarNavModal")
+        assert box.get_attribute("role") == "dialog" and box.get_attribute("aria-modal") == "true"
+        name = p.evaluate("() => document.getElementById(document.querySelector('#calendarNavModal').getAttribute('aria-labelledby')).textContent.trim()")
+        assert name == "Chọn ngày chốt tiền", name
+        for key, times in (("Tab", 60), ("Shift+Tab", 60)):
+            for i in range(times):
+                p.keyboard.press(key)
+                assert p.evaluate(inside, "#calendarNavModal"), f"{key} lần {i + 1}: con trỏ lọt ra ngoài hộp thoại"
+        p.keyboard.press("Escape")
+        p.locator("#calendarNavModal.open").wait_for(state="hidden", timeout=4000)
+        p.wait_for_function("() => (document.activeElement.textContent || '').includes('Lịch')", timeout=3000)
+
+        # Vùng thả file mở được hộp chọn file bằng phím Enter.
+        p.evaluate("() => HNI.openImportJsonModal()")
+        p.locator("#importJsonModal.open").wait_for(state="visible", timeout=8000)
+        p.locator("#jsonDropZone").focus()
+        with p.expect_file_chooser(timeout=4000):
+            p.keyboard.press("Enter")
+
+        # Mọi ô nhập trong trang đều có tên cho trình đọc màn hình.
+        nameless = p.evaluate("""() => [...document.querySelectorAll('input:not([type=hidden]):not([type=file]), select, textarea')]
+          .filter(e => !(e.labels && e.labels.length) && !e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby') && !e.title && !e.placeholder)
+          .map(e => e.id || e.outerHTML.slice(0, 90))""")
+        assert not nameless, f"Ô nhập chưa có tên: {nameless[:8]}"
+        s.assert_no_runtime_errors()
+    finally:
+        s.close()
+
+
 def get_checks() -> list[CheckTuple]:
     return [
         ("T9-01", "F31", "Điện thoại: QL nạp ERP → NV giải trình/xác nhận chạm 1 lần → QL khóa sổ", t9_01),
         ("T9-02", "F31", "Điện thoại: bố cục thanh trên, thông báo, tiến độ, NV thấy Bảng kê trước, vùng chạm ≥40px", t9_02),
-        ("T9-03", "F31", "Khả năng truy cập (axe-core, WCAG 2.1 A/AA): màn đăng nhập, QL máy tính, NV điện thoại — không kém hơn mốc", t9_03),
-        ("T9-04", "F31", "Khả năng truy cập (axe-core) trong 8 hộp thoại hay dùng của QL + hộp nhập chữ của NV — không kém hơn mốc", t9_04),
+        ("T9-03", "F31", "Khả năng truy cập (axe-core, WCAG 2.2 A/AA + khuyến nghị): màn đăng nhập, QL máy tính, NV điện thoại — không kém hơn mốc", t9_03),
+        ("T9-04", "F31", "Khả năng truy cập (axe-core) trong 20 hộp thoại của QL + hộp nhập chữ của NV — không kém hơn mốc", t9_04),
         ("T9-05", "F31", "Chuẩn UX: vùng chạm ≥44px (cảm ứng) / ≥32px (chuột), ô nhập ≥16px trên điện thoại, chữ ≥12px, biểu tượng SVG, nút có tên — ở 1366/390/320px", t9_05),
+        ("T9-06", "F31", "Bàn phím: hộp thoại giữ con trỏ, Tab chạy vòng, Esc trả về nút đã bấm; vùng thả file bấm bằng Enter; ô nhập đều có tên", t9_06),
     ]

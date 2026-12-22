@@ -15,7 +15,7 @@ export let reportUploadRunning = false;
  */
 export function setReportUploadRunning(v) { return (reportUploadRunning = v); }
 
-/** @type {{ rows: any[], fileName: string, period: string, totalReport: any, targetMk?: string }} */
+/** @type {{ rows: any[], fileName: string, period: string, totalReport: unknown, targetMk?: string }} */
 export let hd098State = { rows: [], fileName: "", period: "", totalReport: null };
 /**
  * @param {typeof hd098State} v
@@ -67,28 +67,28 @@ export let pendingManagerReconcileState = null;
  */
 export function setPendingManagerReconcileState(v) { return (pendingManagerReconcileState = v); }
 
-/** @type {any} */
+/** @type {unknown} */
 export let managerReconcileResolveFn = null;
 /**
  * @param {typeof managerReconcileResolveFn} v
  */
 export function setManagerReconcileResolveFn(v) { return (managerReconcileResolveFn = v); }
 
-/** @type {any} */
+/** @type {unknown} */
 export let extraStaffModalResolveFn = null;
 /**
  * @param {typeof extraStaffModalResolveFn} v
  */
 export function setExtraStaffModalResolveFn(v) { return (extraStaffModalResolveFn = v); }
 
-/** @type {any} */
+/** @type {number | null} */
 export let activeBccsCcqDay = null;
 /**
  * @param {typeof activeBccsCcqDay} v
  */
 export function setActiveBccsCcqDay(v) { return (activeBccsCcqDay = v); }
 
-/** @type {any} */
+/** @type {unknown} */
 export let bccsCcqModalResolveFn = null;
 /**
  * @param {typeof bccsCcqModalResolveFn} v
@@ -108,7 +108,7 @@ export let monthSearchCategory = "all";
  */
 export function setMonthSearchCategoryValue(v) { return (monthSearchCategory = v); }
 
-/** @type {any[]} */
+/** @type {HniSearchRow[]} */
 export let monthSearchLastResults = [];
 /**
  * @param {typeof monthSearchLastResults} v
@@ -162,14 +162,14 @@ export let cardPickDebounceTimer = null;
  */
 export function setCardPickDebounceTimer(v) { return (cardPickDebounceTimer = v); }
 
-/** @type {any} */
+/** @type {number | null} */
 export let activeCkDvDetailDay = null;
 /**
  * @param {typeof activeCkDvDetailDay} v
  */
 export function setActiveCkDvDetailDay(v) { return (activeCkDvDetailDay = v); }
 
-/** @type {any} */
+/** @type {{ dayNum: number, onlyPending?: boolean, onlyUnassigned?: boolean, targetMk?: string } | null} */
 export let cardPickCtx = null; // { dayNum, onlyPending, onlyUnassigned }
 /**
  * @param {typeof cardPickCtx} v

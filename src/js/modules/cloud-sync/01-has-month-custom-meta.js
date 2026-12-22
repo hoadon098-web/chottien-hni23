@@ -71,9 +71,7 @@ export function markMonthRecentlyReset(mk) {
  * @param {string | number} mk
  */
 export function buildInheritedMetaBaselineForMonth(mk) {
-  const tpl = (typeof getInheritedTemplateForNewMonth === "function")
-    ? getInheritedTemplateForNewMonth(mk)
-    : { staff: JSON.parse(JSON.stringify(DEFAULT_STAFF)), defaultSatSubmit: "Có", depositorKey: "toan" };
+  const tpl = getInheritedTemplateForNewMonth(mk);
   return extractMonthMetaForCloud({
     defaultSatSubmit: tpl.defaultSatSubmit,
     depositorKey: tpl.depositorKey,
@@ -89,7 +87,7 @@ export function buildInheritedMetaBaselineForMonth(mk) {
 }
 /**
  * @param {string | number} mk
- * @param {any} m
+ * @param {unknown} m
  */
 export function hasMonthCustomMeta(mk, m) {
   if (!isValidMonthKey(mk) || !m || typeof m !== "object") return false;
@@ -103,7 +101,7 @@ export function hasMonthCustomMeta(mk, m) {
   return curStr !== defaultRawStr && curStr !== inheritedStr;
 }
 /**
- * @param {Record<string, any>} dbObj
+ * @param {HniDb} dbObj
  */
 export function hasAnyCustomMetaOrDirtyStaff(dbObj) {
   if (!dbObj || typeof dbObj !== "object") return false;
@@ -135,14 +133,12 @@ export function markMonthResetPendingForCloud(mk) {
   const arr = readPendingResetMonths();
   if (!arr.includes(mk)) { arr.push(mk); safeStorageSet(PENDING_MONTH_RESETS_KEY, JSON.stringify(arr)); }
   try {
-    if (typeof extractMonthMetaForCloud === "function") {
-      const bases = readPendingResetMetaBaselines();
-      const baseMetaObj = (typeof db === "object" && db && db[mk])
-        ? extractMonthMetaForCloud(db[mk])
-        : buildInheritedMetaBaselineForMonth(mk);
-      bases[mk] = JSON.stringify(baseMetaObj);
-      safeStorageSet(PENDING_RESET_META_BASE_KEY, JSON.stringify(bases));
-    }
+    const bases = readPendingResetMetaBaselines();
+    const baseMetaObj = (typeof db === "object" && db && db[mk])
+      ? extractMonthMetaForCloud(db[mk])
+      : buildInheritedMetaBaselineForMonth(mk);
+    bases[mk] = JSON.stringify(baseMetaObj);
+    safeStorageSet(PENDING_RESET_META_BASE_KEY, JSON.stringify(bases));
   } catch (e) { swallow(e, "01-cloud-config-core:199"); }
 }
 /**
@@ -174,5 +170,5 @@ export function clearCloudDayCaches(mk, dk, opts) {
   cloudDeniedKeys.delete(`${mk}/day/${dStr}`);
   cloudForceOverwriteKeys.delete(`${mk}/day/${dStr}`);
   cloudSoftForceKeys.delete(`${mk}/day/${dStr}`);
-  try { if (typeof clearStaffPendingSlots === "function") clearStaffPendingSlots(mk, dStr); } catch (e) { swallow(e, "01-cloud-config-core:247"); }
+  try { clearStaffPendingSlots(mk, dStr); } catch (e) { swallow(e, "01-cloud-config-core:247"); }
 }

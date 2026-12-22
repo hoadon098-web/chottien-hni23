@@ -82,8 +82,8 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
             } else {
               const checkPaths = [`stores/${storeId}/months/${q.mk}/dayPublic/${q.dk}`];
               const extraSet = committedStaffPaths.get(dKey);
-              if (extraSet) extraSet.forEach((/** @type {string} */ p) => checkPaths.push(p));
-              const actSlot = (typeof getActiveStaffSelfEditIdx === "function") ? getActiveStaffSelfEditIdx(q.mk, Number(q.dk)) : -1;
+              if (extraSet) extraSet.forEach((p) => checkPaths.push(p));
+              const actSlot = getActiveStaffSelfEditIdx(q.mk, Number(q.dk));
               if (actSlot >= 0) {
                 const actP = `stores/${storeId}/months/${q.mk}/dayStaff/${q.dk}/${actSlot}`;
                 if (!checkPaths.includes(actP)) checkPaths.push(actP);
@@ -112,7 +112,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
           && cleanedDayKeysOpt && cleanedDayKeysOpt.has(`${q.mk}/day/${q.dk}`)) {
           const cleanedInfo = cleanedDayKeysOpt.get(`${q.mk}/day/${q.dk}`);
           if (q.kind === "dayStaff" && !cleanedInfo.hardWipe && !cleanedInfo.locked && fbDb) {
-            /** @type {Record<string, any>} */
+            /** @type {Record<string, unknown>} */
             const filtered = {};
             Object.keys(q.val || {}).forEach(sk => {
               const node = q.val[sk];
@@ -126,7 +126,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
               fbDb.ref(pth).once("value").then((sn) => {
                 const live = sn && typeof sn.val === "function" ? sn.val() : null;
                 if (!live || typeof live !== "object") return;
-                /** @type {Record<string, any>} */
+                /** @type {Record<string, unknown>} */
                 const liveFiltered = {};
                 Object.keys(filtered).forEach(sk => {
                   if (live[sk] && typeof live[sk].payload === "string") liveFiltered[sk] = live[sk];
@@ -293,9 +293,9 @@ export function buildStaffSlotCkDvOpt(dayCtx, item) {
       } catch (e) { swallow(e, "13-push-staff:358"); }
     }
   }
-  /** @type {any} */
+  /** @type {unknown} */
   const bCk = dayCtx.baseObj?.ckDvReport || null;
-  /** @type {any} */
+  /** @type {unknown} */
   const lCk = item.localObj?.ckDvReport || null;
   const rCk = remoteCkDv || lCk || bCk;
   if (!bCk && !lCk && !rCk) return null;
@@ -308,7 +308,7 @@ export function buildStaffSlotCkDvOpt(dayCtx, item) {
  * @param {CloudPushCtx} pushCtx
  * @param {CloudDirtyDayItem} item
  * @param {number} s
- * @param {Record<string, any> | null} node
+ * @param {Record<string, unknown> | null} node
  */
 export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
   try {
@@ -325,7 +325,7 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
         })
         .catch(() => {
           if (pTid) clearTimeout(pTid);
-          return { ok: false, timedOut: false, val: /** @type {any} */ (null) };
+          return { ok: false, timedOut: false, val: /** @type {unknown} */ (null) };
         }),
       new Promise(r => { pTid = setTimeout(() => r({ ok: false, timedOut: true, val: null }), projTimeoutMs); })
     ]);
@@ -380,8 +380,8 @@ export function clearCloudMonthStateLocal(mk) {
   } catch (e) { swallow(e, "01-cloud-config-core:269"); }
   try { clearPendingDirtyMetaMonth(mk); } catch (e) { swallow(e, "01-cloud-config-core:270"); }
   try { clearPendingMonthPruneForCloud(mk); } catch (e) { swallow(e, "01-cloud-config-core:271"); }
-  try { if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:272"); }
-  try { if (typeof recordCloudMonthSize === "function") recordCloudMonthSize(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:273"); }
+  try { setMetaPseudoBase(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:272"); }
+  try { recordCloudMonthSize(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:273"); }
 }
 /**
  * @param {string} mk
@@ -427,7 +427,7 @@ export function handleRemoteMetaRemoved(mk, skipPersist) {
   const hasUnsynced = hasLocalMetaEdit || !!(m && m.days && Object.keys(m.days).some(dk => isValidDayKey(dk) && m.days[dk] && hasSingleDayMeaningfulData(m.days[dk]) && (!cloudLastSyncedMap[`${mk}/day/${dk}`] || JSON.stringify(extractDayForCloud(m.days[dk])) !== cloudLastSyncedMap[`${mk}/day/${dk}`])));
   if (hasUnsynced) {
     delete cloudLastSyncedMap[mKey];
-    if (typeof setMetaPseudoBase === "function") setMetaPseudoBase(mk, null);
+    setMetaPseudoBase(mk, null);
     if (hasLocalMetaEdit || (m && !isRealStaffAccount() && hasMonthCustomMeta(mk, m))) {
       addPendingDirtyMetaMonth(mk);
     }

@@ -33,6 +33,7 @@ import { downloadBlobFile, flushActiveInputBeforeAction, hasSingleDayMeaningfulD
 
 // ==================== V5.5.2 + V10.0: SAO LƯU THEO THÁNG • CẢNH BÁO DUNG LƯỢNG • DỌN THÁNG CŨ (>3 THÁNG) ====================
 
+/** @param {HniDay} d */
 export function estimateDayHeavyBytes(d) {
   if (!d || typeof d !== "object") return 0;
   let bytes = 0;
@@ -48,6 +49,7 @@ export function estimateDayHeavyBytes(d) {
   return bytes;
 }
 
+/** @param {HniMonth} m */
 export function estimateMonthHeavyBytes(m) {
   if (!m || typeof m !== "object" || !m.days || typeof m.days !== "object") return 0;
   let sum = 0;
@@ -55,10 +57,12 @@ export function estimateMonthHeavyBytes(m) {
   return sum;
 }
 
+/** @param {HniDay} dayRaw */
 export function pruneDayHeavyDetails(dayRaw) {
   return stripDayHeavyDetails(dayRaw);
 }
 
+/** @param {string} mk */
 export async function downloadMonthBackupDirect(mk) {
   flushActiveInputBeforeAction();
   let fromCloud = false;
@@ -107,6 +111,7 @@ export async function downloadMonthBackupDirect(mk) {
 }
 
 // Tải file sao lưu CHỈ 1 tháng (lấy bản mới nhất từ Cloud nếu đang đăng nhập)
+/** @param {string} [mk] */
 export function downloadMonthBackup(mk) {
   if (!isValidMonthKey(mk)) return;
   if (blockIfStaffCloudAccount("Tải file sao lưu theo tháng (.json)")) return;
@@ -120,6 +125,7 @@ export function downloadMonthBackup(mk) {
   }, { alwaysPrompt: true });
 }
 
+/** @param {string} mk @param {{ autoDownloadIfNeeded: boolean; silent: boolean }} opts */
 export async function pruneOldMonthData(mk, opts) {
   const silent = !!(opts && opts.silent);
   const autoDownloadIfNeeded = !(opts && opts.autoDownloadIfNeeded === false);
@@ -151,10 +157,11 @@ export async function pruneOldMonthData(mk, opts) {
   const m = db[mk];
   const willPushCloud = !!(fbDb && cloudUser && !isRealStaffAccount());
   const prevPrunedAt = Number(m.prunedAt) || 0;
-  if (!willPushCloud && !cloudBaseMapLoadedOnce && Object.keys(cloudLastSyncedMap || {}).length === 0 && typeof loadPersistedCloudBaseMap === "function") {
+  if (!willPushCloud && !cloudBaseMapLoadedOnce && Object.keys(cloudLastSyncedMap || {}).length === 0) {
     loadPersistedCloudBaseMap();
   }
   // Bản ngày TRƯỚC khi nén (dạng Cloud) — làm mốc gộp 3 chiều dự phòng nếu ghi Cloud lỗi mà ngày chưa có mốc đồng bộ.
+  /** @type {Record<string, string>} */
   const prePruneDayStr = {};
   if (m.days && typeof m.days === "object") {
     Object.keys(m.days).forEach(dk => {
@@ -168,13 +175,13 @@ export async function pruneOldMonthData(mk, opts) {
       }
     });
   }
-  const nowTs = (typeof getCloudNowMs === "function") ? getCloudNowMs() : Date.now();
-  const srvTs = (typeof getCloudServerTimestamp === "function") ? getCloudServerTimestamp() : nowTs;
+  const nowTs = getCloudNowMs();
+  const srvTs = getCloudServerTimestamp();
   m.prunedAt = nowTs;
   invalidatePerfCaches();
   if (!willPushCloud) {
-    const materialized = (typeof materializeCloudBaseForDirty === "function") ? materializeCloudBaseForDirty(mk) : false;
-    if (!materialized && typeof persistCloudBaseMap === "function" && Object.keys(cloudLastSyncedMap || {}).some(k => k.startsWith(`${mk}/`))) {
+    const materialized = materializeCloudBaseForDirty(mk);
+    if (!materialized && Object.keys(cloudLastSyncedMap || {}).some(k => k.startsWith(`${mk}/`))) {
       try { persistCloudBaseMap(); } catch (e) { swallow(e, "04-month-backup-storage:179"); }
     }
   }
@@ -185,6 +192,7 @@ export async function pruneOldMonthData(mk, opts) {
     const metaKey = `${mk}/meta`;
     // Mốc đồng bộ TRƯỚC khi nén: nếu ghi Cloud lỗi phải trả lại đúng mốc này (không xóa trắng) để lượt gửi lại gộp 3 chiều đúng.
     const prevMetaBase = cloudLastSyncedMap[metaKey];
+    /** @type {Record<string, unknown>} */
     const prevDayBases = {};
     Object.keys(prePruneDayStr).forEach(dk => { prevDayBases[dk] = cloudLastSyncedMap[`${mk}/day/${dk}`]; });
     let cloudUpdateCommitted = false;
@@ -192,12 +200,15 @@ export async function pruneOldMonthData(mk, opts) {
       const cfg = getSavedCloudConfig();
       const storeId = getCloudStoreId(cfg);
       const who = cloudUser.email || "manager";
+      /** @type {Record<string, unknown>} */
       const updates = {};
       const metaObj = extractMonthMetaForCloud(m);
       const metaStr = JSON.stringify(metaObj);
       updates[`months/${mk}/meta`] = { payload: metaStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
       cloudLastSyncedMap[metaKey] = metaStr;
+      /** @type {Record<string, HniDay>} */
       const projDayMap = {};
+      /** @type {string[]} */
       const deletedDks = [];
       if (m.days && typeof m.days === "object") {
         Object.keys(m.days).forEach(dk => {
@@ -231,9 +242,7 @@ export async function pruneOldMonthData(mk, opts) {
         local.sharedMergedAt = projDayMap[dk].sharedMergedAt;
       });
       persistDbToLocalStorage();
-      if (typeof syncStaffProjectionsForMonthDays === "function") {
-        await syncStaffProjectionsForMonthDays(storeId, mk, metaObj, projDayMap, deletedDks.length ? deletedDks : null, who);
-      }
+      await syncStaffProjectionsForMonthDays(storeId, mk, metaObj, projDayMap, deletedDks.length ? deletedDks : null, who);
       if (cloudRemoteDayStaffCache[mk]) delete cloudRemoteDayStaffCache[mk];
       if (cloudRemoteDaySharedCache[mk]) delete cloudRemoteDaySharedCache[mk];
       const newVal = (await fbDb.ref(`stores/${storeId}/months/${mk}`).once("value")).val();
@@ -273,6 +282,7 @@ export async function pruneOldMonthData(mk, opts) {
   return { ok: true, mk, savedBytes, prunedDays };
 }
 
+/** @param {string} [mk] */
 export function pruneSingleOldMonthUI(mk) {
   if (!isValidMonthKey(mk)) return;
   if (blockIfStaffCloudAccount("Nén gọn báo cáo thô tháng cũ")) return;
@@ -364,7 +374,7 @@ export function renderMonthBackupModalBody() {
     <div class="u-fs-13px_lh-1_5_c-334155">
       ${cloudLine}
       <div class="u-d-flex_jc-space-between-995e">
-        <label class="u-ai-center_g-6px_c-pointe-ff84" style="display:inline-flex;">
+        <label class="u-d-inline-flex u-ai-center_g-6px_c-pointe-ff84">
           <input type="checkbox" ${autoPruneChecked ? "checked" : ""} data-act-change="setAutoPruneOldMonthsEnabled(this.checked)">
           <span>🤖 Tự động nén báo cáo thô các tháng cũ (&gt;3 tháng) ĐÃ sao lưu .json</span>
         </label>
@@ -373,7 +383,7 @@ export function renderMonthBackupModalBody() {
       <div class="u-c-64748b_fs-12px_mb-8px">Nén gọn chỉ xóa dữ liệu file thô (ERP/BCCS2/Thẻ, danh sách giao dịch chi tiết); toàn bộ <strong>số tiền chốt, mệnh giá, công nợ, ghi chú &amp; khóa sổ giữ nguyên 100%</strong>.</div>
     </div>
     <table class="mbk-table">
-      <thead><tr><th>Tháng</th><th class="num">Dung lượng</th><th>Sao lưu / Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Tháng</th><th class="num">Dung lượng</th><th>Sao lưu / Trạng thái</th><th><span class="ui-sr">Thao tác</span></th></tr></thead>
       <tbody>
         ${months.length ? months.map(mk => {
           const [y, m] = mk.split("-");

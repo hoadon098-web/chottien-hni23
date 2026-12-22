@@ -55,6 +55,7 @@ export async function restoreRememberedHandles() {
   }
   refreshFolderStatusBarUI();
 }
+/** @param {string} [kind] */
 export async function reconnectRememberedHandle(kind) {
   const handle = (kind === "dir") ? pendingDirHandle : pendingFileHandle;
   if (!handle || typeof handle.requestPermission !== "function") {
@@ -69,15 +70,16 @@ export async function reconnectRememberedHandle(kind) {
       return;
     }
     if (kind === "dir") {
-      await syncWithDirHandle(handle, true);
+      await syncWithDirHandle(/** @type {FileSystemDirectoryHandle} */ (handle), true);
     } else {
-      await syncWithFileHandle(handle, true);
+      await syncWithFileHandle(/** @type {FileSystemFileHandle} */ (handle), true);
     }
   } catch (err) {
     if (err && err.name === "AbortError") return;
     uiAlert("Không thể kết nối lại: " + (err ? err.message : err));
   }
 }
+/** @param {string} [kind] */
 export async function forgetRememberedHandle(kind) {
   if (kind === "dir" || kind === "all") {
     setSyncedDirHandle(null);

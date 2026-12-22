@@ -1,5 +1,5 @@
 /**
- * HNI23 Cloudflare Worker Gateway (V23.1)
+ * HNI23 Cloudflare Worker Gateway (V23.2)
  * Zero-dependency ES Module — runs on Cloudflare Workers & Node 22 tests.
  *
  * Tính năng:
@@ -13,6 +13,7 @@
  *  6) scheduled() Cron Trigger        — Tự động tổng kết cuối ngày theo giờ Việt Nam (UTC+7) kèm ghi chú & lý do NV,
  *                                       tổng kết Ca 1 lúc 16:00 cho NV chưa xác nhận chốt tiền,
  *                                       sao lưu theo tháng lên R2 mỗi đêm (khi có binding BACKUP_BUCKET),
+ *                                       07:00 chưa thấy bản sao lưu đêm thì chạy bù, vẫn hỏng thì nhắn Telegram/Zalo (V23.2),
  *                                       và (V21.2, khi bật) tóm tắt lỗi trên các máy lúc 08:00.
  */
 // Mã nguồn chia theo chức năng trong worker/src/ (V21.3). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
@@ -26,6 +27,7 @@ import { classifyAppCheckResult, loadAppCheckSummary, recordAppCheckOutcome } fr
 import { TG_WEBHOOK_PREFIX } from "./09-telegram-texts.js";
 import { handleTelegramWebhook, handleTelegramWebhookSetup } from "./10-telegram-bot-p2.js";
 import { runScheduledBackup } from "./11-backup-r2.js";
+import { runScheduledBackupWatch } from "./15-cron-backup-watch.js";
 import { clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
 import { verifyAppCheckIfEnabled } from "./12-auth-appcheck-p2.js";
 
@@ -48,6 +50,7 @@ export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayT
 export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
 export { handleTelegramWebhook } from "./10-telegram-bot-p2.js";
 export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildBackupDrillText, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes, verifyBackupRestorable } from "./11-backup-r2.js";
+export { buildBackupMissedText, runScheduledBackupWatch } from "./15-cron-backup-watch.js";
 export { ALIAS_KEY_RE, clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
 export { verifyAppCheckIfEnabled } from "./12-auth-appcheck-p2.js";
 
@@ -85,7 +88,7 @@ export async function handleGatewayRequest(request, env, ctx, deps) {
       return jsonResponse({
         ok: true,
         service: "hni23-gateway",
-        version: "V23.1",
+        version: "V23.2",
         hasServiceAccount: Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY),
         hasFirebaseDb: Boolean(getDbBaseUrl(env)),
         // Chỉ là Telegram DỰ PHÒNG cài trên Worker. Từ V13.3 Bot Token / Chat ID cài trong app được ưu tiên
@@ -226,7 +229,8 @@ export default {
     const promise = Promise.all([
       runTask("eod", () => runScheduledEod(event, env)),
       runTask("backup", () => runScheduledBackup(event, env)),
-      runTask("error_digest", () => runScheduledClientErrorDigest(event, env))
+      runTask("error_digest", () => runScheduledClientErrorDigest(event, env)),
+      runTask("backup_watch", () => runScheduledBackupWatch(event, env))
     ]);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(promise);
     return promise;

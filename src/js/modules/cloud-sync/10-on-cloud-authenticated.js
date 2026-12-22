@@ -48,7 +48,7 @@ function canOpenWithLocalData(storeId) {
  */
 function startCloudSessionServices(storeId) {
   startAccountWatchers(storeId);
-  try { startDeviceStatusReporter(storeId); startLateSubmitWatcher(storeId); if (typeof startActiveDevicesWatcher === "function") startActiveDevicesWatcher(storeId); if (typeof startNotifyQueueWatcher === "function") startNotifyQueueWatcher(storeId); } catch (e) { swallow(e, "10-pull-auth:510"); }
+  try { startDeviceStatusReporter(storeId); startLateSubmitWatcher(storeId); startActiveDevicesWatcher(storeId); startNotifyQueueWatcher(storeId); } catch (e) { swallow(e, "10-pull-auth:510"); }
   checkMustChangePassword(storeId);
 }
 
@@ -115,7 +115,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
     onReady();
   }
 
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   let branches = { security: null, securityPublic: null, months: null, monthsDenied: false, anyCloudMonth: false };
   let branchesDenied = false;
   let branchesError = null;
@@ -169,8 +169,8 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
     }, 300);
   }
   const isStaffRole = isStaffCloudAccount();
-  const pendingPrunes = (!isStaffRole && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
-  const pendingResets = (!isStaffRole && typeof readPendingResetMonths === "function") ? readPendingResetMonths() : [];
+  const pendingPrunes = (!isStaffRole) ? readPendingPruneMonths() : [];
+  const pendingResets = (!isStaffRole) ? readPendingResetMonths() : [];
   const localHasData = hasMeaningfulData(db) || (!isStaffRole && hasAnyCustomMetaOrDirtyStaff(db));
 
   // KHÔNG còn hỏi "OK = tải / Cancel = ĐẨY GHI ĐÈ Cloud" (bấm nhầm Cancel từng làm mất số liệu máy khác).
@@ -194,10 +194,10 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   publishCloudVersionIfNewer();
   updateCloudStatusUI();
   setTimeout(() => { refreshCloudMonthKeys(); renderMonthBackupBanner(); }, 3000);
-  if (!isRealStaffAccount() && !managerPreviewStaffMode && typeof backfillStaffProjectionsIfNeeded === "function") {
+  if (!isRealStaffAccount() && !managerPreviewStaffMode) {
     setTimeout(() => { backfillStaffProjectionsIfNeeded(storeId).catch(() => {}); }, 1800);
   }
-  setTimeout(() => { try { if (typeof maybeAutoPruneOldMonthsOnBoot === "function") maybeAutoPruneOldMonthsOnBoot(); } catch (e) { swallow(e, "10-pull-auth:547"); } }, 15000);
+  setTimeout(() => { try { maybeAutoPruneOldMonthsOnBoot(); } catch (e) { swallow(e, "10-pull-auth:547"); } }, 15000);
   if (localNeedsPushAfterMerge || pendingResets.length > 0 || pendingPrunes.length > 0) {
     // Đẩy những ô còn khác bản gốc Cloud bằng Transaction gộp 3 chiều (NV quầy chỉ đẩy đúng cột của mình)
     cloudPendingDirtyKeys.add("__ALL__");

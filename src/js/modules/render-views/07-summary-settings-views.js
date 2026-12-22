@@ -16,6 +16,7 @@ import { setSummaryRangeSel, summaryRangeSel } from "../state/render.js";
 import { hasFullManagerPrivilege, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
 
 // ==================== CẢNH BÁO CHÊNH LỆCH + BIỂU ĐỒ THÁNG ====================
+/** @param {HniDayCalc} c @param {boolean} dayHas */
 export function renderDiffWarnBar(c, dayHas) {
   if (!dayHas || !(c.tongNopNV > 0) || Math.abs(c.tongDiffNV) <= DIFF_WARN_THRESHOLD) return "";
   const over = c.tongDiffNV > 0;
@@ -41,19 +42,22 @@ export function getSummaryRange() {
   if (from > to) { const x = from; from = to; to = x; }
   return { from, to };
 }
+/** @param {number} from @param {number} to */
 export function setSummaryRange(from, to) {
   const mk = `${currentYear}-${String(currentMonth).padStart(2, "0")}`;
-  let f = parseInt(from, 10), t = parseInt(to, 10);
+  let f = Math.trunc(Number(from)), t = Math.trunc(Number(to));
   if (!Number.isInteger(f) || !Number.isInteger(t)) { setSummaryRangeSel(null); }
   else { if (f > t) { const x = f; f = t; t = x; } setSummaryRangeSel({ mk, from: f, to: t }); }
-  if (typeof renderSummaryPopupContent === "function") renderSummaryPopupContent();
+  renderSummaryPopupContent();
 }
+/** @param {"from" | "to"} which @param {string} val */
 export function onSummaryRangeSelect(which, val) {
   const r = getSummaryRange();
   const v = parseInt(val, 10);
   if (which === "from") setSummaryRange(v, Math.max(v, r.to));
   else setSummaryRange(Math.min(v, r.from), v);
 }
+/** @param {string} [kind] */
 export function setSummaryRangePreset(kind) {
   const dim = summaryDaysInMonth();
   const def = getSummaryDefaultRange();
@@ -63,6 +67,7 @@ export function setSummaryRangePreset(kind) {
   setSummaryRangeSel(null);
   renderSummaryPopupContent();
 }
+/** @param {{ from: number; to: number }} r */
 export function summaryRangeLabel(r) {
   const mm = String(currentMonth).padStart(2, "0");
   const dim = summaryDaysInMonth();
@@ -71,20 +76,23 @@ export function summaryRangeLabel(r) {
   if (r.from === 1) return `lũy kế 01 → ${String(r.to).padStart(2, "0")}/${mm}`;
   return `${String(r.from).padStart(2, "0")} → ${String(r.to).padStart(2, "0")}/${mm}`;
 }
+/** @param {{ from: number; to: number }} r */
 export function renderSummaryRangeBar(r) {
   const dim = summaryDaysInMonth();
   const def = getSummaryDefaultRange();
+  /** @param {number} sel */
   const opts = sel => Array.from({ length: dim }, (_, k) => k + 1).map(d => `<option value="${d}" ${d === sel ? "selected" : ""}>${String(d).padStart(2, "0")}</option>`).join("");
+  /** @param {number} f @param {number} t */
   const isOn = (f, t) => (r.from === f && r.to === t) ? " is-active" : "";
   const t = summaryVnToday();
   const isCur = t.year === currentYear && t.month === currentMonth;
   return `
     <div class="card summary-range-bar u-d-flex_fw-wrap_ai-center-856e">
       <strong class="u-fs-13px">📅 Xem tổng:</strong>
-      <label class="u-ai-center_g-4px_fs-13px" style="display:inline-flex;">Từ ngày
+      <label class="u-d-inline-flex u-ai-center_g-4px_fs-13px">Từ ngày
         <select id="summaryRangeFrom" class="u-w-auto_mw-64px" data-act-change="onSummaryRangeSelect('from', this.value)">${opts(r.from)}</select>
       </label>
-      <label class="u-ai-center_g-4px_fs-13px" style="display:inline-flex;">đến ngày
+      <label class="u-d-inline-flex u-ai-center_g-4px_fs-13px">đến ngày
         <select id="summaryRangeTo" class="u-w-auto_mw-64px" data-act-change="onSummaryRangeSelect('to', this.value)">${opts(r.to)}</select>
       </label>
       <span class="u-d-inline-flex_fw-wrap_g-6px">
@@ -108,12 +116,15 @@ export function renderSummaryView() {
   if (!monthHas) html = html.replace(/<div class="sk-val(?: [^"]*)?"([^>]*)>[^<]*đ<\/div>/g, '<div class="sk-val k-empty">Chưa có số liệu</div>');
   return renderSummaryRangeBar(range) + html; // bỏ biểu đồ tiền mặt theo ngày theo yêu cầu
 }
+/** @param {{ from: number; to: number }} rangeOpt */
 export function renderSummaryViewCore(rangeOpt) {
   const range = rangeOpt || { from: 1, to: 31 };
   const m = ensureMonth();
   let sumBM = 0, sumDV = 0, sumNop = 0, sumNopBM = 0, sumNopDV = 0;
+  /** @type {Record<number, HniDayCalc>} */
   const dayCalcs = {};
   for (let i = range.from; i <= range.to; i++) dayCalcs[i] = calcDay(i);
+  /** @type {Record<string, number>} */
   const catSums = {};
   [...BM_ROWS, ...DV_ROWS].forEach(r => { catSums[r.key] = 0; });
 
@@ -138,11 +149,11 @@ export function renderSummaryViewCore(rangeOpt) {
       }
     }
     if (!isCarriedInRange) {
-      if (c.debtMerged && Array.isArray(c.debtChainAll) && c.debtChainAll.some(pd => pd < range.from)) {
-        const inRangeDays = c.debtChainAll.filter(pd => pd >= range.from && pd <= range.to && dayCalcs[pd]?.meta?.valid);
+      if (c.debtMerged && Array.isArray(c.debtChainAll) && c.debtChainAll.some((/** @type {number} */ pd) => pd < range.from)) {
+        const inRangeDays = c.debtChainAll.filter((/** @type {number} */ pd) => pd >= range.from && pd <= range.to && dayCalcs[pd]?.meta?.valid);
         const inDenoms = Array(9).fill(0);
         let inTargetBM = 0;
-        inRangeDays.forEach(pd => {
+        inRangeDays.forEach((/** @type {number} */ pd) => {
           const pc = dayCalcs[pd];
           inTargetBM += pc.tongBM || 0;
           for (let k = 0; k < 9; k++) inDenoms[k] += (Number(pc.totalDenoms?.[k]) || 0);
@@ -151,7 +162,7 @@ export function renderSummaryViewCore(rangeOpt) {
         const inSplitBM = autoSplit(inDenoms, inTargetBM);
         let inBM = inSplitBM.reduce((s, cnt, k) => s + cnt * DENOMS[k], 0);
         let inDV = inCashSum - inBM;
-        const poolSum = (Array.isArray(c.splitPool) ? c.splitPool : []).reduce((s, cnt, k) => s + (Number(cnt) || 0) * DENOMS[k], 0);
+        const poolSum = (Array.isArray(c.splitPool) ? c.splitPool : []).reduce((/** @type {number} */ s, /** @type {number} */ cnt, /** @type {number} */ k) => s + (Number(cnt) || 0) * DENOMS[k], 0);
         const remCash = poolSum - (c.sumSplitBM || 0) - (c.sumSplitDV || 0);
         if (remCash > 0) {
           const assignedTarget = Math.max(0, inCashSum - Math.min(remCash, inCashSum));
@@ -181,6 +192,7 @@ export function renderSummaryViewCore(rangeOpt) {
   const totalCard = cardKeys.reduce((s, k) => s + (catSums[k] || 0), 0);
   const totalTraGop = TRAGOP_KEYS.reduce((s, k) => s + (catSums[k] || 0), 0);
 
+  /** @type {Record<string, unknown>} */
   const labelByKey = {};
   [...BM_ROWS, ...DV_ROWS].forEach(r => { labelByKey[r.key] = r.label; });
 

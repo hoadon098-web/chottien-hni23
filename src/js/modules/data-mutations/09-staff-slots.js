@@ -28,9 +28,11 @@ import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js
 // làm MỌI ngày trong tháng (kể cả ngày người cũ đã làm) đổi sang tên người mới: phiếu in, xuất Excel,
 // tra cứu, báo cáo Telegram đều ghi nhầm người. Nay các ngày TRƯỚC ngày bắt đầu được "chốt" lại người cũ
 // (ghi vào dayStaffOverrides của từng ngày có số liệu), còn từ ngày bắt đầu trở đi dùng người mới.
+/** @param {HniMonth} m @param {number} idx @param {number} fromDay */
 export function applyStaffReplacementFromDay(m, idx, fromDay) {
   const idxN = parseStrictIntIndex(idx), fromN = parseStrictIntIndex(fromDay);
   if (!m || !Array.isArray(m.staff) || !Number.isInteger(idxN) || idxN < 0 || idxN > 8 || !Number.isInteger(fromN) || fromN < 1 || fromN > 32) return [];
+  /** @type {Partial<HniStaff>} */
   const old = m.staff[idxN] || {};
   const oldName = String(old.name || "").trim();
   if (!oldName) return [];
@@ -41,6 +43,7 @@ export function applyStaffReplacementFromDay(m, idx, fromDay) {
     erpHashes: Array.isArray(old.erpHashes) ? old.erpHashes.slice() : [],
     bccs: String(old.bccs || "").trim()
   };
+  /** @type {number[]} */
   const keptDays = [];
   Object.keys(m.days || {}).forEach(dk => {
     const dN = Number(dk);
@@ -56,13 +59,14 @@ export function applyStaffReplacementFromDay(m, idx, fromDay) {
   });
   return keptDays.sort((a, b) => a - b);
 }
+/** @param {HniMonth} m @param {number} idxN @param {string} erpVal */
 export function findStaffErpConflict(m, idxN, erpVal) {
   const newTokens = String(erpVal || "").split(/[,\s;/|]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
   if (!newTokens.length || !m || !Array.isArray(m.staff)) return "";
   for (let i = 0; i < 9; i++) {
     if (i === idxN || !m.staff[i]) continue;
     const otherTokens = String(m.staff[i].erpCode || "").split(/[,\s;/|]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
-    const conflictTok = newTokens.find(tok => otherTokens.includes(tok) || (typeof doesStaffMatchErpToken === "function" && doesStaffMatchErpToken(m.staff[i], tok)));
+    const conflictTok = newTokens.find(tok => otherTokens.includes(tok) || (doesStaffMatchErpToken(m.staff[i], tok)));
     if (conflictTok) {
       const otherName = m.staff[i].name || ("NV #" + (i + 1));
       return `✖ Mã ERP "${conflictTok}" đã được gán cho [${otherName}] (STT ${i + 1})! Mỗi nhân viên cần dùng Mã ERP riêng để tránh nhầm cột khi đăng nhập.`;
@@ -70,12 +74,20 @@ export function findStaffErpConflict(m, idxN, erpVal) {
   }
   return "";
 }
+/** @param {number} idxN */
 export function defaultStaffSlotName(idxN) {
   return (Array.isArray(DEFAULT_STAFF) && DEFAULT_STAFF[idxN] && DEFAULT_STAFF[idxN].name) ? DEFAULT_STAFF[idxN].name : ("NV" + (idxN + 1));
 }
 // thực hiện ĐỔI NGƯỜI cho 1 STT từ ngày fromDay (dùng chung cho: sửa tên ở bảng Nhân sự, nút 👥 "Người mới vào thay", "Nghỉ từ ngày").
 // info = { name, erpCode?, bccs? }. Người cũ được giữ tên trên các ngày < fromDay có số liệu. Trả về { kept, oldName }.
+/**
+ * @param {HniMonth} m
+ * @param {number} idxN
+ * @param {number} fromDay
+ * @param {{ name: string; erpCode?: string; bccs?: string }} info
+ */
 export function performStaffSwap(m, idxN, fromDay, info) {
+  /** @type {Partial<HniStaff>} */
   const old = m.staff[idxN] || {};
   const oldName = String(old.name || "").trim();
   const newName = cleanTextCap(String((info && info.name) || "").trim(), 40) || defaultStaffSlotName(idxN);
@@ -86,7 +98,7 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   const erp = cleanTextCap(String((info && info.erpCode) || "").trim(), 60);
   m.staff[idxN].erpCode = erp;
   delete m.staff[idxN].erpHashes;
-  if (erp && typeof buildStaffErpHashes === "function") {
+  if (erp) {
     const h = buildStaffErpHashes(erp, null);
     if (h.length) m.staff[idxN].erpHashes = h;
   }
@@ -99,8 +111,10 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   return { kept, oldName, newName };
 }
 // lịch sử 1 STT trong tháng: các đoạn ngày liên tiếp (theo ngày có số liệu) cùng 1 người.
+/** @param {HniMonth} m @param {number} idx */
 export function computeStaffSlotHistory(m, idx) {
   const idxN = parseStrictIntIndex(idx);
+  /** @type {{ name: string; from: number; to: number; days: number[]; kept: boolean }[]} */
   const runs = [];
   if (!m || !Number.isInteger(idxN) || idxN < 0 || idxN > 8) return runs;
   for (let dN = 1; dN <= 31; dN++) {
@@ -113,6 +127,7 @@ export function computeStaffSlotHistory(m, idx) {
   return runs;
 }
 // lần đổi người gần nhất của 1 STT = người được "giữ tên" ở ngày muộn nhất (khác người hiện tại).
+/** @param {HniMonth} m @param {number} idxN */
 export function findLatestStaffSwap(m, idxN) {
   if (!m || !m.days || !Array.isArray(m.staff) || !m.staff[idxN]) return null;
   const curName = normalizeStr(m.staff[idxN].name || "");
@@ -132,7 +147,9 @@ export function findLatestStaffSwap(m, idxN) {
   }
   return { snap: JSON.parse(JSON.stringify(snap)), days, lastDay };
 }
+/** @param {HniMonth} m @param {number} idxN @param {{ snap: any; days: number[]; lastDay: number }} latest */
 export function undoStaffSwapData(m, idxN, latest) {
+  /** @type {Partial<HniStaff>} */
   const st = m.staff[idxN];
   st.name = cleanTextCap(String(latest.snap.name || "").trim(), 40) || defaultStaffSlotName(idxN);
   st.erpCode = String(latest.snap.erpCode || "").trim();
@@ -143,6 +160,7 @@ export function undoStaffSwapData(m, idxN, latest) {
   if (fn) st.fullName = fn; else if (hasOwn(st, "fullName")) st.fullName = "";
   latest.days.forEach(dN => { const d = m.days[dN]; if (d && d.dayStaffOverrides) delete d.dayStaffOverrides[String(idxN)]; });
 }
+/** @param {string} label */
 export function canEditStaffSlotsNow(label) {
   if (blockIfStaffCloudAccount(label)) return false;
   if (isStaffProtected() && !staffConfigUnlocked && !hasFullManagerPrivilege()) {
@@ -157,10 +175,12 @@ export function staffSwapDefaultDay() {
   return Math.min(31, Math.max(1, tabDay || ((vn.month === currentMonth && vn.year === currentYear) ? vn.day : 1)));
 }
 // ---- Hộp thoại 👥 Đổi người / Lịch sử (bảng Nhân sự) ----
+/** @param {number} idx */
 export function openStaffSlotModal(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
   const m = ensureMonth();
+  /** @type {Partial<HniStaff>} */
   const st = m.staff[idxN] || {};
   const runs = computeStaffSlotHistory(m, idxN);
   const canEdit = !isStaffCloudAccount() && !(isStaffProtected() && !staffConfigUnlocked && !hasFullManagerPrivilege());
@@ -204,11 +224,13 @@ export function closeStaffSlotModal() {
   const bd = document.getElementById("staffSlotModal");
   if (bd) bd.classList.remove("open");
 }
+/** @param {string} id */
 export function readStaffSlotDay(id) {
   const el = document.getElementById(id);
   const v = parseInt(String(el ? el.value : "").trim(), 10);
   return (Number.isInteger(v) && v >= 1 && v <= 31) ? v : 0;
 }
+/** @param {number} [idx] */
 export async function submitStaffSlotSwap(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
@@ -241,6 +263,7 @@ export async function submitStaffSlotSwap(idx) {
   openStaffSlotModal(idxN);
   uiAlert(`✅ Từ ngày ${fromDay}, STT ${idxN + 1} là ${res.newName}. ${res.kept.length} ngày trước đó vẫn ghi ${res.oldName}.${cloudUser ? "\n\nNếu dùng Cloud: vào Cấu hình & Phân quyền gán tài khoản cho người mới và khóa tài khoản người cũ." : ""}`);
 }
+/** @param {number} [idx] */
 export async function submitStaffSlotLeave(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
@@ -259,6 +282,7 @@ export async function submitStaffSlotLeave(idx) {
   openStaffSlotModal(idxN);
   uiAlert(`✅ ${res.oldName} nghỉ từ ngày ${fromDay}. ${res.kept.length} ngày trước đó vẫn ghi ${res.oldName}.`);
 }
+/** @param {number} [idx] */
 export async function undoLatestStaffSwap(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
@@ -282,13 +306,16 @@ export async function undoLatestStaffSwap(idx) {
   renderTabs(); renderApp();
   openStaffSlotModal(idxN);
 }
+/** @param {string} name @param {number} idx */
 export function isRealStaffNameForSwap(name, idx) {
   const n = normalizeStr(String(name || ""));
   return !!n && !/^nv\s*\d$/.test(n) && n !== normalizeStr("NV" + (idx + 1));
 }
+/** @param {number} idx @param {string} field @param {number | string} val */
 export async function updStaffCfg(idx, field, val) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
+  /** @type {Record<string, number>} */
   const maxLens = { name: 40, erpCode: 60, bccs: 180, fullName: 80 };
   if (typeof field !== "string" || !hasOwn(maxLens, field)) return;
   if (blockIfStaffCloudAccount("Thay đổi danh sách Nhân sự")) { renderApp(); return; }
@@ -315,7 +342,9 @@ export async function updStaffCfg(idx, field, val) {
   let m = ensureMonth();
   if (!Array.isArray(m.staff) || !m.staff[idxN] || typeof m.staff[idxN] !== "object") return;
   const cleanVal = cleanTextCap(String(val ?? "").trim(), maxLens[field]);
-  if (m.staff[idxN][field] === cleanVal) return;
+  /** @type {Record<string, any>} */
+  const slotCfg = m.staff[idxN];
+  if (slotCfg[field] === cleanVal) return;
   if (field === "erpCode" && cleanVal) {
     const conflictMsg = findStaffErpConflict(m, idxN, cleanVal);
     if (conflictMsg) { uiAlert(conflictMsg); renderApp(); return; }
@@ -355,8 +384,8 @@ export async function updStaffCfg(idx, field, val) {
     }
   }
   pushUndoState(`Sửa thông tin nhân sự (${m.staff[idxN].name || ("#" + (idxN + 1))})`, null, "meta");
-  m.staff[idxN][field] = cleanVal;
-  if (field === "erpCode" && typeof buildStaffErpHashes === "function") {
+  slotCfg[field] = cleanVal;
+  if (field === "erpCode") {
     const nextHashes = buildStaffErpHashes(cleanVal, null);
     if (nextHashes.length) m.staff[idxN].erpHashes = nextHashes;
     else delete m.staff[idxN].erpHashes;

@@ -22,13 +22,12 @@
   html body header.nav-header #btnHeaderSummary, html body header.nav-header #featureDropdownWrap > .nav-tool-btn { white-space: nowrap; }
   html body header.nav-header .nav-right-cluster > #btnHeaderSummary, html body header.nav-header .nav-right-cluster > #featureDropdownWrap { min-width: max-content; }
   html body header.nav-header #btnHeaderActAs .actas-ico { display: none; }
-  html body header.nav-header .nav-right-cluster .nav-dropdown-wrap { min-width: 0; }
   html body header.nav-header .nav-right-cluster .nav-tool-btn > svg.ui-ico { display: none; }
   html body header.nav-header #btnCloudSync .cloud-chip-txt { align-items: center; text-align: center; overflow: visible; max-width: none; }
   html body header.nav-header #btnCloudSync .cloud-chip-txt small { display: none; }
   /* V19.1: chip Cloud 2 dòng "HNI23 / Đã đồng bộ" thay vì cắt "HNI2…" */
   html body header.nav-header #btnCloudSync { gap: 5px; padding: 3px 6px; }
-  html body header.nav-header #btnCloudSync .cloud-chip-txt b { font-size: 12px !important; display: flex; flex-direction: column; align-items: center; white-space: nowrap; line-height: 1.15; overflow: visible; }
+  html body header.nav-header #btnCloudSync .cloud-chip-txt b { font-size: 12px; display: flex; flex-direction: column; align-items: center; white-space: nowrap; line-height: 1.15; overflow: visible; }
   html body header.nav-header #btnCloudSync .cloud-chip-txt b > svg.ui-ico, html body header.nav-header #btnCloudSync .cloud-sep { display: none; }
   html body header.nav-header #btnCloudSync .cloud-st-txt { display: block; font-size: 11px; font-weight: 600; }
   /* V20.3: chip Cloud luôn đủ rộng để hiện trọn "Đã đồng bộ / Đang gửi…" (trước bị cắt còn "Đã đồng b");
@@ -70,7 +69,7 @@
   html body main#app .staff-side-row > #sec2-card { order: -1; }
   html body main#app .staff-side-row > .staff-kpi-under { order: 1; }
   html body #staffConfirmFab.fab-compact.is-expanded {
-    left: 10px !important; right: 10px; width: auto !important; max-width: none; height: 56px;
+    left: 10px; right: 10px; width: auto; max-width: none; height: 56px;
  }
   html body #staffConfirmFab.fab-compact.is-expanded .fab-ico { flex-basis: 52px; width: 52px; }
   html body #staffConfirmFab.fab-compact.is-expanded .fab-body { min-width: 0; padding-right: 14px; }
@@ -80,7 +79,7 @@
   /* ---------- 5. Quản lý ---------- */
   /* 4 ô tóm tắt gọn 2×2; ô trống ("Chưa có số liệu") giữ cùng chiều cao ô có số -> gõ số đầu tiên bảng không bị nhảy */
   html body main#app .day-kpi-strip:not(.staff-kpi-under) .day-kpi-box { padding: 5px 9px; }
-  html body main#app .day-kpi-strip:not(.staff-kpi-under) .day-kpi-box .k-val.k-empty { font-size: clamp(13px, 4.1vw, 17px); line-height: 1.2; color: #94a3b8; }
+  html body main#app .day-kpi-strip:not(.staff-kpi-under) .day-kpi-box .k-val.k-empty { line-height: 1.2; }
   /* V19.1: tiến độ chốt ngày lưới 3 cột, thấy hết các bước, không phải vuốt ngang */
   html body main#app .day-checklist-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   html body main#app .day-checklist-bar > strong { display: none; }
@@ -92,7 +91,7 @@
   html body main#app .day-checklist-bar .chk-pill > span, html body main#app .day-checklist-bar .chk-todo-btn > span { white-space: normal; min-width: 0; }
   /* nút thao tác ngày (In, Xóa, Kiểm tra sổ, Báo cáo, Khóa ngày): 3 nút 1 hàng; V19.1: hàng cuối thiếu nút thì các nút kéo rộng, không để ô trống */
   html body main#app .upload-bar > div.day-actions {
-    margin-left: 0 !important; width: 100%; display: flex !important; flex-wrap: wrap; gap: 6px;
+    margin-left: 0 !important; width: 100%; display: flex;
  }
   html body main#app .upload-bar > div.day-actions > *,
   html body main#app .upload-bar > div.day-actions .day-action-dd-wrap > .btn-sm { width: 100%; min-width: 0; }
@@ -143,7 +142,7 @@ html body .hni-tone-warn .hni-dlg-okbtn { background: #b45309; border-color: #b4
 @media (pointer: coarse) {
   html body .lock-input, html body #cloudLoginGate input[type="email"], html body #cloudLoginGate input[type="password"],
   html body #cloudLoginGate input[type="text"] { min-height: 48px; font-size: 16px; }
-  html body #gateCloudBtn { min-height: 48px; font-size: 16px; }
+  html body #gateCloudBtn { min-height: 48px; }
   html body .pw-eye-btn { min-width: 44px; min-height: 44px; }
   html body .shared-machine-chk { min-height: 48px; }
   html body .shared-machine-chk input[type="checkbox"], html body #gateSharedMachineChk { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }

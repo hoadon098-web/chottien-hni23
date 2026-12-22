@@ -10,6 +10,7 @@ import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId } from "../state/undo-auth-admin.js";
 import { buildStaffCloseNotificationText, getCloudCurrentIdToken, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeNotifySafeKey, sendDirectBrowserNotification } from "./09-gateway-notify.js";
 
+/** @param {string} storeId @param {HniNotifyOpts} opts */
 export async function dispatchDirectFromManagerBrowser(storeId, opts) {
   if (!fbDb || !cloudUser) return { ok: false, error: "NO_CLOUD" };
   const dedupeKey = sanitizeNotifySafeKey(opts.dedupeKey);
@@ -52,7 +53,9 @@ export async function dispatchDirectFromManagerBrowser(storeId, opts) {
   }
   return { ok: anyOk, via: "direct-manager", deduped: false, channels: results };
 }
+/** @param {HniNotifyOpts} opts */
 export async function dispatchHniNotification(opts) {
+  /** @type {HniNotifyOpts & { forceDirectOnly?: boolean }} */
   const o = (opts && typeof opts === "object") ? opts : {};
   const text = String(o.text || "").trim();
   if (!text) return { ok: false, error: "EMPTY_TEXT" };
@@ -109,10 +112,12 @@ export async function dispatchHniNotification(opts) {
   });
   return { ok: true, via: "notify_queue" };
 }
+/** @param {string} byUid @param {number} [nowOpt] */
 export function notifyQueueSenderAllowed(byUid, nowOpt) {
   const uid = String(byUid || "").trim();
   if (!uid) return false;
   const now = Number(nowOpt) || Date.now();
+  /** @type {Record<string, unknown[]>} */
   let map = {};
   try { map = JSON.parse(lsGet(NOTIFY_QUEUE_RATE_KEY) || "{}") || {}; } catch { map = {}; }
   Object.keys(map).forEach(u => {
@@ -139,6 +144,7 @@ export function stopNotifyQueueWatcher() {
 // khóa chống trùng của tin NV gửi qua hàng chờ chỉ được nằm trong vùng "staff_close_…".
 // Trước đây NV đặt dedupeKey tùy ý (VD "cron_eod_2026_12_d7") -> máy Quản lý gửi hộ rồi ghi notifySent đúng khóa đó
 // -> Cron tổng kết cuối ngày thấy "đã gửi" và bỏ qua.
+/** @param {string} rawKey @param {string} queueKey */
 export function staffQueueDedupeKey(rawKey, queueKey) {
   const a = sanitizeNotifySafeKey(rawKey);
   if (a.indexOf("staff_close_") === 0) return a;
@@ -146,6 +152,7 @@ export function staffQueueDedupeKey(rawKey, queueKey) {
   if (b.indexOf("staff_close_") === 0) return b;
   return sanitizeNotifySafeKey("staffq_" + b);
 }
+/** @param {string} storeId */
 export function startNotifyQueueWatcher(storeId) {
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode) return;
   const sId = String(storeId || "").trim();
@@ -183,16 +190,18 @@ export function startNotifyQueueWatcher(storeId) {
   }, () => {});
 }
 // NV chốt lệch từ mức đặt trước trở lên -> báo ngay (kể cả khi tắt "Nhắn ngay khi NV xác nhận chốt").
+/** @param {HniStaffCloseInfo} info @param {HniGatewayConfig} cfg */
 export function isBigStaffDiff(info, cfg) {
   const thr = Math.max(0, Number(cfg && cfg.diffAlertVnd) || 0);
   return thr > 0 && Math.abs(Math.round(Number(info && info.diff) || 0)) >= thr;
 }
+/** @param {HniStaffCloseInfo} info */
 export function maybeTriggerStaffCloseNotification(info) {
   const cfg = getGatewayPublicConfig();
   const big = isBigStaffDiff(info, cfg);
   if (!cfg.notifyEnabled || (!cfg.notifyOnStaffClose && !big)) return;
   const text = (big ? `🚨 LỆCH LỚN (từ ${fmt(cfg.diffAlertVnd)}đ trở lên)\n` : "") + buildStaffCloseNotificationText(info);
-  const mk = (typeof getMonthKey === "function") ? getMonthKey() : "";
+  const mk = getMonthKey();
   const dedupeKey = sanitizeNotifySafeKey(`staff_close_${mk}_d${info.dayNum}_s${info.slot}_${info.ts || Date.now()}`);
   dispatchHniNotification({
     eventType: "staff_close",
@@ -205,6 +214,13 @@ export function maybeTriggerStaffCloseNotification(info) {
   });
 }
 
+/**
+ * @param {string} endpointPath
+ * @param {string} method
+ * @param {unknown} [bodyObj]
+ * @param {string} [overrideBaseUrl]
+ * @param {{ skipAuth?: boolean }} [opts]
+ */
 export async function callHniCloudGateway(endpointPath, method, bodyObj, overrideBaseUrl, opts) {
   const base = normalizeGatewayUrl(overrideBaseUrl !== undefined ? overrideBaseUrl : getGatewayPublicConfig().gatewayUrl);
   if (!base) throw new Error("Chưa cấu hình URL Cloud Gateway Worker hợp lệ.");
@@ -218,13 +234,16 @@ export async function callHniCloudGateway(endpointPath, method, bodyObj, overrid
     idToken = await getCloudCurrentIdToken(false);
     if (!idToken) throw new Error("Chưa lấy được Firebase ID token của phiên đăng nhập hiện tại.");
   }
+  /** @param {boolean} forceAcRefresh */
   const sendReq = async (forceAcRefresh) => {
+    /** @type {Record<string, string>} */
     const headers = { "Content-Type": "application/json" };
     if (m !== "GET" && !skipAuth) headers["Authorization"] = `Bearer ${idToken}`;
-    if (m !== "GET" && typeof getFirebaseAppCheckToken === "function") {
+    if (m !== "GET") {
       const acTok = await getFirebaseAppCheckToken(!!forceAcRefresh);
       if (acTok) headers["X-Firebase-AppCheck"] = acTok;
     }
+    /** @type {RequestInit} */
     const fetchOpts = { method: m, headers };
     if (m !== "GET") fetchOpts.body = JSON.stringify(bodyObj || {});
     const res = await fetch(url, fetchOpts);
@@ -232,8 +251,7 @@ export async function callHniCloudGateway(endpointPath, method, bodyObj, overrid
     return { res, data };
   };
   let { res, data } = await sendReq(false);
-  if (m !== "GET" && res.status === 401 && data && data.error === "INVALID_APP_CHECK"
-      && typeof getCloudAppCheckSiteKey === "function" && getCloudAppCheckSiteKey()) {
+  if (m !== "GET" && res.status === 401 && data && data.error === "INVALID_APP_CHECK" && getCloudAppCheckSiteKey()) {
     ({ res, data } = await sendReq(true));
   }
   if (!res.ok || (data && data.ok === false)) {

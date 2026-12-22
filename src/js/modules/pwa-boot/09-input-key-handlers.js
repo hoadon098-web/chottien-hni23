@@ -8,13 +8,14 @@ import { pendingFocusFid, setDeferRenderForBtn, setPendingFocusFid } from "../st
 
 // Khởi động (1): ô số thông minh — bấm vào ô 0 thì xóa rỗng để gõ, ô khác 0 thì bôi đen; rời ô trống trả lại 0; chặn kéo thả số giữa các ô.
 export function installSmartZeroInputHandlers() {
+  /** @type {EventTarget} */
   let lastPointerDownEl = null;
   document.addEventListener("mousedown", function(e) {
     lastPointerDownEl = e.target;
   });
 
   document.addEventListener("focusin", function(e) {
-    const el = e.target;
+    const el = /** @type {HTMLElement} */ (e.target);
     // ô cần focus đã nhận focus -> không còn gì phải trả focus về (tránh kéo con trỏ ngược lại khi rời ô bằng nút "Xong" của bàn phím điện thoại).
     if (el && el.dataset && pendingFocusFid && el.dataset.fid === pendingFocusFid) setPendingFocusFid(null);
     const focusedByMouse = (lastPointerDownEl === el);
@@ -54,7 +55,7 @@ export function installSmartZeroInputHandlers() {
 
   // Giữ vùng bôi đen ở lần nhả chuột đầu tiên khi click vào ô khác 0
   document.addEventListener("mouseup", function(e) {
-    const el = e.target;
+    const el = /** @type {HTMLElement} */ (e.target);
     if (isNumericOrCalcInput(el) && el.dataset.justFocused === "1") {
       delete el.dataset.justFocused;
       e.preventDefault();
@@ -63,7 +64,7 @@ export function installSmartZeroInputHandlers() {
 
   // Rời ô khi chưa nhập gì -> trả lại 0; định dạng dấu chấm hàng nghìn cho ô tiền; chống kẹt phép tính chưa chạy
   document.addEventListener("focusout", function(e) {
-    const el = e.target;
+    const el = /** @type {HTMLElement} */ (e.target);
     const schedulePendingCloud = () => {
       if (cloudPendingRemoteRender) {
         setTimeout(() => {
@@ -106,6 +107,7 @@ export function installSmartZeroInputHandlers() {
   });
 
   // 1b. CHẶN KÉO THẢ SỐ TIỀN TỪ Ô NÀY SANG Ô KHÁC (CHỐNG MẤT SỐ KHI LỠ KÉO CHUỘT TRÊN BẢNG CHỐT TIỀN)
+  /** @param {any} rawTarget */
   function isProtectedCellTarget(rawTarget) {
     const el = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentElement : rawTarget;
     if (!el || !el.closest) return false;
@@ -145,7 +147,7 @@ export function installSmartZeroInputHandlers() {
 // Khởi động (1c–2): phím trong ô số & ô tính nhanh (+ - * / k, Esc, Enter), dọn số 0 đầu, chặn con lăn chuột làm nhảy số.
 export function installNumberKeyHandlers() {
   document.addEventListener("keydown", function(e) {
-    const el = e.target;
+    const el = /** @type {HTMLElement} */ (e.target);
     if (!el || el.tagName !== "INPUT" || el.disabled || el.readOnly) return;
 
     if (el.dataset.calc === "1") {
@@ -205,7 +207,7 @@ export function installNumberKeyHandlers() {
 
   // Dọn số 0 đứng đầu trên ô số tờ & hiện khung xem trước phép tính trên ô tiền
   document.addEventListener("input", function(e) {
-    const el = e.target;
+    const el = /** @type {HTMLElement} */ (e.target);
     if (!el || el.tagName !== "INPUT" || el.disabled || el.readOnly) return;
     if (el.dataset.calc === "1") {
       updateCalcPreviewTip(el);
@@ -227,6 +229,7 @@ export function installNumberKeyHandlers() {
 }
 
 // Khởi động (3–4): giữ đúng ô đang sửa khi bấm ra ngoài; Enter/Tab lưu ô hiện tại và nhảy sang ô kế tiếp.
+/** @param {HTMLElement} appEl */
 export function installFocusAndEnterKeyHandlers(appEl) {
   document.addEventListener("pointerdown", function(e) {
     const t = e.target;
@@ -240,7 +243,7 @@ export function installFocusAndEnterKeyHandlers(appEl) {
       return;
     }
     const btn = e.target.closest("button");
-    const cur = document.activeElement;
+    const cur = /** @type {HTMLElement} */ (document.activeElement);
     const isDirtyTextarea = !!(cur && cur.tagName === "TEXTAREA" && cur.dataset.prevVal !== undefined && cur.value !== cur.dataset.prevVal);
     if (btn && cur && ((cur.tagName === "INPUT" && isCalcInputDirty(cur)) || isDirtyTextarea)) {
       setDeferRenderForBtn(true);
@@ -250,7 +253,7 @@ export function installFocusAndEnterKeyHandlers(appEl) {
 
   // 4. PHÍM ENTER & TAB: LƯU Ô HIỆN TẠI VÀ NHẢY CHÍNH XÁC XUỐNG Ô KẾ TIẾP (KHÔNG MẤT FOCUS)
   appEl.addEventListener("keydown", function(e) {
-    const target = e.target;
+    const target = /** @type {HTMLElement} */ (e.target);
     if (!target || target.tagName !== "INPUT" || target.disabled || target.readOnly) return;
     if (target.type === "checkbox" || target.type === "button") return;
 
@@ -272,10 +275,10 @@ export function installFocusAndEnterKeyHandlers(appEl) {
     const tr = target.closest("tr");
     const table = target.closest("table");
     if (!tr || !table) return;
-    const cell = target.closest("td");
+    const cell = /** @type {HTMLTableCellElement} */ (target.closest("td"));
     if (!cell) return;
     const colIdx = cell.cellIndex;
-    const rows = Array.from(table.querySelectorAll("tbody tr"));
+    const rows = /** @type {HTMLTableRowElement[]} */ (Array.from(table.querySelectorAll("tbody tr")));
     const curRowPos = rows.indexOf(tr);
     if (curRowPos < 0) return;
 

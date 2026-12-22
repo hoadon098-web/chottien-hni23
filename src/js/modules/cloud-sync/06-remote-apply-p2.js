@@ -50,7 +50,8 @@ export function stampManagerMergedTimestamps(obj, baseObj, nowTs, forceAll, mkOp
       touched = [...BM_ROWS, ...DV_ROWS].some(r => (Number(obj.vals?.[r.key]?.[s]) || 0) !== (Number(base.vals?.[r.key]?.[s]) || 0));
     }
     if (!touched) {
-      const slotCards = (/** @type {unknown} */ arr) => (Array.isArray(arr) ? arr : []).filter(it => it && Number(it.staffIdx) === s);
+      /** @param {unknown} arr */
+      const slotCards = (arr) => (Array.isArray(arr) ? arr : []).filter(it => it && Number(it.staffIdx) === s);
       touched = JSON.stringify(slotCards(obj.cardItems)) !== JSON.stringify(slotCards(base.cardItems));
     }
     if (touched) {

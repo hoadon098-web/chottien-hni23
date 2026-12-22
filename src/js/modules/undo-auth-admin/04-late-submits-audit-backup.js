@@ -20,6 +20,7 @@ import { isAuthenticatedCloudManager } from "./06-staff-code-unlock-p2.js";
 import { firebaseSdk } from "../core/app-globals.js";
 
 // ==================== SỐ GỬI SAU KHÓA SỔ — QL / ADMIN THẤY ĐƯỢC (mục 26) ====================
+/** @param {string} sig */
 export function rememberLateSubmitSentSig(sig) {
   if (!sig) return;
   lateSubmitSent.add(sig);
@@ -35,6 +36,12 @@ export function rememberLateSubmitSentSig(sig) {
 // CHỮ KÝ NỘI DUNG của 1 mục "số gửi sau khóa sổ" (tháng + ngày + phần số NV sở hữu của các ô).
 // Cùng nội dung -> cùng chữ ký trên MỌI máy: QL bấm "Đã xử lý" sẽ lưu chữ ký lên Cloud (lateSubmitsDone),
 // máy QL khác ẩn ngay; máy NV (kể cả máy khác / bản cũ) gửi lại đúng số đó cũng tự bị bỏ qua.
+/**
+ * @param {string} mk
+ * @param {number[]} slotsArr
+ * @param {string} dayPayload
+ * @param {string | number} dk
+ */
 export function lateSubmitContentKey(mk, dk, slotsArr, dayPayload) {
   try {
     const d = extractDayForCloud(typeof dayPayload === "string" ? JSON.parse(dayPayload) : dayPayload);
@@ -44,6 +51,7 @@ export function lateSubmitContentKey(mk, dk, slotsArr, dayPayload) {
     return `ls_${mk}_${String(dk)}_${slots.map(s => s + 1).join("-")}_${sha256Hex(body).slice(0, 20)}`;
   } catch { return ""; }
 }
+/** @param {HniLateSubmit} it */
 export function lateSubmitItemContentKey(it) {
   if (!it || typeof it.payload !== "string") return "";
   if (typeof it.__ck === "string") return it.__ck;
@@ -56,6 +64,7 @@ export function lateSubmitItemContentKey(it) {
 // Số NV gửi đúng lúc khóa (máy Quản lý chưa kịp nhận) KHÔNG bị xóa mất nữa: được chép vào
 // danh sách "📨 Số NV gửi sau khóa sổ" rồi mới gỡ khỏi dayStaff.
 // seenSlotMergedAt: mốc slotMergedAt của bản ngày trên máy QL lúc bấm khóa (trước khi đóng dấu mới).
+/** @param {HniStaffSlotNode | null} node @param {HniDay} lockedDayObj @param {number} slot @param {number} seenTs */
 export function isStaffSlotNodeMergedIntoDay(node, lockedDayObj, slot, seenTs) {
   if (!node || typeof node.payload !== "string") return true;
   const nodeTs = Math.round(Number(node.updatedAt) || 0);
@@ -69,6 +78,14 @@ export function isStaffSlotNodeMergedIntoDay(node, lockedDayObj, slot, seenTs) {
     return false;
   }
 }
+/**
+ * @param {string} storeId
+ * @param {string} mk
+ * @param {string} dk
+ * @param {HniDay} lockedDayObj
+ * @param {Record<string, unknown>} seenSlotMergedAt
+ * @param {string} [reasonOpt]
+ */
 export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, seenSlotMergedAt, reasonOpt) {
   if (!fbDb || !cloudUser || !cloudUser.email) return { removed: 0, rescued: 0 };
   const dayPath = `stores/${storeId}/months/${mk}/dayStaff/${dk}`;
@@ -76,7 +93,7 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
   await Promise.all(Array.from({ length: 9 }, async (_, s) => {
     const ks = String(s);
     const seenTs = Math.round(Number(seenSlotMergedAt?.[ks]) || 0);
-    let keepNode = null;
+    /** @type {HniStaffSlotNode | null} */ let keepNode = null;
     let res;
     try {
       res = await fbDb.ref(`${dayPath}/${ks}`).transaction(cur => {
@@ -145,6 +162,7 @@ export function stopLateSubmitWatcher() {
   setLateSubDoneRef(null); setLateSubDoneKeys(new Set()); setLateSubDoneLoaded(false);
   renderLateSubmitChip();
 }
+/** @param {string} k @param {HniLateSubmit} it */
 export function isLateSubmitItemDone(k, it) {
   if (lateSubDoneKeys.has(k)) return true;
   const ck = lateSubmitItemContentKey(it);
@@ -160,6 +178,7 @@ export function sweepDoneLateSubmits() {
     try { fbDb.ref(`stores/${storeId}/lateSubmits/${k}`).remove().catch(() => {}); } catch (e) { swallow(e, "04-late-submits-audit-backup:201"); }
   });
 }
+/** @param {string} storeId */
 export function startLateSubmitWatcher(storeId) {
   stopLateSubmitWatcher();
   const r = getCloudRole();
@@ -171,7 +190,7 @@ export function startLateSubmitWatcher(storeId) {
     setLateSubDoneLoaded(true);
     // Dọn chữ ký quá cũ cho gọn (chỉ cần nhớ ~4 tháng).
     try {
-      const oldCut = (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now()) - LATE_SUB_DONE_KEEP_MS;
+      const oldCut = getCloudNowMs() - LATE_SUB_DONE_KEEP_MS;
       Object.keys(v || {}).forEach(k => {
         if ((Number(v[k] && v[k].ts) || 0) > 0 && Number(v[k].ts) < oldCut) fbDb.ref(`stores/${storeId}/lateSubmitsDone/${k}`).remove().catch(() => {});
       });
@@ -186,6 +205,7 @@ export function startLateSubmitWatcher(storeId) {
 }
 // V18.5: mục có số NV GIỐNG HỆT số trong ngày đã khóa trên máy QL = không có gì để xử lý -> ẩn
 // (máy NV bản cũ có thể đã gửi nhầm khi mất mốc đồng bộ dù NV không sửa gì).
+/** @param {HniLateSubmit} it */
 export function isLateSubmitSameAsLockedDay(it) {
   try {
     if (!it || typeof it.payload !== "string") return false;
@@ -204,8 +224,8 @@ export function visibleLateSubmitKeys() {
 }
 export function renderLateSubmitChip() {
   let el = document.getElementById("lateSubmitChip");
-  const canShow = (typeof isAuthenticatedCloudManager === "function" ? isAuthenticatedCloudManager() : false)
-    && !(typeof isStaffCloudAccount === "function" && isStaffCloudAccount());
+  const canShow = isAuthenticatedCloudManager()
+    && !(isStaffCloudAccount());
   const n = canShow ? visibleLateSubmitKeys().length : 0;
   if (!n) {
     if (el) el.remove();
@@ -229,6 +249,7 @@ export function renderLateSubmitChip() {
 }
 
 // ==================== NHẬT KÝ THAO TÁC (Cloud, chỉ thêm, không sửa / xóa được) ====================
+/** @param {string} action @param {string} detail */
 export function auditLog(action, detail) {
   try {
     if (!fbDb || !cloudUser || !cloudUser.email || managerPreviewStaffMode || !firebaseSdk()) return;
@@ -243,6 +264,13 @@ export function auditLog(action, detail) {
   } catch (err) { console.warn("auditLog", err); }
 }
 
+/**
+ * @param {string} id
+ * @param {string} title
+ * @param {string} bodyHtml
+ * @param {number} maxW
+ * @param {() => void} [onClose]
+ */
 export function openV751Modal(id, title, bodyHtml, maxW, onClose) {
   let bd = document.getElementById(id);
   if (!bd) {
@@ -277,10 +305,12 @@ export function openV751Modal(id, title, bodyHtml, maxW, onClose) {
 }
 
 // ==================== SAO LƯU CLOUD TỰ ĐỘNG MỖI NGÀY (giữ 7 bản) ====================
+/** @param {number} [d] */
 export function localDateKey(d) {
   return vnDateParts(d != null ? d : getCloudNowMs()).isoDate;
 }
 // chữ ký nội dung bản sao lưu — ngày không đổi số liệu thì không ghi thêm 1 bản ~MB y hệt vào Firebase.
+/** @param {string} str */
 export async function backupPayloadSig(str) {
   try {
     if (typeof crypto !== "undefined" && crypto.subtle && typeof TextEncoder !== "undefined") {

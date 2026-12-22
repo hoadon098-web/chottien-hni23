@@ -171,6 +171,7 @@ export function onCalMonthYearChange() {
   renderCalendarGrid();
 }
 
+/** @param {number} delta */
 export function shiftCalMonth(delta) {
   flushActiveInputBeforeAction();
   let m = currentMonth + delta;
@@ -204,6 +205,7 @@ export function jumpToToday() {
   selectCalendarDay(vn.day);
 }
 
+/** @param {number} dayNum */
 export function selectCalendarDay(dayNum) {
   const dN = parseStrictIntIndex(dayNum);
   const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
@@ -248,6 +250,7 @@ export function renderCalendarGrid() {
   setHtml(grid, html);
 }
 
+/** @param {string} t @param {boolean} [skipHistory] */
 export function switchTab(t, skipHistory) {
   if (typeof t !== "string") return;
   let nextTab = "";
@@ -271,7 +274,7 @@ export function switchTab(t, skipHistory) {
     }
   }
   setCurrentTab(nextTab); renderTabs(); emitSignal("render");
-  try { if (typeof pingDeviceStatusNow === "function") pingDeviceStatusNow(); } catch (e) { swallow(e, "02-render-views:273"); }
+  try { pingDeviceStatusNow(); } catch (e) { swallow(e, "02-render-views:273"); }
 }
 
 export function goBackTab() {
@@ -296,6 +299,7 @@ export function toggleZeroPaymentRows() {
   emitSignal("render");
 }
 
+/** @param {number} dayNum @param {number} sIdx */
 export function hasStaffDayData(dayNum, sIdx) {
   const dN = parseStrictIntIndex(dayNum), sN = parseStrictIntIndex(sIdx);
   if (!Number.isInteger(dN) || dN < 1 || dN > 31 || !Number.isInteger(sN) || sN < 0 || sN > 8) return false;
@@ -321,6 +325,7 @@ export function hasStaffDayData(dayNum, sIdx) {
   return false;
 }
 
+/** @param {number} dayNum */
 export function getVisibleStaffIndices(dayNum) {
   const m = ensureMonth();
   // Tài khoản NV quầy CHỈ thấy cột của chính mình (sau khi nhập đúng Mã NV); chưa xác nhận Mã NV -> không thấy cột nào
@@ -337,6 +342,7 @@ export function getVisibleStaffIndices(dayNum) {
   return indices;
 }
 
+/** @param {"bm" | "dv"} groupKey */
 export function togglePaymentGroup(groupKey) {
   expandPaymentGroups[groupKey] = !expandPaymentGroups[groupKey];
   emitSignal("render");
@@ -370,6 +376,7 @@ export function layoutSec2Grid() {
   grid.style.marginLeft = grid.style.marginRight = "auto";
   grid.dataset.cols = String(cols);
 }
+/** @param {HTMLElement} el */
 export function watchSec2GridWidth(el) {
   if (typeof ResizeObserver === "undefined" || !el || el === sec2ObservedEl) return;
   if (!sec2ResizeObs) {
@@ -385,10 +392,11 @@ export function watchSec2GridWidth(el) {
   sec2ResizeObs.observe(el);
 }
 
+/** @param {HTMLElement} app */
 export function applySoftUiPolish(app) {
   if (!app) return;
   // Mờ các ô tổng bằng 0
-  app.querySelectorAll("td").forEach(td => {
+  app.querySelectorAll("td").forEach((td) => {
     if (td.children.length) return;
     const t = td.textContent.trim();
     td.classList.toggle("is-zero", t === "0" || t === "0 đ" || t === "0đ");

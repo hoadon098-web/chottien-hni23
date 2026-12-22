@@ -81,10 +81,10 @@ export function clearWebBrowserCacheOnSignOut() {
         lsRemove(k);
       }
     });
-    if (typeof LOCAL_STORAGE_META_KEY !== "undefined") lsRemove(LOCAL_STORAGE_META_KEY);
-    if (typeof HNI_GATEWAY_PUBLIC_KEY !== "undefined") lsRemove(HNI_GATEWAY_PUBLIC_KEY);
+    lsRemove(LOCAL_STORAGE_META_KEY);
+    lsRemove(HNI_GATEWAY_PUBLIC_KEY);
     clearPersistedCloudBaseMap();
-    if (typeof idbClearAllRecords === "function" && typeof indexedDB !== "undefined" && indexedDB) {
+    if (typeof indexedDB !== "undefined" && indexedDB) {
       idbClearAllRecords().catch(() => {});
     }
   } catch (e) { swallow(e, "05-login-gate-signout:409"); }
@@ -134,8 +134,8 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
     detachCloudListeners();
     stopAccountWatchers();
     try {
-      if (typeof stopActiveDevicesWatcher === "function") stopActiveDevicesWatcher();
-      if (typeof stopLateSubmitWatcher === "function") stopLateSubmitWatcher();
+      stopActiveDevicesWatcher();
+      stopLateSubmitWatcher();
       await Promise.race([Promise.resolve(stopDeviceStatusReporter()), new Promise(r => setTimeout(r, 1200))]);
     } catch (e) { swallow(e, "05-login-gate-signout:456"); }
     try {
@@ -165,7 +165,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
     // đăng xuất thì thoát luôn chế độ "QL làm thay NV" (trước đây người đăng nhập sau vẫn bị kẹt ở giao diện làm thay).
     if (typeof managerActAsStaffSlot !== "undefined" && managerActAsStaffSlot >= 0) {
       setManagerActAsStaffSlot(-1);
-      try { if (typeof renderActAsBanner === "function") renderActAsBanner(); } catch (e) { swallow(e, "05-login-gate-signout:484"); }
+      try { renderActAsBanner(); } catch (e) { swallow(e, "05-login-gate-signout:484"); }
     }
     setCloudUser(null);
     setCloudConnected(false);
@@ -212,7 +212,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
  * @param {string} staffName
  */
 export async function autoSignOutPersonalStaffAfterPrint(staffName) {
-  if (typeof isPinnedPersonalStaffAccount !== "function" || !isPinnedPersonalStaffAccount()) return false;
+  if (!isPinnedPersonalStaffAccount()) return false;
   try {
     const askBd = document.getElementById("askPrintSlipModal");
     if (askBd) askBd.classList.remove("open");

@@ -29,8 +29,10 @@ let centerTab = "conflicts";
 const storeIdNow = () => { try { return getCloudStoreId(getSavedCloudConfig()) || ""; } catch { return ""; } };
 const canUseCloud = () => !!(fbDb && cloudUser && !managerPreviewStaffMode);
 const isManagerLike = () => { try { return !isStaffCloudAccount(); } catch { return false; } };
-const vnTime = (/** @type {number | string} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
-const dayLabel = (/** @type {string} */ mk, /** @type {string} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
+/** @param {number | string} ts */
+const vnTime = (ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+/** @param {string} mk @param {string} dk */
+const dayLabel = (mk, dk) => `${dk}/${String(mk || "").slice(5)}`;
 /**
  * @param {string | number} mk
  * @param {string | number} dk
@@ -146,7 +148,7 @@ export function conflictRowsFor(rec) {
   const cur = extractDayForCloud(liveDay(rec.mk, rec.dk) || {});
   if (rec.kind === "conflict") return (rec.cells || []).map((/** @type {HniDayCell} */ c) => ({ c, now: readDayCell(cur, c), a: c.mine, b: c.cloud }));
   if (!rec.day) return [];
-  return diffDayCells(cur, rec.day).filter(c => c.t !== "lock").slice(0, 80).map(c => ({ c, now: c.from, a: c.to, b: /** @type {any} */ (null) }));
+  return diffDayCells(cur, rec.day).filter(c => c.t !== "lock").slice(0, 80).map(c => ({ c, now: c.from, a: c.to, b: /** @type {unknown} */ (null) }));
 }
 
 /**
@@ -160,13 +162,14 @@ function renderRecord(rec, idx) {
   const who = rec.who ? escXml(displayLoginName(rec.who)) : "máy này";
   const labelA = rec.kind === "conflict" ? `Số máy ${who}` : "Bản đã cất";
   const labelB = "Số máy khác (Cloud)";
-  const opt = (/** @type {number} */ ri, /** @type {string} */ side, /** @type {string} */ label, /** @type {HniDayCell} */ c, /** @type {any} */ val, /** @type {any} */ cur) => {
+  /** @param {number} ri @param {string} side @param {string} label @param {HniDayCell} c @param {unknown} val @param {unknown} cur */
+  const opt = (ri, side, label, c, val, cur) => {
     const isCur = val === cur;
     const act = isCur ? `<span class="cf-cur">✓ đang dùng</span>`
       : (locked ? "" : `<button type="button" class="btn-white btn-sm" data-act-click="applyConflictCell(${idx}, ${ri}, '${side}')">Dùng số này</button>`);
     return `<div class="cf-opt${isCur ? " is-cur" : ""}"><small>${label}</small><b>${escXml(formatDayCellValue(c, val))}</b>${act}</div>`;
   };
-  const body = rows.length ? rows.map((/** @type {{ c: HniDayCell, now: any, a: any, b: any }} */ r, /** @type {any} */ ri) => `<div class="cf-row">
+  const body = rows.length ? rows.map((/** @type {{ c: HniDayCell, now: unknown, a: unknown, b: unknown }} */ r, /** @type {any} */ ri) => `<div class="cf-row">
       <div class="cf-row-label"><b>${escXml(describeDayCell(r.c, names))}</b><span>Hiện tại: <b>${escXml(formatDayCellValue(r.c, r.now))}</b></span></div>
       <div class="cf-opts">${opt(ri, "a", labelA, r.c, r.a, r.now)}${rec.kind === "conflict" ? opt(ri, "b", labelB, r.c, r.b, r.now) : ""}</div>
     </div>`).join("") : `<p class="cf-empty">Không còn ô nào khác với số hiện tại.</p>`;
@@ -213,7 +216,7 @@ export function renderConflictCenter() {
  * @param {string | number} mk
  * @param {string} dk
  * @param {HniDayCell} c
- * @param {any} value
+ * @param {unknown} value
  * @param {string} why
  */
 function setDayCellAndSave(mk, dk, c, value, why) {

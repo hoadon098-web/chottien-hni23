@@ -23,6 +23,7 @@ import { focusByFid, safeRenderApp } from "./04-data-mutations-p2.js";
 import { resolveCalcInput } from "./05-money-calc-input.js";
 import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
 
+/** @param {number} day @param {string} key @param {number} sIdx @param {number | string} val @param {HTMLInputElement} el */
 export async function updVal(day, key, sIdx, val, el) {
   const dayN = parseStrictIntIndex(day), sN = parseStrictIntIndex(sIdx);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31 || !Number.isInteger(sN) || sN < 0 || sN > 8) return;
@@ -109,7 +110,7 @@ export async function updVal(day, key, sIdx, val, el) {
       const mAfter = ensureMonth();
       d = (mAfter && mAfter.days && hasOwn(mAfter.days, String(dayN))) ? mAfter.days[dayN] : null;
       if (!d || !d.vals || !Array.isArray(d.vals[key])) { setPendingFocusFid(null); restoreElOnAbort(); renderApp(); return; }
-      if (!Array.isArray(d.ckClaims) || d.ckClaims.length !== 9) d.ckClaims = Array.from({ length: 9 }, () => []);
+      if (!Array.isArray(d.ckClaims) || d.ckClaims.length !== 9) d.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
       ckClaimsReset = (Array.isArray(d.ckClaims[sN]) && d.ckClaims[sN].length) ? d.ckClaims[sN].length : 0;
     }
   }
@@ -134,11 +135,12 @@ export async function updVal(day, key, sIdx, val, el) {
   }
   d.splitBM = null; d.splitDV = null;
   const mergeInv = invalidateMergeSplitIfInRange(mNow, dayN);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(targetMk, dayN, sN);
   }
   saveDB(mergeInv ? [`${targetMk}/day/${dayN}`, `${targetMk}/meta`] : `${targetMk}/day/${dayN}`); safeRenderApp();
 }
+/** @param {number | string} val */
 export function parseDenomQtyInput(val) {
   if (typeof val === "number") {
     if (!Number.isFinite(val)) {
@@ -190,6 +192,7 @@ export function parseDenomQtyInput(val) {
   const q = Math.max(0, rawCnt);
   return { qty: q === 0 ? 0 : q, warned: false };
 }
+/** @param {number} day @param {number} sIdx @param {number} dIdx @param {number | string} val */
 export function updStaffDenom(day, sIdx, dIdx, val) {
   const dayN = parseStrictIntIndex(day), sN = parseStrictIntIndex(sIdx), dN = parseStrictIntIndex(dIdx);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31 || !Number.isInteger(sN) || sN < 0 || sN > 8 || !Number.isInteger(dN) || dN < 0 || dN > 8) return;
@@ -225,12 +228,13 @@ export function updStaffDenom(day, sIdx, dIdx, val) {
   dRec.staffDenoms[sN][dN] = newCnt;
   dRec.splitBM = null; dRec.splitDV = null;
   const mergeInv = invalidateMergeSplitIfInRange(m, dayN);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayN, sN);
   }
   const mk = getMonthKey();
   saveDB(mergeInv ? [`${mk}/day/${dayN}`, `${mk}/meta`] : `${mk}/day/${dayN}`); safeRenderApp();
 }
+/** @param {number} day @param {number} sIdx @param {number | string} val */
 export function updStaffNote(day, sIdx, val) {
   const dayN = parseStrictIntIndex(day), sN = parseStrictIntIndex(sIdx);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31 || !Number.isInteger(sN) || sN < 0 || sN > 8) return;
@@ -258,13 +262,14 @@ export function updStaffNote(day, sIdx, val) {
   d.staffNotes[sN] = nextVal;
   const snippet = nextVal.trim().replace(/\s+/g, " ").slice(0, 60);
   addDayActivityLog(dayN, snippet ? `📝 [Ghi chú NV] ${stName}: ${snippet}` : `📝 [Xóa ghi chú NV] ${stName}`);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayN, sN);
   }
   saveDB(`${getMonthKey()}/day/${dayN}`);
   safeRenderApp();
 }
 
+/** @param {number} day */
 export function appendStaffNotesToManagerNote(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
@@ -294,6 +299,7 @@ export function appendStaffNotesToManagerNote(day) {
   showQuickToast("📋 Đã chép tổng hợp ghi chú nhân viên vào Ghi chú cuối ca!");
 }
 
+/** @param {number} day @param {number} sIdx */
 export async function clearStaffDenoms(day, sIdx) {
   const dayN = parseStrictIntIndex(day), sN = parseStrictIntIndex(sIdx);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31 || !Number.isInteger(sN) || sN < 0 || sN > 8) return;
@@ -326,7 +332,7 @@ export async function clearStaffDenoms(day, sIdx) {
   d2.splitBM = null;
   d2.splitDV = null;
   const mergeInv = invalidateMergeSplitIfInRange(m2, dayN);
-  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) && typeof clearCloudStaffSlotOverlay === "function") {
+  if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(targetMk, dayN, sN);
   }
   saveDB(mergeInv ? [`${targetMk}/day/${dayN}`, `${targetMk}/meta`] : `${targetMk}/day/${dayN}`);
@@ -341,12 +347,11 @@ export function consumePendingFocusIfNoRender() {
   focusByFid(fid);
 }
 
+/** @param {number} day */
 export function blockIfDayLockedUI(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;
   if (!isDayLocked(dayN)) return false;
-  if (typeof showQuickToast === "function") {
-    showQuickToast(`🔒 Ngày ${dayN} đang khóa sổ — bấm [🔓 Mở khóa để sửa] để chỉnh sửa!`);
-  }
+  showQuickToast(`🔒 Ngày ${dayN} đang khóa sổ — bấm [🔓 Mở khóa để sửa] để chỉnh sửa!`);
   return true;
 }

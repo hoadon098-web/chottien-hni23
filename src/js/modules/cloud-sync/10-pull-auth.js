@@ -32,9 +32,9 @@ export async function pushAllLocalToCloud() {
   const nowTs = getCloudNowMs();
   const srvTs = getCloudServerTimestamp();
   const who = cloudUser.email || "user";
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const updates = {};
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, { metaObj: ReturnType<typeof extractMonthMetaForCloud>, days: Record<string, HniDay>, deletedDks: string[] }>} */
   const projByMonth = {};
 
   Object.keys(db || {}).forEach(mk => {
@@ -114,13 +114,13 @@ export async function pushAllLocalToCloud() {
     if (pm && pm.metaObj) {
       clearPendingDirtyMetaMonth(pmk);
       deleteRecentlyResetMetaBase(pmk);
-      if (typeof getMetaPseudoBase === "function" && getMetaPseudoBase(pmk)) setMetaPseudoBase(pmk, null);
+      if (getMetaPseudoBase(pmk)) setMetaPseudoBase(pmk, null);
     }
     if (cloudRemoteDayStaffCache[pmk]) delete cloudRemoteDayStaffCache[pmk];
     if (cloudRemoteDaySharedCache[pmk]) delete cloudRemoteDaySharedCache[pmk];
   });
   persistDbToLocalStorage();
-  if (!isRealStaffAccount() && typeof syncStaffProjectionsForMonthDays === "function") {
+  if (!isRealStaffAccount()) {
     for (const pmk of Object.keys(projByMonth)) {
       const pm = projByMonth[pmk];
       if (pm.metaObj || Object.keys(pm.days).length || pm.deletedDks.length) {
@@ -135,7 +135,8 @@ export async function pushAllLocalToCloud() {
   updateCloudStatusUI();
 }
 
-const isDeniedErr = (/** @type {{ message?: string } | null} */ e) => /permission_denied/i.test(String(e && e.message ? e.message : e || ""));
+/** @param {{ message?: string } | null} e */
+const isDeniedErr = (e) => /permission_denied/i.test(String(e && e.message ? e.message : e || ""));
 
 /**
  * Đọc 1 nhánh; bị Rules chặn thì trả null và gọi onDenied, lỗi khác (mạng) thì ném ra.
@@ -224,7 +225,8 @@ export async function readCloudMonths(storeId, monthKeys, withSecurity) {
   const mks = Array.from(new Set(monthKeys)).filter(isValidMonthKey);
   const nowMs = getCloudNowMs();
   let denied = false;
-  const readMonth = async (/** @type {string} */ mk) => {
+  /** @param {string} mk */
+  const readMonth = async (mk) => {
     if (isStaff) return readStaffMonthProjection(storeId, mk, nowMs, () => { denied = true; });
     try { return await readManagerMonth(storeId, mk); } catch (e) {
       if (!isDeniedErr(e)) throw e;
@@ -285,7 +287,7 @@ export async function readCloudStoreBranches(storeId, opts) {
     mkSet.add(vnDateParts(nowMs).mk);
     if (isValidMonthKey(getMonthKey())) mkSet.add(getMonthKey());
 
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const projMonths = {};
     let projPermDeniedCount = 0;
     const mks = Array.from(mkSet).filter(isValidMonthKey).sort();
@@ -314,7 +316,7 @@ export async function readCloudStoreBranches(storeId, opts) {
         q = q.orderByKey().startAt(startMk);
       }
       const rawLegacy = (await q.once("value")).val();
-      out.months = (typeof scrubLegacyMonthsForStaff === "function") ? scrubLegacyMonthsForStaff(rawLegacy) : rawLegacy;
+      out.months = scrubLegacyMonthsForStaff(rawLegacy);
       out.queriedMonths = mks;
       out.minQueriedMk = startMk;
       out.anyCloudMonth = !!(out.months && typeof out.months === "object" && Object.keys(out.months).length);
@@ -350,8 +352,8 @@ export async function readCloudStoreBranches(storeId, opts) {
     out.minQueriedMk = startMk;
     if (recentOnly) {
       const extraMks = Array.from(new Set([
-        ...(typeof readPendingPruneMonths === "function" ? readPendingPruneMonths() : []),
-        ...(typeof readPendingResetMonths === "function" ? readPendingResetMonths() : [])
+        ...readPendingPruneMonths(),
+        ...readPendingResetMonths()
       ])).filter(mk => isValidMonthKey(mk) && (!startMk || mk < startMk));
       for (const emk of extraMks) {
         try {

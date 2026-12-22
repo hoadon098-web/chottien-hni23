@@ -12,6 +12,7 @@ let blockedCount = 0;
 
 export function getBlockedHtmlCount() { return blockedCount; }
 
+/** @param {DocumentFragment} root */
 function sanitizeTree(root) {
   let removed = 0;
   for (const el of Array.from(root.querySelectorAll("*"))) {
@@ -20,12 +21,14 @@ function sanitizeTree(root) {
     for (const a of Array.from(el.attributes)) {
       if (isUnsafeHtmlAttr(a.name, a.value)) { el.removeAttribute(a.name); removed++; }
     }
-    if (el.localName === "template" && el.content) removed += sanitizeTree(el.content);
+    const tpl = /** @type {HTMLTemplateElement} */ (el);
+    if (el.localName === "template" && tpl.content) removed += sanitizeTree(tpl.content);
   }
   return removed;
 }
 
 // Trả về DocumentFragment đã lọc, hoặc null nếu môi trường không có <template> (kiểm thử Node dùng DOM giả).
+/** @param {string} markup @param {Element} el */
 function parseSafeFragment(el, markup) {
   if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
   const t = document.createElement("template");
@@ -44,6 +47,7 @@ function parseSafeFragment(el, markup) {
   return frag;
 }
 
+/** @param {HTMLElement | HTMLDivElement | Element} el @param {string} markup */
 export function setHtml(el, markup) {
   if (!el) return;
   const s = markup == null ? "" : String(markup);
@@ -55,6 +59,7 @@ export function setHtml(el, markup) {
   el.innerHTML = s;
 }
 
+/** @param {HTMLElement} el @param {string} markup */
 export function appendHtml(el, markup) {
   if (!el) return;
   const s = markup == null ? "" : String(markup);

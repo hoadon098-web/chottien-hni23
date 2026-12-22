@@ -48,12 +48,13 @@ export const DATE_DETECT_COL_A_RE = /^\s*["']?(\d{1,2})[\/\-](\d{1,2})[\/\-](20\
 
 /**
  * Tự động dò ngày/tháng/năm của báo cáo từ nội dung hoặc tên file.
- * @param {any} lines
+ * @param {unknown} lines
  * @param {unknown} [fileName]
  * @returns {{ day: number, month: number, year: number, source: string, isRange: boolean, fromDate?: DMY, toDate?: DMY } | null}
  */
 export function detectReportDateFromText(lines, fileName) {
-  const isValidDMY = (/** @type {number} */ d, /** @type {number} */ m, /** @type {number} */ y) => {
+  /** @param {number} d @param {number} m @param {number} y */
+  const isValidDMY = (d, m, y) => {
     if (y < 2020 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return false;
     const dt = new Date(y, m - 1, d);
     return dt.getFullYear() === y && (dt.getMonth() + 1) === m && dt.getDate() === d;
@@ -61,7 +62,8 @@ export function detectReportDateFromText(lines, fileName) {
   const allLines = Array.isArray(lines) ? lines : [];
   const topLines = allLines.slice(0, 80);
   const printHeaderRe = DATE_DETECT_PRINT_HEADER_RE;
-  const maskChungTu = (/** @type {unknown} */ str) => String(str || "")
+  /** @param {unknown} str */
+  const maskChungTu = (str) => String(str || "")
     .replace(DATE_DETECT_MASK_CHUNGTU_RE1, " chung_tu ")
     .replace(DATE_DETECT_MASK_CHUNGTU_RE2, " chung_tu ");
   const reOneLineRange = DATE_DETECT_ONE_LINE_RANGE_RE;

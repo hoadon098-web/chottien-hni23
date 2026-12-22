@@ -2,7 +2,7 @@
 import { getDayStaffName } from "./day-staff.js";
 import { splitStaffNoteParts } from "./format-vn.js";
 
-/** @param {any} m @param {number} dayNum @param {any} d @param {number} [onlySlot] */
+/** @param {unknown} m @param {number} dayNum @param {any} d @param {number} [onlySlot] */
 export function buildDayNoteSummary(m, dayNum, d, onlySlot) {
   const dd = (d && typeof d === "object") ? d : {};
   /** @type {{ s: number, name: string, diff: number, text: string }[]} */

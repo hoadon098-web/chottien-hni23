@@ -2,7 +2,9 @@
 import { isBccsPipeHeaderStr, isReportSummaryRow, parseNumberVN, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
 import { HD098_QTY1_NAMES, stripXmlControlChars } from "./00-reports-core-helpers.js";
 
+/** @param {string[]} lines */
 export function buildHd098FromLines(lines) {
+  /** @param {string} [s] */
   const norm = s => stripAccentsVN(stripXmlControlChars(s)).replace(/\s+/g, " ").trim();
   const rowsArr = (lines || []).map(l => splitReportLine(l));
   let hIdx = -1, col = null;
@@ -31,6 +33,7 @@ export function buildHd098FromLines(lines) {
   }
   if (fromD || toD) period = (fromD && toD && fromD !== toD) ? `${fromD} - ${toD}` : (toD || fromD);
 
+  /** @param {string} [s] */
   const cleanHdrNorm = s => norm(s).replace(/[:\-–—.,;\s]+$/g, "").trim();
 
   let hasDvParent = false;
@@ -40,12 +43,14 @@ export function buildHd098FromLines(lines) {
     if (cleanHdrNorm(r[0]) === "ctv/dl lam dich vu") { hasDvParent = true; break; }
   }
 
+  /** @param {string} [tClean] */
   const isKnownSiblingLevel2 = (tClean) => {
     if (!tClean || tClean === "ctv/dl lam dich vu") return false;
     if (tClean.includes("bankplus")) return true;
     if (tClean.includes("ngoai 098")) return true;
     if (tClean.includes("chuyen chu quyen") && tClean.includes("khong cap sim")) return true;
     if (tClean.includes("thiet bi vien thong") || tClean.includes("thiet bi dau cuoi")) return true;
+    /** @param {string} p */
     const hasPfx = (p) => tClean === p || tClean.startsWith(p + " ") || tClean.startsWith(p + "(") || tClean.startsWith(p + "-") || tClean.startsWith(p + "/");
     if (tClean.startsWith("ban phu kien")) return true;
     const siblingServiceDomains = [
@@ -72,6 +77,7 @@ export function buildHd098FromLines(lines) {
     }
     return false;
   };
+  /** @param {string[]} [r] @param {string} [first] @param {string} [tClean] */
   const isStaffBlockBoundaryRow = (r, first, tClean) => {
     if (!r) return true;
     if (first.includes("|") || isBccsPipeHeaderStr(first)) return true;
@@ -83,15 +89,20 @@ export function buildHd098FromLines(lines) {
   };
 
   const groups = new Map();
-  const catOrder = [];
+  /** @type {string[]} */ const catOrder = [];
   let curCat = "", parent = "";
-  let totalReport = null, dvTotal = 0, dvHasSubtotal = false, dvAllHaveSubtotal = true;
-  let staffTargetAmt = null;
-  let dvTargetAmt = null, dvSeenAmt = 0, dvSeenItems = 0, dvSubcatHasNumAmt = null;
+  let /** @type {number} */ totalReport = null, dvTotal = 0, dvHasSubtotal = false, dvAllHaveSubtotal = true;
+  /** @type {number | null} */ let staffTargetAmt = null;
+  /** @type {number | null} */
+  let dvTargetAmt = null;
+  let dvSeenAmt = 0, dvSeenItems = 0;
+  /** @type {boolean | null} */
+  let dvSubcatHasNumAmt = null;
   const resetDvBlock = () => {
     parent = ""; curCat = "";
     dvTargetAmt = null; dvSeenAmt = 0; dvSeenItems = 0; dvSubcatHasNumAmt = null;
   };
+  /** @param {number} hdrIdx @param {boolean} nextIsSubCat @param {number} targetAmt */
   const evalTargetReturn = (hdrIdx, nextIsSubCat, targetAmt) => {
     let blockEnd = rowsArr.length;
     for (let k = hdrIdx + 1; k < rowsArr.length; k++) {
@@ -180,6 +191,7 @@ export function buildHd098FromLines(lines) {
   return { rows, period, totalReport };
 }
 // Duyệt các dòng sau tiêu đề: nhận nhóm hàng / mặt hàng, cộng số lượng tiền theo nhóm, theo dõi khối dịch vụ và dòng tổng.
+/** @param {HniHd098ScanCtx} hx */
 export function scanHd098ItemRows(hx) {
   for (let i = hx.hIdx + 1; i < hx.rowsArr.length; i++) {
     const r = hx.rowsArr[i];
@@ -222,7 +234,7 @@ export function scanHd098ItemRows(hx) {
       if (hx.parent === "dv") {
         let nextR = null;
         for (let j = i + 1; j < hx.rowsArr.length; j++) {
-          if (hx.rowsArr[j].some(x => stripXmlControlChars(x).trim())) { nextR = hx.rowsArr[j]; break; }
+          if (hx.rowsArr[j].some((x) => stripXmlControlChars(x).trim())) { nextR = hx.rowsArr[j]; break; }
         }
         const nextCode = nextR ? stripXmlControlChars(nextR[hx.col.code]).trim() : "";
         const nextFirst = nextR ? stripXmlControlChars(nextR[0]).trim() : "";

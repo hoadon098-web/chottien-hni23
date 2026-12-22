@@ -23,11 +23,13 @@ export const HD098_CRC_TABLE = (() => {
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; }
   return t;
 })();
+/** @param {Uint8Array<ArrayBuffer>} bytes */
 export function hd098Crc32(bytes) {
   let c = 0xFFFFFFFF;
   for (let i = 0; i < bytes.length; i++) c = HD098_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
+/** @param {string[][]} entries */
 export function hd098ZipStore(entries) {
   const enc = new TextEncoder();
   const chunks = [], central = [];
@@ -59,10 +61,13 @@ export function hd098ZipStore(entries) {
   return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 
+/** @param {HniHd098Row[]} rows */
 export function buildHd098XlsxBlob(rows) {
   const stripCtrl = stripXmlControlChars;
+  /** @param {string} s */
   const esc = s => stripCtrl(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const ss = [], ssIdx = new Map();
+  const /** @type {string[]} */ ss = [], ssIdx = new Map();
+  /** @param {string} s */
   const si = (s) => { s = stripCtrl(s); if (!ssIdx.has(s)) { ssIdx.set(s, ss.length); ss.push(s); } return ssIdx.get(s); };
   const headers = ["Tên Sản phẩm", "Đơn vị tính", "Số lượng", "Đơn giá chưa VAT", "Thành tiền chưa VAT", "Thuế suất", "Tiền thuế", "Thành tiền có VAT"];
   const hStyles = [8, 7, 8, 1, 1, 1, 1, 8];
@@ -103,6 +108,12 @@ export function buildHd098XlsxBlob(rows) {
 }
 
 // Gọi khi QL nạp báo cáo BCCS2 cho ngày: tự lập sẵn dữ liệu Hóa đơn 098 & lưu kèm ngày đó
+/**
+ * @param {number} day
+ * @param {string[]} lines
+ * @param {string} fileName
+ * @param {{ skipSave: boolean }} [opts]
+ */
 export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
   try {
     if (!canStoreHd098()) return null;
@@ -111,7 +122,7 @@ export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
     const m = ensureMonth();
     const d = m.days[day];
     if (!d) return null;
-    d.hd098 = sanitizeHd098Obj({ rows: res.rows, period: res.period, fileName, total: res.totalReport, uploadedAt: (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now()) });
+    d.hd098 = sanitizeHd098Obj({ rows: res.rows, period: res.period, fileName, total: res.totalReport, uploadedAt: getCloudNowMs() });
     if (!(opts && opts.skipSave)) saveDB(`${getMonthKey()}/day/${day}`);
     return d.hd098;
   } catch (err) {
@@ -120,6 +131,7 @@ export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
   }
 }
 
+/** @param {HniHd098Row[]} rows @param {number} dayNum */
 export function downloadHd098Rows(rows, dayNum) {
   if (!rows || !rows.length) return;
   const blob = buildHd098XlsxBlob(rows);
@@ -133,6 +145,7 @@ export function downloadHd098Rows(rows, dayNum) {
   showQuickToast(`📄 Đã tải Hóa đơn 098 ngày ${hd098DayTag(dayNum)} — sẵn sàng up lên hệ thống!`);
 }
 
+/** @param {number} [dayNum] */
 export function downloadHd098ForDay(dayNum) {
   if (blockIfStaffCloudAccount("Tải Hóa đơn 098")) return;
   const h = getHd098Store(dayNum);
@@ -140,6 +153,7 @@ export function downloadHd098ForDay(dayNum) {
   downloadHd098Rows(h.rows, dayNum);
 }
 
+/** @param {number} dayNum */
 export function openHd098Modal(dayNum) {
   if (blockIfStaffCloudAccount("Xem / lập Hóa đơn 098")) return;
   const targetMk = getMonthKey();
@@ -177,6 +191,7 @@ export function closeHd098Modal() {
   if (hd098State) hd098State.targetMk = "";
 }
 
+/** @param {File} file */
 export async function processHd098File(file) {
   if (!file) return;
   const modalEl = document.getElementById("hd098Modal");
@@ -248,6 +263,7 @@ export function renderHd098Preview() {
   if (!wrap) return;
   if (!rows.length) { setHtml(wrap, ""); wrap.style.display = "none"; return; }
   wrap.style.display = "block";
+  /** @param {number} n */
   const f0 = n => fmt(Math.round(n));
   let sumE = 0, sumG = 0, sumH = 0;
   const body = rows.map((g, i) => {
@@ -270,17 +286,20 @@ export function downloadHd098Excel() {
   downloadHd098Rows(hd098State.rows, hd098ModalDay);
 }
 
+/** @param {DragEvent} [e] */
 export function hd098DragOver(e) {
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
   e.preventDefault(); e.stopPropagation();
   e.dataTransfer.dropEffect = "copy";
   document.getElementById("hd098DropZone")?.classList.add("is-dragover");
 }
+/** @param {FocusEvent} [e] */
 export function hd098DragLeave(e) {
   const m = document.getElementById("hd098Modal");
-  if (m && e.relatedTarget && m.contains(e.relatedTarget)) return;
+  if (m && e.relatedTarget && m.contains(/** @type {Node} */ (e.relatedTarget))) return;
   document.getElementById("hd098DropZone")?.classList.remove("is-dragover");
 }
+/** @param {DragEvent} [e] */
 export function hd098Drop(e) {
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
   e.preventDefault(); e.stopPropagation();

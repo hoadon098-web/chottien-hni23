@@ -21,6 +21,7 @@ import { hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
 import { closeManagerReconcileModal, hasAnyExistingDataForReportType, notifyManagerReconcileModalResolved, openManagerReconcileModal } from "./06-import-commit.js";
 import { commitImportPayload } from "./17-import-commit-rows-p2.js";
 
+/** @param {HniImportPayload} payload */
 export function openExtraStaffModal(payload) {
   const targetMk = (payload && payload.targetMk) || getMonthKey();
   const scopedPayload = (payload && payload.targetMk) ? payload : { ...payload, targetMk };
@@ -42,6 +43,7 @@ export function openExtraStaffModal(payload) {
   // Tìm các ô trống ưu tiên (STT 7..9 trước, rồi STT 1..6 chưa cấu hình) và tránh gợi ý trùng cột
   const emptySlots = [];
   const ovMap = (m.days && m.days[day] && m.days[day].dayStaffOverrides) ? m.days[day].dayStaffOverrides : {};
+  /** @param {number} i */
   const isSlotFreeToday = (i) => !isConfiguredSlot(m.staff[i]) && !ovMap[String(i)] && !hasStaffDayData(day, i);
   for (let i = 6; i <= 8; i++) {
     if (isSlotFreeToday(i)) emptySlots.push(i);
@@ -140,6 +142,7 @@ export function closeExtraStaffModal() {
   document.getElementById("extraStaffModal").classList.remove("open");
   notifyExtraStaffModalResolved();
 }
+/** @param {boolean} includeChecked */
 export async function confirmExtraStaffImport(includeChecked) {
   if (!pendingImportState) return;
   if (extraStaffImportBusy) return;
@@ -155,7 +158,7 @@ export async function confirmExtraStaffImport(includeChecked) {
     closeExtraStaffModal();
     return;
   }
-  const selectedExtras = [];
+  /** @type {HniSelectedExtra[]} */ const selectedExtras = [];
   if (includeChecked) {
     const chks = document.querySelectorAll(".extra-staff-chk");
     chks.forEach(chk => {
@@ -242,6 +245,12 @@ export function notifyBccsCcqModalResolved() {
   if (typeof fn === "function") fn();
 }
 
+/**
+ * @param {HniImportPayload} payload
+ * @param {HniSelectedExtra[]} selectedExtras
+ * @param {boolean} saveExtraToConfig
+ * @param {boolean} replaceDayOnlyNames
+ */
 export function routeManagerImportOrReconcile(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames) {
   const m = ensureMonth();
   const d = m.days[payload.day];
@@ -277,9 +286,9 @@ export function applyManagerReconcileSelection() {
     return;
   }
   const okModalSlots = (st.rows || [])
-    .filter(r => r && r.status === "ok" && !r.missingCardDetail && !selectedSlots.includes(r.sIdx))
-    .map(r => r.sIdx);
-  const hasUncheckedDiffs = (st.rows || []).some(r =>
+    .filter((/** @type {HniReconcileRow} */ r) => r && r.status === "ok" && !r.missingCardDetail && !selectedSlots.includes(r.sIdx))
+    .map((/** @type {HniReconcileRow} */ r) => r.sIdx);
+  const hasUncheckedDiffs = (st.rows || []).some((/** @type {HniReconcileRow} */ r) =>
     r && (r.status !== "ok" || r.missingCardDetail) && !selectedSlots.includes(r.sIdx)
   );
   setPendingManagerReconcileState(null);

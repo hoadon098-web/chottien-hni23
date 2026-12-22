@@ -19,6 +19,7 @@ import { fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-repo
 
 // ==================== UPLOAD / PARSE 3 BÁO CÁO OFFLINE ====================
 
+/** @param {number} day @param {string} type */
 export function openUploadModal(day, type) {
   if (isStaffCloudAccount()) {
     const blk = getStaffEditBlockReason(day);
@@ -35,12 +36,14 @@ export function openUploadModal(day, type) {
   }
   if (reportAutoImportTimer) { clearTimeout(reportAutoImportTimer); setReportAutoImportTimer(null); }
   setUploadContext({ day, type, fileName: "", fromFile: false, targetMk: getMonthKey() });
+  /** @type {Record<string, string>} */
   const titles = {
     erp: "1. Nạp Báo cáo ERP (Bán máy → Hàng ERP)",
     card: "2. Nạp Báo cáo Thẻ (Tự lọc 12 Loại thẻ chuẩn ERP & tự ẩn mục chưa phát sinh)",
     bccs: "3. Nạp Báo cáo BCCS2 (Tự lọc 2 nhóm: CTV/ĐL làm dịch vụ & BankPlus)",
     ck_dv: "4. Nạp Báo cáo CK DV (Cộng tổng cột 'Ghi có' — Đối soát Chuyển khoản dịch vụ)"
   };
+  /** @type {Record<string, string>} */
   const descs = {
     erp: "Chọn file .xlsx / .csv / .xls hoặc dán (Ctrl+C → Ctrl+V) bảng từ Excel/PDF. Tự động dò đúng cột [DOANH SỐ BÁN] và nhận diện theo Mã NV 6 số / Tên NV.",
     card: "Chọn file .xlsx / .csv / .xls hoặc dán bảng Báo cáo Thẻ (có cột Mã NV/Tên NV, Loại thẻ và Số tiền).",
@@ -119,6 +122,7 @@ export function closeUploadModal() {
 }
 
 // Pure-JS 100% offline XLSX reader (ZIP Central Directory + DecompressionStream)
+/** @param {Uint8Array<any>} bytes */
 export async function inflateRawBytes(bytes) {
   if (typeof DecompressionStream === "undefined") {
     throw new Error("Trình duyệt không hỗ trợ DecompressionStream. Hãy mở bằng Chrome/Edge bản mới hoặc dán trực tiếp từ Excel.");
@@ -131,6 +135,7 @@ export async function inflateRawBytes(bytes) {
   return new Uint8Array(res);
 }
 
+/** @param {ArrayBuffer} arrayBuffer */
 export async function unzipXlsxEntries(arrayBuffer) {
   const view = new DataView(arrayBuffer);
   const bytes = new Uint8Array(arrayBuffer);
@@ -143,10 +148,12 @@ export async function unzipXlsxEntries(arrayBuffer) {
   const cdCount = view.getUint16(eocd + 10, true);
   const cdOffset = view.getUint32(eocd + 16, true);
   const decoder = new TextDecoder("utf-8");
+  /** @type {Record<string, any>} */
   const files = {};
   const cdByLowName = new Map();
   let pos = cdOffset;
 
+  /** @param {{ lowName: string; method: number; compSize: number; localOffset: number }} entry */
   const inflateEntry = async (entry) => {
     if (!entry || entry.localOffset + 30 > bytes.length) return "";
     const lNameLen = view.getUint16(entry.localOffset + 26, true);
@@ -202,6 +209,7 @@ export async function unzipXlsxEntries(arrayBuffer) {
       if (!t) continue;
       if (t.startsWith("/")) t = t.slice(1);
       else t = "xl/" + t;
+      /** @type {string[]} */
       const segs = [];
       t.split("/").forEach(seg => {
         if (!seg || seg === ".") return;
@@ -217,6 +225,7 @@ export async function unzipXlsxEntries(arrayBuffer) {
   return files;
 }
 
+/** @param {string} ref */
 export function colRefToIndex(ref) {
   const letters = (ref || "").replace(/\d+/g, "").toUpperCase();
   let n = 0;
@@ -225,6 +234,7 @@ export function colRefToIndex(ref) {
 }
 
 // File .xlsx: đọc bảng liên kết của workbook để biết đường dẫn thật của sheet / sharedStrings / styles.
+/** @param {HniXlsxRelsCtx} rlx */
 export function parseXlsxWorkbookRels(rlx) {
   if (rlx.files["xl/_rels/workbook.xml.rels"]) {
     try {
@@ -256,6 +266,7 @@ export function parseXlsxWorkbookRels(rlx) {
 }
 
 // File .xlsx: tìm các kiểu ô định dạng ngày tháng để đổi số serial Excel ra ngày.
+/** @param {HniXlsxStylesCtx} stx */
 export function parseXlsxDateStyles(stx) {
   if (stx.files[stx.stylesPath]) {
     try {
@@ -283,6 +294,7 @@ export function parseXlsxDateStyles(stx) {
 }
 
 // File .xlsx: đọc danh sách sheet theo đúng thứ tự tab (hiện trước, ẩn sau) và mốc ngày 1904.
+/** @param {HniXlsxSheetsCtx} wbx */
 export function parseXlsxWorkbookSheets(wbx) {
   if (wbx.files["xl/workbook.xml"]) {
     try {

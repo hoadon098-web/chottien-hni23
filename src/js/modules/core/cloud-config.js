@@ -22,7 +22,7 @@ export function cloudCfgKeyStream(len) {
   return out;
 }
 /**
- * @param {any} obj
+ * @param {unknown} obj
  */
 export function encodeCloudCfgForStorage(obj) {
   const bytes = new TextEncoder().encode(JSON.stringify(obj || {}));
@@ -44,7 +44,7 @@ export function decodeCloudCfgFromStorage(raw) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 /**
- * @param {any} cfg
+ * @param {unknown} cfg
  */
 export function saveCloudCfgToStorage(cfg) { return safeStorageSet(CLOUD_CFG_STORAGE_KEY, encodeCloudCfgForStorage(cfg)); }
 
@@ -84,7 +84,7 @@ export function getSavedCloudConfig() {
 
 // web chỉ dùng cho 1 cửa hàng HNI23 (đã bỏ chuyển cửa hàng)
 /**
- * @param {any} cfg
+ * @param {unknown} cfg
  */
 export function getCloudStoreId(cfg) {
   return "HNI23";
@@ -94,6 +94,7 @@ export function getCloudBaseStorageKey() {
   const cfg = getSavedCloudConfig();
   return CLOUD_BASE_MAP_PREFIX + getCloudStoreId(cfg);
 }
+/** @param {string} key @param {string} val */
 export function safeStorageSet(key, val) {
   try {
     lsSetStrict(key, val);
@@ -129,7 +130,7 @@ export function safeStorageSet(key, val) {
             if (d.locked) {
               d.sharedReports = {};
               stripped = true;
-            } else if (typeof isSharedReportFresh === "function") {
+            } else {
               repKeys.forEach(rk => {
                 if (!isSharedReportFresh(d.sharedReports[rk])) {
                   delete d.sharedReports[rk];
@@ -141,7 +142,7 @@ export function safeStorageSet(key, val) {
         });
         if (stripped) {
           const compact2 = buildCompactDbForStorage(db);
-          if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) {
+          if (isRealStaffAccount()) {
             scrubCompactDbForStaffStorage(compact2);
           }
           val = JSON.stringify(compact2);
@@ -150,7 +151,7 @@ export function safeStorageSet(key, val) {
         return true;
       } catch (e) { swallow(e, "01-core-dialogs-state:570"); }
       try {
-        const baseKey = (typeof getCloudBaseStorageKey === "function") ? getCloudBaseStorageKey() : "";
+        const baseKey = getCloudBaseStorageKey();
         if (baseKey) lsRemove(baseKey);
         lsRemove("hni23_cloud_conflict_backups_v1");
         lsSetStrict(key, val);

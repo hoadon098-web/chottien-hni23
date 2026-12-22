@@ -166,7 +166,7 @@ export function setMonthBackupCloudChecked(v) { return (monthBackupCloudChecked 
 export let pwRateLimitBuckets = (() => {
   try {
     const o = JSON.parse(lsGet(PW_RATE_LIMIT_KEY) || "{}");
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, { fails: number, lockUntil: number }>} */
     const out = {};
     if (o && typeof o === "object") {
       Object.keys(o).forEach(k => {

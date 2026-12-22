@@ -1,0 +1,13 @@
+# Header bảo mật của trang web: ci-deploy.yml chép file này thành _headers (Cloudflare Workers Assets và Netlify đều đọc).
+# frame-ancestors + X-Frame-Options chặn nhúng trang vào web khác (clickjacking); COOP tách cửa sổ trang khác mở app;
+# phần CSP còn lại nằm trong thẻ meta của index.html (build.py ghi kèm sha256).
+/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), display-capture=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  X-Permitted-Cross-Domain-Policies: none

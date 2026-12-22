@@ -77,6 +77,7 @@ export async function regionCreateAccountFromUIInner() {
       if (!isEmail) {
         try {
           const oldAliases = await regionFindLoginAliasesFor(storeId, user);
+          /** @type {Record<string, null>} */
           const upA = {};
           oldAliases.keys.forEach(k => { upA[k] = null; });
           if (Object.keys(upA).length) await fbDb.ref(`stores/${storeId}/loginAlias`).update(upA);
@@ -107,6 +108,7 @@ export async function regionCreateAccountFromUIInner() {
     if (!isEmail) {
       try {
         const oldAliases = await regionFindLoginAliasesFor(storeId, user);
+        /** @type {Record<string, null>} */
         const upA = {};
         oldAliases.keys.forEach(k => { upA[k] = null; });
         if (Object.keys(upA).length) await fbDb.ref(`stores/${storeId}/loginAlias`).update(upA);
@@ -134,6 +136,7 @@ export async function regionCreateAccountFromUIInner() {
 }
 
 // "08:15 19/12/2026" theo giờ Việt Nam.
+/** @param {number} ts */
 export function formatLastLoginTime(ts) {
   const t = Number(ts) || 0;
   if (!(t > 0)) return "";
@@ -142,7 +145,9 @@ export function formatLastLoginTime(ts) {
   return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 }
 
+/** @param {string} v */
 export function cleanUidInput(v) { return String(v || "").trim(); }
+/** @param {string} uid */
 export function isValidFirebaseUid(uid) { return /^[A-Za-z0-9_-]{6,128}$/.test(uid); }
 
 export async function loadRegionRolesList() {
@@ -155,10 +160,10 @@ export async function loadRegionRolesList() {
   try {
     const [rs, ns, ss, ds, ls] = await Promise.all([
       fbDb.ref(`stores/${storeId}/roles`).once("value"),
-      fbDb.ref(`stores/${storeId}/roleNames`).once("value").catch(() => null),
-      fbDb.ref(`stores/${storeId}/staffSlots`).once("value").catch(() => null),
-      fbDb.ref(`stores/${storeId}/devices`).once("value").catch(() => null),
-      fbDb.ref(`stores/${storeId}/lastLogin`).once("value").catch(() => null)
+      fbDb.ref(`stores/${storeId}/roleNames`).once("value").catch(() => /** @type {FbDataSnapshot | null} */ (null)),
+      fbDb.ref(`stores/${storeId}/staffSlots`).once("value").catch(() => /** @type {FbDataSnapshot | null} */ (null)),
+      fbDb.ref(`stores/${storeId}/devices`).once("value").catch(() => /** @type {FbDataSnapshot | null} */ (null)),
+      fbDb.ref(`stores/${storeId}/lastLogin`).once("value").catch(() => /** @type {FbDataSnapshot | null} */ (null))
     ]);
     const roles = rs.val() || {};
     const names = (ns && ns.val()) || {};
@@ -169,7 +174,9 @@ export async function loadRegionRolesList() {
     const onlineUids = new Set();
     const onlineLogins = new Set();
     // Lần đăng nhập cuối: lấy từ lastLogin/<uid>; bản cũ chưa ghi thì lấy loginAt lớn nhất trong devices (giữ 7 ngày).
+    /** @type {Record<string, number>} */
     const lastLoginByUid = {};
+    /** @type {Record<string, number>} */
     const lastLoginByLogin = {};
     Object.keys(lastLogins).forEach(uid => {
       const at = Number(lastLogins[uid] && lastLogins[uid].at) || 0;
@@ -195,6 +202,7 @@ export async function loadRegionRolesList() {
       if (lgMe) onlineLogins.add(lgMe);
     }
     const curStaff = (typeof ensureMonth === "function" ? ensureMonth().staff : null) || [];
+    /** @type {Record<string, number>} */
     const order = { region: 0, manager: 1, staff: 2 };
     const uids = Object.keys(roles).sort((a, b) => ((order[roles[a]] ?? 9) - (order[roles[b]] ?? 9)) || String(names[a] || a).localeCompare(String(names[b] || b)));
     if (!uids.length) { setHtml(box, `<span class="cfg-muted">Chưa có tài khoản nào.</span>`); return; }
@@ -243,8 +251,10 @@ export async function loadRegionRolesList() {
   }
 }
 
+/** @param {string} uid @param {string} role @param {string} nameOrNull @param {string} [slotOpt] */
 export async function regionWriteRole(uid, role, nameOrNull, slotOpt) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
+  /** @type {Record<string, unknown>} */
   const up = {};
   up[`roles/${uid}`] = role;
   if (role === "staff") {
@@ -291,6 +301,7 @@ export async function regionGrantRoleFromUI() {
   loadRegionRolesList();
 }
 
+/** @param {string} uid @param {string} slotVal */
 export async function regionChangeStaffSlot(uid, slotVal) {
   if (blockIfNotRegion("Gắn cột nhân viên")) { loadRegionRolesList(); return; }
   const cleanVal = /^[0-8]$/.test(String(slotVal || "").trim()) ? String(slotVal).trim() : "*";
@@ -305,6 +316,7 @@ export async function regionChangeStaffSlot(uid, slotVal) {
   }
 }
 
+/** @param {string} uid @param {string} role */
 export async function regionChangeRole(uid, role) {
   if (blockIfNotRegion("Đổi quyền tài khoản")) { loadRegionRolesList(); return; }
   if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud để đổi quyền."); loadRegionRolesList(); return; }
@@ -318,6 +330,7 @@ export async function regionChangeRole(uid, role) {
   loadRegionRolesList();
 }
 
+/** @param {string} uid */
 export async function regionRevokeRole(uid) {
   if (blockIfNotRegion("Thu quyền tài khoản")) return;
   if (!(await uiConfirm(`THU QUYỀN tài khoản ${uid}?\nNgười này sẽ không mở được số liệu cửa hàng nữa.`))) return;
@@ -349,6 +362,7 @@ export async function submitRegionDirectResetPw() {
 
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
+    /** @type {Partial<(typeof rrAccountMetaCache)[string]>} */
     const meta = rrAccountMetaCache[uid] || {};
     const res = await resetPasswordViaCloudGateway(storeId, { uid, newPassword, mustChangePw });
     const aliasUser = (res && res.email)

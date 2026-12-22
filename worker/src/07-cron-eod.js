@@ -376,7 +376,7 @@ export async function runScheduledEod(event, env, deps) {
 }
 
 /**
- * @param {{ env: WorkerEnv, accessToken: string, storeId: string, vn: any, mk: string, dateStr: string, nowMs: number, deps?: WorkerDeps, processed: any[] }} opts
+ * @param {{ env: WorkerEnv, accessToken: string, storeId: string, vn: any, mk: string, dateStr: string, nowMs: number, deps?: WorkerDeps, processed: unknown[] }} opts
  */
 async function runScheduledEodForStore({ env, accessToken, storeId, vn, mk, dateStr, nowMs, deps, processed }) {
   {
@@ -434,7 +434,7 @@ function cronEodKey(vn) { return `cron_eod_${vn.year}_${vn.month}_d${vn.day}`; }
  * @param {WorkerEnv} env
  * @param {string} accessToken
  * @param {string} storeId
- * @param {any} vn
+ * @param {unknown} vn
  * @param {number} nowMs
  * @param {WorkerDeps} [deps]
  */

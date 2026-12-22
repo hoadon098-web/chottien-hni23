@@ -30,8 +30,8 @@ export function runManualDataDedupeAndCleanup() {
       if (r.changedSlots && r.changedSlots.length) {
         dd.splitBM = null;
         dd.splitDV = null;
-        if (typeof invalidateMergeSplitIfInRange === "function") invalidateMergeSplitIfInRange(m, i);
-        if (typeof clearMgrTouchedStaffOverlays === "function") clearMgrTouchedStaffOverlays(mk, i, r.changedSlots);
+        invalidateMergeSplitIfInRange(m, i);
+        clearMgrTouchedStaffOverlays(mk, i, r.changedSlots);
       }
     }
   }

@@ -32,6 +32,7 @@ export function getCkDvActionTargetMk() {
   }
   return "";
 }
+/** @param {number} [dayNum] */
 export async function managerDedupeCkDv(dayNum) {
   if (blockIfStaffCloudAccount("Gỡ khoản CK DV trùng mã giao dịch")) return;
   const modalMk = getCkDvActionTargetMk();
@@ -52,7 +53,7 @@ export async function managerDedupeCkDv(dayNum) {
   pushUndoState(`Gỡ ${nNow} khoản CK DV trùng mã (Ngày ${dayNum})`, null, dayNum);
   const r = dedupeCkDvReportItems(d);
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   if (r.changedSlots && r.changedSlots.length) clearMgrTouchedStaffOverlays(targetMk, dayNum, r.changedSlots);
   addDayActivityLog(dayNum, `🏦 Gỡ ${r.removed} khoản CK DV trùng mã giao dịch (−${fmt(r.removedAmt)}đ) → BC ${fmt(d.ckDvReport.total)}đ`);
   saveDB(mergeInv ? [`${targetMk}/day/${dayNum}`, `${targetMk}/meta`] : `${targetMk}/day/${dayNum}`);
@@ -60,12 +61,14 @@ export async function managerDedupeCkDv(dayNum) {
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã gỡ ${r.removed} khoản trùng — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
 }
+/** @param {boolean} [checked] */
 export function setCkDvOnlyUnclaimed(checked) {
   setCkDvOnlyUnclaimedFilter(!!checked);
   renderCkDvDetailModal();
 }
 
 // Quản lý gán (hoặc chuyển) 1 khoản CK DV cho nhân viên — ô CK DV của NV tự cộng / trừ theo
+/** @param {HniMonth} m @param {number} dayNum */
 export function getCkAssignableSlots(m, dayNum) {
   const out = [];
   for (let s = 0; s < 9; s++) {
@@ -73,6 +76,7 @@ export function getCkAssignableSlots(m, dayNum) {
   }
   return out.length ? out : [0, 1, 2, 3, 4, 5, 6, 7, 8];
 }
+/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
 export async function managerAssignCk(dayNum, id, el) {
   const raw = el ? String(el.value || "") : "";
   if (el) el.value = "";
@@ -92,9 +96,9 @@ export async function managerAssignCk(dayNum, id, el) {
   let amt = Math.round(Number(it.amount) || 0);
   let name = getDayStaffName(m, dayNum, slot);
   if (d.ckClaims[slot].includes(id)) { showQuickToast(`ℹ️ Khoản ${fmt(amt)}đ đã là của ${name}`); return; }
-  let others = (getCkClaimantsMap(d)[id] || []).filter(s => s !== slot);
+  let others = (getCkClaimantsMap(d)[id] || []).filter((/** @type {number} */ s) => s !== slot);
   if (others.length) {
-    const names = others.map(s => getDayStaffName(m, dayNum, s)).join(", ");
+    const names = others.map((/** @type {string} */ s) => getDayStaffName(m, dayNum, s)).join(", ");
     if (!(await uiConfirm(`Khoản ${fmt(amt)} đ đang thuộc ${names}.\nChuyển khoản này sang ${name}?\n\nÔ CK DV của ${names} tự trừ ${fmt(amt)} đ, của ${name} tự cộng ${fmt(amt)} đ.`))) return;
     if (getMonthKey() !== targetMk) return;
     m = ensureMonth(); d = m.days[dayNum];
@@ -105,25 +109,26 @@ export async function managerAssignCk(dayNum, id, el) {
     amt = Math.round(Number(it.amount) || 0);
     name = getDayStaffName(m, dayNum, slot);
     if (d.ckClaims[slot].includes(id)) { renderCkDvDetailModal(); showQuickToast(`ℹ️ Khoản ${fmt(amt)}đ đã là của ${name}`); return; }
-    others = (getCkClaimantsMap(d)[id] || []).filter(s => s !== slot);
+    others = (getCkClaimantsMap(d)[id] || []).filter((/** @type {number} */ s) => s !== slot);
   }
   pushUndoState(`QL gán khoản CK DV ${fmt(amt)}đ cho ${name}`, null, dayNum);
   if (!Array.isArray(d.vals.ck_dv)) d.vals.ck_dv = Array(9).fill(0);
-  others.forEach(s => {
+  others.forEach((/** @type {number} */ s) => {
     d.ckClaims[s] = d.ckClaims[s].filter(x => x !== id);
     d.vals.ck_dv[s] = Math.max(0, Math.round(Number(d.vals.ck_dv[s]) || 0) - amt);
   });
   d.ckClaims[slot].push(id);
   d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) + amt);
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [...others, slot]);
-  addDayActivityLog(dayNum, `🏦 QL gán khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""})${others.length ? " từ " + others.map(s => getDayStaffName(m, dayNum, s)).join(", ") : ""} → ${name}`);
+  addDayActivityLog(dayNum, `🏦 QL gán khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""})${others.length ? " từ " + others.map((/** @type {string} */ s) => getDayStaffName(m, dayNum, s)).join(", ") : ""} → ${name}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   emitSignal("render");
   renderCkDvDetailModal();
 }
+/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
 export async function toggleMyCkClaim(dayNum, id, el) {
   const modalMk = getCkDvActionTargetMk();
   const targetMk = modalMk || getMonthKey();
@@ -147,9 +152,9 @@ export async function toggleMyCkClaim(dayNum, id, el) {
   const mine = d.ckClaims[slot].includes(id);
   let name = getDayStaffName(m, dayNum, slot);
   if (!mine) {
-    const others = (getCkClaimantsMap(d)[id] || []).filter(s => s !== slot);
+    const others = (getCkClaimantsMap(d)[id] || []).filter((/** @type {string} */ s) => s !== slot);
     if (others.length) {
-      const names = others.map(s => { const st = getEffectiveStaffForDay(m, dayNum, s); return st.name; }).join(", ");
+      const names = others.map((/** @type {string} */ s) => { const st = getEffectiveStaffForDay(m, dayNum, s); return st.name; }).join(", ");
       if (!(await uiConfirm(`⚠️ Nhân viên ${names} đã xác nhận khoản này là của họ:\n${fmt(amt)} đ • ${it.date || ""} • ${it.desc || ""}\n\nBạn có muốn thay đổi (nhận khoản này là của bạn) không?\nKhoản sẽ bị đánh dấu TRÙNG để Quản lý quyết định cuối cùng.`))) { revert(); return; }
       if (getMonthKey() !== targetMk) { revert(); return; }
       m = ensureMonth(); d = m.days[dayNum];
@@ -176,7 +181,7 @@ export async function toggleMyCkClaim(dayNum, id, el) {
   if (!Array.isArray(d.vals.ck_dv)) d.vals.ck_dv = Array(9).fill(0);
   d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) + (mine ? -amt : amt));
   d.splitBM = null; d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   addDayActivityLog(dayNum, `🏦 ${name} ${mine ? "bỏ chọn" : "chọn"} khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""}) → CK DV = ${fmt(d.vals.ck_dv[slot])}đ`);
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
@@ -244,7 +249,7 @@ export function renderCkDvDetailModal() {
   const qFiltered = qTokens.length
     ? allItems.filter(it => {
         const cid = idMap.get(it) || "";
-        const claimNames = (claimsBy[cid] || []).map(c => {
+        const claimNames = (claimsBy[cid] || []).map((/** @type {HniPendingCardClaim} */ c) => {
           const slotIdx = typeof c === "number" ? c : Number(c?.slot);
           const st = Number.isInteger(slotIdx) ? getEffectiveStaffForDay(m, dayNum, slotIdx) : null;
           return `${st?.name || ""} ${st?.fullName || ""}`.trim();
@@ -267,13 +272,15 @@ export function renderCkDvDetailModal() {
   } else if (txDupN) {
     appendHtml(subEl, `<div class="ck-txdup-box">⚠ Có ${txDupN} dòng trùng mã giao dịch — báo Quản lý gỡ, đừng chọn cả 2 dòng.</div>`);
   }
+  /** @param {HniBankTxn} it */
   const claimCell = (it) => {
     const id = idMap.get(it);
     const who = claimsBy[id] || [];
+    /** @param {string[]} list */
     const chips = (list) => list.map(s => `<span class="ck-claim-chip${who.length > 1 ? " is-dup" : ""}">${escXml(getDayStaffName(m, dayNum, s))}${!isStaffViewer && !locked ? `<button type="button" title="Bỏ khoản này khỏi ${escXml(getDayStaffName(m, dayNum, s))}" data-act-click="managerRemoveCkClaim(${dayNum},${s},'${id}')">✕</button>` : ""}</span>`).join("");
     if (isStaffViewer) {
       const mine = mySlotCk >= 0 && who.includes(mySlotCk);
-      const others = who.filter(s => s !== mySlotCk);
+      const others = who.filter((/** @type {string} */ s) => s !== mySlotCk);
       return `<label class="ck-claim-check"><input type="checkbox" ${mine ? "checked" : ""} ${(staffCkDis || mySlotCk < 0) ? "disabled" : ""} data-act-change="toggleMyCkClaim(${dayNum},'${id}',this)"> Của tôi</label>${others.length ? `<div class="ck-claim-others">${chips(others)}</div>` : ""}`;
     }
     // Quản lý gán / chuyển khoản cho NV ngay tại đây; V10.0: khoản chưa ai nhận có nút ghi chú & bỏ khỏi DS

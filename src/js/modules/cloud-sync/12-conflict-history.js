@@ -33,8 +33,10 @@ const isManagerLike = () => { try { return !isStaffCloudAccount(); } catch { ret
 export function newConflictRecordId() {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-z0-9_]/g, "");
 }
-const vnTime = (/** @type {number} */ ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
-const dayLabel = (/** @type {string} */ mk, /** @type {string | number} */ dk) => `${dk}/${String(mk || "").slice(5)}`;
+/** @param {number} ts */
+const vnTime = (ts) => new Date(Number(ts) || Date.now()).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+/** @param {string} mk @param {string | number} dk */
+const dayLabel = (mk, dk) => `${dk}/${String(mk || "").slice(5)}`;
 
 // ---------- Bản ghi trên máy ----------
 /**
@@ -53,7 +55,7 @@ export function uploadConflictRecordToCloud(rec) {
   if (!canUseCloud() || !rec || !isValidMonthKey(rec.mk) || !isValidDayKey(String(rec.dk))) return null;
   const sid = storeIdNow();
   if (!sid || !/^[a-z0-9_]{6,40}$/.test(String(rec.id || ""))) return null;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const node = {
     at: getCloudServerTimestamp(), by: String(cloudUser.email || ""), dk: String(rec.dk),
     reason: String(rec.reason || "").slice(0, 300), kind: rec.kind === "conflict" ? "conflict" : "backup", clientId: CLOUD_CLIENT_ID
@@ -208,7 +210,7 @@ export async function pruneDayHistory(ref) {
   const snap = await ref.once("value");
   const keys = Object.keys(snap.val() || {}).sort();
   if (keys.length <= HISTORY_KEEP_PER_DAY + 10) return 0;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const upd = {};
   keys.slice(0, keys.length - HISTORY_KEEP_PER_DAY).forEach(k => { upd[k] = null; });
   await ref.update(upd);
@@ -252,9 +254,7 @@ export function pendingCloudCount() {
   if (typeof cloudForceOverwriteKeys !== "undefined" && cloudForceOverwriteKeys) {
     cloudForceOverwriteKeys.forEach(k => { if (k && k !== "__ALL__") keys.add(k); });
   }
-  if (typeof readPendingResetMonths === "function") {
-    try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch (e) { swallow(e, "12-conflict-history:211"); }
-  }
+  try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch (e) { swallow(e, "12-conflict-history:211"); }
   if (keys.size > 0) return keys.size;
   if (hasAll || cloudPushInFlight || cloudPushNeedsRetry) return 1;
   return 0;
@@ -348,7 +348,7 @@ async function deleteBranchAgedMonthLeaves(storeId, branch, agedMonths, cutoffMs
       const snap = await rootRef.child(mk).once("value");
       const val = snap && snap.val ? snap.val() : null;
       if (!val || typeof val !== "object") continue;
-      /** @type {Record<string, any>} */
+      /** @type {Record<string, unknown>} */
       const upd = {};
       if (branch === "conflicts") {
         Object.keys(val).forEach(id => {
@@ -368,7 +368,7 @@ async function deleteBranchAgedMonthLeaves(storeId, branch, agedMonths, cutoffMs
       }
       const keys = Object.keys(upd);
       for (let i = 0; i < keys.length; i += 200) {
-        /** @type {Record<string, any>} */
+        /** @type {Record<string, unknown>} */
         const chunk = {};
         keys.slice(i, i + 200).forEach(k => { chunk[k] = null; });
         await rootRef.update(chunk);

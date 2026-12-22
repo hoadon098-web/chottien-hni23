@@ -37,7 +37,7 @@ export function onSignal(name, fn) {
  * Phát tín hiệu: gọi lần lượt, đồng bộ, mọi hàm đang nghe; trả về kết quả của hàm nghe đầu tiên
  * (để nơi phát có thể chờ, ví dụ `await emitSignal("cloudPushNow", true)`).
  * @param {SignalName} name
- * @param {...any} args
+ * @param {...unknown} args
  * @returns {any}
  */
 export function emitSignal(name, ...args) {

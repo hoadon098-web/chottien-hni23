@@ -17,6 +17,7 @@ import { openCardDetailModal } from "./10b-card-detail-modal.js";
 import { openCkDvDetailModal } from "./11-card-claims.js";
 import { openBccsCcqModal } from "./17-import-commit-rows-p2.js";
 
+/** @param {string} [presetQuery] */
 export function openMonthSearchModal(presetQuery) {
   if (blockIfStaffCloudAccount("Tìm kiếm giao dịch toàn tháng")) return;
   flushActiveInputBeforeAction();
@@ -88,6 +89,7 @@ export function updateMonthSearchCatButtons() {
     btn.classList.toggle("active", btn.getAttribute("data-mscat") === monthSearchCategory);
   });
 }
+/** @param {string} cat */
 export function setMonthSearchCategory(cat) {
   setMonthSearchCategoryValue(cat);
   setMonthSearchDisplayLimit(200);
@@ -95,6 +97,7 @@ export function setMonthSearchCategory(cat) {
   updateMonthSearchCatButtons();
   renderMonthSearchResults();
 }
+/** @param {string} [mode] */
 export function applyMonthSearchQuickPreset(mode) {
   const inp = document.getElementById("monthSearchInput");
   if (inp) inp.value = "";
@@ -147,6 +150,7 @@ export function renderMonthSearchResults() {
       else if (c === "val") cntVal++;
       else if (c === "note") cntNote++;
     }
+    /** @param {string} id @param {number} v */
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
     setText("msCntAll", inRange.length);
     setText("msCntCard", cntCard);
@@ -178,11 +182,13 @@ export function renderMonthSearchResults() {
     matchedAllCats = inRange.filter(item => doesItemMatchMonthSearch(item, compiledTokens, exactAmt));
   }
 
+  /** @type {Record<string, number>} */
   const counts = { all: matchedAllCats.length, card: 0, ck_dv: 0, val: 0, note: 0 };
   for (let i = 0; i < matchedAllCats.length; i++) {
     const c = matchedAllCats[i].cat;
     if (counts[c] !== undefined) counts[c]++;
   }
+  /** @param {string} id @param {number} v */
   const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
   setText("msCntAll", counts.all);
   setText("msCntCard", counts.card);
@@ -244,7 +250,7 @@ export function renderMonthSearchResults() {
             <td class="center"><span class="ms-src-badge ${item.badgeCls}">${item.badgeTxt}</span></td>
             <td class="left u-ws-normal_fw-600_c-0f172a">${highlightSearchText(item.title, rawQuery, hlTokens)}</td>
             <td class="left u-ws-normal_wb-break-word_c-334155">${highlightSearchText(item.detail, rawQuery, hlTokens)}</td>
-            <td style="font-weight:700; color:${item.amount !== null && item.amount < 0 ? '#b91c1c' : '#0f172a'};">${item.amount !== null ? fmt(item.amount) : "—"}</td>
+            <td class="u-fw-700 ${item.amount !== null && item.amount < 0 ? 'u-c-b91c1c' : 'u-c-0f172a'}">${item.amount !== null ? fmt(item.amount) : "—"}</td>
             <td class="center"><button type="button" class="btn-blue btn-sm" data-act-click="jumpToMonthSearchResult(${idx})">➜ Mở</button></td>
           </tr>
         `).join("")}
@@ -253,6 +259,7 @@ export function renderMonthSearchResults() {
     ${remCount > 0 ? `<div class="ms-loadmore-bar"><button type="button" class="btn-white btn-sm u-b-1px-solid-93c5fd_c-1d4ed8" data-act-click="loadMoreMonthSearchResults()">⬇️ Xem thêm (+${Math.min(200, remCount)} / còn ${remCount} kết quả)</button></div>` : ""}
   `);
 }
+/** @param {string} fid */
 export function flashElementByFid(fid) {
   const el = document.querySelector(`[data-fid="${fid}"]`);
   if (!el) return;
@@ -265,6 +272,7 @@ export function flashElementByFid(fid) {
   }
   setTimeout(() => el.classList.remove("search-flash-hit"), 3400);
 }
+/** @param {number} [idx] */
 export function jumpToMonthSearchResult(idx) {
   const item = monthSearchLastResults[idx];
   if (!item) return;

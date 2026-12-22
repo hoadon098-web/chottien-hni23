@@ -76,7 +76,7 @@ export function buildStaffErpHashes(erpCodeCsv, existingHashes, storeIdOpt) {
   return [];
 }
 
-/** @param {any} st @param {unknown} rawCandidate @param {unknown} [storeIdOpt] @returns {boolean} */
+/** @param {HniStaff} st @param {unknown} rawCandidate @param {unknown} [storeIdOpt] @returns {boolean} */
 export function doesStaffMatchErpToken(st, rawCandidate, storeIdOpt) {
   if (!st || typeof st !== "object") return false;
   const tok = String(rawCandidate || "").trim().toLowerCase();

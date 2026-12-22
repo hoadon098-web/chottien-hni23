@@ -10,6 +10,7 @@ import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 
 // ==================== QUYỀN TÀI KHOẢN & ĐỒNG BỘ VAI TRÒ ====================
 
+/** @param {string} storeId */
 export async function fetchCloudStaffPinnedSlot(storeId) {
   setCloudStaffPinnedSlot(null);
   setCloudStaffPinnedSlotKnown(false);
@@ -26,6 +27,7 @@ export async function fetchCloudStaffPinnedSlot(storeId) {
   return cloudStaffPinnedSlot;
 }
 
+/** @param {string} storeId */
 export async function fetchCloudServerRole(storeId) {
   setCloudServerRole(null);
   setCloudServerRoleChecked(false);
@@ -39,7 +41,7 @@ export async function fetchCloudServerRole(storeId) {
     if ((typeof cloudAuthAttemptSeq === "number" && roleSeq !== cloudAuthAttemptSeq) || !cloudUser) return null;
     const v = String(snap.val() || "").trim().toLowerCase();
     setCloudAccountLocked(v.indexOf("off:") === 0);
-    if (cloudAccountLocked && typeof clearStoredCloudVerifiedUid === "function") clearStoredCloudVerifiedUid();
+    if (cloudAccountLocked) clearStoredCloudVerifiedUid();
     setCloudServerRole((v === "region" || v === "manager" || v === "staff") ? v : null);
     if (cloudServerRole === "staff") {
       await fetchCloudStaffPinnedSlot(storeId);

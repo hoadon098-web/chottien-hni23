@@ -26,6 +26,7 @@ function warnBar(html, button) {
   return `<div class="debt-merge-bar opening-debt-bar u-mt-8px_p-8px-10px_b-1px-97e7" role="status"><span>⚠️ ${html}</span>${button}</div>`;
 }
 
+/** @param {number} dayNum @param {HniDayCalc} c @param {HniDay} d @param {string} disAttr @param {boolean} isStaffRole */
 export function renderOpeningDebtBar(dayNum, c, d, disAttr, isStaffRole) {
   if (isStaffRole || !c || !c.meta.valid) return "";
   // data-act-click phải ghi thẳng tên hàm: tools/lint/gen-app-api.mjs đọc chữ này để sinh danh sách nút bấm.

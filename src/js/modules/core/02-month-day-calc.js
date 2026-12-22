@@ -14,6 +14,7 @@ import { saveDB } from "./01-save-db.js";
 import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
 import { swallow } from "./diag.js";
 
+/** @returns {HniMonth} */
 export function ensureMonth() {
   const mk = getMonthKey();
   if (!db[mk]) {
@@ -68,6 +69,7 @@ export function ensureMonth() {
     db[mk].days = {};
     migrated = true;
   }
+  /** @type {Record<string, string>} */
   const legacyKeyMap = {
     mbqr: "mb_qr_code",
     pos: "payoo",
@@ -201,6 +203,7 @@ export function ensureMonth() {
   return db[mk];
 }
 
+/** @param {number} [dayNum] @param {HniMonthCtx} [optCtx] @returns {HniDayMeta} */
 export function getDayMeta(dayNum, optCtx) {
   const m = (optCtx && optCtx.m) ? optCtx.m : ensureMonth();
   const y = (optCtx && optCtx.year) ? optCtx.year : currentYear;
@@ -208,7 +211,7 @@ export function getDayMeta(dayNum, optCtx) {
   const daysInMonth = new Date(y, mo, 0).getDate();
   const dN = (typeof dayNum === "number")
     ? dayNum
-    : ((typeof dayNum === "string" && /^\d+$/.test(dayNum.trim())) ? Number(dayNum.trim()) : NaN);
+    : ((typeof dayNum === "string" && /^\d+$/.test(String(dayNum).trim())) ? Number(String(dayNum).trim()) : NaN);
   if (!Number.isInteger(dN) || dN < 1 || dN > daysInMonth) return { valid: false, dowText: "", isHoliday: false, isSat: false, isSun: false, isOff: false };
   const dt = new Date(y, mo - 1, dN);
   const dow = dt.getDay();
@@ -228,10 +231,11 @@ export function getDayMeta(dayNum, optCtx) {
   };
 }
 
+/** @param {number} [dayNum] @param {HniMonthCtx} [optCtx] @returns {HniDayCalc} */
 export function calcDay(dayNum, optCtx) {
   const dN = (typeof dayNum === "number")
     ? dayNum
-    : ((typeof dayNum === "string" && /^\d+$/.test(dayNum.trim())) ? Number(dayNum.trim()) : NaN);
+    : ((typeof dayNum === "string" && /^\d+$/.test(String(dayNum).trim())) ? Number(String(dayNum).trim()) : NaN);
   let ctxCache = null;
   if (optCtx && typeof optCtx === "object") {
     ctxCache = _calcDayCtxCache.get(optCtx);
@@ -303,7 +307,12 @@ export function calcDay(dayNum, optCtx) {
     }
   }
   const ov = (d.debtOverride && typeof d.debtOverride === "object") ? d.debtOverride : {};
-  const hasOv = (k) => ov[k] !== null && ov[k] !== undefined && ov[k] !== "" && Number.isFinite(Number(ov[k]));
+  /** @param {string} k */
+  const hasOv = (k) => {
+    /** @type {unknown} */
+    const v = ov[k];
+    return v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+  };
   const debtManual = {
     n1_erp: hasOv("n1_erp"),
     n1_dv: hasOv("n1_dv"),
@@ -403,6 +412,7 @@ export function calcDay(dayNum, optCtx) {
   if (ctxCache) ctxCache.map.set(dN, resultObj);
   return resultObj;
 }
+/** @param {number} day */
 export function isDayLocked(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;

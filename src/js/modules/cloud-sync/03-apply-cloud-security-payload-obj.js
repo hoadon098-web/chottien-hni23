@@ -33,7 +33,8 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   const baseStr = cloudLastSyncedMap[key] || null;
   let finalStr = localStr;
   let secReadFailed = false;
-  const isEmptyVal = (/** @type {any[]} */ v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
+  /** @param {unknown[]} v */
+  const isEmptyVal = (v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
   const txRes = await fbDb.ref(`stores/${storeId}/${key}`).transaction((remote) => {
     finalStr = localStr;
     if (!remote || typeof remote.payload !== "string") {
@@ -88,7 +89,7 @@ export function applyCloudSecurityPayloadObj(sec, secKey) {
       toroiApi().post("presets", trp);
     }
   }
-  if (secKey === "securityPublic" && hasOwn(sec, "gatewayCfg") && typeof applyGatewayPublicConfigFromCloud === "function") {
+  if (secKey === "securityPublic" && hasOwn(sec, "gatewayCfg")) {
     try { applyGatewayPublicConfigFromCloud(sec.gatewayCfg || null); } catch (e) { swallow(e, "03-conflict-backup:151"); }
   }
   if (secKey === "securityPublic") {

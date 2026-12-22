@@ -30,7 +30,7 @@ function forEachCell(fn) {
   fn({ t: "lock" });
 }
 
-/** @param {any} day @param {HniDayCell | null | undefined} c @returns {number} */
+/** @param {HniDay} day @param {HniDayCell | null | undefined} c @returns {number} */
 export function readDayCell(day, c) {
   if (!day || !c) return 0;
   if (c.t === "v") return numOf(day.vals?.[c.k]?.[c.s]);
@@ -40,7 +40,7 @@ export function readDayCell(day, c) {
 }
 
 // Ghi 1 ô vào ngày (đổi trực tiếp object truyền vào). Trả về true nếu ô hợp lệ và đã ghi.
-/** @param {any} day @param {HniDayCell | null | undefined} c @param {unknown} value @returns {boolean} */
+/** @param {HniDay} day @param {HniDayCell | null | undefined} c @param {unknown} value @returns {boolean} */
 export function writeDayCell(day, c, value) {
   if (!day || !c) return false;
   const v = numOf(value);
@@ -155,7 +155,7 @@ export function sameDayCell(a, b) {
   return !!a && !!b && cellKeyOf(a) === cellKeyOf(b);
 }
 
-/** @param {any} localDay @param {any} remoteDay @param {any} slots @returns {boolean} */
+/** @param {unknown} localDay @param {unknown} remoteDay @param {unknown} slots @returns {boolean} */
 export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
   const arr = (Array.isArray(slots) ? slots : [slots]).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 8);
   if (!arr.length || !localDay || !remoteDay) return false;
@@ -177,9 +177,10 @@ export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
   return false;
 }
 
-/** @param {any} aRaw @param {any} bRaw @param {boolean} [ignorePrunedHeavy] @returns {boolean} */
+/** @param {unknown} aRaw @param {unknown} bRaw @param {boolean} [ignorePrunedHeavy] @returns {boolean} */
 export function hasManagerBusinessDayDiff(aRaw, bRaw, ignorePrunedHeavy) {
-  const strip = (/** @type {any} */ obj) => {
+  /** @param {unknown} obj */
+  const strip = (obj) => {
     /** @type {Partial<HniDay>} */
     const c = extractDayForCloud(obj);
     delete c.locked;
@@ -195,13 +196,13 @@ export function hasManagerBusinessDayDiff(aRaw, bRaw, ignorePrunedHeavy) {
       delete c.calcLog;
       if (c.ckDvReport && typeof c.ckDvReport === "object") {
         const keptExcl = Array.isArray(c.ckDvReport.excludedItems)
-          ? c.ckDvReport.excludedItems.filter((/** @type {any} */ x) => x && x.manualExcluded === true)
+          ? c.ckDvReport.excludedItems.filter((x) => x && x.manualExcluded === true)
           : [];
         c.ckDvReport = {
           ...c.ckDvReport,
           items: [],
           excludedItems: keptExcl,
-          excludedTotal: keptExcl.reduce((/** @type {number} */ sum, /** @type {any} */ it) => sum + clampMoneyInt(it?.amount), 0),
+          excludedTotal: keptExcl.reduce((/** @type {number} */ sum, it) => sum + clampMoneyInt(it?.amount), 0),
           pruned: false
         };
         delete c.ckDvReport.pTx;
@@ -267,15 +268,16 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   const rChanged = JSON.stringify(rCardList) !== JSON.stringify(bCardList);
   if (!lChanged && !rChanged) return false;
 
-  /** @type {Map<string, any>} */ const bById = new Map();
-  /** @type {Map<string, any>} */ const lById = new Map();
-  /** @type {Map<string, any>} */ const rById = new Map();
+  /** @type {Map<string, HniCardItem>} */ const bById = new Map();
+  /** @type {Map<string, HniCardItem>} */ const lById = new Map();
+  /** @type {Map<string, HniCardItem>} */ const rById = new Map();
   /** @type {string[]} */ const allIds = [];
   /** @type {Set<string>} */ const seenAll = new Set();
-  /** @type {any[][]} */ const lNoId = Array.from({ length: 9 }, () => []);
-  /** @type {any[][]} */ const bNoId = Array.from({ length: 9 }, () => []);
-  /** @type {any[][]} */ const rNoId = Array.from({ length: 9 }, () => []);
-  const collect = (/** @type {any[]} */ arr, /** @type {Map<string, any>} */ byId, /** @type {any[][]} */ noId, /** @type {boolean} */ orderPush) => {
+  /** @type {any[][]} */ const lNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
+  /** @type {unknown[][]} */ const bNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
+  /** @type {unknown[][]} */ const rNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
+  /** @param {HniCardItem[]} arr @param {Map<string, unknown>} byId @param {unknown[][]} noId @param {boolean} orderPush */
+  const collect = (arr, byId, noId, orderPush) => {
     arr.forEach(it => {
       if (!it || typeof it !== "object") return;
       const cid = it.id ? String(it.id).trim() : "";
@@ -292,7 +294,7 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   collect(lCardList, lById, lNoId, true);
   collect(bCardList, bById, bNoId, true);
 
-  /** @type {any[]} */ const mergedCards = [];
+  /** @type {HniCardItem[]} */ const mergedCards = [];
   for (let s = 0; s < 9; s++) {
     const list = (canWriteSlot(s) && JSON.stringify(lNoId[s]) !== JSON.stringify(bNoId[s])) ? lNoId[s] : rNoId[s];
     list.forEach(it => mergedCards.push({ ...it }));
@@ -324,7 +326,8 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   });
   merged.cardItems = mergedCards;
 
-  const cardSumMap = (/** @type {any[]} */ arr) => {
+  /** @param {HniCardItem[]} arr */
+  const cardSumMap = (arr) => {
     /** @type {Map<string, number>} */ const out = new Map();
     arr.forEach(it => {
       if (!it || typeof it !== "object") return;
@@ -366,13 +369,13 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   return lChanged && (JSON.stringify(mergedCards) !== JSON.stringify(rCardList) || valsDiffFromRemote);
 }
 
-/** @param {any} rep @returns {{ amtMap: Map<string, number>, itemById: Map<string, any> } | null} */
+/** @param {any} rep @returns {{ amtMap: Map<string, number>, itemById: Map<string, unknown> } | null} */
 function buildSideCkMaps(rep) {
   if (!rep || typeof rep !== "object" || !Array.isArray(rep.items) || !rep.items.length) return null;
   const idMap = buildCkItemIdMap(rep.items);
   /** @type {Map<string, number>} */ const amtMap = new Map();
-  /** @type {Map<string, any>} */ const itemById = new Map();
-  rep.items.forEach((/** @type {any} */ it) => {
+  /** @type {Map<string, unknown>} */ const itemById = new Map();
+  rep.items.forEach((/** @type {HniBankTxn} */ it) => {
     const cid = idMap.get(it);
     if (!cid) return;
     amtMap.set(cid, clampMoneyInt(it?.amount));
@@ -414,6 +417,7 @@ function sumCkIdsAmt(ids, amtMap, fallbackAmtMap, excludedBaseAmtMap) {
 export function reconcileCkClaimsAndValsThreeWay(mctx) {
   const { base, local, remote, merged, canWriteSlot, hasStrictStaffSlot, remoteSlotDecidedNewer } = mctx;
   const hasActiveTarget = hasActiveUnprunedCkDvItems(merged.ckDvReport);
+  /** @type {Partial<HniCkDvReport>} */
   const mRep = merged.ckDvReport || {};
   const anySideHadItems = [merged.ckDvReport, local.ckDvReport, remote.ckDvReport, base.ckDvReport]
     .some(rep => rep && typeof rep === "object" && Array.isArray(rep.items) && rep.items.length > 0);
@@ -423,14 +427,14 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
     : buildCkTargetInfo([], []);
 
   /** @type {Map<string, number>} */ const fallbackAmtMap = new Map();
-  /** @type {Map<string, any>} */ const fallbackItemById = new Map();
+  /** @type {Map<string, unknown>} */ const fallbackItemById = new Map();
   /** @type {Map<string, number>} */ const excludedBaseAmtMap = new Map();
   [merged.ckDvReport, local.ckDvReport, remote.ckDvReport, base.ckDvReport].forEach(rep => {
     if (!rep || typeof rep !== "object") return;
     const repHasItems = Array.isArray(rep.items) && rep.items.length > 0;
     if (rep.pruned && !repHasItems && !anySideHadItems) return;
     if (Array.isArray(rep.excludedItems)) {
-      rep.excludedItems.forEach((/** @type {any} */ ex) => {
+      rep.excludedItems.forEach((ex) => {
         if (!ex || ex.manualExcluded !== true) return;
         const bId = ckItemBaseId(ex);
         if (bId && !excludedBaseAmtMap.has(bId)) excludedBaseAmtMap.set(bId, clampMoneyInt(ex?.amount));
@@ -438,7 +442,7 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
     }
     if (!repHasItems) return;
     const idMap = buildCkItemIdMap(rep.items);
-    rep.items.forEach((/** @type {any} */ it) => {
+    rep.items.forEach((it) => {
       const cid = idMap.get(it);
       if (!cid || fallbackAmtMap.has(cid)) return;
       fallbackAmtMap.set(cid, clampMoneyInt(it?.amount));
@@ -471,7 +475,8 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
 
   const preserveUnknownIfPruned = !!mRep.pruned;
   const pTxSigs = preserveUnknownIfPruned ? new Set(parseCkDvPTx(mRep.pTx).map(t => `${t.sigH}:${t.amt}`)) : null;
-  const mapSideSlot = (/** @type {any} */ claims, /** @type {ReturnType<typeof buildSideCkMaps>} */ info, /** @type {Set<string>} */ otherClaimed) =>
+  /** @param {unknown} claims @param {ReturnType<typeof buildSideCkMaps>} info @param {Set<string>} otherClaimed */
+  const mapSideSlot = (claims, info, otherClaimed) =>
     hasReconcileTarget
       ? mapCkClaimsToTarget(claims, info ? info.itemById : fallbackItemById, fallbackItemById, targetInfo, otherClaimed, preserveUnknownIfPruned, pTxSigs)
       : sanitizeCkClaimList(claims);
@@ -514,7 +519,7 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
 
     const nextCk = sanitizeCkClaimList(mergeClaimSetThreeWay(bIds, lIdsForMerge, rIds, (/** @type {string} */ x) => x, (/** @type {string} */ x) => x));
     claimedBySlot[s] = new Set(nextCk);
-    if (!Array.isArray(merged.ckClaims)) merged.ckClaims = Array.from({ length: 9 }, () => []);
+    if (!Array.isArray(merged.ckClaims)) merged.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
     merged.ckClaims[s] = nextCk;
 
     const ckChangedFromRemote = JSON.stringify(nextCk) !== JSON.stringify(rRaw);

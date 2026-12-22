@@ -25,6 +25,12 @@ import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { renderCardPickModal } from "./11-card-claims-p2.js";
 import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
+/**
+ * @param {number} dayNum
+ * @param {string} key
+ * @param {number} staffIdx
+ * @param {string} presetQuery
+ */
 export function openCardDetailModal(dayNum, key, staffIdx, presetQuery) {
   if (isStaffCloudAccount() && !isStaffSelfEditActiveFor(staffIdx)) {
     uiAlert("🔒 Bạn chỉ được xem chi tiết thẻ của chính mình!");
@@ -103,7 +109,7 @@ export function renderCardDetailModal() {
           <td><strong>${fmt(it.amount)}</strong></td>
           <td>
             <div class="u-d-flex_g-4px_ai-center">
-              <select id="sel-reassign-${escXml(cleanIdStr(it.id))}" class="yellow-input" style="min-width:120px;" ${locked ? "disabled" : ""}>${options}</select>
+              <select id="sel-reassign-${escXml(cleanIdStr(it.id))}" class="yellow-input u-minw-120px" ${locked ? "disabled" : ""}>${options}</select>
               <button type="button" class="btn-blue btn-sm" ${locked ? "disabled" : ""} data-act-click="reassignCardItem('${escXml(cleanIdStr(it.id))}')">Gán</button>
             </div>
           </td>
@@ -118,6 +124,7 @@ export function renderCardDetailModal() {
   `);
 }
 
+/** @param {string} itemId */
 export function reassignCardItem(itemId) {
   if (blockIfStaffCloudAccount("Gán chuyển khoản thẻ sang nhân viên khác")) return;
   if (!activeCardDetailCtx) return;
@@ -166,7 +173,7 @@ export function reassignCardItem(itemId) {
   }
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [staffIdx, targetIdx]);
   addDayActivityLog(dayNum, `⇄ Gán khoản thẻ ${fmt(amt)}đ từ ${getDayStaffName(m, dayNum, staffIdx)} → ${getDayStaffName(m, dayNum, targetIdx)}`);

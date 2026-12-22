@@ -25,10 +25,11 @@ import { swallow } from "./diag.js";
 export const UI_ACT_EVENTS = ["click", "change", "input", "keydown", "dragover", "dragleave", "drop"];
 
 // Hành động có sẵn, không thuộc module nào.
+/** @type {Record<string, any>} */
 const BUILTIN_ACTIONS = {
-  clickEl(id) { const el = document.getElementById(id); if (el) el.click(); },
-  focusEl(id) { const el = document.getElementById(id); if (el) el.focus(); },
-  closeEl(id) { const el = document.getElementById(id); if (el) el.classList.remove("open"); },
+  clickEl(/** @type {string} */ id) { const el = document.getElementById(id); if (el) el.click(); },
+  focusEl(/** @type {string} */ id) { const el = document.getElementById(id); if (el) el.focus(); },
+  closeEl(/** @type {string} */ id) { const el = document.getElementById(id); if (el) el.classList.remove("open"); },
   openToRoiTool() { toroiApi()?.open(); },
   closeToRoiTool() { toroiApi()?.close(); }
 };
@@ -36,11 +37,13 @@ export const BUILTIN_ACTION_NAMES = Object.keys(BUILTIN_ACTIONS);
 
 const compiled = new Map();
 
+/** @param {string} s @param {number} pos @returns {[HniActArg[], number]} */
 function parseArgs(s, pos) {
   // s[pos] === "(" ; trả về [args, vị trí sau ")"]
-  const args = [];
+  /** @type {HniActArg[]} */ const args = [];
   let i = pos + 1;
   const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  /** @returns {HniActArg} */
   const value = () => {
     ws();
     const ch = s[i];
@@ -52,7 +55,10 @@ function parseArgs(s, pos) {
       return { v: out };
     }
     if (ch === "[") {
-      i++; const arr = []; ws();
+      i++;
+      /** @type {HniActArg[]} */
+      const arr = [];
+      ws();
       if (s[i] === "]") { i++; return { arr }; }
       for (;;) { arr.push(value()); ws(); if (s[i] === ",") { i++; continue; } if (s[i] === "]") { i++; break; } throw new Error("mảng sai"); }
       return { arr };
@@ -78,9 +84,11 @@ function parseArgs(s, pos) {
   }
 }
 
+/** @param {string} src */
 export function parseActs(src) {
   const s = String(src || "");
   if (compiled.has(s)) return compiled.get(s);
+  /** @type {{ mods: Set<string>; calls: { name: string; args: HniActArg[] }[] }} */
   const out = { mods: new Set(), calls: [] };
   let i = 0;
   for (;;) {
@@ -91,6 +99,7 @@ export function parseActs(src) {
     if (!m) throw new Error("hành động sai: " + s);
     i += m[0].length;
     while (i < s.length && s[i] === " ") i++;
+    /** @type {HniActArg[]} */
     let args = [];
     if (s[i] === "(") [args, i] = parseArgs(s, i);
     out.calls.push({ name: m[0], args });
@@ -99,8 +108,9 @@ export function parseActs(src) {
   return out;
 }
 
+/** @param {HniActArg} a @param {HTMLElement} el @param {Event} ev @param {HniActSnap | null} [snap] @returns {unknown} */
 function argValue(a, el, ev, snap) {
-  if (a.arr) return a.arr.map(x => argValue(x, el, ev, snap));
+  if (a.arr) return a.arr.map((x) => argValue(x, el, ev, snap));
   if (!a.ref) return a.v;
   const r = a.ref;
   if (r === "event") return (snap && snap.evProxy) ? snap.evProxy : ev;
@@ -112,10 +122,14 @@ function argValue(a, el, ev, snap) {
   return el.dataset[r.slice("this.dataset.".length)];
 }
 
+/** @param {string} name */
 export function lookupAction(name) {
-  return Object.prototype.hasOwnProperty.call(BUILTIN_ACTIONS, name) ? BUILTIN_ACTIONS[name] : ACTIONS[name];
+  /** @type {Record<string, (...args: any[]) => any>} */
+  const table = Object.prototype.hasOwnProperty.call(BUILTIN_ACTIONS, name) ? BUILTIN_ACTIONS : ACTIONS;
+  return table[name];
 }
 
+/** @param {HTMLElement} t */
 function snapEventTarget(t) {
   if (!t || !t.files) return t;
   const snapFiles = Array.from(t.files);
@@ -130,6 +144,7 @@ function snapEventTarget(t) {
   };
 }
 
+/** @param {HTMLElement} el @param {HniActEvent} ev */
 function makeActSnapshot(el, ev) {
   const files = (el && el.files) ? Array.from(el.files) : null;
   const dtFiles = (ev && ev.dataTransfer && ev.dataTransfer.files) ? Array.from(ev.dataTransfer.files) : null;
@@ -154,6 +169,7 @@ function makeActSnapshot(el, ev) {
   return { files, val, checked, evProxy };
 }
 
+/** @param {HTMLElement} el @param {KeyboardEvent} ev @param {string} type */
 function runActs(el, ev, type) {
   const src = el.getAttribute("data-act-" + type);
   if (!src) return;
@@ -173,7 +189,7 @@ function runActs(el, ev, type) {
       const c = calls[idx];
       const fn = lookupAction(c.name);
       if (typeof fn !== "function") throw new Error("Nút gọi hành động không tồn tại: " + c.name);
-      const res = fn.apply(el, c.args.map(a => argValue(a, el, ev, snap)));
+      const res = fn.apply(el, c.args.map((/** @type {HniActArg} */ a) => argValue(a, el, ev, snap)));
       if (res && typeof res.then === "function") {
         isAsync = true;
         Promise.resolve(res).then(async () => {
@@ -181,7 +197,7 @@ function runActs(el, ev, type) {
             const c2 = calls[j];
             const fn2 = lookupAction(c2.name);
             if (typeof fn2 !== "function") throw new Error("Nút gọi hành động không tồn tại: " + c2.name);
-            await fn2.apply(el, c2.args.map(a => argValue(a, el, ev, snap)));
+            await fn2.apply(el, c2.args.map((/** @type {HniActArg} */ a) => argValue(a, el, ev, snap)));
           }
         }).catch(err => {
           console.error(err);
@@ -198,13 +214,14 @@ function runActs(el, ev, type) {
 }
 
 const bound = new WeakMap();
+/** @param {HTMLElement} el */
 function bindEl(el) {
   let set = bound.get(el);
   for (const type of UI_ACT_EVENTS) {
     if (!el.hasAttribute("data-act-" + type) || (set && set.has(type))) continue;
     if (!set) { set = new Set(); bound.set(el, set); }
     set.add(type);
-    el.addEventListener(type, function (ev) { runActs(el, ev, type); });
+    el.addEventListener(type, function (/** @type {any} */ ev) { runActs(el, ev, type); });
   }
 }
 
@@ -215,7 +232,7 @@ export function installUiActions() {
   for (const type of UI_ACT_EVENTS) {
     window.addEventListener(type, (ev) => {
       const path = typeof ev.composedPath === "function" ? ev.composedPath() : [];
-      for (const n of path) if (n && n.nodeType === 1 && n.hasAttribute("data-act-" + type)) bindEl(n);
+      for (const n of /** @type {HTMLElement[]} */ (path)) if (n && n.nodeType === 1 && n.hasAttribute("data-act-" + type)) bindEl(n);
     }, true);
   }
 }

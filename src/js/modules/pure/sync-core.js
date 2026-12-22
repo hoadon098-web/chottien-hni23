@@ -34,13 +34,13 @@ export function sanitizeSharedReports(raw) {
   return out;
 }
 
-/** @param {any} rawItems @returns {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
+/** @param {unknown} rawItems @returns {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
 function sanitizeDayCardItems(rawItems) {
   const seen = new Set();
   /** @type {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
   const out = [];
   if (!Array.isArray(rawItems)) return out;
-  rawItems.forEach((/** @type {any} */ it) => {
+  rawItems.forEach((it) => {
     if (!it || typeof it !== "object") return;
     const k = String(it.key || "");
     const si = Number(it.staffIdx);
@@ -60,7 +60,8 @@ export function extractDayForCloud(dayObj) {
     delete empty.undoSnapshot;
     return empty;
   }
-  const sanitizeDebtVal = (/** @type {unknown} */ v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) ? clampMoneyInt(v) : null;
+  /** @param {unknown} v */
+  const sanitizeDebtVal = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))) ? clampMoneyInt(v) : null;
   const rawSat = String(dayObj.satSubmit || "");
   const cleanSat = (rawSat === "Có" || rawSat === "Không") ? rawSat : "";
 
@@ -71,7 +72,7 @@ export function extractDayForCloud(dayObj) {
   /** @type {{ id: string, label: string, amount: number, hintStaffIdx: number, assignedStaffIdx: number, status: string, applied: boolean }[]} */
   const cleanCcqItems = [];
   if (Array.isArray(dayObj.bccsCcqItems)) {
-    dayObj.bccsCcqItems.forEach((/** @type {any} */ it) => {
+    dayObj.bccsCcqItems.forEach((/** @type {HniCcqItem} */ it) => {
       if (!it || typeof it !== "object") return;
       const amt = clampMoneyInt(it.amount);
       if (amt === 0) return;
@@ -98,7 +99,7 @@ export function extractDayForCloud(dayObj) {
   /** @type {{ ts: number, time: string, who: string, msg: string }[]} */
   const cleanDayLog = [];
   if (Array.isArray(dayObj.dayLog)) {
-    dayObj.dayLog.forEach((/** @type {any} */ item) => {
+    dayObj.dayLog.forEach((/** @type {HniDayLogEntry} */ item) => {
       if (!item || typeof item !== "object" || !item.msg) return;
       const ts = Number.isFinite(Number(item.ts)) ? Math.round(Number(item.ts)) : 0;
       const who = cleanTextCap(item.who || "", 60);
@@ -180,9 +181,7 @@ export function extractDayForCloud(dayObj) {
           const ov = dayObj.dayStaffOverrides[sk];
           if (ov && typeof ov === "object" && ov.name && String(ov.name).trim()) {
             const ovErp = cleanTextCap(dedupeCsvTokens(ov.erpCode || ""), 60);
-            const ovHashes = (typeof buildStaffErpHashes === "function")
-              ? buildStaffErpHashes(ovErp, ov.erpHashes)
-              : (Array.isArray(ov.erpHashes) ? ov.erpHashes : []);
+            const ovHashes = buildStaffErpHashes(ovErp, ov.erpHashes);
             /** @type {HniStaff} */
             const ovOut = {
               name: cleanTextCap(String(ov.name).trim(), 40),
@@ -205,7 +204,7 @@ export function extractDayForCloud(dayObj) {
           const mLk = String(lk).match(/^([a-z0-9_]+)-([0-8])$/);
           if (!mLk || !VALID_ALL_ROW_KEYS_SET.has(mLk[1])) return;
           if (Array.isArray(dayObj.calcLog[lk]) && dayObj.calcLog[lk].length) {
-            out[lk] = dayObj.calcLog[lk].slice(-8).map((/** @type {any} */ e) => ({
+            out[lk] = dayObj.calcLog[lk].slice(-8).map((e) => ({
               time: cleanTextCap(e?.time || "", 20),
               expr: cleanTextCap(e?.expr || "", 80),
               result: clampMoneyInt(e?.result)
@@ -235,12 +234,12 @@ export function extractDayForCloud(dayObj) {
   // V20.1: tiền nộp trong ngày — chỉ ghi khi khác 0 để ngày cũ không đổi dữ liệu (tránh đẩy lại cả tháng lên Cloud).
   const nopDayERP = clampMoneyInt(dayObj.nopDay_ERP);
   const nopDayDV = clampMoneyInt(dayObj.nopDay_DV);
-  if (nopDayERP !== 0) /** @type {any} */ (clean).nopDay_ERP = nopDayERP;
-  if (nopDayDV !== 0) /** @type {any} */ (clean).nopDay_DV = nopDayDV;
+  if (nopDayERP !== 0) /** @type {HniDay} */ (clean).nopDay_ERP = nopDayERP;
+  if (nopDayDV !== 0) /** @type {HniDay} */ (clean).nopDay_DV = nopDayDV;
   return clean;
 }
 
-/** @param {any} m @returns {{ defaultSatSubmit: string, depositorKey: string, prevERP: number, prevDV: number, holidays: number[], staff: HniStaff[], mergeFrom: number, mergeTo: number, mergeSplitBM: number[] | null, mergeSplitDV: number[] | null, staffReviewedAt: number, backedUpAt: number, prunedAt: number, bankDeps: ReturnType<typeof sanitizeBankDeps>, [k: string]: any }} */
+/** @param {any} m @returns {{ defaultSatSubmit: string, depositorKey: string, prevERP: number, prevDV: number, holidays: number[], staff: HniStaff[], mergeFrom: number, mergeTo: number, mergeSplitBM: number[] | null, mergeSplitDV: number[] | null, staffReviewedAt: number, backedUpAt: number, prunedAt: number, bankDeps: ReturnType<typeof sanitizeBankDeps>, [k: string]: unknown }} */
 export function extractMonthMetaForCloud(m) {
   const srcM = (m && typeof m === "object") ? m : {};
   const hols = Array.isArray(srcM.holidays)
@@ -251,9 +250,7 @@ export function extractMonthMetaForCloud(m) {
       ? srcM.staff[idx]
       : DEFAULT_STAFF[idx];
     const erpCodeClean = cleanTextCap(dedupeCsvTokens(rawSt.erpCode || ""), 60);
-    const hashes = (typeof buildStaffErpHashes === "function")
-      ? buildStaffErpHashes(erpCodeClean, rawSt.erpHashes)
-      : (Array.isArray(rawSt.erpHashes) ? rawSt.erpHashes : []);
+    const hashes = buildStaffErpHashes(erpCodeClean, rawSt.erpHashes);
     /** @type {HniStaff} */
     const stOut = {
       name: cleanTextCap(String(rawSt.name || DEFAULT_STAFF[idx].name).trim(), 40),
@@ -281,7 +278,7 @@ export function extractMonthMetaForCloud(m) {
     staffReviewedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.staffReviewedAt) || 0))), // QL đã xác nhận nhân sự đầu tháng
     backedUpAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.backedUpAt) || 0))), // đã tải sao lưu tháng này (đồng bộ Cloud -> mọi máy, mọi phiên bản)
     prunedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(srcM.prunedAt) || 0))), // đã nén gọn báo cáo thô tháng cũ
-    bankDeps: (typeof sanitizeBankDeps === "function") ? sanitizeBankDeps(srcM.bankDeps) : null // sao kê nộp tiền NH để đối chiếu giấy nộp
+    bankDeps: sanitizeBankDeps(srcM.bankDeps) // sao kê nộp tiền NH để đối chiếu giấy nộp
   };
 }
 
@@ -292,9 +289,7 @@ export function extractMonthMetaStaffForCloud(mRaw) {
   const staff = Array.from({ length: 9 }, (_, idx) => {
     const st = meta.staff[idx] || DEFAULT_STAFF[idx];
     const rawSt = srcStaff[idx] || st;
-    const hashes = (typeof buildStaffErpHashes === "function")
-      ? buildStaffErpHashes(st.erpCode || rawSt.erpCode || "", st.erpHashes || rawSt.erpHashes)
-      : (Array.isArray(st.erpHashes) ? st.erpHashes : []);
+    const hashes = buildStaffErpHashes(st.erpCode || rawSt.erpCode || "", st.erpHashes || rawSt.erpHashes);
     return {
       name: cleanTextCap(String(st.name || DEFAULT_STAFF[idx].name).trim(), 40),
       fullName: cleanTextCap(String(st.fullName || rawSt.fullName || "").trim(), 80),
@@ -310,7 +305,7 @@ export function extractMonthMetaStaffForCloud(mRaw) {
   };
 }
 
-/** @param {any} dayRaw @returns {Record<string, any>} */
+/** @param {unknown} dayRaw @returns {Record<string, any>} */
 export function extractDayPublicForCloud(dayRaw) {
   const d = extractDayForCloud(dayRaw);
   /** @type {Record<string, HniStaff>} */
@@ -320,9 +315,7 @@ export function extractDayPublicForCloud(dayRaw) {
       const idx = Number(sk);
       const ov = d.dayStaffOverrides[sk];
       if (!Number.isInteger(idx) || idx < 0 || idx > 8 || !ov || !ov.name) return;
-      const hashes = (typeof buildStaffErpHashes === "function")
-        ? buildStaffErpHashes(ov.erpCode || "", ov.erpHashes)
-        : (Array.isArray(ov.erpHashes) ? ov.erpHashes : []);
+      const hashes = buildStaffErpHashes(ov.erpCode || "", ov.erpHashes);
       ovOut[String(idx)] = {
         name: cleanTextCap(String(ov.name || "").trim(), 40),
         fullName: cleanTextCap(String(ov.fullName || "").trim(), 80),
@@ -342,10 +335,10 @@ export function extractDayPublicForCloud(dayRaw) {
     sharedMergedAt: Math.max(0, Math.round(Number(d.sharedMergedAt) || 0)),
     sharedReports: d.sharedReports || {},
     ckDvReport: d.ckDvReport || null,
-    ckClaims: Array.isArray(d.ckClaims) ? d.ckClaims : Array.from({ length: 9 }, () => []),
+    ckClaims: Array.isArray(d.ckClaims) ? d.ckClaims : Array.from({ length: 9 }, () => /** @type {string[]} */ ([])),
     cardPool: Array.isArray(d.cardPool) ? d.cardPool : [],
     cardItems: Array.isArray(d.cardItems) ? d.cardItems : [],
-    cardClaims: Array.isArray(d.cardClaims) ? d.cardClaims : Array.from({ length: 9 }, () => []),
+    cardClaims: Array.isArray(d.cardClaims) ? d.cardClaims : Array.from({ length: 9 }, () => /** @type {HniCardClaim[]} */ ([])),
     bccsCcqItems: Array.isArray(d.bccsCcqItems) ? d.bccsCcqItems : []
   };
 }
@@ -359,7 +352,7 @@ export function buildMonthClearUpdates(mk) {
   return up;
 }
 
-/** @param {any} dayRaw @returns {{ day: any, savedBytes: number }} */
+/** @param {unknown} dayRaw @returns {{ day: any, savedBytes: number }} */
 export function stripDayHeavyDetails(dayRaw) {
   if (!dayRaw || typeof dayRaw !== "object") return { day: dayRaw, savedBytes: 0 };
   const strippedHeavy = dayHasUnprunedHeavyDetails(dayRaw);
@@ -372,9 +365,9 @@ export function stripDayHeavyDetails(dayRaw) {
     const pTx = serializeCkDvPTx([...prevTokens, ...itemTokens]);
     const repId = cleanIdStr(out.ckDvReport.repId, 24);
     const keptManualExcl = Array.isArray(out.ckDvReport.excludedItems)
-      ? out.ckDvReport.excludedItems.filter((/** @type {any} */ x) => x && x.manualExcluded === true)
+      ? out.ckDvReport.excludedItems.filter((/** @type {HniBankTxn} */ x) => x && x.manualExcluded === true)
       : [];
-    const keptExclTotal = keptManualExcl.reduce((/** @type {number} */ sum, /** @type {any} */ it) => sum + clampMoneyInt(it?.amount), 0);
+    const keptExclTotal = keptManualExcl.reduce((/** @type {number} */ sum, /** @type {HniBankTxn} */ it) => sum + clampMoneyInt(it?.amount), 0);
     out.ckDvReport = {
       total: Number(out.ckDvReport.total) || 0,
       count: Math.max(0, parseInt(out.ckDvReport.count, 10) || (Array.isArray(out.ckDvReport.items) ? out.ckDvReport.items.length : 0)),
@@ -402,7 +395,7 @@ export function dayHasUnprunedHeavyDetails(d) {
   if (d.sharedReports && Object.keys(d.sharedReports).length > 0) return true;
   if (d.ckDvReport && typeof d.ckDvReport === "object") {
     if (Array.isArray(d.ckDvReport.items) && d.ckDvReport.items.length > 0) return true;
-    if (Array.isArray(d.ckDvReport.excludedItems) && d.ckDvReport.excludedItems.some((/** @type {any} */ x) => x && x.manualExcluded !== true)) return true;
+    if (Array.isArray(d.ckDvReport.excludedItems) && d.ckDvReport.excludedItems.some((/** @type {HniBankTxn} */ x) => x && x.manualExcluded !== true)) return true;
   }
   if (Array.isArray(d.cardPool) && d.cardPool.length > 0) return true;
   if (d.hd098) return true;
@@ -411,7 +404,7 @@ export function dayHasUnprunedHeavyDetails(d) {
   return false;
 }
 
-/** @param {any} dayObj @param {number} prunedAtMs @returns {boolean} */
+/** @param {HniDay} dayObj @param {number} prunedAtMs @returns {boolean} */
 export function hasPostPruneReportDetails(dayObj, prunedAtMs) {
   const pMs = Number(prunedAtMs) || 0;
   if (!(pMs > 0) || !dayObj || typeof dayObj !== "object") return false;
@@ -422,7 +415,7 @@ export function hasPostPruneReportDetails(dayObj, prunedAtMs) {
   }
   if (dayObj.hd098 && typeof dayObj.hd098 === "object" && Number(dayObj.hd098.uploadedAt) > pMs) return true;
   if (dayObj.sharedReports && typeof dayObj.sharedReports === "object"
-      && Object.values(dayObj.sharedReports).some((/** @type {any} */ sr) => Number(sr?.uploadedAt) > pMs)) {
+      && Object.values(dayObj.sharedReports).some((sr) => Number(sr?.uploadedAt) > pMs)) {
     return true;
   }
   return false;

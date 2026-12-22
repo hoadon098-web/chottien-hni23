@@ -66,6 +66,7 @@ export function closeImportJsonModal() {
     modalEl.dataset.openSeq = String((parseInt(modalEl.dataset.openSeq || "0", 10) || 0) + 1);
   }
 }
+/** @param {File} file */
 export function processJsonFileObject(file) {
   if (!file) return;
   const modalEl = document.getElementById("importJsonModal");
@@ -167,8 +168,9 @@ export function processJsonFileObject(file) {
   };
   reader.readAsText(file, "UTF-8");
 }
+/** @param {Event} [e] */
 export function importJSON(e) {
-  const file = e.target.files && e.target.files[0];
+  const file = /** @type {HTMLInputElement} */ (e.target).files?.[0];
   e.target.value = "";
   if (!file) return;
   processJsonFileObject(file);
@@ -224,6 +226,7 @@ export async function submitResetMonthPw() {
   closeResetMonthPwModal();
   finishResetMonth(getMonthKey());
 }
+/** @param {string} mk */
 export async function finishResetMonth(mk) {
   if (isStaffCloudAccount()) return;
   const typed = (await uiPrompt(`XÓA TOÀN BỘ dữ liệu tháng ${mk}${(cloudUser && cloudUser.email) ? " (cả trên Cloud cho MỌI máy)" : ""}.\nMáy sẽ tự tải file sao lưu tháng này về trước khi xóa.\n\nGõ chữ XOA để xác nhận:`));
@@ -237,21 +240,19 @@ export async function finishResetMonth(mk) {
   } catch (e) { swallow(e, "04-month-backup-storage:600"); }
   pushUndoState(`Xóa dữ liệu Tháng ${mk}`);
   cancelScheduledCloudPush();
-  if (typeof clearCloudMonthStateLocal === "function") clearCloudMonthStateLocal(mk);
+  clearCloudMonthStateLocal(mk);
   delete db[mk];
   ensureMonth();
-  if (typeof setMetaPseudoBase === "function") {
-    setMetaPseudoBase(mk, db[mk] ? JSON.stringify(extractMonthMetaForCloud(db[mk])) : null);
-  }
-  if (typeof markMonthRecentlyReset === "function") markMonthRecentlyReset(mk);
+  setMetaPseudoBase(mk, db[mk] ? JSON.stringify(extractMonthMetaForCloud(db[mk])) : null);
+  markMonthRecentlyReset(mk);
   invalidatePerfCaches();
   persistDbToLocalStorage();
-  if (typeof persistCloudBaseMap === "function") persistCloudBaseMap();
+  persistCloudBaseMap();
   syncLocalDiskOnly();
-  if (fbDb && cloudUser && typeof isRegionManager === "function" && isRegionManager() && !managerPreviewStaffMode) {
+  if (fbDb && cloudUser && isRegionManager() && !managerPreviewStaffMode) {
     try {
       const storeId = getCloudStoreId(getSavedCloudConfig());
-      const clearUpdates = (typeof buildMonthClearUpdates === "function") ? buildMonthClearUpdates(mk) : null;
+      const clearUpdates = buildMonthClearUpdates(mk);
       if (clearUpdates) {
         const updP = fbDb.ref(`stores/${storeId}`).update(clearUpdates);
         if (updP && typeof updP.catch === "function") updP.catch(() => {});
@@ -262,14 +263,14 @@ export async function finishResetMonth(mk) {
         } else {
           await updP;
         }
-        if (typeof clearPendingMonthResetForCloud === "function") clearPendingMonthResetForCloud(mk);
+        clearPendingMonthResetForCloud(mk);
       }
     } catch (err) {
       console.warn("finishResetMonth cloud remove:", err);
-      if (typeof markMonthResetPendingForCloud === "function") markMonthResetPendingForCloud(mk);
+      markMonthResetPendingForCloud(mk);
     }
   }
-  if (typeof scheduleCloudDirtySync === "function" && (cloudPendingDirtyKeys.size > 0 || cloudForceOverwriteKeys.size > 0 || (typeof readPendingResetMonths === "function" && readPendingResetMonths().length > 0))) {
+  if ((cloudPendingDirtyKeys.size > 0 || cloudForceOverwriteKeys.size > 0 || (readPendingResetMonths().length > 0))) {
     scheduleCloudDirtySync();
   }
   renderTabs();

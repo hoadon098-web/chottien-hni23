@@ -13,19 +13,21 @@ import { lateSubmitSent } from "../state/undo-auth-admin.js";
 import { lateSubmitContentKey, rememberLateSubmitSentSig } from "./04-late-submits-audit-backup.js";
 import { firebaseSdk } from "../core/app-globals.js";
 
+/**
+ * @param {string} mk
+ * @param {string | number} dk
+ * @param {string} payloadStr
+ * @param {string} reason
+ */
 export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
   if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return;
-  if (typeof isRealStaffAccount !== "function" || !isRealStaffAccount()) return;
-  const writerSlots = (typeof getStaffWriterSlots === "function") ? getStaffWriterSlots(mk, dk) : [];
+  if (!isRealStaffAccount()) return;
+  const writerSlots = getStaffWriterSlots(mk, dk);
   if (!writerSlots.length) return;
   let sigBase = "";
   try {
     const pObj = JSON.parse(payloadStr);
-    if (typeof extractStaffSlotSlice === "function") {
-      sigBase = JSON.stringify(writerSlots.map(s => extractStaffSlotSlice(pObj, s)));
-    } else {
-      sigBase = String(payloadStr || "");
-    }
+    sigBase = JSON.stringify(writerSlots.map((/** @type {string} */ s) => extractStaffSlotSlice(pObj, s)));
   } catch {
     sigBase = String(payloadStr || "");
   }
@@ -38,7 +40,7 @@ export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
   }
   rememberLateSubmitSentSig(sig);
   const storeId = getCloudStoreId(getSavedCloudConfig());
-  const slots = String(writerSlots.map(x => x + 1).join(","));
+  const slots = String(writerSlots.map((/** @type {string} */ x) => x + 1).join(","));
   const contentKey = lateSubmitContentKey(mk, dk, writerSlots, payloadStr);
   // Khóa cố định theo nội dung: gửi trùng (nhiều máy NV) chỉ thành 1 mục; QL đã xử lý thì Rules chặn gửi lại.
   const lateRef = contentKey ? fbDb.ref(`stores/${storeId}/lateSubmits/${contentKey}`) : fbDb.ref(`stores/${storeId}/lateSubmits`).push();

@@ -77,11 +77,11 @@ export function renderCloudChangePwModalInner() {
       <label for="ccpNewPw2">Nhập lại mật khẩu mới</label>
       <input type="password" id="ccpNewPw2" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" data-act-keydown="@enter submitCloudChangePw()" />
     </div>
-    <label class="u-ai-center_g-6px_fs-13px-c410" style="display:inline-flex;">
+    <label class="u-d-inline-flex u-ai-center_g-6px_fs-13px-c410">
       <input type="checkbox" id="ccpShowPwChk" data-act-change="toggleCloudChangePwVisibility(this.checked)" />
       Hiện mật khẩu đang gõ
     </label>
-    <div id="ccpErr" class="u-fw-600_mh-18px_mb-8px_fs-13px" style="color:#b91c1c;"></div>
+    <div id="ccpErr" class="u-c-b91c1c u-fw-600_mh-18px_mb-8px_fs-13px"></div>
     <div class="u-d-flex_g-8px_jc-flex-end_fw-wrap">
       <button type="button" class="btn-white u-mh-42px" data-act-click="closeCloudChangePwModal()">Hủy</button>
       <button type="button" class="btn-blue u-mh-42px" id="btnSubmitCloudChangePw" data-act-click="submitCloudChangePw()">💾 Lưu mật khẩu mới</button>
@@ -106,6 +106,7 @@ export function closeCloudChangePwModal() {
   if (m) m.classList.remove("open");
 }
 
+/** @param {boolean} show */
 export function toggleCloudChangePwVisibility(show) {
   const t = show ? "text" : "password";
   ["ccpCurrentPw", "ccpNewPw", "ccpNewPw2"].forEach(id => {
@@ -214,6 +215,7 @@ export async function submitCloudChangePw() {
   }
 }
 
+/** @param {string} uid @param {boolean} lockIt */
 export async function regionToggleLock(uid, lockIt) {
   if (blockIfNotRegion("Tạm khóa / mở khóa tài khoản")) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
@@ -232,6 +234,7 @@ export async function regionToggleLock(uid, lockIt) {
   loadRegionRolesList();
 }
 
+/** @param {string} uid */
 export async function regionKickSessions(uid) {
   if (blockIfNotRegion("Đăng xuất tài khoản trên mọi máy")) return;
   if (!(await uiConfirm(`⎋ ĐĂNG XUẤT tài khoản ${uid} trên MỌI máy?\nNgười đó phải đăng nhập lại mới dùng tiếp được.`))) return;
@@ -250,12 +253,14 @@ export function makeTempCode() {
   return Array.from(r, x => A[x % A.length]).join("");
 }
 
+/** @param {string} uid */
 export async function regionIssueTempCode(uid) {
   if (regionIssueTempCodeBusy) { showQuickToast("⏳ Đang cấp mã tạm — vui lòng chờ..."); return; }
   setRegionIssueTempCodeBusy(true);
   try { return await regionIssueTempCodeInner(uid); } finally { setRegionIssueTempCodeBusy(false); }
 }
 
+/** @param {string} uid */
 export async function regionIssueTempCodeInner(uid) {
   if (blockIfNotRegion("Cấp mã tạm đăng nhập")) return;
   if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud."); return; }
@@ -278,7 +283,8 @@ export async function regionIssueTempCodeInner(uid) {
     createdUser = cred.user;
     const newUid = createdUser.uid;
     const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
-    const up = {};
+    /** @type {Record<string, unknown>} */
+  const up = {};
     up[`roles/${newUid}`] = roleRaw.indexOf("off:") === 0 ? roleRaw : role;
     up[`roleNames/${newUid}`] = nameFull;
     if (prevSlot === "*" || /^[0-8]$/.test(prevSlot)) {

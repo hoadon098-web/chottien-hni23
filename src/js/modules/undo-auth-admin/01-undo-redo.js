@@ -17,34 +17,28 @@ import { getStaffDayEditRestriction } from "./06-staff-code-unlock.js";
 import { isEffectiveReportRowsLocked } from "./07-act-as-staff.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
+/** @param {string} mk @param {string | number} dk @param {number} slot */
 export function noteRemoteStaffSlotArrival(mk, dk, slot) {
   const s = Number(slot);
   if (!(s >= 0 && s <= 8)) return;
   undoStaffSlotArrivalAt[`${mk}/${dk}/${s}`] = Date.now();
 }
+/**
+ * @param {string} mk
+ * @param {number} dk
+ * @param {number} slot
+ * @param {number} ts
+ */
 export function staffSlotArrivedAfter(mk, dk, slot, ts) {
   return (Number(undoStaffSlotArrivalAt[`${mk}/${dk}/${Number(slot)}`]) || 0) > (Number(ts) || 0);
 }
 
+/** @param {string | number} dayScopeNum @returns {HniUndoEntry} */
 export function captureUndoPayload(dayScopeNum) {
   const mk = getMonthKey();
   const m = ensureMonth();
   if (dayScopeNum === "meta") {
-    const metaSnap = (typeof extractMonthMetaForCloud === "function")
-      ? extractMonthMetaForCloud(m)
-      : {
-          defaultSatSubmit: m.defaultSatSubmit,
-          depositorKey: m.depositorKey,
-          prevERP: m.prevERP,
-          prevDV: m.prevDV,
-          holidays: Array.isArray(m.holidays) ? [...m.holidays] : [],
-          staff: JSON.parse(JSON.stringify(m.staff || [])),
-          customDepositors: m.customDepositors ? JSON.parse(JSON.stringify(m.customDepositors)) : {},
-          mergeFrom: m.mergeFrom,
-          mergeTo: m.mergeTo,
-          mergeSplitBM: m.mergeSplitBM ? [...m.mergeSplitBM] : null,
-          mergeSplitDV: m.mergeSplitDV ? [...m.mergeSplitDV] : null
-        };
+    const metaSnap = extractMonthMetaForCloud(m);
     return {
       scope: "meta",
       dayNum: null,
@@ -82,6 +76,7 @@ export function captureUndoPayload(dayScopeNum) {
   };
 }
 
+/** @param {string} actionLabel @param {string} [focusFid] @param {string | number} [dayScopeNum] */
 export function pushUndoState(actionLabel, focusFid, dayScopeNum) {
   if (isUndoRedoApplying) return;
   try {
@@ -101,6 +96,7 @@ export function pushUndoState(actionLabel, focusFid, dayScopeNum) {
   }
 }
 
+/** @param {HniDay} curDay @param {HniDay} restoredDay @param {number} myIdx */
 export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
   if (!curDay || !restoredDay || myIdx < 0 || myIdx > 8) return false;
   if (!curDay.vals || typeof curDay.vals !== "object") curDay.vals = {};
@@ -136,11 +132,11 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
     const cf = restoredDay.staffConfirms[myIdx];
     curDay.staffConfirms[myIdx] = cf ? JSON.parse(JSON.stringify(cf)) : null;
   }
-  if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => []);
+  if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
   if (Array.isArray(restoredDay.ckClaims)) {
     curDay.ckClaims[myIdx] = Array.isArray(restoredDay.ckClaims[myIdx]) ? [...restoredDay.ckClaims[myIdx]] : [];
   }
-  if (!Array.isArray(curDay.cardClaims) || curDay.cardClaims.length !== 9) curDay.cardClaims = Array.from({ length: 9 }, () => []);
+  if (!Array.isArray(curDay.cardClaims) || curDay.cardClaims.length !== 9) curDay.cardClaims = Array.from({ length: 9 }, () => /** @type {HniCardClaim[]} */ ([]));
   if (Array.isArray(restoredDay.cardClaims)) {
     curDay.cardClaims[myIdx] = Array.isArray(restoredDay.cardClaims[myIdx]) ? JSON.parse(JSON.stringify(restoredDay.cardClaims[myIdx])) : [];
   }
@@ -171,6 +167,7 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
 
 // Hoàn tác / làm lại phạm vi 1 ngày: kiểm tra ngày khóa sổ / hạn sửa / cột NV rồi khôi phục dữ liệu ngày.
 // Trả về false khi phải hủy (đã tự trả lại bước hoàn tác).
+/** @param {HniUndoCtx} uctx */
 export function applyUndoRedoDayScope(uctx) {
   const targetM = db[uctx.entry.mk] || ensureMonth();
   const di = uctx.entry.dayNum;
@@ -197,7 +194,7 @@ export function applyUndoRedoDayScope(uctx) {
         return false;
       }
     }
-    if (typeof isStaffSlotSoftLocked === "function" && isStaffSlotSoftLocked(di, myIdx)) {
+    if (isStaffSlotSoftLocked(di, myIdx)) {
       uiAlert(`✅ Bạn đã xác nhận chốt tiền Ngày ${di} — bấm [✏️ Mở sửa lại] trước khi hoàn tác.`);
       uctx.revertEntry();
       return false;
@@ -210,7 +207,7 @@ export function applyUndoRedoDayScope(uctx) {
       const mStn = fid.match(/^stnote-\d+-(\d+)$/);
       if (mVal) {
         const rowK = mVal[1], sI = Number(mVal[2]);
-        if (sI !== myIdx || (typeof STAFF_ALWAYS_OPEN_KEYS !== "undefined" && !STAFF_ALWAYS_OPEN_KEYS.has(rowK))) {
+        if (sI !== myIdx || (!STAFF_ALWAYS_OPEN_KEYS.has(rowK))) {
           showQuickToast("🛡️ Dòng này đang khóa trên giao diện Nhân viên — không thể hoàn tác!");
           uctx.revertEntry();
           return false;
@@ -218,7 +215,7 @@ export function applyUndoRedoDayScope(uctx) {
         if (curDay.vals?.[rowK] && restoredDay.vals?.[rowK]) {
           curDay.vals[rowK][myIdx] = Number(restoredDay.vals[rowK][myIdx]) || 0;
           if (rowK === "ck_dv" && Array.isArray(restoredDay.ckClaims?.[myIdx])) {
-            if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => []);
+            if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
             curDay.ckClaims[myIdx] = [...restoredDay.ckClaims[myIdx]];
           }
           const lk = `${rowK}-${myIdx}`;
@@ -271,7 +268,7 @@ export function applyUndoRedoDayScope(uctx) {
     const mMeta = fid.match(/^meta-\d+-([a-zA-Z0-9_]+)$/);
     const mStn = fid.match(/^stnote-\d+-(\d+)$/);
     if (mVal && curDay.vals?.[mVal[1]] && restoredDay.vals?.[mVal[1]]) {
-      if (typeof isEffectiveReportRowsLocked === "function" && isEffectiveReportRowsLocked() && typeof REPORT_AUTO_KEYS !== "undefined" && REPORT_AUTO_KEYS.has(mVal[1])) {
+      if (isEffectiveReportRowsLocked() && REPORT_AUTO_KEYS.has(mVal[1])) {
         showQuickToast("🛡️ Dòng số liệu Báo cáo đang khóa — bật công tắc [Dòng BC] sang Mở sửa trước khi hoàn tác!");
         uctx.revertEntry();
         return false;
@@ -279,7 +276,7 @@ export function applyUndoRedoDayScope(uctx) {
       const sI = Number(mVal[2]);
       curDay.vals[mVal[1]][sI] = Number(restoredDay.vals[mVal[1]][sI]) || 0;
       if (mVal[1] === "ck_dv" && Array.isArray(restoredDay.ckClaims?.[sI])) {
-        if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => []);
+        if (!Array.isArray(curDay.ckClaims) || curDay.ckClaims.length !== 9) curDay.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
         curDay.ckClaims[sI] = [...restoredDay.ckClaims[sI]];
       }
       const lk = `${mVal[1]}-${sI}`;
@@ -316,9 +313,7 @@ export function applyUndoRedoDayScope(uctx) {
 
     if (appliedSingleField) {
       targetM.days[di] = curDay;
-      if (typeof clearCloudStaffSlotOverlay === "function") {
-        touchedSlots.forEach(sI => clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI));
-      }
+      touchedSlots.forEach(sI => clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI));
     } else {
       restoredDay.undoSnapshot = curDay.undoSnapshot || null;
       const mergedSlots = { ...(restoredDay.slotMergedAt || {}) };
@@ -338,12 +333,10 @@ export function applyUndoRedoDayScope(uctx) {
       }
       if (keptStaffSlots.size) uctx.undoKeptNote = `giữ số NV vừa gửi ở ${keptStaffSlots.size} cột`;
       targetM.days[di] = restoredDay;
-      if (typeof clearCloudStaffSlotOverlay === "function") {
-        for (let sI = 0; sI < 9; sI++) { if (!keptStaffSlots.has(sI)) clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI); }
-      }
+      for (let sI = 0; sI < 9; sI++) { if (!keptStaffSlots.has(sI)) clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI); }
       // Ctrl+Z KHÔNG còn ép ghi đè cả ngày lên Cloud — gộp 3 chiều từng ô để không xóa số NV khác vừa nhập cùng ngày
     }
-    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? invalidateMergeSplitIfInRange(targetM, di) : false;
+    const mergeInv = invalidateMergeSplitIfInRange(targetM, di);
     uctx.dirtySaveHint = mergeInv ? [`${uctx.entry.mk}/day/${di}`, `${uctx.entry.mk}/meta`] : `${uctx.entry.mk}/day/${di}`;
   }
 }

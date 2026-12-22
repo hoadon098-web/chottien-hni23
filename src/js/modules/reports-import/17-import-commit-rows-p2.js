@@ -36,6 +36,14 @@ import { saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
 import { mergeCardPoolInto } from "./11-card-claims.js";
 import { applySelectedExtraStaffToSums, commitBccsImportRows, handleDroppedDuplicateCardItems, remapCardClaimsToNewIds, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 
+/**
+ * @param {HniImportPayload} payload
+ * @param {HniSelectedExtra[]} selectedExtras
+ * @param {boolean} saveExtraToConfig
+ * @param {boolean} replaceDayOnlyNames
+ * @param {number[] | null} [targetSlotsFilter]
+ * @param {HniReconcileMeta | null} [reconcileMeta]
+ */
 export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames, targetSlotsFilter, reconcileMeta) {
   if (payload && payload.targetMk && getMonthKey() !== payload.targetMk) {
     setLastUploadCommitOutcome("cancelled");
@@ -45,11 +53,13 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   const { day, type, knownSums, fileReportedTotal } = payload;
   const d = m.days[day];
   if (!d.dayStaffOverrides || typeof d.dayStaffOverrides !== "object") d.dayStaffOverrides = {};
+  /** @type {Record<string, string>} */
   const typeNames = { erp: "Báo cáo ERP", card: "Báo cáo Thẻ", bccs: "Báo cáo BCCS2" };
   const isStaffMode = isStaffCloudAccount();
   const allowedSlotSet = Array.isArray(targetSlotsFilter)
     ? new Set(targetSlotsFilter.map(Number).filter(n => n >= 0 && n <= 8))
     : null;
+  /** @param {number} [sIdx] */
   const shouldUpdateSlot = (sIdx) => !allowedSlotSet || allowedSlotSet.has(sIdx);
 
   const canSaveConfig = saveExtraToConfig && !isStaffMode && !(isStaffProtected() && !staffConfigUnlocked && !hasFullManagerPrivilege());
@@ -62,6 +72,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   let totalImportedRows = payload.knownMatchedRows;
 
   // Tạo bản sao tổng kết hợp (không làm biến đổi mảng gốc của payload)
+  /** @type {Record<string, number[]>} */
   const finalSums = {};
   if (type === "erp") finalSums.erp = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.erp?.[s]));
   else if (type === "card") CARD_RULES.forEach(r => { finalSums[r.key] = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums[r.key]?.[s])); });
@@ -72,7 +83,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
 
   // Cộng thêm các nhân sự phát sinh được Quản lý tick chọn (chỉ với các cột được phép áp dụng)
   const applyDayTempName = !isStaffMode && (replaceDayOnlyNames !== false);
-  const replacedTempLog = [];
+  /** @type {string[]} */ const replacedTempLog = [];
   const xctx = {
     applyDayTempName, canSaveConfig, d, finalSums, m, replacedTempLog, selectedExtras, shouldUpdateSlot, type,
     get totalImportedRows() { return totalImportedRows; }, set totalImportedRows(v) { totalImportedRows = v; },
@@ -89,15 +100,17 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     return;
   }
 
+  /** @param {string[]} [keys] */
   const clearCalcLogsForKeys = (keys) => {
     if (!d.calcLog || typeof d.calcLog !== "object") return;
-    keys.forEach(k => {
+    keys.forEach((k) => {
       for (let s = 0; s < 9; s++) {
         if (shouldUpdateSlot(s)) delete d.calcLog[`${k}-${s}`];
       }
     });
   };
 
+  /** @type {number[]} */
   const appliedSlotIndices = [];
   for (let s = 0; s < 9; s++) {
     if (shouldUpdateSlot(s)) appliedSlotIndices.push(s);
@@ -122,7 +135,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     d.sharedReports[type] = {
       text: payload.sharedReportDraft.text,
       fileName: payload.sharedReportDraft.fileName,
-      uploadedAt: (typeof getCloudNowMs === "function" ? getCloudNowMs() : Date.now()),
+      uploadedAt: getCloudNowMs(),
       by: payload.sharedReportDraft.by
     };
     d.sharedReports = sanitizeSharedReports(d.sharedReports);
@@ -134,7 +147,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
 
   d.splitBM = null;
   d.splitDV = null;
-  const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(day) : false;
+  const mergeInv = !!invalidateMergeSplitIfInRange(day);
   if (!isStaffMode) clearMgrTouchedStaffOverlays(getMonthKey(), day, appliedSlotIndices);
   const tempTag = replacedTempLog.length ? ` • Đổi cột ngày ${day}: ${replacedTempLog.join(", ")}` : "";
   const scopeLogTag = isStaffMode
@@ -153,8 +166,8 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   const fileTotalNote = (!isStaffMode && !allowedSlotSet && typeof fileReportedTotal === "number" && !isNaN(fileReportedTotal))
     ? (() => {
         const parsedGrand = (type === "erp")
-          ? finalSums.erp.reduce((a, b) => a + b, 0)
-          : (type === "card" ? CARD_RULES.reduce((s, r) => s + finalSums[r.key].reduce((a, b) => a + b, 0), 0) : null);
+          ? finalSums.erp.reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0)
+          : (type === "card" ? CARD_RULES.reduce((s, r) => s + finalSums[r.key].reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0), 0) : null);
         if (parsedGrand === null) return "";
         return parsedGrand === fileReportedTotal
           ? `\n✓ Khớp 100% dòng Tổng cộng của file (${fmt(fileReportedTotal)} đ)`
@@ -202,43 +215,46 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   }
 }
 // Ghi số báo cáo thẻ vào ngày: tiền theo loại thẻ cho từng NV được phép ghi và các danh sách khoản thẻ.
+/** @param {HniImportCtx} ictx */
 export function commitCardImportRows(ictx) {
+  /** @type {Record<string, number[]>} */
   const preCardVals = {};
   CARD_RULES.forEach(r => {
     preCardVals[r.key] = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(ictx.d.vals[r.key]?.[s]));
   });
   CARD_RULES.forEach(r => {
-    ictx.appliedSlotIndices.forEach(s => { ictx.d.vals[r.key][s] = clampImportMoneyInt(ictx.finalSums[r.key][s]); });
+    ictx.appliedSlotIndices.forEach((s) => { ictx.d.vals[r.key][s] = clampImportMoneyInt(ictx.finalSums[r.key][s]); });
   });
   ictx.clearCalcLogsForKeys(CARD_RULES.map(r => r.key));
+  /** @param {HniCardItem} ci */
   const stripCardTmp = (ci) => {
     if (!ci || typeof ci !== "object") return ci;
     const out = { ...ci };
     delete out._legacyId;
     return out;
   };
-  const incomingCardItems = Array.isArray(ictx.payload.knownCardItems) ? ictx.payload.knownCardItems.map(ci => ({ ...ci })) : [];
-  (ictx.selectedExtras || []).forEach(item => {
+  const incomingCardItems = Array.isArray(ictx.payload.knownCardItems) ? ictx.payload.knownCardItems.map((ci) => ({ ...ci })) : [];
+  (ictx.selectedExtras || []).forEach((item) => {
     if (Array.isArray(item.items) && item.targetSlot >= 0 && item.targetSlot <= 8) {
-      item.items.forEach(ci => incomingCardItems.push({ ...ci, staffIdx: item.targetSlot }));
+      item.items.forEach((ci) => incomingCardItems.push({ ...ci, staffIdx: item.targetSlot }));
     }
   });
   const legacyToNewId = new Map();
   const detailByNewId = new Map();
-  incomingCardItems.forEach(ci => {
+  incomingCardItems.forEach((ci) => {
     if (ci && ci.id && ci.detail) detailByNewId.set(ci.id, ci.detail);
     if (ci && ci._legacyId && ci.id && ci._legacyId !== ci.id && !legacyToNewId.has(ci._legacyId)) {
       legacyToNewId.set(ci._legacyId, ci.id);
     }
   });
-  (Array.isArray(ictx.payload.cardPoolItems) ? ictx.payload.cardPoolItems : []).forEach(pi => {
+  (Array.isArray(ictx.payload.cardPoolItems) ? ictx.payload.cardPoolItems : []).forEach((/** @type {HniCardPoolItem} */ pi) => {
     if (pi && pi.id && pi.detail && !detailByNewId.has(pi.id)) detailByNewId.set(pi.id, pi.detail);
     if (pi && pi._legacyId && pi.id && pi._legacyId !== pi.id && !legacyToNewId.has(pi._legacyId)) {
       legacyToNewId.set(pi._legacyId, pi.id);
     }
   });
   const incomingSlotsById = new Map();
-  incomingCardItems.forEach(ci => {
+  incomingCardItems.forEach((ci) => {
     if (!ci || !ci.id) return;
     const cs = Number(ci.staffIdx);
     if (!Number.isInteger(cs) || cs < 0 || cs > 8) return;
@@ -256,6 +272,7 @@ export function commitCardImportRows(ictx) {
             )
           : [])
   );
+  /** @param {boolean} wasLeg @param {string} nid @param {HniCardItem} item */
   const cardDupRank = (item, wasLeg, nid) => {
     const slot = Number(item && item.staffIdx);
     const incSlots = incomingSlotsById.get(nid);
@@ -268,8 +285,9 @@ export function commitCardImportRows(ictx) {
     const isOkAndInc = (okSlotSet.has(slot) && matchesInc) ? 1 : 0;
     return [isOkAndInc, isNonLegacy, isUnchecked, matchesInc];
   };
-  const normalizedExistingItems = [];
+  /** @type {HniCardItem[]} */ const normalizedExistingItems = [];
   const existingByNid = new Map();
+  /** @type {{ dup: any; nid: any }[]} */
   const droppedDupItems = [];
   (Array.isArray(ictx.d.cardItems) ? ictx.d.cardItems : []).forEach(it => {
     if (!it || typeof it !== "object") return;
@@ -307,12 +325,13 @@ export function commitCardImportRows(ictx) {
     ? normalizedExistingItems.filter(it => it && !ictx.allowedSlotSet.has(Number(it.staffIdx)))
     : [];
   const filteredIncomingItems = ictx.allowedSlotSet
-    ? incomingCardItems.filter(it => it && ictx.allowedSlotSet.has(Number(it.staffIdx)))
+    ? incomingCardItems.filter((it) => it && ictx.allowedSlotSet.has(Number(it.staffIdx)))
     : incomingCardItems;
   // khoản đã được QL gán / duyệt sang NV khác (cùng mã hoặc mã legacy trước nâng cấp) -> nạp lại file KHÔNG trả khoản về người cũ, không tính 2 lần
+  /** @type {Record<string, number>} */
   const prevHolder = {};
   normalizedExistingItems.forEach(it => { if (it && it.id) prevHolder[it.id] = Number(it.staffIdx); });
-  const keptIncoming = [];
+  /** @type {HniCardItem[]} */ const keptIncoming = [];
   filteredIncomingItems.forEach(it => {
     const h = (prevHolder[it.id] !== undefined)
       ? prevHolder[it.id]
@@ -331,8 +350,9 @@ export function commitCardImportRows(ictx) {
   if (ictx.isStaffMode || !ictx.allowedSlotSet) {
     // Khoản QL đã gán / duyệt VỀ NV đang nạp (file vẫn ghi tên người cũ) -> giữ lại cho NV này, không làm mất
     const keptIds = new Set(keptIncoming.map(it => it.id));
+    /** @type {Record<string, HniCardItem>} */
     const incomingById = {};
-    incomingCardItems.forEach(it => {
+    incomingCardItems.forEach((it) => {
       if (it && it.id) incomingById[it.id] = it;
       if (it && it._legacyId && !incomingById[it._legacyId]) incomingById[it._legacyId] = it;
     });
@@ -355,6 +375,7 @@ export function commitCardImportRows(ictx) {
   setShowZeroPaymentRows(false);
 }
 
+/** @param {number} dayNum */
 export function openBccsCcqModal(dayNum) {
   const m = ensureMonth();
   const d = m.days[dayNum];

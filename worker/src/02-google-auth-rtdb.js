@@ -156,7 +156,7 @@ export async function rtdbRequestWithMeta(env, accessToken, path, opts, deps) {
  * @param {WorkerEnv} env
  * @param {string} accessToken
  * @param {string} path
- * @param {any} [opts]
+ * @param {unknown} [opts]
  * @param {WorkerDeps} [deps]
  */
 export async function rtdbRequest(env, accessToken, path, opts, deps) {
@@ -168,10 +168,10 @@ export async function rtdbRequest(env, accessToken, path, opts, deps) {
  * @param {WorkerEnv} env
  * @param {string} accessToken
  * @param {string} path
- * @param {(cur: any, meta?: any) => any} updateFn
+ * @param {(cur: any, meta?: unknown) => unknown} updateFn
  * @param {WorkerDeps} [deps]
  * @param {number} [maxRetries]
- * @param {{ data: any, etag: string } | null} [initialMeta]
+ * @param {{ data: unknown, etag: string } | null} [initialMeta]
  */
 export async function rtdbCasUpdate(env, accessToken, path, updateFn, deps, maxRetries = 6, initialMeta = null) {
   const attempts = Math.max(1, Number(maxRetries) || 6);
@@ -199,7 +199,7 @@ export async function rtdbCasUpdate(env, accessToken, path, updateFn, deps, maxR
  * @param {WorkerEnv} env
  * @param {string} accessToken
  * @param {string} suffixPath
- * @param {any} bodyObj
+ * @param {unknown} bodyObj
  * @param {WorkerDeps} [deps]
  */
 export async function idkitRequest(env, accessToken, suffixPath, bodyObj, deps) {

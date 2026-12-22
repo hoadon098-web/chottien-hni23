@@ -6,6 +6,7 @@ import { cleanPersonalNameSegWords, compareRankTuples, doesSlotContradictInput, 
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
 import { getPreparedStaffMatcher, matchStaffIndexByBccsUser } from "./05-staff-matching.js";
 
+/** @param {string} rowText @param {HniMonth} m @param {number} dayNum */
 export function matchStaffIndex(rowText, m, dayNum) {
   const trimmedRow = String(rowText || "").trim();
   if (isBccsPipeHeaderStr(trimmedRow) && !extractBccsUserInfo(trimmedRow)) return -1;
@@ -34,7 +35,7 @@ export function matchStaffIndex(rowText, m, dayNum) {
   for (let ei = 0; ei < prep.erpEntries.length; ei++) {
     const entry = prep.erpEntries[ei];
     if (entry.i >= fastHit) break;
-    if (entry.regexes.some(re => re.test(lower))) return entry.i;
+    if (entry.regexes.some((/** @type {RegExp} */ re) => re.test(lower))) return entry.i;
     if (entry.hasHashes && candTokens.some(tok => doesStaffMatchErpToken(entry.st, tok))) return entry.i;
   }
   if (fastHit < 99) return fastHit;
@@ -83,7 +84,7 @@ export function matchStaffIndex(rowText, m, dayNum) {
       if (!fn.noAcc) continue;
       if (
         fn.wordCount === 1 &&
-        prep.staffEntries.some(o => o.i !== e.i && o.nameNoAcc === fn.noAcc && !doesSlotContradictInput(o, explicitErpCodes, multiWordNames))
+        prep.staffEntries.some((/** @type {HniStaffMatchEntry} */ o) => o.i !== e.i && o.nameNoAcc === fn.noAcc && !doesSlotContradictInput(o, explicitErpCodes, multiWordNames))
       ) {
         continue;
       }
@@ -117,7 +118,7 @@ export function matchStaffIndex(rowText, m, dayNum) {
     const sortedFn2 = [...fn2Hits].sort((a, b) => compareRankTuples(b.rank, a.rank));
     const isFn2Tie = sortedFn2.length > 1 && compareRankTuples(sortedFn2[0].rank, sortedFn2[1].rank) === 0;
     const winner = sortedFn2[0];
-    const shouldDeferToV3 = winner.rank[0] === 0 && prep.staffEntries.some(o =>
+    const shouldDeferToV3 = winner.rank[0] === 0 && prep.staffEntries.some((/** @type {HniStaffMatchEntry} */ o) =>
       o.nameWords > winner.fn.wordCount &&
       o.nameNoAcc.endsWith(" " + winner.fn.noAcc) &&
       containsWholeWord(noAccForName, o.nameNoAcc) &&
@@ -134,8 +135,11 @@ export function matchStaffIndex(rowText, m, dayNum) {
   for (let si = 0; si < prep.staffEntries.length; si++) {
     const e = prep.staffEntries[si];
     if (doesSlotContradictInput(e, explicitErpCodes, multiWordNames)) continue;
+    /** @type {any[]} */
     let bestDist = null;
+    /** @type {any[]} */
     let bestPure = null;
+    /** @param {number} tier @param {string} tok */
     const evalTok = (tok, tier) => {
       if (!tok || tok.length < 3) return;
       if (/[_\d]/.test(tok)) {
@@ -198,6 +202,14 @@ export function matchStaffIndex(rowText, m, dayNum) {
   if (uPureHits.length > 0) return pickBestRankedIndex(uPureHits);
   return -1;
 }
+/**
+ * @param {string} line
+ * @param {string[]} cols
+ * @param {number} amountColIdx
+ * @param {HniMonth} m
+ * @param {number} dayNum
+ * @param {{ codeColIdx?: number; nameColIdx?: number; excludedCols?: Set<number> }} [opts]
+ */
 export function extractUnknownStaffInfo(line, cols, amountColIdx, m, dayNum, opts) {
   const headStr = String((cols && cols[0]) || line || "").trim();
   if (isBccsPipeHeaderStr(headStr) && !extractBccsUserInfo(headStr)) return null;
@@ -225,6 +237,7 @@ export function extractUnknownStaffInfo(line, cols, amountColIdx, m, dayNum, opt
     if (!codeCell && !nameCell) return null;
     const cm = codeCell.match(/^\s*(\d{5,8})\s*$/) || codeCell.match(unkCodeRe) || nameCell.match(unkCodeRe);
     const erpCode = cm ? cm[1] : "";
+    /** @param {string} s */
     const stripErpPrefix = (s) => erpCode
       ? String(s || "").replace(new RegExp("(?<![a-z0-9])(?:nv[_.-]?)?" + erpCode + "(?![a-z0-9])", "i"), "").replace(/^[\s\-–—:|]+/, "").replace(/[\s\-–—:|]+$/, "").trim()
       : String(s || "").trim();
@@ -295,6 +308,7 @@ export function extractUnknownStaffInfo(line, cols, amountColIdx, m, dayNum, opt
   }
   return null;
 }
+/** @param {string[]} cols @param {number} vatColIdx @param {number} totalColIdx */
 export function extractBccsAmount(cols, vatColIdx, totalColIdx) {
   if (vatColIdx >= 0 && cols[vatColIdx] !== undefined) {
     const v = parseNumberVN(cols[vatColIdx]);
@@ -321,6 +335,7 @@ export function extractBccsAmount(cols, vatColIdx, totalColIdx) {
   }
   return nums.length ? Math.max(...nums) : 0;
 }
+/** @param {number} dayNum @param {string} label */
 export function saveDayUndoSnapshot(dayNum, label) {
   const m = ensureMonth();
   const d = m.days[dayNum];

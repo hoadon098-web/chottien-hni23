@@ -178,7 +178,7 @@ export async function tgSend(token, chatId, text, replyTo, deps, replyMarkup) {
   const parts = splitTelegramText(text);
   let ok = true;
   for (let i = 0; i < parts.length; i++) {
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const body = { ...buildTelegramPayload(chatId, parts[i]) };
     if (replyTo && i === 0) body.reply_to_message_id = replyTo;
     if (replyMarkup && i === parts.length - 1) body.reply_markup = replyMarkup;

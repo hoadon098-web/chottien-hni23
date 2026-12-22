@@ -8,6 +8,7 @@ import { currentMonth, currentTab, currentYear } from "../state/core.js";
 
 // ==================== XÓA DỮ LIỆU 1 NGÀY / 1 NHÂN VIÊN (CHỈ QUẢN LÝ) ====================
 
+/** @param {HniDay} dayObj @param {number} sIdx */
 export function clearSingleStaffInDayObj(dayObj, sIdx) {
   const sN = parseStrictIntIndex(sIdx);
   if (!dayObj || typeof dayObj !== "object" || Array.isArray(dayObj) || !Number.isInteger(sN) || sN < 0 || sN > 8) return false;
@@ -59,6 +60,7 @@ export function clearSingleStaffInDayObj(dayObj, sIdx) {
   return true;
 }
 
+/** @param {number} optDay */
 export function getDefaultDayNumForClearModal(optDay) {
   const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   if (typeof optDay === "number" && optDay >= 1 && optDay <= maxD) return optDay;

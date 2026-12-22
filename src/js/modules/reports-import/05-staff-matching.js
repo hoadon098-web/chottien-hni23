@@ -5,6 +5,7 @@ import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
 import { getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { matchStaffPrepCache } from "./04-report-text-date.js";
 
+/** @param {HniMonth} m @param {number} dayNum */
 export function getPreparedStaffMatcher(m, dayNum) {
   const baseStaff = (m && Array.isArray(m.staff)) ? m.staff : [];
   const effList = Array.from({ length: 9 }, (_, i) => {
@@ -22,13 +23,17 @@ export function getPreparedStaffMatcher(m, dayNum) {
   }).join("§");
   if (matchStaffPrepCache.has(sig)) return matchStaffPrepCache.get(sig);
 
+  /** @type {Map<string, number>} */
   const codeExactMap = new Map();
+  /** @type {HniErpMatchEntry[]} */
   const erpEntries = [];
+  /** @type {HniStaffMatchEntry[]} */
   const staffEntries = [];
 
   for (let i = 0; i < 9; i++) {
     const st = effList[i];
     if (!st || (!isConfiguredSlot(st) && !st.isDayTemp)) continue;
+    /** @type {RegExp[]} */
     const regexes = [];
     if (st.erpCode) {
       const codes = String(st.erpCode).split(/[,\s;/|]+/).map(x => normalizeStr(x)).filter(Boolean);
@@ -44,9 +49,13 @@ export function getPreparedStaffMatcher(m, dayNum) {
     if (regexes.length || hasHashes) erpEntries.push({ i, regexes, hasHashes, st });
 
     const tkList = st.bccs ? String(st.bccs).split(",").map(x => normalizeStr(x)).filter(Boolean) : [];
+    /** @type {HniBccsForm[]} */
     const bccsInfos = [];
+    /** @type {{ noAcc: string; uShort: string }[]} */
     const tkTokens = [];
+    /** @type {Map<string, HniNameForm>} */
     const fullNameMap = new Map();
+    /** @param {string} rawFn */
     const addFullName = (rawFn) => {
       const lowClean = normalizeStr(rawFn).normalize("NFC").replace(/(?<=\p{L})[-–—]+(?=\p{L})/gu, " ").replace(/\s+/g, " ").trim();
       const noAccClean = stripAccentsVN(lowClean);
@@ -116,6 +125,7 @@ export function getPreparedStaffMatcher(m, dayNum) {
 
 // Vòng 2 khi dòng có User BCCS2: khớp theo tiêu đề / tài khoản / họ tên BCCS; dòng có dấu hiệu khách hàng thì không gán.
 // Trả về chỉ số NV hoặc -1 (luôn kết thúc việc dò cho dòng này).
+/** @param {HniBccsInfo} bccsInfo @param {HniStaffMatchPrep} prep */
 export function matchStaffIndexByBccsUser(bccsInfo, prep) {
   const bHeaderNoAcc = stripAccentsVN(bccsInfo.fullHeader);
   const bFull = stripAccentsVN(bccsInfo.userFull);
@@ -146,6 +156,7 @@ export function matchStaffIndexByBccsUser(bccsInfo, prep) {
   const bIsAccented = bNameEffLow !== bNameEff;
   const bccsErpCodes = extractExplicitErpCodes([bFull, bNameRawLow].filter(Boolean).join(" "));
   const bMultiWordNames = extractMultiWordPersonalNames(bNameRawLow);
+  /** @param {HniStaffMatchEntry} e */
   const bNameContradicts1Word = (e) => {
     if (!bNameEff || bNameEff.includes(" ")) return false;
     if (e.multiWordFullNames.length > 0) {

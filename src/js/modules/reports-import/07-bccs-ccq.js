@@ -19,6 +19,7 @@ import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { notifyBccsCcqModalResolved } from "./06b-extra-staff-modal.js";
 
+/** @param {number} [idx] @param {boolean} [checked] */
 export function onBccsCcqChkToggle(idx, checked) {
   const sel = document.querySelector(`.bccs-ccq-staff[data-idx="${idx}"]`);
   if (sel) {
@@ -73,6 +74,7 @@ export function applyBccsCcqSelection() {
     ensureStaffIdentityVerifiedOnView();
     return;
   }
+  /** @type {{ checked: boolean; staffIdx: any; lockedOther: boolean }[]} */
   const selections = [];
   for (let i = 0; i < d.bccsCcqItems.length; i++) {
     const it = d.bccsCcqItems[i];
@@ -96,6 +98,7 @@ export function applyBccsCcqSelection() {
   pushUndoState(`Cập nhật Chuyển chủ quyền không cấp SIM → DV 098 (Ngày ${dayNum})`, null, dayNum);
   let anyChanged = false;
   const touchedSlots = new Set();
+  /** @type {string[]} */
   const toastParts = [];
 
   d.bccsCcqItems.forEach((it, i) => {
@@ -143,7 +146,7 @@ export function applyBccsCcqSelection() {
   if (anyChanged) {
     d.splitBM = null;
     d.splitDV = null;
-    const mergeInv = (typeof invalidateMergeSplitIfInRange === "function") ? !!invalidateMergeSplitIfInRange(dayNum) : false;
+    const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();
     if (!isStaffCcq && touchedSlots.size) clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);

@@ -9,6 +9,7 @@ import { extractUnknownStaffInfo, matchStaffIndex } from "./05-staff-matching-p2
 import { handleCardReportLine } from "./16-card-bccs-parsers.js";
 
 // Đọc báo cáo ERP (doanh thu theo mã NV): dò dòng tiêu đề / cột, cộng tiền cho từng NV đã cấu hình; NV lạ đưa vào danh sách chờ gán.
+/** @param {HniReportCtx} rctx */
 export function parseErpReportLines(rctx) {
   rctx.knownSums = { erp: Array(9).fill(0) };
   let headerRowIdx = -1;
@@ -48,19 +49,22 @@ export function parseErpReportLines(rctx) {
   }
 
   const prepErp = getPreparedStaffMatcher(rctx.m, rctx.day);
+  /** @param {string} codeStr */
   const matchesConfiguredErp = (codeStr) => {
     const lc = normalizeStr(codeStr);
     if (prepErp.codeExactMap.has(lc)) return true;
-    return prepErp.erpEntries.some(entry =>
-      entry.regexes.some(re => re.test(lc)) ||
+    return prepErp.erpEntries.some((/** @type {HniErpMatchEntry} */ entry) =>
+      entry.regexes.some((/** @type {RegExp} */ re) => re.test(lc)) ||
       (entry.hasHashes && typeof doesStaffMatchErpToken === "function" && doesStaffMatchErpToken(entry.st, lc))
     );
   };
+  /** @param {number} v @param {number} absAmt */
   const looksLikeUnitPrice = (v, absAmt) =>
     v >= 10000 && v % 1000 === 0 && (v < 100000 || v % 5000 === 0) && absAmt >= v && absAmt % v === 0;
 
   const headerlessColRoles = new Map();
   if (maNvColIdx < 0 && hoTenColIdx < 0) {
+    /** @type {Map<number, { cellStr: string; absAmt: number; nameNorm: string }[]>} */
     const colStats = new Map();
     rctx.lines.forEach((line, li) => {
       if (headerRowIdx >= 0 && li <= headerRowIdx) return;
@@ -147,6 +151,7 @@ export function parseErpReportLines(rctx) {
 }
 
 // Xử lý 1 dòng của báo cáo ERP: lấy mã/họ tên NV và doanh số; cộng vào NV đã cấu hình hoặc đưa vào danh sách NV lạ.
+/** @param {HniErpLineCtx} el @param {string} line @param {number} li */
 export function handleErpReportLine(el, line, li) {
   if (el.headerRowIdx >= 0 && li <= el.headerRowIdx) return;
   const cols = splitReportLine(line);
@@ -271,14 +276,18 @@ export function handleErpReportLine(el, line, li) {
 }
 
 // Đọc báo cáo thẻ: dò cột, nhận diện loại thẻ theo CARD_RULES, cộng tiền & lập danh sách khoản thẻ theo NV và danh sách chung của cửa hàng.
+/** @param {HniReportCtx} rctx */
 export function parseCardReportLines(rctx) {
   rctx.knownSums = {};
   CARD_RULES.forEach(r => { rctx.knownSums[r.key] = Array(9).fill(0); });
   rctx.knownCardItems = [];
   rctx.cardPoolItems = [];
+  /** @type {Record<string, number>} */
   const cardIdSeen = {};
+  /** @type {Record<string, number>} */
   const legacyIdSeen = {};
   // mã khoản thẻ CỐ ĐỊNH theo giao dịch (giữ đồng bộ khi nạp lại file, kèm _legacyId cho dữ liệu trước nâng cấp)
+  /** @param {string} key @param {number} amt @param {string} detail @param {string} maPhieu @param {string} hdCaThe */
   const stableCardId = (key, amt, detail, maPhieu, hdCaThe) => {
     const mpNorm = stripAccentsVN(String(maPhieu || "")).replace(/\s+/g, " ").trim();
     const hdNorm = stripAccentsVN(String(hdCaThe || "")).replace(/\s+/g, " ").trim();
@@ -290,6 +299,7 @@ export function parseCardReportLines(rctx) {
     const n = (cardIdSeen[base] = (cardIdSeen[base] || 0) + 1);
     return n > 1 ? `${base}_${n}` : base;
   };
+  /** @param {string} key @param {number} amt @param {string} legacyDetail */
   const stableLegacyCardId = (key, amt, legacyDetail) => {
     const base = "c_" + sha256Hex(`${key}|${amt}|${stripAccentsVN(String(legacyDetail || "")).replace(/\s+/g, " ").trim()}`).slice(0, 16);
     const n = (legacyIdSeen[base] = (legacyIdSeen[base] || 0) + 1);
@@ -307,6 +317,7 @@ export function parseCardReportLines(rctx) {
     if (cols.filter(c => c.trim()).length < 3) continue;
     let cLoaiThe = -1, cThu = -1, cChi = -1, cThuNgan = -1, cNvFallback = -1, cMaThuNgan = -1, cFallbackAmt = -1;
     let cNgay = -1, cMaPhieu = -1, cSieuThi = -1, cKhachHang = -1, cHdCaThe = -1;
+    /** @type {number[]} */
     const cExtraExclArr = [];
     cols.forEach((c, idx) => {
       const t = stripAccentsVN(c);
@@ -364,6 +375,7 @@ export function parseCardReportLines(rctx) {
     }
   }
 
+  /** @type {{ rule: { key: string; label: string; keywords: string[] }; kw: string }[]} */
   const sortedCardMatchers = [];
   CARD_RULES.forEach(r => {
     r.keywords.forEach(kw => {
@@ -372,6 +384,7 @@ export function parseCardReportLines(rctx) {
   });
   sortedCardMatchers.sort((a, b) => b.kw.length - a.kw.length);
 
+  /** @param {string} [line] @param {string[]} cols */
   function findCardRuleWithCol(cols, line) {
     if (loaiTheColIdx >= 0 && cols[loaiTheColIdx] !== undefined) {
       const cellVal = normalizeStr(cols[loaiTheColIdx]);

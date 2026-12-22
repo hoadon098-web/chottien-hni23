@@ -23,6 +23,7 @@ import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 import { firebaseSdk } from "../core/app-globals.js";
 
+/** @param {HniLateSubmit} it */
 export function lateSubmitSummary(it) {
   try {
     const d = extractDayForCloud(JSON.parse(it.payload));
@@ -55,6 +56,7 @@ export function openLateSubmitModal() {
     ${bulkBar}${keys.length ? `<div class="tbl-scroll u-o-auto"><table class="rr-table"><thead><tr><th>Lúc</th><th>Tài khoản</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="cfg-muted">Không còn mục nào.</div>`}`, 820);
 }
 
+/** @param {string} [k] */
 export function downloadLateSubmit(k) {
   if (blockIfStaffCloudAccount("Tải số NV gửi sau khóa sổ")) return;
   const it = lateSubItems[k];
@@ -64,11 +66,13 @@ export function downloadLateSubmit(k) {
   downloadBlobFile(pretty, `So_gui_sau_khoa_so_${it.mk}_ngay${it.dk}_${displayLoginName(it.by || "").replace(/[^a-z0-9._-]/gi, "_")}.json`, "application/json;charset=utf-8");
 }
 
+/** @param {string[]} keys */
 export async function markLateSubmitsDoneOnCloud(keys) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
   const ts = firebaseSdk() && firebaseSdk().database ? firebaseSdk().database.ServerValue.TIMESTAMP : Date.now();
+  /** @type {Record<string, unknown>} */
   const up = {};
-  keys.forEach(k => {
+  keys.forEach((k) => {
     const it = lateSubItems[k] || {};
     const ck = lateSubmitItemContentKey(it);
     const mark = { ts, by: String(cloudUser && cloudUser.email || "").slice(0, 120) };
@@ -77,13 +81,14 @@ export async function markLateSubmitsDoneOnCloud(keys) {
     up[`lateSubmits/${k}`] = null;
   });
   await fbDb.ref(`stores/${storeId}`).update(up);
-  keys.forEach(k => {
+  keys.forEach((k) => {
     lateSubDoneKeys.add(k);
     const ck = lateSubmitItemContentKey(lateSubItems[k]);
     if (ck) lateSubDoneKeys.add(ck);
   });
 }
 
+/** @param {string} [k] */
 export async function resolveLateSubmit(k) {
   if (blockIfStaffCloudAccount("Xử lý số gửi sau khóa sổ")) return;
   if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước."); return; }
@@ -124,6 +129,7 @@ export async function resolveAllLateSubmits() {
   }
 }
 
+/** @param {string} s */
 export function normalizeAuditSearchText(s) {
   return String(s || "")
     .toLowerCase()
@@ -133,11 +139,13 @@ export function normalizeAuditSearchText(s) {
     .trim();
 }
 
+/** @param {HniAuditRow} v */
 export function isAuditWarnRow(v) {
   const act = String((v && v.action) || "");
   return /^⚠/.test(act) || /cảnh báo|tạm khóa|thu quyền|từ chối|ngoài phạm vi|xóa/i.test(act);
 }
 
+/** @param {HniAuditRow} v */
 export function auditRowLocalDateKey(v) {
   const ts = Number(v && v.ts);
   if (!(ts > 0)) return "";
@@ -178,7 +186,8 @@ export function renderAuditLogTable() {
   const total = auditLogCachedRows.length;
   const filtered = getFilteredAuditLogRows();
   if (cntEl) cntEl.textContent = `Hiển thị ${filtered.length} / ${total} dòng`;
-  const roleLbl = r => r === "region" ? "Admin" : (r === "manager" ? "Quản lý" : (r === "staff" ? "Nhân viên" : r));
+  /** @param {string} r */
+  const roleLbl = (r) => r === "region" ? "Admin" : (r === "manager" ? "Quản lý" : (r === "staff" ? "Nhân viên" : r));
   if (!total) {
     setHtml(wrap, `<div class="cfg-muted">Chưa có thao tác nào được ghi.</div>`);
     return;
@@ -205,6 +214,7 @@ export function resetAuditLogFilters() {
 export function exportFilteredAuditLogCsv() {
   const filtered = getFilteredAuditLogRows();
   if (!filtered.length) { showQuickToast("⚠️ Không có dòng nào để xuất CSV"); return; }
+  /** @param {number | string} val */
   const csvEsc = (val) => '"' + String(val === undefined || val === null ? "" : val).replace(/"/g, '""') + '"';
   const lines = [["Thoi gian", "Tai khoan", "Quyen", "Thao tac", "Chi tiet"].map(csvEsc).join(",")];
   filtered.forEach(v => {
@@ -229,7 +239,7 @@ export async function openCloudAuditLog() {
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
     const snap = await fbDb.ref(`stores/${storeId}/audit`).orderByKey().limitToLast(500).once("value");
-    const rows = [];
+    /** @type {HniAuditRow[]} */ const rows = [];
     snap.forEach(ch => { const v = ch.val() || {}; rows.push(v); });
     rows.reverse();
     setAuditLogCachedRows(rows);
@@ -263,6 +273,7 @@ export async function openCloudAuditLog() {
   }
 }
 
+/** @param {HTMLElement} btn */
 export async function triggerManualCloudBackupNow(btn) {
   if (blockIfNotRegion("Sao lưu Cloud ngay bây giờ")) return;
   if (btn && btn.disabled) return;
@@ -298,6 +309,7 @@ export async function openCloudBackupList() {
   }
 }
 
+/** @param {string} key @param {HTMLElement} btn */
 export async function restoreCloudBackup(key, btn) {
   if (blockIfNotRegion("Khôi phục bản sao lưu Cloud")) return;
   if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước."); return; }
@@ -318,9 +330,10 @@ export async function restoreCloudBackup(key, btn) {
   }
 }
 
+/** @param {HniAuditRow[]} rows */
 export function groupClientErrors(rows) {
   const map = new Map();
-  (rows || []).forEach(r => {
+  (rows || []).forEach((r) => {
     if (!r || !r.msg) return;
     const k = `${r.msg}|${r.where || ""}`;
     const g = map.get(k) || { msg: r.msg, where: r.where || "", stack: r.stack || "", count: 0, last: 0, users: new Set(), vers: new Set() };
@@ -352,6 +365,7 @@ export async function openClientErrorLog() {
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
     const snap = await fbDb.ref(`stores/${storeId}/clientErrors`).orderByKey().limitToLast(300).once("value");
+    /** @type {HniAuditRow[]} */
     const rows = [];
     snap.forEach(ch => { rows.push(ch.val() || {}); });
     const groups = groupClientErrors(rows);
@@ -379,6 +393,7 @@ export async function clearClientErrorLog() {
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
     const snap = await fbDb.ref(`stores/${storeId}/clientErrors`).once("value");
+    /** @type {Record<string, unknown>} */
     const up = {};
     snap.forEach(ch => { up[ch.key] = null; });
     if (Object.keys(up).length) await fbDb.ref(`stores/${storeId}/clientErrors`).update(up);

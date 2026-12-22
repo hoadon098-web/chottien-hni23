@@ -17,6 +17,7 @@ import { stopNotifyQueueWatcher } from "./09-gateway-notify-p2.js";
 import { getGatewayPublicConfig, normalizeGatewayUrl } from "./09-gateway-notify.js";
 import { firebaseSdk } from "../core/app-globals.js";
 
+/** @param {string[]} emails @param {boolean} [skipSync] */
 export function saveManagerEmailsList(emails, skipSync) {
   const clean = Array.from(new Set(
     (Array.isArray(emails) ? emails : []).map(e => String(e || "").trim().toLowerCase()).filter(e => e.includes("@"))
@@ -28,6 +29,7 @@ export function saveManagerEmailsList(emails, skipSync) {
   if (!skipSync) emitSignal("localChanged");
   return clean;
 }
+/** @param {string} u @param {string} [storeIdOpt] */
 export function loginAliasHashKey(u, storeIdOpt) {
   const cleanU = loginAliasKey(u);
   if (!cleanU) return "";
@@ -37,6 +39,7 @@ export function loginAliasHashKey(u, storeIdOpt) {
 // V16.0 (L1): khóa tra cứu tên đăng nhập của TK "mã tạm" gắn với MẬT KHẨU (p_ = băm kéo giãn tên + mật khẩu + mã kho).
 // Người lạ chỉ biết tên đăng nhập thì KHÔNG tra được email nữa. Khóa cũ (h_ / tên thường) chỉ còn để chuyển tiếp:
 // đăng nhập thành công bằng khóa cũ thì app tự ghi khóa p_ mới và xóa khóa cũ.
+/** @param {string} u @param {string} pw @param {string} [storeIdOpt] */
 export function loginAliasPwKey(u, pw, storeIdOpt) {
   const cleanU = loginAliasKey(u);
   if (!cleanU || !pw) return "";
@@ -52,7 +55,8 @@ export function loginAliasPwKey(u, pw, storeIdOpt) {
 export async function resolveAliasViaGateway(gwBase, storeId, aliasKey, loginKey) {
   const origin = (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "";
   const url = (gwBase.startsWith("/") ? (origin + gwBase) : gwBase) + "/api/auth/resolve-alias";
-  const sendReq = async (forceAcRefresh) => {
+  const sendReq = async (/** @type {boolean} */ forceAcRefresh) => {
+    /** @type {Record<string, string>} */
     const headers = { "Content-Type": "application/json" };
     const acTok = (typeof getFirebaseAppCheckToken === "function") ? await getFirebaseAppCheckToken(!!forceAcRefresh) : "";
     if (acTok) headers["X-Firebase-AppCheck"] = acTok;
@@ -81,6 +85,7 @@ export async function resolveAliasViaGateway(gwBase, storeId, aliasKey, loginKey
   return data;
 }
 // Địa chỉ Gateway dùng được lúc đăng nhập ("" = không có, vd mở file trên máy).
+/** @param {{ gatewayUrl?: string }} cfg */
 export function loginGatewayBase(cfg) {
   const gwRaw = (cfg && cfg.gatewayUrl) || (typeof getGatewayPublicConfig === "function" ? getGatewayPublicConfig().gatewayUrl : "") || "";
   const gwBase = (typeof normalizeGatewayUrl === "function") ? normalizeGatewayUrl(gwRaw) : "";
@@ -88,6 +93,7 @@ export function loginGatewayBase(cfg) {
   return gwBase && (!gwBase.startsWith("/") || hasHttpOrigin) ? gwBase : "";
 }
 // V23.0: 1 yêu cầu dò mọi kiểu khóa. Gateway bản cũ chỉ hiểu khóa đầu thì hỏi các khóa còn lại cùng lúc (trước đây 3 lượt nối đuôi).
+/** @param {string} gwBase @param {string} storeId @param {{ key: string, legacy: boolean }[]} candidates @param {string} [loginKey] */
 async function findAliasViaGateway(gwBase, storeId, candidates, loginKey) {
   const [first, ...rest] = candidates;
   if (!first) return null;
@@ -100,11 +106,12 @@ async function findAliasViaGateway(gwBase, storeId, candidates, loginKey) {
 }
 // V23.1: khóa tra cứu chỉ Gateway đọc được (Rules đóng quyền đọc công khai). Gateway lỗi hoặc không có thì trả email mặc định
 // kèm aliasUnchecked: tài khoản thường vẫn vào được, tài khoản mã tạm được báo đúng lý do thay vì "sai mật khẩu".
+/** @param {string} v @param {string} pw @returns {Promise<{ email: string, legacyKeys: string[], username?: string, aliasUnchecked?: boolean }>} */
 export async function resolveLoginEmail(v, pw) {
   const s = String(v || "").trim();
   if (!s || s.indexOf("@") >= 0) return { email: s, legacyKeys: [] };
   const u = cleanUsername(s).replace(/[^a-z0-9._-]/g, "");
-  const okEmail = em => typeof em === "string" && /@hni23\.local$/.test(em);
+  const okEmail = (/** @type {string} */ em) => typeof em === "string" && /@hni23\.local$/.test(em);
   const cfg = getSavedCloudConfig();
   const storeId = getCloudStoreId(cfg);
   const pKey = loginAliasPwKey(u, pw, storeId);
@@ -115,9 +122,9 @@ export async function resolveLoginEmail(v, pw) {
     ...(hKey ? [{ key: hKey, legacy: true }] : []),
     ...(plainKey ? [{ key: plainKey, legacy: true }] : [])
   ];
-  const found = (key, email) => (candidates.some(c => c.key === key && c.legacy)
+  const found = (/** @type {string} */ key, /** @type {string} */ email) => (candidates.some(c => c.key === key && c.legacy)
     ? { email, legacyKeys: [key], username: u }
-    : { email, legacyKeys: [] });
+    : { email, legacyKeys: /** @type {string[]} */ ([]) });
   const gwBase = loginGatewayBase(cfg);
   if (gwBase) {
     try {
@@ -130,6 +137,7 @@ export async function resolveLoginEmail(v, pw) {
   return { email: normalizeLoginId(u), legacyKeys: [], aliasUnchecked: true };
 }
 // Ghi khóa tra cứu p_ của CHÍNH MÌNH (Rules chỉ cho trỏ về email của người đang đăng nhập) và xóa các khóa cũ.
+/** @param {string} username @param {string} pw @param {string[]} [removeKeys] */
 export async function writeOwnLoginAlias(username, pw, removeKeys) {
   const cu = (fbAuth && fbAuth.currentUser) || cloudUser;
   if (!fbDb || !cu || !cu.email) return false;
@@ -143,11 +151,13 @@ export async function writeOwnLoginAlias(username, pw, removeKeys) {
   }
   return true;
 }
+/** @param {string} [storeIdOpt] @param {string} [uidOpt] */
 function pendingAliasScope(storeIdOpt, uidOpt) {
   const sid = String(storeIdOpt || (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function" ? getCloudStoreId(getSavedCloudConfig()) : "HNI23") || "HNI23").trim().toUpperCase() || "HNI23";
   const uid = String(uidOpt || (fbAuth && fbAuth.currentUser && fbAuth.currentUser.uid) || (cloudUser && cloudUser.uid) || "").trim();
   return uid ? `${sid}::${uid}` : "";
 }
+/** @param {string} storeIdOpt @param {string} uidOpt @param {string} aliasKey */
 export function savePendingAliasKeyForForceChange(storeIdOpt, uidOpt, aliasKey) {
   try {
     const scope = pendingAliasScope(storeIdOpt, uidOpt);
@@ -157,6 +167,7 @@ export function savePendingAliasKeyForForceChange(storeIdOpt, uidOpt, aliasKey) 
     sessionStorage.setItem(PENDING_ALIAS_KEY_STORAGE, JSON.stringify(map));
   } catch (e) { swallow(e, "02-roles-login-session:204"); }
 }
+/** @param {string} [storeIdOpt] @param {string} [uidOpt] */
 export function readPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
   try {
     const scope = pendingAliasScope(storeIdOpt, uidOpt);
@@ -165,6 +176,7 @@ export function readPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
     return /^p_[0-9a-f]{40}$/.test(val) ? val : "";
   } catch { return ""; }
 }
+/** @param {string} [storeIdOpt] @param {string} [uidOpt] */
 export function clearPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
   try {
     if (typeof sessionStorage === "undefined") return;
@@ -183,6 +195,7 @@ export function clearPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
   } catch (e) { swallow(e, "02-roles-login-session:229"); }
 }
 // Sau khi TK mã tạm đổi mật khẩu: ghi khóa p_ theo mật khẩu mới, xóa khóa theo mật khẩu cũ (kể cả sau F5).
+/** @param {string} newPw @param {string} [oldPwOpt] */
 export async function refreshOwnLoginAliasAfterPwChange(newPw, oldPwOpt) {
   try {
     const cu = (fbAuth && fbAuth.currentUser) || cloudUser;
@@ -201,8 +214,10 @@ export async function refreshOwnLoginAliasAfterPwChange(newPw, oldPwOpt) {
   } catch (e) { console.warn("Không cập nhật được khóa tra cứu tên đăng nhập:", e); }
 }
 // Admin: tìm mọi khóa tra cứu đang trỏ về TK mã tạm của 1 tên đăng nhập (đọc cả nhánh — Rules chỉ cho Admin).
+/** @param {string} storeId @param {string} username */
 export async function regionFindLoginAliasesFor(storeId, username) {
   const u = loginAliasKey(username);
+  /** @type {{ keys: string[], latestEmail: string, latestAt: number }} */
   const out = { keys: [], latestEmail: "", latestAt: -1 };
   if (!u || !fbDb) return out;
   const hKey = loginAliasHashKey(u, storeId);
@@ -220,9 +235,11 @@ export async function regionFindLoginAliasesFor(storeId, username) {
   return out;
 }
 // Admin vừa đặt lại MK qua Gateway cho TK mã tạm: thay mọi khóa cũ bằng 1 khóa p_ theo mật khẩu mới.
+/** @param {string} storeId @param {string} username @param {string} newPw */
 export async function regionRewriteLoginAliasForNewPw(storeId, username, newPw) {
   const found = await regionFindLoginAliasesFor(storeId, username);
   if (!found.latestEmail) return false;
+  /** @type {Record<string, unknown>} */
   const up = {};
   found.keys.forEach(k => { up[k] = null; });
   const pKey = loginAliasPwKey(username, newPw, storeId);
@@ -240,6 +257,7 @@ function readDirectLoginIds() {
 }
 // Tài khoản bị từ chối quyền (vd Admin đã chuyển sang tài khoản mã tạm): lần sau dò lại từ đầu.
 export function forgetDirectLoginIds() { lsRemove(DIRECT_LOGIN_IDS_KEY); }
+/** @param {string} v @param {string} pw */
 export async function signInWithLoginId(v, pw) {
   clearSessionLoginPwForAlias();
   const s = String(v || "").trim();
@@ -289,6 +307,7 @@ export async function signInWithLoginId(v, pw) {
   }
   return cred;
 }
+/** @param {boolean} [keepActiveDevices] */
 export function stopAccountWatchers(keepActiveDevices) {
   try { if (acctWatchRoleRef) acctWatchRoleRef.off(); } catch (e) { swallow(e, "02-roles-login-session:319"); }
   try { if (acctWatchKickRef) acctWatchKickRef.off(); } catch (e) { swallow(e, "02-roles-login-session:320"); }
@@ -299,6 +318,7 @@ export function stopAccountWatchers(keepActiveDevices) {
   setAcctWatchRoleRef(null); setAcctWatchKickRef(null);
   setAcctWatchBaselineRole(null); setAcctWatchRoleFailed(false);
 }
+/** @param {string} storeId */
 export async function checkMustChangePassword(storeId) {
   try {
     if (!fbDb || !cloudUser) return;

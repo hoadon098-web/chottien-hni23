@@ -5,7 +5,10 @@
 // tầng dưới báo tầng trên qua tín hiệu core/signals.js.
 import { HNI } from "./app-api.js";
 import { init, runLoadTimeSetup } from "./boot/app-init.js";
+import { reloadIfPageAndCoreMismatch } from "./boot/core-version-guard.js";
 
 window.HNI = HNI;
-runLoadTimeSetup();
-init();
+if (!reloadIfPageAndCoreMismatch()) {
+  runLoadTimeSetup();
+  init();
+}

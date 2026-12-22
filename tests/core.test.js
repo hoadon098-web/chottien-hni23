@@ -450,9 +450,11 @@ test("built HTML, SW, and Firebase Rules meet security and PWA hygiene requireme
       // V22.3: index.html không nhúng lại khối tải lười (bản HTML đơn lẻ do nút xuất bộ file web tự nhúng).
       assert.ok(!htmlStr.includes(`id="hni23-chunk-${short}"`), `Built index.html must NOT embed #hni23-chunk-${short}`);
     }
-    const coreScripts = [...htmlStr.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
-      .filter(m => !/type="application\//.test(m[1]))
-      .map(m => m[2]).join("\n");
+    // V23.2: phần lõi ở file riêng app-core.js, index.html chỉ nạp bằng thẻ defer.
+    assert.match(htmlStr, /<script id="hniCoreScript" src="\.\/app-core\.js\?v=V[\d.]+" defer><\/script>/);
+    assert.ok(htmlBytes < 700000, `index.html không được nhúng lại mã lõi (${htmlBytes} byte)`);
+    const coreScripts = fs.readFileSync(path.join(outDir, "app-core.js"), "utf8");
+    assert.match(coreScripts, new RegExp(`const APP_VERSION\\s*=\\s*"${appVer.replace(".", "\\.")}"`));
     assert.equal(coreScripts.includes("Chưa có file báo cáo Thẻ nào được nạp"), false, "reports chunk body leaked into core");
     assert.equal(coreScripts.includes("Chưa có nhân viên nào có số liệu để lập biên bản"), false, "export chunk body leaked into core");
     assert.equal(coreScripts.includes("Chưa có bản sao lưu Cloud nào"), false, "admin chunk body leaked into core");
@@ -463,7 +465,7 @@ test("built HTML, SW, and Firebase Rules meet security and PWA hygiene requireme
     const shellMatch = swStr.match(/const\s+SHELL\s*=\s*\[([^\]]*)\]/);
     assert.ok(shellMatch, "sw.js must define SHELL array");
     assert.ok(!shellMatch[1].includes("toroi.b64") && !shellMatch[1].includes("html2canvas.min.js"), "SHELL must not precache toroi.b64 or html2canvas.min.js");
-    for (const fn of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+    for (const fn of ["app-core.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
       assert.ok(shellMatch[1].includes(`./${fn}`), `SHELL must precache ./${fn}`);
     }
     assert.ok(swStr.includes("hni-extras-") && swStr.includes("./toroi.b64") && swStr.includes("./html2canvas.min.js"), "sw.js must cache extras on-demand in hni-extras-*");
@@ -1715,6 +1717,8 @@ test("SW simulated lifecycle: install skips extras, on-demand EXTRAS_CACHE strip
     const swCtx = {
       URL,
       Promise,
+      setTimeout,
+      clearTimeout,
       caches: cachesApi,
       fetch: fetchImpl,
       Request: class MockReq { constructor(u, opts) { this.url = typeof u === "string" ? u : u.url; this.cache = opts?.cache || "default"; } },
@@ -1879,7 +1883,8 @@ test("SW bandwidth optimization: persistent EXTRAS_CACHE, no upfront precache, a
 
 test("Defects #1, #2, #4: html2canvas.min.js & split chunks in PWA bundle (with file:// guard & portable strip) and Ca 1 default 16:00", async () => {
   const pwaFiles = Array.from(sb.HNI_PWA_FILES);
-  assert.equal(pwaFiles.length, 13);
+  assert.equal(pwaFiles.length, 14);
+  assert.ok(pwaFiles.includes("app-core.js"));
   assert.ok(pwaFiles.includes("html2canvas.min.js"));
   assert.deepEqual(Array.from(sb.HNI_CHUNK_FILES), ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]);
   for (const cf of sb.HNI_CHUNK_FILES) assert.ok(pwaFiles.includes(cf));

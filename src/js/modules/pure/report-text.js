@@ -1,21 +1,11 @@
 // Đọc chữ trong file báo cáo: tách dòng, nhận ngày, đọc số kiểu Việt Nam, tách tên nhân viên, đọc báo cáo CK DV / ERP.
 // Module thuần: chỉ nhận chữ và trả kết quả, không đọc trạng thái app.
 
-import { MAX_MONEY_ABS } from "./app-constants.js";
 import { clampMoneyInt, cleanTextCap } from "./data-sanitize.js";
-
-export const IMPORT_MAX_MONEY_ABS = (typeof MAX_MONEY_ABS === "number" && Number.isFinite(MAX_MONEY_ABS) && MAX_MONEY_ABS > 0) ? MAX_MONEY_ABS : 1000000000000;
 
 /** @param {unknown} v @returns {number} */
 export function clampImportMoneyInt(v) {
-  if (typeof clampMoneyInt === "function") return clampMoneyInt(v);
-  const n = Number(v);
-  if (!Number.isFinite(n)) return 0;
-  const r = Math.round(n);
-  if (r === 0) return 0;
-  if (r > IMPORT_MAX_MONEY_ABS) return IMPORT_MAX_MONEY_ABS;
-  if (r < -IMPORT_MAX_MONEY_ABS) return -IMPORT_MAX_MONEY_ABS;
-  return r;
+  return clampMoneyInt(v);
 }
 
 /**
@@ -95,8 +85,10 @@ export function splitReportLine(line) {
   const s = String(line || "");
   const qCheck = s.includes('"') ? scanDelimitedQuotes(s, ",", false, true) : null;
   const allowLeadSp = !!(qCheck && !qCheck.unclosed && !qCheck.badClose);
-  const countUnquoted = (/** @type {string} */ str, /** @type {string} */ chTarget) => scanDelimitedQuotes(str, chTarget, true, allowLeadSp);
-  const parseDelimited = (/** @type {string} */ str, /** @type {string} */ delim) => {
+  /** @param {string} str @param {string} chTarget */
+  const countUnquoted = (str, chTarget) => scanDelimitedQuotes(str, chTarget, true, allowLeadSp);
+  /** @param {string} str @param {string} delim */
+  const parseDelimited = (str, delim) => {
     /** @type {string[]} */
     const out = [];
     let cur = "", inQuotes = false, atFieldStart = true;
@@ -242,7 +234,7 @@ export function extractBccsUserInfo(headerText) {
   return { fullHeader, userFull, userShort, fullName };
 }
 
-/** @param {any} st @returns {boolean} */
+/** @param {HniStaff} st @returns {boolean} */
 export function isConfiguredSlot(st) {
   if (!st) return false;
   const hasCode = !!(st.erpCode && st.erpCode.trim()) || (Array.isArray(st.erpHashes) && st.erpHashes.length > 0);
@@ -275,7 +267,7 @@ export function containsWholeWordVN(haystack, needle) {
 }
 
 // Nhận diện chính xác dòng TỔNG CỘNG / TỒN TIỀN / TIÊU ĐỀ PHỤ ở BẤT KỲ cột nhãn nào (chống lấy nhầm dòng Tổng thành nhân viên!)
-/** @param {any} cols @param {unknown} [line] @returns {boolean} */
+/** @param {unknown} cols @param {unknown} [line] @returns {boolean} */
 export function isReportSummaryRow(cols, line) {
   /** @type {string[]} */
   const checkCells = [];
@@ -316,7 +308,7 @@ export function isReportSummaryRow(cols, line) {
   return false;
 }
 
-/** @param {any[]} cols @param {number} ghiCoColIdx @returns {boolean} */
+/** @param {unknown[]} cols @param {number} ghiCoColIdx @returns {boolean} */
 export function isCkDvTotalOrSummaryRow(cols, ghiCoColIdx) {
   const c0 = stripAccentsVN(cols[0] || "");
   if (/^(tong|tong cong|tong ghi co|tong phat sinh|cong phat sinh|cong|so du cuoi|so du dau)/.test(c0)) return true;
@@ -334,7 +326,7 @@ export function isCrmDepositAcc(counterAcc) {
   return /^815118[0-9X*]*1557$/.test(acc) && acc.length >= 11;
 }
 
-/** @param {unknown} ref @param {unknown} counterAcc @param {unknown} desc @param {any} [cols] @returns {{ excluded: boolean, crm?: boolean, reason: string }} */
+/** @param {unknown} ref @param {unknown} counterAcc @param {unknown} desc @param {unknown} [cols] @returns {{ excluded: boolean, crm?: boolean, reason: string }} */
 export function detectCounterCashDeposit(ref, counterAcc, desc, cols) {
   const refClean = String(ref || "").trim().toUpperCase();
   if (isCrmDepositAcc(counterAcc)) {
@@ -399,7 +391,7 @@ export function parseCkDvBankReport(lines) {
   // Fallback nếu người dùng copy-paste các dòng giao dịch mà không copy dòng tiêu đề
   let startIdx = headerLineIdx + 1;
   if (ghiCoColIdx < 0) {
-    const looksLikeBankTable = lines.some((/** @type {any} */ l) => {
+    const looksLikeBankTable = lines.some((/** @type {unknown} */ l) => {
       const cols = splitReportLine(l);
       return cols.length >= 6 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test((cols[0] || "").trim());
     });

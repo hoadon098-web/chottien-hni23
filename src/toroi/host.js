@@ -5,11 +5,15 @@
 //   Quản lý ghi – không cần sửa Rules Firebase).
 const TOROI_STATE_KEY = "hni23_toroi_state_v1";
 const TOROI_PRESETS_KEY = "hni23_toroi_presets_v1";
+/** @type {string} */
 let toRoiHtmlCache = null;
+/** @type {HTMLIFrameElement} */
 let toRoiFrame = null;
 let toRoiLoading = false;
+/** @param {any} p */
 function cleanToRoiPresets(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  /** @type {Record<string, unknown>} */
   const out = { updatedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(p.updatedAt) || 0))) };
   for (const k of ["header", "slogan", "footer"]) {
     out[k] = (Array.isArray(p[k]) ? p[k] : [])
@@ -33,9 +37,11 @@ function toRoiSyncInfo() {
 // V18.4: đoạn script cố định chèn vào chỗ /*@@HNI_INIT@@*/ của công cụ tờ rơi. build.py đọc đúng dòng này để tính mã băm CSP
 // cho script của tờ rơi — sửa chữ ở đây thì build tự tính lại, không cần sửa nơi khác.
 const TOROI_INIT_LOADER = 'window.__HNI_INIT = JSON.parse((document.getElementById("hni23-init") || {}).textContent || "null");';
+/** @param {string} type @param {unknown} [data] */
 function postToRoiFrame(type, data) {
   try { if (toRoiFrame && toRoiFrame.isConnected !== false && toRoiFrame.contentWindow) toRoiFrame.contentWindow.postMessage({ hni23ToRoi: type, data }, "*"); } catch {}
 }
+/** @param {unknown} raw */
 function unwrapToRoiB64(raw) {
   let s = String(raw || "").trim();
   const m = s.match(/^(?:window\.)?__HNI_TOROI_B64\s*=\s*["']([A-Za-z0-9+/=\s]+)["']\s*;?$/);
@@ -114,7 +120,7 @@ async function openToRoiTool() {
     const initJson = JSON.stringify(init).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
     const doc = html
       .replace("/*@@HNI_INIT@@*/", () => TOROI_INIT_LOADER)
-      .replace(/<head>/i, m => m + '<script type="application/json" id="hni23-init">' + initJson + "<\/script>");
+      .replace(/<head>/i, (/** @type {string} */ m) => m + '<script type="application/json" id="hni23-init">' + initJson + "<\/script>");
     const fr = document.createElement("iframe");
     fr.title = "Tạo tờ rơi SP trọng điểm";
     fr.setAttribute("data-toroi", "1");

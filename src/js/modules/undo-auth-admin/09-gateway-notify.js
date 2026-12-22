@@ -9,6 +9,7 @@ import { gwSecretsLoadedKey, setGwSecretsLoadedKey } from "../state/undo-auth-ad
 
 // ==================== CLOUD GATEWAY, ĐẶT LẠI MK TRỰC TIẾP & THÔNG BÁO TELEGRAM / ZALO ====================
 
+/** @returns {HniGatewayConfig} */
 export function getDefaultGatewayPublicConfig() {
   return {
     gatewayUrl: "",
@@ -33,10 +34,12 @@ export function getDefaultGatewayPublicConfig() {
 }
 
 // Telegram ID (số dương) của Quản lý được tra cứu trong chat riêng với bot. Lưu ở notifySecrets (không công khai).
+/** @param {string} raw */
 export function sanitizeTgLookupIds(raw) {
   return String(raw || "").split(/[\s,;]+/).map(s => s.trim()).filter(s => /^[1-9]\d{3,15}$/.test(s)).slice(0, 20).join(",");
 }
 
+/** @param {string} raw */
 export function normalizeGatewayUrl(raw) {
   const s = String(raw || "").trim().replace(/\/+$/, "");
   if (!s) return "";
@@ -46,8 +49,10 @@ export function normalizeGatewayUrl(raw) {
   return "";
 }
 
+/** @param {unknown} raw */
 export function sanitizeGatewayPublicConfig(raw) {
   const def = getDefaultGatewayPublicConfig();
+  /** @type {Partial<HniGatewayConfig>} */
   const src = (raw && typeof raw === "object") ? raw : {};
   const hRaw = Number(src.eodHourVN);
   const mRaw = Number(src.eodMinuteVN);
@@ -75,10 +80,10 @@ export function sanitizeGatewayPublicConfig(raw) {
     eodHourVN: Number.isInteger(hRaw) ? Math.max(0, Math.min(23, hRaw)) : def.eodHourVN,
     eodMinuteVN: Number.isInteger(mRaw) ? Math.max(0, Math.min(59, mRaw)) : def.eodMinuteVN,
     remindPending: src.remindPending !== false,
-    remindHourVN: (src.remindHourVN !== undefined && src.remindHourVN !== null && src.remindHourVN !== "" && Number.isInteger(rhRaw)) ? Math.max(0, Math.min(23, rhRaw)) : def.remindHourVN,
-    remindMinuteVN: (src.remindMinuteVN !== undefined && src.remindMinuteVN !== null && src.remindMinuteVN !== "" && Number.isInteger(rmRaw)) ? Math.max(0, Math.min(59, rmRaw)) : def.remindMinuteVN,
+    remindHourVN: (src.remindHourVN !== undefined && src.remindHourVN !== null && /** @type {unknown} */ (src.remindHourVN) !== "" && Number.isInteger(rhRaw)) ? Math.max(0, Math.min(23, rhRaw)) : def.remindHourVN,
+    remindMinuteVN: (src.remindMinuteVN !== undefined && src.remindMinuteVN !== null && /** @type {unknown} */ (src.remindMinuteVN) !== "" && Number.isInteger(rmRaw)) ? Math.max(0, Math.min(59, rmRaw)) : def.remindMinuteVN,
     // báo ngay khi NV chốt lệch từ mức này trở lên (0 = tắt); báo cáo tuần sáng thứ Hai.
-    diffAlertVnd: (src.diffAlertVnd === undefined || src.diffAlertVnd === null || src.diffAlertVnd === "") ? def.diffAlertVnd : Math.max(0, Math.min(1000000000, Math.round(Number(src.diffAlertVnd) || 0))),
+    diffAlertVnd: (src.diffAlertVnd === undefined || src.diffAlertVnd === null || /** @type {unknown} */ (src.diffAlertVnd) === "") ? def.diffAlertVnd : Math.max(0, Math.min(1000000000, Math.round(Number(src.diffAlertVnd) || 0))),
     weeklyReport: src.weeklyReport !== false, errorDigest: src.errorDigest === true,
     tgChatId: String(src.tgChatId || "").trim().slice(0, 200),
     zaloMode: String(src.zaloMode || "oa").trim().toLowerCase() === "bot" ? "bot" : "oa",
@@ -95,7 +100,7 @@ export function getGatewayPublicConfig() {
     if (raw) base = sanitizeGatewayPublicConfig(JSON.parse(raw));
   } catch (e) { swallow(e, "09-gateway-notify:101"); }
   if (!base) base = getDefaultGatewayPublicConfig();
-  if (!base.gatewayUrl && typeof getSavedCloudConfig === "function") {
+  if (!base.gatewayUrl) {
     try {
       const fbCfg = getSavedCloudConfig();
       if (fbCfg && fbCfg.gatewayUrl) base.gatewayUrl = normalizeGatewayUrl(fbCfg.gatewayUrl);
@@ -104,31 +109,35 @@ export function getGatewayPublicConfig() {
   return base;
 }
 
+/** @param {Partial<HniGatewayConfig>} cfg */
 export function saveGatewayPublicConfigLocal(cfg) {
   const clean = sanitizeGatewayPublicConfig(cfg);
   try {
-    if (typeof safeStorageSet === "function") safeStorageSet(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
-    else lsSetStrict(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
+    safeStorageSet(HNI_GATEWAY_PUBLIC_KEY, JSON.stringify(clean));
   } catch (e) { swallow(e, "09-gateway-notify:117"); }
   return clean;
 }
 
+/** @param {Partial<HniGatewayConfig> | null} rawCfg */
 export function applyGatewayPublicConfigFromCloud(rawCfg) {
   const clean = saveGatewayPublicConfigLocal(rawCfg || getDefaultGatewayPublicConfig());
   renderGatewayAndNotifyConfigUI();
   return clean;
 }
 
+/** @param {string} id */
 export function isGatewayFieldFocused(id) {
   try { return document.activeElement && document.activeElement.id === id; } catch { return false; }
 }
 
 export function renderGatewayAndNotifyConfigUI() {
   const cfg = getGatewayPublicConfig();
+  /** @param {string} id @param {string} val */
   const setInp = (id, val) => {
     const el = document.getElementById(id);
     if (el && !isGatewayFieldFocused(id)) el.value = val;
   };
+  /** @param {string} id @param {boolean} checked */
   const setChk = (id, checked) => {
     const el = document.getElementById(id);
     if (el) el.checked = !!checked;
@@ -173,6 +182,7 @@ export function renderGatewayAndNotifyConfigUI() {
   }
 }
 
+/** @param {boolean} forceRefresh */
 export async function getCloudCurrentIdToken(forceRefresh) {
   const cur = (typeof fbAuth !== "undefined" && fbAuth && fbAuth.currentUser) ? fbAuth.currentUser : cloudUser;
   if (!cur) return "";
@@ -182,14 +192,17 @@ export async function getCloudCurrentIdToken(forceRefresh) {
   return cur.uid ? ("mock_idtoken_" + cur.uid) : "";
 }
 
+/** @param {string} raw */
 export function sanitizeNotifySafeKey(raw) {
   return String(raw || "").trim().replace(/[^a-zA-Z0-9_.:-]/g, "_").slice(0, 120);
 }
 
+/** @param {HniStaffCloseInfo} info */
 export function buildStaffCloseNotificationText(info) {
+  /** @type {Partial<HniStaffCloseInfo>} */
   const i = (info && typeof info === "object") ? info : {};
   const cfg = getGatewayPublicConfig();
-  const storeName = cfg.storeName || ((typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function") ? getCloudStoreId(getSavedCloudConfig()) : "") || "HNI23";
+  const storeName = cfg.storeName || getCloudStoreId(getSavedCloudConfig()) || "HNI23";
   const dStr = `${String(i.dayNum || "").padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
   const diff = Math.round(Number(i.diff) || 0);
   const diffLine = diff === 0
@@ -207,7 +220,12 @@ export function buildStaffCloseNotificationText(info) {
   return lines.join("\n").slice(0, 4096);
 }
 
+/**
+ * @param {{ tgBotToken: any; tgChatId: unknown; zaloWebhookUrl: any; zaloWebhookSecret: any }} channelCfg
+ * @param {{ storeId: unknown; storeName: unknown; eventType: unknown; title: unknown; text: unknown }} meta
+ */
 export async function sendDirectBrowserNotification(channelCfg, meta) {
+  /** @type {Array<{ channel: string; target: string; ok: boolean; error: unknown } | { channel: string; target: unknown; ok: boolean; error: string } | { channel: string; target: unknown; ok: boolean; error: unknown }>} */
   const results = [];
   const text = String((meta && meta.text) || "").trim();
   if (!text) return results;
@@ -232,6 +250,7 @@ export async function sendDirectBrowserNotification(channelCfg, meta) {
 
   if (channelCfg.zaloWebhookUrl) {
     try {
+      /** @type {Record<string, string>} */
       const headers = { "Content-Type": "application/json" };
       if (channelCfg.zaloWebhookSecret) headers["X-Webhook-Secret"] = channelCfg.zaloWebhookSecret;
       const res = await fetch(channelCfg.zaloWebhookUrl, {

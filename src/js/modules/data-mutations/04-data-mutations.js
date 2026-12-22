@@ -19,16 +19,19 @@ import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js"
 
 // ==================== DATA MUTATIONS ====================
 
+/** @param {number} dayNum */
 export function buildPreLockChecklist(dayNum) {
   const dayN = parseStrictIntIndex(dayNum);
-  const emptyRes = { dayNum: dayN || 0, mk: getMonthKey(), dateStr: "", hasActivity: false, items: [], okCount: 0, warnCount: 0, errCount: 0, allClear: true };
+  /** @type {HniPreLockItem[]} */
+  const noItems = [];
+  const emptyRes = { dayNum: dayN || 0, mk: getMonthKey(), dateStr: "", hasActivity: false, items: noItems, okCount: 0, warnCount: 0, errCount: 0, allClear: true };
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return emptyRes;
   const m = ensureMonth();
   const d = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!d) return emptyRes;
   const mk = getMonthKey();
   const c = calcDay(dayN);
-  const items = [];
+  /** @type {HniPreLockItem[]} */ const items = [];
 
   const lateKeys = (typeof lateSubItems === "object" && lateSubItems)
     ? Object.keys(lateSubItems).filter(k => lateSubItems[k] && String(lateSubItems[k].mk) === mk && Number(lateSubItems[k].dk) === dayN)
@@ -64,10 +67,11 @@ export function buildPreLockChecklist(dayNum) {
 }
 
 // Kiểm tra trước khi khóa sổ — mục 1–5: báo cáo ERP & BCCS2, CK DV, thẻ & yêu cầu lên hộ, CCQ, số NV gửi sau khóa sổ.
+/** @param {{ d: any; dayN: number; m: unknown; c: unknown; items: unknown[]; hasActivity: boolean; lateKeys: string[] }} pl */
 export function addPreLockReportItems(pl) {
   // 1. Báo cáo ERP & BCCS2
-  const hasErp = (pl.d.vals?.erp || []).some(v => (Number(v) || 0) !== 0);
-  const hasDv = (pl.d.vals?.dv098 || []).some(v => (Number(v) || 0) !== 0) || (pl.d.vals?.bank || []).some(v => (Number(v) || 0) !== 0);
+  const hasErp = (pl.d.vals?.erp || []).some((/** @type {number | string} */ v) => (Number(v) || 0) !== 0);
+  const hasDv = (pl.d.vals?.dv098 || []).some((/** @type {number | string} */ v) => (Number(v) || 0) !== 0) || (pl.d.vals?.bank || []).some((/** @type {number | string} */ v) => (Number(v) || 0) !== 0);
   if (!pl.hasActivity || (hasErp && hasDv)) {
     pl.items.push({
       id: "rep_core",
@@ -101,10 +105,10 @@ export function addPreLockReportItems(pl) {
     const claims = getCkClaimantsMap(pl.d);
     const dupClaim = Object.values(claims).filter(a => a.length > 1).length;
     const txDup = countCkDvTxDuplicates(ckRep.items);
-    const ckManual = (pl.d.vals?.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const ckManual = (pl.d.vals?.ck_dv || []).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + (Number(b) || 0), 0);
     const ckDiff = (typeof ckRep.total === "number") ? (ckManual - ckRep.total) : 0;
     const idMapT = buildCkItemIdMap(ckRep.items);
-    const unclaimed = ckRep.items.filter(it => !(claims[idMapT.get(it)] || []).length).length;
+    const unclaimed = ckRep.items.filter((/** @type {string} */ it) => !(claims[idMapT.get(it)] || []).length).length;
     const ckErrParts = [];
     if (dupClaim) ckErrParts.push(`${dupClaim} khoản bị 2 NV chọn trùng`);
     if (ckDiff !== 0) ckErrParts.push(`lệch sao kê ${fmtSigned(ckDiff)}đ (NV ${fmt(ckManual)}đ / BC ${fmt(ckRep.total)}đ)`);
@@ -154,11 +158,11 @@ export function addPreLockReportItems(pl) {
   }
 
   // 4. BCCS2 Chuyển chủ quyền không cấp SIM (CCQ)
-  const pendingCcq = (Array.isArray(pl.d.bccsCcqItems) ? pl.d.bccsCcqItems : []).filter(it => it && it.status === "pending");
+  const pendingCcq = (Array.isArray(pl.d.bccsCcqItems) ? pl.d.bccsCcqItems : []).filter((/** @type {HniCardItem} */ it) => it && it.status === "pending");
   if (!pendingCcq.length) {
     pl.items.push({ id: "bccs_ccq", status: "ok", title: "4. Dòng CCQ trong BCCS2", detail: "Không còn khoản CCQ bỏ sót chưa gán nhân viên.", actions: [] });
   } else {
-    const ccqSum = pendingCcq.reduce((a, it) => a + (Math.round(Number(it.amount) || 0)), 0);
+    const ccqSum = pendingCcq.reduce((/** @type {number} */ a, /** @type {HniCardItem} */ it) => a + (Math.round(Number(it.amount) || 0)), 0);
     pl.items.push({
       id: "bccs_ccq",
       status: "warn",
@@ -183,6 +187,7 @@ export function addPreLockReportItems(pl) {
 }
 
 // Kiểm tra trước khi khóa sổ — mục 6–8: xác nhận chốt ca, duyệt chênh lệch tiền mặt NV, chia mệnh giá nộp MB.
+/** @param {{ d: any; dayN: number; m: unknown; c: any; items: unknown[]; hasActivity: boolean; lateKeys: string[] }} pl */
 export function addPreLockConfirmAndSplitItems(pl) {
   // 6 & 7. Xác nhận chốt ca & duyệt chênh lệch tiền mặt nhân viên
   const st = getMgrReceiptStatus(pl.dayN);
@@ -260,8 +265,8 @@ export function addPreLockConfirmAndSplitItems(pl) {
       actions: []
     });
   } else {
-    const hasNeg = (pl.c.remDenoms || []).some(x => x < 0);
-    const absRem = (pl.c.remDenoms || []).reduce((a, b) => a + Math.abs(b), 0);
+    const hasNeg = (pl.c.remDenoms || []).some((/** @type {number} */ x) => x < 0);
+    const absRem = (pl.c.remDenoms || []).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + Math.abs(b), 0);
     const totalSplitDiff = Math.abs(pl.c.diffSplitBM || 0) + Math.abs(pl.c.diffSplitDV || 0);
     if (!hasNeg && absRem === 0 && totalSplitDiff === 0) {
       pl.items.push({
@@ -342,7 +347,7 @@ export function renderPreLockGuardModalBody() {
     </div>`;
   }).join("");
 
-  const nCfg = (typeof getGatewayPublicConfig === "function") ? getGatewayPublicConfig() : null;
+  const nCfg = getGatewayPublicConfig();
   const eodOptHtml = (!isLocked && nCfg && nCfg.notifyEnabled)
     ? `<label class="plg-eod-chk"><input type="checkbox" id="chkPreLockSendEod" ${nCfg.notifyOnDayLock ? "checked" : ""}> <span>📤 Tự gửi Báo cáo tổng kết cuối ngày + ghi chú NV qua Telegram / Zalo ngay khi khóa</span></label>`
     : "";
@@ -373,6 +378,7 @@ export function renderPreLockGuardModalBody() {
     </div>`);
 }
 
+/** @param {number} dayNum @param {{ inspectOnly: boolean }} [opts] */
 export function openPreLockGuardModal(dayNum, opts) {
   if (blockIfStaffCloudAccount("Kiểm tra checklist trước khi khóa sổ")) return;
   flushActiveInputBeforeAction();

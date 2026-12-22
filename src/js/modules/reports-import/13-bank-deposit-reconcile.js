@@ -22,11 +22,13 @@ import { setBankRecPendingFiles } from "../state/reports-import.js";
 export const BANK_DEP_WINDOW_DAYS = 7; // tìm tiền vào trong tối đa 7 ngày sau ngày giấy nộp
 export const bankRecFilter = { acc: "all", status: "all", from: 1, to: 31 };
 
+/** @param {HniBankDep} [it] */
 export function bankDepItemKey(it) {
   return [it.a, it.n ? 1 : 0, it.d, it.t || "", String(it.ref || "").toUpperCase(), it.amt].join("|");
 }
 
 // "01/12/2026 08:24" -> { d, mo, y, t }
+/** @param {string} s */
 export function parseBankTxDateTime(s) {
   const mt = String(s || "").match(/(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})(?:\D+(\d{1,2}):(\d{2}))?/);
   if (!mt) return null;
@@ -37,6 +39,7 @@ export function parseBankTxDateTime(s) {
 }
 
 // Đọc 1 file sao kê -> các khoản nộp tiền mặt (TT tại quầy, CRM) + đoán file là TK Bán máy hay TK Dịch vụ.
+/** @param {string[]} lines @param {string} fileName */
 export function parseBankDepositStatement(lines, fileName) {
   const src = Array.isArray(lines) ? lines : [];
   const parsed = parseCkDvBankReport(src);
@@ -49,6 +52,7 @@ export function parseBankDepositStatement(lines, fileName) {
     if (mf && !fromP) fromP = parseBankTxDateTime(mf[1]);
     if (mt && !toP) toP = parseBankTxDateTime(mt[1]);
   }
+  /** @type {{ ref: string; amt: number; crm: boolean; desc: string; d: number; mo: number; y: number; t: string }[]} */
   const deposits = [];
   (parsed.excludedItems || []).forEach(it => {
     const dt = parseBankTxDateTime(it.date);
@@ -90,7 +94,9 @@ export function parseBankDepositStatement(lines, fileName) {
 }
 
 // Gộp các khoản của file vào dữ liệu tháng (year/month đang mở). Trả về bankDeps mới + số khoản thêm / bỏ qua.
+/** @param {HniBankDeps | null} existing @param {HniBankFile[]} files @param {number} year @param {number} month */
 export function mergeBankDepsForMonth(existing, files, year, month) {
+  /** @type {HniBankDeps} */
   const base = sanitizeBankDeps(existing) || { items: [], cov: {}, files: [], at: 0 };
   const items = base.items.slice();
   const keys = new Set(items.map(bankDepItemKey));
@@ -99,7 +105,8 @@ export function mergeBankDepsForMonth(existing, files, year, month) {
   let added = 0, skipped = 0;
   (files || []).forEach(f => {
     const a = f.account === "bm" ? "bm" : "dv";
-    (f.deposits || []).forEach(x => {
+    (f.deposits || []).forEach((x) => {
+      /** @type {HniBankDep | null} */
       let it = null;
       if (x.y === year && x.mo === month) it = { a, d: x.d, t: x.t, ref: x.ref, amt: x.amt };
       else if (x.y === nextY && x.mo === nextM && x.d <= 10) it = { a, d: x.d, t: x.t, ref: x.ref, amt: x.amt, n: 1 };
@@ -130,6 +137,7 @@ export function mergeBankDepsForMonth(existing, files, year, month) {
 }
 
 // Ngày nộp tiền kế tiếp sau ngày X (ngày không nghỉ: không phải CN / lễ / T7 không nộp). Trả số ngày tuyệt đối (> số ngày tháng = tháng sau).
+/** @param {number} year @param {number} month */
 export function getNextMonthHolidaySet(year, month) {
   const nY = month === 12 ? year + 1 : year, nM = month === 12 ? 1 : month + 1;
   const set = new Set(BANK_FIXED_HOLIDAYS[nM] || []);
@@ -139,6 +147,13 @@ export function getNextMonthHolidaySet(year, month) {
   } catch (e) { swallow(e, "13-bank-deposit-reconcile:147"); }
   return set;
 }
+/**
+ * @param {number} dayNum
+ * @param {(dayNum: number) => HniDayMeta} metaFn
+ * @param {number} year
+ * @param {number} month
+ * @param {Set<number>} [nextHolidaysOpt]
+ */
 export function getNextBankDepositDay(dayNum, metaFn, year, month, nextHolidaysOpt) {
   const dim = new Date(year, month, 0).getDate();
   const nY = month === 12 ? year + 1 : year;
@@ -178,16 +193,23 @@ export function getNextBankDepositDay(dayNum, metaFn, year, month, nextHolidaysO
 }
 
 // Danh sách giấy nộp của tháng (mỗi ngày 1 phiếu BM + 1 phiếu DV; ngày đã gộp vào giấy nộp ngày sau thì bỏ qua).
+/**
+ * @param {(dayNum?: number, optCtx?: HniMonthCtx) => HniDayCalc} calcFn
+ * @param {(dayNum?: number, optCtx?: HniMonthCtx) => HniDayMeta} metaFn
+ * @param {number} year
+ * @param {number} month
+ */
 export function buildBankDepositSlips(calcFn, metaFn, year, month) {
   const dim = new Date(year, month, 0).getDate();
-  const carried = (typeof getDebtMergeCarriedMap === "function") ? getDebtMergeCarriedMap(calcFn) : {};
+  const carried = getDebtMergeCarriedMap(calcFn);
+  /** @type {HniBankSlip[]} */
   const slips = [];
   for (let x = 1; x <= dim; x++) {
     if (hasOwn(carried, String(x))) continue;
     const c = calcFn(x);
     if (!c || !c.meta || !c.meta.valid) continue;
     const exp = getNextBankDepositDay(x, metaFn, year, month);
-    [["bm", c.sumSplitBM, c.splitTargetBM], ["dv", c.sumSplitDV, c.splitTargetDV]].forEach(([acc, slipAmt, target]) => {
+    /** @type {[string, number, number][]} */ ([["bm", c.sumSplitBM, c.splitTargetBM], ["dv", c.sumSplitDV, c.splitTargetDV]]).forEach(([acc, slipAmt, target]) => {
       const split = Math.round(Number(slipAmt) || 0);
       const tgt = Math.round(Number(target) || 0);
       const amt = split > 0 ? split : (tgt > 0 ? tgt : 0);
@@ -195,7 +217,7 @@ export function buildBankDepositSlips(calcFn, metaFn, year, month) {
       slips.push({ day: x, acc, amt, fromTarget: !(split > 0), chain: Array.isArray(c.debtChainDays) && c.debtMerged ? c.debtChainDays.slice() : [x], exp });
     });
     // V20.1: hôm nộp 2 lần — lần nộp trước (ô Tiền nộp trong ngày) là 1 khoản nộp riêng, nộp ngay trong ngày đó.
-    [["bm", c.nopDayERP], ["dv", c.nopDayDV]].forEach(([acc, v]) => {
+    /** @type {[string, number][]} */ ([["bm", c.nopDayERP], ["dv", c.nopDayDV]]).forEach(([acc, v]) => {
       const amt = Math.round(Number(v) || 0);
       if (amt > 0) slips.push({ day: x, acc, amt, fromTarget: false, chain: [x], exp: x, inDay: true });
     });
@@ -204,21 +226,26 @@ export function buildBankDepositSlips(calcFn, metaFn, year, month) {
 }
 
 // Đối chiếu thuần (không đụng DOM) -> rows theo từng giấy nộp, khoản tiền vào chưa khớp, CRM theo ngày.
+/** @param {HniBankSlip[]} slips @param {HniBankDeps | null} bankDeps @param {{ daysInMonth?: number; todayAbs?: number }} [opts] */
 export function reconcileBankDeposits(slips, bankDeps, opts) {
   const o = opts || {};
   const dim = Number(o.daysInMonth) || 31;
   const todayAbs = Number(o.todayAbs) || 0;
+  /** @type {HniBankDeps} */
   const bd = sanitizeBankDeps(bankDeps) || { items: [], cov: {} };
   const deps = bd.items.map((it, i) => ({ ...it, idx: i, abs: it.n ? dim + it.d : it.d, used: false }));
   const tt = deps.filter(x => !x.crm);
   const crm = deps.filter(x => x.crm);
+  /** @type {HniBankSlipRow[]} */
   const rows = [];
   ["bm", "dv"].forEach(acc => {
-    const ss = slips.filter(s => s.acc === acc).sort((a, b) => (a.day - b.day) || ((b.inDay ? 1 : 0) - (a.inDay ? 1 : 0))).map(s => ({ ...s, st: "", deps: [], groupDays: null, crmAmt: 0 }));
+    const ss = slips.filter(s => s.acc === acc).sort((a, b) => (a.day - b.day) || ((b.inDay ? 1 : 0) - (a.inDay ? 1 : 0))).map(s => /** @type {HniBankSlipRow} */ ({ ...s, st: "", deps: [], groupDays: null, crmAmt: 0 }));
     const pool = tt.filter(x => x.a === acc).sort((a, b) => (a.abs - b.abs) || String(a.t).localeCompare(String(b.t)));
+    /** @param {HniBankSlip} s @param {HniReconDep} x */
     const inWin = (s, x) => (x.abs > s.day || (s.inDay && x.abs === s.day)) && x.abs <= Math.max(s.exp, s.day + 1) + BANK_DEP_WINDOW_DAYS - 1;
     // CRM nộp trong khoảng (giấy nộp trước, ngày nộp của phiếu này]; giấy nộp CUỐI tháng còn được tính CRM đầu tháng sau
     // (n: true) tới ngày nộp dự kiến của nó (vì không còn giấy nộp nào khác trong tháng nhận các khoản này).
+    /** @param {HniBankSlip} s @param {number} prevDay @param {boolean} isLast */
     const crmFor = (s, prevDay, isLast) => crm.filter(x => x.a === acc && !x.used && x.abs > prevDay
       && (x.abs <= s.day || (isLast && x.n && x.abs <= s.exp)));
     // B1: khớp đúng số tiền, ưu tiên đúng ngày nộp dự kiến
@@ -231,7 +258,9 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     // B2: 1 lần nộp cho 2–4 giấy nộp liên tiếp chưa khớp (VD in phiếu riêng từng ngày nhưng nộp chung)
     for (let i = 0; i < ss.length; i++) {
       if (ss[i].st) continue;
-      let sum = 0; const grp = [];
+      let sum = 0;
+      /** @type {HniBankSlipRow[]} */
+      const grp = [];
       for (let j = i; j < ss.length && grp.length < 4; j++) {
         if (ss[j].st) break;
         grp.push(ss[j]); sum += ss[j].amt;
@@ -275,10 +304,11 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     });
     ss.forEach(s => {
       const got = s.st === "ok_group" ? null : s.deps.reduce((a, x) => a + x.amt, 0);
-      rows.push({ ...s, got, diff: (s.st === "diff") ? (got - s.amt) : 0, deps: s.deps.map(x => ({ d: x.d, n: !!x.n, t: x.t, ref: x.ref, amt: x.amt, crm: !!x.crm })) });
+      rows.push({ ...s, got, diff: (s.st === "diff") ? (got - s.amt) : 0, deps: s.deps.map((x) => ({ d: x.d, n: !!x.n, t: x.t, ref: x.ref, amt: x.amt, crm: !!x.crm })) });
     });
   });
   // CRM chưa gắn vào giấy nộp nào -> liệt kê riêng theo tài khoản & ngày (không tính là lỗi)
+  /** @type {Record<string, { d: number, n: boolean, acc: string, total: number, items: Partial<HniReconDep>[], used: boolean }>} */
   const crmByDay = {};
   crm.forEach(x => {
     const k = `${x.a}|${x.n ? `n${x.d}` : String(x.d)}`;
@@ -287,6 +317,7 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     if (!x.used) crmByDay[k].used = false;
   });
   const unmatched = tt.filter(x => !x.used).map(x => ({ a: x.a, d: x.d, n: !!x.n, t: x.t, ref: x.ref, amt: x.amt, prevMonthHint: !x.n && x.d <= 3 }));
+  /** @type {Record<string, { slip: number, tt: number, crm: number }>} */
   const totals = {};
   ["bm", "dv"].forEach(acc => {
     totals[acc] = {
@@ -296,6 +327,7 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     };
   });
   rows.sort((a, b) => (a.day - b.day) || a.acc.localeCompare(b.acc));
+  /** @type {Record<string, number>} */
   const counts = { ok: 0, diff: 0, missing: 0, pending: 0, nodata: 0 };
   rows.forEach(r => {
     if (r.st.startsWith("ok")) counts.ok++;
@@ -316,19 +348,22 @@ export function computeBankReconcileForCurrentMonth() {
 }
 
 // ---------- Giao diện ----------
+/** @param {string} a */
 export function bankAccLabel(a) { return a === "bm" ? "Bán máy" : "Dịch vụ"; }
+/** @param {{ d: number; n?: number | boolean; t?: string }} x */
 export function bankDepDateLabel(x) {
   const mo = x.n ? (currentMonth === 12 ? 1 : currentMonth + 1) : currentMonth;
   return `${String(x.d).padStart(2, "0")}/${String(mo).padStart(2, "0")}${x.t ? " " + x.t : ""}`;
 }
+/** @type {Record<string, { ico: string; txt: string; cls: string; bg: string }>} */
 export const BANK_REC_STATUS = {
-  ok: { ico: "✅", txt: "Khớp", cls: "#15803d", bg: "#f0fdf4" },
-  ok_group: { ico: "✅", txt: "Khớp (nộp chung)", cls: "#15803d", bg: "#f0fdf4" },
-  ok_crm: { ico: "✅", txt: "Khớp (có CRM)", cls: "#15803d", bg: "#f0fdf4" },
-  diff: { ico: "⚠️", txt: "Lệch số tiền", cls: "#b45309", bg: "#fffbeb" },
-  missing: { ico: "🚨", txt: "Chưa thấy tiền vào", cls: "#b91c1c", bg: "#fef2f2" },
-  pending: { ico: "⏳", txt: "Chờ sao kê", cls: "#475569", bg: "#f8fafc" },
-  nodata: { ico: "—", txt: "Chưa nạp sao kê", cls: "#64748b", bg: "#f8fafc" }
+  ok: { ico: "✅", txt: "Khớp", cls: "u-c-15803d", bg: "u-b-f0fdf4" },
+  ok_group: { ico: "✅", txt: "Khớp (nộp chung)", cls: "u-c-15803d", bg: "u-b-f0fdf4" },
+  ok_crm: { ico: "✅", txt: "Khớp (có CRM)", cls: "u-c-15803d", bg: "u-b-f0fdf4" },
+  diff: { ico: "⚠️", txt: "Lệch số tiền", cls: "u-c-b45309", bg: "u-b-fffbeb" },
+  missing: { ico: "🚨", txt: "Chưa thấy tiền vào", cls: "u-c-b91c1c", bg: "u-b-fef2f2" },
+  pending: { ico: "⏳", txt: "Chờ sao kê", cls: "u-c-475569", bg: "u-b-f8fafc" },
+  nodata: { ico: "—", txt: "Chưa nạp sao kê", cls: "u-c-64748b", bg: "u-b-f8fafc" }
 };
 
 export function ensureBankReconcileModalEl() {

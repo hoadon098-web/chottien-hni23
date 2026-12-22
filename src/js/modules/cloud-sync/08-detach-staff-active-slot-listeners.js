@@ -32,14 +32,13 @@ export function collectStaffHydrationDayKeys(mk) {
     ...Object.keys(cloudRemoteDaySharedCache?.[mk] || {}),
     ...Object.keys(cloudRemoteDayStaffCache?.[mk] || {})
   ].filter(isValidDayKey)));
-  if (typeof readStaffPendingSlots === "function") {
-    Object.keys(readStaffPendingSlots()).forEach(pk => {
-      const pm = pk.match(/^(\d{4}-\d{2})\/(\d{1,2})$/);
-      if (pm && pm[1] === mk && isValidDayKey(pm[2]) && !initialDks.includes(pm[2])) initialDks.push(pm[2]);
-    });
-  }
+  Object.keys(readStaffPendingSlots()).forEach(pk => {
+    const pm = pk.match(/^(\d{4}-\d{2})\/(\d{1,2})$/);
+    if (pm && pm[1] === mk && isValidDayKey(pm[2]) && !initialDks.includes(pm[2])) initialDks.push(pm[2]);
+  });
   const nowMs = getCloudNowMs();
-  const addDayIfMk = (/** @type {number} */ ms) => {
+  /** @param {number} ms */
+  const addDayIfMk = (ms) => {
     const vp = vnDateParts(ms);
     if (vp.mk === mk) {
       const ds = String(vp.day);

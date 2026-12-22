@@ -36,7 +36,8 @@ export function vnDateParts(dt) {
   const m = v.getUTCMinutes();
   const s = v.getUTCSeconds();
   const dow = v.getUTCDay();
-  const pad2 = (/** @type {number} */ x) => String(x).padStart(2, "0");
+  /** @param {number} x */
+  const pad2 = (x) => String(x).padStart(2, "0");
   const mk = `${year}-${pad2(month)}`;
   const isoDate = `${mk}-${pad2(day)}`;
   const hhmm = `${pad2(h)}:${pad2(m)}`;

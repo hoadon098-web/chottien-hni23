@@ -19,6 +19,7 @@ import { getCkClaimantsMap } from "./00-reports-core-helpers.js";
 
 // ==================== TÌM KIẾM GIAO DỊCH TOÀN THÁNG (SEARCH 31 NGÀY) ====================
 
+/** @param {string} tok */
 export function parseSearchAmountToken(tok) {
   let s = String(tok || "").trim().toLowerCase().replace(/\s+/g, "");
   if (!s) return null;
@@ -54,6 +55,7 @@ export function parseSearchAmountToken(tok) {
   return null;
 }
 
+/** @param {string} rawQuery */
 export function prepareHighlightTokens(rawQuery) {
   const q = String(rawQuery || "").trim();
   if (!q) return [];
@@ -73,6 +75,7 @@ export function prepareHighlightTokens(rawQuery) {
   return Array.from(tokSet).sort((a, b) => b.length - a.length).slice(0, 6);
 }
 
+/** @param {string} rawText @param {string} rawQuery @param {string[]} preTokens */
 export function highlightSearchText(rawText, rawQuery, preTokens) {
   const text = String(rawText || "");
   if (!text) return "";
@@ -152,12 +155,15 @@ export function buildMonthSearchCorpus() {
 
   const m = ensureMonth();
   const daysInM = new Date(currentYear, currentMonth, 0).getDate();
+  /** @type {Record<string, string>} */
   const rowLabelMap = {};
   const bmCardSet = new Set(CARD_RULES.map(r => r.key));
   const bmSet = new Set(BM_ROWS.map(r => r.key));
   [...BM_ROWS, ...DV_ROWS].forEach(r => { rowLabelMap[r.key] = r.label; });
 
+  /** @type {HniSearchRow[]} */
   const corpus = [];
+  /** @param {HniSearchRow} item */
   const pushIndexed = (item) => {
     item._hay = stripAccentsVN(`${item.title} ${item.detail} ${item.staffName} ngay ${item.day} ${item.dateShort}`);
     item._amtNum = (item.amount !== null && item.amount !== undefined) ? Math.abs(Math.round(Number(item.amount) || 0)) : null;
@@ -173,6 +179,7 @@ export function buildMonthSearchCorpus() {
 }
 
 // Lập các mục tìm kiếm của 1 ngày (số tiền theo dòng/NV, khoản thẻ, CK DV, CCQ, ghi chú...); NV chỉ thấy phần của mình.
+/** @param {HniMonthSearchCtx} sx @param {number} day */
 export function indexMonthSearchDay(sx, day) {
   const d = sx.m.days[day];
   if (!d) return;
@@ -192,7 +199,7 @@ export function indexMonthSearchDay(sx, day) {
       const stName = getDayStaffName(sx.m, day, sIdx);
       const logs = (d.calcLog && Array.isArray(d.calcLog[`${r.key}-${sIdx}`])) ? d.calcLog[`${r.key}-${sIdx}`] : [];
       const logTxt = logs.length
-        ? (" | Lịch sử +/-: " + logs.map(l => `${l.expr}=${fmt(l.result)}`).join("; "))
+        ? (" | Lịch sử +/-: " + logs.map((/** @type {{ time: string; expr: string; result: number }} */ l) => `${l.expr}=${fmt(l.result)}`).join("; "))
         : "";
       const groupKind = sx.bmCardSet.has(r.key) ? "bm_card" : (sx.bmSet.has(r.key) ? "bm" : "dv");
       sx.pushIndexed({
@@ -214,7 +221,7 @@ export function indexMonthSearchDay(sx, day) {
   });
 
   if (Array.isArray(d.bccsCcqItems)) {
-    d.bccsCcqItems.forEach(it => {
+    d.bccsCcqItems.forEach((it) => {
       if (!it || !it.amount) return;
       if (sx.isStaffSearch) {
         if (mySearchStaffIdx < 0) return;
@@ -305,6 +312,7 @@ export function indexMonthSearchDay(sx, day) {
 }
 
 // Mục tìm kiếm 1 ngày — phần 1–2: khoản thẻ / QR và (chỉ Quản lý) các khoản báo cáo CK dịch vụ.
+/** @param {HniMonthSearchCtx} sx @param {HniDay} d @param {number} day @param {string} dateShort @param {number} mySearchStaffIdx */
 export function indexMonthSearchDayCardsCk(sx, d, day, dateShort, mySearchStaffIdx) {
   if (Array.isArray(d.cardItems)) {
     d.cardItems.forEach(it => {
@@ -339,7 +347,7 @@ export function indexMonthSearchDayCardsCk(sx, d, day, dateShort, mySearchStaffI
       const amt = Math.round(Number(it.amount) || 0);
       const cid = ckIdMap.get(it);
       const claimSlots = (cid && ckClaimsBy[cid]) ? ckClaimsBy[cid] : [];
-      const claimNames = claimSlots.map(s => getDayStaffName(sx.m, day, s)).filter(Boolean);
+      const claimNames = claimSlots.map((/** @type {string} */ s) => getDayStaffName(sx.m, day, s)).filter(Boolean);
       const parts = [];
       if (it.ref) parts.push(`Bút toán: ${it.ref}`);
       if (it.counterAcc) parts.push(`TKĐƯ: ${it.counterAcc}`);
@@ -387,8 +395,9 @@ export function indexMonthSearchDayCardsCk(sx, d, day, dateShort, mySearchStaffI
   }
 }
 
+/** @param {string[]} tokens */
 export function compileSearchTokens(tokens) {
-  return tokens.map(tk => {
+  return tokens.map((tk) => {
     const numVal = parseSearchAmountToken(tk);
     return {
       raw: tk,
@@ -401,6 +410,7 @@ export function compileSearchTokens(tokens) {
   });
 }
 
+/** @param {HniSearchRow} item @param {HniSearchToken[]} compiledTokens @param {boolean} [exactAmt] */
 export function doesItemMatchMonthSearch(item, compiledTokens, exactAmt) {
   if (!compiledTokens.length) return true;
   const hayNoAcc = item._hay;
