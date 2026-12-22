@@ -246,10 +246,10 @@ export function ensureCardPickModalEl() {
       <p id="cardPickSub" class="u-m-0-0-8px_c-muted_fs-13px"></p>
       <div class="u-d-flex_g-8px_mb-8px_fw-w-dde9">
         <input type="text" id="cardPickSearch" placeholder="🔍 Tìm theo nội dung, mã giao dịch, số tiền hoặc tên NV..." data-act-input="debouncedRenderCardPickModal()" class="u-f-1-1-260px_p-6px-10px_br-6px" />
-        <label id="cardPickPendWrap" class="u-fs-13px_g-5px_ai-center" style="display:flex;"><input type="checkbox" id="cardPickOnlyPending" data-act-change="setCardPickOnlyPending(this.checked)" /> Chỉ hiện yêu cầu chờ duyệt</label>
-        <label id="cardPickUnassignedWrap" class="u-fs-13px_g-5px_ai-center" style="display:none;"><input type="checkbox" id="cardPickOnlyUnassigned" data-act-change="setCardPickOnlyUnassigned(this.checked)" /> Chỉ hiện chưa vào bảng</label>
+        <label id="cardPickPendWrap" class="u-d-flex u-fs-13px_g-5px_ai-center"><input type="checkbox" id="cardPickOnlyPending" data-act-change="setCardPickOnlyPending(this.checked)" /> Chỉ hiện yêu cầu chờ duyệt</label>
+        <label id="cardPickUnassignedWrap" class="u-d-none u-fs-13px_g-5px_ai-center"><input type="checkbox" id="cardPickOnlyUnassigned" data-act-change="setCardPickOnlyUnassigned(this.checked)" /> Chỉ hiện chưa vào bảng</label>
       </div>
-      <div id="cardPickBatchBar" class="u-mb-8px_p-7px-10px_b-eff6-93fe" style="display:none;"></div>
+      <div id="cardPickBatchBar" class="u-d-none u-mb-8px_p-7px-10px_b-eff6-93fe"></div>
       <div class="card-pick-scroll u-mh-52vh_o-auto_b-1px-sol-0ce6">
         <table>
           <thead><tr><th class="u-w-38px">STT</th><th class="u-w-150px">Hình thức</th><th class="left">Nội dung / chi tiết giao dịch</th><th class="u-w-110px">Số tiền</th><th class="u-w-130px">NV đang giữ</th><th id="cardPickActTh" class="u-w-230px">Nhận khoản / duyệt</th></tr></thead>
@@ -297,7 +297,7 @@ export function renderCardPickActionCell(m, d, dayNum, it, owner, claims, locked
   const unassignBtn = !it.poolOnly
     ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-cbd5e1_c-475569" data-act-click="managerUnassignCardItem(${dayNum}, '${escId}')" title="Gỡ khoản này khỏi ${escXml(nameOf(owner))} về lại danh sách chưa gán">✕ Gỡ</button>`
     : "";
-  return `${pendHtml}<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;${pendHtml ? " margin-top:4px;" : ""}">${quickBtn}${selHtml}${unassignBtn}</div>`;
+  return `${pendHtml}<div class="card-owner-row${pendHtml ? " has-pending" : ""}">${quickBtn}${selHtml}${unassignBtn}</div>`;
 }
 
 // Gợi ý cột nhân viên cho khoản thẻ trong cardPool dựa trên chủ sở hữu hoặc tên thu ngân khớp bảng nhân sự.

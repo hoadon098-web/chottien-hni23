@@ -81,10 +81,10 @@ export function renderSummaryRangeBar(r) {
   return `
     <div class="card summary-range-bar u-d-flex_fw-wrap_ai-center-856e">
       <strong class="u-fs-13px">📅 Xem tổng:</strong>
-      <label class="u-ai-center_g-4px_fs-13px" style="display:inline-flex;">Từ ngày
+      <label class="u-d-inline-flex u-ai-center_g-4px_fs-13px">Từ ngày
         <select id="summaryRangeFrom" class="u-w-auto_mw-64px" data-act-change="onSummaryRangeSelect('from', this.value)">${opts(r.from)}</select>
       </label>
-      <label class="u-ai-center_g-4px_fs-13px" style="display:inline-flex;">đến ngày
+      <label class="u-d-inline-flex u-ai-center_g-4px_fs-13px">đến ngày
         <select id="summaryRangeTo" class="u-w-auto_mw-64px" data-act-change="onSummaryRangeSelect('to', this.value)">${opts(r.to)}</select>
       </label>
       <span class="u-d-inline-flex_fw-wrap_g-6px">

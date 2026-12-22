@@ -17,7 +17,6 @@
       border-radius: 4px;
       padding: 2px 7px;
       font-size: 12px;
-      font-weight: 700;
       color: #0f172a;
       cursor: pointer;
       display: inline-flex;
@@ -30,7 +29,6 @@
     }
     tr.sub-detail-row td:first-child {
       padding-left: 18px;
-      font-weight: 500;
       color: #334155;
     }
 
@@ -54,7 +52,7 @@
       font-size: 13px;
     }
     .handover-sheet-box table th {
-      background: #f8fafc !important;
+      background: #f8fafc;
       text-align: center;
       font-weight: 700;
     }
@@ -93,7 +91,6 @@
       display: flex;
       flex-direction: column;
       padding: 16px 18px;
-      border-radius: 12px;
       margin: 0;
     }
     .staff-popup-drawer {
@@ -121,7 +118,6 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: 8px;
-      margin-top: 12px;
     }
     .summary-kpi-item {
       background: #f8fafc;
@@ -146,37 +142,15 @@
       color: #fff;
     }
     .nav-ver-badge {
-      background: rgba(255, 255, 255, 0.2);
       border: 1px solid rgba(255, 255, 255, 0.35);
-      color: #fff;
-      font-size: 11.5px;
       font-weight: 700;
-      padding: 2px 7px;
       border-radius: 999px;
-    }
-    .nav-date-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 4px 10px;
-      border-radius: 8px;
-    }
-    .nav-date-pill label {
-      font-size: 13px;
-      font-weight: 700;
-      color: #fff;
     }
     .nav-date-pill select,
     .nav-date-pill input[type="number"] {
       background: #ffffff;
       color: #0f172a;
       border: none;
-      border-radius: 5px;
-      font-size: 13px;
-      font-weight: 700;
-      padding: 4px 6px;
       min-width: auto;
     }
 
@@ -252,14 +226,6 @@
     .tabs-bar .day-pill.off-day .dp-dow {
       color: #b45309;
     }
-    .tabs-bar .day-pill.locked-day {
-      background: #dcfce7;
-      border-color: #4ade80;
-      color: #166534;
-    }
-    .tabs-bar .day-pill.locked-day .dp-dow {
-      color: #15803d;
-    }
     .tabs-bar .day-pill.locked-day::after {
       content: "";
       position: absolute;
@@ -268,7 +234,6 @@
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #15803d;
     }
     .tabs-bar .day-pill.active {
       background: linear-gradient(180deg, #e00024 0%, #b3001d 100%);
@@ -311,11 +276,9 @@
       box-shadow: 0 5px 14px rgba(15, 23, 42, 0.11);
     }
     .staff-card-banner {
-      padding: 9px 11px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
       border-bottom: 1.5px solid #e2e8f0;
     }
     .staff-id-left {
@@ -328,12 +291,9 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 28px;
-      height: 28px;
       padding: 0 6px;
       border-radius: 7px;
       color: #ffffff;
-      font-size: 13px;
       font-weight: 800;
       flex-shrink: 0;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
@@ -345,7 +305,6 @@
       text-align: left;
     }
     .staff-main-name {
-      font-size: 15px;
       font-weight: 800;
       line-height: 1.15;
       letter-spacing: 0.2px;
@@ -353,7 +312,6 @@
       text-overflow: ellipsis;
     }
     .staff-sub-meta {
-      font-size: 11.5px;
       color: #475569;
       font-weight: 600;
       margin-top: 2px;
@@ -369,9 +327,7 @@
       flex-shrink: 0;
     }
     .staff-total-pill {
-      padding: 3px 8px;
       border-radius: 6px;
-      font-size: 13px;
       font-weight: 800;
       line-height: 1.2;
     }
@@ -394,7 +350,6 @@
     }
     .staff-denom-card tr.denom-has-val td {
       background: #fefce8;
-      font-weight: 600;
     }
 
     /* ==================== MENU XỔ XUỐNG SAO LƯU & KHÔI PHỤC ==================== */
@@ -405,7 +360,6 @@
     .nav-dropdown-menu {
       position: absolute;
       top: calc(100% + 6px);
-      left: 0;
       min-width: 325px;
       background: #ffffff;
       border: 1.5px solid #cbd5e1;
@@ -490,7 +444,7 @@
 
 
     /* ==================== Ô CCCD ở mục V + bản in giấy nộp tiền MB y hệt mẫu ==================== */
-    .dep-id-sum { font-size:12px; color:#334155; margin-left:4px; }
+    .dep-id-sum { font-size:12px; margin-left:4px; }
     .dep-id-sum.is-missing { color:#b45309; font-weight:600; }
     .mbx-page { display:none; }
     /* ==================== MẪU GIẤY NỘP TIỀN MB THEO FORM 1111.PDF (DỊCH VỤ) v31.9 ==================== */
@@ -565,18 +519,12 @@
     .vs-brand-badge {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
       background: #ffffff;
       color: #ee0033;
-      padding: 4px 10px 4px 10px;
-      border-radius: 10px;
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2);
-      border: 1.5px solid rgba(255, 255, 255, 0.9);
       text-decoration: none;
       line-height: 1;
     }
     .vs-brand-logo-img {
-      height: 30px;
       width: auto;
       display: block;
       object-fit: contain;
@@ -596,10 +544,6 @@
       gap: 1px;
     }
     .vs-brand-sub {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: #64748b;
-      letter-spacing: 0.4px;
       text-transform: uppercase;
     }
     .lock-vs-logo {

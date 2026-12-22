@@ -345,7 +345,7 @@ export function refreshHniInstallMenuItem() {
   const item = document.getElementById("ddItemInstallApp");
   if (!item) return;
   const show = isPublicWebHost() && !isHniRunningAsApp();
-  item.style.display = show ? "" : "none";
+  item.style.display = show ? "flex" : "none";
   const sub = document.getElementById("lblDdInstallSub");
   if (sub && show) {
     const kind = hniDeviceKind();

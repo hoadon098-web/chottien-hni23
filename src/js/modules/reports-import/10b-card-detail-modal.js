@@ -103,7 +103,7 @@ export function renderCardDetailModal() {
           <td><strong>${fmt(it.amount)}</strong></td>
           <td>
             <div class="u-d-flex_g-4px_ai-center">
-              <select id="sel-reassign-${escXml(cleanIdStr(it.id))}" class="yellow-input" style="min-width:120px;" ${locked ? "disabled" : ""}>${options}</select>
+              <select id="sel-reassign-${escXml(cleanIdStr(it.id))}" class="yellow-input u-minw-120px" ${locked ? "disabled" : ""}>${options}</select>
               <button type="button" class="btn-blue btn-sm" ${locked ? "disabled" : ""} data-act-click="reassignCardItem('${escXml(cleanIdStr(it.id))}')">Gán</button>
             </div>
           </td>

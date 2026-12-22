@@ -218,7 +218,7 @@ export function renderStaffSlipPreview() {
         return `<tr>
           <td class="u-ta-center">${stt}</td>
           <td class="u-ta-left">${escXml(it.label)}</td>
-          <td class="u-ta-right" style="font-weight:${it.key === "erp" ? "700" : "400"};">${fmt(it.amount)}</td>
+          <td class="u-ta-right ${it.key === "erp" ? "u-fw-700" : "u-fw-400"}">${fmt(it.amount)}</td>
         </tr>${(it.details || []).map(x => `<tr class="ss-detail-row"><td></td><td class="u-ta-left_pl-14px_fs-10px_c-334155">↳ ${escXml(x.text)}</td><td class="u-ta-right_fs-10px_c-334155">${fmt(x.amount)}</td></tr>`).join("")}`;
       }).join("")
     : `<tr><td colspan="3" class="u-ta-center_fs-italic_c-475569">Không có phát sinh Bán máy (ERP) trong ca</td></tr>`;
@@ -231,7 +231,7 @@ export function renderStaffSlipPreview() {
         return `<tr>
           <td class="u-ta-center">${stt}</td>
           <td class="u-ta-left">${escXml(it.label)}</td>
-          <td style="text-align:right; font-weight:${it.key === "dv098" && !it.split ? "700" : "400"};">${fmt(it.amount)}</td>
+          <td class="u-ta-right ${it.key === "dv098" && !it.split ? "u-fw-700" : "u-fw-400"}">${fmt(it.amount)}</td>
         </tr>${(it.details || []).map(x => `<tr class="ss-detail-row"><td></td><td class="u-ta-left_pl-14px_fs-10px_c-334155">↳ ${escXml(x.text)}</td><td class="u-ta-right_fs-10px_c-334155">${fmt(x.amount)}</td></tr>`).join("")}`;
       }).join("")
     : `<tr><td colspan="3" class="u-ta-center_fs-italic_c-475569">Không có phát sinh Dịch vụ (DV 098) trong ca</td></tr>`;

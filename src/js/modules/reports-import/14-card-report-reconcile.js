@@ -22,11 +22,11 @@ import { setHtml } from "../core/safe-html.js";
 export const cardRecFilter = { status: "all", from: 1, to: 31, view: "case" };
 
 export const CARD_REC_STATUS = {
-  ok: { ico: "✅", txt: "Khớp", cls: "#15803d", bg: "#f0fdf4" },
-  staff: { ico: "🔀", txt: "Tổng khớp, lệch người nhập", cls: "#1d4ed8", bg: "#eff6ff" },
-  diff: { ico: "⚠️", txt: "Lệch số tiền", cls: "#b45309", bg: "#fffbeb" },
-  missing: { ico: "🚨", txt: "App chưa nhập thẻ", cls: "#b91c1c", bg: "#fef2f2" },
-  extra: { ico: "❓", txt: "Báo cáo không có thẻ", cls: "#b91c1c", bg: "#fef2f2" }
+  ok: { ico: "✅", txt: "Khớp", cls: "u-c-15803d", bg: "u-b-f0fdf4" },
+  staff: { ico: "🔀", txt: "Tổng khớp, lệch người nhập", cls: "u-c-1d4ed8", bg: "u-b-eff6ff" },
+  diff: { ico: "⚠️", txt: "Lệch số tiền", cls: "u-c-b45309", bg: "u-b-fffbeb" },
+  missing: { ico: "🚨", txt: "App chưa nhập thẻ", cls: "u-c-b91c1c", bg: "u-b-fef2f2" },
+  extra: { ico: "❓", txt: "Báo cáo không có thẻ", cls: "u-c-b91c1c", bg: "u-b-fef2f2" }
 };
 
 export function cardRecRuleKeyOf(label) {

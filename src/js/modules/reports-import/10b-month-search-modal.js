@@ -244,7 +244,7 @@ export function renderMonthSearchResults() {
             <td class="center"><span class="ms-src-badge ${item.badgeCls}">${item.badgeTxt}</span></td>
             <td class="left u-ws-normal_fw-600_c-0f172a">${highlightSearchText(item.title, rawQuery, hlTokens)}</td>
             <td class="left u-ws-normal_wb-break-word_c-334155">${highlightSearchText(item.detail, rawQuery, hlTokens)}</td>
-            <td style="font-weight:700; color:${item.amount !== null && item.amount < 0 ? '#b91c1c' : '#0f172a'};">${item.amount !== null ? fmt(item.amount) : "—"}</td>
+            <td class="u-fw-700 ${item.amount !== null && item.amount < 0 ? 'u-c-b91c1c' : 'u-c-0f172a'}">${item.amount !== null ? fmt(item.amount) : "—"}</td>
             <td class="center"><button type="button" class="btn-blue btn-sm" data-act-click="jumpToMonthSearchResult(${idx})">➜ Mở</button></td>
           </tr>
         `).join("")}

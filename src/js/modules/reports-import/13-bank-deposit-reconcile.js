@@ -323,13 +323,13 @@ export function bankDepDateLabel(x) {
   return `${String(x.d).padStart(2, "0")}/${String(mo).padStart(2, "0")}${x.t ? " " + x.t : ""}`;
 }
 export const BANK_REC_STATUS = {
-  ok: { ico: "✅", txt: "Khớp", cls: "#15803d", bg: "#f0fdf4" },
-  ok_group: { ico: "✅", txt: "Khớp (nộp chung)", cls: "#15803d", bg: "#f0fdf4" },
-  ok_crm: { ico: "✅", txt: "Khớp (có CRM)", cls: "#15803d", bg: "#f0fdf4" },
-  diff: { ico: "⚠️", txt: "Lệch số tiền", cls: "#b45309", bg: "#fffbeb" },
-  missing: { ico: "🚨", txt: "Chưa thấy tiền vào", cls: "#b91c1c", bg: "#fef2f2" },
-  pending: { ico: "⏳", txt: "Chờ sao kê", cls: "#475569", bg: "#f8fafc" },
-  nodata: { ico: "—", txt: "Chưa nạp sao kê", cls: "#64748b", bg: "#f8fafc" }
+  ok: { ico: "✅", txt: "Khớp", cls: "u-c-15803d", bg: "u-b-f0fdf4" },
+  ok_group: { ico: "✅", txt: "Khớp (nộp chung)", cls: "u-c-15803d", bg: "u-b-f0fdf4" },
+  ok_crm: { ico: "✅", txt: "Khớp (có CRM)", cls: "u-c-15803d", bg: "u-b-f0fdf4" },
+  diff: { ico: "⚠️", txt: "Lệch số tiền", cls: "u-c-b45309", bg: "u-b-fffbeb" },
+  missing: { ico: "🚨", txt: "Chưa thấy tiền vào", cls: "u-c-b91c1c", bg: "u-b-fef2f2" },
+  pending: { ico: "⏳", txt: "Chờ sao kê", cls: "u-c-475569", bg: "u-b-f8fafc" },
+  nodata: { ico: "—", txt: "Chưa nạp sao kê", cls: "u-c-64748b", bg: "u-b-f8fafc" }
 };
 
 export function ensureBankReconcileModalEl() {

@@ -6,8 +6,6 @@
       transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
     }
     /* bấm nút không co/dịch nút nữa (co/dịch làm nhả chuột lệch ra ngoài nút -> mất cú bấm, ô bị nảy). Chỉ tối màu nhẹ. */
-    button:not(:disabled):active {
-    }
     .card {
       border-radius: 11px;
     }
@@ -45,11 +43,6 @@
       box-shadow: 0 4px 12px rgba(224, 0, 36, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms;
-        animation-iteration-count: 1;
-        transition-duration: 0.01ms;
-      }
     }
 
     /* ==================== FILE CẤU HÌNH ĐĂNG NHẬP NHANH FIREBASE CLOUD ==================== */
@@ -69,8 +62,8 @@
       background: #dbeafe;
     }
     .cloud-profile-dz.is-dragover {
-      border-color: #16a34a !important;
-      background: #dcfce7 !important;
+      border-color: #16a34a;
+      background: #dcfce7;
       transform: scale(1.01);
       box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.24);
     }
@@ -102,12 +95,12 @@
     }
     .gate-profile-dz.is-dragover,
     #cloudGateCard.is-dragover {
-      border-color: #16a34a !important;
-      background: #dcfce7 !important;
+      border-color: #16a34a;
+      background: #dcfce7;
       box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3) !important;
     }
     #btnCloudSync.btn-dragover {
-      outline: 3px dashed #fde047 !important;
+      outline: 3px dashed #fde047;
       outline-offset: 2px;
       transform: scale(1.05);
     }
@@ -292,7 +285,7 @@
       white-space: normal;
     }
     .ss-table th {
-      background: #f1f5f9 !important;
+      background: #f1f5f9;
       font-weight: 700;
       text-align: center;
     }
@@ -356,7 +349,6 @@
       background: #fefce8;
       border: 1.5px solid #22c55e;
       color: #0f172a !important;
-      font-weight: 700;
     }
     input.staff-self-edit-cell:focus {
       background: #fef08a;
@@ -374,9 +366,6 @@
       --muted: #5b6b82;
       --yellow: #fefce8;
     }
-    body {
-      background: #f3f6fa;
-    }
     /* Tắt hoàn toàn nút mũi tên lên/xuống (spinner) trên mọi ô số lượng & tiền để không bao giờ bị nhảy số vô hạn */
     input[type="number"]::-webkit-outer-spin-button,
     input[type="number"]::-webkit-inner-spin-button {
@@ -389,8 +378,6 @@
     }
     input.qty-input {
       text-align: center;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
     }
     input.qty-input:focus {
       background: #fef08a;
@@ -401,28 +388,15 @@
     header.nav-header { ; flex-direction: row;
       justify-content: space-between;
       flex-wrap: wrap;
-      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16) !important;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16);
       border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
-    .nav-left-cluster {
-    }
-    .nav-right-cluster {
-    }
-    header.nav-header .vs-brand-badge {
-    }
-    header.nav-header .vs-brand-logo-img {
-    }
-    header.nav-header .nav-date-pill {
-    }
     header.nav-header .nav-date-pill select,
     header.nav-header .nav-date-pill input[type="number"] {
       padding: 3px 5px;
     }
     .nav-tool-btn {
-      padding: 6px 11px;
-      font-size: 13px;
-      font-weight: 700 !important;
-      border-radius: 8px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14) !important;
+      font-weight: 700;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
     }
     .btn-feature-menu {
       background: rgba(255, 255, 255, 0.96);
@@ -436,13 +410,11 @@
       background: #0f172a;
       color: #ffffff;
       border-color: #93c5fd;
-      box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.45);
     }
     .btn-summary-compact {
       background: rgba(255, 255, 255, 0.16);
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.34);
-      font-weight: 700;
     }
     .btn-summary-compact:hover {
       background: rgba(255, 255, 255, 0.25);
@@ -450,24 +422,23 @@
     .btn-summary-compact.is-open {
       background: #ffffff !important;
       color: #1e3a8a !important;
-      box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.65);
     }
 
     /* Thanh 31 ngày: các quy tắc màu/viền nằm ở theme.css phía dưới */
     @media (hover: hover) and (pointer: fine) {
       .cal-cell:not(.active):not(.empty):hover {
-        border-color: #2563eb !important;
-        background: #eff6ff !important;
+        border-color: #2563eb;
+        background: #eff6ff;
       }
     }
     .cal-cell.active,
     .cal-cell.active:hover,
     .cal-cell.active:focus,
     .cal-cell.active:active {
-      background: #1d4ed8 !important;
-      border-color: #1d4ed8 !important;
-      color: #ffffff !important;
-      box-shadow: 0 4px 10px rgba(29, 78, 216, 0.32) !important;
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(29, 78, 216, 0.32);
     }
 
     /* Màn hình khóa & cổng đăng nhập dịu mắt tông Xanh Slate */
@@ -552,10 +523,6 @@
       background: #f8fafc;
       border-color: #dbe4f0;
       margin-bottom: 10px;
-    }
-    .nav-dropdown-menu {
-      max-height: 78vh;
-      overflow-y: auto;
     }
     .dd-item-highlight {
       background: #f0fdf4;

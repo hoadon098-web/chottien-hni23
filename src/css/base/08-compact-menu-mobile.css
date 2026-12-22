@@ -10,7 +10,7 @@
       flex: 1 1 auto; min-height: 140px; overflow: auto;
     }
     #managerReconcileModal > .modal, #bccsCcqModal > .modal {
-      width: min(96vw, 1180px); max-width: 96vw !important; max-height: 94vh !important;
+      width: min(96vw, 1180px); max-width: 96vw !important; max-height: 94vh;
       overflow: auto; box-sizing: border-box; padding: clamp(10px, 1.3vw, 18px);
     }
     #cardDetailModal table, #ckDvDetailModal table, #managerReconcileModal table, #bccsCcqModal table { width: 100%; }
@@ -29,16 +29,16 @@
       #ckDvDetailModal .ck-assign-sel { max-width: 118px; min-height: 32px; }
     }
     /* khoản thẻ lên hộ */
-    #cardPickModal > .modal { width: min(96vw, 1200px); max-width: 96vw !important; max-height: 94vh; overflow: auto; box-sizing: border-box; padding: clamp(10px, 1.3vw, 18px) !important; }
+    #cardPickModal > .modal { width: min(96vw, 1200px); max-width: 96vw !important; max-height: 94vh; overflow: auto; box-sizing: border-box; padding: clamp(10px, 1.3vw, 18px); }
     #cardPickModal table { width: 100%; }
     #cardPickModal td, #cardPickModal th { font-size: clamp(12px, 0.92vw, 14px); overflow-wrap: anywhere; }
     #cardPickModal tr.card-row-pending td { background: #fffbeb; }
     .card-claim-req { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 2px 0; font-size: 12px; }
     .card-claim-req.is-dup { color: #b91c1c; }
     .card-pick-btn { color: #1d4ed8; border-color: #93c5fd; }
-    .card-pick-btn.is-pending { color: #92400e !important; border-color: #f59e0b !important; background: #fffbeb !important; font-weight: 700; }
-    tr.row-card-pending td { background: #fffbeb; color: #92400e; font-weight: 600; font-size: 12.5px; }
-    tr.row-card-pending td small { font-weight: 400; color: #b45309; }
+    .card-pick-btn.is-pending { color: #92400e; border-color: #f59e0b; background: #fffbeb; }
+    tr.row-card-pending td { background: #fffbeb; color: #92400e; font-size: 12.5px; }
+    tr.row-card-pending td small { color: #b45309; }
     .staff-side-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px; align-items: start; }
     .staff-side-row > #sec1-card { grid-column: 1; grid-row: 1 / span 2; }
     .staff-side-row > #sec2-card { grid-column: 2; grid-row: 1; }
@@ -62,7 +62,7 @@
     @media (max-width: 1000px) { .staff-side-row { display: block; } }
     #sec1-table.staff-single tr > th:last-child:not(:first-child),
     #sec1-table.staff-single tr > td:last-child:not(:first-child) { display: none; }
-    #sec1-table.staff-single { table-layout: fixed; width: 100%; max-width: 720px; }
+    #sec1-table.staff-single { table-layout: fixed; width: 100%; }
     #sec1-table.staff-single th:first-child, #sec1-table.staff-single td:first-child { width: 55%; max-width: none; min-width: 0; }
     #sec1-table.staff-single th:last-child, #sec1-table.staff-single td:last-child { position: static; }
     #sec1-table.staff-single input.calc-input { width: 100%; font-size: 15px; padding: 6px 8px; }
@@ -76,7 +76,7 @@
       #sec1-table.staff-single th:first-child, #sec1-table.staff-single td:first-child { width: 50%; white-space: normal; }
     }
     /* ==================== THIẾT KẾ CHỮ ==================== */
-    body { font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+    body { font-size: 13px; line-height: 1.45; text-rendering: optimizeLegibility; }
     button, select, input[type="number"], input[type="text"], textarea { font-size: 13px; }
     .btn-sm { font-size: 12px; }
     h1, h2, h3, .modal h3 { font-size: 15px; letter-spacing: 0; }
@@ -120,7 +120,6 @@
     /* 6. Thẻ KPI: bóng mềm, gọn */
     .day-kpi-box { box-shadow: 0 1px 2px rgba(15,23,42,.05); transition: box-shadow .15s ease; }
     /* 7. Bỏ hiệu ứng nhấp nháy liên tục (gây rối mắt) */
-    .cloud-dot { animation: none; }
     .ccq-dv-badge.is-pending { animation-iteration-count: 2 !important; }
     /* 8. Chuyển ngày: hiện mượt 160ms, chỉ khi đổi trang */
     @keyframes appSoftIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -146,7 +145,7 @@
     /* ==================== MENU TÍNH NĂNG GỌN 7 MỤC (NHÓM MỞ RỘNG) ==================== */
     /* nút Tải HĐ 098 nhấp nháy xanh */
     @keyframes hd098Blink { 0%,100% { background:#15803d; box-shadow:0 0 0 0 rgba(250,204,21,.9); } 50% { background:#166534; box-shadow:0 0 0 5px rgba(250,204,21,0); } }
-    .hd098-blink { animation: hd098Blink 1.3s ease-in-out infinite; color:#fff; cursor:pointer; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+    .hd098-blink { animation: hd098Blink 1.3s ease-in-out infinite; color:#fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
     .hd098-blink:hover { animation-play-state: paused; background:#166534; color:#fff; }
     #featureDropdownMenu .dd-group-head { position: relative; }
     #featureDropdownMenu .dd-group-head .dd-caret { margin-left: auto; align-self: center; color: #64748b; font-size: 12px; transition: transform .15s ease; }
@@ -158,7 +157,7 @@
     #featureDropdownMenu .dd-sub-item .dd-ico { font-size: 15px; }
     #featureDropdownMenu .dd-sub-item strong { font-size: 13px; }
     #featureDropdownMenu .dd-sub-item small { font-size: 11px; }
-    #featureDropdownMenu { max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; }
+    #featureDropdownMenu { max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; }
     /* ==================== BẢNG I — BỎ NỀN MÀU 4 DÒNG CHÍNH, DÙNG MÀU CHỮ (ERP đỏ đậm • DV 098 xanh lá) ==================== */
     #sec1-table th.th-pay-method { font-size: 14.5px; font-weight: 800; }
     #sec1-table tr.row-main-bm td, #sec1-table tr.row-main-bm td:first-child, #sec1-table tr.row-main-bm td:last-child,
@@ -183,7 +182,7 @@
     .card-title-actions .sec-collapse-btn { margin-left: 0; }
     .collapse-sum { display: none; font-weight: 600; color: #475569; font-size: 12.5px; }
     .card.is-collapsed > :not(.card-title) { display: none; }
-    .card.is-collapsed > .card-title { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .card.is-collapsed > .card-title { border-bottom: none; }
     .card.is-collapsed .collapse-sum { display: inline; }
     #sec2-card.is-collapsed { width: 100%; max-width: none; }
     .sec45-grid { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: start; margin-bottom: 12px; }
@@ -201,7 +200,7 @@
     }
     @media (max-width: 1180px) { .sec45-grid { grid-template-columns: 1fr; } }
     @media print {
-      .sec45-grid { display: block !important; margin: 0; }
+      .sec45-grid { display: block; margin: 0; }
       .card.is-collapsed > :not(.card-title) { display: revert !important; }
     }
     /* ==================== TỰ CO GIÃN THEO MÀN HÌNH & ZOOM (điện thoại / máy tính bảng / laptop / màn lớn) ==================== */
@@ -209,7 +208,7 @@
     img, svg, canvas, video { max-width: 100%; }
     /* Hộp thoại: không bao giờ vượt khung nhìn — màn thấp (điện thoại xoay ngang, zoom 150–200%) thì cuộn bên trong */
     .modal-backdrop.open { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); box-sizing: border-box; }
-    .modal-backdrop.open > .modal { box-sizing: border-box; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+    .modal-backdrop.open > .modal { box-sizing: border-box; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
     .modal-backdrop.open > .modal .modal-footer { flex-wrap: wrap; }
     /* Thẻ bảng kê NV: tên không bị cắt "An N..." — thiếu chỗ thì phần số tiền xuống dòng */
     .staff-card-banner { flex-wrap: wrap; }
@@ -223,14 +222,13 @@
     .staff-confirm-fab { margin-bottom: env(safe-area-inset-bottom); }
     @media (max-width: 640px) {
       /* Bảng I trên điện thoại: cột tên mục gọn lại, cột NV đủ rộng để thấy hết số (vuốt ngang để xem NV khác) */
-      #sec1-table th:first-child, #sec1-table td:first-child { width: 116px; min-width: 108px; max-width: 136px; font-size: 12.5px; }
+      #sec1-table th:first-child, #sec1-table td:first-child { font-size: 12.5px; }
       #sec1-table th:not(:first-child):not(:last-child), #sec1-table td:not(:first-child):not(:last-child) { min-width: 108px; }
       #sec1-table input { min-width: 0; width: 100%; box-sizing: border-box; }
       #sec1-table th:last-child, #sec1-table td:last-child { min-width: 96px; }
       #app .card { -webkit-overflow-scrolling: touch; }
       /* Nút nổi gọn hơn để không che bảng */
-      .staff-confirm-fab { left: auto; right: 10px; bottom: 10px; min-width: 0; max-width: calc(100vw - 20px); padding: 9px 16px; font-size: 14px; }
-      .staff-confirm-fab small { font-size: 11px; }
+      .staff-confirm-fab { font-size: 14px; }
     }
     @media (max-width: 640px) {
       /* Thanh ngày dính trên đầu: thấp hơn để chừa chỗ cho bảng */
@@ -241,8 +239,7 @@
     @media (max-height: 500px) {
       .tabs-bar { padding: 4px 8px; }
       .tabs-bar .day-pill { height: 32px; }
-      .staff-confirm-fab { padding: 7px 14px; font-size: 13.5px; right: 10px; bottom: 8px; }
-      .staff-confirm-fab small { display: none; }
+      .staff-confirm-fab { font-size: 13.5px; bottom: 8px; }
     }
     /* Màn rất lớn (2K/4K hoặc zoom 50–67%): giới hạn độ rộng để bảng không bị kéo dãn quá mức, luôn căn giữa */
     @media (min-width: 2000px) {
@@ -257,24 +254,21 @@
     @media (max-width: 680px) { #sec2-card .staff-grid:not(.is-single-staff) { grid-template-columns: 1fr; } }
     .staff-denom-card .staff-amt-right > div { min-height: 25px; justify-content: flex-end; }
     /* Nút vòng tròn xoay đổi Quản lý <-> Nhân viên ngay trên thanh trên cùng */
-    .btn-actas-switch, .btn-actas-back { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
     .btn-actas-switch { background: #fff7ed; color: #c2410c; border: 1.5px solid #fdba74; }
     .btn-actas-switch:hover { background: #ffedd5; }
-    .btn-actas-back { display: none; background: #c2410c; color: #fff; border: 1.5px solid #fff; }
-    body.acting-as-staff .btn-actas-back { display: inline-flex; }
-    body.acting-as-staff .btn-actas-switch { display: none; }
+    .btn-actas-back { background: #c2410c; color: #fff; border: 1.5px solid #fff; }
     .actas-ico { display: inline-flex; align-items: center; justify-content: center; transition: transform .45s ease; }
     .actas-svg { width: 16px; height: 16px; display: block; }
     .act-as-banner .btn-sm { display: inline-flex; align-items: center; gap: 5px; }
     .act-as-banner .btn-sm .actas-svg { width: 14px; height: 14px; }
 
     @keyframes actasSpin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .actas-ico { animation: none; transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .actas-ico { transition: none; } }
     @media print { .btn-actas-switch, .btn-actas-back { display: none !important; } }
-    #btnCloudSync.btn-cloud-live { background: rgba(22,163,74,.16); color: #dcfce7; border: 1px solid rgba(134,239,172,.55); box-shadow: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding-top: 3px; padding-bottom: 3px; line-height: 1.15; }
+    #btnCloudSync.btn-cloud-live { background: rgba(22,163,74,.16); color: #dcfce7; border: 1px solid rgba(134,239,172,.55); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; line-height: 1.15; }
     .cloud-chip-txt { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; }
-    .cloud-chip-txt b { font-size: 12px; font-weight: 800; }
-    .cloud-chip-txt small { font-size: 12px; font-weight: 600; opacity: .92; white-space: nowrap; }
+    .cloud-chip-txt b { font-weight: 800; }
+    .cloud-chip-txt small { font-weight: 600; opacity: .92; white-space: nowrap; }
     body.acting-as-staff #btnCloudSync .cloud-chip-txt small { color: #fff7ed; background: #c2410c; padding: 0 5px; border-radius: 4px; }
     /* ==================== NÚT NỔI HÌNH TRÒN, DI CHUỘT VÀO BUNG NGANG ==================== */
     .fab-compact { width: max-content; max-width: 58px; min-width: 0; height: 58px; padding: 0; left: auto; right: 18px;
@@ -283,7 +277,7 @@
     .fab-compact .fab-ico { flex: 0 0 58px; width: 58px; height: 58px; display: inline-flex; align-items: center; justify-content: center; font-size: 25px; line-height: 1; }
     .fab-compact .fab-body { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding-right: 22px; opacity: 0; transition: opacity .18s ease; }
     .fab-compact .fab-body b { font-size: 15px; font-weight: 800; }
-    .fab-compact .fab-body small { display: block !important; font-size: 12px; font-weight: 600; opacity: 1; }
+    .fab-compact .fab-body small { display: block; font-size: 12px; font-weight: 600; opacity: 1; }
     .fab-compact:hover, .fab-compact:focus-visible, .fab-compact.is-open { max-width: min(380px, calc(100vw - 24px)); box-shadow: 0 10px 26px rgba(15, 23, 42, .28); }
     .fab-compact:hover .fab-body, .fab-compact:focus-visible .fab-body, .fab-compact.is-open .fab-body { opacity: 1; }
     /* NV đang thừa/thiếu -> nút giải trình luôn mở dài, không thu vào */
@@ -346,13 +340,10 @@
     /* ==================== HOÀN THIỆN GIAO DIỆN ==================== */
     /* Nút Hóa đơn 098 cạnh dòng DV 098 */
     .dv098-label-wrap { justify-content: flex-start; gap: 6px 8px; }
-    .hd098-btn-group { display: inline-flex; align-items: stretch; flex-shrink: 0; }
-    .hd098-btn-group button, .hd098-empty { font-size: 12px; line-height: 1.2; font-weight: 700; padding: 3px 8px; white-space: nowrap; cursor: pointer; }
-    .hd098-main { border: 1px solid #16a34a; border-radius: 6px 0 0 6px; }
-    .hd098-eye { border: 1px solid #16a34a; border-left: 0; border-radius: 0 6px 6px 0; background: #fff; color: #15803d; padding: 3px 6px; }
-    .hd098-eye:hover { background: #f0fdf4; }
-    .hd098-empty { border: 1px dashed #94a3b8; border-radius: 6px; background: #fff; color: #64748b; font-weight: 600; }
-    .hd098-empty:hover { border-color: #16a34a; color: #15803d; }
+    .hd098-btn-group { align-items: stretch; flex-shrink: 0; }
+    .hd098-btn-group button, .hd098-empty { font-size: 12px; line-height: 1.2; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    .hd098-eye { color: #15803d; }
+    .hd098-empty { border-radius: 6px; font-weight: 600; }
     @media (prefers-reduced-motion: reduce) { .hd098-blink { animation: none; } }
     /* Bảng I cuộn ngang trong khung riêng: cột đầu & cột TỔNG dính sát mép, không lộ cột phía sau */
     #sec1-card { overflow-x: visible; }
@@ -378,7 +369,7 @@
     }
     /* Thẻ nhân viên mục II: số tiền dài không tràn khỏi thẻ */
     .staff-amt-right { min-width: 0; max-width: 100%; }
-    .staff-amt-right > div { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+    .staff-amt-right > div { flex-wrap: wrap; }
     /* Nút Đóng ở góc cửa sổ không bị xuống 2 dòng trên điện thoại */
     .modal > div:first-child > button, .modal > div:first-child > .btn-sm { white-space: nowrap; flex-shrink: 0; }
     /* Nút bị vô hiệu hóa nhìn rõ là chưa bấm được */
@@ -416,7 +407,7 @@
     #sec1-table tr.row-sec-dv td.sec-hd098-cell { position: sticky; right: 0; z-index: 5; padding: 4px 5px; border-left: 0 !important; text-align: center; letter-spacing: 0; vertical-align: middle; }
     .sec-hd098-cell .hd098-btn-group { display: flex; width: 100%; }
     .sec-hd098-cell .hd098-main { flex: 1 1 auto; font-size: 12.5px; padding: 5px 8px; border: 1.5px solid #fde047; border-right: 0; border-radius: 7px 0 0 7px; }
-    .sec-hd098-cell .hd098-eye { border: 1.5px solid #fde047; border-left: 1px solid rgba(255,255,255,.5); border-radius: 0 7px 7px 0; padding: 5px 8px !important; background: #fff; }
+    .sec-hd098-cell .hd098-eye { border: 1.5px solid #fde047; border-left: 1px solid rgba(255,255,255,.5); border-radius: 0 7px 7px 0; padding: 5px 8px; background: #fff; }
     .sec-hd098-cell .hd098-empty { width: 100%; background: rgba(255,255,255,.92); border: 1px dashed #fff; color: #065f46; font-size: 12px; padding: 5px 6px; }
     .hd098-ico { font-weight: 900; }
     /* Điện thoại: vùng chạm tối thiểu ~40px, ô nhập 16px để iPhone không tự phóng to */
@@ -437,7 +428,6 @@
       padding: 10px 18px;
       min-height: 60px;
       background: linear-gradient(100deg, #0b1f3f 0%, #12305e 55%, #1b3f73 100%);
-      box-shadow: 0 2px 10px rgba(2, 6, 23, .25);
     }
     header.nav-header .nav-center-logo { grid-area: logo; justify-self: start; order: 0; }
     header.nav-header .nav-left-cluster { grid-area: date; justify-self: start; flex-wrap: nowrap; }
@@ -451,7 +441,7 @@
     /* Mọi nút trên thanh: cùng chiều cao 40px, căn giữa, không xuống dòng chữ */
     header.nav-header .nav-tool-btn {
       height: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 0 13px; border-radius: 10px !important; white-space: nowrap; line-height: 1.1; font-size: 13px;
+      padding: 0 13px; border-radius: 10px; white-space: nowrap; line-height: 1.1; font-size: 13px;
     }
     header.nav-header .btn-actas-back { display: none; }
     body.acting-as-staff header.nav-header .btn-actas-back { display: inline-flex; }
@@ -474,7 +464,7 @@
     }
     /* Điện thoại: xếp dọc gọn, nút chia lưới 2 cột đều nhau */
     @media (max-width: 640px) {
-      header.nav-header { grid-template-columns: 1fr !important; grid-template-areas: "logo" "date" "actions"; justify-items: center; padding: 10px 12px; gap: 8px; }
+      header.nav-header { grid-template-columns: 1fr; grid-template-areas: "logo" "date" "actions"; justify-items: center; padding: 10px 12px; gap: 8px; }
       header.nav-header .nav-center-logo, header.nav-header .nav-left-cluster { justify-self: center; }
       header.nav-header .nav-left-cluster { flex-wrap: wrap; justify-content: center; }
       header.nav-header .nav-right-cluster { justify-self: stretch; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-content: stretch; gap: 8px; width: 100%; }
@@ -485,27 +475,25 @@
       header.nav-header #btnCloudSync .cloud-chip-txt b, header.nav-header #btnCloudSync .cloud-chip-txt small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       header.nav-header #featureDropdownWrap .nav-tool-btn { width: 100%; }
       header.nav-header #btnLockNow { grid-column: 1 / -1; }
-      #featureDropdownMenu { right: 0; left: auto; width: min(92vw, 380px); }
-      body.acting-as-staff #featureDropdownMenu { left: 0 !important; right: auto !important; }
+      #featureDropdownMenu { width: min(92vw, 380px); }
     }
     /* màn hình rộng dùng thêm bề ngang (đỡ trống 2 bên) */
     @media (min-width: 1600px) and (max-width: 1999px) { main#app { max-width: 1760px; } }
     /* ==================== RÀ SOÁT UI/UX — in đúng 2 trang, điện thoại dễ nhập, chữ ≥12px, biểu tượng SVG ==================== */
     /* (Sửa lỗi in) V6.1.2 đặt thanh trên cùng "display:grid !important" nên lớp .no-print không ẩn được khi in → thừa 1 trang trắng đầu. */
     @media print {
-      header.nav-header, header.nav-header.no-print, .tabs-bar.no-print { display: none; }
     }
     /* Mục 3: ô Tháng / Năm / nút Lịch cao hơn, dễ bấm */
     header.nav-header .nav-date-pill select, header.nav-header .nav-date-pill input[type="number"] { height: 32px; font-size: 14px; }
-    header.nav-header .nav-date-pill .btn-sm { height: 32px; font-size: 13px !important; padding: 0 10px !important; }
+    header.nav-header .nav-date-pill .btn-sm { height: 32px; font-size: 13px !important; padding: 0 10px; }
     header.nav-header .nav-date-pill #selMonth { width: 58px !important; }
-    header.nav-header .nav-date-pill #inpYear { width: 72px !important; }
+    header.nav-header .nav-date-pill #inpYear { width: 72px; }
     @media (max-width: 640px) {
       header.nav-header .nav-date-pill { height: auto; min-height: 52px; padding: 6px 10px; }
       header.nav-header .nav-date-pill select, header.nav-header .nav-date-pill input[type="number"] { height: 40px; font-size: 16px; }
       header.nav-header .nav-date-pill .btn-sm { height: 40px; min-width: 44px; }
       header.nav-header .nav-date-pill #selMonth { width: 64px !important; }
-      header.nav-header .nav-date-pill #inpYear { width: 78px !important; }
+      header.nav-header .nav-date-pill #inpYear { width: 78px; }
     }
     /* Mục 1: Bảng I trên điện thoại — chỉ ghim cột đầu, cột TỔNG cuộn theo để các cột NV có chỗ nhập */
     @media (max-width: 640px) {
@@ -544,7 +532,7 @@
     #app td.is-zero { color: #64748b !important; }
     #app input.calc-input[value="0"]:disabled, #app input.qty-input[value="0"]:disabled { -webkit-text-fill-color: #cbd5e1; color: #64748b; -webkit-text-fill-color: #64748b; }
     #app input.calc-input::placeholder, #app input.qty-input::placeholder { color: #64748b; opacity: 1; }
-    .btn-amber { background: #b45309; color: #fff; }
+    .btn-amber { color: #fff; }
     .btn-other-rows span { color: #64748b; }
     .btn-amber:hover:not(:disabled) { background: #92400e; }
     /* Mục 7: biểu tượng SVG đồng bộ (thay emoji) */
@@ -552,7 +540,7 @@
     .ui-ico.solo { margin-right: 0; }
     .ui-ico.t-ok { color: #15803d; } .ui-ico.t-warn { color: #b45309; } .ui-ico.t-bad { color: #b91c1c; } .ui-ico.t-gold { color: #b45309; }
     .staff-confirm-fab .ui-ico, .mgr-receipt-fab .ui-ico, .btn-dark .ui-ico, .btn-green .ui-ico, .btn-blue .ui-ico, .btn-red .ui-ico, .btn-amber .ui-ico, .btn-purple .ui-ico, .ho-mode-btn.active-ca1 .ui-ico, .ho-mode-btn.active-ca2 .ui-ico, .ho-mode-btn.active-all .ui-ico, .clear-tab-btn.active .ui-ico, .cloud-tab-btn.active .ui-ico, .ms-cat-btn.active .ui-ico, .shared-pull-btn.has-new .ui-ico, .hd098-blink .ui-ico, #btnLockNow .ui-ico, .btn-actas-back .ui-ico, .act-as-banner .ui-ico, .preview-staff-banner .ui-ico, .day-pill.active .ui-ico, .cal-cell.active .ui-ico, .sec-collapse-btn[aria-expanded="false"] .ui-ico { color: inherit; }
-    .ui-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .ui-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
     /* ==================== gộp nạp file, nút Toàn quyền QL, ổ khóa động ==================== */
     /* Ô "Kéo thả file hoặc tải lên" — 1 nút duy nhất, nổi bật */
@@ -573,14 +561,14 @@
 
     /* màn rất hẹp (≤374px, điện thoại nhỏ / zoom lớn) — thanh trên không tràn ngang */
     @media (max-width: 374px) {
-      header.nav-header { padding: 8px 8px; grid-template-columns: 1fr !important; grid-template-areas: "logo" "date" "actions"; justify-items: center; }
+      header.nav-header { padding: 8px 8px; grid-template-columns: 1fr; grid-template-areas: "logo" "date" "actions"; justify-items: center; }
       header.nav-header .nav-center-logo, header.nav-header .nav-left-cluster { justify-self: center; }
       header.nav-header .nav-right-cluster { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       header.nav-header .nav-right-cluster .nav-tool-btn { padding: 4px 6px; font-size: 12.5px; white-space: normal; min-width: 0; }
       header.nav-header .nav-date-pill { gap: 4px; padding: 6px 6px; flex-wrap: nowrap; }
       header.nav-header .nav-date-pill #selMonth { width: 58px !important; }
-      header.nav-header .nav-date-pill #inpYear { width: 66px !important; }
-      header.nav-header .nav-date-pill .btn-sm { padding: 0 8px !important; }
+      header.nav-header .nav-date-pill #inpYear { width: 66px; }
+      header.nav-header .nav-date-pill .btn-sm { padding: 0 8px; }
       header.nav-header .nav-date-pill label { font-size: 12px; }
     }
     @media (max-width: 640px) { .upload-bar .day-inline-dropzone { white-space: normal; text-align: center; min-width: 0; max-width: 100%; } }

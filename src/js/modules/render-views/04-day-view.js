@@ -254,7 +254,7 @@ export function renderDayUploadBarHtml(dv) {
         <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-15803d" id="btnSendEodNotify" data-act-click="sendManualEndOfDayNotification(${dv.dayNum})" title="Gửi ngay báo cáo chốt tiền cuối ngày + ghi chú nhân viên qua Telegram / Zalo">
           📤 Báo cáo
         </button>
-        <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white'} btn-sm admin-only-ui" style="${dv.isLocked ? '' : 'border:1px solid #cbd5e1; color:#334155;'}" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
+        <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white btn-lock-day'} btn-sm admin-only-ui" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
           ${dv.isLocked ? '🔒 Đã khóa ngày' : '🔓 Khóa ngày'}
         </button>
       </div>

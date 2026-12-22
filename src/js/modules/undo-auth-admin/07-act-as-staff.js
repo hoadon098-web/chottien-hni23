@@ -47,7 +47,7 @@ export function applyCloudRoleBodyClass() {
   document.body.classList.toggle("cloud-nonregion-strict", !region);
   document.body.classList.toggle("role-region-account", region);
   const ddCloudPw = document.getElementById("btnDdCloudChangePw");
-  if (ddCloudPw) ddCloudPw.style.display = (signedIn && !isStaff) ? "" : "none";
+  if (ddCloudPw) ddCloudPw.style.display = (signedIn && !isStaff) ? "flex" : "none";
   if (signedIn && !region) {
     const sp = document.getElementById("cloudTabSetup");
     if (sp && sp.style.display !== "none" && typeof switchCloudModalTab === "function") { try { switchCloudModalTab("conn"); } catch (e) { swallow(e, "07-act-as-staff:266"); } }

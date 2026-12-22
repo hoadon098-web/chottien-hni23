@@ -92,7 +92,7 @@ export function renderCardReconcileBody() {
     <div class="summary-kpi-grid u-mt-6px">
       <div class="summary-kpi-item"><div class="sk-lbl">Ngày ${rec.minD} → ${rec.maxD}</div>
         <div class="u-fs-12_5px_lh-1_6">Báo cáo: <strong>${fmt(t.rep)}</strong> đ (${data.rows.length} GD)<br>App đã nhập: <strong>${fmt(t.app)}</strong> đ<br>
-        <span style="color:${t.app - t.rep === 0 ? "#15803d" : "#b45309"};">Chênh (app − báo cáo): <strong>${fmtSigned(t.app - t.rep)}</strong> đ</span></div></div>
+        <span class="${t.app - t.rep === 0 ? "u-c-15803d" : "u-c-b45309"}">Chênh (app − báo cáo): <strong>${fmtSigned(t.app - t.rep)}</strong> đ</span></div></div>
       <div class="summary-kpi-item"><div class="sk-lbl">Trạng thái ngày</div>
         <div class="u-fs-12_5px_lh-1_6">✅ Khớp: <strong>${c.ok}</strong><br>🔀 Lệch người nhập: <strong>${c.staff}</strong><br>⚠️ Lệch số tiền: <strong>${c.diff}</strong><br>🚨 Chưa nhập / không có: <strong>${c.missing + c.extra}</strong></div></div>
     </div>
@@ -121,10 +121,10 @@ export function renderCardReconcileBody() {
       <tbody>
         ${rows.length ? rows.map(r => {
           const s = CARD_REC_STATUS[r.st] || CARD_REC_STATUS.diff;
-          return `<tr data-card-rec-st="${r.st}" style="background:${s.bg};">
+          return `<tr data-card-rec-st="${r.st}" class="${s.bg}">
             <td><strong>${r.day}</strong></td><td>${r.count}</td><td>${fmt(r.rep)}</td><td>${fmt(r.app)}</td>
-            <td style="color:${r.diff ? "#b45309" : "inherit"}; font-weight:${r.diff ? 700 : 400};">${r.diff ? fmtSigned(r.diff) : "0"}</td>
-            <td class="left u-fw-600" style="color:${s.cls};">${s.ico} ${s.txt}</td>
+            <td class="${r.diff ? "u-c-b45309 u-fw-700" : "u-c-inherit u-fw-400"}">${r.diff ? fmtSigned(r.diff) : "0"}</td>
+            <td class="left u-fw-600 ${s.cls}">${s.ico} ${s.txt}</td>
             <td><button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeCardReconcileModal(); switchTab('day-${r.day}')" title="Mở ngày ${r.day}">Mở</button></td>
           </tr>${cardRecDetailHtml(r)}`;
         }).join("") : `<tr><td colspan="7" class="u-c-64748b">Không có ngày nào khớp bộ lọc.</td></tr>`}
@@ -133,7 +133,7 @@ export function renderCardReconcileBody() {
 
   setHtml(box, `
     <div class="u-d-flex_fw-wrap_g-8px_ai-center">
-      <label class="btn-blue btn-sm u-c-pointer_ai-center_g-4px" style="display:inline-flex;">📂 Chọn file báo cáo thẻ (.xlsx)
+      <label class="btn-blue btn-sm u-d-inline-flex u-c-pointer_ai-center_g-4px">📂 Chọn file báo cáo thẻ (.xlsx)
         <input type="file" id="cardReconcileFileInput" multiple accept=".xlsx,.xls,.csv,.tsv,.txt,.html,.htm" class="u-d-none" data-act-change="@reset handleCardReconcileFiles(this.files)"></label>
       ${data ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="clearCardRecData()">✕ Bỏ file đã nạp</button>` : ""}
       <small class="u-c-64748b">Chọn nhiều file cùng lúc được; giao dịch trùng giữa các file chỉ tính 1 lần.</small>

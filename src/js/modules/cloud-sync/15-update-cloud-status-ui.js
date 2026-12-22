@@ -87,7 +87,7 @@ export function updateCloudStatusUI(modeText) {
       roleHintEl.textContent = "ℹ️ Đăng nhập để xem quyền của tài khoản.";
     }
     const legacyBox = document.getElementById("cloudLegacyEmailBox");
-    if (legacyBox) legacyBox.style.display = hasUidRole && !mgrList.length ? "none" : "";
+    if (legacyBox) legacyBox.style.display = hasUidRole && !mgrList.length ? "none" : "block";
   }
   document.querySelectorAll(".js-store-id-text").forEach(el => { el.textContent = (typeof storeId !== "undefined" && storeId) ? storeId : "Mã kho"; });
   const uidEl = document.getElementById("cloudMyUidText");

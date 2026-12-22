@@ -216,7 +216,7 @@ export function renderMgrReceiptModal() {
     if (!x.confirmed) { st = "⛔ Chưa xác nhận"; cls = "lv-warn"; }
     else if (x.changed) { st = `✏️ Sửa số sau XN ${escXml(x.cf.time || "")}`; cls = "lv-warn"; }
     else { st = `✓ XN ${escXml(x.cf.time || "")}${x.cf.byMgr ? " (QL)" : ""}`; cls = "lv-ok"; }
-    const diffTxt = x.diff ? `<span style="color:${x.diff < 0 ? "#b91c1c" : "#b45309"};font-weight:700;">${fmtSigned(x.diff)}</span>` : `<span class="u-c-15803d">0</span>`;
+    const diffTxt = x.diff ? `<span class="u-fw-700 ${x.diff < 0 ? "u-c-b91c1c" : "u-c-b45309"}">${fmtSigned(x.diff)}</span>` : `<span class="u-c-15803d">0</span>`;
     const appr = x.diff && isStaffDiffApproved(x) ? ` <span class="u-c-15803d">✓ QL duyệt</span>` : "";
     const reason = x.cf && x.cf.reason ? `<div class="u-fs-12px_c-475569">📝 ${escXml(x.cf.reason)}</div>` : "";
     const acts = locked ? "" : [
@@ -238,7 +238,7 @@ export function renderMgrReceiptModal() {
     changed.length > 1 ? `<button type="button" class="btn-white" data-act-click="mgrTodoAcceptChanged(${dayNum}, -1, true)">✓ Nhận số mới tất cả (${changed.length})</button>` : "",
     diffPend.length > 1 ? `<button type="button" class="btn-white" data-act-click="mgrTodoApproveDiff(${dayNum}, -1, true)">✓ Duyệt lệch tất cả (${diffPend.length})</button>` : ""
   ].join("");
-  setHtml(bd, `<div class="modal v67-modal" style="max-width:min(760px, calc(100vw - 16px)) !important;">
+  setHtml(bd, `<div class="modal v67-modal is-wide">
     <h3 id="mgrReceiptTitle" class="u-m-0">📥 Quản lý nhận tiền — Ngày ${ds}</h3>
     <p class="u-m-6px-0-0_c-475569_fs-13px">${okCount}/${list.length} NV đã xác nhận • Tổng tiền mặt nhận <strong>${fmt(totalNop)} đ</strong></p>
     ${head}

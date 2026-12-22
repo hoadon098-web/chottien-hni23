@@ -364,7 +364,7 @@ export function renderMonthBackupModalBody() {
     <div class="u-fs-13px_lh-1_5_c-334155">
       ${cloudLine}
       <div class="u-d-flex_jc-space-between-995e">
-        <label class="u-ai-center_g-6px_c-pointe-ff84" style="display:inline-flex;">
+        <label class="u-d-inline-flex u-ai-center_g-6px_c-pointe-ff84">
           <input type="checkbox" ${autoPruneChecked ? "checked" : ""} data-act-change="setAutoPruneOldMonthsEnabled(this.checked)">
           <span>🤖 Tự động nén báo cáo thô các tháng cũ (&gt;3 tháng) ĐÃ sao lưu .json</span>
         </label>

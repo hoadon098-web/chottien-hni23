@@ -5,20 +5,11 @@
       font-weight: 700;
     }
     .day-kpi-box.kpi-surplus {
-      border-left-color: #059669;
       border-color: #6ee7b7;
       background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
     }
     .day-kpi-box.kpi-surplus .k-val {
       color: #047857;
-    }
-
-    .btn-feature-menu {
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
-    }
-    .btn-feature-menu:hover {
-    }
-    .btn-feature-menu.is-active-tab {
     }
     .nav-dd-item.dd-active-item {
       background: #eff6ff;
@@ -39,15 +30,8 @@
     }
 
     /* ==================== BỐ CỤC HEADER TINH GỌN V2.0 (LOGO TRÊN CÙNG GIỮA + 1 HÀNG CÔNG CỤ) ==================== */
-    header.nav-header {
-    }
-
-    .btn-summary-compact {
-    }
     .btn-summary-compact:hover {
       filter: brightness(1.04);
-    }
-    .btn-summary-compact.is-open {
     }
 
     /* ==================== NÂNG CẤP MỤC IV & GHI CHÚ NHIỀU DÒNG ==================== */
@@ -58,17 +42,9 @@
       justify-content: flex-end;
     }
     .debt-edit-input {
-      width: 100%;
-      min-width: 72px;
-      padding: 3px 5px;
-      border: 1px dashed transparent;
-      border-radius: 4px;
       background: transparent;
-      text-align: right;
-      font-weight: 600;
       color: #0f172a;
       cursor: pointer;
-      transition: all 0.14s ease;
     }
     .debt-edit-input:hover:not(:disabled) {
       border-color: #93c5fd;
@@ -78,12 +54,11 @@
       background: #fef9c3;
       border: 1px solid #f59e0b;
       color: #92400e;
-      font-weight: 700;
       cursor: text;
     }
     .debt-edit-input:focus:not([readonly]) {
       background: #fef08a !important;
-      border-color: #2563eb !important;
+      border-color: #2563eb;
       cursor: text;
     }
     .btn-debt-reset {
@@ -91,10 +66,7 @@
       color: #b45309;
       border: 1px solid #fcd34d;
       border-radius: 4px;
-      width: 20px;
-      height: 20px;
       padding: 0;
-      font-size: 11.5px;
       font-weight: 800;
       line-height: 1;
       flex-shrink: 0;
@@ -112,7 +84,6 @@
       padding: 8px 10px;
       margin-top: 4px;
       border: 1.5px solid #cbd5e1;
-      border-radius: 7px;
       font-family: inherit;
       font-size: 13px;
       line-height: 1.5;
@@ -132,7 +103,7 @@
       cursor: not-allowed;
     }
     .audit-note-cell {
-      white-space: pre-wrap !important;
+      white-space: pre-wrap;
       word-break: break-word;
       min-width: 190px;
       max-width: 340px;
@@ -154,7 +125,6 @@
     #cloudLoginGate {
       position: fixed;
       inset: 0;
-      background: radial-gradient(circle at top right, #991b1b 0%, #1e293b 48%, #0f172a 100%);
       display: none;
       align-items: center;
       justify-content: center;
@@ -250,7 +220,6 @@
       color: #334155 !important;
       border-color: #dbe2ea;
       cursor: not-allowed;
-      font-weight: 600;
     }
     .rep-lock-tag {
       display: inline-block;
@@ -260,7 +229,6 @@
       border-radius: 3px;
       background: #e2e8f0;
       color: #475569;
-      font-weight: 700;
       vertical-align: middle;
     }
     .day-checklist-bar {
@@ -303,7 +271,6 @@
       align-items: baseline;
       gap: 8px;
       padding: 7px 10px;
-      border-bottom: 1px solid #e2e8f0;
       font-size: 13px;
     }
     .daylog-item:last-child { border-bottom: none; }
@@ -376,7 +343,7 @@
     .rr-uid { font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:#475569; word-break:break-all; }
     .rr-last-login { font-size:12px; color:#0f766e; margin-top:2px; }
     .rr-add { display:grid; grid-template-columns: 1.4fr 1.2fr auto auto; gap:6px; align-items:end; }
-    .rr-add input, .rr-add select, .rr-table select { padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; font-size:13.5px; width:100%; box-sizing:border-box; }
+    .rr-add input, .rr-add select, .rr-table select { padding:6px 8px; border:1px solid #cbd5e1; font-size:13.5px; width:100%; box-sizing:border-box; }
     .rr-table select { width:auto; min-width:140px; text-align:left; text-align-last:left; }
     @media (max-width: 640px) {
       .rr-table thead { display:none; }
@@ -393,17 +360,9 @@
     /* Nút nổi Xác nhận đã chốt tiền (luôn đứng yên khi cuộn trang) */
     .staff-confirm-fab {
       position: fixed;
-      right: 18px;
       bottom: 18px;
       z-index: 9000;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      min-width: 220px;
-      padding: 13px 20px;
       border: none;
-      border-radius: 999px;
       background: #15803d;
       color: #fff;
       font-size: 15px;
@@ -411,10 +370,8 @@
       cursor: pointer;
       box-shadow: 0 8px 22px rgba(22, 101, 52, 0.35);
     }
-    .staff-confirm-fab small { font-size: 11.5px; font-weight: 600; opacity: 0.92; }
     .staff-confirm-fab:hover { filter: brightness(1.06); }
     .staff-confirm-fab.is-done { background: #0f766e; }
-    .staff-confirm-fab.is-warn { background: #b45309; }
     .staff-confirm-fab.is-locked { background: #64748b; cursor: default; }
     .mgr-receipt-fab { background: #1d4ed8; }
     body.has-fab #hniToast { bottom: 160px; }
@@ -425,7 +382,7 @@
     @media (max-width: 640px) {
       body.role-staff-account #app { padding-bottom: 84px; }
     }
-    @media print { .staff-confirm-fab { display: none; } }
+    @media print { }
     body.app-locked .staff-confirm-fab, body.cloud-gate-locked .staff-confirm-fab { display: none; }
 
     /* Chế độ Tài khoản Nhân viên quầy: ẩn gọn các nút quản trị nhạy cảm */
@@ -449,9 +406,7 @@
     .msearch-input-wrap input {
       width: 100%;
       padding: 8px 34px 8px 11px;
-      font-size: 13px;
       border: 1.5px solid #93c5fd;
-      border-radius: 8px;
       background: #ffffff;
       text-align: left;
     }

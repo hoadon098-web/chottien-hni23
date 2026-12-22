@@ -9,21 +9,6 @@ export function xmlCell(v, type="String", style="") {
   return `<Cell${style?` ss:StyleID="${style}"`:""}><Data ss:Type="${type}">${encoded}</Data></Cell>`;
 }
 
-export function positionDropdownSmart(wrapId, menuId) {
-  const wrap = document.getElementById(wrapId);
-  const menu = document.getElementById(menuId);
-  if (!wrap || !menu) return;
-  menu.style.left = "0";
-  menu.style.right = "auto";
-  requestAnimationFrame(() => {
-    const rect = menu.getBoundingClientRect();
-    if (rect.right > window.innerWidth - 10) {
-      menu.style.left = "auto";
-      menu.style.right = "0";
-    }
-  });
-}
-
 export function closeDayActionMenus() {
   document.querySelectorAll(".day-action-menu.open").forEach(el => el.classList.remove("open"));
 }
@@ -44,7 +29,6 @@ export function toggleFeatureMenu(e) {
   if (!menu) return;
   const willOpen = !menu.classList.contains("open");
   menu.classList.toggle("open", willOpen);
-  if (willOpen) positionDropdownSmart("featureDropdownWrap", "featureDropdownMenu");
 }
 
 // Menu Tính năng gọn 7 mục — 4 nhóm bấm để mở danh sách con (chỉ mở 1 nhóm một lúc)

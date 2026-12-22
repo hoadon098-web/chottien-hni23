@@ -107,13 +107,13 @@ export function renderDayStaffTableHtml(dv) {
               // hiện lý do lệch NV ghi + trạng thái QL duyệt lệch
               const approved = Number(cf.apTs) > 0 && cf.apSig === getStaffConfirmSig(dv.c, idx);
               const tip = (cf.byMgr ? "QL xác nhận thay" : (cf.who || "")) + " • " + new Date(cf.ts).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + (cf.reason ? "\nLý do lệch: " + cf.reason : "") + (approved ? "\nQL đã duyệt lệch: " + (cf.apBy || "") : "");
-              return `<td title="${escXml(tip)}" class="u-fw-800" style="color:${changed ? "#b45309" : "#15803d"};">${changed ? "⚠️ " : "✓ "}${escXml(cf.time)}${cf.byMgr ? '<small class="u-fw-600_c-64748b"> (QL)</small>' : ""}${changed ? '<br><small class="u-fw-600">sửa sau XN</small>' : ""}${cf.reason ? `<br><small class="cf-reason u-fw-600_c-9a3412_ws-norma-c5d9">📝 ${escXml(cf.reason)}</small>` : ""}${approved ? '<br><small class="u-fw-700_c-1d4ed8">✓ QL duyệt lệch</small>' : ""}</td>`;
+              return `<td title="${escXml(tip)}" class="u-fw-800 ${changed ? "u-c-b45309" : "u-c-15803d"}">${changed ? "⚠️ " : "✓ "}${escXml(cf.time)}${cf.byMgr ? '<small class="u-fw-600_c-64748b"> (QL)</small>' : ""}${changed ? '<br><small class="u-fw-600">sửa sau XN</small>' : ""}${cf.reason ? `<br><small class="cf-reason u-fw-600_c-9a3412_ws-norma-c5d9">📝 ${escXml(cf.reason)}</small>` : ""}${approved ? '<br><small class="u-fw-700_c-1d4ed8">✓ QL duyệt lệch</small>' : ""}</td>`;
             }).join("")}
             ${(() => {
               const rc = dv.d.mgrReceipt && dv.d.mgrReceipt.ts ? dv.d.mgrReceipt : null;
               if (!rc) return `<td class="u-c-64748b_fs-11_5px">QL chưa nhận</td>`;
               const changed = rc.sig && rc.sig !== getMgrReceiptSig(dv.dayNum);
-              return `<td title="${escXml((rc.who || "") + " • " + new Date(rc.ts).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))}" class="u-fw-800" style="color:${changed ? "#b45309" : "#1d4ed8"};">📥 ${escXml(rc.time)}<br><small class="u-fw-600">${changed ? "sửa sau khi nhận" : "QL đã nhận"}</small></td>`;
+              return `<td title="${escXml((rc.who || "") + " • " + new Date(rc.ts).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))}" class="u-fw-800 ${changed ? "u-c-b45309" : "u-c-1d4ed8"}">📥 ${escXml(rc.time)}<br><small class="u-fw-600">${changed ? "sửa sau khi nhận" : "QL đã nhận"}</small></td>`;
             })()}
           </tr>
         </tbody>

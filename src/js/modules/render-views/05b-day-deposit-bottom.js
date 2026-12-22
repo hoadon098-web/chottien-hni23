@@ -30,17 +30,6 @@ export function renderDayDepositGridHtml(dv) {
             : `II. Bảng kê tiền nộp cá nhân (chưa nhập mã NV)`)
         : `II. Bảng kê tiền nộp của ${dv.visibleStaffIndices.length} nhân viên (nhập số tờ)`;
       const singleCls = sec2StaffIndices.length === 1 ? " is-single-staff" : "";
-      const STAFF_THEMES = [
-        { accent: "#be123c", bg: "#fff1f2", border: "#fecdd3", text: "#881337" },
-        { accent: "#1d4ed8", bg: "#eff6ff", border: "#bfdbfe", text: "#1e3a8a" },
-        { accent: "#047857", bg: "#ecfdf5", border: "#a7f3d0", text: "#064e3b" },
-        { accent: "#b45309", bg: "#fffbeb", border: "#fde68a", text: "#78350f" },
-        { accent: "#6d28d9", bg: "#f5f3ff", border: "#ddd6fe", text: "#4c1d95" },
-        { accent: "#0f766e", bg: "#f0fdfa", border: "#99f6e4", text: "#134e4a" },
-        { accent: "#4338ca", bg: "#eef2ff", border: "#c7d2fe", text: "#312e81" },
-        { accent: "#a21caf", bg: "#fdf4ff", border: "#f5d0fe", text: "#701a75" },
-        { accent: "#334155", bg: "#f1f5f9", border: "#cbd5e1", text: "#0f172a" }
-      ];
       const cardsHtml = sec2StaffIndices.length === 0
         ? `<div class="staff-verify-empty-box">
              <div class="u-mb-8px">🔐 Vui lòng nhập đúng <strong>Mã nhân viên ERP</strong> của bạn để hiển thị Bảng kê tiền nộp cá nhân.</div>
@@ -48,7 +37,6 @@ export function renderDayDepositGridHtml(dv) {
            </div>`
         : sec2StaffIndices.map(sIdx => {
             const st = getEffectiveStaffForDay(dv.m, dv.dayNum, sIdx);
-            const th = STAFF_THEMES[sIdx % STAFF_THEMES.length];
             const fullName = getStaffFullDisplayName(st, sIdx);
             const showFullSub = fullName && normalizeStr(fullName) !== normalizeStr(st.name);
             const subParts = [];
@@ -70,12 +58,12 @@ export function renderDayDepositGridHtml(dv) {
             const sec2ReadOnly = dv.isLocked || dv.staffReadOnly;
             const sec2DisAttr = sec2ReadOnly ? "disabled" : "";
             return `
-            <div class="staff-denom-card" data-chot="${Math.round(dv.c.staffChot[sIdx])}" style="border-top: 4px solid ${th.accent}; border-color: ${th.border};">
-              <div class="staff-card-banner" style="background: ${th.bg}; border-bottom-color: ${th.border};">
+            <div class="staff-denom-card sc-tone-${sIdx % 9}" data-chot="${Math.round(dv.c.staffChot[sIdx])}">
+              <div class="staff-card-banner">
                 <div class="staff-id-left">
-                  <span class="staff-num-pill" style="background: ${th.accent};">#${sIdx + 1}</span>
+                  <span class="staff-num-pill">#${sIdx + 1}</span>
                   <div class="staff-name-stack">
-                    <span class="staff-main-name" style="color: ${th.text};" title="${escXml(fullName)}">${escXml(st.name)}</span>
+                    <span class="staff-main-name" title="${escXml(fullName)}">${escXml(st.name)}</span>
                     ${subParts.length ? `<span class="staff-sub-meta" title="${escXml(subParts.join(' • '))}">${escXml(subParts.join(" • "))}</span>` : ""}
                     <span class="staff-due">Phải nộp: <b>${fmt(dv.c.staffChot[sIdx])} đ</b></span>
                   </div>

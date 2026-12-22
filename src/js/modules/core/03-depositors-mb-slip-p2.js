@@ -90,9 +90,9 @@ export function renderMBDepositSlip({
       <div class="f11-sec-title u-mb-2px">BẢNG KÊ TIỀN NỘP <span>(LIST OF CURRENCY)</span></div>
       <table class="f11-denom-table">
         <colgroup>
-          <col class="col-f11-mg" style="width:${isBM ? '34%' : '31%'};" />
-          <col class="col-f11-qty" style="width:${isBM ? '28%' : '24%'};" />
-          <col class="col-f11-amt" style="width:${isBM ? '38%' : '33%'};" />
+          <col class="col-f11-mg${isBM ? ' is-bm' : ''}" />
+          <col class="col-f11-qty${isBM ? ' is-bm' : ''}" />
+          <col class="col-f11-amt${isBM ? ' is-bm' : ''}" />
           ${!isBM ? `<col class="no-print u-w-12pct" />` : ""}
         </colgroup>
         <thead>
