@@ -168,7 +168,14 @@ def _axe(s, label: str, counts: dict[str, int], examples: dict[str, str]) -> Non
 
 
 def _raf_settle(s) -> None:
-    s.page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    """Chờ vẽ xong và mọi hiệu ứng có điểm dừng (trang hiện dần 160ms...) chạy hết: chữ đang mờ dở bị axe tính là thiếu tương phản."""
+    s.page.evaluate("""async () => {
+      const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await raf2();
+      const finite = document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().endTime !== Infinity);
+      await Promise.race([Promise.all(finite.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 3000))]);
+      await raf2();
+    }""")
 
 
 def _wait_ui_polish_settled(s, timeout_ms: int = 12000) -> None:
