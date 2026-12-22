@@ -20,7 +20,7 @@ export const DEFAULT_BACKUP_HOUR_VN = 3;
 export const DEFAULT_BACKUP_KEEP_DAYS = 30;
 export const BACKUP_PREFIX = "hni23-backup";
 
-export const MIN_PASSWORD_LEN = 6;
+export const MIN_PASSWORD_LEN = 8;
 export const DENOMS = [500000, 200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000];
 export const tokenCache = new Map();
 

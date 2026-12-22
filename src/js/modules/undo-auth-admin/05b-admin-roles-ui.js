@@ -6,7 +6,7 @@ import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { RR_ROLE_LABEL } from "../pure/app-keys.js";
+import { MIN_CLOUD_PW_LEN, RR_ROLE_LABEL } from "../pure/app-keys.js";
 import { cloudConnected, cloudServerTimeOffsetMs, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { regionCreateAccountBusy, regionGrantBusy, rrAccountMetaCache, setRegionCreateAccountBusy, setRegionGrantBusy } from "../state/undo-auth-admin.js";
 import { aliasLoginBaseName, cleanUsername, displayLoginName, normalizeLoginId } from "./02-display-login-name.js";
@@ -54,7 +54,7 @@ export async function regionCreateAccountFromUIInner() {
   const isEmail = userRaw.indexOf("@") >= 0;
   const user = isEmail ? userRaw : cleanUsername(userRaw);
   if (!isEmail && !/^[a-z0-9][a-z0-9._-]{2,29}$/.test(user)) { uiAlert("Tên đăng nhập 3–30 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm, gạch ngang (VD: nv.lan, ql.hung)."); return; }
-  if (pw.length < 6) { uiAlert("Mật khẩu tối thiểu 6 ký tự."); return; }
+  if (pw.length < MIN_CLOUD_PW_LEN) { uiAlert(`Mật khẩu tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`); return; }
   const email = normalizeLoginId(user);
   const slotDesc = role === "staff" ? (staffSlotChoice === "*" ? "\n• Loại TK: 🌐 Máy chung (mọi cột)" : `\n• Loại TK: 📌 Cá nhân — STT ${Number(staffSlotChoice) + 1}`) : "";
   if (!(await uiConfirm(`Tạo tài khoản ${role === "manager" ? "QUẢN LÝ" : "NHÂN VIÊN"} cửa hàng HNI23:\n• Tên đăng nhập: ${displayLoginName(email)}\n• Tên: ${fullName || "(không ghi)"}${slotDesc}`))) return;
@@ -122,7 +122,7 @@ export async function regionCreateAccountFromUIInner() {
     if (code === "auth/email-already-in-use") uiAlert(`✖ Tên đăng nhập "${displayLoginName(email)}" đã có.\nMuốn đặt lại mật khẩu: xem hướng dẫn "Đặt lại mật khẩu" ngay dưới ô tạo tài khoản.`);
     else if (code === "auth/operation-not-allowed") uiAlert("✖ Firebase chưa bật đăng nhập Email/Password (Console → Authentication → Sign-in method).");
     else if (code === "auth/admin-restricted-operation") uiAlert("✖ Firebase đang TẮT tự tạo tài khoản (sign-up).\nHãy cài Cloud Gateway Worker (thẻ ⚡ bên trên) để Admin tạo TK & đặt lại MK trực tiếp không cần mở Console, hoặc tạm bật \"Enable create (sign-up)\" trong Firebase Console.");
-    else if (code === "auth/weak-password") uiAlert("✖ Mật khẩu quá yếu (tối thiểu 6 ký tự).");
+    else if (code === "auth/weak-password") uiAlert(`✖ Mật khẩu quá yếu (tối thiểu ${MIN_CLOUD_PW_LEN} ký tự).`);
     else uiAlert("✖ Không tạo được tài khoản: " + (err && err.message ? err.message : err));
   } finally {
     if (tmpApp) {
@@ -342,7 +342,7 @@ export async function submitRegionDirectResetPw() {
   const btn = document.getElementById("btnSubmitRegionResetPw");
 
   if (!uid) { if (errEl) errEl.textContent = "Thiếu UID tài khoản đích."; return; }
-  if (newPassword.length < 6) { if (errEl) errEl.textContent = "Mật khẩu mới tối thiểu 6 ký tự."; return; }
+  if (newPassword.length < MIN_CLOUD_PW_LEN) { if (errEl) errEl.textContent = `Mật khẩu mới tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`; return; }
   if (btn && btn.disabled) return;
   if (btn) btn.disabled = true;
   if (errEl) errEl.textContent = "⏳ Đang cập nhật mật khẩu trên Firebase Auth...";

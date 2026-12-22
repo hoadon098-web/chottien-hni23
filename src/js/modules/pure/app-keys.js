@@ -52,6 +52,8 @@ export const LOGIN_DOMAIN = "hni23.vn";
 export const LEGACY_LOGIN_DOMAIN = "hni23.local";
 
 // Email của TK cấp bằng mã tạm: <tên>.t<mốc>@hni23.local
+// V23.1: độ dài tối thiểu của mật khẩu Cloud đặt MỚI (mật khẩu cũ ngắn hơn vẫn đăng nhập được). Khớp MIN_PASSWORD_LEN của Worker.
+export const MIN_CLOUD_PW_LEN = 8;
 export const ALIAS_LOGIN_EMAIL_RE = /^([a-z0-9._-]+)\.t[0-9a-z]+@hni23\.local$/;
 
 export const CHK_PREF_KEY = "hni23_chk_prefs_v8";

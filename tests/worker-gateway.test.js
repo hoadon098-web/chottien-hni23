@@ -676,7 +676,7 @@ describe("Worker Gateway — xác thực, CORS & định tuyến", () => {
 });
 
 describe("Worker Gateway — tạo tài khoản (nhánh lỗi)", () => {
-  it("Từ chối email sai định dạng và mật khẩu < 6 ký tự, không gọi Identity Toolkit tạo TK", async () => {
+  it("Từ chối email sai định dạng và mật khẩu < 8 ký tự, không gọi Identity Toolkit tạo TK", async () => {
     const mock = createMockBackend(baseStore());
     const f = wrapFetch(mock.mockFetch, []);
     const env = makeEnv();
@@ -1302,16 +1302,16 @@ describe("Worker Gateway — vá bảo mật V12.4", () => {
   });
 });
 
-describe("Worker Gateway — mật khẩu tối thiểu 6 ký tự", () => {
-  it("create-user và reset-password từ chối mật khẩu 5 ký tự, nhận 6 ký tự", async () => {
+describe("Worker Gateway — mật khẩu tối thiểu 8 ký tự", () => {
+  it("create-user và reset-password từ chối mật khẩu 7 ký tự, nhận 8 ký tự", async () => {
     const mock = createMockBackend({ stores: { hni23: { roles: { uid_region: "region", uid_staff: "staff" } } } });
     const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
-    const r1 = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "moi@hni23.local", password: "Abc12" }, TOK_REGION), makeEnv(), null, deps);
+    const r1 = await gw.handleGatewayRequest(postJson("/api/admin/create-user", { storeId: "hni23", email: "moi@hni23.local", password: "Abc1234" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(r1.status, 400);
     assert.equal((await r1.json()).error, "WEAK_PASSWORD");
-    const r2 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc12" }, TOK_REGION), makeEnv(), null, deps);
+    const r2 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc1234" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(r2.status, 400);
-    const r3 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc123" }, TOK_REGION), makeEnv(), null, deps);
+    const r3 = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid: "uid_staff", newPassword: "Abc12345" }, TOK_REGION), makeEnv(), null, deps);
     assert.equal(r3.status, 200);
   });
 });
@@ -3613,7 +3613,7 @@ describe("Audit Remediation: Worker security, backup, mergeCronDay, token cache 
     const hOf = (u) => "h_" + createHash("sha256").update(`hni23_alias_v1|HNI23|${u}`).digest("hex").slice(0, 32);
     const p = (c) => "p_" + c.repeat(40);
     const mock = createMockBackend({ stores: { hni23: { loginAlias: {
-      [p("a")]: { email: "an.t1@hni23.local", at: 1 },
+      [p("a")]: { email: "nv.an.t1@hni23.local", at: 1 },
       [hOf("nv,an")]: { email: "an.cu@hni23.local", at: 1 },
       [hOf("nv,hoa")]: { email: "hoa.t1@hni23.local", at: 1 },
       "nv,linh": { email: "linh.t1@hni23.local", at: 1 }
@@ -3624,7 +3624,7 @@ describe("Audit Remediation: Worker security, backup, mergeCronDay, token cache 
       const r = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey, loginKey }), env, null, deps);
       return { status: r.status, body: await r.json() };
     };
-    assert.deepEqual((await call(p("a"), "nv,an")).body, { ok: true, email: "an.t1@hni23.local", aliasKey: p("a"), all: true }, "khóa p_ được ưu tiên");
+    assert.deepEqual((await call(p("a"), "nv,an")).body, { ok: true, email: "nv.an.t1@hni23.local", aliasKey: p("a"), all: true }, "khóa p_ được ưu tiên");
     assert.deepEqual((await call(p("b"), "nv,hoa")).body, { ok: true, email: "hoa.t1@hni23.local", aliasKey: hOf("nv,hoa"), all: true });
     assert.deepEqual((await call(p("b"), "nv,linh")).body, { ok: true, email: "linh.t1@hni23.local", aliasKey: "nv,linh", all: true });
     assert.deepEqual((await call(p("b"), "khong,co")).body, { ok: false, error: "ALIAS_NOT_FOUND", all: true });
@@ -3632,6 +3632,26 @@ describe("Audit Remediation: Worker security, backup, mergeCronDay, token cache 
     // đổi khóa p_ liên tục vẫn bị chặn theo tên đăng nhập
     await call(p("c"), "nv,linh"); await call(p("d"), "nv,linh");
     assert.equal((await call(p("e"), "nv,linh")).status, 429);
+  });
+
+  it("resolve-alias V23.1: khóa p_ của tên khác với loginKey coi như không có", async () => {
+    const pk = "p_" + "a".repeat(40);
+    const mock = createMockBackend({ stores: { hni23: { loginAlias: { [pk]: { email: "nv.an.t1@hni23.local", at: 1 } } } } });
+    const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
+    const r = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: pk, loginKey: "nv,khac" }), makeEnv(), null, deps);
+    assert.deepEqual(await r.json(), { ok: false, error: "ALIAS_NOT_FOUND", all: true });
+  });
+
+  it("resolve-alias V23.1: khóa p_ gửi không kèm tên đăng nhập dùng chung 1 giới hạn, đổi khóa hay đổi IP không né được", async () => {
+    const mock = createMockBackend({ stores: { hni23: { loginAlias: { "nv,an": { email: "nv.an.t1@hni23.local", at: 1 } } } } });
+    const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
+    const env = makeEnv({ ALIAS_RATE_LIMIT_MAX: "50", ALIAS_KEY_RATE_LIMIT_MAX: "3" });
+    const statuses = [];
+    for (const c of ["1", "2", "3", "4"]) {
+      const r = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey: "p_" + c.repeat(40) }, null, { "CF-Connecting-IP": `20.0.0.${c}` }), env, null, deps);
+      statuses.push(r.status);
+    }
+    assert.deepEqual(statuses, [200, 200, 200, 429]);
   });
 
   it("resolve-alias: chặn bypass rate-limit theo storeId giả, kiểm tra ALLOWED_STORE_IDS & không tạo aliasRate rác trên RTDB", async () => {

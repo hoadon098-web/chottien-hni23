@@ -24,7 +24,7 @@ import { previewDenomRow } from "./data-mutations/05-money-calc-input.js";
 import { appendStaffNotesToManagerNote, clearStaffDenoms, updStaffDenom, updStaffNote, updVal } from "./data-mutations/06-value-updates.js";
 import { executeClearDataAction, onClearStaffDayChange, onClearStaffScopeChange, openClearDataModal, renderClearDataPreview, switchClearDataTab } from "./data-mutations/07-clear-data.js";
 import { closeClearDataModal } from "./data-mutations/07-close-clear-data-modal.js";
-import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
+import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, markDayHoliday, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
 import { requestEditAutoDebt } from "./data-mutations/08-invalidate-merge-split-if-in-range.js";
 import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLatestStaffSwap, updStaffCfg } from "./data-mutations/09-staff-slots.js";
 import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
@@ -219,6 +219,7 @@ export const ACTIONS = Object.freeze({
   managerUnassignCardItem,
   manualCloudPullAll,
   manualCloudPushAll,
+  markDayHoliday,
   mgrTodoAcceptChanged,
   mgrTodoApproveAllCards,
   mgrTodoApproveDiff,

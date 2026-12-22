@@ -162,11 +162,14 @@ describe("Phân quyền (roles) & tài khoản", () => {
     await assertFails(db("manager").ref(`${S}/kick/${USERS.staff1.uid}`).set(Date.now() - 1000));
   });
 
-  it("loginAlias: đọc theo từng khóa; chỉ Region ghi khóa bất kỳ; email phải @hni23.local và alias đúng định dạng", async () => {
+  it("loginAlias: chỉ Region đọc (V23.1); chỉ Region ghi khóa bất kỳ; email phải @hni23.local và alias đúng định dạng", async () => {
     const r = db("region");
     const ok = { email: "nv.linh@hni23.local", at: Date.now() };
     await assertSucceeds(r.ref(`${S}/loginAlias/linh_01`).set(ok));
-    await assertSucceeds(db(null).ref(`${S}/loginAlias/linh_01`).once("value"));
+    // V23.1: từng khóa cũng không đọc thẳng được nữa, đăng nhập tra qua Gateway
+    await assertFails(db(null).ref(`${S}/loginAlias/linh_01`).once("value"));
+    await assertFails(db("manager").ref(`${S}/loginAlias/linh_01`).once("value"));
+    await assertSucceeds(r.ref(`${S}/loginAlias/linh_01`).once("value"));
     // V16.0 (L1): không ai ngoài Admin liệt kê được cả danh sách
     await assertFails(db(null).ref(`${S}/loginAlias`).once("value"));
     await assertFails(db("manager").ref(`${S}/loginAlias`).once("value"));
@@ -183,7 +186,7 @@ describe("Phân quyền (roles) & tài khoản", () => {
     const me = USERS.temp;
     const t = testEnv.authenticatedContext(me.uid, { email: me.email, auth_time: Math.floor(Date.now() / 1000) }).database();
     await assertSucceeds(t.ref(`${S}/loginAlias/${P1}`).set({ email: me.email, at: Date.now() }));
-    await assertSucceeds(db(null).ref(`${S}/loginAlias/${P1}`).once("value"));
+    await assertFails(db(null).ref(`${S}/loginAlias/${P1}`).once("value"));
     await assertFails(t.ref(`${S}/loginAlias/${P2}`).set({ email: "nv.khac.t1@hni23.local", at: Date.now() }));
     await assertFails(t.ref(`${S}/loginAlias/p_short`).set({ email: me.email, at: Date.now() }));
     await assertFails(t.ref(`${S}/loginAlias/linh_09`).set({ email: me.email, at: Date.now() }));
@@ -388,7 +391,7 @@ describe("Cô lập tài khoản bị tắt & cửa hàng khác", () => {
     await assertFails(db("region").ref(`stores/other/roles/u_x`).set("staff"));
   });
 
-  it("Chưa đăng nhập: bị chặn mọi thứ trừ loginAlias", async () => {
+  it("Chưa đăng nhập: bị chặn mọi thứ", async () => {
     const d = db(null);
     await assertFails(d.ref(`${S}/securityPublic`).once("value"));
     await assertFails(d.ref(`${S}/roles`).once("value"));

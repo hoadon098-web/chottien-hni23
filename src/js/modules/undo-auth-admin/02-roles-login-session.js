@@ -3,7 +3,7 @@ import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cl
 import { lsGet, lsRemove, lsSet, swallow } from "../core/diag.js";
 import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
-import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN } from "../pure/app-keys.js";
+import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, sha256Hex } from "../pure/password-hash.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { acctWatchKickRef, acctWatchRoleRef, sessionLoginPwForAlias, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/undo-auth-admin.js";
@@ -61,7 +61,7 @@ export async function resolveAliasViaGateway(gwBase, storeId, aliasKey, loginKey
       headers,
       body: JSON.stringify(loginKey ? { storeId, aliasKey, loginKey } : { storeId, aliasKey })
     });
-    // Gateway không trả lời sau 5 giây -> coi như lỗi mạng, dò thẳng trên Firebase thay vì để người dùng chờ
+    // Gateway không trả lời sau 5 giây -> coi như lỗi mạng, thử email mặc định thay vì để người dùng chờ
     const res = await Promise.race([req, new Promise((_, reject) => setTimeout(() => reject(new Error("GATEWAY_TIMEOUT")), 5000))]);
     const data = await res.json().catch(() => ({}));
     return { res, data };
@@ -80,7 +80,7 @@ export async function resolveAliasViaGateway(gwBase, storeId, aliasKey, loginKey
   if (!res.ok) throw new Error((data && data.message) || `Gateway HTTP ${res.status}`);
   return data;
 }
-// Địa chỉ Gateway dùng được lúc đăng nhập ("" = không có, dò thẳng trên Firebase).
+// Địa chỉ Gateway dùng được lúc đăng nhập ("" = không có, vd mở file trên máy).
 export function loginGatewayBase(cfg) {
   const gwRaw = (cfg && cfg.gatewayUrl) || (typeof getGatewayPublicConfig === "function" ? getGatewayPublicConfig().gatewayUrl : "") || "";
   const gwBase = (typeof normalizeGatewayUrl === "function") ? normalizeGatewayUrl(gwRaw) : "";
@@ -98,12 +98,13 @@ async function findAliasViaGateway(gwBase, storeId, candidates, loginKey) {
   const at = others.findIndex(r => r && r.ok);
   return at >= 0 ? { key: rest[at].key, email: others[at].email } : null;
 }
+// V23.1: khóa tra cứu chỉ Gateway đọc được (Rules đóng quyền đọc công khai). Gateway lỗi hoặc không có thì trả email mặc định
+// kèm aliasUnchecked: tài khoản thường vẫn vào được, tài khoản mã tạm được báo đúng lý do thay vì "sai mật khẩu".
 export async function resolveLoginEmail(v, pw) {
   const s = String(v || "").trim();
   if (!s || s.indexOf("@") >= 0) return { email: s, legacyKeys: [] };
   const u = cleanUsername(s).replace(/[^a-z0-9._-]/g, "");
   const okEmail = em => typeof em === "string" && /@hni23\.local$/.test(em);
-  const okAlias = a => a && okEmail(a.email);
   const cfg = getSavedCloudConfig();
   const storeId = getCloudStoreId(cfg);
   const pKey = loginAliasPwKey(u, pw, storeId);
@@ -126,14 +127,7 @@ export async function resolveLoginEmail(v, pw) {
       if (err && (err.status === 401 || err.status === 403 || err.status === 429)) throw err;
     }
   }
-  try {
-    if (fbDb) {
-      const nodes = await Promise.all(candidates.map(async c => (await fbDb.ref(`stores/${storeId}/loginAlias/${c.key}`).once("value")).val()));
-      const at = nodes.findIndex(okAlias);
-      if (at >= 0) return found(candidates[at].key, nodes[at].email);
-    }
-  } catch (e) { swallow(e, "02-roles-login-session:167"); }
-  return { email: normalizeLoginId(u), legacyKeys: [] };
+  return { email: normalizeLoginId(u), legacyKeys: [], aliasUnchecked: true };
 }
 // Ghi khóa tra cứu p_ của CHÍNH MÌNH (Rules chỉ cho trỏ về email của người đang đăng nhập) và xóa các khóa cũ.
 export async function writeOwnLoginAlias(username, pw, removeKeys) {
@@ -274,7 +268,10 @@ export async function signInWithLoginId(v, pw) {
       const legacyCred = await fbAuth.signInWithEmailAndPassword(legacy, pw);
       setSessionLoginPwForAlias(pw);
       return legacyCred;
-    } catch { throw err; }
+    } catch {
+      if (res.aliasUnchecked) throw new Error("Chưa kiểm tra được mã tạm vì không kết nối được máy chủ đăng nhập. Kiểm tra tên và mật khẩu; nếu tài khoản dùng mã tạm do Admin cấp thì đợi vài phút rồi thử lại.");
+      throw err;
+    }
   }
   setSessionLoginPwForAlias(pw);
   if (idKey && first === normalizeLoginId(s)) lsSet(DIRECT_LOGIN_IDS_KEY, JSON.stringify([idKey, ...readDirectLoginIds().filter(k => k !== idKey)].slice(0, 30)));
@@ -313,7 +310,7 @@ export async function checkMustChangePassword(storeId) {
 export function showForceChangePwModal() {
   // Đã mở rồi (checkMustChangePassword có thể chạy lại khi đồng bộ lại) -> giữ nguyên, không xóa mật khẩu người dùng đang gõ.
   if (document.querySelector("#forceChangePwModal.open")) return;
-  const bd = openV751Modal("forceChangePwModal", "🔑 Đặt mật khẩu mới", `<p class="u-m-0-0-10px">Bạn vừa đăng nhập bằng <strong>mật khẩu tạm / mật khẩu mới</strong> do Admin cấp. Hãy đặt mật khẩu cá nhân mới (≥ 6 ký tự) để tiếp tục làm việc.</p>
+  const bd = openV751Modal("forceChangePwModal", "🔑 Đặt mật khẩu mới", `<p class="u-m-0-0-10px">Bạn vừa đăng nhập bằng <strong>mật khẩu tạm / mật khẩu mới</strong> do Admin cấp. Hãy đặt mật khẩu cá nhân mới (≥ ${MIN_CLOUD_PW_LEN} ký tự) để tiếp tục làm việc.</p>
     <div class="pw-field-group"><label for="fcpNew">Mật khẩu mới</label><input type="password" id="fcpNew" autocomplete="new-password" /></div>
     <div class="pw-field-group"><label for="fcpNew2">Nhập lại mật khẩu mới</label><input type="password" id="fcpNew2" autocomplete="new-password" data-act-keydown="@enter submitForceChangePw()" /></div>
     <div id="fcpErr" class="u-c-b91c1c_fw-600_mh-18px_mb-6px"></div>
@@ -327,7 +324,7 @@ export async function submitForceChangePw() {
   const a = document.getElementById("fcpNew")?.value || "";
   const b = document.getElementById("fcpNew2")?.value || "";
   const err = document.getElementById("fcpErr");
-  if (a.length < 6) { err.textContent = "Mật khẩu tối thiểu 6 ký tự."; return; }
+  if (a.length < MIN_CLOUD_PW_LEN) { err.textContent = `Mật khẩu tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`; return; }
   if (a !== b) { err.textContent = "Hai lần nhập không khớp."; return; }
   err.textContent = "⏳ Đang lưu...";
   try {
