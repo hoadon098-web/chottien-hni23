@@ -30,7 +30,7 @@ function forEachCell(fn) {
   fn({ t: "lock" });
 }
 
-/** @param {any} day @param {HniDayCell | null | undefined} c @returns {number} */
+/** @param {HniDay} day @param {HniDayCell | null | undefined} c @returns {number} */
 export function readDayCell(day, c) {
   if (!day || !c) return 0;
   if (c.t === "v") return numOf(day.vals?.[c.k]?.[c.s]);
@@ -40,7 +40,7 @@ export function readDayCell(day, c) {
 }
 
 // Ghi 1 ô vào ngày (đổi trực tiếp object truyền vào). Trả về true nếu ô hợp lệ và đã ghi.
-/** @param {any} day @param {HniDayCell | null | undefined} c @param {unknown} value @returns {boolean} */
+/** @param {HniDay} day @param {HniDayCell | null | undefined} c @param {unknown} value @returns {boolean} */
 export function writeDayCell(day, c, value) {
   if (!day || !c) return false;
   const v = numOf(value);
@@ -196,13 +196,13 @@ export function hasManagerBusinessDayDiff(aRaw, bRaw, ignorePrunedHeavy) {
       delete c.calcLog;
       if (c.ckDvReport && typeof c.ckDvReport === "object") {
         const keptExcl = Array.isArray(c.ckDvReport.excludedItems)
-          ? c.ckDvReport.excludedItems.filter((/** @type {any} */ x) => x && x.manualExcluded === true)
+          ? c.ckDvReport.excludedItems.filter((x) => x && x.manualExcluded === true)
           : [];
         c.ckDvReport = {
           ...c.ckDvReport,
           items: [],
           excludedItems: keptExcl,
-          excludedTotal: keptExcl.reduce((/** @type {number} */ sum, /** @type {any} */ it) => sum + clampMoneyInt(it?.amount), 0),
+          excludedTotal: keptExcl.reduce((/** @type {number} */ sum, it) => sum + clampMoneyInt(it?.amount), 0),
           pruned: false
         };
         delete c.ckDvReport.pTx;
@@ -268,15 +268,15 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   const rChanged = JSON.stringify(rCardList) !== JSON.stringify(bCardList);
   if (!lChanged && !rChanged) return false;
 
-  /** @type {Map<string, any>} */ const bById = new Map();
-  /** @type {Map<string, any>} */ const lById = new Map();
-  /** @type {Map<string, any>} */ const rById = new Map();
+  /** @type {Map<string, HniCardItem>} */ const bById = new Map();
+  /** @type {Map<string, HniCardItem>} */ const lById = new Map();
+  /** @type {Map<string, HniCardItem>} */ const rById = new Map();
   /** @type {string[]} */ const allIds = [];
   /** @type {Set<string>} */ const seenAll = new Set();
   /** @type {any[][]} */ const lNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
   /** @type {unknown[][]} */ const bNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
   /** @type {unknown[][]} */ const rNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
-  /** @param {any[]} arr @param {Map<string, unknown>} byId @param {unknown[][]} noId @param {boolean} orderPush */
+  /** @param {HniCardItem[]} arr @param {Map<string, unknown>} byId @param {unknown[][]} noId @param {boolean} orderPush */
   const collect = (arr, byId, noId, orderPush) => {
     arr.forEach(it => {
       if (!it || typeof it !== "object") return;
@@ -294,7 +294,7 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   collect(lCardList, lById, lNoId, true);
   collect(bCardList, bById, bNoId, true);
 
-  /** @type {any[]} */ const mergedCards = [];
+  /** @type {HniCardItem[]} */ const mergedCards = [];
   for (let s = 0; s < 9; s++) {
     const list = (canWriteSlot(s) && JSON.stringify(lNoId[s]) !== JSON.stringify(bNoId[s])) ? lNoId[s] : rNoId[s];
     list.forEach(it => mergedCards.push({ ...it }));
@@ -326,7 +326,7 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   });
   merged.cardItems = mergedCards;
 
-  /** @param {any[]} arr */
+  /** @param {HniCardItem[]} arr */
   const cardSumMap = (arr) => {
     /** @type {Map<string, number>} */ const out = new Map();
     arr.forEach(it => {
@@ -375,7 +375,7 @@ function buildSideCkMaps(rep) {
   const idMap = buildCkItemIdMap(rep.items);
   /** @type {Map<string, number>} */ const amtMap = new Map();
   /** @type {Map<string, unknown>} */ const itemById = new Map();
-  rep.items.forEach((/** @type {any} */ it) => {
+  rep.items.forEach((/** @type {HniBankTxn} */ it) => {
     const cid = idMap.get(it);
     if (!cid) return;
     amtMap.set(cid, clampMoneyInt(it?.amount));
@@ -434,7 +434,7 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
     const repHasItems = Array.isArray(rep.items) && rep.items.length > 0;
     if (rep.pruned && !repHasItems && !anySideHadItems) return;
     if (Array.isArray(rep.excludedItems)) {
-      rep.excludedItems.forEach((/** @type {any} */ ex) => {
+      rep.excludedItems.forEach((ex) => {
         if (!ex || ex.manualExcluded !== true) return;
         const bId = ckItemBaseId(ex);
         if (bId && !excludedBaseAmtMap.has(bId)) excludedBaseAmtMap.set(bId, clampMoneyInt(ex?.amount));
@@ -442,7 +442,7 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
     }
     if (!repHasItems) return;
     const idMap = buildCkItemIdMap(rep.items);
-    rep.items.forEach((/** @type {any} */ it) => {
+    rep.items.forEach((it) => {
       const cid = idMap.get(it);
       if (!cid || fallbackAmtMap.has(cid)) return;
       fallbackAmtMap.set(cid, clampMoneyInt(it?.amount));

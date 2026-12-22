@@ -68,7 +68,7 @@ export function collectCloudDirtyWork() {
   const pendingResetSet = new Set(pendingResets);
   const pendingPrunes = (!isRealStaffAccount()) ? readPendingPruneMonths() : [];
   const pendingResetMetaBases = pendingResetSet.size ? readPendingResetMetaBaselines() : {};
-  /** @param {string} mk @param {unknown} m */
+  /** @param {string} mk @param {HniMonth} m */
   const checkMeta = (mk, m) => {
     if (!m || typeof m !== "object" || isRealStaffAccount() || pendingResetSet.has(mk)) return;
     const metaKey = `${mk}/meta`;
@@ -89,7 +89,7 @@ export function collectCloudDirtyWork() {
       });
     }
   };
-  /** @param {string} mk @param {any} m @param {any} dk */
+  /** @param {string} mk @param {HniMonth} m @param {string} dk */
   const checkDay = (mk, m, dk) => {
     if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !m || !m.days || !m.days[dk]) return;
     const dKey = `${mk}/day/${dk}`;
@@ -281,11 +281,11 @@ export async function pushDirtyChangesToCloud(silent) {
     const batchDeletedDayItems = [];
     /** @type {Record<string, unknown>} */
     const syncedProjMetas = {};
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, Record<string, HniDay>>} */
     const syncedProjDays = {};
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, string[]>} */
     const deletedProjDays = {};
-    /** @type {any[]} */
+    /** @type {(() => unknown)[]} */
     const deferredPostProjCleanups = [];
 
     const staffOnlyWrite = isRealStaffAccount();

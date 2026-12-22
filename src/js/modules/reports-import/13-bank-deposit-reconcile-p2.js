@@ -151,7 +151,7 @@ export function renderBankReconcileBody() {
   const crmHtml = crmAccs.map(acc => {
     const items = crmList.filter(x => x.acc === acc);
     return `<div class="u-mt-12px"><div class="u-fw-700_c-0f766e">🏧 Nộp tiền qua máy CRM (TK ${bankAccLabel(acc)})</div>
-      <ul class="u-m-4px-0-0-18px_fs-13px">${items.map(x => `<li>Ngày <strong>${x.n ? bankDepDateLabel({ d: x.d, n: true }) : x.d}</strong>: ${fmt(x.total)} đ${x.items.length > 1 ? ` (${x.items.map((/** @type {HniReconDep} */ i) => fmt(i.amt)).join(" + ")})` : ""}${x.used ? " — đã tính vào giấy nộp" : ""}</li>`).join("")}</ul></div>`;
+      <ul class="u-m-4px-0-0-18px_fs-13px">${items.map(x => `<li>Ngày <strong>${x.n ? bankDepDateLabel({ d: x.d, n: true }) : x.d}</strong>: ${fmt(x.total)} đ${x.items.length > 1 ? ` (${x.items.map((/** @type {Partial<HniReconDep>} */ i) => fmt(i.amt)).join(" + ")})` : ""}${x.used ? " — đã tính vào giấy nộp" : ""}</li>`).join("")}</ul></div>`;
   }).join("");
   const um = rec.unmatched.filter(x => (f.acc === "all" || x.a === f.acc));
   const umHtml = um.length ? `

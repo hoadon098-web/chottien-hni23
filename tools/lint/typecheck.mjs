@@ -8,7 +8,9 @@
 //   2b. (V22.0) cloud-sync/ + state/ (tsconfig.sync.json): noImplicitAny — mọi tham số / biến có kiểu.
 //   3. Module thuần đã chú thích đủ JSDoc (TYPED_FILES, tsconfig.typed.json): thêm noImplicitAny — mọi tham số /
 //      biến đều có kiểu. Thêm file vào TYPED_FILES khi đã chú thích xong (danh sách chỉ được dài thêm).
-//   4. (V22.2) Số chữ `any` trong JSDoc của cloud-sync/ + state/ chỉ được giảm (any-baseline.json, theo từng file).
+//   2c. (V23.2) Toàn bộ app (tsconfig.full.json): noImplicitAny — mọi tham số / biến của mọi module đều có kiểu.
+//   4. (V22.2, V23.2 mở rộng ra toàn app + Worker) Số chữ `any` trong JSDoc chỉ được giảm (any-baseline.json, theo từng file).
+//   5. (V23.2) Số chỗ chưa kiểm null của từng file chỉ được giảm (null-baseline.json).
 //      Đã giảm thì chạy: node typecheck.mjs --update-baseline để khóa mức mới.
 import fs from "node:fs";
 import path from "node:path";
@@ -45,6 +47,7 @@ const pureSet = new Set(pureFiles);
 let failed = 0;
 const tiers = [
   ["tsconfig.json", "toàn bộ app", null],
+  ["tsconfig.full.json", "toàn bộ app + noImplicitAny", null],
   ["tsconfig.strict.json", "module thuần + kho trạng thái + core/diag, ui-toast + strictNullChecks", null],
   ["tsconfig.typed.json", `module thuần chú thích đủ (${TYPED_FILES.length}/${pureFiles.length} file) + core/diag, ui-toast + noImplicitAny`, null],
   ["tsconfig.worker.json", "Cloudflare Worker (worker/src)", null],
@@ -72,40 +75,64 @@ if (TYPED_FILES.length !== typedSet.size) {
   console.error(`✖ TYPED_FILES có tên trùng lặp (${TYPED_FILES.length} vs ${typedSet.size})`);
   failed++;
 }
-// ---------- (V22.2) Khóa số `any` trong lớp đồng bộ: chỉ được giảm ----------
-const SYNC_DIRS = ["cloud-sync", "state"];
-const MODULES = path.resolve(HERE, "../../src/js/modules");
+// ---------- (V22.2, V23.2 cho toàn app + Worker) Khóa số `any`: chỉ được giảm ----------
+const ROOT = path.resolve(HERE, "../..");
+const ANY_DIRS = ["src/js", "worker/src"];
 const ANY_BASELINE = path.join(HERE, "any-baseline.json");
 /** @returns {Record<string, number>} */
-function countSyncAny() {
+function countAny() {
   /** @type {Record<string, number>} */
   const out = {};
-  for (const d of SYNC_DIRS) {
-    for (const f of fs.readdirSync(path.join(MODULES, d)).filter((x) => x.endsWith(".js")).sort()) {
-      const src = fs.readFileSync(path.join(MODULES, d, f), "utf8");
+  for (const d of ANY_DIRS) {
+    for (const f of fs.readdirSync(path.join(ROOT, d), { recursive: true }).map(String).filter((x) => x.endsWith(".js")).sort()) {
+      const rel = `${d}/${f.split(path.sep).join("/")}`;
+      const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
       let n = 0;
-      for (const c of src.match(/\/\*\*[\s\S]*?\*\//g) || []) n += (c.match(/\bany\b/g) || []).length;
-      if (n) out[`${d}/${f}`] = n;
+      for (const c of src.match(/\/\*\*[\s\S]*?\*\//g) || []) if (c.includes("@")) n += (c.match(/\bany\b/g) || []).length;
+      if (n) out[rel] = n;
     }
   }
   return out;
 }
-const anyNow = countSyncAny();
+const anyNow = countAny();
 const anyTotal = Object.values(anyNow).reduce((a, b) => a + b, 0);
 if (process.argv.includes("--update-baseline")) {
   fs.writeFileSync(ANY_BASELINE, JSON.stringify({ total: anyTotal, files: anyNow }, null, 2) + "\n");
-  console.log(`✓ Đã ghi any-baseline.json: ${anyTotal} chữ any trong cloud-sync/ + state/`);
+  console.log(`✓ Đã ghi any-baseline.json: ${anyTotal} chữ any trong toàn app + Worker`);
 } else {
   const base = fs.existsSync(ANY_BASELINE) ? JSON.parse(fs.readFileSync(ANY_BASELINE, "utf8")) : { total: 0, files: {} };
   const grew = Object.entries(anyNow).filter(([f, n]) => n > (base.files[f] || 0));
   if (grew.length) {
     failed += grew.length;
-    console.error(`✖ Số \`any\` trong lớp đồng bộ tăng (chỉ được giảm — hãy dùng kiểu thật trong types/*.d.ts):`);
+    console.error(`✖ Số \`any\` tăng (chỉ được giảm — hãy dùng kiểu thật trong types/*.d.ts):`);
     console.error(grew.map(([f, n]) => `  ${f}: ${base.files[f] || 0} → ${n}`).join("\n"));
   } else {
     const hint = anyTotal < base.total ? ` (đã giảm từ ${base.total} — chạy --update-baseline để khóa mức mới)` : "";
-    console.log(`✓ \`any\` trong cloud-sync/ + state/: ${anyTotal}, không tăng${hint}`);
+    console.log(`✓ \`any\` trong toàn app + Worker: ${anyTotal}, không tăng${hint}`);
   }
+}
+
+// ---------- (V23.2) Kiểm null cho toàn app: file đã sạch phải giữ sạch, file còn lỗi chỉ được giảm ----------
+const NULL_BASELINE = path.join(HERE, "null-baseline.json");
+/** @type {Record<string, number>} */
+const nullNow = {};
+for (const l of run("tsconfig.null.json")) {
+  const f = (/^(?:\.\.\/)+(.+?)\(\d+,\d+\)/.exec(l) || [])[1] || "khác";
+  nullNow[f] = (nullNow[f] || 0) + 1;
+}
+const nullTotal = Object.values(nullNow).reduce((a, b) => a + b, 0);
+if (process.argv.includes("--update-baseline")) {
+  const files = Object.fromEntries(Object.entries(nullNow).sort(([a], [b]) => (a < b ? -1 : 1)));
+  fs.writeFileSync(NULL_BASELINE, JSON.stringify({ total: nullTotal, files }, null, 2) + "\n");
+  console.log(`✓ Đã ghi null-baseline.json: ${nullTotal} chỗ chưa kiểm null trong ${Object.keys(nullNow).length} file`);
+} else {
+  const base = JSON.parse(fs.readFileSync(NULL_BASELINE, "utf8"));
+  const grew = Object.entries(nullNow).filter(([f, n]) => n > (base.files[f] || 0));
+  if (grew.length) {
+    failed += grew.length;
+    console.error("✖ Số chỗ chưa kiểm null tăng (chạy tsc -p tsconfig.null.json để xem dòng):");
+    console.error(grew.map(([f, n]) => `  ${f}: ${base.files[f] || 0} → ${n}`).join("\n"));
+  } else console.log(`✓ chỗ chưa kiểm null: ${nullTotal}, không tăng`);
 }
 
 if (failed) { console.error(`\nKiểm tra kiểu: ${failed} lỗi.`); process.exit(1); }

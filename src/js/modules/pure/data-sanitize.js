@@ -62,7 +62,7 @@ export function hasOwn(obj, k) {
 /** @param {unknown} v @param {number} [maxLen] @returns {string} */
 export function cleanIdStr(v, maxLen) { return String(v ?? "").replace(/[^A-Za-z0-9_\-.:#]/g, "").slice(0, maxLen || 64); }
 
-/** @param {any} d @returns {any} */
+/** @param {HniDay} d @returns {any} */
 export function safeDayForMeaningfulCheck(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return d;
   return (d.note !== undefined && typeof d.note !== "string") ? { ...d, note: "" } : d;
@@ -132,7 +132,7 @@ export function dedupeDayDataSilent(d) {
     const seenIds = new Set();
     /** @type {unknown[]} */
     const cleanCards = [];
-    d.cardItems.forEach((/** @type {any} */ it) => {
+    d.cardItems.forEach((/** @type {HniCardItem} */ it) => {
       if (!it || typeof it !== "object" || !it.key) { fixed++; return; }
       const idKey = it.id ? String(it.id) : "";
       if (idKey && seenIds.has(idKey)) { fixed++; return; }
@@ -146,7 +146,7 @@ export function dedupeDayDataSilent(d) {
     const seenCcq = new Set();
     /** @type {unknown[]} */
     const cleanCcq = [];
-    d.bccsCcqItems.forEach((/** @type {any} */ it) => {
+    d.bccsCcqItems.forEach((/** @type {HniCcqItem} */ it) => {
       if (!it || typeof it !== "object" || !it.amount) { fixed++; return; }
       const idKey = it.id ? String(it.id) : "";
       if (idKey && seenCcq.has(idKey)) { fixed++; return; }
@@ -160,7 +160,7 @@ export function dedupeDayDataSilent(d) {
     const seenLogs = new Set();
     /** @type {unknown[]} */
     const cleanLogs = [];
-    d.dayLog.forEach((/** @type {any} */ item) => {
+    d.dayLog.forEach((/** @type {HniDayLogEntry} */ item) => {
       if (!item || !item.msg) { fixed++; return; }
       const sec = Math.floor((Number(item.ts) || 0) / 1000);
       const sig = `${sec}|${item.who || ""}|${item.msg}`;
@@ -198,7 +198,7 @@ export function dedupeDayDataSilent(d) {
   return fixed;
 }
 
-/** @param {any} m @returns {{ holidaysFixed: number, staffFixed: number, daysFixed: number, totalFixed: number }} */
+/** @param {HniMonth} m @returns {{ holidaysFixed: number, staffFixed: number, daysFixed: number, totalFixed: number }} */
 export function dedupeMonthDataSilent(m) {
   const stats = { holidaysFixed: 0, staffFixed: 0, daysFixed: 0, totalFixed: 0 };
   if (!m || typeof m !== "object") return stats;
@@ -210,7 +210,7 @@ export function dedupeMonthDataSilent(m) {
     }
   }
   if (Array.isArray(m.staff)) {
-    m.staff.forEach((/** @type {any} */ st) => {
+    m.staff.forEach((/** @type {HniStaff} */ st) => {
       if (!st || typeof st !== "object") return;
       const cErp = dedupeCsvTokens(st.erpCode);
       const cBccs = dedupeCsvTokens(st.bccs);

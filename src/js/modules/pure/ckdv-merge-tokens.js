@@ -10,11 +10,11 @@ export function countTokensBy(arr, keyFn) {
   arr.forEach(t => { const k = keyFn(t); if (k) out.set(k, (out.get(k) || 0) + 1); });
   return out;
 }
-/** @param {any} rep @returns {any[]} */
-export const manOf = (rep) => (Array.isArray(rep?.excludedItems) ? rep.excludedItems : []).filter((/** @type {any} */ x) => x && x.manualExcluded === true);
-/** @param {any} rep @returns {any[]} */
-export const autOf = (rep) => (Array.isArray(rep?.excludedItems) ? rep.excludedItems : []).filter((/** @type {any} */ x) => x && x.manualExcluded !== true);
-/** @param {any} rep @returns {any[]} */
+/** @param {HniCkDvReport} rep @returns {HniBankTxn[]} */
+export const manOf = (rep) => (Array.isArray(rep?.excludedItems) ? rep.excludedItems : []).filter((/** @type {HniBankTxn} */ x) => x && x.manualExcluded === true);
+/** @param {HniCkDvReport} rep @returns {HniBankTxn[]} */
+export const autOf = (rep) => (Array.isArray(rep?.excludedItems) ? rep.excludedItems : []).filter((/** @type {HniBankTxn} */ x) => x && x.manualExcluded !== true);
+/** @param {HniCkDvReport} rep @returns {HniBankTxn[]} */
 export const arrOf = (rep) => (Array.isArray(rep?.items) ? rep.items : []);
 /** @param {any} it @returns {HniBankTxn} */
 const cloneBankItem = (it) => ({ date: String(it?.date || ""), counterAcc: String(it?.counterAcc || ""), ref: String(it?.ref || ""), desc: String(it?.desc || ""), amount: clampMoneyInt(it?.amount) });
@@ -24,7 +24,7 @@ export const sigKey = (t) => `${t.sigH}:${t.amt}`;
 export const cmpStr = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /** @param {CkActiveEntry} e @returns {string} */
 const entrySortKey = (e) => `${e.isPTx ? 1 : 0}|${e.tok.sigH}|${e.tok.amt}|${e.item?.date || ""}|${e.item?.counterAcc || ""}|${e.item?.ref || ""}|${e.item?.desc || ""}`;
-/** @param {any} rep @returns {CkDvPTxToken[]} */
+/** @param {HniCkDvReport} rep @returns {CkDvPTxToken[]} */
 export function activeTokensOf(rep) {
   const pTokens = rep?.pruned ? parseCkDvPTx(rep?.pTx) : [];
   return [...pTokens, ...arrOf(rep).map(ckDvItemToken)];
@@ -44,7 +44,7 @@ export function hasFullActiveTokens(rep) {
   if (pTokens.length + items.length !== cnt) return false;
   return pTokens.reduce((a, t) => a + t.amt, 0) + items.reduce((a, x) => a + clampMoneyInt(x?.amount), 0) === clampMoneyInt(rep.total);
 }
-/** @param {any} bCk @param {any} rep @returns {string} */
+/** @param {HniCkDvReport} bCk @param {HniCkDvReport} rep @returns {string} */
 export function ckDvAppendSuffix(bCk, rep) {
   const bFn = String(bCk?.fileName || ""), fn = String(rep?.fileName || "");
   return (bFn ? fn.startsWith(`${bFn} + `) : fn.startsWith(" + ")) ? fn.slice(bFn ? bFn.length + 3 : 3).trim() : "";
@@ -133,7 +133,7 @@ function resolveTxHGroupFull(ctx) {
   const out = [...bImmList, ...interBase, ...uRestEntries.slice(0, netRest)];
   return [...out, ...pickExtra(out)];
 }
-/** @param {any} bCk @param {unknown} lCk @param {unknown} rCk @param {ReturnType<typeof import("./ckdv-merge.js").mergeCkDvManualThreeWay>} manRes @param {boolean} shouldPrune @returns {{ outItems: any[], outPTxTokens: CkDvPTxToken[], outTotal: number, outCount: number }} */
+/** @param {HniCkDvReport} bCk @param {unknown} lCk @param {unknown} rCk @param {ReturnType<typeof import("./ckdv-merge.js").mergeCkDvManualThreeWay>} manRes @param {boolean} shouldPrune @returns {{ outItems: unknown[], outPTxTokens: CkDvPTxToken[], outTotal: number, outCount: number }} */
 export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
   const bEntries = activeEntriesOf(bCk), lEntries = activeEntriesOf(lCk), rEntries = activeEntriesOf(rCk);
   const bImmTotal = bCk.pruned ? parseCkDvPTx(bCk.pTx).length : 0, bMan = manOf(bCk);
@@ -201,7 +201,7 @@ export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
     outCount: outPTxTokens.length + outItems.length
   };
 }
-/** @param {any} bCk @param {any} side @param {any[]} sideAdded @param {any[]} sideRestored @param {unknown[]} mergedAdded @param {unknown[]} removedItems @param {any[]} bItems @param {boolean} bWiped @returns {{ visApp: CkActiveEntry[], opaqueAmt: number, opaqueCnt: number, preDedupAmt: number, preDedupCnt: number, preTxDrops: Map<string, { count: number, allowZero: boolean }>, missBaseAmt: number, missBaseCnt: number, suffix: string }} */
+/** @param {any} bCk @param {any} side @param {any[]} sideAdded @param {any[]} sideRestored @param {unknown[]} mergedAdded @param {unknown[]} removedItems @param {HniBankTxn[]} bItems @param {boolean} bWiped @returns {{ visApp: CkActiveEntry[], opaqueAmt: number, opaqueCnt: number, preDedupAmt: number, preDedupCnt: number, preTxDrops: Map<string, { count: number, allowZero: boolean }>, missBaseAmt: number, missBaseCnt: number, suffix: string }} */
 function analyzeLegacySide(bCk, side, sideAdded, sideRestored, mergedAdded, removedItems, bItems, bWiped) {
   const sFull = hasFullActiveTokens(side), sEntries = activeEntriesOf(side);
   const bBaseRem = countTokensBy(bItems.map(ckDvItemToken), sigKey), sRestRem = countTokensBy(sideRestored.map(ckDvItemToken), sigKey);

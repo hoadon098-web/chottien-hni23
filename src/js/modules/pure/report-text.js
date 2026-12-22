@@ -234,7 +234,7 @@ export function extractBccsUserInfo(headerText) {
   return { fullHeader, userFull, userShort, fullName };
 }
 
-/** @param {any} st @returns {boolean} */
+/** @param {HniStaff} st @returns {boolean} */
 export function isConfiguredSlot(st) {
   if (!st) return false;
   const hasCode = !!(st.erpCode && st.erpCode.trim()) || (Array.isArray(st.erpHashes) && st.erpHashes.length > 0);

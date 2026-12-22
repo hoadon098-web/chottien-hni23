@@ -128,7 +128,7 @@ export function hasSingleDayMeaningfulData(d) {
   return false;
 }
 
-/** @param {Record<string, any>} dbObj */
+/** @param {HniDb} dbObj */
 export function hasMeaningfulData(dbObj) {
   if (!dbObj || typeof dbObj !== "object") return false;
   for (const mk of Object.keys(dbObj)) {

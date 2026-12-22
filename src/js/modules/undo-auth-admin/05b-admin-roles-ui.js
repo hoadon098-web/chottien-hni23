@@ -362,6 +362,7 @@ export async function submitRegionDirectResetPw() {
 
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
+    /** @type {Partial<(typeof rrAccountMetaCache)[string]>} */
     const meta = rrAccountMetaCache[uid] || {};
     const res = await resetPasswordViaCloudGateway(storeId, { uid, newPassword, mustChangePw });
     const aliasUser = (res && res.email)

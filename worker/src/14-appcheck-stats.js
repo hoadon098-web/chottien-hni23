@@ -62,7 +62,7 @@ export async function recordAppCheckOutcome(env, outcome, deps) {
 
 /**
  * Tổng 7 ngày gần nhất + đánh giá đã sẵn sàng bật bắt buộc chưa.
- * @param {any} raw nhánh gatewayStats/appCheck @param {number} nowMs
+ * @param {unknown} raw nhánh gatewayStats/appCheck @param {number} nowMs
  */
 export function summarizeAppCheckStats(raw, nowMs) {
   const days = [];

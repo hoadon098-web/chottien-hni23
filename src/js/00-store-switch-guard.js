@@ -40,7 +40,7 @@
   }
   var keys = [];
   for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (isStoreKey(k)) keys.push(k); }
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   var data = {};
   keys.forEach(function (k) {
     var val = localStorage.getItem(k);

@@ -51,7 +51,7 @@ export function lateSubmitContentKey(mk, dk, slotsArr, dayPayload) {
     return `ls_${mk}_${String(dk)}_${slots.map(s => s + 1).join("-")}_${sha256Hex(body).slice(0, 20)}`;
   } catch { return ""; }
 }
-/** @param {HniCardItem} it */
+/** @param {HniLateSubmit} it */
 export function lateSubmitItemContentKey(it) {
   if (!it || typeof it.payload !== "string") return "";
   if (typeof it.__ck === "string") return it.__ck;
@@ -162,7 +162,7 @@ export function stopLateSubmitWatcher() {
   setLateSubDoneRef(null); setLateSubDoneKeys(new Set()); setLateSubDoneLoaded(false);
   renderLateSubmitChip();
 }
-/** @param {string} k @param {HniCardItem} it */
+/** @param {string} k @param {HniLateSubmit} it */
 export function isLateSubmitItemDone(k, it) {
   if (lateSubDoneKeys.has(k)) return true;
   const ck = lateSubmitItemContentKey(it);
@@ -205,7 +205,7 @@ export function startLateSubmitWatcher(storeId) {
 }
 // V18.5: mục có số NV GIỐNG HỆT số trong ngày đã khóa trên máy QL = không có gì để xử lý -> ẩn
 // (máy NV bản cũ có thể đã gửi nhầm khi mất mốc đồng bộ dù NV không sửa gì).
-/** @param {HniCardItem} it */
+/** @param {HniLateSubmit} it */
 export function isLateSubmitSameAsLockedDay(it) {
   try {
     if (!it || typeof it.payload !== "string") return false;

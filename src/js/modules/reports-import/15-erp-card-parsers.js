@@ -282,9 +282,9 @@ export function parseCardReportLines(rctx) {
   CARD_RULES.forEach(r => { rctx.knownSums[r.key] = Array(9).fill(0); });
   rctx.knownCardItems = [];
   rctx.cardPoolItems = [];
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number>} */
   const cardIdSeen = {};
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number>} */
   const legacyIdSeen = {};
   // mã khoản thẻ CỐ ĐỊNH theo giao dịch (giữ đồng bộ khi nạp lại file, kèm _legacyId cho dữ liệu trước nâng cấp)
   /** @param {string} key @param {number} amt @param {string} detail @param {string} maPhieu @param {string} hdCaThe */

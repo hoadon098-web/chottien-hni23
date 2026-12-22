@@ -178,7 +178,7 @@ export async function handleCardReconcileFiles(fileList) {
 // Chọn tháng theo file (tháng có nhiều giao dịch nhất), gộp với file đã nạp trước của cùng tháng.
 /** @param {HniCardRecFile[]} parsed */
 export function applyCardRecParsedFiles(parsed) {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number>} */
   const cnt = {};
   parsed.forEach(pf => pf.rows.forEach((r) => { const k = `${r.y}-${r.mo}`; cnt[k] = (cnt[k] || 0) + 1; }));
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];

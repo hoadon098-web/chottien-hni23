@@ -13,7 +13,7 @@ export function applyParsedCloudBaseMap(parsed) {
   setCloudBaseMapLoadedOnce(true);
   cloudPersistedEqDbKeys.clear();
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, string>} */
   const restored = {};
   Object.keys(parsed).forEach(k => {
     const val = parsed[k];

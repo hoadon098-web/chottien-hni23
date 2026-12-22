@@ -313,7 +313,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
             ? Math.max(0, Math.round(slotProjNode.slotMergedAt))
             : (Number(slotProjNode.updatedAt) || 0);
           if (!stNodeCached || projTs >= stTs) {
-            sp.ccqApplied.forEach((/** @type {Record<string, any>} */ c) => {
+            sp.ccqApplied.forEach((/** @type {Record<string, string>} */ c) => {
               const it = c && c.id ? ccqById.get(c.id) : null;
               const amt = clampMoneyInt(c?.amount);
               if (it && ((it.status === "applied" && it.assignedStaffIdx !== keepSlot) || it.status === "skipped")

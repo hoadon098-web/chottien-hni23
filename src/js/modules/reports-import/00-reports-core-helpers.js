@@ -296,7 +296,7 @@ export function dedupeCkDvReportItems(d) {
   }
   if (kept.length === oldItems.length) return res;
   const newIdMap = buildCkItemIdMap(kept);
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, string>} */
   const idRemap = {};
   /** @type {Record<string, number>} */
   const amtById = {};

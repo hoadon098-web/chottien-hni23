@@ -34,7 +34,7 @@ export async function pushAllLocalToCloud() {
   const who = cloudUser.email || "user";
   /** @type {Record<string, unknown>} */
   const updates = {};
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, { metaObj: ReturnType<typeof extractMonthMetaForCloud>, days: Record<string, HniDay>, deletedDks: string[] }>} */
   const projByMonth = {};
 
   Object.keys(db || {}).forEach(mk => {

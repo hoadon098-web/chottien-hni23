@@ -121,10 +121,10 @@ export function renderSummaryViewCore(rangeOpt) {
   const range = rangeOpt || { from: 1, to: 31 };
   const m = ensureMonth();
   let sumBM = 0, sumDV = 0, sumNop = 0, sumNopBM = 0, sumNopDV = 0;
-  /** @type {Record<string, any>} */
+  /** @type {Record<number, HniDayCalc>} */
   const dayCalcs = {};
   for (let i = range.from; i <= range.to; i++) dayCalcs[i] = calcDay(i);
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number>} */
   const catSums = {};
   [...BM_ROWS, ...DV_ROWS].forEach(r => { catSums[r.key] = 0; });
 

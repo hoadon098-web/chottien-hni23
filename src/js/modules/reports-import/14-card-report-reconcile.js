@@ -127,7 +127,7 @@ export function buildCardRecData(parsedFiles, year, month) {
   let fileTotal = hasAnyFileTotal ? 0 : null;
   validFiles.forEach(pf => {
     files.push(pf.fileName);
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, number>} */
     const dupInFile = {};
     let pfRetainedCount = 0;
     let pfRetainedAmt = 0;
@@ -162,7 +162,7 @@ export function buildCardRecData(parsedFiles, year, month) {
     }
   });
   if (fileTotal !== null) fileTotal = clampMoneyInt(fileTotal);
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number>} */
   const unknownTypes = {};
   rows.forEach(r => { if (!r.key) unknownTypes[r.typeLabel || "(trống)"] = (unknownTypes[r.typeLabel || "(trống)"] || 0) + r.amt; });
   return { files, y: year, mo: month, rows, otherMonth, unknownTypes, fileTotal };
@@ -193,10 +193,10 @@ export function reconcileCardReport(data, m, opts) {
     const dRec = m && m.days ? m.days[day] : null;
     const d = (dRec && typeof dRec === "object") ? dRec : null;
     // Số trong app theo loại thẻ và theo nhân viên (có tính tạm khoản thẻ NV khác lên hộ đang chờ duyệt)
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown[]>} */
     let adj = {};
     try { adj = d ? (getPendingCardClaimState(d).adjVals || {}) : {}; } catch { adj = {}; }
-    const /** @type {Record<string, any>} */ appByKey = {}, appBySlot = Array(9).fill(0);
+    const /** @type {Record<string, number>} */ appByKey = {}, appBySlot = Array(9).fill(0);
     keys.forEach(k => {
       appByKey[k] = 0;
       for (let s = 0; s < 9; s++) {
@@ -205,12 +205,12 @@ export function reconcileCardReport(data, m, opts) {
         appBySlot[s] += v;
       }
     });
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, number>} */
     const repByKey = {};
     keys.forEach(k => { repByKey[k] = 0; });
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, { name: string, amt: number, s: number }>} */
     const repStaff = {}; // slot hoặc "?tên" -> { name, amt, s }
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, { s: number, name: string, key: string, amt: number }>} */
     const repCell = {}; // "slot|key" -> { s, name, key, amt }
     repSupported.forEach(r => {
       repByKey[r.key] += r.amt;

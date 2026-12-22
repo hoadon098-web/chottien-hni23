@@ -183,7 +183,7 @@ export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, 
   return files;
 }
 
-/** @param {Record<string, any>} cfg */
+/** @param {Record<string, boolean>} cfg */
 export function buildWebAppHtmlForExport(cfg) {
   // File index.html đưa lên Web KHÔNG nhúng sẵn dữ liệu nhạy cảm (trống {}),
   // chỉ nhúng sẵn cấu hình kết nối Firebase để bắt buộc đăng nhập Email/Mật khẩu mới tải dữ liệu!

@@ -199,7 +199,7 @@ export const IMPORT_BATCH_STATUS = {
 /** @param {number} dayNum @param {{ name: unknown; type: string; status: string; text: unknown; msgs: unknown[] }[]} results */
 export function buildImportBatchSummaryHtml(dayNum, results) {
   const list = Array.isArray(results) ? results : [];
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number>} */
   const cnt = {};
   list.forEach(r => { cnt[r.status] = (cnt[r.status] || 0) + 1; });
   const pills = Object.keys(IMPORT_BATCH_STATUS).filter(k => cnt[k]).map(k => {

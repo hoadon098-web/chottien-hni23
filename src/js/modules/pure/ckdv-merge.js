@@ -30,7 +30,7 @@ export function buildCkItemIdMap(items) {
   return map;
 }
 
-/** @param {unknown[]} baseMan @param {unknown[]} sideMan @returns {{ matchedSideByBase: (any | null)[], addedSide: any[] }} */
+/** @param {unknown[]} baseMan @param {unknown[]} sideMan @returns {{ matchedSideByBase: (unknown | null)[], addedSide: any[] }} */
 export function alignCkDvManualExcl(baseMan, sideMan) {
   /** @param {any} it @returns {string} */
   const fullSig = (it) => `${ckDvSigEx(it)}|${it?.reason || ""}|${it?.excludedBy || ""}|${Number(it?.excludedAt) || 0}`;
@@ -130,7 +130,7 @@ export function isCkDvSideAppend(bCk, side) {
   return bMan.length > 0 && bMan.every(x => sAllSigs.has(ckDvSigEx(x)) || (!!ckDvTxKey(x) && sAllTx.has(ckDvTxKey(x))));
 }
 
-/** @param {any} bCk @param {any} side @returns {boolean} */
+/** @param {HniCkDvReport} bCk @param {HniCkDvReport} side @returns {boolean} */
 export function isCkDvSideReplace(bCk, side) {
   if (bCk?.repId && side?.repId) return String(bCk.repId) !== String(side.repId);
   if (!isCkDvReportSideUpload(bCk, side) || isCkDvSideAppend(bCk, side)) return false;
@@ -185,7 +185,7 @@ function detectPrunedCkDvRestoredDedupe(bCk, side, sideAdded, sideMissingEntries
   return dedupedSet;
 }
 
-/** @param {any} bCk @param {any} lCk @param {any} rCk @param {any[]} bMan @param {unknown[]} lMan @param {unknown[]} rMan @param {unknown[]} bItemList @returns {{ mergedManual: any[], addedItems: any[], removedItems: unknown[], lAlign: { matchedSideByBase: (unknown | null)[], addedSide: unknown[] }, rAlign: { matchedSideByBase: (unknown | null)[], addedSide: unknown[] }, lRestoredList: unknown[], rRestoredList: unknown[], lDedupedList: unknown[], rDedupedList: unknown[], lRealArr: boolean[], rRealArr: boolean[], lDedupedArr: boolean[], rDedupedArr: boolean[] }} */
+/** @param {HniCkDvReport} bCk @param {HniCkDvReport} lCk @param {HniCkDvReport} rCk @param {HniBankTxn[]} bMan @param {unknown[]} lMan @param {unknown[]} rMan @param {unknown[]} bItemList @returns {{ mergedManual: any[], addedItems: any[], removedItems: unknown[], lAlign: { matchedSideByBase: (unknown | null)[], addedSide: unknown[] }, rAlign: { matchedSideByBase: (unknown | null)[], addedSide: unknown[] }, lRestoredList: unknown[], rRestoredList: unknown[], lDedupedList: unknown[], rDedupedList: unknown[], lRealArr: boolean[], rRealArr: boolean[], lDedupedArr: boolean[], rDedupedArr: boolean[] }} */
 export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemList) {
   const lUp = Number(lCk?.uploadedAt) || 0, rUp = Number(rCk?.uploadedAt) || 0;
   /** @param {any} it @returns {string} */
@@ -204,7 +204,7 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
 
   const bBaseTokens = (bCk?.pruned && hasFullActiveTokens(bCk)) ? activeTokensOf(bCk) : bItemList.map(ckDvItemToken);
   const bBaseTx = countTokensBy(bBaseTokens, t => t.txH), bBaseSig = countTokensBy(bBaseTokens, sigKey);
-  /** @param {any} side @param {unknown[]} sideAdded @param {(unknown | null)[]} matchArr */
+  /** @param {HniCkDvReport} side @param {unknown[]} sideAdded @param {(unknown | null)[]} matchArr */
   const buildSideInfo = (side, sideAdded, matchArr) => {
     /** @type {Map<string, number>} */ const restBudget = new Map();
     /** @type {Map<string, number>} */ const sigSpare = new Map();
@@ -221,7 +221,7 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
   };
   const lInfo = buildSideInfo(lCk, lAlign.addedSide, lAlign.matchedSideByBase);
   const rInfo = buildSideInfo(rCk, rAlign.addedSide, rAlign.matchedSideByBase);
-  /** @param {any} side @param {ReturnType<typeof buildSideInfo>} info @param {(unknown | null)[]} matchArr */
+  /** @param {HniCkDvReport} side @param {ReturnType<typeof buildSideInfo>} info @param {(unknown | null)[]} matchArr */
   const resolveRest = (side, info, matchArr) => {
     const out = new Array(bMan.length).fill(false);
     if (side?.pruned && !hasFullActiveTokens(side)) { bMan.forEach((_, idx) => { if (!matchArr[idx] && !info.prunedDeduped.has(idx)) out[idx] = true; }); return out; }
@@ -280,7 +280,7 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
   return { mergedManual, addedItems, removedItems, lAlign, rAlign, lRestoredList, rRestoredList, lDedupedList, rDedupedList, lRealArr, rRealArr, lDedupedArr, rDedupedArr };
 }
 
-/** @param {any} bCk @param {any} lCk @param {any} rCk @returns {string} */
+/** @param {HniCkDvReport} bCk @param {HniCkDvReport} lCk @param {HniCkDvReport} rCk @returns {string} */
 function mergeCkDvFileNames(bCk, lCk, rCk) {
   const bName = String(bCk?.fileName || ""), lName = String(lCk?.fileName || ""), rName = String(rCk?.fileName || "");
   if (lName === rName) return lName;
@@ -363,7 +363,7 @@ export function hasActiveUnprunedCkDvItems(rep) {
   return rep.items.length > 0 || (Array.isArray(rep.excludedItems) && rep.excludedItems.length > 0) || Boolean(rep.fileName);
 }
 
-/** @param {any[]} items @param {any[]} excludedItems @returns {{ validIds: Set<string>, baseToIds: Map<string, string[]>, txToIds: Map<string, string[]>, excludedBaseIds: Set<string>, excludedSigs: Set<string>, amtById: Map<string, number> }} */
+/** @param {HniBankTxn[]} items @param {HniBankTxn[]} excludedItems @returns {{ validIds: Set<string>, baseToIds: Map<string, string[]>, txToIds: Map<string, string[]>, excludedBaseIds: Set<string>, excludedSigs: Set<string>, amtById: Map<string, number> }} */
 export function buildCkTargetInfo(items, excludedItems) {
   const list = Array.isArray(items) ? items : [], idMap = buildCkItemIdMap(list);
   /** @type {Set<string>} */ const validIds = new Set();
@@ -433,7 +433,7 @@ export function reconcileOverlaySlotCkClaims(day, s) {
       return;
     }
     if (targetInfo.excludedBaseIds.has(baseId)) {
-      const exMatch = exclList.find((/** @type {any} */ ex) => ex && ex.manualExcluded === true && ckItemBaseId(ex) === baseId);
+      const exMatch = exclList.find((/** @type {HniBankTxn} */ ex) => ex && ex.manualExcluded === true && ckItemBaseId(ex) === baseId);
       if (exMatch && pTxSigs && pTxSigs.has(sigKey(ckDvItemToken(exMatch)))) { if (!seen.has(cid)) { seen.add(cid); nextCk.push(cid); } return; }
       dropAmt += clampMoneyInt(exMatch?.amount);
       return;

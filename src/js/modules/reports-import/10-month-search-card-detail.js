@@ -155,7 +155,7 @@ export function buildMonthSearchCorpus() {
 
   const m = ensureMonth();
   const daysInM = new Date(currentYear, currentMonth, 0).getDate();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, string>} */
   const rowLabelMap = {};
   const bmCardSet = new Set(CARD_RULES.map(r => r.key));
   const bmSet = new Set(BM_ROWS.map(r => r.key));

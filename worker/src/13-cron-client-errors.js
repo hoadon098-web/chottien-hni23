@@ -13,7 +13,7 @@ export const ERROR_DIGEST_UNTIL_MIN_VN = 12 * 60;
 export const ERROR_DIGEST_WINDOW_MS = 24 * 3600 * 1000;
 export const ERROR_DIGEST_MAX_GROUPS = 8;
 
-/** Ẩn phần tên trước @ của email (chỉ giữ 3 ký tự đầu) để tin nhắn nhóm không lộ địa chỉ đầy đủ. @param {any} email */
+/** Ẩn phần tên trước @ của email (chỉ giữ 3 ký tự đầu) để tin nhắn nhóm không lộ địa chỉ đầy đủ. @param {unknown} email */
 export function maskEmail(email) {
   const s = String(email || "").trim();
   const at = s.indexOf("@");
@@ -23,7 +23,7 @@ export function maskEmail(email) {
 
 /**
  * Gộp các lỗi giống nhau (cùng nội dung + vị trí) trong khoảng [sinceMs, untilMs], mới nhất trước.
- * @param {any} raw nhánh clientErrors đọc từ RTDB ({ <pushKey>: { ts, msg, where, by, ver, role } })
+ * @param {unknown} raw nhánh clientErrors đọc từ RTDB ({ <pushKey>: { ts, msg, where, by, ver, role } })
  * @param {number} sinceMs
  * @param {number} untilMs
  */
@@ -111,7 +111,7 @@ export async function runClientErrorDigestForStore({ env, accessToken, storeId, 
 
 /**
  * Chạy trong scheduled() (Cron 15 phút/lần) song song với tổng kết cuối ngày; chỉ làm việc từ 08:00 tới 12:00 giờ VN.
- * @param {any} event @param {WorkerEnv} env @param {WorkerDeps} [deps]
+ * @param {unknown} event @param {WorkerEnv} env @param {WorkerDeps} [deps]
  */
 export async function runScheduledClientErrorDigest(event, env, deps) {
   const hasSA = Boolean(getProjectId(env) && env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY && getDbBaseUrl(env));

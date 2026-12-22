@@ -144,7 +144,7 @@ export function matchCcqPairs(prevList, incomingList) {
 /** @param {HniImportPayload} payload @param {HniSelectedExtra[]} selectedExtras @param {HniDay} dayObj */
 export function buildCombinedImportPreview(payload, selectedExtras, dayObj) {
   const { type, knownSums } = payload;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number[]>} */
   const combinedSums = {};
   if (type === "erp") {
     combinedSums.erp = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.erp?.[s]));
@@ -195,7 +195,7 @@ export function getStaffReportCurrentTotal(d, type, sIdx, hasBankInFile) {
   return 0;
 }
 
-/** * @param {Record<string, any>} combinedSums @param {string} type @param {number} sIdx @param {boolean} hasBankInFile */
+/** * @param {Record<string, number[]>} combinedSums @param {string} type @param {number} sIdx @param {boolean} hasBankInFile */
 export function getStaffReportIncomingTotal(combinedSums, type, sIdx, hasBankInFile) {
   if (type === "erp") return Math.round(Number(combinedSums.erp?.[sIdx]) || 0);
   if (type === "card") return CARD_RULES.reduce((s, r) => s + Math.round(Number(combinedSums[r.key]?.[sIdx]) || 0), 0);

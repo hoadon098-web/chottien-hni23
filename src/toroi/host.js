@@ -13,7 +13,7 @@ let toRoiLoading = false;
 /** @param {any} p */
 function cleanToRoiPresets(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return null;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const out = { updatedAt: Math.max(0, Math.min(4102444800000, Math.round(Number(p.updatedAt) || 0))) };
   for (const k of ["header", "slogan", "footer"]) {
     out[k] = (Array.isArray(p[k]) ? p[k] : [])

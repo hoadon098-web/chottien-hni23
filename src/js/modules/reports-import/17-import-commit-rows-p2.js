@@ -72,7 +72,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   let totalImportedRows = payload.knownMatchedRows;
 
   // Tạo bản sao tổng kết hợp (không làm biến đổi mảng gốc của payload)
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number[]>} */
   const finalSums = {};
   if (type === "erp") finalSums.erp = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.erp?.[s]));
   else if (type === "card") CARD_RULES.forEach(r => { finalSums[r.key] = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums[r.key]?.[s])); });
@@ -167,7 +167,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     ? (() => {
         const parsedGrand = (type === "erp")
           ? finalSums.erp.reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0)
-          : (type === "card" ? CARD_RULES.reduce((s, r) => s + finalSums[r.key].reduce((/** @type {HniCardItem} */ a, /** @type {string} */ b) => a + b, 0), 0) : null);
+          : (type === "card" ? CARD_RULES.reduce((s, r) => s + finalSums[r.key].reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0), 0) : null);
         if (parsedGrand === null) return "";
         return parsedGrand === fileReportedTotal
           ? `\n✓ Khớp 100% dòng Tổng cộng của file (${fmt(fileReportedTotal)} đ)`
@@ -217,7 +217,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
 // Ghi số báo cáo thẻ vào ngày: tiền theo loại thẻ cho từng NV được phép ghi và các danh sách khoản thẻ.
 /** @param {HniImportCtx} ictx */
 export function commitCardImportRows(ictx) {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number[]>} */
   const preCardVals = {};
   CARD_RULES.forEach(r => {
     preCardVals[r.key] = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(ictx.d.vals[r.key]?.[s]));
@@ -328,7 +328,7 @@ export function commitCardImportRows(ictx) {
     ? incomingCardItems.filter((it) => it && ictx.allowedSlotSet.has(Number(it.staffIdx)))
     : incomingCardItems;
   // khoản đã được QL gán / duyệt sang NV khác (cùng mã hoặc mã legacy trước nâng cấp) -> nạp lại file KHÔNG trả khoản về người cũ, không tính 2 lần
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, number>} */
   const prevHolder = {};
   normalizedExistingItems.forEach(it => { if (it && it.id) prevHolder[it.id] = Number(it.staffIdx); });
   /** @type {HniCardItem[]} */ const keptIncoming = [];
@@ -350,7 +350,7 @@ export function commitCardImportRows(ictx) {
   if (ictx.isStaffMode || !ictx.allowedSlotSet) {
     // Khoản QL đã gán / duyệt VỀ NV đang nạp (file vẫn ghi tên người cũ) -> giữ lại cho NV này, không làm mất
     const keptIds = new Set(keptIncoming.map(it => it.id));
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, HniCardItem>} */
     const incomingById = {};
     incomingCardItems.forEach((it) => {
       if (it && it.id) incomingById[it.id] = it;

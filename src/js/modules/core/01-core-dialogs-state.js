@@ -33,7 +33,7 @@ export function getMonthKey() {
 // Chuẩn hóa & lọc sạch toàn bộ DB chống khóa độc hại (__proto__), số NaN/tràn, ngày lỗi
 /** @param {HniDb} rawDb */
 export function sanitizeAndValidateDb(rawDb) {
-  /** @type {Record<string, any>} */
+  /** @type {HniDb} */
   const out = {};
   if (!rawDb || typeof rawDb !== "object" || Array.isArray(rawDb)) return out;
   Object.keys(rawDb).forEach(mk => {
@@ -58,7 +58,7 @@ export function sanitizeAndValidateDb(rawDb) {
         days[i] = createEmptyDay();
       }
     }
-    out[mk] = { ...meta, days };
+    out[mk] = /** @type {HniMonth} */ ({ ...meta, days });
   });
   return out;
 }
@@ -66,7 +66,7 @@ export function sanitizeAndValidateDb(rawDb) {
 // Lược bỏ dữ liệu thừa (undoSnapshot & ngày trống hoàn toàn) trước khi lưu ổ cứng / localStorage / xuất JSON (tiết kiệm 50–75% dung lượng!)
 /** @param {HniDb} dbObj */
 export function buildCompactDbForStorage(dbObj) {
-  /** @type {Record<string, any>} */
+  /** @type {HniDb} */
   const compact = {};
   if (!dbObj || typeof dbObj !== "object") return compact;
   const isLiveDb = (typeof db !== "undefined" && dbObj === db);
@@ -122,7 +122,7 @@ export function buildCompactDbForStorage(dbObj) {
       || meta.depositorKey !== prevTpl.depositorKey
     );
     if (hasDayData || hasMetaData || staffDiffersFromDefault || isCurActiveMonth || hasPendingDirtyMeta || isPendingPrune || differsFromInherited) {
-      compact[mk] = { ...meta, days: compactDays };
+      compact[mk] = /** @type {HniMonth} */ ({ ...meta, days: compactDays });
       prevTpl = {
         staffJson,
         defaultSatSubmit: meta.defaultSatSubmit,
@@ -133,7 +133,7 @@ export function buildCompactDbForStorage(dbObj) {
   return compact;
 }
 
-/** @param {Record<string, any>} compactObj */
+/** @param {HniDb} compactObj */
 export function scrubCompactDbForStaffStorage(compactObj) {
   if (!compactObj || typeof compactObj !== "object") return compactObj;
   Object.keys(compactObj).forEach(mk => {

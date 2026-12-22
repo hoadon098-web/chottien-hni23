@@ -78,7 +78,7 @@ export function excludeCkDvItemFromDay(d, id, note, byName) {
 
   const kept = oldItems.filter(it => it !== target);
   const newIdMap = buildCkItemIdMap(kept);
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, string>} */
   const idRemap = {};
   oldItems.forEach(it => {
     if (it === target) return;
@@ -143,7 +143,7 @@ export function restoreExcludedCkDvItemToDay(d, exclIdx) {
   };
   const newItems = [...oldItems, restored];
   const newIdMap = buildCkItemIdMap(newItems);
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, string>} */
   const idRemap = {};
   oldItems.forEach(it => { idRemap[oldIdMap.get(it)] = newIdMap.get(it); });
   if (Array.isArray(d.ckClaims)) {

@@ -4,14 +4,14 @@
 import { LATE_SUBMIT_SENT_KEY } from "../pure/app-keys.js";
 import { lsGet, swallow } from "../core/diag.js";
 
-/** @type {any[]} */
+/** @type {HniUndoEntry[]} */
 export let undoHistoryStack = [];
 /**
  * @param {typeof undoHistoryStack} v
  */
 export function setUndoHistoryStack(v) { return (undoHistoryStack = v); }
 
-/** @type {any[]} */
+/** @type {HniUndoEntry[]} */
 export let redoHistoryStack = [];
 /**
  * @param {typeof redoHistoryStack} v
@@ -198,7 +198,7 @@ export let lateSubRef = null;
  */
 export function setLateSubRef(v) { return (lateSubRef = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, HniLateSubmit>} */
 export let lateSubItems = {};
 /**
  * @param {typeof lateSubItems} v
@@ -231,7 +231,7 @@ export let lateSubDoneLoaded = false;
  */
 export function setLateSubDoneLoaded(v) { return (lateSubDoneLoaded = v); }
 
-/** @type {any[]} */
+/** @type {HniAuditRow[]} */
 export let auditLogCachedRows = [];
 /**
  * @param {typeof auditLogCachedRows} v
@@ -288,14 +288,14 @@ export let previewSavedRealDbJson = null;
  */
 export function setPreviewSavedRealDbJson(v) { return (previewSavedRealDbJson = v); }
 
-/** @type {any} */
+/** @type {HniUndoEntry[] | null} */
 export let previewSavedUndoStack = null;
 /**
  * @param {typeof previewSavedUndoStack} v
  */
 export function setPreviewSavedUndoStack(v) { return (previewSavedUndoStack = v); }
 
-/** @type {any} */
+/** @type {HniUndoEntry[] | null} */
 export let previewSavedRedoStack = null;
 /**
  * @param {typeof previewSavedRedoStack} v
@@ -417,12 +417,12 @@ export let gwProcessedQueueKeys = new Set();
 export function setGwProcessedQueueKeys(v) { return (gwProcessedQueueKeys = v); }
 
 // Thông tin tài khoản (vai trò, tên) của bảng Tài khoản khu vực, theo uid (V18.4: thay window.__rrAccountMetaCache).
-/** @type {Record<string, any>} */
+/** @type {Record<string, { uid: string, role: string, displayName: string, uname: string }>} */
 export let rrAccountMetaCache = {};
 /**
  * @param {unknown} v
  */
-export function setRrAccountMetaCache(v) { return (rrAccountMetaCache = v && typeof v === "object" ? v : {}); }
+export function setRrAccountMetaCache(v) { return (rrAccountMetaCache = v && typeof v === "object" ? /** @type {typeof rrAccountMetaCache} */ (v) : {}); }
 
 // Mật khẩu tạm/cũ vừa dùng để đăng nhập trong phiên hiện tại (CHỈ giữ trong RAM để xóa khóa p_ cũ khi bắt đổi MK).
 export let sessionLoginPwForAlias = "";

@@ -28,7 +28,7 @@ import { ensureRemoteMonthContainer, isUserCurrentlyTyping } from "./06-remote-a
 /**
  * @param {string} mk
  * @param {string} dk
- * @param {Record<string, any>} slotMap
+ * @param {Record<string, HniStaffSlotNode>} slotMap
  * @param {boolean} [isPartial]
  * @param {boolean} [forceSelfClientOpt]
  */
@@ -366,7 +366,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
         try {
           const sp = JSON.parse(pStr);
           if (!Array.isArray(sp?.ccqApplied)) continue;
-          sp.ccqApplied.forEach((/** @type {Record<string, any>} */ c) => {
+          sp.ccqApplied.forEach((/** @type {Record<string, string>} */ c) => {
             const pIt = c && c.id ? prevCcqMap.get(c.id) : null;
             const nIt = c && c.id ? nextById.get(c.id) : null;
             const conflicting = !!(nIt && ((nIt.status === "applied" && nIt.assignedStaffIdx !== s) || nIt.status === "skipped"));

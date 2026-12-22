@@ -182,7 +182,7 @@ function validateMonthDays(monthObj, out) {
 // nhận cả dạng tham số object ({ bucket, key, prefix, dateKey, storeId, live }) lẫn dạng vị trí (bucket, prefix, dateKey, opts).
 /**
  * @overload
- * @param {{ bucket?: R2Bucket, key?: string, prefix?: string, dateKey?: string, storeId?: string, live?: any }} opts
+ * @param {{ bucket?: R2Bucket, key?: string, prefix?: string, dateKey?: string, storeId?: string, live?: unknown }} opts
  * @returns {Promise<any>}
  */
 /**
@@ -190,14 +190,14 @@ function validateMonthDays(monthObj, out) {
  * @param {R2Bucket} bucket
  * @param {string} [prefixArg]
  * @param {string} [dateKeyArg]
- * @param {{ key?: string, storeId?: string, live?: any }} [optsArg]
- * @returns {Promise<any>}
+ * @param {{ key?: string, storeId?: string, live?: unknown }} [optsArg]
+ * @returns {Promise<unknown>}
  */
 /**
  * @param {any} arg1
  * @param {string} [prefixArg]
  * @param {string} [dateKeyArg]
- * @param {{ key?: string, storeId?: string, live?: any }} [optsArg]
+ * @param {{ key?: string, storeId?: string, live?: unknown }} [optsArg]
  */
 export async function verifyBackupRestorable(arg1, prefixArg, dateKeyArg, optsArg) {
   let bucket;
@@ -337,7 +337,7 @@ export function buildBackupDrillText(storeName, vn, r) {
     "Bản sao lưu có thể không dùng được khi cần. Hãy kiểm tra R2 / Worker sớm."].join("\n");
 }
 /**
- * @param {{ env: WorkerEnv, bucket: R2Bucket, accessToken: string, storeId: string, key: string, live: any, vn: any, nowMs: number, deps?: WorkerDeps }} opts
+ * @param {{ env: WorkerEnv, bucket: R2Bucket, accessToken: string, storeId: string, key: string, live: unknown, vn: any, nowMs: number, deps?: WorkerDeps }} opts
  */
 async function runBackupDrillForStore({ env, bucket, accessToken, storeId, key, live, vn, nowMs, deps }) {
   const dedupeKey = `r2_drill_${vn.year}_${vn.month}`;

@@ -89,7 +89,7 @@ export function buildCorsHeaders(request, env) {
 }
 
 /**
- * @param {any} data
+ * @param {unknown} data
  * @param {number} [status]
  * @param {Request} [request]
  * @param {WorkerEnv} [env]

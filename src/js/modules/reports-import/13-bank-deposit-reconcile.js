@@ -308,7 +308,7 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     });
   });
   // CRM chưa gắn vào giấy nộp nào -> liệt kê riêng theo tài khoản & ngày (không tính là lỗi)
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, { d: number, n: boolean, acc: string, total: number, items: Partial<HniReconDep>[], used: boolean }>} */
   const crmByDay = {};
   crm.forEach(x => {
     const k = `${x.a}|${x.n ? `n${x.d}` : String(x.d)}`;
@@ -317,7 +317,7 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     if (!x.used) crmByDay[k].used = false;
   });
   const unmatched = tt.filter(x => !x.used).map(x => ({ a: x.a, d: x.d, n: !!x.n, t: x.t, ref: x.ref, amt: x.amt, prevMonthHint: !x.n && x.d <= 3 }));
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, { slip: number, tt: number, crm: number }>} */
   const totals = {};
   ["bm", "dv"].forEach(acc => {
     totals[acc] = {

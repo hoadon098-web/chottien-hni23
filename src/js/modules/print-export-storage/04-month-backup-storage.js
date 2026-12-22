@@ -161,7 +161,7 @@ export async function pruneOldMonthData(mk, opts) {
     loadPersistedCloudBaseMap();
   }
   // Bản ngày TRƯỚC khi nén (dạng Cloud) — làm mốc gộp 3 chiều dự phòng nếu ghi Cloud lỗi mà ngày chưa có mốc đồng bộ.
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, string>} */
   const prePruneDayStr = {};
   if (m.days && typeof m.days === "object") {
     Object.keys(m.days).forEach(dk => {
@@ -206,7 +206,7 @@ export async function pruneOldMonthData(mk, opts) {
       const metaStr = JSON.stringify(metaObj);
       updates[`months/${mk}/meta`] = { payload: metaStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
       cloudLastSyncedMap[metaKey] = metaStr;
-      /** @type {Record<string, any>} */
+      /** @type {Record<string, HniDay>} */
       const projDayMap = {};
       /** @type {string[]} */
       const deletedDks = [];

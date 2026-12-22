@@ -117,7 +117,7 @@ export function notifyQueueSenderAllowed(byUid, nowOpt) {
   const uid = String(byUid || "").trim();
   if (!uid) return false;
   const now = Number(nowOpt) || Date.now();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown[]>} */
   let map = {};
   try { map = JSON.parse(lsGet(NOTIFY_QUEUE_RATE_KEY) || "{}") || {}; } catch { map = {}; }
   Object.keys(map).forEach(u => {

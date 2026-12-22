@@ -19,7 +19,7 @@ import { firebaseSdk } from "../core/app-globals.js";
  */
 export function parseFirebaseConfigInput(rawText, dbUrlOverride, storeIdInput) {
   const txt = String(rawText || "").trim();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, string>} */
   const cfg = {};
   const keys = ["apiKey", "authDomain", "databaseURL", "projectId", "storageBucket", "messagingSenderId", "appId", "measurementId", "appCheckSiteKey", "gatewayUrl"];
   // Thử parse JSON thuần trước

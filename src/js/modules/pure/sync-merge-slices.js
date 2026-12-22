@@ -99,10 +99,10 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
     anyChanged = true;
   }
   if (JSON.stringify(local.bccsCcqItems) !== JSON.stringify(base.bccsCcqItems)) {
-    const baseById = new Map((base.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
-    const remoteById = new Map((remote.bccsCcqItems || []).filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [x.id, x]));
-    const outCcq = (remote.bccsCcqItems || []).map((/** @type {any} */ rIt) => {
-      const lIt = (local.bccsCcqItems || []).find((/** @type {any} */ x) => x && x.id === rIt.id);
+    const baseById = new Map((base.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+    const remoteById = new Map((remote.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+    const outCcq = (remote.bccsCcqItems || []).map((rIt) => {
+      const lIt = (local.bccsCcqItems || []).find((x) => x && x.id === rIt.id);
       const bIt = baseById.get(rIt.id);
       if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) {
         if (isStaffMode) {
@@ -129,7 +129,7 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
       }
       return rIt;
     });
-    (local.bccsCcqItems || []).forEach((/** @type {any} */ lIt) => {
+    (local.bccsCcqItems || []).forEach((lIt) => {
       if (lIt && lIt.id && !remoteById.has(lIt.id) && !baseById.has(lIt.id)) {
         if (isStaffMode && allowedSet && lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) {
           return;
@@ -147,7 +147,7 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
  * @param {any} localSliceRaw
  * @param {any} remoteSliceRaw
  * @param {number | string} slot
- * @param {any[]} [dayCcqItemsOpt]
+ * @param {HniCcqItem[]} [dayCcqItemsOpt]
  * @param {any} [dayCkDvOpt]
  * @returns {Record<string, unknown> | null}
  */
@@ -174,7 +174,7 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   }
   const mergedDay = mergeDayThreeWay(bDay, lDay, rDay, true, [s]).merged;
 
-  const rCcqIds = new Set((Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []).map((/** @type {any} */ c) => c && c.id ? String(c.id) : "").filter(Boolean));
+  const rCcqIds = new Set((Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []).map((/** @type {HniCcqItem} */ c) => c && c.id ? String(c.id) : "").filter(Boolean));
   const ccqMap = new Map();
   [...(Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []), ...(Array.isArray(lSlice.ccqApplied) ? lSlice.ccqApplied : [])].forEach(c => {
     if (!c || !c.id) return;
