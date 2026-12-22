@@ -251,6 +251,7 @@ function makeMiniTreeTools(docOwner) {
         if (this.localName !== "select") return [];
         return this.querySelectorAll("option");
       },
+      hasAttribute(name) { return this.getAttribute(name) !== null; },
       getAttribute(name) {
         if (this._attrMap.has(name)) return this._attrMap.get(name);
         const lo = String(name || "").toLowerCase();
@@ -701,6 +702,7 @@ function loadM1Sandbox() {
     confirm: () => true,
     prompt: () => null,
     document: docOwner,
+    HTMLElement: class { static [Symbol.hasInstance](/** @type {any} */ o) { return !!o && o.nodeType === 1; } },
     addEventListener() {},
     removeEventListener() {},
     __objectUrls: objectUrls,

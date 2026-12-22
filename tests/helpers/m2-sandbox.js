@@ -138,6 +138,7 @@ function createSandbox(opts = {}) {
     console, setTimeout: trackedSetTimeout, clearTimeout: trackedClearTimeout, setInterval: () => 0, clearInterval: () => {},
     Date, Math, JSON, Array, Object, String, Number, Boolean, Set, Map, RegExp, Error, Promise, URL: SandboxURL, encodeURIComponent, decodeURIComponent,
     document,
+    HTMLElement: class { static [Symbol.hasInstance](/** @type {any} */ o) { return !!o && o.nodeType === 1; } },
     addEventListener: () => {},
     removeEventListener: () => {},
     navigator: { onLine: true, serviceWorker: null },
