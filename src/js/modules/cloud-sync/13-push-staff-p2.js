@@ -154,7 +154,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   }
   const slotPath = `stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${s}`;
   const lastCommittedSlotTs = Number(cloudLastSlotCommittedTsMap[slotKey]) || 0;
-  /** @param {Record<string, any> | null} node */
+  /** @param {Record<string, unknown> | null} node */
   const getProjMergedTs = (node) => (node && typeof node.slotMergedAt === "number")
     ? Math.max(0, Math.round(node.slotMergedAt))
     : (Number(node?.updatedAt) || 0);

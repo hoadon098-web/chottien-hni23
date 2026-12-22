@@ -6,12 +6,12 @@ import { buildStaffErpHashes } from "./erp-hash.js";
 import { clampMoneyInt } from "./data-sanitize.js";
 import { mergeCardPoolThreeWay, mergeDayThreeWay } from "./sync-merge.js";
 
-/** @param {any} baseRaw @param {any} localRaw @param {any} remoteRaw @returns {Record<string, any>} */
+/** @param {unknown} baseRaw @param {unknown} localRaw @param {unknown} remoteRaw @returns {Record<string, unknown>} */
 export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
   const base = extractMonthMetaForCloud(baseRaw || {});
   const local = extractMonthMetaForCloud(localRaw || {});
   const remote = extractMonthMetaForCloud(remoteRaw || {});
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const merged = JSON.parse(JSON.stringify(remote));
 
   ["defaultSatSubmit", "depositorKey", "prevERP", "prevDV", "mergeFrom", "mergeTo"].forEach(f => {
@@ -29,7 +29,7 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
       if (!merged.staff[i]) merged.staff[i] = { name: "", erpCode: "", bccs: "" };
       const lSt = /** @type {Record<string, any> | undefined} */ (local.staff[i]);
       const bSt = /** @type {Record<string, any> | undefined} */ (base.staff[i]);
-      const mSt = /** @type {Record<string, any>} */ (merged.staff[i]);
+      const mSt = /** @type {Record<string, unknown>} */ (merged.staff[i]);
       ["name", "fullName", "erpCode", "bccs"].forEach(sf => {
         if ((lSt?.[sf] || "") !== (bSt?.[sf] || "")) {
           const nextVal = lSt?.[sf] || "";
@@ -55,12 +55,12 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
   return merged;
 }
 /**
- * @param {any} baseSliceRaw
- * @param {any} localSliceRaw
- * @param {any} remoteSliceRaw
+ * @param {unknown} baseSliceRaw
+ * @param {unknown} localSliceRaw
+ * @param {unknown} remoteSliceRaw
  * @param {boolean} [isStaffMode]
- * @param {any} [allowedSlotsOpt]
- * @returns {{ merged: { ckDvReport: any, sharedReports: Record<string, any>, cardPool: any[], bccsCcqItems: any[] }, anyChanged: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }}
+ * @param {unknown} [allowedSlotsOpt]
+ * @returns {{ merged: { ckDvReport: unknown, sharedReports: Record<string, unknown>, cardPool: unknown[], bccsCcqItems: unknown[] }, anyChanged: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }}
  */
 export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, isStaffMode, allowedSlotsOpt) {
   const base = normalizeSharedDaySlice(baseSliceRaw || {});
@@ -145,13 +145,13 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   return { merged: normalizeSharedDaySlice(merged), anyChanged, rejectedCcqClaims };
 }
 /**
- * @param {any} baseSliceRaw
+ * @param {unknown} baseSliceRaw
  * @param {any} localSliceRaw
  * @param {any} remoteSliceRaw
  * @param {number | string} slot
  * @param {any[]} [dayCcqItemsOpt]
  * @param {any} [dayCkDvOpt]
- * @returns {Record<string, any> | null}
+ * @returns {Record<string, unknown> | null}
  */
 export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, slot, dayCcqItemsOpt, dayCkDvOpt) {
   const s = Number(slot);
@@ -162,7 +162,7 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   const lDay = buildDayWithSingleSlotSlice(s, lSlice);
   const rDay = buildDayWithSingleSlotSlice(s, rSlice);
   if (dayCkDvOpt && typeof dayCkDvOpt === "object") {
-    /** @param {any} ck */
+    /** @param {unknown} ck */
     const cloneCk = (ck) => (ck && typeof ck === "object") ? JSON.parse(JSON.stringify(ck)) : null;
     if ("base" in dayCkDvOpt || "local" in dayCkDvOpt || "remote" in dayCkDvOpt) {
       bDay.ckDvReport = cloneCk(dayCkDvOpt.base);

@@ -33,7 +33,7 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   const baseStr = cloudLastSyncedMap[key] || null;
   let finalStr = localStr;
   let secReadFailed = false;
-  /** @param {any[]} v */
+  /** @param {unknown[]} v */
   const isEmptyVal = (v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
   const txRes = await fbDb.ref(`stores/${storeId}/${key}`).transaction((remote) => {
     finalStr = localStr;

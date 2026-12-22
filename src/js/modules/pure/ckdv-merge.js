@@ -18,9 +18,9 @@ export function ckItemBaseId(it) {
   return (h1.toString(36) + h2.toString(36)).slice(0, 14);
 }
 
-/** @param {any[]} items @returns {Map<any, string>} */
+/** @param {unknown[]} items @returns {Map<unknown, string>} */
 export function buildCkItemIdMap(items) {
-  /** @type {Map<any, string>} */ const map = new Map();
+  /** @type {Map<unknown, string>} */ const map = new Map();
   /** @type {Map<string, number>} */ const seen = new Map();
   (Array.isArray(items) ? items : []).forEach(it => {
     const b = ckItemBaseId(it), cnt = (seen.get(b) || 0) + 1;
@@ -30,13 +30,13 @@ export function buildCkItemIdMap(items) {
   return map;
 }
 
-/** @param {any[]} baseMan @param {any[]} sideMan @returns {{ matchedSideByBase: (any | null)[], addedSide: any[] }} */
+/** @param {unknown[]} baseMan @param {unknown[]} sideMan @returns {{ matchedSideByBase: (any | null)[], addedSide: any[] }} */
 export function alignCkDvManualExcl(baseMan, sideMan) {
   /** @param {any} it @returns {string} */
   const fullSig = (it) => `${ckDvSigEx(it)}|${it?.reason || ""}|${it?.excludedBy || ""}|${Number(it?.excludedAt) || 0}`;
   /** @type {boolean[]} */ const usedBase = new Array(baseMan.length).fill(false);
   /** @type {boolean[]} */ const usedSide = new Array(sideMan.length).fill(false);
-  /** @type {(any | null)[]} */ const matchedSideByBase = new Array(baseMan.length).fill(null);
+  /** @type {(unknown | null)[]} */ const matchedSideByBase = new Array(baseMan.length).fill(null);
   sideMan.forEach((sIt, si) => {
     const fs = fullSig(sIt), bi = baseMan.findIndex((bIt, idx) => !usedBase[idx] && fullSig(bIt) === fs);
     if (bi >= 0) { usedBase[bi] = true; usedSide[si] = true; matchedSideByBase[bi] = sIt; }
@@ -142,7 +142,7 @@ export function isCkDvSideReplace(bCk, side) {
   return true;
 }
 
-/** @param {any} bCk @param {any} side @param {any[]} sideAdded @param {{ idx: number, it: any }[]} sideMissingEntries @param {any[]} bItemList @returns {Set<number>} */
+/** @param {any} bCk @param {any} side @param {any[]} sideAdded @param {{ idx: number, it: any }[]} sideMissingEntries @param {unknown[]} bItemList @returns {Set<number>} */
 function detectPrunedCkDvRestoredDedupe(bCk, side, sideAdded, sideMissingEntries, bItemList) {
   /** @type {Set<number>} */ const dedupedSet = new Set();
   if (!side?.pruned || !sideMissingEntries.length) return dedupedSet;
@@ -163,7 +163,7 @@ function detectPrunedCkDvRestoredDedupe(bCk, side, sideAdded, sideMissingEntries
     if (!seenSideTx.has(txK)) { seenSideTx.add(txK); return; }
     baseDups.push({ idx: -1, it });
   });
-  /** @type {{ idx: number, it: any }[]} */ const restDups = [];
+  /** @type {{ idx: number, it: unknown }[]} */ const restDups = [];
   sideMissingEntries.forEach(ent => {
     const txK = ckDvTxKey(ent.it);
     if (!txK) return;
@@ -185,12 +185,12 @@ function detectPrunedCkDvRestoredDedupe(bCk, side, sideAdded, sideMissingEntries
   return dedupedSet;
 }
 
-/** @param {any} bCk @param {any} lCk @param {any} rCk @param {any[]} bMan @param {any[]} lMan @param {any[]} rMan @param {any[]} bItemList @returns {{ mergedManual: any[], addedItems: any[], removedItems: any[], lAlign: { matchedSideByBase: (any | null)[], addedSide: any[] }, rAlign: { matchedSideByBase: (any | null)[], addedSide: any[] }, lRestoredList: any[], rRestoredList: any[], lDedupedList: any[], rDedupedList: any[], lRealArr: boolean[], rRealArr: boolean[], lDedupedArr: boolean[], rDedupedArr: boolean[] }} */
+/** @param {any} bCk @param {any} lCk @param {any} rCk @param {any[]} bMan @param {unknown[]} lMan @param {unknown[]} rMan @param {unknown[]} bItemList @returns {{ mergedManual: any[], addedItems: any[], removedItems: unknown[], lAlign: { matchedSideByBase: (unknown | null)[], addedSide: unknown[] }, rAlign: { matchedSideByBase: (unknown | null)[], addedSide: unknown[] }, lRestoredList: unknown[], rRestoredList: unknown[], lDedupedList: unknown[], rDedupedList: unknown[], lRealArr: boolean[], rRealArr: boolean[], lDedupedArr: boolean[], rDedupedArr: boolean[] }} */
 export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemList) {
   const lUp = Number(lCk?.uploadedAt) || 0, rUp = Number(rCk?.uploadedAt) || 0;
   /** @param {any} it @returns {string} */
   const fullManSig = (it) => `${ckDvSigEx(it)}|${it?.reason || ""}|${it?.excludedBy || ""}|${Number(it?.excludedAt) || 0}`;
-  /** @param {any} a @param {any} b */
+  /** @param {any} a @param {unknown} b */
   const pickMeta = (a, b) => {
     const fa = fullManSig(a), fb = fullManSig(b);
     if (fa === fb) return a;
@@ -204,7 +204,7 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
 
   const bBaseTokens = (bCk?.pruned && hasFullActiveTokens(bCk)) ? activeTokensOf(bCk) : bItemList.map(ckDvItemToken);
   const bBaseTx = countTokensBy(bBaseTokens, t => t.txH), bBaseSig = countTokensBy(bBaseTokens, sigKey);
-  /** @param {any} side @param {any[]} sideAdded @param {(any | null)[]} matchArr */
+  /** @param {any} side @param {unknown[]} sideAdded @param {(unknown | null)[]} matchArr */
   const buildSideInfo = (side, sideAdded, matchArr) => {
     /** @type {Map<string, number>} */ const restBudget = new Map();
     /** @type {Map<string, number>} */ const sigSpare = new Map();
@@ -214,14 +214,14 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
       countTokensBy(sToks, t => t.txH).forEach((cnt, txH) => { const k = Math.max(0, (bBaseTx.get(txH) || 0) - (sAddTx.get(txH) || 0)); if (cnt > k) restBudget.set(txH, cnt - k); });
       countTokensBy(sToks, sigKey).forEach((cnt, sg) => { const k = Math.max(0, (bBaseSig.get(sg) || 0) - (sAddSig.get(sg) || 0)); if (cnt > k) sigSpare.set(sg, cnt - k); });
     }
-    /** @type {{ idx: number, it: any }[]} */ const missing = [];
+    /** @type {{ idx: number, it: unknown }[]} */ const missing = [];
     bMan.forEach((bIt, idx) => { if (!matchArr[idx]) missing.push({ idx, it: bIt }); });
     const prunedDeduped = (side?.pruned && !hasFullActiveTokens(side)) ? detectPrunedCkDvRestoredDedupe(bCk, side, sideAdded, missing, bItemList) : new Set();
     return { restBudget, sigSpare, prunedDeduped };
   };
   const lInfo = buildSideInfo(lCk, lAlign.addedSide, lAlign.matchedSideByBase);
   const rInfo = buildSideInfo(rCk, rAlign.addedSide, rAlign.matchedSideByBase);
-  /** @param {any} side @param {ReturnType<typeof buildSideInfo>} info @param {(any | null)[]} matchArr */
+  /** @param {any} side @param {ReturnType<typeof buildSideInfo>} info @param {(unknown | null)[]} matchArr */
   const resolveRest = (side, info, matchArr) => {
     const out = new Array(bMan.length).fill(false);
     if (side?.pruned && !hasFullActiveTokens(side)) { bMan.forEach((_, idx) => { if (!matchArr[idx] && !info.prunedDeduped.has(idx)) out[idx] = true; }); return out; }
@@ -237,13 +237,13 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
   };
   const lRealArr = resolveRest(lCk, lInfo, lAlign.matchedSideByBase), rRealArr = resolveRest(rCk, rInfo, rAlign.matchedSideByBase);
 
-  /** @type {any[]} */ const mergedManual = [];
-  /** @type {any[]} */ const addedItems = [];
-  /** @type {any[]} */ const removedItems = [];
-  /** @type {any[]} */ const lRestoredList = [];
-  /** @type {any[]} */ const rRestoredList = [];
-  /** @type {any[]} */ const lDedupedList = [];
-  /** @type {any[]} */ const rDedupedList = [];
+  /** @type {unknown[]} */ const mergedManual = [];
+  /** @type {unknown[]} */ const addedItems = [];
+  /** @type {unknown[]} */ const removedItems = [];
+  /** @type {unknown[]} */ const lRestoredList = [];
+  /** @type {unknown[]} */ const rRestoredList = [];
+  /** @type {unknown[]} */ const lDedupedList = [];
+  /** @type {unknown[]} */ const rDedupedList = [];
   /** @type {boolean[]} */ const lDedupedArr = new Array(bMan.length).fill(false);
   /** @type {boolean[]} */ const rDedupedArr = new Array(bMan.length).fill(false);
   bMan.forEach((bIt, idx) => {
@@ -265,8 +265,8 @@ export function mergeCkDvManualThreeWay(bCk, lCk, rCk, bMan, lMan, rMan, bItemLi
   const rSorted = rAlign.addedSide.slice().sort((a, b) => cmpStr(fullManSig(a), fullManSig(b)));
   /** @type {boolean[]} */ const usedL = new Array(lSorted.length).fill(false);
   /** @type {boolean[]} */ const usedR = new Array(rSorted.length).fill(false);
-  /** @type {any[]} */ const combinedAdded = [];
-  /** @param {(x: any) => string} sigFn */
+  /** @type {unknown[]} */ const combinedAdded = [];
+  /** @param {(x: unknown) => string} sigFn */
   const pairAdded = (sigFn) => lSorted.forEach((lIt, li) => {
     if (usedL[li]) return;
     const sg = sigFn(lIt), ri = rSorted.findIndex((rIt, idx) => !usedR[idx] && sigFn(rIt) === sg);
@@ -312,7 +312,7 @@ export function mergeCkDvReportForManager(bCk, lCk, rCk) {
     const out = sanitizeCkDvReportObj(pickR ? rCk : lCk);
     return { ckDvReport: out, anyLocalDiffApplied: JSON.stringify(out) !== JSON.stringify(rCk) };
   }
-  /** @param {any} x */
+  /** @param {unknown} x */
   const ckContentKey = (x) => {
     const s = sanitizeCkDvReportObj(x);
     return s ? JSON.stringify({ ...s, uploadedAt: 0 }) : "";
@@ -337,7 +337,7 @@ export function mergeCkDvReportForManager(bCk, lCk, rCk) {
 
   const bAut = autOf(bCk), lAut = autOf(lCk), rAut = autOf(rCk), bAutSigs = new Set(bAut.map(ckDvSigEx));
   const lAutMap = new Map(lAut.map(x => [ckDvSigEx(x), x])), rAutMap = new Map(rAut.map(x => [ckDvSigEx(x), x]));
-  /** @type {any[]} */ const autoExcl = [];
+  /** @type {unknown[]} */ const autoExcl = [];
   if (!(!bCk.pruned && shouldPrune)) {
     /** @type {Set<string>} */ const seenAuto = new Set();
     bAut.forEach(x => { const sg = ckDvSigEx(x); if (lAutMap.has(sg) && rAutMap.has(sg) && !seenAuto.has(sg)) { seenAuto.add(sg); autoExcl.push({ ...x }); } });
@@ -388,7 +388,7 @@ export function buildCkTargetInfo(items, excludedItems) {
 }
 
 /**
- * @param {any} claimIds @param {Map<string, any>} sourceById @param {Map<string, any>} fallbackById @param {ReturnType<typeof buildCkTargetInfo>} targetInfo @param {Set<string>} otherClaimedSet
+ * @param {unknown} claimIds @param {Map<string, unknown>} sourceById @param {Map<string, unknown>} fallbackById @param {ReturnType<typeof buildCkTargetInfo>} targetInfo @param {Set<string>} otherClaimedSet
  * @param {boolean} [preserveUnknownOpt] @param {Set<string> | null} [pTxSigsOpt] @returns {string[]}
  */
 export function mapCkClaimsToTarget(claimIds, sourceById, fallbackById, targetInfo, otherClaimedSet, preserveUnknownOpt, pTxSigsOpt) {

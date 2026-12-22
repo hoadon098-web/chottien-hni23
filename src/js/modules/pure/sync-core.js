@@ -34,7 +34,7 @@ export function sanitizeSharedReports(raw) {
   return out;
 }
 
-/** @param {any} rawItems @returns {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
+/** @param {unknown} rawItems @returns {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
 function sanitizeDayCardItems(rawItems) {
   const seen = new Set();
   /** @type {{ id: string, key: string, staffIdx: number, amount: number, detail: string }[]} */
@@ -241,7 +241,7 @@ export function extractDayForCloud(dayObj) {
   return clean;
 }
 
-/** @param {any} m @returns {{ defaultSatSubmit: string, depositorKey: string, prevERP: number, prevDV: number, holidays: number[], staff: HniStaff[], mergeFrom: number, mergeTo: number, mergeSplitBM: number[] | null, mergeSplitDV: number[] | null, staffReviewedAt: number, backedUpAt: number, prunedAt: number, bankDeps: ReturnType<typeof sanitizeBankDeps>, [k: string]: any }} */
+/** @param {any} m @returns {{ defaultSatSubmit: string, depositorKey: string, prevERP: number, prevDV: number, holidays: number[], staff: HniStaff[], mergeFrom: number, mergeTo: number, mergeSplitBM: number[] | null, mergeSplitDV: number[] | null, staffReviewedAt: number, backedUpAt: number, prunedAt: number, bankDeps: ReturnType<typeof sanitizeBankDeps>, [k: string]: unknown }} */
 export function extractMonthMetaForCloud(m) {
   const srcM = (m && typeof m === "object") ? m : {};
   const hols = Array.isArray(srcM.holidays)
@@ -311,7 +311,7 @@ export function extractMonthMetaStaffForCloud(mRaw) {
   };
 }
 
-/** @param {any} dayRaw @returns {Record<string, any>} */
+/** @param {unknown} dayRaw @returns {Record<string, any>} */
 export function extractDayPublicForCloud(dayRaw) {
   const d = extractDayForCloud(dayRaw);
   /** @type {Record<string, HniStaff>} */
@@ -360,7 +360,7 @@ export function buildMonthClearUpdates(mk) {
   return up;
 }
 
-/** @param {any} dayRaw @returns {{ day: any, savedBytes: number }} */
+/** @param {unknown} dayRaw @returns {{ day: any, savedBytes: number }} */
 export function stripDayHeavyDetails(dayRaw) {
   if (!dayRaw || typeof dayRaw !== "object") return { day: dayRaw, savedBytes: 0 };
   const strippedHeavy = dayHasUnprunedHeavyDetails(dayRaw);

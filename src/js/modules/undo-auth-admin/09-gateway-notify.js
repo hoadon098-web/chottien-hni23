@@ -222,11 +222,11 @@ export function buildStaffCloseNotificationText(info) {
 }
 
 /**
- * @param {{ tgBotToken: any; tgChatId: any; zaloWebhookUrl: any; zaloWebhookSecret: any }} channelCfg
- * @param {{ storeId: any; storeName: any; eventType: any; title: any; text: any }} meta
+ * @param {{ tgBotToken: any; tgChatId: unknown; zaloWebhookUrl: any; zaloWebhookSecret: any }} channelCfg
+ * @param {{ storeId: unknown; storeName: unknown; eventType: unknown; title: unknown; text: unknown }} meta
  */
 export async function sendDirectBrowserNotification(channelCfg, meta) {
-  /** @type {Array<{ channel: string; target: string; ok: boolean; error: any } | { channel: string; target: any; ok: boolean; error: string } | { channel: string; target: any; ok: boolean; error: any }>} */
+  /** @type {Array<{ channel: string; target: string; ok: boolean; error: unknown } | { channel: string; target: unknown; ok: boolean; error: string } | { channel: string; target: unknown; ok: boolean; error: unknown }>} */
   const results = [];
   const text = String((meta && meta.text) || "").trim();
   if (!text) return results;

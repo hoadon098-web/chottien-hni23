@@ -277,7 +277,7 @@ export function containsWholeWordVN(haystack, needle) {
 }
 
 // Nhận diện chính xác dòng TỔNG CỘNG / TỒN TIỀN / TIÊU ĐỀ PHỤ ở BẤT KỲ cột nhãn nào (chống lấy nhầm dòng Tổng thành nhân viên!)
-/** @param {any} cols @param {unknown} [line] @returns {boolean} */
+/** @param {unknown} cols @param {unknown} [line] @returns {boolean} */
 export function isReportSummaryRow(cols, line) {
   /** @type {string[]} */
   const checkCells = [];
@@ -318,7 +318,7 @@ export function isReportSummaryRow(cols, line) {
   return false;
 }
 
-/** @param {any[]} cols @param {number} ghiCoColIdx @returns {boolean} */
+/** @param {unknown[]} cols @param {number} ghiCoColIdx @returns {boolean} */
 export function isCkDvTotalOrSummaryRow(cols, ghiCoColIdx) {
   const c0 = stripAccentsVN(cols[0] || "");
   if (/^(tong|tong cong|tong ghi co|tong phat sinh|cong phat sinh|cong|so du cuoi|so du dau)/.test(c0)) return true;
@@ -336,7 +336,7 @@ export function isCrmDepositAcc(counterAcc) {
   return /^815118[0-9X*]*1557$/.test(acc) && acc.length >= 11;
 }
 
-/** @param {unknown} ref @param {unknown} counterAcc @param {unknown} desc @param {any} [cols] @returns {{ excluded: boolean, crm?: boolean, reason: string }} */
+/** @param {unknown} ref @param {unknown} counterAcc @param {unknown} desc @param {unknown} [cols] @returns {{ excluded: boolean, crm?: boolean, reason: string }} */
 export function detectCounterCashDeposit(ref, counterAcc, desc, cols) {
   const refClean = String(ref || "").trim().toUpperCase();
   if (isCrmDepositAcc(counterAcc)) {
@@ -401,7 +401,7 @@ export function parseCkDvBankReport(lines) {
   // Fallback nếu người dùng copy-paste các dòng giao dịch mà không copy dòng tiêu đề
   let startIdx = headerLineIdx + 1;
   if (ghiCoColIdx < 0) {
-    const looksLikeBankTable = lines.some((/** @type {any} */ l) => {
+    const looksLikeBankTable = lines.some((/** @type {unknown} */ l) => {
       const cols = splitReportLine(l);
       return cols.length >= 6 && /^\d{1,2}\/\d{1,2}\/\d{4}/.test((cols[0] || "").trim());
     });

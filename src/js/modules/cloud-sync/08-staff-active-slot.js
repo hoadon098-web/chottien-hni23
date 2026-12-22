@@ -52,7 +52,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
     const isDisconn = (typeof cloudConnected === "boolean" && !cloudConnected)
       || (typeof navigator !== "undefined" && navigator.onLine === false);
     const hydTimeoutMs = isDisconn ? 1500 : 8000;
-    /** @param {Promise<any>} p */
+    /** @param {Promise<unknown>} p */
     const raceHyd = (p) => {
       /** @type {number} */
       let tid = null;
@@ -135,7 +135,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
 
 /**
  * @param {any} mkOpt
- * @param {any} slotOpt
+ * @param {unknown} slotOpt
  * @param {{ attachOnly?: boolean, force?: boolean }} [opts]
  */
 export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {

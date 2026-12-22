@@ -22,7 +22,7 @@ export function cloudCfgKeyStream(len) {
   return out;
 }
 /**
- * @param {any} obj
+ * @param {unknown} obj
  */
 export function encodeCloudCfgForStorage(obj) {
   const bytes = new TextEncoder().encode(JSON.stringify(obj || {}));
@@ -44,7 +44,7 @@ export function decodeCloudCfgFromStorage(raw) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 /**
- * @param {any} cfg
+ * @param {unknown} cfg
  */
 export function saveCloudCfgToStorage(cfg) { return safeStorageSet(CLOUD_CFG_STORAGE_KEY, encodeCloudCfgForStorage(cfg)); }
 
@@ -84,7 +84,7 @@ export function getSavedCloudConfig() {
 
 // web chỉ dùng cho 1 cửa hàng HNI23 (đã bỏ chuyển cửa hàng)
 /**
- * @param {any} cfg
+ * @param {unknown} cfg
  */
 export function getCloudStoreId(cfg) {
   return "HNI23";

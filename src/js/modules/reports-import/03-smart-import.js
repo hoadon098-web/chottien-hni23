@@ -196,7 +196,7 @@ export const IMPORT_BATCH_STATUS = {
   unknown: { ico: "❓", lbl: "Chưa nhận diện", cls: "is-warn" },
   err: { ico: "✖", lbl: "Lỗi", cls: "is-err" }
 };
-/** @param {number} dayNum @param {{ name: any; type: string; status: string; text: any; msgs: any[] }[]} results */
+/** @param {number} dayNum @param {{ name: unknown; type: string; status: string; text: unknown; msgs: unknown[] }[]} results */
 export function buildImportBatchSummaryHtml(dayNum, results) {
   const list = Array.isArray(results) ? results : [];
   /** @type {Record<string, any>} */
@@ -228,7 +228,7 @@ export function buildImportBatchSummaryHtml(dayNum, results) {
     <div class="ibs-foot"><button type="button" class="btn-blue" data-act-click="closeEl('importBatchSummaryModal')">Đã hiểu</button></div>
   </div>`;
 }
-/** @param {number} dayNum @param {{ name: any; type: string; status: string; text: any; msgs: any[] }[]} results */
+/** @param {number} dayNum @param {{ name: unknown; type: string; status: string; text: unknown; msgs: unknown[] }[]} results */
 export function showImportBatchSummary(dayNum, results) {
   try {
     openV751Modal("importBatchSummaryModal", `⚡ Kết quả nạp ${Array.isArray(results) ? results.length : 0} file báo cáo`, buildImportBatchSummaryHtml(dayNum, results), 680);

@@ -5,11 +5,11 @@ import { clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay,
 import { reconcileOverlaySlotCkClaims } from "./ckdv-merge.js";
 import { extractDayForCloud, extractDayPublicForCloud, sanitizeSharedReports } from "./sync-core.js";
 
-/** @param {any} v @returns {Set<number>} */
+/** @param {unknown} v @returns {Set<number>} */
 export function toSlotSet(v) {
   return new Set((v instanceof Set ? Array.from(v) : (Array.isArray(v) ? v : [v])).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 8));
 }
-/** @param {any} dayRaw @param {number | string} slot @returns {Record<string, any> | null} */
+/** @param {unknown} dayRaw @param {number | string} slot @returns {Record<string, any> | null} */
 export function extractStaffSlotSlice(dayRaw, slot) {
   const s = Number(slot);
   if (!Number.isInteger(s) || s < 0 || s > 8) return null;
@@ -20,7 +20,7 @@ export function extractStaffSlotSlice(dayRaw, slot) {
     const v = clampMoneyInt(d.vals?.[r.key]?.[s]);
     if (v !== 0) vals[r.key] = v;
   });
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const calcLog = {};
   const reSlot = new RegExp(`-${s}$`);
   Object.keys(d.calcLog || {}).forEach(lk => {
@@ -44,7 +44,7 @@ export function extractStaffSlotSlice(dayRaw, slot) {
     dayLog: (d.dayLog || []).slice(-10)
   };
 }
-/** @param {number | string} slot @param {any} sliceRaw @returns {HniDay} */
+/** @param {number | string} slot @param {unknown} sliceRaw @returns {HniDay} */
 export function buildDayWithSingleSlotSlice(slot, sliceRaw) {
   const s = Number(slot);
   const d = extractDayForCloud(createEmptyDay());
@@ -52,7 +52,7 @@ export function buildDayWithSingleSlotSlice(slot, sliceRaw) {
   const ov = applyStaffSlotOverlayToDay(d, s, { payload: JSON.stringify(sliceRaw), updatedAt: 1000 });
   return ov.day;
 }
-/** @param {any} dayRaw @param {number | string} slot @param {any} slotNode @returns {{ day: HniDay, applied: boolean, updatedAt: number, ccqAdjusted: boolean, ckAdjusted: boolean }} */
+/** @param {unknown} dayRaw @param {number | string} slot @param {any} slotNode @returns {{ day: HniDay, applied: boolean, updatedAt: number, ccqAdjusted: boolean, ckAdjusted: boolean }} */
 export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
   const s = Number(slot);
   const day = extractDayForCloud(dayRaw);
@@ -154,7 +154,7 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
   day.slotMergedAt[String(s)] = nodeTs;
   return { day, applied: JSON.stringify(day) !== beforeStr || nodeTs > mergedTs, updatedAt: nodeTs, ccqAdjusted, ckAdjusted };
 }
-/** @param {any} dayRaw @returns {{ ckDvReport: any, sharedReports: Record<string, any>, cardPool: any[], bccsCcqItems: any[] }} */
+/** @param {unknown} dayRaw @returns {{ ckDvReport: unknown, sharedReports: Record<string, unknown>, cardPool: unknown[], bccsCcqItems: unknown[] }} */
 export function extractSharedDaySlice(dayRaw) {
   const d = extractDayForCloud(dayRaw);
   return {
@@ -174,7 +174,7 @@ export function normalizeSharedDaySlice(raw) {
   });
   return extractSharedDaySlice(d);
 }
-/** @param {any} dayObj @param {number | string} s @returns {boolean} */
+/** @param {unknown} dayObj @param {number | string} s @returns {boolean} */
 export function hasStaffSlotContent(dayObj, s) {
   const sl = extractStaffSlotSlice(dayObj, s);
   if (!sl) return false;
@@ -186,10 +186,10 @@ export function hasStaffSlotContent(dayObj, s) {
     || (Array.isArray(sl.cardClaims) && sl.cardClaims.length > 0)
     || (Array.isArray(sl.cardItems) && sl.cardItems.length > 0);
 }
-/** @param {any} rawSlice @param {number | string} slot @returns {Record<string, any> | null} */
+/** @param {any} rawSlice @param {number | string} slot @returns {Record<string, unknown> | null} */
 export function normalizeStaffSlotOwnedFields(rawSlice, slot) {
   const s = Number(slot);
-  /** @type {Record<string, any> | null} */
+  /** @type {Record<string, unknown> | null} */
   const norm = extractStaffSlotSlice(buildDayWithSingleSlotSlice(s, rawSlice), s);
   if (!norm) return null; // ô NV không hợp lệ
   if (Array.isArray(rawSlice?.ccqApplied) && rawSlice.ccqApplied.length) {
@@ -201,11 +201,11 @@ export function normalizeStaffSlotOwnedFields(rawSlice, slot) {
   delete norm.dayLog;
   return norm;
 }
-/** @param {any} a @param {any} b @param {number | string} slot @returns {boolean} */
+/** @param {unknown} a @param {unknown} b @param {number | string} slot @returns {boolean} */
 export function isSameStaffSlotOwnedFields(a, b, slot) {
   return JSON.stringify(normalizeStaffSlotOwnedFields(a, slot)) === JSON.stringify(normalizeStaffSlotOwnedFields(b, slot));
 }
-/** @param {any} dayRaw @param {any} allowedSlot @returns {HniDay} */
+/** @param {unknown} dayRaw @param {unknown} allowedSlot @returns {HniDay} */
 export function scrubDayForStaffRole(dayRaw, allowedSlot) {
   const keepSet = toSlotSet(allowedSlot);
   const d = extractDayForCloud(dayRaw);
@@ -288,7 +288,7 @@ export function buildDayFromPublicAndSlotProjection(pubRaw, slotRaw, allowedSlot
   return extractDayForCloud(d);
 }
 /**
- * @param {any[]} rawCards
+ * @param {unknown[]} rawCards
  * @param {Set<string>} otherCardIds
  * @param {number} slot
  * @param {Record<string, number[]>} valsMap

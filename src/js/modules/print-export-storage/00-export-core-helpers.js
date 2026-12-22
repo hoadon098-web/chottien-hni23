@@ -93,7 +93,7 @@ export function monthAgeInMonths(mk, refDate) {
   return (vn.year - y) * 12 + (vn.month - m);
 }
 
-/** @param {string} key @param {any} fallback */
+/** @param {string} key @param {unknown} fallback */
 export function readJsonLS(key, fallback) {
   try { const v = JSON.parse(lsGet(key) || "null"); return (v && typeof v === "object") ? v : fallback; } catch { return fallback; }
 }

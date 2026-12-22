@@ -32,7 +32,7 @@ export function shouldRequireCloudLoginGate() {
 }
 
 /**
- * @param {any} storeIdOpt
+ * @param {unknown} storeIdOpt
  */
 export function getStoredCloudVerifiedEntry(storeIdOpt) {
   try {

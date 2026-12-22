@@ -16,10 +16,9 @@ async function hasTodayBackup(bucket, storeId, vn) {
   return Boolean(await bucket.head(backupManifestKeyFor(storeId, vn)) || await bucket.head(backupKeyFor(storeId, vn)));
 }
 
-/** @param {{ storeName: string, vn: { year: number, month: number, day: number }, error: string }} opts */
+/** @param {{ storeName?: string, vn?: { year?: number, month?: number, day?: number }, error?: string }} opts */
 export function buildBackupMissedText(opts) {
-  const { storeName = "", vn, error } = opts || {};
-  const d = vn || {};
+  const { storeName = "", vn: d = {}, error } = opts || {};
   const dateStr = `${String(d.day || "?").padStart(2, "0")}/${String(d.month || "?").padStart(2, "0")}/${d.year || "?"}`;
   return [
     `🚨 SAO LƯU ĐÊM ${dateStr} THẤT BẠI — ${storeName}`,

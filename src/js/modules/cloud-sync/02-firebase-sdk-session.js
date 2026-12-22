@@ -300,7 +300,7 @@ export function buildCloudSecurityPayloadObj() {
   };
 }
 export function buildCloudSecurityPublicPayloadObj() {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const out = {
     lockReportRows: isReportRowsLocked()
   };

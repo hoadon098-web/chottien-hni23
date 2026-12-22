@@ -155,7 +155,7 @@ export function sameDayCell(a, b) {
   return !!a && !!b && cellKeyOf(a) === cellKeyOf(b);
 }
 
-/** @param {any} localDay @param {any} remoteDay @param {any} slots @returns {boolean} */
+/** @param {unknown} localDay @param {unknown} remoteDay @param {unknown} slots @returns {boolean} */
 export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
   const arr = (Array.isArray(slots) ? slots : [slots]).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 8);
   if (!arr.length || !localDay || !remoteDay) return false;
@@ -177,9 +177,9 @@ export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
   return false;
 }
 
-/** @param {any} aRaw @param {any} bRaw @param {boolean} [ignorePrunedHeavy] @returns {boolean} */
+/** @param {unknown} aRaw @param {unknown} bRaw @param {boolean} [ignorePrunedHeavy] @returns {boolean} */
 export function hasManagerBusinessDayDiff(aRaw, bRaw, ignorePrunedHeavy) {
-  /** @param {any} obj */
+  /** @param {unknown} obj */
   const strip = (obj) => {
     /** @type {Partial<HniDay>} */
     const c = extractDayForCloud(obj);
@@ -273,10 +273,10 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   /** @type {Map<string, any>} */ const rById = new Map();
   /** @type {string[]} */ const allIds = [];
   /** @type {Set<string>} */ const seenAll = new Set();
-  /** @type {any[][]} */ const lNoId = Array.from({ length: 9 }, () => /** @type {any[]} */ ([]));
-  /** @type {any[][]} */ const bNoId = Array.from({ length: 9 }, () => /** @type {any[]} */ ([]));
-  /** @type {any[][]} */ const rNoId = Array.from({ length: 9 }, () => /** @type {any[]} */ ([]));
-  /** @param {any[]} arr @param {Map<string, any>} byId @param {any[][]} noId @param {boolean} orderPush */
+  /** @type {any[][]} */ const lNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
+  /** @type {unknown[][]} */ const bNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
+  /** @type {unknown[][]} */ const rNoId = Array.from({ length: 9 }, () => /** @type {unknown[]} */ ([]));
+  /** @param {any[]} arr @param {Map<string, unknown>} byId @param {unknown[][]} noId @param {boolean} orderPush */
   const collect = (arr, byId, noId, orderPush) => {
     arr.forEach(it => {
       if (!it || typeof it !== "object") return;
@@ -369,12 +369,12 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
   return lChanged && (JSON.stringify(mergedCards) !== JSON.stringify(rCardList) || valsDiffFromRemote);
 }
 
-/** @param {any} rep @returns {{ amtMap: Map<string, number>, itemById: Map<string, any> } | null} */
+/** @param {any} rep @returns {{ amtMap: Map<string, number>, itemById: Map<string, unknown> } | null} */
 function buildSideCkMaps(rep) {
   if (!rep || typeof rep !== "object" || !Array.isArray(rep.items) || !rep.items.length) return null;
   const idMap = buildCkItemIdMap(rep.items);
   /** @type {Map<string, number>} */ const amtMap = new Map();
-  /** @type {Map<string, any>} */ const itemById = new Map();
+  /** @type {Map<string, unknown>} */ const itemById = new Map();
   rep.items.forEach((/** @type {any} */ it) => {
     const cid = idMap.get(it);
     if (!cid) return;
@@ -427,7 +427,7 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
     : buildCkTargetInfo([], []);
 
   /** @type {Map<string, number>} */ const fallbackAmtMap = new Map();
-  /** @type {Map<string, any>} */ const fallbackItemById = new Map();
+  /** @type {Map<string, unknown>} */ const fallbackItemById = new Map();
   /** @type {Map<string, number>} */ const excludedBaseAmtMap = new Map();
   [merged.ckDvReport, local.ckDvReport, remote.ckDvReport, base.ckDvReport].forEach(rep => {
     if (!rep || typeof rep !== "object") return;
@@ -475,7 +475,7 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
 
   const preserveUnknownIfPruned = !!mRep.pruned;
   const pTxSigs = preserveUnknownIfPruned ? new Set(parseCkDvPTx(mRep.pTx).map(t => `${t.sigH}:${t.amt}`)) : null;
-  /** @param {any} claims @param {ReturnType<typeof buildSideCkMaps>} info @param {Set<string>} otherClaimed */
+  /** @param {unknown} claims @param {ReturnType<typeof buildSideCkMaps>} info @param {Set<string>} otherClaimed */
   const mapSideSlot = (claims, info, otherClaimed) =>
     hasReconcileTarget
       ? mapCkClaimsToTarget(claims, info ? info.itemById : fallbackItemById, fallbackItemById, targetInfo, otherClaimed, preserveUnknownIfPruned, pTxSigs)

@@ -89,7 +89,7 @@ export function buildInheritedMetaBaselineForMonth(mk) {
 }
 /**
  * @param {string | number} mk
- * @param {any} m
+ * @param {unknown} m
  */
 export function hasMonthCustomMeta(mk, m) {
   if (!isValidMonthKey(mk) || !m || typeof m !== "object") return false;
@@ -103,7 +103,7 @@ export function hasMonthCustomMeta(mk, m) {
   return curStr !== defaultRawStr && curStr !== inheritedStr;
 }
 /**
- * @param {Record<string, any>} dbObj
+ * @param {HniDb} dbObj
  */
 export function hasAnyCustomMetaOrDirtyStaff(dbObj) {
   if (!dbObj || typeof dbObj !== "object") return false;

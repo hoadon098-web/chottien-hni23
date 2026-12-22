@@ -115,7 +115,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
     onReady();
   }
 
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   let branches = { security: null, securityPublic: null, months: null, monthsDenied: false, anyCloudMonth: false };
   let branchesDenied = false;
   let branchesError = null;

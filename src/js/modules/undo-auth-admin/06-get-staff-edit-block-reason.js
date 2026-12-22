@@ -49,7 +49,7 @@ export function getStaffEditBlockReason(dayNum, optSlot) {
   }
   return null;
 }
-/** @param {{ mk?: string; dk?: string | number; slot?: number; [k: string]: any }} dirtyHint */
+/** @param {{ mk?: string; dk?: string | number; slot?: number; [k: string]: unknown }} dirtyHint */
 export function recordStaffPendingFromDirty(dirtyHint) {
   if (!isRealStaffAccount()) return;
   const list = !dirtyHint ? ["__ALL__"] : (Array.isArray(dirtyHint) ? dirtyHint : [dirtyHint]);

@@ -16,18 +16,18 @@ import { mergeClaimSetThreeWay, mergeDayCardItemsAndValsThreeWay, reconcileCkCla
  * @property {(x: unknown) => boolean} isMySlot
  * @property {(s: number) => boolean} canWriteSlot
  * @property {(s: number) => boolean} remoteSlotDecidedNewer
- * @property {(cf: any) => number} confirmStamp
+ * @property {(cf: unknown) => number} confirmStamp
  * @property {boolean} anyLocalDiffApplied
  * @property {boolean} valsOrDenomsTouched
  */
 
 // Gộp 3 chiều theo từng ô (BASE vs LOCAL vs REMOTE) + CÁCH LY CHẶT CHẼ QUYỀN NHÂN VIÊN THEO ĐÚNG SLOT ĐÃ XÁC NHẬN
 /**
- * @param {any} baseRaw
- * @param {any} localRaw
- * @param {any} remoteRaw
+ * @param {unknown} baseRaw
+ * @param {unknown} localRaw
+ * @param {unknown} remoteRaw
  * @param {boolean} [staffWriteOnly]
- * @param {any} [allowedStaffIdx]
+ * @param {unknown} [allowedStaffIdx]
  * @returns {{ merged: HniDay, anyLocalDiffApplied: boolean }}
  */
 export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, allowedStaffIdx) {
@@ -293,11 +293,11 @@ export function mergeDayAdminAndSplit(mctx) {
 }
 
 /**
- * @param {any[]} basePool
- * @param {any[]} localPool
- * @param {any[]} remotePool
+ * @param {unknown[]} basePool
+ * @param {unknown[]} localPool
+ * @param {unknown[]} remotePool
  * @param {boolean} isStaffMode
- * @param {any[] | null} mergedCardItemsOpt
+ * @param {unknown[] | null} mergedCardItemsOpt
  * @returns {any[]}
  */
 export function mergeCardPoolThreeWay(basePool, localPool, remotePool, isStaffMode, mergedCardItemsOpt) {

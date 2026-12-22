@@ -95,7 +95,7 @@ export function materializeCloudBaseForDirty(dirtyHint) {
 export function persistCloudBaseMap() {
   pruneCloudBaseMap();
   const isStaff = (typeof isRealStaffAccount === "function") && isRealStaffAccount();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const out = {};
   const nextEqKeys = new Set();
   Object.keys(cloudLastSyncedMap || {}).forEach(k => {

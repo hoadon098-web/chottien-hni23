@@ -62,7 +62,7 @@ export async function maybeRunDailyCloudBackup(force) {
       } catch (e) { swallow(e, "04-late-submits-audit-backup:380"); }
     }
     const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const up = {};
     up[`backups/${today}`] = { payload, createdAt: TS, by: cloudUser.email, size: payload.length, version: getAppVersion() };
     up[`backupIndex/${today}`] = { createdAt: TS, by: cloudUser.email, size: payload.length, sig, months: Object.keys(snap.db || {}).sort().join(",").slice(0, 300) };

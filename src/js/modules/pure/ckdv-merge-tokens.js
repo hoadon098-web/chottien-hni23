@@ -133,7 +133,7 @@ function resolveTxHGroupFull(ctx) {
   const out = [...bImmList, ...interBase, ...uRestEntries.slice(0, netRest)];
   return [...out, ...pickExtra(out)];
 }
-/** @param {any} bCk @param {any} lCk @param {any} rCk @param {ReturnType<typeof import("./ckdv-merge.js").mergeCkDvManualThreeWay>} manRes @param {boolean} shouldPrune @returns {{ outItems: any[], outPTxTokens: CkDvPTxToken[], outTotal: number, outCount: number }} */
+/** @param {any} bCk @param {unknown} lCk @param {unknown} rCk @param {ReturnType<typeof import("./ckdv-merge.js").mergeCkDvManualThreeWay>} manRes @param {boolean} shouldPrune @returns {{ outItems: any[], outPTxTokens: CkDvPTxToken[], outTotal: number, outCount: number }} */
 export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
   const bEntries = activeEntriesOf(bCk), lEntries = activeEntriesOf(lCk), rEntries = activeEntriesOf(rCk);
   const bImmTotal = bCk.pruned ? parseCkDvPTx(bCk.pTx).length : 0, bMan = manOf(bCk);
@@ -148,7 +148,7 @@ export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
   bEntries.forEach(e => { if (e.tok.txH && !seenTx.has(e.tok.txH)) { seenTx.add(e.tok.txH); orderedTxH.push(e.tok.txH); } });
   Array.from(txHashes).sort(cmpStr).forEach(h => { if (!seenTx.has(h)) { seenTx.add(h); orderedTxH.push(h); } });
 
-  /** @param {any} it */
+  /** @param {unknown} it */
   const toRestEnt = (it) => ({ isPTx: false, tok: ckDvItemToken(it), item: cloneBankItem(it) });
   orderedTxH.forEach(txH => {
     const bList = bEntries.filter(e => e.tok.txH === txH);
@@ -175,7 +175,7 @@ export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
   orderedNoRef.forEach(sg => {
     /** @param {CkActiveEntry} e */
     const matchEnt = (e) => !e.tok.txH && sigKey(e.tok) === sg;
-    /** @param {any} it */
+    /** @param {unknown} it */
     const matchIt = (it) => { const t = ckDvItemToken(it); return !t.txH && sigKey(t) === sg; };
     const bList = bEntries.filter(matchEnt), lList = lEntries.filter(matchEnt), rList = rEntries.filter(matchEnt);
     const bCnt = bList.length;
@@ -201,7 +201,7 @@ export function mergeCkDvActiveFullTokens(bCk, lCk, rCk, manRes, shouldPrune) {
     outCount: outPTxTokens.length + outItems.length
   };
 }
-/** @param {any} bCk @param {any} side @param {any[]} sideAdded @param {any[]} sideRestored @param {any[]} mergedAdded @param {any[]} removedItems @param {any[]} bItems @param {boolean} bWiped @returns {{ visApp: CkActiveEntry[], opaqueAmt: number, opaqueCnt: number, preDedupAmt: number, preDedupCnt: number, preTxDrops: Map<string, { count: number, allowZero: boolean }>, missBaseAmt: number, missBaseCnt: number, suffix: string }} */
+/** @param {any} bCk @param {any} side @param {any[]} sideAdded @param {any[]} sideRestored @param {unknown[]} mergedAdded @param {unknown[]} removedItems @param {any[]} bItems @param {boolean} bWiped @returns {{ visApp: CkActiveEntry[], opaqueAmt: number, opaqueCnt: number, preDedupAmt: number, preDedupCnt: number, preTxDrops: Map<string, { count: number, allowZero: boolean }>, missBaseAmt: number, missBaseCnt: number, suffix: string }} */
 function analyzeLegacySide(bCk, side, sideAdded, sideRestored, mergedAdded, removedItems, bItems, bWiped) {
   const sFull = hasFullActiveTokens(side), sEntries = activeEntriesOf(side);
   const bBaseRem = countTokensBy(bItems.map(ckDvItemToken), sigKey), sRestRem = countTokensBy(sideRestored.map(ckDvItemToken), sigKey);
@@ -241,13 +241,13 @@ function analyzeLegacySide(bCk, side, sideAdded, sideRestored, mergedAdded, remo
   }
   return { visApp, opaqueAmt, opaqueCnt, preDedupAmt, preDedupCnt, preTxDrops, missBaseAmt, missBaseCnt, suffix: ckDvAppendSuffix(bCk, side) };
 }
-/** @param {any} bCk @param {any} lCk @param {any} rCk @param {ReturnType<typeof import("./ckdv-merge.js").mergeCkDvManualThreeWay>} manRes @param {boolean} shouldPrune @returns {{ outItems: any[], outPTxTokens: CkDvPTxToken[], outTotal: number, outCount: number }} */
+/** @param {any} bCk @param {unknown} lCk @param {unknown} rCk @param {ReturnType<typeof import("./ckdv-merge.js").mergeCkDvManualThreeWay>} manRes @param {boolean} shouldPrune @returns {{ outItems: unknown[], outPTxTokens: CkDvPTxToken[], outTotal: number, outCount: number }} */
 export function mergeCkDvActiveLegacy(bCk, lCk, rCk, manRes, shouldPrune) {
   const bItems = arrOf(bCk), bItemSigs = new Set(bItems.map(ckDvSigEx));
   const bTot = clampMoneyInt(bCk?.total), bCnt = bCk?.pruned ? Math.max(0, parseInt(bCk.count, 10) || 0) : bItems.length;
   const bOpaqueAmt = bCk?.pruned ? Math.max(0, bTot - bItems.reduce((a, x) => a + clampMoneyInt(x?.amount), 0)) : 0;
   const bOpaqueCnt = bCk?.pruned ? Math.max(0, bCnt - bItems.length) : 0;
-  /** @param {any} side @param {any[]} added */
+  /** @param {any} side @param {unknown[]} added */
   const isWiped = (side, added) => !!(side?.pruned && bItems.length && arrOf(side).every(w => !bItemSigs.has(ckDvSigEx(w))) && bItems.some(x => !new Set(added.map(ckDvSigEx)).has(ckDvSigEx(x))));
   const lWiped = isWiped(lCk, manRes.lAlign.addedSide), rWiped = isWiped(rCk, manRes.rAlign.addedSide);
   const lAna = analyzeLegacySide(bCk, lCk, manRes.lAlign.addedSide, manRes.lRestoredList, manRes.addedItems, manRes.removedItems, bItems, lWiped);

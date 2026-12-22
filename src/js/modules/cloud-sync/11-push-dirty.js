@@ -60,7 +60,7 @@ export function collectCloudDirtyWork() {
   const snapshotKeys = Array.from(cloudPendingDirtyKeys);
   const scanAll = (cloudPendingDirtyKeys.size === 0 || hadAll || cloudForceOverwriteKeys.size > 0);
   const candidateKeys = scanAll ? null : new Set(cloudPendingDirtyKeys);
-  /** @type {any[]} */
+  /** @type {unknown[]} */
   const cleanCheckedKeys = [];
 
   const dirtyMetaMonthsSet = new Set(readPendingDirtyMetaMonths());
@@ -68,7 +68,7 @@ export function collectCloudDirtyWork() {
   const pendingResetSet = new Set(pendingResets);
   const pendingPrunes = (!isRealStaffAccount() && typeof readPendingPruneMonths === "function") ? readPendingPruneMonths() : [];
   const pendingResetMetaBases = pendingResetSet.size ? readPendingResetMetaBaselines() : {};
-  /** @param {string} mk @param {any} m */
+  /** @param {string} mk @param {unknown} m */
   const checkMeta = (mk, m) => {
     if (!m || typeof m !== "object" || isRealStaffAccount() || pendingResetSet.has(mk)) return;
     const metaKey = `${mk}/meta`;
@@ -271,7 +271,7 @@ export async function pushDirtyChangesToCloud(silent) {
   };
 
   try {
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const batchUpdates = {};
     /** @type {CloudDirtyMetaItem[]} */
     const batchMetaItems = [];
@@ -279,7 +279,7 @@ export async function pushDirtyChangesToCloud(silent) {
     const batchDayItems = [];
     /** @type {CloudDirtyDayItem[]} */
     const batchDeletedDayItems = [];
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const syncedProjMetas = {};
     /** @type {Record<string, any>} */
     const syncedProjDays = {};

@@ -69,7 +69,7 @@ export function freezeAutoDebtMerge(dRec, c) {
 // ngày nào đã được GỘP vào phiếu nộp của ngày sau (để không cộng 2 lần tiền nộp trong tổng tháng).
 /** @param {(dayNum?: number, optCtx?: HniMonthCtx) => HniDayCalc} [calcFn] */
 export function getDebtMergeCarriedMap(calcFn) {
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const out = {};
   const fn = typeof calcFn === "function" ? calcFn : calcDay;
   for (let i = 1; i <= 31; i++) {

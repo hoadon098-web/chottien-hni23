@@ -66,7 +66,7 @@ export function loadPersistedCloudBaseMap() {
 }
 
 /**
- * @param {any[]} dirtyHint
+ * @param {unknown[]} dirtyHint
  */
 export function trackDirtyMetaOnSave(dirtyHint) {
   if (typeof isRealStaffAccount === "function" && isRealStaffAccount()) return;

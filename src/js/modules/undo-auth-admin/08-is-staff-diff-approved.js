@@ -52,7 +52,7 @@ export function isMgrTodoUnseen(dayNum, td) {
 export function closeMgrTodoModal() { const bd = document.getElementById("mgrTodoModal"); if (bd) bd.classList.remove("open"); }
 // ===== các nút DUYỆT trong hộp "Cần duyệt" =====
 /**
- * @param {{ s: number; name: string; cf: any; confirmed: boolean; changed: boolean; chot: number; nop: number; diff: number } | { cf: any; chot: number; nop: number }} x
+ * @param {{ s: number; name: string; cf: any; confirmed: boolean; changed: boolean; chot: number; nop: number; diff: number } | { cf: unknown; chot: number; nop: number }} x
  */
 export function isStaffDiffApproved(x) {
   const cf = x && x.cf;

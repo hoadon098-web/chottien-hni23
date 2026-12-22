@@ -67,7 +67,7 @@ export function buildPreLockChecklist(dayNum) {
 }
 
 // Kiểm tra trước khi khóa sổ — mục 1–5: báo cáo ERP & BCCS2, CK DV, thẻ & yêu cầu lên hộ, CCQ, số NV gửi sau khóa sổ.
-/** @param {{ d: any; dayN: number; m: any; c: any; items: any[]; hasActivity: boolean; lateKeys: string[] }} pl */
+/** @param {{ d: any; dayN: number; m: unknown; c: unknown; items: any[]; hasActivity: boolean; lateKeys: string[] }} pl */
 export function addPreLockReportItems(pl) {
   // 1. Báo cáo ERP & BCCS2
   const hasErp = (pl.d.vals?.erp || []).some((/** @type {number | string} */ v) => (Number(v) || 0) !== 0);
@@ -187,7 +187,7 @@ export function addPreLockReportItems(pl) {
 }
 
 // Kiểm tra trước khi khóa sổ — mục 6–8: xác nhận chốt ca, duyệt chênh lệch tiền mặt NV, chia mệnh giá nộp MB.
-/** @param {{ d: any; dayN: number; m: any; c: any; items: any[]; hasActivity: boolean; lateKeys: string[] }} pl */
+/** @param {{ d: any; dayN: number; m: unknown; c: any; items: unknown[]; hasActivity: boolean; lateKeys: string[] }} pl */
 export function addPreLockConfirmAndSplitItems(pl) {
   // 6 & 7. Xác nhận chốt ca & duyệt chênh lệch tiền mặt nhân viên
   const st = getMgrReceiptStatus(pl.dayN);

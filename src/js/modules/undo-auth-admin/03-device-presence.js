@@ -429,7 +429,7 @@ export async function cleanupOldDeviceRecords(storeId) {
   try {
     const all = (await fbDb.ref(`stores/${storeId}/devices`).once("value")).val() || {};
     const cutoff = Date.now() - 7 * 86400000;
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const upd = {};
     Object.keys(all).forEach(cid => {
       if (cid === HNI_DEVICE_ID) return;

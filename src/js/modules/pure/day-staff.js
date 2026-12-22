@@ -47,7 +47,7 @@ export function getEffectiveStaffForDay(m, dayNum, sIdx) {
   };
 }
 
-/** @param {any} m @param {number|string} dayNum @param {number|string} sIdx @returns {string} */
+/** @param {unknown} m @param {number|string} dayNum @param {number|string} sIdx @returns {string} */
 export function getDayStaffName(m, dayNum, sIdx) {
   return getEffectiveStaffForDay(m, dayNum, sIdx).name;
 }

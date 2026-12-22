@@ -7,9 +7,9 @@ import { swallow } from "./diag.js";
 const loadedChunks = new Map();
 const loadingPromises = new Map();
 const chunkStateSyncListeners = new Set();
-/** @type {((spec: string) => Promise<any>) | null} */ let chunkModuleResolver = null;
+/** @type {((spec: string) => Promise<unknown>) | null} */ let chunkModuleResolver = null;
 
-/** @param {(spec: string) => Promise<any>} resolver */
+/** @param {(spec: string) => Promise<unknown>} resolver */
 export function registerChunkRuntime(resolver) {
   chunkModuleResolver = (typeof resolver === "function") ? resolver : null;
 }
@@ -22,7 +22,7 @@ export function resolveChunkModule(spec) {
   return chunkModuleResolver(spec);
 }
 
-/** @param {string} chunkName @param {Record<string, (...args: any[]) => any>} exportsObj */
+/** @param {string} chunkName @param {Record<string, (...args: unknown[]) => unknown>} exportsObj */
 export function registerChunkExports(chunkName, exportsObj) {
   const prev = loadedChunks.get(chunkName) || {};
   const merged = Object.assign({}, prev, exportsObj || {});
@@ -165,7 +165,7 @@ export function ensureChunkLoaded(chunkName) {
   return p;
 }
 
-/** @param {string} chunkName @param {string} fnName @param {any[]} args */
+/** @param {string} chunkName @param {string} fnName @param {unknown[]} args */
 export function callChunkFn(chunkName, fnName, ...args) {
   const syncFn = getChunkFnSync(chunkName, fnName);
   if (syncFn) return syncFn(...args);
@@ -180,7 +180,7 @@ export function callChunkFn(chunkName, fnName, ...args) {
 
 /** @param {string} [chunkName] @param {string} [fnName] */
 export function lazyAction(chunkName, fnName) {
-  return function (/** @type {any[]} */ ...args) {
+  return function (/** @type {unknown[]} */ ...args) {
     return callChunkFn(chunkName, fnName, ...args);
   };
 }

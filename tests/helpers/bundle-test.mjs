@@ -29,7 +29,7 @@ for (const f of files) {
   }
 }
 
-// Hàm mà test gán lại → điểm thay hàm.
+// Hàm mà test gán lại (sb.tên = ...) hoặc khai ở dòng "// @seams tên1, tên2" → điểm thay hàm.
 const testFiles = [
   ...fs.readdirSync(path.join(ROOT, "tests")).filter((f) => f.endsWith(".js")).map((f) => path.join(ROOT, "tests", f)),
   ...fs.readdirSync(path.join(ROOT, "tests/helpers"))
@@ -37,9 +37,10 @@ const testFiles = [
     .map((f) => path.join(ROOT, "tests/helpers", f))
 ];
 const testSrc = testFiles.map((f) => fs.readFileSync(f, "utf8")).join("\n");
+const declared = new Set([...testSrc.matchAll(/^\/\/ @seams (.+)$/gm)].flatMap((m) => m[1].split(",").map((x) => x.trim())));
 const esc = (n) => n.replace(/\$/g, "\\$");
 const seams = [...exportsOf].filter(([n, k]) => k === "function"
-  && new RegExp(`(?:^|[^\\w$.])${esc(n)}\\s*=(?![=>])|\\.${esc(n)}\\s*=(?![=>])`, "m").test(testSrc)).map(([n]) => n);
+  && (declared.has(n) || new RegExp(`(?:^|[^\\w$.])${esc(n)}\\s*=(?![=>])|\\.${esc(n)}\\s*=(?![=>])`, "m").test(testSrc))).map(([n]) => n);
 const seamRe = seams.length ? new RegExp(`(?<![\\w$.])(?<!function\\s)(${seams.map(esc).join("|")})\\(`, "g") : null;
 
 const seamPlugin = {

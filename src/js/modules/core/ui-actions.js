@@ -108,7 +108,7 @@ export function parseActs(src) {
   return out;
 }
 
-/** @param {HniActArg} a @param {HTMLElement} el @param {Event} ev @param {HniActSnap | null} [snap] @returns {any} */
+/** @param {HniActArg} a @param {HTMLElement} el @param {Event} ev @param {HniActSnap | null} [snap] @returns {unknown} */
 function argValue(a, el, ev, snap) {
   if (a.arr) return a.arr.map((x) => argValue(x, el, ev, snap));
   if (!a.ref) return a.v;

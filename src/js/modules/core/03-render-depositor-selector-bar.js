@@ -200,7 +200,7 @@ export function renderDepositorSelectorBar() {
   `;
 }
 
-/** @param {{ kind: any; dateStr: any; splitArr: number[]; sumAmount: any }} opts */
+/** @param {{ kind: any; dateStr: unknown; splitArr: number[]; sumAmount: unknown }} opts */
 export function renderMbSlipPrintPage({ kind, dateStr, splitArr, sumAmount }) {
   const dep = getSelectedDepositor();
   const isBM = (kind === "bm");

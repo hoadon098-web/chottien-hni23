@@ -123,7 +123,7 @@ export async function cleanupOfflineDeviceRecords() {
   if (!fbDb || !cloudUser || isRealStaffAccount()) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   const sum = getActiveSessionsSummary();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const upd = {};
   (sum.offlineList || []).forEach(it => {
     if (it && it.cid && (typeof HNI_DEVICE_ID === "undefined" || it.cid !== HNI_DEVICE_ID)) upd[it.cid] = null;

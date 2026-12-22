@@ -267,7 +267,7 @@ async function runBootAuth(notifyBoot, attempt) {
     unlockGateIfStillLocked();
     notifyBoot(true);
   };
-  const authRun = onCloudAuthenticated(false, { onReady: openNow }).catch(e => { console.warn("Boot cloud sync error:", e); return /** @type {any} */ (null); });
+  const authRun = onCloudAuthenticated(false, { onReady: openNow }).catch(e => { console.warn("Boot cloud sync error:", e); return /** @type {unknown} */ (null); });
   let res = await Promise.race([
     authRun,
     new Promise(r => setTimeout(() => r({ __bootTimeout: true }), 6000))

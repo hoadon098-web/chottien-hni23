@@ -83,7 +83,7 @@ export function isStaffSlotNodeMergedIntoDay(node, lockedDayObj, slot, seenTs) {
  * @param {string} mk
  * @param {string} dk
  * @param {HniDay} lockedDayObj
- * @param {Record<string, any>} seenSlotMergedAt
+ * @param {Record<string, unknown>} seenSlotMergedAt
  * @param {string} [reasonOpt]
  */
 export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, seenSlotMergedAt, reasonOpt) {

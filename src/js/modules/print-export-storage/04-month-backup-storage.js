@@ -192,7 +192,7 @@ export async function pruneOldMonthData(mk, opts) {
     const metaKey = `${mk}/meta`;
     // Mốc đồng bộ TRƯỚC khi nén: nếu ghi Cloud lỗi phải trả lại đúng mốc này (không xóa trắng) để lượt gửi lại gộp 3 chiều đúng.
     const prevMetaBase = cloudLastSyncedMap[metaKey];
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const prevDayBases = {};
     Object.keys(prePruneDayStr).forEach(dk => { prevDayBases[dk] = cloudLastSyncedMap[`${mk}/day/${dk}`]; });
     let cloudUpdateCommitted = false;
@@ -200,7 +200,7 @@ export async function pruneOldMonthData(mk, opts) {
       const cfg = getSavedCloudConfig();
       const storeId = getCloudStoreId(cfg);
       const who = cloudUser.email || "manager";
-      /** @type {Record<string, any>} */
+      /** @type {Record<string, unknown>} */
       const updates = {};
       const metaObj = extractMonthMetaForCloud(m);
       const metaStr = JSON.stringify(metaObj);

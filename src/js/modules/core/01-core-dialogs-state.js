@@ -31,7 +31,7 @@ export function getMonthKey() {
 }
 
 // Chuẩn hóa & lọc sạch toàn bộ DB chống khóa độc hại (__proto__), số NaN/tràn, ngày lỗi
-/** @param {Record<string, any>} rawDb */
+/** @param {HniDb} rawDb */
 export function sanitizeAndValidateDb(rawDb) {
   /** @type {Record<string, any>} */
   const out = {};
@@ -46,7 +46,7 @@ export function sanitizeAndValidateDb(rawDb) {
     meta.depositorKey = (cleanDepKey && cleanDepKey === rawDepKey && !UNSAFE_OBJ_KEYS.has(cleanDepKey) && !Object.prototype.hasOwnProperty.call(Object.prototype, cleanDepKey))
       ? cleanDepKey
       : "toan";
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const days = {};
     for (let i = 1; i <= 31; i++) {
       const rawD = (rawM.days && typeof rawM.days === "object") ? (rawM.days[i] || rawM.days[String(i)]) : null;
@@ -64,7 +64,7 @@ export function sanitizeAndValidateDb(rawDb) {
 }
 
 // Lược bỏ dữ liệu thừa (undoSnapshot & ngày trống hoàn toàn) trước khi lưu ổ cứng / localStorage / xuất JSON (tiết kiệm 50–75% dung lượng!)
-/** @param {Record<string, any>} dbObj */
+/** @param {HniDb} dbObj */
 export function buildCompactDbForStorage(dbObj) {
   /** @type {Record<string, any>} */
   const compact = {};
@@ -96,7 +96,7 @@ export function buildCompactDbForStorage(dbObj) {
     const m = dbObj[mk];
     if (!m || typeof m !== "object") return;
     const meta = extractMonthMetaForCloud(m);
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const compactDays = {};
     let hasDayData = false;
     if (m.days && typeof m.days === "object") {

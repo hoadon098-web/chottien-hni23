@@ -43,8 +43,8 @@ export function clearCloudProjWriteCache(mk, dk) {
 /**
  * @param {string} storeId
  * @param {string} mk
- * @param {any} metaObjOpt
- * @param {Record<string, any>} dayMapOpt
+ * @param {unknown} metaObjOpt
+ * @param {Partial<HniDay>} dayMapOpt
  * @param {string[] | null} deletedDksOpt
  * @param {string} whoOpt
  */
@@ -52,7 +52,7 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode || !isValidMonthKey(mk)) return false;
   const who = whoOpt || cloudUser.email || "manager";
   const srvTs = getCloudServerTimestamp();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const up = {};
   let hasOps = false;
   if (metaObjOpt && typeof metaObjOpt === "object") {
@@ -198,7 +198,7 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
     }
     if (needsBackfill) {
       clearCloudProjWriteCache(mk);
-      /** @type {Record<string, any>} */
+      /** @type {Record<string, unknown>} */
       const dayMap = {};
       if (m.days && typeof m.days === "object") {
         Object.keys(m.days).forEach(dk => {
@@ -215,7 +215,7 @@ export async function backfillStaffProjectionsIfNeeded(storeId) {
  */
 export function scrubLegacyMonthsForStaff(rawMonths) {
   if (!rawMonths || typeof rawMonths !== "object") return rawMonths;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const out = {};
   Object.keys(rawMonths).forEach(mk => {
     if (!isValidMonthKey(mk) || !rawMonths[mk] || typeof rawMonths[mk] !== "object") return;
@@ -290,7 +290,7 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
  * @param {boolean} hasLocalChanges
  * @param {HniDay} localClean
  * @param {string} localCleanStr
- * @param {any} localUndo
+ * @param {unknown} localUndo
  * @param {number} keepSlot
  * @param {any[]} writerSlots
  */

@@ -70,7 +70,7 @@ export function downloadLateSubmit(k) {
 export async function markLateSubmitsDoneOnCloud(keys) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
   const ts = firebaseSdk() && firebaseSdk().database ? firebaseSdk().database.ServerValue.TIMESTAMP : Date.now();
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const up = {};
   keys.forEach((k) => {
     const it = lateSubItems[k] || {};
@@ -393,7 +393,7 @@ export async function clearClientErrorLog() {
   try {
     const storeId = getCloudStoreId(getSavedCloudConfig());
     const snap = await fbDb.ref(`stores/${storeId}/clientErrors`).once("value");
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const up = {};
     snap.forEach(ch => { up[ch.key] = null; });
     if (Object.keys(up).length) await fbDb.ref(`stores/${storeId}/clientErrors`).update(up);

@@ -15,7 +15,7 @@ export let reportUploadRunning = false;
  */
 export function setReportUploadRunning(v) { return (reportUploadRunning = v); }
 
-/** @type {{ rows: any[], fileName: string, period: string, totalReport: any, targetMk?: string }} */
+/** @type {{ rows: any[], fileName: string, period: string, totalReport: unknown, targetMk?: string }} */
 export let hd098State = { rows: [], fileName: "", period: "", totalReport: null };
 /**
  * @param {typeof hd098State} v
@@ -67,14 +67,14 @@ export let pendingManagerReconcileState = null;
  */
 export function setPendingManagerReconcileState(v) { return (pendingManagerReconcileState = v); }
 
-/** @type {any} */
+/** @type {unknown} */
 export let managerReconcileResolveFn = null;
 /**
  * @param {typeof managerReconcileResolveFn} v
  */
 export function setManagerReconcileResolveFn(v) { return (managerReconcileResolveFn = v); }
 
-/** @type {any} */
+/** @type {unknown} */
 export let extraStaffModalResolveFn = null;
 /**
  * @param {typeof extraStaffModalResolveFn} v
@@ -88,7 +88,7 @@ export let activeBccsCcqDay = null;
  */
 export function setActiveBccsCcqDay(v) { return (activeBccsCcqDay = v); }
 
-/** @type {any} */
+/** @type {unknown} */
 export let bccsCcqModalResolveFn = null;
 /**
  * @param {typeof bccsCcqModalResolveFn} v

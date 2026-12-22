@@ -48,7 +48,7 @@ export const DATE_DETECT_COL_A_RE = /^\s*["']?(\d{1,2})[\/\-](\d{1,2})[\/\-](20\
 
 /**
  * Tự động dò ngày/tháng/năm của báo cáo từ nội dung hoặc tên file.
- * @param {any} lines
+ * @param {unknown} lines
  * @param {unknown} [fileName]
  * @returns {{ day: number, month: number, year: number, source: string, isRange: boolean, fromDate?: DMY, toDate?: DMY } | null}
  */

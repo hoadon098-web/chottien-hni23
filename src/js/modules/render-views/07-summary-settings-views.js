@@ -192,7 +192,7 @@ export function renderSummaryViewCore(rangeOpt) {
   const totalCard = cardKeys.reduce((s, k) => s + (catSums[k] || 0), 0);
   const totalTraGop = TRAGOP_KEYS.reduce((s, k) => s + (catSums[k] || 0), 0);
 
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const labelByKey = {};
   [...BM_ROWS, ...DV_ROWS].forEach(r => { labelByKey[r.key] = r.label; });
 

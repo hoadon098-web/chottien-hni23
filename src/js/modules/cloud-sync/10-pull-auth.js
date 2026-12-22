@@ -32,7 +32,7 @@ export async function pushAllLocalToCloud() {
   const nowTs = getCloudNowMs();
   const srvTs = getCloudServerTimestamp();
   const who = cloudUser.email || "user";
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const updates = {};
   /** @type {Record<string, any>} */
   const projByMonth = {};
@@ -287,7 +287,7 @@ export async function readCloudStoreBranches(storeId, opts) {
     mkSet.add(vnDateParts(nowMs).mk);
     if (isValidMonthKey(getMonthKey())) mkSet.add(getMonthKey());
 
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const projMonths = {};
     let projPermDeniedCount = 0;
     const mks = Array.from(mkSet).filter(isValidMonthKey).sort();

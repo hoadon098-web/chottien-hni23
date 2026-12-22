@@ -57,7 +57,7 @@ export function autoUpdateGuardAllows(target) {
   return true;
 }
 
-/** @param {Promise<any>} promise @param {number} ms */
+/** @param {Promise<unknown>} promise @param {number} ms */
 export async function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise(r => setTimeout(r, ms))]);
 }

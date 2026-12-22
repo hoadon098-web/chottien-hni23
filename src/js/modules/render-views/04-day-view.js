@@ -57,11 +57,11 @@ export function buildStaffPrivateDayView(dayObj, slot) {
   v.splitDV = null;
   v.note = "";
   v.dayLog = [];
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const ov = {};
   if (v.dayStaffOverrides && slot >= 0 && v.dayStaffOverrides[String(slot)]) ov[String(slot)] = v.dayStaffOverrides[String(slot)];
   v.dayStaffOverrides = ov;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const cl = {};
   Object.keys(v.calcLog || {}).forEach(k => { if (slot >= 0 && new RegExp(`-${slot}$`).test(k)) cl[k] = v.calcLog[k]; });
   v.calcLog = cl;

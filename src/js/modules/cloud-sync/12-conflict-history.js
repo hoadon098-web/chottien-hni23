@@ -55,7 +55,7 @@ export function uploadConflictRecordToCloud(rec) {
   if (!canUseCloud() || !rec || !isValidMonthKey(rec.mk) || !isValidDayKey(String(rec.dk))) return null;
   const sid = storeIdNow();
   if (!sid || !/^[a-z0-9_]{6,40}$/.test(String(rec.id || ""))) return null;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const node = {
     at: getCloudServerTimestamp(), by: String(cloudUser.email || ""), dk: String(rec.dk),
     reason: String(rec.reason || "").slice(0, 300), kind: rec.kind === "conflict" ? "conflict" : "backup", clientId: CLOUD_CLIENT_ID
@@ -210,7 +210,7 @@ export async function pruneDayHistory(ref) {
   const snap = await ref.once("value");
   const keys = Object.keys(snap.val() || {}).sort();
   if (keys.length <= HISTORY_KEEP_PER_DAY + 10) return 0;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, unknown>} */
   const upd = {};
   keys.slice(0, keys.length - HISTORY_KEEP_PER_DAY).forEach(k => { upd[k] = null; });
   await ref.update(upd);
@@ -350,7 +350,7 @@ async function deleteBranchAgedMonthLeaves(storeId, branch, agedMonths, cutoffMs
       const snap = await rootRef.child(mk).once("value");
       const val = snap && snap.val ? snap.val() : null;
       if (!val || typeof val !== "object") continue;
-      /** @type {Record<string, any>} */
+      /** @type {Record<string, unknown>} */
       const upd = {};
       if (branch === "conflicts") {
         Object.keys(val).forEach(id => {
@@ -370,7 +370,7 @@ async function deleteBranchAgedMonthLeaves(storeId, branch, agedMonths, cutoffMs
       }
       const keys = Object.keys(upd);
       for (let i = 0; i < keys.length; i += 200) {
-        /** @type {Record<string, any>} */
+        /** @type {Record<string, unknown>} */
         const chunk = {};
         keys.slice(i, i + 200).forEach(k => { chunk[k] = null; });
         await rootRef.update(chunk);

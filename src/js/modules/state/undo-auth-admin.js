@@ -157,7 +157,7 @@ export let activeDevicesRef = null;
  */
 export function setActiveDevicesRef(v) { return (activeDevicesRef = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, unknown>} */
 export let activeDevicesMap = {};
 /**
  * @param {typeof activeDevicesMap} v
@@ -171,7 +171,7 @@ export let activeDevicesUiTimer = null;
  */
 export function setActiveDevicesUiTimer(v) { return (activeDevicesUiTimer = v); }
 
-/** @type {Record<string, any>} */
+/** @type {Record<string, unknown>} */
 export let activeRoleNamesCache = {};
 /**
  * @param {typeof activeRoleNamesCache} v
@@ -389,7 +389,7 @@ export function setStaffSelfEditCtx(v) { return (staffSelfEditCtx = v); }
 
 // mốc giờ máy QL nhận số NV gửi lên (theo ô "tháng/ngày/cột") — để Ctrl+Z một thao tác cũ
 // không trả cột NV về ảnh chụp cũ, làm mất số NV vừa gửi sau thao tác đó.
-/** @type {Record<string, any>} */
+/** @type {Record<string, unknown>} */
 export let undoStaffSlotArrivalAt = {};
 /**
  * @param {typeof undoStaffSlotArrivalAt} v
@@ -420,7 +420,7 @@ export function setGwProcessedQueueKeys(v) { return (gwProcessedQueueKeys = v); 
 /** @type {Record<string, any>} */
 export let rrAccountMetaCache = {};
 /**
- * @param {any} v
+ * @param {unknown} v
  */
 export function setRrAccountMetaCache(v) { return (rrAccountMetaCache = v && typeof v === "object" ? v : {}); }
 

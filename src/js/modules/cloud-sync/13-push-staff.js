@@ -112,7 +112,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
           && cleanedDayKeysOpt && cleanedDayKeysOpt.has(`${q.mk}/day/${q.dk}`)) {
           const cleanedInfo = cleanedDayKeysOpt.get(`${q.mk}/day/${q.dk}`);
           if (q.kind === "dayStaff" && !cleanedInfo.hardWipe && !cleanedInfo.locked && fbDb) {
-            /** @type {Record<string, any>} */
+            /** @type {Record<string, unknown>} */
             const filtered = {};
             Object.keys(q.val || {}).forEach(sk => {
               const node = q.val[sk];
@@ -126,7 +126,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
               fbDb.ref(pth).once("value").then((sn) => {
                 const live = sn && typeof sn.val === "function" ? sn.val() : null;
                 if (!live || typeof live !== "object") return;
-                /** @type {Record<string, any>} */
+                /** @type {Record<string, unknown>} */
                 const liveFiltered = {};
                 Object.keys(filtered).forEach(sk => {
                   if (live[sk] && typeof live[sk].payload === "string") liveFiltered[sk] = live[sk];
@@ -293,9 +293,9 @@ export function buildStaffSlotCkDvOpt(dayCtx, item) {
       } catch (e) { swallow(e, "13-push-staff:358"); }
     }
   }
-  /** @type {any} */
+  /** @type {unknown} */
   const bCk = dayCtx.baseObj?.ckDvReport || null;
-  /** @type {any} */
+  /** @type {unknown} */
   const lCk = item.localObj?.ckDvReport || null;
   const rCk = remoteCkDv || lCk || bCk;
   if (!bCk && !lCk && !rCk) return null;
@@ -308,7 +308,7 @@ export function buildStaffSlotCkDvOpt(dayCtx, item) {
  * @param {CloudPushCtx} pushCtx
  * @param {CloudDirtyDayItem} item
  * @param {number} s
- * @param {Record<string, any> | null} node
+ * @param {Record<string, unknown> | null} node
  */
 export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
   try {
@@ -325,7 +325,7 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
         })
         .catch(() => {
           if (pTid) clearTimeout(pTid);
-          return { ok: false, timedOut: false, val: /** @type {any} */ (null) };
+          return { ok: false, timedOut: false, val: /** @type {unknown} */ (null) };
         }),
       new Promise(r => { pTid = setTimeout(() => r({ ok: false, timedOut: true, val: null }), projTimeoutMs); })
     ]);

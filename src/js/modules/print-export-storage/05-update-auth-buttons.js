@@ -13,7 +13,7 @@ import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js"
 import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, openPwModalVerified, recordPwFail, resetPwFail, todayDDMM } from "./05-file-password.js";
 import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 
-/** @param {{ salt: string; hash: string; hint: any; idleMinutes: number; dailyMode: boolean }} cfg */
+/** @param {{ salt: string; hash: string; hint: unknown; idleMinutes: number; dailyMode: boolean }} cfg */
 export function saveAuthConfig(cfg) {
   setCachedAuthConfig(cfg || null);
   if (!cfg) lsRemove(AUTH_STORAGE_KEY);

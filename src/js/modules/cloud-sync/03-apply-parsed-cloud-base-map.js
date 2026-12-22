@@ -7,7 +7,7 @@ import { cloudPersistedEqDbKeys, setCloudBaseMapLoadedOnce, setCloudLastSyncedMa
 import { db } from "../state/core.js";
 
 /**
- * @param {Record<string, any>} parsed
+ * @param {Record<string, unknown>} parsed
  */
 export function applyParsedCloudBaseMap(parsed) {
   setCloudBaseMapLoadedOnce(true);

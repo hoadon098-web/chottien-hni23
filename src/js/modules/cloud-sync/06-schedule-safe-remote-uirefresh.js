@@ -229,7 +229,7 @@ export function scheduleSafeRemoteUIRefresh() {
  * @param {string} mk
  * @param {string | number} dk
  * @param {HniDay} dayObj
- * @param {Set<any>} [protectedSlotsOpt]
+ * @param {Set<unknown>} [protectedSlotsOpt]
  */
 export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsOpt) {
   let cur = extractDayForCloud(dayObj);
