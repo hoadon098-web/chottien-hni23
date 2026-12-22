@@ -256,10 +256,10 @@ def t5_06(h: HNI23Harness) -> None:
         assert staff_uid in admin.page.locator("#rrResetTargetInfo").inner_text()
         assert admin.page.locator("#rrResetMustChange").is_checked(), "Mặc định phải bật bắt buộc đổi MK"
 
-        admin.page.locator("#rrResetNewPw").fill("123")
+        admin.page.locator("#rrResetNewPw").fill("Abc1234")
         admin.page.locator("#btnSubmitRegionResetPw").click()
         admin.page.wait_for_timeout(150)
-        assert "tối thiểu 6" in admin.page.locator("#rrResetPwErr").inner_text()
+        assert "tối thiểu 8" in admin.page.locator("#rrResetPwErr").inner_text()
         assert ns.users_by_uid[staff_uid]["password"] == "Staff1234"
 
         admin.page.locator("#regionResetPwModal button:has-text('Tạo ngẫu nhiên')").click()
@@ -282,10 +282,10 @@ def t5_06(h: HNI23Harness) -> None:
         staff.cloud_login("nv.phuong@hni23.vn", "Reset2026")
         staff.page.locator("#forceChangePwModal.open").wait_for(state="visible", timeout=5000)
         save_btn = staff.page.locator("#forceChangePwModal button:has-text('Lưu')")
-        staff.page.locator("#fcpNew").fill("abc")
-        staff.page.locator("#fcpNew2").fill("abc")
+        staff.page.locator("#fcpNew").fill("Abc1234")
+        staff.page.locator("#fcpNew2").fill("Abc1234")
         save_btn.click()
-        assert "tối thiểu 6" in staff.page.locator("#fcpErr").inner_text()
+        assert "tối thiểu 8" in staff.page.locator("#fcpErr").inner_text()
         staff.page.locator("#fcpNew").fill("CaNhan2026")
         staff.page.locator("#fcpNew2").fill("CaNhan2027")
         save_btn.click()

@@ -1621,7 +1621,7 @@ def t10_f35_t2_03(h: HNI23Harness) -> None:
 
 
 def t10_f35_t2_04(h: HNI23Harness) -> None:
-    # Temp-code login on file:// (no Gateway HTTP origin) falls back to direct RTDB loginAlias cleanly
+    # V23.1: file:// không có Gateway -> tên + mã tạm báo đúng lý do (không đọc loginAlias); email đầy đủ của TK mã tạm vẫn vào được
     ns = h.server.create_ns("t10_f35_t2_04")
     _seed_cloud_roles(ns)
     admin = h.open_session(mode="cloud_gate", ns=ns)
@@ -1644,7 +1644,14 @@ def t10_f35_t2_04(h: HNI23Harness) -> None:
     staff_file = h.open_session(mode="cloud_gate", ns=ns, entry_url=file_url)
     try:
         assert staff_file.page.evaluate("() => location.protocol") == "file:"
-        staff_file.cloud_login("nv.phuong", temp_code)
+        staff_file.allow_http_403 = True  # lần đăng nhập sai có chủ đích bên dưới trả 400
+        staff_file.page.locator("#gateFormBox").wait_for(state="visible", timeout=15000)
+        staff_file.page.locator("#gateCloudEmail").fill("nv.phuong")
+        staff_file.page.locator("#gateCloudPassword").fill(temp_code)
+        staff_file.page.locator("#gateCloudBtn").click()
+        staff_file.page.wait_for_function("() => document.body.innerText.includes('Chưa kiểm tra được mã tạm')", timeout=15000)
+        temp_email = next(n["email"] for n in ns.get_tree("stores/HNI23/loginAlias").values())
+        staff_file.cloud_login(temp_email, temp_code)
         staff_file.page.locator("#forceChangePwModal.open").wait_for(state="visible", timeout=5000)
         staff_file.page.locator("#fcpNew").fill("FileTemp99")
         staff_file.page.locator("#fcpNew2").fill("FileTemp99")
@@ -2484,7 +2491,7 @@ def get_checks() -> list[CheckTuple]:
         ("T10-F35-T2-01", "F35+F24+V195", "Missing/malformed JWT auth_time, future kick, and roleNames vs backups kick exemptions", t10_f35_t2_01),
         ("T10-F35-T2-02", "F35+F24+V195", "audit, kick, dayPublic, daySlots, dayStaff, loginAlias RTDB validation boundaries", t10_f35_t2_02),
         ("T10-F35-T2-03", "F35+F24+V195", "Mock Gateway /api/auth/resolve-alias rate-limit, invalid key & App Check boundaries", t10_f35_t2_03),
-        ("T10-F35-T2-04", "F35+V195", "Temp-code login on file:// standalone falls back to direct RTDB loginAlias cleanly", t10_f35_t2_04),
+        ("T10-F35-T2-04", "F35+V195", "Temp-code login on file:// standalone reports missing Gateway; full email still works", t10_f35_t2_04),
         ("T10-F35-T2-05", "F35+V195", "Cross-month history & conflicts retention prunes aged months while keeping recent months", t10_f35_t2_05),
         # F36: V195-SPLIT
         ("T10-F36-T1-01", "F36+V195", "HTTP Online: split chunk-*.js files load lazily across Bank Reconcile, HD 098, Search & Excel", t10_f36_t1_01),

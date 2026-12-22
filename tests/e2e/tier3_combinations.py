@@ -838,7 +838,7 @@ def t3_22(h: HNI23Harness) -> None:
         admin = None
 
         # Login with username + temp_code -> #forceChangePwModal appears
-        staff2 = h.open_session(mode="cloud_gate", ns=ns)
+        staff2 = h.open_session(mode="cloud_gate", ns=ns, cloud_config_overrides={"gatewayUrl": f"/__mock_gateway__/{ns.ns}"})
         try:
             staff2.cloud_login("nv.phuong", temp_code)
             staff2.page.locator("#forceChangePwModal.open").wait_for(state="visible", timeout=10000)

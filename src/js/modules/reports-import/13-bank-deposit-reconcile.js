@@ -5,6 +5,7 @@ import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { getDebtMergeCarriedMap } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { BANK_FIXED_HOLIDAYS } from "../pure/app-constants.js";
 import { hasOwn, sanitizeBankDeps } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { isCrmDepositAcc, parseCkDvBankReport, stripAccentsVN } from "../pure/report-text.js";
@@ -129,8 +130,6 @@ export function mergeBankDepsForMonth(existing, files, year, month) {
 }
 
 // Ngày nộp tiền kế tiếp sau ngày X (ngày không nghỉ: không phải CN / lễ / T7 không nộp). Trả số ngày tuyệt đối (> số ngày tháng = tháng sau).
-// ngày lễ cố định (dương lịch) dùng khi tháng sau chưa có cấu hình ngày lễ trên máy.
-export const BANK_FIXED_HOLIDAYS = { 1: [1], 4: [30], 5: [1], 9: [2] };
 export function getNextMonthHolidaySet(year, month) {
   const nY = month === 12 ? year + 1 : year, nM = month === 12 ? 1 : month + 1;
   const set = new Set(BANK_FIXED_HOLIDAYS[nM] || []);

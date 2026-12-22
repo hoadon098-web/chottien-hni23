@@ -9,7 +9,7 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
 import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
-import { LEGACY_LOGIN_DOMAIN } from "../pure/app-keys.js";
+import { LEGACY_LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { acctLoginTimeMs, managerPreviewStaffMode, regionIssueTempCodeBusy, setAcctLoginTimeMs, setRegionIssueTempCodeBusy } from "../state/undo-auth-admin.js";
 import { cleanUsername, displayLoginName } from "./02-display-login-name.js";
@@ -70,8 +70,8 @@ export function renderCloudChangePwModalInner() {
       <input type="password" id="ccpCurrentPw" autocomplete="current-password" placeholder="Nhập mật khẩu đang dùng" />
     </div>
     <div class="pw-field-group">
-      <label for="ccpNewPw">Mật khẩu mới (≥ 6 ký tự)</label>
-      <input type="password" id="ccpNewPw" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự" />
+      <label for="ccpNewPw">Mật khẩu mới (≥ ${MIN_CLOUD_PW_LEN} ký tự)</label>
+      <input type="password" id="ccpNewPw" autocomplete="new-password" placeholder="Tối thiểu ${MIN_CLOUD_PW_LEN} ký tự" />
     </div>
     <div class="pw-field-group">
       <label for="ccpNewPw2">Nhập lại mật khẩu mới</label>
@@ -138,8 +138,8 @@ export async function submitCloudChangePw() {
     if (curEl) curEl.focus();
     return;
   }
-  if (newPw.length < 6) {
-    err.textContent = "⚠️ Mật khẩu mới phải có tối thiểu 6 ký tự.";
+  if (newPw.length < MIN_CLOUD_PW_LEN) {
+    err.textContent = `⚠️ Mật khẩu mới phải có tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`;
     if (newEl) newEl.focus();
     return;
   }
@@ -203,7 +203,7 @@ export async function submitCloudChangePw() {
         : `✖ Mật khẩu hiện tại không đúng (còn ${f.failsLeft} lần thử)!`;
       if (curEl) { curEl.focus(); curEl.select(); }
     } else if (code === "auth/weak-password") {
-      err.textContent = "✖ Mật khẩu mới quá yếu (cần tối thiểu 6 ký tự).";
+      err.textContent = `✖ Mật khẩu mới quá yếu (cần tối thiểu ${MIN_CLOUD_PW_LEN} ký tự).`;
     } else if (code === "auth/too-many-requests") {
       err.textContent = "⏳ Tài khoản tạm khóa do thử quá nhiều lần. Vui lòng đợi ít phút rồi thử lại!";
     } else if (code === "auth/network-request-failed") {

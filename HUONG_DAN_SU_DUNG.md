@@ -36,7 +36,7 @@ flowchart LR
 - **Máy dùng chung ở quầy:** Tích chọn ô **`🖥️ Máy dùng chung — tự đăng xuất khi đóng trình duyệt`** tại màn hình đăng nhập để trình duyệt không giữ phiên qua ngày hôm sau. Sau khi đăng nhập tài khoản Nhân viên máy chung, app yêu cầu nhập **Mã nhân viên ERP (6 số)**.
 - **Chuyển ca an toàn trên máy chung:** Phiên tự kết thúc khi bấm **`🚪 Đổi NV`**, khi xác nhận chốt tiền mà chọn **`Không, kết thúc phiên`**, hoặc **tự khóa sau 10 phút không thao tác**. Số liệu chưa kịp đồng bộ của người trước vẫn được hệ thống giữ lại để đẩy lên đúng cột, không bị mất khi người sau nhập mã.
 - **Tài khoản cá nhân gắn cột (`📌 Cá nhân — STT 1..9`):** Sau khi bấm xác nhận chốt tiền và in xong **`🖨 In Phiếu Chốt Tiền`**, hệ thống sẽ **tự động đăng xuất tài khoản Cloud cá nhân** để tránh người khác dùng nhầm máy.
-- **Quy tắc mật khẩu:** Mật khẩu mở file / mật khẩu nhân sự / mật khẩu Cloud tối thiểu **6 ký tự** (hoặc bật chế độ tự đổi theo ngày `DDMM` theo giờ Việt Nam lúc 0h đối với mật khẩu mở file offline). Nhập sai liên tiếp **5 lần** sẽ bị tạm khóa **30 giây** (giữ nguyên bộ đếm ngay cả khi tải lại trang `F5`).
+- **Quy tắc mật khẩu:** Mật khẩu Cloud đặt mới tối thiểu **8 ký tự**, mật khẩu mở file / mật khẩu nhân sự tối thiểu **6 ký tự** (hoặc bật chế độ tự đổi theo ngày `DDMM` theo giờ Việt Nam lúc 0h đối với mật khẩu mở file offline). Nhập sai liên tiếp **5 lần** sẽ bị tạm khóa **30 giây** (giữ nguyên bộ đếm ngay cả khi tải lại trang `F5`).
 
 ---
 
@@ -188,7 +188,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
    - Bật/tắt các công tắc thông báo chốt ca NV, tổng kết khi khóa sổ, hoặc **Worker Cron cuối ngày theo giờ Việt Nam (`UTC+7`, mặc định `22:30`)** để tự tổng kết kể cả khi tắt hết máy tính.
    - Nhập cấu hình kênh **Telegram Bot / Chat ID nhóm** và/hoặc **Zalo OA / Bot / Webhook relay**, bấm **`💾 Lưu cấu hình Gateway & Thông báo`** rồi thử ngay với **`📨 Gửi tin thử`**. *(Admin dùng trong tab Cấu hình & Phân quyền; nhân viên quầy bị ẩn và Rules Cloud chặn đọc `notifySecrets`.)*
 2. **Tạo tài khoản & đặt lại mật khẩu trực tiếp không cần mở Console Firebase:**
-   - Nhập **Tên đăng nhập** (ví dụ `nv.lan`), **Mật khẩu (≥ 6 ký tự)**, **Họ tên**, chọn quyền (`👤 Nhân viên` / `👑 Quản lý`), loại TK NV (`🌐 Máy chung` hoặc `📌 Cá nhân — STT 1..9`), tích/bỏ **`Bắt buộc đổi mật khẩu ở lần đăng nhập đầu`** rồi bấm **`🆕 Tạo & cấp quyền`**. Nếu đã gắn **Cloud Gateway**, hệ thống tạo tài khoản trực tiếp ngay cả khi Firebase Console đang tắt self sign-up (`Enable create (sign-up)` = OFF).
+   - Nhập **Tên đăng nhập** (ví dụ `nv.lan`), **Mật khẩu (≥ 8 ký tự)**, **Họ tên**, chọn quyền (`👤 Nhân viên` / `👑 Quản lý`), loại TK NV (`🌐 Máy chung` hoặc `📌 Cá nhân — STT 1..9`), tích/bỏ **`Bắt buộc đổi mật khẩu ở lần đăng nhập đầu`** rồi bấm **`🆕 Tạo & cấp quyền`**. Nếu đã gắn **Cloud Gateway**, hệ thống tạo tài khoản trực tiếp ngay cả khi Firebase Console đang tắt self sign-up (`Enable create (sign-up)` = OFF).
    - Khi nhân sự quên mật khẩu: ngay tại danh sách tài khoản (`#regionRolesList`), bấm **`🔑 Đặt lại MK`** để nhập hoặc bấm **`🎲 Tạo ngẫu nhiên`** đặt mật khẩu mới cho đúng UID đó (không làm mất quyền, tự đăng xuất phiên cũ và có tùy chọn bắt buộc đổi MK khi đăng nhập lại). Nếu chưa triển khai Worker Gateway, Admin vẫn có thể bấm **`🎲 Mã tạm`** cho tài khoản tên đăng nhập.
 3. **Quản lý quyền & theo dõi online:** Admin theo dõi nhãn **`🟢 Đang online`** và dòng **`🕒 Đăng nhập lần cuối`** (từ V20.1) dưới tên từng tài khoản, đổi cột gắn cố định, bấm **`⎋ Đăng xuất mọi máy`** (hoặc **`⎋ Đăng xuất từ xa`**; từ V15.3 Firebase cũng chặn ngay phiên cũ, kể cả khi app bị chỉnh sửa), hoặc bấm **`Thu quyền`** để chặn truy cập ngay lập tức.
 4. **Giám sát, Khôi phục & Pipeline CI/CD:**
@@ -249,6 +249,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V23.1` | 12/2026 | Mật khẩu Cloud đặt mới từ **8 ký tự** (mật khẩu cũ vẫn dùng được). Ngày 1 là ngày nghỉ mà **tồn tháng trước** trống hoặc lệch thì mục IV báo và có nút **⚡ Lấy lại tồn tháng trước**. Ngày 01/01, 30/4, 01/5, 02/9 chưa đánh dấu nghỉ thì có nút **📅 Đặt là ngày nghỉ lễ**. |
 | `V23.0` | 12/2026 | Bấm Đăng nhập vào bảng nhanh hơn, nhất là máy đã từng đăng nhập bằng tên đó. Cách dùng không đổi. |
 | `V22.5` | 12/2026 | Đăng nhập và tải lại trang nhanh hơn nhiều: vào bảng ngay, số mới tải ở nền. Mở app chỉ tải tháng này; chọn tháng khác thì app tải tháng đó. Mạng chậm thì app tự kết nối lại, không cần đăng nhập lại. |
 | `V22.4` | 12/2026 | Dọn gọn phần giao diện bên trong. Màn hình, màu sắc, bản in giữ nguyên như cũ. Cách dùng không đổi. |

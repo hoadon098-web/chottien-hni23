@@ -174,7 +174,7 @@ test("V22.5: khung đăng nhập popup của Google được báo 'không có' n
   assert.equal(timedOut, true);
 });
 
-test("V23.0: dò tên đăng nhập chỉ 1 yêu cầu Gateway; không có Gateway thì đọc 3 khóa cùng lúc", async (t) => {
+test("V23.0: dò tên đăng nhập chỉ 1 yêu cầu Gateway", async (t) => {
   const { sb, fb } = setup(t, { extraCfg: { gatewayUrl: "https://gw.example.workers.dev" } });
   sb.$eval(`location = { protocol: "https:", hostname: "x.vn", origin: "https://x.vn", href: "https://x.vn/" };`);
   const sent = [];
@@ -190,15 +190,28 @@ test("V23.0: dò tên đăng nhập chỉ 1 yêu cầu Gateway; không có Gatew
   const hKey = sb.loginAliasHashKey("nv.an", "HNI23");
   sb.__reply = { ok: true, email: "nv.an.t1@hni23.local", aliasKey: hKey, all: true };
   assert.deepEqual([...(await sb.resolveLoginEmail("nv.an", "Pw12345")).legacyKeys], [hKey]);
+});
 
-  // không có Gateway: 3 lượt đọc bắt đầu cùng lúc
-  sb.loginGatewayBase = () => "";
-  sb.$eval(`loginGatewayBase = () => "";`);
-  let inFlight = 0, peak = 0;
+test("V23.1: Gateway lỗi thì không đọc khóa tra cứu trên Firebase; tài khoản thường vẫn vào, tài khoản mã tạm được báo đúng lý do", async (t) => {
+  const { sb, fb } = setup(t, { extraCfg: { gatewayUrl: "https://gw.example.workers.dev" } });
+  sb.$eval(`location = { protocol: "https:", hostname: "x.vn", origin: "https://x.vn", href: "https://x.vn/" };`);
+  sb.fetch = async () => ({ ok: false, status: 502, json: async () => ({}) });
+  const aliasReads = [];
   const realRef = fb.ref;
-  fb.ref = (p) => { const r = realRef(p); if (p.includes("loginAlias")) r.once = async () => { peak = Math.max(peak, ++inFlight); await wait(5); inFlight--; return { val: () => null }; }; return r; };
-  await sb.resolveLoginEmail("nv.an", "Pw12345");
-  assert.equal(peak, 3);
+  fb.ref = (p) => { if (p.includes("loginAlias")) aliasReads.push(p); return realRef(p); };
+  sb.__try = (em, pw) => {
+    if (em === sb.normalizeLoginId("nv.thuong") && pw === "Dung12345") return { user: { uid: "u1", email: em } };
+    throw Object.assign(new Error("x"), { code: "auth/invalid-credential" });
+  };
+  sb.$eval(`fbAuth = { signInWithEmailAndPassword: async (em, pw) => window.__try(em, pw) };`);
+
+  assert.equal((await sb.signInWithLoginId("nv.thuong", "Dung12345")).user.uid, "u1");
+  await assert.rejects(() => sb.signInWithLoginId("nv.matam", "Dung12345"), /Chưa kiểm tra được mã tạm/);
+  assert.deepEqual(aliasReads, []);
+
+  // Gateway chạy tốt mà vẫn sai -> giữ thông báo sai mật khẩu như cũ
+  sb.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: false, error: "ALIAS_NOT_FOUND", all: true }) });
+  await assert.rejects(() => sb.signInWithLoginId("nv.matam", "Dung12345"), { code: "auth/invalid-credential" });
 });
 
 test("V23.0: máy đã từng vào bằng tên này thì đăng nhập thẳng; mật khẩu sai hoặc bị từ chối quyền thì dò lại", async (t) => {

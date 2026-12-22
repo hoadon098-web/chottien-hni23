@@ -411,9 +411,7 @@ class MockRTDBNamespace:
             return False, "PERMISSION_DENIED"
         branch = sub[0]
         if branch == "loginAlias":
-            # V16.0 (L1): đọc từng khóa theo mẫu hợp lệ thì ai cũng được; liệt kê cả danh sách chỉ Admin (region)
-            if len(sub) == 2 and re.match(r"^(?:p_.*|h_.*|[a-z0-9,_-]{3,30})$", sub[1]):
-                return True, ""
+            # V23.1: chỉ Admin (region) đọc thẳng; đăng nhập tra khóa qua Gateway
             if role == "region":
                 return True, ""
             return False, "PERMISSION_DENIED"
@@ -1855,6 +1853,9 @@ def _dispatch_mock_gateway_post(
             for k in keys:
                 node = ns_obj.get_tree(f"stores/{store_id}/loginAlias/{k}")
                 em = node.get("email") if isinstance(node, dict) else None
+                # V23.1: khóa p_ phải trỏ về đúng tên trong loginKey
+                if login_key and k.startswith("p_") and em and re.sub(r"(\.t[0-9a-z]+)?@.*$", "", str(em).lower()).replace(".", ",") != login_key:
+                    continue
                 if isinstance(em, str) and re.match(r"^[a-z0-9._-]+@hni23[.]local$", em, re.I):
                     return 200, {"ok": True, "email": em, **({"aliasKey": k} if login_key else {}), **extra}
             return 200, {"ok": False, "error": "ALIAS_NOT_FOUND", **extra}
@@ -1878,8 +1879,8 @@ def _dispatch_mock_gateway_post(
             em = str(body.get("email") or "").strip().lower()
             pw = str(body.get("password") or "")
             must_change = body.get("mustChangePw", True) is not False
-            if "@" not in em or len(pw) < 6:
-                return 400, {"ok": False, "error": "INVALID_INPUT", "message": "Email hoặc mật khẩu (<6 ký tự) không hợp lệ."}
+            if "@" not in em or len(pw) < 8:
+                return 400, {"ok": False, "error": "INVALID_INPUT", "message": "Email hoặc mật khẩu (<8 ký tự) không hợp lệ."}
             reclaimed = False
             if em in ns_obj.users_by_email:
                 existing_uid = ns_obj.users_by_email[em]
@@ -1907,8 +1908,8 @@ def _dispatch_mock_gateway_post(
             must_change = body.get("mustChangePw", True) is not False
             if not target_uid or target_uid not in ns_obj.users_by_uid or not ns_obj._user_role_raw(store_id, target_uid):
                 return 404, {"ok": False, "error": "TARGET_NOT_IN_STORE", "message": "Không tìm thấy tài khoản trong cửa hàng."}
-            if len(new_pw) < 6:
-                return 400, {"ok": False, "error": "WEAK_PASSWORD", "message": "Mật khẩu mới tối thiểu 6 ký tự."}
+            if len(new_pw) < 8:
+                return 400, {"ok": False, "error": "WEAK_PASSWORD", "message": "Mật khẩu mới tối thiểu 8 ký tự."}
             ns_obj.users_by_uid[target_uid]["password"] = new_pw
             if must_change:
                 ns_obj.seed_tree(f"stores/{store_id}/mustChangePw/{target_uid}", True)

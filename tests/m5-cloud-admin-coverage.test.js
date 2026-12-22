@@ -723,13 +723,13 @@ test("M5-EDGE-CLOUD-ADMIN: login gate, signOut, gateway errors, audit filters, r
     sb.document.getElementById("ccpCurrentPw").value = "";
     await sb.submitCloudChangePw();
     assert.ok(sb.document.getElementById("ccpErr").textContent.includes("hiện tại"));
-    sb.document.getElementById("ccpCurrentPw").value = "OldPass";
-    sb.document.getElementById("ccpNewPw").value = "123";
-    sb.document.getElementById("ccpNewPw2").value = "123";
+    sb.document.getElementById("ccpCurrentPw").value = "OldPass12";
+    sb.document.getElementById("ccpNewPw").value = "Abc1234";
+    sb.document.getElementById("ccpNewPw2").value = "Abc1234";
     await sb.submitCloudChangePw();
-    assert.ok(sb.document.getElementById("ccpErr").textContent.includes("6 ký tự"));
-    sb.document.getElementById("ccpNewPw").value = "OldPass";
-    sb.document.getElementById("ccpNewPw2").value = "OldPass";
+    assert.ok(sb.document.getElementById("ccpErr").textContent.includes("8 ký tự"));
+    sb.document.getElementById("ccpNewPw").value = "OldPass12";
+    sb.document.getElementById("ccpNewPw2").value = "OldPass12";
     await sb.submitCloudChangePw();
     assert.ok(sb.document.getElementById("ccpErr").textContent.includes("khác"));
 
@@ -739,9 +739,9 @@ test("M5-EDGE-CLOUD-ADMIN: login gate, signOut, gateway errors, audit filters, r
       await sb.regionCreateAccountFromUI();
       assert.ok(edgeAlerts.some(a => a.includes("Tên đăng nhập 3–30")));
       sb.document.getElementById("rrNewUser").value = "nv.valid";
-      sb.document.getElementById("rrNewPw").value = "12";
+      sb.document.getElementById("rrNewPw").value = "Abc1234";
       await sb.regionCreateAccountFromUI();
-      assert.ok(edgeAlerts.some(a => a.includes("tối thiểu 6 ký tự")));
+      assert.ok(edgeAlerts.some(a => a.includes("tối thiểu 8 ký tự")));
 
       sb.document.getElementById("rrUidInput").value = "bad";
       await sb.regionGrantRoleFromUI();
@@ -839,9 +839,9 @@ test("M5-BRANCH-ADMIN-CLOUD: 09b-gateway-ui, 04b-audit-modals, 05b-roles-ui & 02
     await sb.submitRegionDirectResetPw();
     assert.ok(sb.document.getElementById("rrResetPwErr").textContent.includes("Thiếu UID"));
     sb.document.getElementById("rrResetTargetUid").value = "u1";
-    sb.document.getElementById("rrResetNewPw").value = "12";
+    sb.document.getElementById("rrResetNewPw").value = "Abc1234";
     await sb.submitRegionDirectResetPw();
-    assert.ok(sb.document.getElementById("rrResetPwErr").textContent.includes("6 ký tự"));
+    assert.ok(sb.document.getElementById("rrResetPwErr").textContent.includes("8 ký tự"));
     sb.document.getElementById("rrResetNewPw").value = "ValidPw99";
     sb.fetch = async () => ({ ok: false, status: 500, async json() { return { ok: false, message: "reset err" }; } });
     try {
