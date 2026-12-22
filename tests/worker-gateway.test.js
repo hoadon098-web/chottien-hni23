@@ -3608,6 +3608,32 @@ describe("M2 Parity: worker/src/index.js khớp worker/hni23-gateway.js", () => 
 });
 
 describe("Audit Remediation: Worker security, backup, mergeCronDay, token cache & webhook rollback", () => {
+  it("resolve-alias V23.0: loginKey dò cả 3 kiểu khóa trong 1 yêu cầu, h_ do Gateway tự băm, giới hạn tần suất theo tên đăng nhập", async () => {
+    const { createHash } = require("node:crypto");
+    const hOf = (u) => "h_" + createHash("sha256").update(`hni23_alias_v1|HNI23|${u}`).digest("hex").slice(0, 32);
+    const p = (c) => "p_" + c.repeat(40);
+    const mock = createMockBackend({ stores: { hni23: { loginAlias: {
+      [p("a")]: { email: "an.t1@hni23.local", at: 1 },
+      [hOf("nv,an")]: { email: "an.cu@hni23.local", at: 1 },
+      [hOf("nv,hoa")]: { email: "hoa.t1@hni23.local", at: 1 },
+      "nv,linh": { email: "linh.t1@hni23.local", at: 1 }
+    } } } });
+    const deps = { fetch: mock.mockFetch, now: () => 1700000000000 };
+    const env = makeEnv({ ALIAS_RATE_LIMIT_MAX: "50", ALIAS_KEY_RATE_LIMIT_MAX: "3" });
+    const call = async (aliasKey, loginKey) => {
+      const r = await gw.handleGatewayRequest(postJson("/api/auth/resolve-alias", { storeId: "hni23", aliasKey, loginKey }), env, null, deps);
+      return { status: r.status, body: await r.json() };
+    };
+    assert.deepEqual((await call(p("a"), "nv,an")).body, { ok: true, email: "an.t1@hni23.local", aliasKey: p("a"), all: true }, "khóa p_ được ưu tiên");
+    assert.deepEqual((await call(p("b"), "nv,hoa")).body, { ok: true, email: "hoa.t1@hni23.local", aliasKey: hOf("nv,hoa"), all: true });
+    assert.deepEqual((await call(p("b"), "nv,linh")).body, { ok: true, email: "linh.t1@hni23.local", aliasKey: "nv,linh", all: true });
+    assert.deepEqual((await call(p("b"), "khong,co")).body, { ok: false, error: "ALIAS_NOT_FOUND", all: true });
+    for (const bad of ["../roles", "a", ["nv,an"], 5]) assert.equal((await call(p("b"), bad)).status, 400, String(bad));
+    // đổi khóa p_ liên tục vẫn bị chặn theo tên đăng nhập
+    await call(p("c"), "nv,linh"); await call(p("d"), "nv,linh");
+    assert.equal((await call(p("e"), "nv,linh")).status, 429);
+  });
+
   it("resolve-alias: chặn bypass rate-limit theo storeId giả, kiểm tra ALLOWED_STORE_IDS & không tạo aliasRate rác trên RTDB", async () => {
     const mock = createMockBackend({
       stores: {

@@ -1,9 +1,9 @@
 import { getCloudAppCheckSiteKey, getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
-import { swallow } from "../core/diag.js";
+import { lsGet, lsRemove, lsSet, swallow } from "../core/diag.js";
 import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
-import { CLOUD_ROLES_STORAGE_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN } from "../pure/app-keys.js";
+import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, sha256Hex } from "../pure/password-hash.js";
 import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { acctWatchKickRef, acctWatchRoleRef, sessionLoginPwForAlias, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/undo-auth-admin.js";
@@ -43,18 +43,26 @@ export function loginAliasPwKey(u, pw, storeIdOpt) {
   const sid = String(storeIdOpt || (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function" ? getCloudStoreId(getSavedCloudConfig()) : "HNI23") || "HNI23").trim().toUpperCase() || "HNI23";
   return "p_" + deriveStretchedHashV2("hni23_alias_v2", cleanU + "|" + String(pw), sid).slice(3, 43);
 }
-export async function resolveAliasViaGateway(gwBase, storeId, aliasKey) {
+/**
+ * @param {string} gwBase
+ * @param {string} storeId
+ * @param {string} aliasKey
+ * @param {string} [loginKey] V23.0: tên đăng nhập dạng khóa; Gateway mới dò luôn mọi kiểu khóa trong 1 yêu cầu (trả `all: true`)
+ */
+export async function resolveAliasViaGateway(gwBase, storeId, aliasKey, loginKey) {
   const origin = (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "";
   const url = (gwBase.startsWith("/") ? (origin + gwBase) : gwBase) + "/api/auth/resolve-alias";
   const sendReq = async (forceAcRefresh) => {
     const headers = { "Content-Type": "application/json" };
     const acTok = (typeof getFirebaseAppCheckToken === "function") ? await getFirebaseAppCheckToken(!!forceAcRefresh) : "";
     if (acTok) headers["X-Firebase-AppCheck"] = acTok;
-    const res = await fetch(url, {
+    const req = fetch(url, {
       method: "POST",
       headers,
-      body: JSON.stringify({ storeId, aliasKey })
+      body: JSON.stringify(loginKey ? { storeId, aliasKey, loginKey } : { storeId, aliasKey })
     });
+    // Gateway không trả lời sau 5 giây -> coi như lỗi mạng, dò thẳng trên Firebase thay vì để người dùng chờ
+    const res = await Promise.race([req, new Promise((_, reject) => setTimeout(() => reject(new Error("GATEWAY_TIMEOUT")), 5000))]);
     const data = await res.json().catch(() => ({}));
     return { res, data };
   };
@@ -72,6 +80,24 @@ export async function resolveAliasViaGateway(gwBase, storeId, aliasKey) {
   if (!res.ok) throw new Error((data && data.message) || `Gateway HTTP ${res.status}`);
   return data;
 }
+// Địa chỉ Gateway dùng được lúc đăng nhập ("" = không có, dò thẳng trên Firebase).
+export function loginGatewayBase(cfg) {
+  const gwRaw = (cfg && cfg.gatewayUrl) || (typeof getGatewayPublicConfig === "function" ? getGatewayPublicConfig().gatewayUrl : "") || "";
+  const gwBase = (typeof normalizeGatewayUrl === "function") ? normalizeGatewayUrl(gwRaw) : "";
+  const hasHttpOrigin = typeof location !== "undefined" && (location.protocol === "http:" || location.protocol === "https:");
+  return gwBase && (!gwBase.startsWith("/") || hasHttpOrigin) ? gwBase : "";
+}
+// V23.0: 1 yêu cầu dò mọi kiểu khóa. Gateway bản cũ chỉ hiểu khóa đầu thì hỏi các khóa còn lại cùng lúc (trước đây 3 lượt nối đuôi).
+async function findAliasViaGateway(gwBase, storeId, candidates, loginKey) {
+  const [first, ...rest] = candidates;
+  if (!first) return null;
+  const res = await resolveAliasViaGateway(gwBase, storeId, first.key, loginKey);
+  if (res && res.ok) return { key: res.aliasKey || first.key, email: res.email };
+  if (res && res.all) return null;
+  const others = await Promise.all(rest.map(c => resolveAliasViaGateway(gwBase, storeId, c.key)));
+  const at = others.findIndex(r => r && r.ok);
+  return at >= 0 ? { key: rest[at].key, email: others[at].email } : null;
+}
 export async function resolveLoginEmail(v, pw) {
   const s = String(v || "").trim();
   if (!s || s.indexOf("@") >= 0) return { email: s, legacyKeys: [] };
@@ -88,38 +114,23 @@ export async function resolveLoginEmail(v, pw) {
     ...(hKey ? [{ key: hKey, legacy: true }] : []),
     ...(plainKey ? [{ key: plainKey, legacy: true }] : [])
   ];
-  const gwRaw = (cfg && cfg.gatewayUrl) || (typeof getGatewayPublicConfig === "function" ? getGatewayPublicConfig().gatewayUrl : "") || "";
-  const gwBase = (typeof normalizeGatewayUrl === "function") ? normalizeGatewayUrl(gwRaw) : "";
-  const hasHttpOrigin = typeof location !== "undefined" && (location.protocol === "http:" || location.protocol === "https:");
-  const canUseGw = !!(gwBase && (!gwBase.startsWith("/") || hasHttpOrigin));
-  if (canUseGw) {
-    let gwNetworkFailed = false;
-    for (const c of candidates) {
-      try {
-        const res = await resolveAliasViaGateway(gwBase, storeId, c.key);
-        if (res && res.ok && okEmail(res.email)) {
-          return c.legacy
-            ? { email: res.email, legacyKeys: [c.key], username: u }
-            : { email: res.email, legacyKeys: [] };
-        }
-      } catch (err) {
-        if (err && (err.status === 401 || err.status === 403 || err.status === 429)) throw err;
-        gwNetworkFailed = true;
-        break;
-      }
+  const found = (key, email) => (candidates.some(c => c.key === key && c.legacy)
+    ? { email, legacyKeys: [key], username: u }
+    : { email, legacyKeys: [] });
+  const gwBase = loginGatewayBase(cfg);
+  if (gwBase) {
+    try {
+      const hit = await findAliasViaGateway(gwBase, storeId, candidates, /^[a-z0-9,_-]{3,30}$/.test(plainKey) ? plainKey : "");
+      return hit && okEmail(hit.email) ? found(hit.key, hit.email) : { email: normalizeLoginId(u), legacyKeys: [] };
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403 || err.status === 429)) throw err;
     }
-    if (!gwNetworkFailed) return { email: normalizeLoginId(u), legacyKeys: [] };
   }
   try {
     if (fbDb) {
-      for (const c of candidates) {
-        const node = (await fbDb.ref(`stores/${storeId}/loginAlias/${c.key}`).once("value")).val();
-        if (okAlias(node)) {
-          return c.legacy
-            ? { email: node.email, legacyKeys: [c.key], username: u }
-            : { email: node.email, legacyKeys: [] };
-        }
-      }
+      const nodes = await Promise.all(candidates.map(async c => (await fbDb.ref(`stores/${storeId}/loginAlias/${c.key}`).once("value")).val()));
+      const at = nodes.findIndex(okAlias);
+      if (at >= 0) return found(candidates[at].key, nodes[at].email);
     }
   } catch (e) { swallow(e, "02-roles-login-session:167"); }
   return { email: normalizeLoginId(u), legacyKeys: [] };
@@ -230,9 +241,25 @@ export function clearSessionLoginPwForAlias() {
   clearPendingAliasKeyForForceChange();
 }
 // đăng nhập bằng tên: thử @hni23.vn trước, sai thì thử tài khoản cũ @hni23.local
+function readDirectLoginIds() {
+  try { const a = JSON.parse(lsGet(DIRECT_LOGIN_IDS_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+// Tài khoản bị từ chối quyền (vd Admin đã chuyển sang tài khoản mã tạm): lần sau dò lại từ đầu.
+export function forgetDirectLoginIds() { lsRemove(DIRECT_LOGIN_IDS_KEY); }
 export async function signInWithLoginId(v, pw) {
   clearSessionLoginPwForAlias();
   const s = String(v || "").trim();
+  // V23.0: máy này từng vào bằng email mặc định của tên này -> thử thẳng, sai thì mới dò mã tạm như thường
+  const idKey = s.indexOf("@") >= 0 ? "" : loginAliasHashKey(s);
+  if (idKey && readDirectLoginIds().includes(idKey)) {
+    try {
+      const direct = await fbAuth.signInWithEmailAndPassword(normalizeLoginId(s), pw);
+      setSessionLoginPwForAlias(pw);
+      return direct;
+    } catch (err) {
+      if (!/invalid-credential|user-not-found|wrong-password|invalid-login-credentials/.test(String(err && err.code))) throw err;
+    }
+  }
   const res = await resolveLoginEmail(s, pw);
   const first = res.email;
   let cred;
@@ -250,6 +277,7 @@ export async function signInWithLoginId(v, pw) {
     } catch { throw err; }
   }
   setSessionLoginPwForAlias(pw);
+  if (idKey && first === normalizeLoginId(s)) lsSet(DIRECT_LOGIN_IDS_KEY, JSON.stringify([idKey, ...readDirectLoginIds().filter(k => k !== idKey)].slice(0, 30)));
   const aliasBase = aliasLoginBaseName(cred?.user?.email || first);
   if (aliasBase && cred?.user?.uid) {
     const storeId = getCloudStoreId(getSavedCloudConfig());

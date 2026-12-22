@@ -207,4 +207,6 @@ export const HNI_PWA_FILES = ["index.html", "sw.js", "manifest.webmanifest", "ic
 
 // Công cụ tờ rơi (src/toroi/host.js): tờ rơi đang làm, và mẫu tiêu đề / dòng quảng cáo đồng bộ Cloud.
 // Bản sao khóa mẫu tờ rơi cho đồng bộ Cloud; src/toroi/host.js (script riêng) giữ TOROI_PRESETS_KEY cùng giá trị.
+/** V23.0: các tên đăng nhập (đã băm) từng vào được bằng email mặc định trên máy này, lần sau khỏi dò mã tạm. */
+export const DIRECT_LOGIN_IDS_KEY = "hni23_direct_login_ids_v1";
 export const TOROI_PRESETS_STORAGE_KEY = "hni23_toroi_presets_v1";

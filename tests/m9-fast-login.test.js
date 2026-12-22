@@ -173,3 +173,51 @@ test("V22.5: khung đăng nhập popup của Google được báo 'không có' n
   sb.$eval(`window.gapi.load("gapi.iframes", window.__opts)`);
   assert.equal(timedOut, true);
 });
+
+test("V23.0: dò tên đăng nhập chỉ 1 yêu cầu Gateway; không có Gateway thì đọc 3 khóa cùng lúc", async (t) => {
+  const { sb, fb } = setup(t, { extraCfg: { gatewayUrl: "https://gw.example.workers.dev" } });
+  sb.$eval(`location = { protocol: "https:", hostname: "x.vn", origin: "https://x.vn", href: "https://x.vn/" };`);
+  const sent = [];
+  sb.__reply = {};
+  sb.fetch = async (url, o) => { sent.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => sb.__reply }; };
+  sb.__reply = { ok: false, error: "ALIAS_NOT_FOUND", all: true };
+  assert.equal((await sb.resolveLoginEmail("nv.an", "Pw12345")).email, sb.normalizeLoginId("nv.an"));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].loginKey, "nv,an");
+  assert.match(sent[0].aliasKey, /^p_/);
+
+  // khóa kiểu cũ -> báo lại để chuyển sang khóa gắn mật khẩu
+  const hKey = sb.loginAliasHashKey("nv.an", "HNI23");
+  sb.__reply = { ok: true, email: "nv.an.t1@hni23.local", aliasKey: hKey, all: true };
+  assert.deepEqual([...(await sb.resolveLoginEmail("nv.an", "Pw12345")).legacyKeys], [hKey]);
+
+  // không có Gateway: 3 lượt đọc bắt đầu cùng lúc
+  sb.loginGatewayBase = () => "";
+  sb.$eval(`loginGatewayBase = () => "";`);
+  let inFlight = 0, peak = 0;
+  const realRef = fb.ref;
+  fb.ref = (p) => { const r = realRef(p); if (p.includes("loginAlias")) r.once = async () => { peak = Math.max(peak, ++inFlight); await wait(5); inFlight--; return { val: () => null }; }; return r; };
+  await sb.resolveLoginEmail("nv.an", "Pw12345");
+  assert.equal(peak, 3);
+});
+
+test("V23.0: máy đã từng vào bằng tên này thì đăng nhập thẳng; mật khẩu sai hoặc bị từ chối quyền thì dò lại", async (t) => {
+  const { sb } = setup(t);
+  const looked = [], tried = [];
+  sb.__look = (u) => looked.push(u);
+  sb.__try = (em, pw) => { tried.push(em); if (pw !== "Dung123") throw Object.assign(new Error("x"), { code: "auth/invalid-credential" }); return { user: { uid: "u1", email: em } }; };
+  sb.$eval(`
+    resolveLoginEmail = async (u) => { window.__look(u); return { email: normalizeLoginId(u), legacyKeys: [] }; };
+    fbAuth = { signInWithEmailAndPassword: async (em, pw) => window.__try(em, pw) };
+  `);
+  await sb.signInWithLoginId("nv.an", "Dung123");
+  assert.equal(looked.length, 1);
+  await sb.signInWithLoginId("nv.an", "Dung123");
+  assert.equal(looked.length, 1, "lần sau không dò nữa");
+  await assert.rejects(() => sb.signInWithLoginId("nv.an", "Sai999"));
+  assert.equal(looked.length, 2, "sai mật khẩu -> dò mã tạm như thường");
+  assert.equal(String(sb.localStorage.getItem("hni23_direct_login_ids_v1")).includes("nv.an"), false, "không lưu tên đăng nhập dạng chữ");
+  sb.forgetDirectLoginIds();
+  await sb.signInWithLoginId("nv.an", "Dung123");
+  assert.equal(looked.length, 3);
+});
