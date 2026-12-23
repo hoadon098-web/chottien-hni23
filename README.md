@@ -125,6 +125,7 @@ Bản vá các lỗi im lặng và giao diện (không đổi dữ liệu, khôn
 - **Sao lưu đêm lên R2 bật sẵn** khi deploy Gateway (trước phải đặt biến `R2_BACKUP`). Gắn R2 không được thì Gateway vẫn deploy và CI hiện cảnh báo.
 - **CI chạy đủ bộ E2E trên mỗi PR** thay vì chỉ các bài chính.
 - **Giao diện:** hộp thoại nhỏ (đổi mật khẩu, mã nhân viên, cài đặt tháng) không còn giãn hết màn hình. Nút Khóa không rớt dòng ở màn Kiểm tra 31 ngày. Chữ "Tải HĐ 098" không bị cắt. Các biểu tượng hiện ô trống trên Windows cũ đổi sang SVG. Chữ trong ô chọn căn trái.
+- **App Check:** sửa `appCheckSiteKey` về đúng khóa trang web trong Google Cloud. Khóa cũ bị Google báo không hợp lệ nên chưa thiết bị nào có App Check. Vẫn ở chế độ theo dõi; khóa đăng ký trong Firebase Console → App Check phải trùng khóa này.
 - Unit test mới: `tests/m25-silent-failures.test.js`.
 
 ## Điểm mới V23.3
