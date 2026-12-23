@@ -293,7 +293,7 @@ export async function sendManualEndOfDayNotification(optDayNum) {
     });
     if (res && res.ok) {
       if (msgEl) { msgEl.style.color = "#15803d"; msgEl.textContent = `✅ Đã gửi báo cáo Ngày ${dayN}/${currentMonth} thành công!`; }
-      showQuickToast(`📤 Đã gửi báo cáo Ngày ${dayN}/${currentMonth} qua Telegram / Zalo!`);
+      showQuickToast(`✈ Đã gửi báo cáo Ngày ${dayN}/${currentMonth} qua Telegram / Zalo!`);
     } else {
       throw new Error((res && res.message) || "Chưa gửi được báo cáo.");
     }

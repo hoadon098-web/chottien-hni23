@@ -359,7 +359,7 @@ export function maybeTriggerAutoEodOnLock(dayNum, opts) {
     dedupeKey,
     force: o.sendEodOverride === true
   }).then(res => {
-    if (res && res.ok && !res.deduped) showQuickToast("📤 Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
+    if (res && res.ok && !res.deduped) showQuickToast("✈ Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
   }).catch(e => {
     console.warn("Báo cáo cuối ngày chưa gửi được:", e && e.message ? e.message : e);
   });

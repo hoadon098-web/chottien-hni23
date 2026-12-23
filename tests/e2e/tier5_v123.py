@@ -113,14 +113,15 @@ def t5_02(h: HNI23Harness) -> None:
         s.page.wait_for_timeout(400)
         st2 = s.page.evaluate(_JS_GUARD_STATUSES)
         assert st2[5] == "ok" and st2[6] == "ok", st2
-        assert "err" not in st2, st2
+        # V23.3: thiếu 300.000đ tiền mặt -> mục 8 (chia mệnh giá MB) vẫn đỏ vì chênh từ 100.000đ
+        assert [i for i, x in enumerate(st2) if x == "err"] == [7], st2
         force_lbl = s.page.locator("#btnPreLockConfirmForce").inner_text()
-        assert "lỗi" not in force_lbl and "lưu ý" in force_lbl, force_lbl
+        assert "1 lỗi" in force_lbl and "lưu ý" in force_lbl, force_lbl
 
         # Vẫn khóa: nhật ký ngày ghi rõ số cảnh báo bị bỏ qua
         s.page.locator("#btnPreLockConfirmForce").click()
         s.page.locator("button:has-text('Đã khóa ngày')").wait_for(state="visible", timeout=4000)
-        warn_n = sum(1 for x in st2 if x == "warn")
+        warn_n = sum(1 for x in st2 if x != "ok")
         assert any(f"bỏ qua {warn_n} cảnh báo" in m for m in _day_log_msgs(s, 3)), _day_log_msgs(s, 3)
         s.assert_no_runtime_errors()
     finally:

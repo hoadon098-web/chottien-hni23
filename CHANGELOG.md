@@ -2,6 +2,17 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V23.0
+
+Bản tăng tốc lúc bấm Đăng nhập (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Dò tên đăng nhập trong 1 yêu cầu:** trước đây app hỏi Gateway 3 lần nối đuôi nhau (khóa `p_`, `h_`, tên thường) rồi mới kiểm tra mật khẩu. Nay `POST /api/auth/resolve-alias` nhận thêm `loginKey`, Gateway tự dò cả 3 kiểu và tính giới hạn tần suất theo tên đăng nhập. Gateway bản cũ vẫn dùng được. Không có Gateway thì đọc 3 khóa trên Firebase cùng lúc.
+- **Máy từng đăng nhập bằng tên đó:** vào thẳng, không dò nữa (lưu tên đã băm, `hni23_direct_login_ids_v1`). Sai mật khẩu hoặc bị từ chối quyền thì dò lại như thường.
+- **Hiện form đăng nhập là mở sẵn kết nối dữ liệu** và xin sẵn mã App Check (khi có Gateway), nên bấm Đăng nhập không phải chờ hai việc này.
+- **Gateway không trả lời sau 5 giây** thì dò thẳng trên Firebase.
+- Hiệu ứng mở khóa rút từ 0,42 xuống 0,16 giây.
+- **Đo trên máy thử** (Firebase giả, trễ 60 ms mỗi lượt đọc, Gateway trả lời sau 600 ms), từ lúc bấm Đăng nhập tới khi vào bảng: Nhân viên 2,9 → 1,6 giây, lần sau trên cùng máy 0,8 giây; Quản lý 2,6 → 1,2 giây.
+
 ## Điểm mới V22.5
 
 Bản tăng tốc đăng nhập và tải lại trang (không đổi cách tính tiền, không đổi dữ liệu trên Cloud):
