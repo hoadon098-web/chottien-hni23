@@ -1,0 +1,84 @@
+    /* ==================== THIẾT KẾ THẺ NHÂN VIÊN MỤC II DỄ NHÌN, KHÔNG TRÙNG NHAU ==================== */
+    .staff-denom-card {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .staff-denom-card:hover {
+      box-shadow: 0 5px 14px rgba(15, 23, 42, 0.11);
+    }
+    .staff-card-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+    .staff-id-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .staff-num-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      border-radius: 7px;
+      color: #ffffff;
+      font-weight: 800;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    }
+    .staff-name-stack {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      text-align: left;
+    }
+    .staff-main-name {
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: 0.2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .staff-sub-meta {
+      color: #475569;
+      font-weight: 600;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .staff-amt-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .staff-total-pill {
+      border-radius: 6px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .staff-diff-tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .staff-denom-card table {
+      margin: 0;
+    }
+    .staff-denom-card table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .staff-denom-card tr.denom-has-val td {
+      background: #fefce8;
+    }
+

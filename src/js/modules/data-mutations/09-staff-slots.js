@@ -1,5 +1,5 @@
 // Đổi người / nghỉ ở cột Nhân viên, lịch sử đổi cột, cài đặt Nhân viên.
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -16,13 +16,14 @@ import { vnDateParts } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { hasStaffDayData, renderTabs } from "../render-views/02-render-views.js";
-import { cloudUser } from "../state/cloud-sync.js";
+import { cloudUser } from "../state/session.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { staffConfigUnlocked } from "../state/app-lock.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { auditLog, openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { openV751Modal } from "../core/dyn-modal.js";
+import { addDayActivityLog } from "../core/activity-log.js";
+import { auditLog } from "../core/audit-log.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
 
 // ĐỔI NGƯỜI giữa tháng (NV nghỉ / NV mới vào thay cùng STT). Trước đây sửa tên ở bảng Nhân sự
 // làm MỌI ngày trong tháng (kể cả ngày người cũ đã làm) đổi sang tên người mới: phiếu in, xuất Excel,

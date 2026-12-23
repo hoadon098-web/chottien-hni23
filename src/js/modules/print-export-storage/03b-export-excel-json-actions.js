@@ -1,6 +1,6 @@
 // @chunk export
 // Xuất Excel (.xls) và Xuất sao lưu JSON (tách từ 03-export-excel-json.js vào chunk-export).
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
@@ -19,7 +19,7 @@ import { vnDateParts } from "../pure/format-vn.js";
 import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
 import { getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
 import { syncedDirHandle } from "../state/device-files.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./00-export-core-helpers.js";
 import { xmlCell } from "./03-export-excel-json.js";
 import { buildFullSnapshot } from "../device-files/07-build-full-snapshot.js";

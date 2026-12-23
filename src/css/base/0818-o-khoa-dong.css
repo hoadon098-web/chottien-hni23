@@ -1,0 +1,15 @@
+    /* Ổ khóa động trên nút Khóa: file đang mở → càng khóa nhấc lên; rê chuột/bấm → đóng lại */
+    #btnLockNow { gap: 7px; }
+    #btnLockNow .lk-svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+    #btnLockNow .lk-hole { fill: currentColor; stroke: none; }
+    #btnLockNow .lk-shackle { transform-box: view-box; transform-origin: 16px 11px; transform: translateY(-3px) rotate(-14deg); transition: transform .28s cubic-bezier(.3,1.4,.5,1); }
+    #btnLockNow .lk-body { transition: fill .2s ease; }
+    body:not(.app-locked) #btnLockNow .lk-shackle { animation: lkOpen .7s cubic-bezier(.3,1.4,.5,1) .2s both; }
+    body #btnLockNow.nav-tool-btn:hover .lk-shackle, body #btnLockNow.nav-tool-btn:focus-visible .lk-shackle { animation: none; transform: translateY(0) rotate(0); }
+    #btnLockNow.lk-closing .lk-shackle { animation: lkClose .36s ease-in forwards !important; }
+    #btnLockNow.lk-closing .lk-body { fill: rgba(255,255,255,.22); }
+    body.app-just-unlocked #btnLockNow .lk-shackle { animation: lkOpen .8s cubic-bezier(.3,1.4,.5,1) .15s both; }
+    @keyframes lkOpen { 0% { transform: translateY(0) rotate(0); } 55% { transform: translateY(-4px) rotate(0); } 100% { transform: translateY(-3px) rotate(-14deg); } }
+    @keyframes lkClose { 0% { transform: translateY(-3px) rotate(-14deg); } 45% { transform: translateY(-4px) rotate(0); } 80% { transform: translateY(.6px) rotate(0); } 100% { transform: translateY(0) rotate(0); } }
+    @media (prefers-reduced-motion: reduce) { #btnLockNow .lk-shackle { animation: none; transition: none; } }
+

@@ -13,11 +13,11 @@ import { CLOUD_CONFLICT_SEEN_KEY } from "../pure/app-keys.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { describeDayCell, diffDayCells, formatDayCellValue, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudConflictRemoteList, cloudUser, fbDb, setCloudConflictRemoteList, needDb } from "../state/cloud-sync.js";
+import { cloudConflictRemoteList, fbDb, setCloudConflictRemoteList, needDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentTab, db } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
+import { displayLoginName } from "../pure/login-name.js";
+import { auditLog } from "../core/audit-log.js";
 import { getCloudConflictBackups } from "./03-conflict-backup.js";
 import { getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge, writeLocalConflictList } from "./12-conflict-history.js";
 

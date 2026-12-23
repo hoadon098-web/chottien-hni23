@@ -1,0 +1,38 @@
+    /* ==================== HOÀN THIỆN GIAO DIỆN ==================== */
+    /* Nút Hóa đơn 098 cạnh dòng DV 098 */
+    .dv098-label-wrap { justify-content: flex-start; gap: 6px 8px; }
+    .hd098-btn-group { align-items: stretch; flex-shrink: 0; }
+    .hd098-btn-group button, .hd098-empty { font-size: 12px; line-height: 1.2; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    .hd098-eye { color: #15803d; }
+    .hd098-empty { border-radius: 6px; font-weight: 600; }
+    @media (prefers-reduced-motion: reduce) { .hd098-blink { animation: none; } }
+    /* Bảng I cuộn ngang trong khung riêng: cột đầu & cột TỔNG dính sát mép, không lộ cột phía sau */
+    #sec1-card { overflow-x: visible; }
+    .sec1-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+    /* Huy hiệu BC CK DV tự xuống dòng gọn trong viền ở mọi độ phân giải */
+    .ckdv-ro-badge { white-space: normal; text-align: left; max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; }
+    /* Nút nổi (Nhận tiền / Xác nhận chốt) không đè lên cột TỔNG: chừa 1 làn bên phải trên máy tính */
+    @media (min-width: 900px) and (max-width: 1919px) { body.has-fab main#app { padding-right: 84px; } }
+    /* Ẩn nút nổi khi đang mở cửa sổ / bảng popup (tránh đè lên nút trong cửa sổ) */
+    body:has(.modal-backdrop.open) .staff-confirm-fab,
+    body:has(.modal-backdrop.open) #mgrSessionChip,
+    body:has(.modal-backdrop.open) #lateSubmitChip { display: none; }
+    /* khi mở menu (Tính năng / Nạp lẻ / In / Xóa) thì ẩn nút nổi để không che các mục cuối menu trên điện thoại */
+    body:has(.nav-dropdown-menu.open) .staff-confirm-fab,
+    body:has(.day-action-menu.open) .staff-confirm-fab,
+    body:has(.nav-dropdown-menu.open) #mgrSessionChip,
+    body:has(.day-action-menu.open) #mgrSessionChip,
+    body:has(.nav-dropdown-menu.open) #lateSubmitChip,
+    body:has(.day-action-menu.open) #lateSubmitChip { display: none; }
+    @media (max-width: 760px) {
+      body:has(.nav-dropdown-menu.open) #btnHdrBack,
+      body:has(.day-action-menu.open) #btnHdrBack { visibility: hidden; }
+    }
+    /* Thẻ nhân viên mục II: số tiền dài không tràn khỏi thẻ */
+    .staff-amt-right { min-width: 0; max-width: 100%; }
+    .staff-amt-right > div { flex-wrap: wrap; }
+    /* Nút Đóng ở góc cửa sổ không bị xuống 2 dòng trên điện thoại */
+    .modal > div:first-child > button, .modal > div:first-child > .btn-sm { white-space: nowrap; flex-shrink: 0; }
+    /* Nút bị vô hiệu hóa nhìn rõ là chưa bấm được */
+    .modal button:disabled, .card button:disabled { opacity: .5; cursor: not-allowed; filter: grayscale(.25); }
+

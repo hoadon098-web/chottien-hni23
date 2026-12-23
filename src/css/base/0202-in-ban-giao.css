@@ -1,0 +1,25 @@
+    /* ==================== IN BIÊN BẢN BÀN GIAO CA ==================== */
+
+    .handover-sheet-box {
+      border: 1px solid #94a3b8;
+      background: #fff;
+      padding: 16px 20px;
+      border-radius: 6px;
+      color: #000;
+      font-family: "Times New Roman", Times, serif;
+    }
+    .handover-sheet-box * {
+      font-family: "Times New Roman", Times, serif;
+    }
+    .handover-sheet-box table th,
+    .handover-sheet-box table td {
+      border: 1px solid #000 !important;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    .handover-sheet-box table th {
+      background: #f8fafc;
+      text-align: center;
+      font-weight: 700;
+    }
+

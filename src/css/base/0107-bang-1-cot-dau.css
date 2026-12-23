@@ -1,0 +1,27 @@
+    /* Cố định cột đầu tiên của bảng chốt tiền khi cuộn ngang */
+    #sec1-table th:first-child,
+    #sec1-table td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 5;
+      background: #fff;
+      box-shadow: 2px 0 4px rgba(15, 23, 42, 0.06);
+      width: 196px;
+      min-width: 174px;
+      max-width: 218px;
+      white-space: normal;
+      word-break: break-word;
+    }
+    #sec1-table th:first-child {
+      background: #f8fafc;
+      z-index: 6;
+    }
+    #sec1-table tr.row-sec td:first-child { background: #e2e8f0; }
+    #sec1-table tr.row-total td:first-child { background: #f1f5f9; }
+    #sec1-table tbody tr.row-highlight:hover td {
+      background-color: #dbeafe;
+    }
+    #sec1-table tbody tr.row-total:hover td {
+      background-color: #e2e8f0 !important;
+    }
+

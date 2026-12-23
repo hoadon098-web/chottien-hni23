@@ -32,7 +32,8 @@ Hàm "cửa" mà phần còn lại của app dùng thay cho việc ghi biến:
 | `02-firebase-sdk-session.js` | Nạp SDK Firebase, cách lưu phiên đăng nhập (máy dùng chung / cá nhân), dựng gói cấu hình bảo mật. |
 | `03-conflict-backup.js` | Bản "base" của gộp 3 chiều (lưu lại bản Cloud lần cuối máy đã thấy), sao lưu khi xung đột, nạp cấu hình bảo mật từ Cloud. |
 | `04-cloud-profile-file.js` | Xuất/nhập file cấu hình Cloud (mã hóa bằng PIN). |
-| `05-login-gate-signout.js` | Màn hình đăng nhập bắt buộc, đăng xuất, banner "có bản mới". |
+| `05b-reset-on-signout.js` | Đồng bộ tự dọn khi đăng xuất / đăng nhập lại (màn hình đăng nhập nằm ở `modules/session/`, V24.3). |
+| `05-app-version-notice.js`, `05-dismiss-cloud-version-banner.js` | Báo số phiên bản, banner "có bản mới". |
 | `06-remote-apply.js` | Áp 1 nhánh Cloud vào `db` của máy (meta, ngày, ô NV, phần dùng chung) và hẹn vẽ lại giao diện an toàn. |
 | `07-staff-projections.js` | Bản chiếu cho NV (`metaStaff`, `dayPublic`, `daySlots/$cột`) — Quản lý ghi, NV đọc. |
 | `08-staff-active-slot.js` | NV mở khóa cột: tải đầy đủ cột đó từ Cloud (`hydrateStaffSlotFromCloud`) rồi nghe thay đổi. |

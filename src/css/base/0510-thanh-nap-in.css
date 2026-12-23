@@ -1,0 +1,85 @@
+    /* Thanh tác vụ ngày gọn gàng: gộp Upload & In ấn thành 2 nút thả xuống tinh tế */
+    .upload-bar {
+      background: #ffffff;
+      border: 1px solid #d5dfec;
+      border-left: 4px solid #2563eb;
+      border-radius: 10px;
+      padding: 9px 13px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      gap: 8px;
+    }
+    .day-action-dd-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .day-action-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      left: 0;
+      min-width: 265px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+      padding: 5px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 115;
+    }
+    .day-action-menu.align-right {
+      left: auto;
+      right: 0;
+    }
+    .day-action-menu.open {
+      display: flex;
+      animation: lockCardEnter 0.14s ease-out both;
+    }
+    .day-dd-btn {
+      width: 100%;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .day-dd-btn:hover:not(:disabled) {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
+    .day-dd-btn small {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #64748b;
+    }
+    .day-toolbar-date {
+      font-size: 13px;
+      font-weight: 800;
+      color: #1e3a5f;
+      margin-right: 4px;
+    }
+    .day-checklist-bar {
+      padding: 6px 10px;
+      background: #f8fafc;
+      border-color: #dbe4f0;
+      margin-bottom: 10px;
+    }
+    .dd-item-highlight {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+    .ms-loadmore-bar {
+      padding: 10px;
+      text-align: center;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+    }
+

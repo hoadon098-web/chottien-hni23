@@ -12,10 +12,8 @@ import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { currentMonth, currentYear, dbDataRevision } from "../state/core.js";
 import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
-import { managerActAsStaffSlot, managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";
+import { managerActAsStaffSlot, managerPreviewStaffMode, staffSelfEditCtx } from "../state/session.js";
 import { getCkClaimantsMap } from "./00-reports-core-helpers.js";
-
-// ==================== POPUP CHI TIẾT CÁC KHOẢN THẺ & GÁN SANG NHÂN VIÊN KHÁC ====================
 
 // ==================== TÌM KIẾM GIAO DỊCH TOÀN THÁNG (SEARCH 31 NGÀY) ====================
 

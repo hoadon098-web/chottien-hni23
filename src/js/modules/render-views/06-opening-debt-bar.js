@@ -3,7 +3,8 @@ import { getPrevMonthClosingDebt, getPrevMonthRef } from "../core/prev-month-deb
 import { emitSignal } from "../core/signals.js";
 import { BANK_FIXED_HOLIDAYS } from "../pure/app-constants.js";
 import { fmt } from "../pure/format-vn.js";
-import { cloudAuthAttemptSeq, cloudLoadedMonths, cloudUser } from "../state/cloud-sync.js";
+import { cloudLoadedMonths } from "../state/cloud-sync.js";
+import { cloudAuthAttemptSeq, cloudUser } from "../state/session.js";
 import { currentMonth } from "../state/core.js";
 
 /** Tháng trước đã xin tải trong phiên đăng nhập này (mỗi tháng chỉ xin 1 lần). @type {Set<string>} */

@@ -1,0 +1,5 @@
+    /* Chế độ Tài khoản Nhân viên quầy: ẩn gọn các nút quản trị nhạy cảm */
+    body.role-staff-account .admin-only-ui {
+      display: none !important;
+    }
+

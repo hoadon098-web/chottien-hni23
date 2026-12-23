@@ -1,0 +1,80 @@
+    /* ==================== POPUP TÁCH RIÊNG: CÀI ĐẶT NHÂN SỰ (TRÁI) & TỔNG THÁNG (PHẢI) ==================== */
+    #summaryPopupBackdrop,
+    #staffPopupBackdrop {
+      z-index: 95;
+    }
+    #pwModal, #staffUnlockModal, #staffPwModal, #resetMonthPwModal {
+      z-index: 140;
+    }
+    #cloudActionPwModal {
+      z-index: 165;
+    }
+    #summaryPopupBackdrop.open {
+      display: flex !important;
+      justify-content: flex-start;
+      align-items: stretch;
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.48);
+    }
+    #staffPopupBackdrop.open {
+      display: flex !important;
+      justify-content: flex-end;
+      align-items: stretch;
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.48);
+    }
+    .summary-popup-drawer,
+    .staff-popup-drawer {
+      width: min(920px, 94vw);
+      max-width: 920px;
+      height: calc(100vh - 24px);
+      max-height: calc(100vh - 24px);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 18px;
+      margin: 0;
+    }
+    .staff-popup-drawer {
+      border-top: 4px solid #1d4ed8;
+    }
+    .summary-popup-drawer {
+      border-top: 4px solid #d97706;
+    }
+    .summary-popup-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .summary-popup-body {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .summary-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 8px;
+    }
+    .summary-kpi-item {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+    .summary-kpi-item .sk-lbl {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .summary-kpi-item .sk-val {
+      font-size: 15px;
+      font-weight: 800;
+      margin-top: 3px;
+      color: #0f172a;
+    }
+

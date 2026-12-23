@@ -1,6 +1,6 @@
 // V22.1: tách từ 07-clear-data.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: clearSingleStaffInDayObj, getDefaultDayNumForClearModal, closeClearDataModal
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnClockDay } from "../pure/format-vn.js";

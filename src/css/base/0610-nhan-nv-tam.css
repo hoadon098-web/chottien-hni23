@@ -1,0 +1,27 @@
+    .day-temp-staff-tag {
+      display: inline-block;
+      margin-left: 3px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      font-size: 11.5px;
+      font-weight: 800;
+      vertical-align: middle;
+    }
+
+    .qc-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .qc-pill.ok { color: #166534; }
+    .qc-pill.warn { background: #fef3c7; color: #92400e; }
+    .qc-pill.err { color: #b91c1c; }
+    .qc-pill.surplus { background: #d1fae5; color: #047857; }
+

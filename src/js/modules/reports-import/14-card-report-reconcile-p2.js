@@ -9,7 +9,7 @@ import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { cardRecData, setCardRecData } from "../state/reports-import.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { buildCardRecData, CARD_REC_CASES, CARD_REC_STATUS, cardRecDetailHtml, cardRecFilter, closeCardReconcileModal, computeCardReconcileForCurrentMonth, ensureCardReconcileModalEl, parseCardPaymentReportMulti } from "./14-card-report-reconcile.js";
 

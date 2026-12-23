@@ -1,0 +1,40 @@
+<!-- Popup Bảng Lịch Ngày / Tháng / Năm (1 → 31) -->
+<div class="modal-backdrop no-print" id="calendarNavModal" data-act-click="@self closeCalendarNavModal()">
+  <div class="modal u-mw-520px">
+    <div class="u-d-flex_jc-space-between-c5f3">
+      <h3 class="u-m-0_c-primary"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Chọn ngày chốt tiền</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeCalendarNavModal()">✕ Đóng</button>
+    </div>
+
+    <div class="cal-header-controls">
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="shiftCalMonth(-1)">◀ Tháng trước</button>
+      <div class="u-d-flex_ai-center_g-6px">
+        <label for="calSelMonth" class="u-fw-600">Tháng:</label>
+        <select id="calSelMonth" class="u-w-62px" data-act-change="onCalMonthYearChange()"></select>
+        <label for="calInpYear" class="u-fw-600">Năm:</label>
+        <input type="number" id="calInpYear" class="u-w-74px_ta-center" data-act-change="onCalMonthYearChange()">
+      </div>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="shiftCalMonth(1)">Tháng sau ▶</button>
+    </div>
+
+    <div class="cal-grid" id="calGridContainer"></div>
+
+    <div class="cal-legend">
+      <span class="fs-min12"><i class="cal-dot u-b-primary_bc-primary"></i> Đang xem</span>
+      <span class="fs-min12"><i class="cal-dot u-b-dcfce7_bc-86efac"></i> Đã khóa ngày (<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>)</span>
+      <span class="fs-min12"><i class="cal-dot u-b-fffbeb_bc-fcd34d"></i> Cuối tuần / Lễ</span>
+    </div>
+
+    <div class="modal-footer u-jc-space-between_mt-12px">
+      <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="jumpToToday()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>Hôm nay</button>
+      <div class="u-d-flex_g-6px_fw-wrap">
+        <button type="button" class="btn-blue btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); openStaffSettingsPopup()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Nhân sự</button>
+        <button type="button" class="btn-amber btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); openSummaryPopup()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg>Tổng tháng</button>
+        <button type="button" class="btn-dark btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); switchTab('audit')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-ok"><circle cx="12" cy="12" r="9.5"></circle><path d="m8 12.5 2.8 2.8L16.5 9.5"></path></svg>Kiểm tra 31N</button>
+        <button type="button" class="btn-green btn-sm admin-only-ui fs-min12" data-act-click="closeCalendarNavModal(); switchTab('merge')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"></path><path d="M3.3 7 12 12l8.7-5M12 22V12"></path></svg>Nộp gộp</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+

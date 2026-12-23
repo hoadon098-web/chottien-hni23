@@ -7,8 +7,8 @@ import { CARD_RULES } from "../pure/app-constants.js";
 import { containsWholeWord, normalizeStr, scanDelimitedQuotes, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { setSmartUploadTargetDay } from "../state/reports-import.js";
-import { openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { openV751Modal } from "../core/dyn-modal.js";
+import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
 import { parseSpreadsheetMLToTSV, parseXlsxToTSV } from "./01-upload-parse-files-p2.js";
 
 // ==================== NẠP TỰ ĐỘNG ĐA FILE 1 CHẠM (TỰ NHẬN DIỆN 4 LOẠI BÁO CÁO) ====================

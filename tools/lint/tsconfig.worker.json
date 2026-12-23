@@ -18,6 +18,7 @@
   },
   "include": [
     "../../worker/src/**/*.js",
-    "types/worker.d.ts"
+    "types/worker.d.ts",
+    "types/data.d.ts"
   ]
 }

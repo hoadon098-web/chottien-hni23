@@ -1,0 +1,54 @@
+    input.staff-locked {
+      background: #e2e8f0;
+      color: #475569;
+      cursor: not-allowed;
+      font-weight: 500;
+    }
+
+    .day-locked-banner {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .day-readonly input:disabled,
+    .day-readonly select:disabled {
+      background: #f1f5f9;
+      color: #334155 !important;
+      cursor: not-allowed;
+      border-color: #e2e8f0;
+    }
+    .day-readonly button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .tab-btn.locked-day {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+    .tab-btn.locked-day.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-detail-badge {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border: 1px solid #93c5fd;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-detail-badge:hover {
+      background: #bfdbfe;
+    }
+

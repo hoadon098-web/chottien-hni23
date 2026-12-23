@@ -4,28 +4,11 @@ import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
-import { uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
-import { showQuickToast } from "../core/ui-toast.js";
+import { uiConfirm } from "../core/ui-dialogs.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { parseCalcDisplayToRaw } from "./05-money-calc-input.js";
 
-/** @param {string} text */
-export async function fallbackCopyText(text) {
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand("copy");
-    showQuickToast("📋 Đã copy vào bộ nhớ tạm.");
-  } catch {
-    (await uiPrompt("Copy nội dung bên dưới:", text));
-  }
-  document.body.removeChild(ta);
-}
 
 /** @param {number} day @param {string} field @param {HTMLElement} el */
 export async function requestEditAutoDebt(day, field, el) {

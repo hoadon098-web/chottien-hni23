@@ -7,8 +7,8 @@ import { extractDayForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { cleanupStaffSlotsAfterLock } from "../undo-auth-admin/04-late-submits-audit-backup.js";
+import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
+import { cleanupStaffSlotsAfterLock } from "../admin/04-late-submits-audit-backup.js";
 import { recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 

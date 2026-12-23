@@ -615,7 +615,7 @@ function loadM1Sandbox() {
   docOwner.body = bodyEl;
 
   // Seed live DOM tree from src/html/body.html
-  const bodyHtml = fs.readFileSync(path.join(ROOT, "src/html/body.html"), "utf8");
+  const bodyHtml = require("./src-files.js").readBodyHtml(ROOT);
   bodyEl.innerHTML = bodyHtml;
 
   docOwner.getElementById = (id) => elById.get(String(id || "")) || null;

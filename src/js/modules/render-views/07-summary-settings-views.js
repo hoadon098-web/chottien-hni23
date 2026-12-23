@@ -1,5 +1,5 @@
 // Tổng hợp tháng, cài đặt Nhân viên/tháng, hỏi lại nhân sự khi sang tháng mới.
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
@@ -13,7 +13,7 @@ import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { staffConfigUnlocked } from "../state/app-lock.js";
 import { setSummaryRangeSel, summaryRangeSel } from "../state/render.js";
-import { hasFullManagerPrivilege, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
+import { hasFullManagerPrivilege, isManagerSessionActive } from "../core/manager-guard.js";
 
 // ==================== CẢNH BÁO CHÊNH LỆCH + BIỂU ĐỒ THÁNG ====================
 /** @param {HniDayCalc} c @param {boolean} dayHas */

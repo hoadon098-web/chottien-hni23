@@ -1,0 +1,40 @@
+    .f11-screen-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1.5px solid #e2e8f0;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+    .f11-screen-head * {
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+    .f11-screen-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.25px;
+    }
+    .f11-screen-badge.is-bm {
+      background: #dbeafe;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+    }
+    .f11-screen-badge.is-dv {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+    .f11-screen-hint {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+

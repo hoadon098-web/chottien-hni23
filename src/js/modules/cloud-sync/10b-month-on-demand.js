@@ -5,9 +5,9 @@ import { emitSignal, onSignal } from "../core/signals.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudAuthAttemptSeq, cloudLoadedMonths, cloudMergeHolds, cloudPushInFlight, cloudPushPromise, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudLoadedMonths, cloudMergeHolds, cloudPushInFlight, cloudPushPromise, fbDb } from "../state/cloud-sync.js";
+import { cloudAuthAttemptSeq, cloudUser, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { applyCloudBranchesToLocal } from "./10-pull-auth-p2.js";
 import { readCloudMonths } from "./10-pull-auth.js";
 

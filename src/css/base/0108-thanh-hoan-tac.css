@@ -1,0 +1,17 @@
+    /* Banner hoàn tác (Undo) sau khi nạp báo cáo */
+    .undo-banner {
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+

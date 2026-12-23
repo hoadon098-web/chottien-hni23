@@ -1,7 +1,7 @@
 // @chunk reports
 // Nạp báo cáo (tách từ 06-import-commit.js, V18.4): ghi số đã nạp vào ngày (commitImportPayload), cộng NV
 // phát sinh, ghi dòng BCCS / thẻ, xử lý thẻ trùng bị bỏ và chuyển giải trình thẻ sang mã thẻ mới.
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { showQuickToast } from "../core/ui-toast.js";

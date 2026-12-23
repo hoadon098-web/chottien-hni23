@@ -1,13 +1,15 @@
-import { getCloudBaseStorageKey, safeStorageSet } from "../core/cloud-config.js";
+import { getCloudBaseStorageKey } from "../core/cloud-config.js";
 import { lsGet, swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
-import { CLOUD_CLIENT_ID, CLOUD_CONFLICT_STORAGE_KEY, META_PSEUDO_BASE_KEY } from "../pure/app-keys.js";
+import { CLOUD_CLIENT_ID, CLOUD_CONFLICT_STORAGE_KEY } from "../pure/app-keys.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { cloudLastSyncedMap, cloudPersistedEqDbKeys, setCloudBaseMapLoadedOnce } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getRecentlyResetMetaBase, readPendingResetMetaBaselines } from "./01-cloud-config-core.js";
+import { managerPreviewStaffMode } from "../state/session.js";
+import { getRecentlyResetMetaBase } from "./01-cloud-config-core.js";
+import { readPendingResetMetaBaselines } from "../core/cloud-pending.js";
+import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { addPendingDirtyMetaMonth, buildInheritedMetaBaselineForMonth, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
 import { applyParsedCloudBaseMap } from "./03-apply-parsed-cloud-base-map.js";
 
@@ -20,26 +22,6 @@ export function getCloudConflictBackups() {
   } catch { return []; }
 }
 
-export function getMetaPseudoBaseMap() {
-  try { const o = JSON.parse(lsGet(META_PSEUDO_BASE_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
-  catch { return {}; }
-}
-/**
- * @param {string} mk
- */
-export function getMetaPseudoBase(mk) {
-  const v = getMetaPseudoBaseMap()[mk];
-  return typeof v === "string" ? v : null;
-}
-/**
- * @param {string | number} mk
- * @param {string | null} str
- */
-export function setMetaPseudoBase(mk, str) {
-  const map = getMetaPseudoBaseMap();
-  if (str) map[mk] = str; else delete map[mk];
-  safeStorageSet(META_PSEUDO_BASE_KEY, JSON.stringify(map));
-}
 
 /**
  * @param {string} payloadStr

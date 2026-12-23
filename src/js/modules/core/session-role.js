@@ -1,7 +1,6 @@
 // V22.1: tách từ 02-roles-login-session.js, 06-staff-code-unlock.js, 07-act-as-staff.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: getCloudRole, isPinnedPersonalStaffAccount, isStaffAccountWithoutSlot, isRealStaffAccount, isStaffCloudAccount, isManagerActingAsStaff
-import { cloudUser } from "../state/cloud-sync.js";
-import { cloudServerRole, cloudStaffPinnedSlot, cloudStaffPinnedSlotKnown, managerActAsStaffSlot, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { cloudServerRole, cloudStaffPinnedSlot, cloudStaffPinnedSlotKnown, cloudUser, managerActAsStaffSlot, managerPreviewStaffMode } from "../state/session.js";
 
 export function getCloudRole() {
   if (!cloudUser || !cloudUser.email) return "local";

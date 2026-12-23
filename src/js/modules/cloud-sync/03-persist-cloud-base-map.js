@@ -13,7 +13,8 @@ import { CLOUD_BASE_EQ_DB_MARKER, CLOUD_CONFLICT_STORAGE_KEY } from "../pure/app
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { cloudAppCheckActivatedKey, cloudBaseMapLoadedOnce, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudLastSyncedMap, cloudPersistedEqDbKeys, cloudUser, fbActiveConfigKey, fbApp, fbAuthUnsubscribe, setCloudAppCheckActivatedKey, setCloudLastSyncedMap, setFbActiveConfigKey, setFbApp, setFbAuth, setFbAuthUnsubscribe, setFbDb, needApp } from "../state/cloud-sync.js";
+import { cloudAppCheckActivatedKey, cloudBaseMapLoadedOnce, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudLastSyncedMap, cloudPersistedEqDbKeys, fbActiveConfigKey, fbApp, fbAuthUnsubscribe, setCloudAppCheckActivatedKey, setCloudLastSyncedMap, setFbActiveConfigKey, setFbApp, setFbAuth, setFbAuthUnsubscribe, setFbDb, needApp } from "../state/cloud-sync.js";
+import { cloudUser } from "../state/session.js";
 import { db } from "../state/core.js";
 import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, ensureFirebaseSDKLoaded } from "./02-firebase-sdk-session.js";
 import { getCloudConflictBackups, loadPersistedCloudBaseMap, pruneCloudBaseMap, trackDirtyMetaOnSave } from "./03-conflict-backup.js";
@@ -246,3 +247,5 @@ onSignal("storageFull", (/** @type {string} */ key) => {
   const baseKey = getCloudBaseStorageKey();
   if (baseKey && key !== baseKey) persistCloudBaseMap();
 });
+
+onSignal("beforeSaveDb", materializeCloudBaseForDirty);

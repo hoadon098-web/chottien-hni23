@@ -1,0 +1,13 @@
+    /* Bỏ mũi tên tăng/giảm (spinner) ở Phần I: Bảng chốt tiền bán máy & dịch vụ */
+    #sec1-table input[type="number"]::-webkit-outer-spin-button,
+    #sec1-table input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    #sec1-table input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    /* Chế độ in: Phần V và Nộp Gộp in A5 Dọc — 2 TRANG CHO 2 PHIẾU NGÂN HÀNG MB */
+

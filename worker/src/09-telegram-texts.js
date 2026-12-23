@@ -1,6 +1,6 @@
 // Tra cứu Telegram: đọc lệnh, soạn nội dung trả lời (ngày, tháng, NV, hóa đơn 098).
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
-import { DENOMS } from "./01-config-http.js";
+import { DENOMS } from "../../src/js/modules/pure/app-constants.js";
 import { rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
 import { CRON_BM_ROW_SIGNS, CRON_DV_ROW_SIGNS, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm, mergeCronDay } from "./07-cron-eod.js";

@@ -6,14 +6,14 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
+import { isSameSliceExceptCcqList, mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
-import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { getCloudNowMs } from "./01-cloud-config-core.js";
+import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
+import { clearStaffPendingSlots } from "../session/06-staff-code-unlock.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { noteStaffSlotCommitted } from "./12-conflict-history.js";
 import { buildStaffSlotCkDvOpt, fetchFreshStaffSlotProjection, pushStaffSharedSliceToCloud } from "./13-push-staff.js";
@@ -75,7 +75,7 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
     pushedSlotSlices.forEach((pStr, s) => {
       if (!curDbDay) { confirmedSlots.push(s); return; }
       const liveStr = JSON.stringify(extractStaffSlotSlice(extractDayForCloud(curDbDay), s));
-      if (liveStr === pStr) confirmedSlots.push(s);
+      if (isSameSliceExceptCcqList(liveStr, pStr)) confirmedSlots.push(s);
       else anyMutatedMidPush = true;
     });
     try { clearStaffPendingSlots(item.mk, item.dk, confirmedSlots); } catch (e) { swallow(e, "13-push-staff:233"); }

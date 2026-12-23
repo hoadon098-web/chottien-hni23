@@ -1,0 +1,77 @@
+    /* ==================== BẢNG I GỌN ==================== */
+    /* bảng tra soát (thẻ, CK DV, đối soát, CCQ) tự co giãn theo chiều rộng màn hình & mức zoom trình duyệt */
+    #cardDetailModal > .modal, #ckDvDetailModal > .modal {
+      width: min(96vw, 1280px); max-width: 96vw !important; max-height: 94vh;
+      display: flex !important; flex-direction: column; overflow: hidden; box-sizing: border-box;
+      padding: clamp(10px, 1.3vw, 18px);
+    }
+    #cardDetailModal > .modal > *, #ckDvDetailModal > .modal > * { flex: 0 0 auto; }
+    #cardDetailModal > .modal > div.detail-scroll, #ckDvDetailModal > .modal > div.detail-scroll {
+      flex: 1 1 auto; min-height: 140px; overflow: auto;
+    }
+    #managerReconcileModal > .modal, #bccsCcqModal > .modal {
+      width: min(96vw, 1180px); max-width: 96vw !important; max-height: 94vh;
+      overflow: auto; box-sizing: border-box; padding: clamp(10px, 1.3vw, 18px);
+    }
+    #cardDetailModal table, #ckDvDetailModal table, #managerReconcileModal table, #bccsCcqModal table { width: 100%; }
+    #cardDetailModal td, #cardDetailModal th, #ckDvDetailModal td, #ckDvDetailModal th,
+    #managerReconcileModal td, #managerReconcileModal th, #bccsCcqModal td, #bccsCcqModal th {
+      font-size: clamp(12px, 0.92vw, 14px); overflow-wrap: anywhere;
+    }
+    @media (max-width: 700px) {
+      #ckDvDetailModal th:nth-child(3), #ckDvDetailModal td:nth-child(3),
+      #ckDvDetailModal th:nth-child(4), #ckDvDetailModal td:nth-child(4) { display: none; }
+      #ckDvDetailModal th, #ckDvDetailModal td { width: auto !important; }
+      /* điện thoại — ẩn cột STT, ngày giờ xuống dòng để cột «NV xác nhận» (Của tôi / Gán cho NV) không bị đẩy khuất bên phải */
+      #ckDvDetailModal th:nth-child(1), #ckDvDetailModal td:nth-child(1) { display: none; }
+      #ckDvDetailModal td:nth-child(2) { white-space: normal; overflow-wrap: normal; word-break: keep-all; min-width: 74px; }
+      #ckDvDetailModal td:nth-child(5) { min-width: 90px; }
+      #ckDvDetailModal .ck-assign-sel { max-width: 118px; min-height: 32px; }
+    }
+    /* khoản thẻ lên hộ */
+    #cardPickModal > .modal { width: min(96vw, 1200px); max-width: 96vw !important; max-height: 94vh; overflow: auto; box-sizing: border-box; padding: clamp(10px, 1.3vw, 18px); }
+    #cardPickModal table { width: 100%; }
+    #cardPickModal td, #cardPickModal th { font-size: clamp(12px, 0.92vw, 14px); overflow-wrap: anywhere; }
+    #cardPickModal tr.card-row-pending td { background: #fffbeb; }
+    .card-claim-req { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 2px 0; font-size: 12px; }
+    .card-claim-req.is-dup { color: #b91c1c; }
+    .card-pick-btn { color: #1d4ed8; border-color: #93c5fd; }
+    .card-pick-btn.is-pending { color: #92400e; border-color: #f59e0b; background: #fffbeb; }
+    tr.row-card-pending td { background: #fffbeb; color: #92400e; font-size: 12.5px; }
+    tr.row-card-pending td small { color: #b45309; }
+    .staff-side-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px; align-items: start; }
+    .staff-side-row > #sec1-card { grid-column: 1; grid-row: 1 / span 2; }
+    .staff-side-row > #sec2-card { grid-column: 2; grid-row: 1; }
+    .staff-side-row > .staff-kpi-under { grid-column: 2; grid-row: 2; align-self: start; margin: 0; }
+    /* khối tóm tắt gọn 2x2 dưới Bảng II */
+    .day-kpi-strip.is-compact { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .day-kpi-strip.is-compact .day-kpi-box { padding: 7px 10px; min-height: 0; }
+    .day-kpi-strip.is-compact .day-kpi-box .k-lbl { font-size: 12px; margin-bottom: 1px; }
+    .day-kpi-strip.is-compact .day-kpi-box .k-val { font-size: 15px; }
+    /* vùng nạp file to, dễ bấm cho NV quầy */
+    .upload-bar.is-staff-big { gap: 10px; padding: 12px 14px; }
+    .upload-bar.is-staff-big > .btn-blue.btn-sm,
+    .upload-bar.is-staff-big .day-action-dd-wrap > .btn-white.btn-sm { font-size: 15px; padding: 12px 20px; min-height: 48px; border-radius: 10px; }
+    .upload-bar.is-staff-big .day-inline-dropzone { min-height: 56px; justify-content: center; border-width: 2px; border-radius: 10px; }
+    .upload-bar.is-staff-big .day-inline-dropzone span:first-child { font-size: 22px; }
+    .upload-bar.is-staff-big .day-toolbar-date { font-size: 14px; }
+    .staff-side-row > .card { margin-top: 0; min-width: 0; width: auto; max-width: none; margin-left: 0; margin-right: 0; }
+    .staff-side-row #sec1-table.staff-single { max-width: none; }
+    .staff-side-row #sec2-card .staff-grid.is-single-staff { grid-template-columns: minmax(0, 1fr); max-width: none; margin: 0; }
+    .staff-side-row .staff-grid.is-single-staff > .staff-denom-card { max-width: none; width: 100%; }
+    @media (max-width: 1000px) { .staff-side-row { display: block; } }
+    #sec1-table.staff-single tr > th:last-child:not(:first-child),
+    #sec1-table.staff-single tr > td:last-child:not(:first-child) { display: none; }
+    #sec1-table.staff-single { table-layout: fixed; width: 100%; }
+    #sec1-table.staff-single th:first-child, #sec1-table.staff-single td:first-child { width: 55%; max-width: none; min-width: 0; }
+    #sec1-table.staff-single th:last-child, #sec1-table.staff-single td:last-child { position: static; }
+    #sec1-table.staff-single input.calc-input { width: 100%; font-size: 15px; padding: 6px 8px; }
+    #sec1-table tr.row-other-toggle td { padding: 3px 8px; background: #fff; text-align: left; }
+    .btn-other-rows { background: none; border: 1px dashed #cbd5e1; color: #475569; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+    .btn-other-rows span { font-weight: 500; }
+    .btn-other-rows:hover { background: #f8fafc; color: #1d4ed8; }
+    .sec1-colbar { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+    @media (max-width: 600px) {
+      #sec1-table.staff-single { font-size: 13px; }
+      #sec1-table.staff-single th:first-child, #sec1-table.staff-single td:first-child { width: 50%; white-space: normal; }
+    }

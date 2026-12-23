@@ -5,10 +5,10 @@ import { isRealStaffAccount } from "../core/session-role.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractSharedDaySlice } from "../pure/sync-slot-projection.js";
-import { cloudLastSlotSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudLastSlotSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { db } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getCloudNowMs } from "./01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 
 /**
  * @param {HniDay} obj

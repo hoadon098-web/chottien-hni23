@@ -12,10 +12,10 @@ import { fmt } from "../pure/format-vn.js";
 import { clampImportMoneyInt } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { activeBccsCcqDay, setActiveBccsCcqDay } from "../state/reports-import.js";
-import { undoHistoryStack } from "../state/undo-auth-admin.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { undoHistoryStack } from "../state/undo.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
+import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { notifyBccsCcqModalResolved } from "./06b-extra-staff-modal.js";
 

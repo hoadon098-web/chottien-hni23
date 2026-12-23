@@ -1,0 +1,35 @@
+    /* ==================== LỚP THIẾT KẾ (UI/UX) — màu chuẩn, số thẳng cột, tiêu điểm rõ, chạm dễ ==================== */
+    body { background: #eef2f7; color: var(--c-text); -webkit-font-smoothing: antialiased; }
+    /* Thẻ (card) mềm mại, đổ bóng nhẹ, tiêu đề rõ ràng */
+    main#app .card { border-radius: var(--radius); border-color: var(--c-line); box-shadow: var(--shadow-card); padding: 14px 16px; }
+    main#app .card-title { font-size: 14.5px; font-weight: 800; color: var(--c-text); padding-bottom: 10px; margin-bottom: 12px; }
+    /* Số tiền thẳng hàng theo cột (chữ số đều nhau) */
+    main#app table, .modal table, .kpi-strip, .chk-pill, .staff-denom-card { font-variant-numeric: tabular-nums; }
+    /* Bảng I: hàng cao thoáng hơn, viền nhạt, rê chuột rõ dòng */
+    #sec1-table th, #sec1-table td { border-color: #e5e9f0; }
+    #sec1-table > thead th { font-size: 12.5px; letter-spacing: .2px; padding-top: 8px; padding-bottom: 8px; }
+    #sec1-table tbody td { padding-top: 5px; padding-bottom: 5px; }
+    /* Ô nhập: tiêu điểm xanh rõ ràng, chuyển trạng thái mượt */
+    main#app input[type="number"], main#app input[type="text"], main#app select, main#app textarea { border-radius: 6px; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+    main#app input:focus, main#app select:focus, main#app textarea:focus, .modal input:focus, .modal textarea:focus, .modal select:focus { outline: none; border-color: #2563eb !important; box-shadow: var(--focus-ring); }
+    /* Nút: bo góc đồng nhất, phản hồi khi rê/bấm, vòng tiêu điểm khi dùng bàn phím */
+    button { border-radius: 7px; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, filter .15s ease, transform .1s ease; }
+    button:active:not(:disabled) { filter: brightness(.94); }
+    a:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    /* Thanh tiến độ: viên thuốc tròn, dễ bấm */
+    .chk-pill { border-radius: 999px; padding: 4px 11px; font-weight: 700; }
+    /* Ô nút HĐ 098 ở cột TỔNG của dòng "Dịch vụ (DV 098)" */
+    #sec1-table tr.row-sec-dv td.sec-hd098-cell { position: sticky; right: 0; z-index: 5; padding: 4px 5px; border-left: 0 !important; text-align: center; letter-spacing: 0; vertical-align: middle; }
+    .sec-hd098-cell .hd098-btn-group { display: flex; width: 100%; }
+    .sec-hd098-cell .hd098-main { flex: 1 1 auto; min-width: 104px; font-size: 12.5px; padding: 5px 8px; border: 1.5px solid #fde047; border-right: 0; border-radius: 7px 0 0 7px; }
+    .sec-hd098-cell .hd098-eye { border: 1.5px solid #fde047; border-left: 1px solid rgba(255,255,255,.5); border-radius: 0 7px 7px 0; padding: 5px 6px; background: #fff; }
+    .sec-hd098-cell .hd098-empty { width: 100%; background: rgba(255,255,255,.92); border: 1px dashed #fff; color: #065f46; font-size: 12px; padding: 5px 6px; }
+    .hd098-ico { font-weight: 900; }
+    /* Điện thoại: vùng chạm tối thiểu ~40px, ô nhập 16px để iPhone không tự phóng to */
+    @media (max-width: 640px) {
+      main#app .card { padding: 12px; border-radius: 10px; }
+      .btn-sm, .chk-pill, .hd098-main, .hd098-eye, .hd098-empty { min-height: 36px; }
+      main#app input[type="number"], main#app input[type="text"], main#app select, main#app textarea, .modal input, .modal select, .modal textarea { font-size: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+

@@ -45,22 +45,11 @@ export let fbSdkPromise = null;
  */
 export function setFbSdkPromise(v) { return (fbSdkPromise = v); }
 
-/** @type {FbUser | null} */
-export let cloudUser = null;
-/**
- * @param {typeof cloudUser} v
- */
-export function setCloudUser(v) { return (cloudUser = v); }
 /** V23.5: tài khoản đang đăng nhập trong Firebase Auth (đổi mật khẩu, xác thực lại). @returns {FbUser} */
 export function needAuthUser() {
   const u = needAuth().currentUser;
   if (!u) throw new Error("Chưa đăng nhập Cloud (currentUser)");
   return u;
-}
-/** V23.5: tài khoản Cloud đang dùng — gọi khi đã chắc có kết nối; chưa có thì ném lỗi rõ nghĩa (nơi gọi bắt lỗi như mất mạng). @returns {FbUser} */
-export function needUser() {
-  if (!cloudUser) throw new Error("Chưa kết nối Cloud (cloudUser)");
-  return cloudUser;
 }
 
 export let cloudConnected = false;
@@ -371,23 +360,8 @@ export let pendingCloudPwAllowSession = true;
  */
 export function setPendingCloudPwAllowSession(v) { return (pendingCloudPwAllowSession = v); }
 
-export let cloudManualSignInInProgress = false;
-/**
- * @param {typeof cloudManualSignInInProgress} v
- */
-export function setCloudManualSignInInProgress(v) { return (cloudManualSignInInProgress = v); }
 
-export let isCloudGateUnlocking = false;
-/**
- * @param {typeof isCloudGateUnlocking} v
- */
-export function setIsCloudGateUnlocking(v) { return (isCloudGateUnlocking = v); }
 
-export let appRenderedOnce = false;
-/**
- * @param {typeof appRenderedOnce} v
- */
-export function setAppRenderedOnce(v) { return (appRenderedOnce = v); }
 
 export let cloudBootBranchesChecked = false;
 /**
@@ -395,12 +369,6 @@ export let cloudBootBranchesChecked = false;
  */
 export function setCloudBootBranchesChecked(v) { return (cloudBootBranchesChecked = v); }
 
-/** @type {number | null} */
-export let cloudGateUnlockTimer = null;
-/**
- * @param {typeof cloudGateUnlockTimer} v
- */
-export function setCloudGateUnlockTimer(v) { return (cloudGateUnlockTimer = v); }
 
 /** @type {boolean | null} */
 export let cloudActiveListenIsStaff = null;
@@ -409,11 +377,6 @@ export let cloudActiveListenIsStaff = null;
  */
 export function setCloudActiveListenIsStaff(v) { return (cloudActiveListenIsStaff = v); }
 
-export let cloudAuthAttemptSeq = 0;
-/**
- * @param {typeof cloudAuthAttemptSeq} v
- */
-export function setCloudAuthAttemptSeq(v) { return (cloudAuthAttemptSeq = v); }
 
 export let staffSlotSyncSeq = 0;
 /**
@@ -421,13 +384,6 @@ export let staffSlotSyncSeq = 0;
  */
 export function setStaffSlotSyncSeq(v) { return (staffSlotSyncSeq = v); }
 
-// V5.3+: Rules KHÔNG cho đọc cả nút stores/<Mã kho> một lần -> đọc riêng từng nhánh theo quyền.
-// Nhân viên CHỈ đọc metaStaff / dayPublic / dayShared (+ daySlots/$mySlot sau khi xác thực Mã NV), KHÔNG tải được doanh thu đồng nghiệp!
-export let cloudReadDenied = false;
-/**
- * @param {typeof cloudReadDenied} v
- */
-export function setCloudReadDenied(v) { return (cloudReadDenied = v); }
 
 export let cloudForceOverwriteKeys = new Set();
 /**
@@ -527,12 +483,6 @@ export let cloudLastDayCommittedTsMap = {};
  */
 export function setCloudLastDayCommittedTsMap(v) { return (cloudLastDayCommittedTsMap = v); }
 
-// Đã nhắc "tài khoản chưa có vai trò" trong phiên đăng nhập này chưa (V18.4: thay window.__hni23NoRoleWarned).
-export let noRoleWarned = false;
-/**
- * @param {boolean} v
- */
-export function setNoRoleWarned(v) { return (noRoleWarned = !!v); }
 
 export let cloudAppCheckActivatedKey = "";
 /**

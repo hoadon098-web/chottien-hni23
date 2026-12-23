@@ -6,7 +6,7 @@ thứ tự dưới đây cũng là thứ tự cascade (file sau thắng file tr�
 | Thứ tự | File | Chứa gì | Thêm CSS mới vào đây khi… |
 |---|---|---|---|
 | — | `fonts.css` | Font chữ (tách thành `hni-fonts.css`, Service Worker lưu lâu dài) | Đổi font (nhớ nâng tên cache font trong `sw.template.js`) |
-| 1 | `base/01…08-*.css` | Bố cục, bảng 31 ngày, form, nút, toast, đăng nhập, in, menu | Thêm thành phần nền dùng chung |
+| 1 | `base/NNMM-<tên phần>.css` | (V24.2) Mỗi phần giao diện một file: `0104-khoa-app.css`, `0404-cong-dang-nhap.css`, `0703-che-do-in.css`… | Sửa phần nào mở đúng file phần đó. File mới: chọn số nằm đúng chỗ cần thắng/thua trong cascade |
 | 2 | `theme.css` | Token `--ui-*` (màu, bo góc, bóng, chữ số) và giao diện chung | Đổi màu/khoảng cách toàn app — sửa token, đừng đè từng chỗ |
 | 3 | `features.css` | Từng màn hình/tính năng: FAB, báo cáo, thẻ, hộp thoại | Thêm màn hình hoặc tính năng mới |
 | 4 | `phone.css` | Tinh chỉnh riêng điện thoại (≤ 640px, vùng chạm, safe-area) | Sửa lỗi chỉ thấy trên điện thoại |
@@ -15,6 +15,8 @@ thứ tự dưới đây cũng là thứ tự cascade (file sau thắng file tr�
 
 ## Quy tắc
 
+- Ghép theo **thứ tự tên file** (4 chữ số đầu). Đổi số = đổi thứ tự cascade, nên không đổi số khi chỉ muốn đổi tên.
+- Không khai lại một selector đã có ở file khác nếu không cần đè: sửa thẳng khai báo gốc.
 - Màu, bo góc, bóng: dùng token `var(--ui-…)` trong `theme.css`. Token cũ `--v64-*`/`--v682-*` đã bỏ.
 - Không viết `style="..."` cố định trong HTML/template JS (V22.4): dùng lớp. Chỉ để nội tuyến giá trị theo dữ liệu (`${...}`) và thuộc tính JS tự gán. Không viết selector dò chuỗi `[style*=...]` — gắn lớp cho phần tử.
 - Không tạo file mới kiểu "vá theo phiên bản" (`07-v19-fix.css`). Sửa thẳng ở file đúng vai trò.

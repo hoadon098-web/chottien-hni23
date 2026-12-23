@@ -1,0 +1,27 @@
+    .daylog-list {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .daylog-item {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .daylog-item:last-child { border-bottom: none; }
+    .daylog-time {
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      color: #1d4ed8;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .daylog-who {
+      font-size: 11.5px;
+      color: #64748b;
+      white-space: nowrap;
+    }
+

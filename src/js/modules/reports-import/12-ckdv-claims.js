@@ -16,10 +16,10 @@ import { isConfiguredSlot, isCrmDepositAcc, stripAccentsVN } from "../pure/repor
 import { hasStaffDayData } from "../render-views/02-render-views.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { activeCkDvDetailDay, ckDvOnlyUnclaimedFilter, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
+import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
 import { compileSearchTokens } from "./10-month-search-card-detail.js";

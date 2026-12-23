@@ -1,6 +1,6 @@
 // Tiện ích nhẹ của nhóm xuất/lưu trữ nằm ở Core để màn hình ngày, đồng bộ Cloud và thanh nhắc sao lưu
 // hoạt động mà không cần tải sớm chunk-export.js (~120KB).
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { callChunkFn, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
@@ -14,10 +14,10 @@ import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { AUTO_PRUNE_PREF_KEY, CLOUD_BACKUP_WARN_BYTES, CLOUD_DAILY_BACKUP_LIMIT_BYTES, CLOUD_FREE_LIMIT_BYTES, CLOUD_USAGE_KEY, CLOUD_WARN_RATIO, MONTH_BACKUP_LOG_KEY, MONTH_BACKUP_SNOOZE_KEY, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { fmtBytesVN, vnDateParts } from "../pure/format-vn.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { fbDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { db } from "../state/core.js";
 import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, monthBackupMigrated, setAutoPruneBootDone, setMonthBackupBannerTarget } from "../state/print-export-storage.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
 
 

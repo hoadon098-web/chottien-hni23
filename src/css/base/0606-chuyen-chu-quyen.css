@@ -1,0 +1,56 @@
+    /* ==================== HỘP KIỂM CHUYỂN CHỦ QUYỀN KHÔNG CẤP SIM BÊN DV 098 ==================== */
+    .ccq-dv-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      line-height: 1.25;
+      border: 1.5px solid #f59e0b;
+      transition: filter 0.12s ease, transform 0.1s ease;
+    }
+    .ccq-dv-badge:hover {
+      filter: brightness(0.95);
+    }
+    @keyframes ccqSoftPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50%      { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.14); }
+    }
+    .ccq-dv-badge.is-pending {
+      background: #fef3c7;
+      border-color: #d97706;
+      color: #92400e;
+      animation: ccqSoftPulse 1.8s ease-in-out infinite; animation-iteration-count: 2 !important;
+    }
+    .ccq-dv-badge.is-applied {
+      background: #dcfce7;
+      border-color: #22c55e;
+      color: #166534;
+    }
+    .ccq-dv-badge.is-skipped {
+      background: #f1f5f9;
+      border: 1px dashed #94a3b8;
+      color: #475569;
+    }
+    .ccq-chk-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      font-size: 12px;
+      line-height: 1;
+      border: 1.5px solid currentColor;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+    .ccq-dv-badge.is-applied .ccq-chk-box {
+      background: #15803d;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+

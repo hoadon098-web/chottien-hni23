@@ -1,0 +1,10 @@
+    /* ==================== THIẾT KẾ CHỮ ==================== */
+    body { font-size: 13px; line-height: 1.45; text-rendering: optimizeLegibility; }
+    button, select, input[type="number"], input[type="text"], textarea { font-size: 13px; }
+    .btn-sm { font-size: 12px; }
+    h1, h2, h3, .modal h3 { font-size: 15px; letter-spacing: 0; }
+    #app input, #app td, .day-kpi-box .k-val, .summary-kpi-item .sk-val, .reconcile-kpi-card .rk-val, .staff-confirm-fab small, .modal input[type="text"] { font-family: "HNI Num", "HNI Sans", "Segoe UI", Arial, sans-serif; }
+    #app input.calc-input, #app input.qty-input, #app td { font-weight: 600; }
+    /* body.has-fab bottom padding unified below */
+    #app td.left, #app td.left * { font-weight: 600; }
+    #app input.calc-input[value="0"], #app td.is-zero { font-weight: 500; }

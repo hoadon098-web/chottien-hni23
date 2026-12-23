@@ -11,7 +11,7 @@ import { parseErpProductSummary } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth } from "../state/core.js";
 import { setLastUploadCommitOutcome } from "../state/reports-import.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { addDayActivityLog } from "../core/activity-log.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 
 /** @param {number} day @param {string[]} lines @param {string} fileName */

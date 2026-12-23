@@ -1,0 +1,22 @@
+<!-- Màn hình khóa mật khẩu -->
+<div id="lockScreen" class="no-print">
+  <div class="lock-card" id="lockCard" role="dialog" aria-modal="true" aria-labelledby="lockTitle" aria-describedby="lockSub">
+    <div class="lock-icon-wrap">
+      <span class="lock-icon" id="lockIcon">🔒</span>
+    </div>
+    <div class="u-mb-6px">
+      <img class="lock-vs-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
+      <div class="fs-min12 u-fs-11_5px_fw-800_c-64748-d2e6">Siêu thị HNI23 • 282 Minh Khai</div>
+    </div>
+    <h1 id="lockTitle">Welcome</h1>
+    <p id="lockSub">Nhập mật khẩu để mở bảng chốt tiền Siêu thị HNI23.</p>
+    <div class="pw-eye-wrap u-mb-10px">
+      <input type="password" id="unlockPwInput" aria-label="Mật khẩu mở file" class="lock-input u-mb-0" placeholder="Nhập mật khẩu mở file..." data-act-keydown="@enter submitUnlock()" autocomplete="current-password" value="">
+      <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('unlockPwInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+    </div>
+    <div id="unlockHint" class="u-fs-11_5px_c-64748b_mb-6px"></div>
+    <div id="unlockErr" class="lock-err" role="alert"></div>
+    <button id="unlockBtn" class="btn-blue u-w-100pct_p-10px_fs-13px_br-8px" data-act-click="submitUnlock()">Mở khóa</button>
+  </div>
+</div>
+

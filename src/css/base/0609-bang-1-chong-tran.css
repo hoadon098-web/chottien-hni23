@@ -1,0 +1,87 @@
+    /* ==================== CHỐNG TRÀN CỘT BẢNG I, NHÃN NV TẠM & CHỐT CA NHANH ==================== */
+    #sec1-table {
+      table-layout: auto;
+      width: 100%;
+    }
+    #sec1-table tr.row-sec-bm td:first-child,
+    #sec1-table tr.row-sec-dv td:first-child {
+      max-width: none;
+    }
+    /* Cố định cột TỔNG ở mép phải để luôn thấy đầy đủ số tổng dù có 7–9 nhân viên */
+    #sec1-table th:last-child,
+    #sec1-table td:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 5;
+      background: #f8fafc;
+      box-shadow: -2px 0 4px rgba(15, 23, 42, 0.06);
+      min-width: 92px;
+    }
+    #sec1-table th:last-child {
+      z-index: 6;
+      background: #f1f5f9;
+    }
+    #sec1-table tr.row-sec-bm td:last-child,
+    #sec1-table tr.row-sec-dv td:last-child {
+      position: static;
+      box-shadow: none;
+    }
+    #sec1-table tr.row-total td:last-child { background: #f1f5f9; }
+    #sec1-table tr.row-group-summary td:last-child { background: #fffbeb; }
+
+    /* Xếp dọc ô nhập tiền + nút "X khoản" để ô tiền luôn hưởng 100% độ rộng cột, không bị cắt chữ số */
+    #sec1-table .cell-with-detail {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 2px;
+    }
+    #sec1-table .cell-with-detail input {
+      /* V20.1: khung xếp dọc -> flex: 1 (gốc 0) làm ô nhập dòng CK DV co còn 22px; giữ đúng chiều cao ô nhập */
+      flex: 0 0 auto;
+      width: 100%;
+      min-width: 78px;
+    }
+    #sec1-table .cell-with-detail .btn-detail-badge {
+      align-self: flex-end;
+      padding: 1px 6px;
+      font-size: 12px;
+      line-height: 1.25;
+      border-radius: 4px;
+    }
+
+    /* Gọn 2 dòng cho ô tiêu đề nhóm (Tổng thanh toán thẻ / Bank) để cột đầu không bị phình to */
+    .grp-hdr-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+    .grp-hdr-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    /* Tự động co mật độ gọn đẹp khi phát sinh >= 7 nhân viên (NV1 / NV2 / NV3) */
+    #sec1-table.has-extra-staff th,
+    #sec1-table.has-extra-staff td {
+      padding: 3px 4px;
+      font-size: 11.5px;
+    }
+    #sec1-table.has-extra-staff th:first-child,
+    #sec1-table.has-extra-staff td:first-child {
+      width: 176px;
+      min-width: 162px;
+      max-width: 192px;
+    }
+    #sec1-table.has-extra-staff input.calc-input {
+      min-width: 74px;
+      padding: 2px 4px;
+      font-size: 11.5px;
+    }
+    #sec1-table.has-extra-staff th:last-child,
+    #sec1-table.has-extra-staff td:last-child {
+      min-width: 86px;
+    }

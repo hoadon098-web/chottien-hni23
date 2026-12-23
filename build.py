@@ -85,6 +85,12 @@ def read_text(rel_path):
         return f.read().replace("\r\n", "\n").replace("\r", "\n")
 
 
+def read_body_html():
+    """V24.1: thân trang chia mỗi hộp thoại 1 file trong src/html/body/, ghép theo thứ tự tên file."""
+    d = os.path.join(SRC, "html", "body")
+    return "".join(read_text(f"html/body/{f}") for f in sorted(os.listdir(d)) if f.endswith(".html"))
+
+
 def firebase_sdk_version():
     m = re.search(r'FIREBASE_SDK_VER\s*=\s*"([\d.]+)"', read_text("js/modules/pure/app-keys.js"))
     if not m:
@@ -364,9 +370,9 @@ def assemble_html(app_version, minify=False):
     rules_formatted = json.dumps(rules_obj, ensure_ascii=False, indent=2)
     rules_escaped = html.escape(rules_formatted, quote=False)
 
-    body_tpl = read_text("html/body.html").replace("@@APP_VERSION@@", app_version)
+    body_tpl = read_body_html().replace("@@APP_VERSION@@", app_version)
     if "@@FIREBASE_RULES_PREVIEW@@" not in body_tpl:
-        raise RuntimeError("Thieu marker @@FIREBASE_RULES_PREVIEW@@ trong src/html/body.html")
+        raise RuntimeError("Thieu marker @@FIREBASE_RULES_PREVIEW@@ trong src/html/body/")
     body_html = body_tpl.replace("@@FIREBASE_RULES_PREVIEW@@", rules_escaped).rstrip("\n")
 
     emb_obj = json.loads(read_text("config/embedded-data.json"))

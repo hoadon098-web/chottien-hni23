@@ -1,0 +1,33 @@
+    /* ==================== NÚT HIỆN/ẨN MẬT KHẨU ==================== */
+    .pw-eye-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+    .pw-eye-wrap input {
+      width: 100%;
+      flex: 1 1 auto;
+      padding-right: 38px !important;
+    }
+    .pw-eye-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: #64748b;
+      padding: 3px 6px;
+      min-width: 30px;
+      min-height: 28px;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .pw-eye-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+

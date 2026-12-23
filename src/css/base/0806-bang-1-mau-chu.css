@@ -1,0 +1,18 @@
+    /* ==================== BẢNG I — BỎ NỀN MÀU 4 DÒNG CHÍNH, DÙNG MÀU CHỮ (ERP đỏ đậm • DV 098 xanh lá) ==================== */
+    #sec1-table th.th-pay-method { font-size: 14.5px; font-weight: 800; }
+    #sec1-table tr.row-main-bm td, #sec1-table tr.row-main-bm td:first-child, #sec1-table tr.row-main-bm td:last-child,
+    #sec1-table tr.row-cash-bm td, #sec1-table tr.row-cash-bm td:first-child, #sec1-table tr.row-cash-bm td:last-child,
+    #sec1-table tbody tr.row-main-bm:hover td, #sec1-table tbody tr.row-cash-bm:hover td {
+      background: #ffffff !important; color: #dc2626 !important; font-weight: 800;
+    }
+    #sec1-table tr.row-main-dv td, #sec1-table tr.row-main-dv td:first-child, #sec1-table tr.row-main-dv td:last-child,
+    #sec1-table tr.row-cash-dv td, #sec1-table tr.row-cash-dv td:first-child, #sec1-table tr.row-cash-dv td:last-child,
+    #sec1-table tbody tr.row-main-dv:hover td, #sec1-table tbody tr.row-cash-dv:hover td {
+      background: #ffffff !important; color: #15803d !important; font-weight: 700;
+    }
+    #sec1-table tr.row-main-bm td:first-child, #sec1-table tr.row-main-dv td:first-child { border-left: 1px solid var(--border) !important; }
+    #sec1-table tr.row-main-bm td strong, #sec1-table tr.row-cash-bm td strong { color: #dc2626; }
+    #sec1-table tr.row-main-dv td strong, #sec1-table tr.row-cash-dv td strong { color: #15803d; }
+    #sec1-table tr.row-main-bm input { color: #dc2626; font-weight: 800; }
+    #sec1-table tr.row-main-dv input { color: #15803d; font-weight: 700; }
+    #sec1-table tr.row-cash-bm td, #sec1-table tr.row-cash-dv td { border-top: 1.5px solid #cbd5e1 !important; border-bottom: 1.5px solid #cbd5e1 !important; }

@@ -1,0 +1,36 @@
+    /* ==================== NÂNG CẤP V4.0: GHI CHÚ RIÊNG NV, TỔNG HỢP QL, XEM THỬ NV & CẢNH BÁO PHIÊN BẢN ==================== */
+    .preview-staff-banner {
+      background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%);
+      color: #ffffff;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid #60a5fa;
+    }
+    .month-bk-banner.is-danger { background: linear-gradient(90deg, #fef2f2 0%, #fee2e2 100%); color: #991b1b; border-bottom-color: #f87171; }
+    .mbk-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .mbk-table th, .mbk-table td { padding:6px 8px; border-bottom:1px solid #e2e8f0; text-align:left; }
+    .mbk-table th { background:#f8fafc; font-weight:600; color:#475569; }
+    .mbk-table td.num { text-align:right; font-variant-numeric: tabular-nums; }
+    .mbk-usage { height:10px; border-radius:6px; background:#e2e8f0; overflow:hidden; margin:6px 0 4px; }
+    .mbk-usage > div { height:100%; background:#3b82f6; }
+    .mbk-usage.is-warn > div { background:#f59e0b; }
+    .mbk-usage.is-danger > div { background:#ef4444; }
+    .cloud-ver-banner {
+      background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%);
+      color: #92400e;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1.5px solid #f59e0b;
+    }

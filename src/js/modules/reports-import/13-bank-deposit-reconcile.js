@@ -1,5 +1,5 @@
 // @chunk reports
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getInheritedTemplateForNewMonth } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";

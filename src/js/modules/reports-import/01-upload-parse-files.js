@@ -12,10 +12,11 @@ import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { setUploadContext, uploadContext } from "../state/core.js";
 import { reportAutoImportTimer, setReportAutoImportTimer } from "../state/reports-import.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { chkPrefGet } from "../undo-auth-admin/02-display-login-name.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
+import { managerPreviewStaffMode } from "../state/session.js";
+import { chkPrefGet } from "../core/check-pref.js";
+import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
+import { fmtSharedTime, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
+import { isSharedReportFresh } from "../core/shared-report.js";
 import { mustEl } from "../core/dom.js";
 
 // ==================== UPLOAD / PARSE 3 BÁO CÁO OFFLINE ====================

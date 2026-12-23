@@ -1,0 +1,61 @@
+<!-- Modal Quản lý Người nộp tiền tùy chỉnh (V2.8) -->
+<div class="modal-backdrop no-print" id="depositorManagerModal" data-act-click="@self closeDepositorManagerModal()">
+  <div class="modal u-mw-640px_mh-92vh_oy-auto">
+    <div class="u-d-flex_jc-space-between-0122">
+      <h3 class="u-m-0_c-1d4ed8"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Quản lý người nộp tiền ngân hàng MB</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeDepositorManagerModal()">✕ Đóng</button>
+    </div>
+
+    <div class="u-mb-10px_b-1px-solid-bord-2a7c">
+      <div class="u-b-f8fafc_p-6px-10px_fw-7-ef70">
+        Danh sách người nộp hiện có (tự đồng bộ Cloud &amp; file sao lưu JSON):
+      </div>
+      <div id="depositorListBox"></div>
+    </div>
+
+    <div class="u-b-f8fafc_b-1px-solid-cbd-449d">
+      <div class="u-fw-800_c-0f172a_mb-8px_fs-13px" id="depFormHeading"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 5v14M5 12h14"></path></svg>Thêm người nộp tiền mới:</div>
+      <input type="hidden" id="depEditId" value="">
+      <div class="dep-form-grid">
+        <div class="pw-field-group u-mb-0">
+          <label for="depInpName">Họ và tên đầy đủ (*):</label>
+          <input type="text" id="depInpName" placeholder="VD: Nguyễn Thu Trang" value="">
+        </div>
+        <div class="pw-field-group u-mb-0">
+          <label for="depInpIdNo">Số CCCD / CMND (*):</label>
+          <input type="text" id="depInpIdNo" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="12 chữ số" value="">
+        </div>
+        <div class="pw-field-group u-mb-0">
+          <label for="depInpDate">Ngày cấp CCCD (*):</label>
+          <input type="text" id="depInpDate" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="dd/mm/yyyy" value="">
+        </div>
+        <div class="pw-field-group u-mb-0">
+          <label for="depInpPlace">Nơi cấp (in trên giấy nộp tiền):</label>
+          <input type="text" id="depInpPlace" value="Cục trưởng Cục cảnh sát QLHC về TTXH" placeholder="VD: Cục trưởng Cục cảnh sát QLHC về TTXH">
+        </div>
+        <div class="pw-field-group u-mb-0">
+          <label for="depInpPhone">Số điện thoại:</label>
+          <input type="text" id="depInpPhone" placeholder="VD: 098xxxxxxx" value="">
+        </div>
+        <div class="pw-field-group u-mb-0">
+          <label for="depInpIssuedBy">Cơ quan cấp (hiển thị tóm tắt):</label>
+          <input type="text" id="depInpIssuedBy" value="Bộ Công An" placeholder="VD: Bộ Công An">
+        </div>
+      </div>
+      <div class="pw-field-group u-mt-8px_mb-8px">
+        <label for="depInpAddr">Địa chỉ in trên Giấy nộp tiền MB:</label>
+        <input type="text" id="depInpAddr" value="HNI23 - HNI, P, 282 Minh khai, Tổ dân phố 20, Phường Tương Mai, Thành phố Hà Nội">
+      </div>
+      <div class="u-d-flex_g-8px_fw-wrap_ai-center">
+        <button type="button" class="btn-blue" id="btnDepSave" data-act-click="saveCustomDepositorFromForm()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>Lưu người nộp &amp; Chọn dùng ngay</button>
+        <button type="button" class="u-d-none btn-white u-b-1px-solid-border" id="btnDepCancelEdit" data-act-click="resetDepositorForm()">Hủy sửa</button>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeDepositorManagerModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+

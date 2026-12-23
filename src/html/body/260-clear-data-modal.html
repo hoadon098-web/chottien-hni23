@@ -1,0 +1,55 @@
+<!-- Modal Xóa Dữ Liệu 1 Ngày Hoặc 1 Nhân Viên (Chỉ Tài Khoản Quản Lý) (V4.7) -->
+<div class="modal-backdrop no-print" id="clearDataModal" data-act-click="@self closeClearDataModal()">
+  <div class="modal u-mw-560px">
+    <div class="u-d-flex_jc-space-between-0122">
+      <h3 class="u-m-0_c-b91c1c" id="clearDataModalTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Xóa dữ liệu (chỉ quản lý)</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeClearDataModal()">✕ Đóng</button>
+    </div>
+
+    <div class="clear-mode-tabs">
+      <button type="button" class="clear-tab-btn active" id="btnClearTabStaff" data-act-click="switchClearDataTab('staff')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Xóa dữ liệu 1 nhân viên</button>
+      <button type="button" class="clear-tab-btn" id="btnClearTabDay" data-act-click="switchClearDataTab('day')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Xóa toàn bộ 1 ngày</button>
+    </div>
+
+    <!-- TAB 1: XÓA 1 NHÂN VIÊN -->
+    <div id="clearTabStaffPanel">
+      <div class="clear-staff-grid u-d-grid_gtc-1fr-1fr_g-8px">
+        <div class="pw-field-group u-mb-0">
+          <label for="clearStaffSel">Chọn nhân viên cần xóa dữ liệu:</label>
+          <select id="clearStaffSel" class="yellow-input" data-act-change="renderClearDataPreview()"></select>
+        </div>
+        <div class="pw-field-group u-mb-0">
+          <label for="clearStaffScopeSel">Phạm vi xóa:</label>
+          <select id="clearStaffScopeSel" class="yellow-input" data-act-change="onClearStaffScopeChange()">
+            <option value="day">Chỉ trong 1 ngày cụ thể</option>
+            <option value="month">Cả tháng (tất cả ngày chưa khóa)</option>
+          </select>
+        </div>
+      </div>
+      <div class="pw-field-group u-mt-8px_mb-0" id="clearStaffDayWrap">
+        <label for="clearStaffDaySel">Ngày cần xóa dữ liệu của nhân viên:</label>
+        <select id="clearStaffDaySel" class="yellow-input" data-act-change="onClearStaffDayChange()"></select>
+      </div>
+    </div>
+
+    <!-- TAB 2: XÓA TOÀN BỘ 1 NGÀY -->
+    <div class="u-d-none" id="clearTabDayPanel">
+      <div class="pw-field-group u-mb-0">
+        <label for="clearWholeDaySel">Chọn ngày cần xóa trắng toàn bộ dữ liệu:</label>
+        <select id="clearWholeDaySel" class="yellow-input" data-act-change="renderClearDataPreview()"></select>
+      </div>
+    </div>
+
+    <div id="clearDataPreviewBox" class="clear-preview-box"></div>
+
+    <div class="fs-min12 u-mt-8px_fs-11_5px_c-47556-b927">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 18h6M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg><span class="kbd-hint">Xóa nhầm? Bấm <strong>Ctrl + Z</strong> để hoàn tác. </span><span class="touch-hint">Xóa nhầm? Bấm nút ↶ Hoàn tác. </span> Xóa 1 nhân viên không ảnh hưởng người khác.
+    </div>
+
+    <div class="modal-footer u-jc-space-between_fw-wrap">
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeClearDataModal()">Hủy</button>
+      <button type="button" class="btn-dark u-b-b91c1c" id="btnConfirmClearData" data-act-click="executeClearDataAction()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Xác nhận xóa</button>
+    </div>
+  </div>
+</div>
+

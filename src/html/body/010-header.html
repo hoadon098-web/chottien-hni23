@@ -1,0 +1,257 @@
+<body class="cloud-gate-locked">
+
+<header class="no-print nav-header">
+  <!-- BÊN TRÁI: CHỌN THÁNG/NĂM/LỊCH + TRỞ VỀ -->
+  <div class="nav-left-cluster">
+    <div class="nav-date-pill">
+      <label for="selMonth">Tháng:</label>
+      <select id="selMonth" class="u-w-52px"></select>
+      <label for="inpYear">Năm:</label>
+      <input type="number" id="inpYear" class="u-w-62px_ta-center">
+      <button type="button" class="btn-white btn-sm u-p-3px-7px_fs-11_5px" data-act-click="openCalendarNavModal()" title="Mở bảng lịch tháng"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Lịch</button>
+    </div>
+    <button type="button" class="nav-tool-btn u-d-none" id="btnHdrBack" data-act-click="goBackTab()" title="Quay lại màn hình trước đó"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path></svg>Trở về</button>
+  </div>
+
+  <!-- CHÍNH GIỮA: LOGO VIETTEL STORE HNI23 -->
+  <div class="nav-center-logo">
+    <h1 class="ui-sr">Chốt tiền siêu thị HNI23</h1>
+    <div class="vs-brand-badge" title="Viettel Store — Chi nhánh HNI23 (282 Minh Khai, Hà Nội)">
+      <img class="vs-brand-logo-img" data-vs-logo="1" src="" alt="Viettel Store">
+      <div class="vs-brand-text u-bl-1_5px-solid-e2e8f0_pl-9px">
+        <span class="vs-brand-sub js-store-id-text fs-min12 u-fs-11_5px_c-0f172a_fw-90-dfa5">HNI23</span>
+        <span class="nav-ver-badge fs-min12 u-b-1d4ed8_bc-1d4ed8_c-fff-f8d9">@@APP_VERSION@@</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- BÊN PHẢI: CHỈ GIỮ 4 NÚT GỌN GÀNG (TỔNG THÁNG • CLOUD • TÍNH NĂNG • KHÓA NGAY) -->
+  <div class="nav-right-cluster">
+    <button type="button" class="nav-tool-btn btn-summary-compact admin-only-ui" id="btnHeaderSummary" data-act-click="openSummaryPopup()" title="Xem Tổng hợp doanh thu &amp; thanh toán thẻ cả tháng"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg>Tổng tháng</button>
+    <button type="button" class="nav-tool-btn btn-actas-switch admin-only-ui" id="btnHeaderActAs" data-act-click="openActAsStaffPicker()" title="Chuyển sang giao diện của 1 nhân viên để nhập &amp; chốt tiền thay (lưu &amp; đồng bộ thật)"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></span> Chuyển sang NV</button>
+    <button type="button" class="nav-tool-btn btn-actas-back" id="btnHeaderBackMgr" data-act-click="exitActAsStaff()" title="Quay về giao diện Quản lý"><span class="actas-ico"><svg class="actas-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></span> Về Quản lý</button>
+    <button type="button" class="nav-tool-btn btn-conflict-center admin-only-ui" id="btnConflictCenter" hidden data-act-click="openConflictCenter()" title="Xung đột đồng bộ cần xem"><span aria-hidden="true">⚠️</span><span class="conflict-badge-count">0</span><span class="sr-only"> xung đột</span></button>
+    <button type="button" class="nav-tool-btn btn-cloud-idle" id="btnCloudSync" data-act-click="openCloudSyncModal()" title="Kết nối &amp; đồng bộ Firebase Cloud">☁️ Cloud</button>
+
+    <div class="nav-dropdown-wrap" id="featureDropdownWrap">
+      <button type="button" class="nav-tool-btn btn-feature-menu" id="btnFeatureMenu" data-act-click="toggleFeatureMenu(event)" title="Mở danh sách Tính năng &amp; Cài đặt">🛠️ Tính năng ▾</button>
+      <div class="nav-dropdown-menu" id="featureDropdownMenu">
+        <button type="button" class="u-d-none nav-dd-item" id="ddItemInstallApp" data-act-click="closeFeatureMenu(); installHniApp()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M12 18h.01"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Cài app lên máy này</strong>
+            <small id="lblDdInstallSub" class="fs-min12">Mở như ứng dụng riêng, có biểu tượng trên màn hình • dùng chung dữ liệu Cloud với web</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemMonthSearch" data-act-click="closeFeatureMenu(); openMonthSearchModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><circle cx="11" cy="11" r="7.5"></circle><path d="m21 21-4.6-4.6"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Tìm kiếm giao dịch 31 ngày (Ctrl + K)</strong>
+            <small id="lblDdSearchSub" class="fs-min12">Tra soát nhanh số tiền, mã bút toán FT/TT, khoản thẻ, ghi chú ca trong cả tháng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemAudit" data-act-click="closeFeatureMenu(); switchTab('audit')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-ok solo"><circle cx="12" cy="12" r="9.5"></circle><path d="m8 12.5 2.8 2.8L16.5 9.5"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Kiểm tra 31 ngày</strong>
+            <small class="fs-min12">Rà soát nhanh tiền mặt, đối soát CK DV &amp; trạng thái chia mệnh giá cả tháng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemMerge" data-act-click="closeFeatureMenu(); switchTab('merge')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"></path><path d="M3.3 7 12 12l8.7-5M12 22V12"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Nộp gộp tiền nhiều ngày</strong>
+            <small class="fs-min12">Gộp tiền mặt nhiều ngày liên tiếp &amp; in giấy nộp tiền MB</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="rec" aria-expanded="false" data-act-click="toggleFeatureGroup('rec', event)">
+          <span class="dd-ico">🧾</span>
+          <span class="dd-txt">
+            <strong>Đối chiếu số liệu</strong>
+            <small class="fs-min12">Tiền nộp ngân hàng • Tổng hợp thanh toán thẻ</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-rec">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemBankReconcile" data-act-click="closeFeatureMenu(); openBankReconcileModal()">
+          <span class="dd-ico">🏦</span>
+          <span class="dd-txt">
+            <strong>Tiền nộp ngân hàng</strong>
+            <small class="fs-min12">Nạp sao kê TK Bán máy &amp; Dịch vụ → so từng giấy nộp với tiền vào tài khoản (nộp tại quầy TT, nộp CRM)</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemCardReconcile" data-act-click="closeFeatureMenu(); openCardReconcileModal()">
+          <span class="dd-ico">💳</span>
+          <span class="dd-txt">
+            <strong>Tổng hợp thanh toán thẻ</strong>
+            <small class="fs-min12">Nạp Báo cáo thanh toán thẻ nhiều ngày → so từng ngày, từng loại thẻ, từng nhân viên với số đã nhập</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item admin-only-ui" id="ddItemToRoi" data-act-click="closeFeatureMenu(); openToRoiTool()">
+          <span class="dd-ico">🗞️</span>
+          <span class="dd-txt">
+            <strong>Tạo tờ rơi SP trọng điểm</strong>
+            <small class="fs-min12">Thả PDF định giá → tự cập nhật giá &amp; KM • xuất Excel đúng mẫu / in • lưu mẫu Tiêu đề, Dòng quảng cáo, Lời chào</small>
+          </span>
+        </button>
+        <div class="nav-dd-divider admin-only-ui"></div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="cfg" aria-expanded="false" data-act-click="toggleFeatureGroup('cfg', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Cài đặt tháng</strong>
+            <small class="fs-min12">Nhân sự (mã ERP, BCCS2) • Thứ 7, ngày lễ, số tồn đầu tháng</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-cfg">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemStaff" data-act-click="closeFeatureMenu(); openStaffSettingsPopup()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Nhân sự (ERP &amp; BCCS2)</strong>
+            <small id="lblDdStaffSub" class="fs-min12">Đang có 6/9 nhân sự • <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Có MK bảo vệ</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemMonthCfg" data-act-click="closeFeatureMenu(); openMonthSettingsModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Cài đặt đầu tháng</strong>
+            <small class="fs-min12">Mặc định nộp sáng Thứ 7, danh sách ngày lễ &amp; số tồn tháng trước (ERP / DV)</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="bk" aria-expanded="false" data-act-click="toggleFeatureGroup('bk', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Sao lưu &amp; xuất file</strong>
+            <small class="fs-min12">Sao lưu toàn bộ / theo tháng • Khôi phục • Bản xung đột • Excel</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-bk">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); exportJSON()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Sao lưu dự phòng (.json)</strong>
+            <small class="fs-min12">Tải bản lưu nguội định kỳ (Ctrl + S) gồm toàn bộ các tháng &amp; mật khẩu</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openMonthBackupModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Sao lưu theo tháng (.json)</strong>
+            <small class="fs-min12">Tải dữ liệu từng tháng về máy • xem dung lượng Cloud đã dùng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openImportJsonModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Khôi phục dữ liệu (.json)</strong>
+            <small class="fs-min12">Kéo thả hoặc chọn file .json để khôi phục dữ liệu</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openConflictCenter()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xung đột đồng bộ (<span id="lblConflictCount">0</span>)</strong>
+            <small class="fs-min12">So sánh số của máy này với Cloud khi 2 máy cùng sửa 1 ô, hoặc khi Cloud thay thế số (ngày bị khóa / bị xóa) • chọn số đúng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); openConflictCenter('history')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 3"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Lịch sử sửa ngày đang xem</strong>
+            <small class="fs-min12">Ai đổi ô nào, lúc nào, từ bao nhiêu thành bao nhiêu • hoàn tác 1 lần sửa</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); exportExcelOffline()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xuất Excel (.xls)</strong>
+            <small class="fs-min12">Xuất bảng tổng hợp &amp; chi tiết 31 ngày ra file Excel dùng offline</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="sec" aria-expanded="false" data-act-click="toggleFeatureGroup('sec', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Bảo mật &amp; quyền</strong>
+            <small class="fs-min12">Quyền Quản lý • Đổi mật khẩu • Xem thử giao diện NV</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-sec">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="ddItemActiveSessions" data-act-click="closeFeatureMenu(); openActiveSessionsModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-ok solo"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Tài khoản đang đăng nhập (<span id="lblDdOnlineCnt">0</span>)</strong>
+            <small class="fs-min12">Xem trực tiếp Quản lý &amp; Nhân viên nào đang mở app trên thiết bị nào</small>
+          </span>
+        </button>
+        <button type="button" class="u-d-flex nav-dd-item admin-only-ui" id="btnManagerSession" data-act-click="closeFeatureMenu(); handleManagerSessionBtnClick()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-gold solo"><path d="m2 6 4 10h12l4-10-6 5-4-7-4 7z"></path><path d="M6 20h12"></path></svg></span>
+          <span class="dd-txt">
+            <strong id="lblMgrSessionTitle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-gold"><path d="m2 6 4 10h12l4-10-6 5-4-7-4 7z"></path><path d="M6 20h12"></path></svg>Toàn quyền Quản lý (Đang mở)</strong>
+            <small id="lblMgrSessionSub" class="fs-min12">Đã đăng nhập tài khoản Quản lý — mọi chức năng đều mở sẵn</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="btnPwManage" data-act-click="closeFeatureMenu(); openPwModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+          <span class="dd-txt">
+            <strong id="lblPwManageTitle">Đổi mật khẩu mở file</strong>
+            <small class="fs-min12">Đặt / đổi mật khẩu khóa màn hình khi dùng Offline</small>
+          </span>
+        </button>
+        <button type="button" class="u-d-none nav-dd-item dd-sub-item admin-only-ui" id="btnDdCloudChangePw" data-act-click="closeFeatureMenu(); openCloudChangePwModal()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><circle cx="7.5" cy="15.5" r="5"></circle><path d="m11 12 10-10"></path><path d="m16 7 3 3"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Đổi mật khẩu Cloud</strong>
+            <small class="fs-min12">Đổi mật khẩu tài khoản đăng nhập Firebase đang dùng</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" id="btnPreviewStaffMenu" data-act-click="closeFeatureMenu(); toggleManagerStaffPreview(true)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+          <span class="dd-txt">
+            <strong>Xem thử giao diện Nhân viên</strong>
+            <small class="fs-min12">Môi trường chạy thử cách ly (Sandbox): mọi số nhập &amp; file nạp chỉ để test, tự hủy khi thoát</small>
+          </span>
+        </button>
+        </div>
+        <button type="button" class="nav-dd-item dd-group-head admin-only-ui" data-dd-group="clean" aria-expanded="false" data-act-click="toggleFeatureGroup('clean', event)">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Dọn &amp; xóa dữ liệu</strong>
+            <small class="fs-min12">Gỡ trùng lặp • Xóa 1 ngày / 1 NV • Xóa cả tháng</small>
+          </span>
+          <span class="dd-caret">▸</span>
+        </button>
+        <div class="dd-group-body" id="ddGroup-clean">
+        <button type="button" class="nav-dd-item dd-sub-item admin-only-ui" data-act-click="closeFeatureMenu(); runManualDataDedupeAndCleanup()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M12 3 13.9 8.8 20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Gỡ trùng lặp &amp; dọn sạch dữ liệu tháng</strong>
+            <small class="fs-min12">Quét sạch dòng trùng (ngày lễ, nhật ký, lịch sử tính nhanh, mã NV, khoản thẻ trùng ID)</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item dd-danger admin-only-ui" data-act-click="closeFeatureMenu(); openClearDataModal('staff')">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xóa dữ liệu 1 ngày / 1 nhân viên</strong>
+            <small class="fs-min12">Xóa riêng dữ liệu của 1 nhân viên (trong ngày hoặc cả tháng) hoặc xóa trắng 1 ngày cụ thể</small>
+          </span>
+        </button>
+        <button type="button" class="nav-dd-item dd-sub-item dd-danger admin-only-ui" data-act-click="closeFeatureMenu(); resetCurrentMonth()">
+          <span class="dd-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          <span class="dd-txt">
+            <strong>Xóa dữ liệu tháng</strong>
+            <small class="fs-min12">Đặt lại toàn bộ dữ liệu tháng đang mở về trống</small>
+          </span>
+        </button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="importJsonInput" accept=".json" class="u-d-none" data-act-change="importJSON(event)">
+    <button type="button" class="u-d-inline-flex btn-dark nav-tool-btn" id="btnLockNow" data-act-click="lockAppNowAnimated()" title="File đang mở — bấm để khóa lại" aria-label="Khóa file"><svg class="lk-svg no-ui-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="lk-shackle" d="M8 11V7a4 4 0 0 1 8 0v4"></path><rect class="lk-body" x="4.5" y="11" width="15" height="10" rx="2.2"></rect><circle class="lk-hole" cx="12" cy="16" r="1.3"></circle></svg><span class="lk-txt">Khóa</span></button>
+  </div>
+</header>

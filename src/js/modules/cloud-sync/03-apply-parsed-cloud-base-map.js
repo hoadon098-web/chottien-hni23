@@ -1,5 +1,6 @@
 // V22.1: tách từ 03-conflict-backup.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: applyParsedCloudBaseMap
+import { onSignal } from "../core/signals.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_BASE_EQ_DB_MARKER } from "../pure/app-keys.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
@@ -42,3 +43,5 @@ export function applyParsedCloudBaseMap(parsed) {
   setCloudLastSyncedMap(restored);
   return true;
 }
+
+onSignal("cloudBaseRestored", applyParsedCloudBaseMap);

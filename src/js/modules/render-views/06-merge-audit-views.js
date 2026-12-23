@@ -1,8 +1,8 @@
 // Gộp nợ nhiều ngày, màn hình Gộp và Kiểm tra.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { renderMBDepositSlip } from "../core/03-depositors-mb-slip-p2.js";
-import { renderDepositorSelectorBar } from "../core/03-render-depositor-selector-bar.js";
+import { renderMBDepositSlip } from "../depositors/03-depositors-mb-slip-p2.js";
+import { renderDepositorSelectorBar } from "../depositors/03-render-depositor-selector-bar.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";

@@ -1,6 +1,7 @@
 // Cron báo cáo tuần và nhắc NV chưa chốt tiền.
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
-import { DEFAULT_REMIND_HOUR_VN, DEFAULT_REMIND_MINUTE_VN, DENOMS } from "./01-config-http.js";
+import { DEFAULT_REMIND_HOUR_VN, DEFAULT_REMIND_MINUTE_VN } from "./01-config-http.js";
+import { DENOMS } from "../../src/js/modules/pure/app-constants.js";
 import { rtdbRequest } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
 import { CATCHUP_MAX_ATTEMPTS, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm, listPendingStaff, loadCronDayData, markCronEodFailed, staffBmDvTxt, staffDiffTxt, staffNoteLine } from "./07-cron-eod.js";

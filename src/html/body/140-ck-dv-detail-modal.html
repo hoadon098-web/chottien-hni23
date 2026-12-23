@@ -1,0 +1,37 @@
+<!-- Modal Xem chi tiết Báo cáo Chuyển khoản dịch vụ (Chỉ xem — Không sửa tay) -->
+<div class="modal-backdrop no-print" id="ckDvDetailModal" data-act-click="@self closeCkDvDetailModal()">
+  <div class="modal u-mw-860px">
+    <div class="u-d-flex_jc-space-between-cda5">
+      <h3 id="ckDvDetailTitle" class="u-m-0_c-6d28d9"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 22h18"></path><path d="M6 18v-7M10 18v-7M14 18v-7M18 18v-7"></path><path d="M12 2 21 7H3z"></path></svg>Chi tiết Báo cáo Chuyển khoản dịch vụ (Ghi có)</h3>
+      <button class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeCkDvDetailModal()">✕ Đóng</button>
+    </div>
+    <p id="ckDvDetailSub" class="u-m-0-0-8px_c-muted_fs-13px"></p>
+    <div class="u-d-flex_g-10px_ai-center-2aff">
+      <input type="text" id="ckDvDetailSearch" placeholder="🔍 Tìm nhanh theo ngày, tài khoản đối ứng, bút toán, mô tả, NV hoặc số tiền..." data-act-input="debouncedRenderCkDvDetailModal()" class="u-f-1_mw-220px_p-6px-10px_br-6px">
+      <label id="ckDvUnclaimedWrap" class="u-d-none u-fs-13px_g-5px_ai-center-cd13"><input type="checkbox" id="ckDvOnlyUnclaimed" data-act-change="setCkDvOnlyUnclaimed(this.checked)"> Chỉ hiện khoản chưa gán / trùng</label>
+    </div>
+    <div class="detail-scroll u-oy-auto_b-1px-solid-bord-dbce">
+      <table>
+        <thead>
+          <tr>
+            <th class="u-w-38px">STT</th>
+            <th class="u-w-118px">Ngày GD</th>
+            <th class="u-w-115px">TK đối ứng</th>
+            <th class="u-w-128px">Bút toán</th>
+            <th class="left">Mô tả giao dịch</th>
+            <th class="u-w-105px">Ghi có (VNĐ)</th>
+            <th class="u-w-150px" id="ckDvClaimTh">NV xác nhận</th>
+          </tr>
+        </thead>
+        <tbody id="ckDvDetailTbody"></tbody>
+      </table>
+    </div>
+    <div id="ckDvExcludedBox" class="u-d-none ckdv-excluded-box"></div>
+    <div id="ckDvDetailFooterInfo" class="u-mt-9px_p-8px-10px_b-f8fa-cb40"></div>
+    <div class="modal-footer u-jc-space-between">
+      <button class="btn-purple" id="btnReuploadCkDv" data-act-click="reuploadCkDvFromModal()">⬆ Upload lại file CK DV mới</button>
+      <button class="btn-white u-b-1px-solid-border" data-act-click="closeCkDvDetailModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+

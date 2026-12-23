@@ -39,4 +39,13 @@ function readAppVersion(root) {
   return m[1];
 }
 
-module.exports = { readAppVersion, readModuleDir, readCss, listCssFiles };
+// V24.1: thân trang chia mỗi hộp thoại 1 file trong src/html/body/, build.py ghép theo thứ tự tên file.
+function listBodyHtmlFiles(root) {
+  const d = path.join(root, "src/html/body");
+  return fs.readdirSync(d).filter((f) => f.endsWith(".html")).sort().map((f) => path.join(d, f));
+}
+function readBodyHtml(root) {
+  return listBodyHtmlFiles(root).map((f) => fs.readFileSync(f, "utf8")).join("");
+}
+
+module.exports = { readBodyHtml, listBodyHtmlFiles, readAppVersion, readModuleDir, readCss, listCssFiles };

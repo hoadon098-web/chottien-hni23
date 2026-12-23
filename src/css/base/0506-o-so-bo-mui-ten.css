@@ -1,0 +1,19 @@
+    /* ==================== GIAO DIỆN DỊU MẮT SLATE-NAVY & GỌN NÚT + BỎ SPINNER ==================== */
+    /* Tắt hoàn toàn nút mũi tên lên/xuống (spinner) trên mọi ô số lượng & tiền để không bao giờ bị nhảy số vô hạn */
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    input.qty-input {
+      text-align: center;
+    }
+    input.qty-input:focus {
+      background: #fef08a;
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.28);
+    }
+

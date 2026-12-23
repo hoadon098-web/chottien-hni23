@@ -2,7 +2,7 @@
 // Gồm: cloudCfgKeyStream, encodeCloudCfgForStorage, decodeCloudCfgFromStorage, saveCloudCfgToStorage, getSavedCloudConfig, getCloudStoreId, getCloudBaseStorageKey, safeStorageSet
 import { CLOUD_BASE_MAP_PREFIX, CLOUD_CFG_ENC_PREFIX, CLOUD_CFG_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
 import { sha256Hex } from "../pure/password-hash.js";
-import { isSharedReportFresh } from "../reports-import/00-reports-core-helpers.js";
+import { isSharedReportFresh } from "./shared-report.js";
 import { db } from "../state/core.js";
 import { buildCompactDbForStorage, scrubCompactDbForStaffStorage } from "./01-core-dialogs-state.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";

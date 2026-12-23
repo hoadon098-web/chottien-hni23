@@ -1,0 +1,15 @@
+    /* ==================== TỰ MỞ SỬA CỘT CÁ NHÂN BẰNG MÃ NV ERP ==================== */
+    th.col-self-unlocked {
+      background: #dcfce7;
+      border-bottom: 2.5px solid #16a34a;
+    }
+    input.staff-self-edit-cell {
+      background: #fefce8;
+      border: 1.5px solid #22c55e;
+      color: #0f172a !important;
+    }
+    input.staff-self-edit-cell:focus {
+      background: #fef08a;
+      box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.35);
+    }
+

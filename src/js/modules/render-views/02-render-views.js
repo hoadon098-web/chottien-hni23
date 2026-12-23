@@ -1,4 +1,4 @@
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
@@ -11,21 +11,21 @@ import { escXml } from "../core/ui-toast.js";
 import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
 import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
-import { SEC2_CARD_MAX, SEC2_CARD_MIN, SEC2_GAP } from "../pure/app-keys.js";
 import { hasOwn, normalizeAppYear } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot } from "../pure/report-text.js";
-import { cloudUser } from "../state/cloud-sync.js";
+import { cloudUser } from "../state/session.js";
 import { currentMonth, currentTab, currentYear, setCurrentMonth, setCurrentTab, setCurrentYear } from "../state/core.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
-import { __lastSoftUiTab, expandPaymentGroups, fabTouchTimer, sec2LastW, sec2LayoutTimer, sec2ObservedEl, sec2ResizeObs, setFabTouchTimer, setLastSoftUiTab, setSec2LastW, setSec2LayoutTimer, setSec2ObservedEl, setSec2ResizeObs, setShowAllOtherRows, setShowAllStaffCols, setShowZeroPaymentRows, setTabHistory, showAllOtherRows, showAllStaffCols, showZeroPaymentRows, tabHistory } from "../state/render.js";
-import { pingDeviceStatusNow } from "../undo-auth-admin/03-device-presence.js";
-import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { blockIfStaffCloudAccount, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
+import { __lastSoftUiTab, expandPaymentGroups, fabTouchTimer, sec2LayoutTimer, setFabTouchTimer, setLastSoftUiTab, setSec2LayoutTimer, setShowAllOtherRows, setShowAllStaffCols, setShowZeroPaymentRows, setTabHistory, showAllOtherRows, showAllStaffCols, showZeroPaymentRows, tabHistory } from "../state/render.js";
+import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { blockIfStaffCloudAccount, isManagerSessionActive } from "../core/manager-guard.js";
 import { renderMonthSettingsContent, renderStaffPopupContent } from "./07-summary-settings-views-p2.js";
 import { renderSummaryPopupContent } from "./07-summary-settings-views.js";
 import { mustEl } from "../core/dom.js";
+import { layoutSec2Grid } from "../core/sec-collapse.js";
 
 // ==================== RENDER TABS & VIEWS ====================
 export function renderTabs() {
@@ -358,45 +358,6 @@ export function toggleAllPaymentGroups() {
   emitSignal("render");
 }
 
-export function layoutSec2Grid() {
-  const grid = document.querySelector("#sec2-card .staff-grid");
-  if (!grid || grid.classList.contains("is-single-staff") || document.querySelector("#sec2-card.is-collapsed")) return;
-  const cards = grid.querySelectorAll(":scope > .staff-denom-card");
-  const n = cards.length;
-  if (!n) { grid.style.removeProperty("grid-template-columns"); grid.style.removeProperty("max-width"); return; }
-  const wrap = grid.parentElement;
-  if (!wrap) return;
-  watchSec2GridWidth(wrap);
-  const W = wrap.clientWidth - 2;
-  // mục II đang bị ẩn (màn khóa mật khẩu / cổng đăng nhập Cloud / tab nền) → chưa đo được, để ResizeObserver tính lại khi hiện ra
-  if (W <= 0) return;
-  if (W < 560) { grid.style.gridTemplateColumns = "1fr"; grid.style.maxWidth = ""; grid.dataset.cols = "1"; return; }
-  const fit = Math.max(1, Math.floor((W + SEC2_GAP) / (SEC2_CARD_MIN + SEC2_GAP)));
-  const rows = Math.ceil(n / fit);
-  const cols = Math.ceil(n / rows);
-  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-  // Ít NV trên màn hình rộng: giới hạn bề rộng thẻ & căn giữa cho gọn mắt
-  const maxW = cols * SEC2_CARD_MAX + (cols - 1) * SEC2_GAP;
-  grid.style.maxWidth = maxW < W ? maxW + "px" : "";
-  grid.style.marginLeft = grid.style.marginRight = "auto";
-  grid.dataset.cols = String(cols);
-}
-/** @param {HTMLElement | null} el */
-export function watchSec2GridWidth(el) {
-  if (typeof ResizeObserver === "undefined" || !el || el === sec2ObservedEl) return;
-  if (!sec2ResizeObs) {
-    setSec2ResizeObs(new ResizeObserver(entries => {
-      const w = Math.round(entries[entries.length - 1].contentRect.width);
-      if (w === sec2LastW) return;
-      setSec2LastW(w);
-      requestAnimationFrame(() => { try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:379"); } });
-    }));
-  }
-  if (!sec2ResizeObs) return;
-  if (sec2ObservedEl) sec2ResizeObs.unobserve(sec2ObservedEl);
-  setSec2ObservedEl(el); setSec2LastW(-1);
-  sec2ResizeObs.observe(el);
-}
 
 /** @param {HTMLElement} app */
 export function applySoftUiPolish(app) {

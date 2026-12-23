@@ -1,0 +1,251 @@
+    /* ==================== CHẾ ĐỘ IN HỢP NHẤT DUY NHẤT ==================== */
+    @media print {
+      @page { size: 210mm 148mm; margin: 0; }
+      html, body {
+        margin: 0;
+        padding: 0 !important;
+        background: #fff !important;
+        height: auto;
+      }
+      header,
+      header.nav-header,
+      #tabsBar,
+      .tabs-bar,
+      #folderStatusBar,
+      #cloudStatusBar,
+      #previewStaffBanner,
+      #cloudVersionBanner,
+      .day-checklist-bar,
+      .staff-card-note-box,
+      .ccq-dv-badge,
+      .hni-toast,
+      .calc-preview-tip,
+      .no-print,
+      #btnManagerSession,
+      #cloudLoginGate,
+      #staffPopupBackdrop,
+      #summaryPopupBackdrop,
+      #calendarNavModal,
+      #monthSettingsModal,
+      #uploadModal,
+      #importJsonModal,
+      #extraStaffModal,
+      #managerReconcileModal,
+      #bccsCcqModal,
+      #cardDetailModal,
+      #ckDvDetailModal,
+      #pwModal,
+      #staffErpUnlockModal,
+      #staffUnlockModal,
+      #staffPwModal,
+      #resetMonthPwModal,
+      #cloudSyncModal,
+      #cloudActionPwModal,
+      #dayLogModal,
+      #clearDataModal,
+      #depositorManagerModal,
+      #monthSearchModal,
+      #handoverModal,
+      #staffSlipModal {
+        display: none !important;
+        visibility: hidden;
+      }
+      .modal-backdrop {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      main {
+        max-width: 100%;
+        margin: 0;
+        padding: 0 !important;
+      }
+      #print-zone {
+        width: 100%;
+        margin: 0;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        overflow: visible;
+        page-break-inside: auto;
+        break-inside: auto;
+      }
+
+      body.app-locked *,
+      body.cloud-gate-locked * {
+        display: none !important;
+        visibility: hidden;
+      }
+
+      /* Chế độ In 2 Giấy nộp tiền MB (A5 ngang 210x148mm, mỗi phiếu 1 trang) */
+      #print-zone.print-a5-portrait .grid-2 {
+        display: block !important;
+        width: 100%;
+      }
+      #print-zone.print-a5-portrait .mb-form1111-sheet {
+        display: block !important;
+        width: 100%;
+        box-sizing: border-box;
+        border: none;
+        padding: 0;
+        margin: 0;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        page-break-after: always;
+        break-after: page;
+        color: #000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      #print-zone.print-a5-portrait .mb-form1111-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      #print-zone.print-a5-portrait .mb-form1111-sheet > :not(.mbx-page) {
+        display: none;
+      }
+      #print-zone.print-a5-portrait .mbx-page {
+        display: block !important;
+        position: relative;
+        width: 210mm; height: 147.6mm;
+        box-sizing: border-box;
+        padding: 0; margin: 0;
+        overflow: hidden;
+        page-break-inside: avoid; break-inside: avoid;
+        font-family: "Times New Roman", Times, serif;
+        font-size: 10pt; line-height: 11pt; font-weight: 400;
+        color: #000; background: #fff;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      }
+      #print-zone.print-a5-portrait .mbx-page * { font-family: "Times New Roman", Times, serif; color:#000; letter-spacing: 0; text-transform: none; }
+      #print-zone.print-a5-portrait .mbx-page i { font-style: italic; font-weight: inherit; }
+      #print-zone.print-a5-portrait .mbx-page b { font-weight: 700; }
+      .mbx-left { position:absolute; left: 19.8pt; top: 0; width: 336pt; }
+      .mbx-right { position:absolute; left: 363pt; top: 21.2pt; width: 213pt; }
+      .mbx-head { position:relative; height: 77.8pt; }
+      .mbx-logo { position:absolute; left: 6.2pt; top: 24.9pt; width: 59.5pt; height:auto; }
+      .mbx-title { position:absolute; left: 70pt; width: 200pt; top: 23pt; text-align:center; }
+      .mbx-t1 { font-weight:700; font-size: 12.3pt; line-height: 13pt; }
+      .mbx-t2 { font-weight:700; font-size: 12pt; line-height: 13pt; margin-top: 3.5pt; }
+      .mbx-t3 { font-size: 10pt; line-height: 11pt; margin-top: 3pt; }
+      .mbx-sec { font-weight:700; margin: 0 0 3.2pt; }
+      .mbx-ln { margin: 0 0 3pt; }
+      .mbx-ln.mbx-tight { margin-bottom: 1pt; }
+      .mbx-left .mbx-sec.mbx-gap { margin-top: 11pt; margin-bottom: 6.2pt; }
+      .mbx-left .mbx-ln.mbx-gap { margin-top: 11pt; }
+      .mbx-left .mbx-sec.mbx-sec3 { margin-top: 6pt; }
+      .mbx-2col { display:grid; grid-template-columns: 160pt 1fr; column-gap: 10.1pt; }
+      .mbx-sign { display:grid; grid-template-columns: repeat(4, 85pt); text-align:center; margin-top: 4.3pt; }
+      .mbx-sign b, .mbx-sign i { display:block; line-height: 11pt; }
+      .mbx-right .mbx-ln { margin: 0; line-height: 11.1pt; }
+      .mbx-right .mbx-amt-head { margin-top: 1.5pt; padding-left: 1.5pt; }
+      .mbx-right .mbx-fig-lbl { margin-top: 16.5pt; }
+      .mbx-fig { text-align:right; font-weight:700; font-size: 12pt; line-height: 12pt; margin: 0 0 .8pt; }
+      .mbx-right .mbx-detail-lbl { margin-top: 15pt; }
+      .mbx-list-title { font-weight:700; text-align:center; margin: 15pt 0 0; line-height: 11pt; white-space: nowrap; }
+      #print-zone.print-a5-portrait .mbx-tbl { width:213pt; border-collapse:collapse; table-layout:fixed; font-size:10pt; margin-top: 0; background:#fff; }
+      #print-zone.print-a5-portrait .mbx-tbl th,
+      #print-zone.print-a5-portrait .mbx-tbl td { border-left: .8pt solid #000; border-right: .8pt solid #000; border-top: 0; border-bottom: .9pt dashed #000; padding: 0 2.6pt; height: 14.8pt; box-sizing:border-box; line-height: 11pt; text-align:right; font-weight: 400; background:#fff; font-size:10pt; vertical-align: middle; }
+      #print-zone.print-a5-portrait .mbx-tbl th { font-weight:700; text-align:center; border-top: .8pt solid #000; border-bottom: .8pt solid #000; height: 26pt; padding: 1.5pt 1pt; }
+      #print-zone.print-a5-portrait .mbx-tbl tbody tr:nth-last-child(2) td { border-bottom: .8pt solid #000; }
+      #print-zone.print-a5-portrait .mbx-tbl tr.mbx-total td { border-bottom: .8pt solid #000; }
+      #print-zone.print-a5-portrait .mbx-tbl tbody td:first-child { padding-right: 13pt; }
+      #print-zone.print-a5-portrait .mbx-tbl tbody td:nth-child(2) { padding-right: 1pt; }
+      #print-zone.print-a5-portrait .mbx-tbl tbody td:nth-child(3) { padding-right: 2pt; }
+      #print-zone.print-a5-portrait .mbx-tbl tr.mbx-total td:first-child { text-align:left; padding-left: 2pt; }
+      #print-zone.print-a5-portrait .mbx-tbl tr.mbx-total td b { font-weight:700; }
+      .mbx-stamp { position:absolute; left: 18.3pt; top: 403pt; font-size: 10pt; line-height: 11pt; }
+
+      /* Chế độ In Biên Bản Bàn Giao Ca (A4 ngang) */
+      body.printing-handover main,
+      body.printing-handover #app,
+      body.printing-handover #print-zone {
+        display: none;
+        visibility: hidden;
+      }
+      body.printing-handover #handoverModal {
+        display: block !important;
+        visibility: visible;
+        position: static;
+        inset: auto;
+        background: #fff;
+        padding: 0;
+      }
+      body.printing-handover #handoverModal .modal {
+        box-shadow: none;
+        border: none;
+        width: 100%;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 0;
+        margin: 0;
+      }
+      body.printing-handover .handover-controls,
+      body.printing-handover .modal-footer,
+      body.printing-handover .handover-modal-header {
+        display: none !important;
+      }
+      body.printing-handover #handoverPrintSheet {
+        border: none;
+        padding: 4mm 6mm;
+        width: 100%;
+      }
+      body.printing-handover #handoverPrintSheet table { font-size: 11.5px; }
+      body.printing-handover #handoverPrintSheet th,
+      body.printing-handover #handoverPrintSheet td { padding: 6px 8px; white-space: normal; }
+      /* nhiều NV -> dòng thấp lại, biên bản vừa 1 trang */
+      body.printing-handover #handoverPrintSheet.ho-compact th,
+      body.printing-handover #handoverPrintSheet.ho-compact td { padding: 3px 8px; }
+
+      /* Chế độ In Phiếu Chốt Tiền Cá Nhân Nhân Viên (A5 dọc) */
+      body.printing-staff-slip main,
+      body.printing-staff-slip #app,
+      body.printing-staff-slip #print-zone {
+        display: none;
+        visibility: hidden;
+      }
+      body.printing-staff-slip #staffSlipModal {
+        display: block !important;
+        visibility: visible;
+        position: static;
+        inset: auto;
+        background: #ffffff;
+        padding: 0;
+      }
+      body.printing-staff-slip #staffSlipModal .modal {
+        box-shadow: none;
+        border: none;
+        width: 100%;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 0;
+        margin: 0;
+      }
+      body.printing-staff-slip .staff-slip-controls,
+      body.printing-staff-slip .staff-slip-modal-header,
+      body.printing-staff-slip .modal-footer {
+        display: none !important;
+      }
+      body.printing-staff-slip #staffSlipPrintSheet {
+        border: 1.2px solid #000;
+        padding: 7px 9px;
+        width: 100%;
+        box-sizing: border-box;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      body.printing-staff-slip .ss-title-main { font-size: 13.5px; }
+      body.printing-staff-slip .ss-title-sub { font-size: 10px; }
+      body.printing-staff-slip .ss-meta-box { font-size: 10px; padding: 4px 6px; margin-bottom: 5px; }
+      body.printing-staff-slip .ss-sec-heading { font-size: 10px; margin: 5px 0 3px; }
+      body.printing-staff-slip .ss-table th,
+      body.printing-staff-slip .ss-table td { padding: 2.2px 4px; font-size: 9.8px; line-height: 1.2; }
+      body.printing-staff-slip .ss-sum-lbl { font-size: 9px; }
+      body.printing-staff-slip .ss-sum-val { font-size: 11px; }
+      body.printing-staff-slip .ss-sign-grid { font-size: 10px; margin-top: 7px; }
+      body.printing-staff-slip .ss-sign-space { height: 38px; }
+    }

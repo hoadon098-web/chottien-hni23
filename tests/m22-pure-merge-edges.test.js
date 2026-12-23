@@ -89,3 +89,14 @@ test("Chia tiền nộp, người nộp tự thêm và giờ Việt Nam", () => 
   const pool = [2, 0, 0, 0, 0, 0, 0, 0, 0]; const left = sb.removeDepositedFromPool(pool, 500000); assert.deepEqual([...left], [1, 0, 0, 0, 0, 0, 0, 0, 0]); assert.match(sb.getSplitStatusBanner(50000, -50000, [0]).text, /Cần đổi tiền lẻ/);
   const used = new Set(); const a = sb.normalizeCustomDepositor({ fullNameVN: "Lê A", idNo: "1" }, used), b = sb.normalizeCustomDepositor({ fullNameVN: "Lê A", idNo: "1" }, used); assert.equal(b.id, `${a.id}_2`); assert.ok(sb.vnClockOf ? sb.vnClockOf(new Date(NaN)) !== undefined : true);
 });
+
+test("Gửi số NV có CCQ: bản đã gộp trùng từng chữ với số trên máy, nếu không máy NV gửi lại mãi", () => {
+  const day = mk((d) => { d.bccsCcqItems = [applied("a", 4), applied("b", 4, { amount: 30000 })]; d.vals.dv098[4] = 55000; d.dayLog = [{ ts: 1, time: "10:00", who: "nv", msg: "x" }]; });
+  const local = clone(sb.extractStaffSlotSlice(day, 4)); const run = (remote) => JSON.stringify(sb.mergeStaffSlotSliceThreeWay(local, local, remote, 4, day.bccsCcqItems));
+  assert.equal(run(local), JSON.stringify(local));
+  assert.equal(run({ ...local, ccqApplied: [...local.ccqApplied].reverse() }), JSON.stringify(local), "Cloud xếp khoản khác thứ tự");
+  // Cloud còn giữ khoản mà ngày trên máy đã bỏ: vẫn coi là đã gửi xong; tiền khác nhau thì không.
+  const extra = run({ ...local, ccqApplied: [...local.ccqApplied, { id: "cu", amount: 1000 }] });
+  assert.notEqual(extra, JSON.stringify(local)); assert.equal(sb.isSameSliceExceptCcqList(JSON.stringify(local), extra), true);
+  assert.equal(sb.isSameSliceExceptCcqList(JSON.stringify(local), JSON.stringify({ ...local, vals: { dv098: 1 } })), false); assert.equal(sb.isSameSliceExceptCcqList("{", "x"), false);
+});

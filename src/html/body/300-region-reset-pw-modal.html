@@ -1,0 +1,31 @@
+<!-- Modal Đặt lại mật khẩu trực tiếp qua Cloud Gateway (V12.3) -->
+<div class="modal-backdrop no-print" id="regionResetPwModal" data-act-click="@self closeRegionDirectResetPwModal()">
+  <div class="modal u-mw-440px">
+    <div class="u-d-flex_jc-space-between-0122">
+      <h3 class="u-m-0_c-1d4ed8">🔑 Đặt lại mật khẩu trực tiếp</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeRegionDirectResetPwModal()">✕ Đóng</button>
+    </div>
+    <input type="hidden" id="rrResetTargetUid" value="">
+    <div id="rrResetTargetInfo" class="u-m-0-0-10px_fs-13px_c-1e2-d06c"></div>
+    <div class="pw-field-group">
+      <label for="rrResetNewPw" class="fs-min12">Mật khẩu mới (tối thiểu 8 ký tự):</label>
+      <div class="u-d-flex_g-6px_ai-center">
+        <div class="pw-eye-wrap u-f-1">
+          <input type="password" id="rrResetNewPw" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="" data-act-keydown="@enter submitRegionDirectResetPw()">
+          <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('rrResetNewPw', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+        </div>
+        <button type="button" class="btn-white btn-sm fs-min12" id="btnGenRrResetPw" data-act-click="fillRandomResetPw()">🎲 Tạo ngẫu nhiên</button>
+      </div>
+    </div>
+    <label class="rr-inline-chk fs-min12 u-m-6px-0-8px">
+      <input type="checkbox" id="rrResetMustChange" checked class="u-w-auto_mw-auto">
+      <span>Bắt buộc tài khoản đổi mật khẩu ở lần đăng nhập kế tiếp</span>
+    </label>
+    <div id="rrResetPwErr" class="fs-min12 u-c-b91c1c_fw-600_mh-18px_mb-6px"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white fs-min12 u-b-1px-solid-border" data-act-click="closeRegionDirectResetPwModal()">Hủy</button>
+      <button type="button" class="btn-blue fs-min12" id="btnSubmitRegionResetPw" data-act-click="submitRegionDirectResetPw()">🔑 Xác nhận đặt lại MK</button>
+    </div>
+  </div>
+</div>
+

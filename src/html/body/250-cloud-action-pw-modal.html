@@ -1,0 +1,28 @@
+<!-- Modal Xác nhận Mật khẩu Nhân sự cho thao tác Cloud Real-time (V2.1) -->
+<div class="modal-backdrop no-print" id="cloudActionPwModal" data-act-click="@self closeCloudActionPwModal()">
+  <div class="modal u-mw-410px">
+    <h3 id="cloudActionPwTitle" class="u-c-1d4ed8_m-0-0-6px"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Xác nhận mật khẩu Nhân sự</h3>
+    <p id="cloudActionPwDesc" class="u-m-0-0-10px_c-muted_fs-13-07f3"></p>
+    <div class="pw-field-group">
+      <label for="cloudActionPwInput">Mật khẩu Nhân sự / Quản lý:</label>
+      <div class="pw-eye-wrap">
+        <input type="password" id="cloudActionPwInput" placeholder="Nhập mật khẩu nhân sự / quản lý..." data-act-keydown="@enter submitCloudActionPw()" autocomplete="current-password" value="">
+        <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('cloudActionPwInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+    </div>
+    <div id="cloudActionSessionWrap" class="u-mb-6px_fs-13px">
+      <label class="u-d-inline-flex u-ai-center_g-6px_c-pointe-206b">
+        <input type="checkbox" id="chkRememberManagerSession" class="u-w-auto_mw-auto">
+        <span>⏱️ Giữ mở khóa Quản lý 15 phút</span>
+      </label>
+    </div>
+    <div id="cloudActionPwHint" class="u-fs-11_5px_c-64748b_mb-4px"></div>
+    <div id="cloudActionPwErr" class="u-c-b91c1c_fs-13px_fw-600-3d3c"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeCloudActionPwModal()">Hủy</button>
+      <button type="button" class="btn-blue" data-act-click="submitCloudActionPw()">✓ Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+

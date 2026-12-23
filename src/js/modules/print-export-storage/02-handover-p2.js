@@ -1,6 +1,6 @@
 // @chunk export
 // Phần 2 của 02-handover.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { autoSignOutPersonalStaffAfterPrint } from "../cloud-sync/05-login-gate-signout-p2.js";
+import { autoSignOutPersonalStaffAfterPrint } from "../session/05-login-gate-signout-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
@@ -13,9 +13,9 @@ import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup } f
 import { currentMonth, currentYear } from "../state/core.js";
 import { activeHandoverDay, activeHandoverShiftMode, activeStaffSlipCtx, setActiveHandoverDay, setActiveHandoverShiftMode, setStaffSlipAfterPrint, setStaffSlipOnClose, staffSlipAfterPrint } from "../state/print-export-storage.js";
 import { syncedDirHandle } from "../state/device-files.js";
-import { chkPrefGet } from "../undo-auth-admin/02-display-login-name.js";
-import { isStaffSlotSoftLocked } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { chkPrefGet } from "../core/check-pref.js";
+import { isStaffSlotSoftLocked } from "../session/06-get-staff-edit-block-reason.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { getHandoverActiveStaffIndices } from "./00-export-core-helpers.js";
 import { blockStaffSlipIfMissing, closeStaffSlipModal } from "./01-staff-slip-print-p2.js";
 import { renderStaffSlipPreview } from "./01-staff-slip-print.js";

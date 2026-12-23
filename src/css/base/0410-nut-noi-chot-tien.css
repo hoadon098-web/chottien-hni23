@@ -1,0 +1,27 @@
+    /* Nút nổi Xác nhận đã chốt tiền (luôn đứng yên khi cuộn trang) */
+    .staff-confirm-fab {
+      position: fixed;
+      bottom: 18px;
+      z-index: 9000;
+      border: none;
+      background: #15803d;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(22, 101, 52, 0.35);
+    }
+    .staff-confirm-fab:hover { filter: brightness(1.06); }
+    .staff-confirm-fab.is-done { background: #0f766e; }
+    .staff-confirm-fab.is-locked { background: #64748b; cursor: default; }
+    .mgr-receipt-fab { background: #1d4ed8; }
+    body.has-fab #hniToast { bottom: 160px; }
+    /* đang mở hộp thoại thì thông báo nhỏ hiện ở trên cùng, không che ô nhập của hộp thoại */
+    body:has(.modal-backdrop.open) #hniToast { top: 10px; bottom: auto; }
+    .mgr-receipt-fab.is-done { background: #1e40af; }
+    body.role-staff-account #app { padding-bottom: 70px; }
+    @media (max-width: 640px) {
+      body.role-staff-account #app { padding-bottom: 84px; }
+    }
+    body.app-locked .staff-confirm-fab, body.cloud-gate-locked .staff-confirm-fab { display: none; }
+

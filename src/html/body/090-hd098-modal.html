@@ -1,0 +1,27 @@
+<!-- V6.0.2: Modal Hóa đơn 098 (lập từ báo cáo BCCS2) -->
+<div class="modal-backdrop no-print" id="hd098Modal" data-act-click="@self closeHd098Modal()" data-act-dragover="hd098DragOver(event)" data-act-dragleave="hd098DragLeave(event)" data-act-drop="hd098Drop(event)">
+  <div class="modal u-mw-980px">
+    <div class="u-d-flex_jc-space-between-c5f3">
+      <h3 id="hd098ModalTitle" class="u-m-0_c-15803d"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>Hóa đơn 098</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeHd098Modal()">✕ Đóng</button>
+    </div>
+    <p class="u-m-0-0-10px_c-muted_fs-13-07f3">
+      Tự lập từ báo cáo <strong>BCCS2</strong> mỗi lần nạp, <strong>gộp các mục trùng tên</strong>. File Excel xuất đúng mẫu LẬP HĐ 098 để up lên hệ thống.
+    </p>
+    <input type="file" id="hd098Input" accept=".xlsx,.xls,.csv" class="u-d-none" data-act-change="@reset processHd098File(this.files[0])">
+    <div id="hd098DropZone" class="file-drop-zone" role="button" tabindex="0" data-act-click="clickEl('hd098Input')" title="Kéo thả file BCCS2 vào đây hoặc bấm để chọn file">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M4.9 19.1a10 10 0 0 1 0-14.2"></path><path d="M7.8 16.2a6 6 0 0 1 0-8.4"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8a6 6 0 0 1 0 8.4"></path><path d="M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg></div>
+      <div class="dz-title" id="hd098DropTitle">Kéo thả file báo cáo BCCS2 (.xlsx) vào đây</div>
+      <div class="dz-sub fs-min12">BÁO CÁO DOANH THU THEO LOẠI HÀNG (BCCS2_REPORT_SALE_DOANHTHU_…)</div>
+      <span class="dz-btn-fake fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Chọn file BCCS2</span>
+    </div>
+    <div id="hd098Log" class="u-fs-13px_fw-600_mh-18px_mt-6px"></div>
+    <div id="hd098Period" class="u-fs-12px_c-muted"></div>
+    <div id="hd098Preview" class="u-d-none u-mt-8px_mh-52vh_o-auto_b-eb89"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeHd098Modal()">Đóng</button>
+      <button type="button" class="btn-green" id="btnHd098Download" disabled="" data-act-click="downloadHd098Excel()">⬇️ Tải Excel Hóa đơn 098 (.xlsx)</button>
+    </div>
+  </div>
+</div>
+

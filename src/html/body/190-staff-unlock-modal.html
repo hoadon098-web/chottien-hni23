@@ -1,0 +1,21 @@
+<!-- Modal Mở khóa chỉnh sửa Nhân sự -->
+<div class="modal-backdrop no-print" id="staffUnlockModal">
+  <div class="modal u-mw-380px">
+    <h3><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Nhập mật khẩu Nhân sự</h3>
+    <p class="u-m-0-0-10px_c-muted_fs-13px">Cần nhập đúng mật khẩu riêng của phần nhân sự để mở khóa chỉnh sửa tên, mã ERP và User BCCS2.</p>
+    <div class="pw-field-group">
+      <label for="staffUnlockInput">Mật khẩu phần nhân sự:</label>
+      <div class="pw-eye-wrap">
+        <input type="password" id="staffUnlockInput" placeholder="Nhập mật khẩu..." data-act-keydown="@enter submitStaffUnlock()" autocomplete="current-password" value="">
+        <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('staffUnlockInput', this)" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+    </div>
+    <div id="staffUnlockHint" class="u-fs-11_5px_c-64748b_mb-4px"></div>
+    <div id="staffUnlockErr" class="u-c-b91c1c_fs-13px_fw-600-3d3c"></div>
+    <div class="modal-footer">
+      <button class="btn-white u-b-1px-solid-border" data-act-click="closeStaffUnlockModal()">Hủy</button>
+      <button class="btn-blue" data-act-click="submitStaffUnlock()">Mở khóa sửa</button>
+    </div>
+  </div>
+</div>
+

@@ -1,0 +1,24 @@
+    /* ==================== BỐ CỤC GỌN — Mục II rộng đủ màn hình, thẻ NV tự xếp cột ==================== */
+    #sec2-card:not(.is-collapsed) { width: auto; max-width: none; margin: 0 0 12px; }
+    #sec2-card .staff-grid:not(.is-single-staff) { grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); justify-content: stretch; gap: 10px; }
+    .staff-due { display: block; font-size: 12px; color: #334155; font-weight: 600; margin-top: 1px; white-space: nowrap; }
+    .staff-due b { color: #0f172a; font-weight: 800; }
+    @media (max-width: 680px) { #sec2-card .staff-grid:not(.is-single-staff) { grid-template-columns: 1fr; } }
+    .staff-denom-card .staff-amt-right > div { min-height: 25px; justify-content: flex-end; }
+    /* Nút vòng tròn xoay đổi Quản lý <-> Nhân viên ngay trên thanh trên cùng */
+    .btn-actas-switch { background: #fff7ed; color: #c2410c; border: 1.5px solid #fdba74; }
+    .btn-actas-switch:hover { background: #ffedd5; }
+    .btn-actas-back { background: #c2410c; color: #fff; border: 1.5px solid #fff; }
+    .actas-ico { display: inline-flex; align-items: center; justify-content: center; transition: transform .45s ease; }
+    .actas-svg { width: 16px; height: 16px; display: block; }
+    .act-as-banner .btn-sm { display: inline-flex; align-items: center; gap: 5px; }
+    .act-as-banner .btn-sm .actas-svg { width: 14px; height: 14px; }
+
+    @keyframes actasSpin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .actas-ico { transition: none; } }
+    @media print { .btn-actas-switch, .btn-actas-back { display: none !important; } }
+    #btnCloudSync.btn-cloud-live { background: rgba(22,163,74,.16); color: #dcfce7; border: 1px solid rgba(134,239,172,.55); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; line-height: 1.15; }
+    .cloud-chip-txt { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; }
+    .cloud-chip-txt b { font-weight: 800; }
+    .cloud-chip-txt small { font-weight: 600; opacity: .92; white-space: nowrap; }
+    body.acting-as-staff #btnCloudSync .cloud-chip-txt small { color: #fff7ed; background: #c2410c; padding: 0 5px; border-radius: 4px; }

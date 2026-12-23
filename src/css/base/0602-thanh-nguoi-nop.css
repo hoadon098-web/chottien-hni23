@@ -1,0 +1,17 @@
+    /* Thanh chọn Người nộp tiền gọn gàng, không show chi tiết tràn lan ra ngoài */
+    .depositor-bar {
+      padding: 7px 12px;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid #dbe4f0;
+      border-radius: 8px;
+      justify-content: flex-start;
+    }
+    .depositor-bar select {
+      min-width: 205px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      padding: 4px 8px;
+      color: #0f172a;
+    }
+
