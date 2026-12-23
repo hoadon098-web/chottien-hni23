@@ -1,6 +1,7 @@
 // V22.1: tách từ 03-conflict-backup.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: pushCloudSecNode, applyCloudSecurityPayloadObj
-import { closeDepositorManagerModal, getCustomDepositors, saveCustomDepositors } from "../core/03-depositors-mb-slip.js";
+import { closeDepositorManagerModal } from "../depositors/03-depositors-mb-slip.js";
+import { getCustomDepositors, saveCustomDepositors } from "../core/custom-depositors.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { safeStorageSet } from "../core/cloud-config.js";
 import { lsRemove, swallow } from "../core/diag.js";

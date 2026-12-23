@@ -1,6 +1,5 @@
 // V24.3: cuộn tới, làm nháy và mở mục đang thu gọn trên bảng.
-import { toggleSecCollapse } from "./03-depositors-mb-slip-p2.js";
-import { isSecCollapsed } from "./03-depositors-mb-slip.js";
+import { isSecCollapsed, toggleSecCollapse } from "./sec-collapse.js";
 import { swallow } from "./diag.js";
 
 /** @param {HTMLElement | Element | null} el @param {string} [block] */

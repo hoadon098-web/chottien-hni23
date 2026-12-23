@@ -4,7 +4,7 @@ import { cancelScheduledCloudPush, takeCloudPushRetryFlag } from "../cloud-sync/
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { buildCompactDbForStorage, getAppVersion, sanitizeAndValidateDb } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { getCustomDepositors, saveCustomDepositors } from "../core/03-depositors-mb-slip.js";
+import { getCustomDepositors, saveCustomDepositors } from "../core/custom-depositors.js";
 import { safeStorageSet } from "../core/cloud-config.js";
 import { lsGet, lsRemove, swallow } from "../core/diag.js";
 import { emitSignal, onSignal } from "../core/signals.js";

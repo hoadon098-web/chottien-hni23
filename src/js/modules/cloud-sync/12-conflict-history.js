@@ -19,7 +19,7 @@ import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloud
 import { cloudServerRole, cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
-import { readPendingResetMonths } from "./01-cloud-config-core.js";
+import { readPendingResetMonths } from "../core/cloud-pending.js";
 import { getCloudNowMs, getCloudServerTimestamp } from "../core/cloud-clock.js";
 import { getCloudConflictBackups } from "./03-conflict-backup.js";
 

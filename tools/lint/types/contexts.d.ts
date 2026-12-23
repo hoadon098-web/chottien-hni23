@@ -4,13 +4,7 @@
 /** Một dòng của Bảng I (BM_ROWS / DV_ROWS). */
 interface HniMoneyRow { key: string; label: string; sign: number; group?: string; isSub?: boolean }
 
-/** Khoản thẻ đang chờ quản lý duyệt chuyển (getPendingCardClaimState). */
-interface HniPendingCardClaim {
-  slot: number; from: number; ts: number; id: string; item: HniCardPickItem; dup?: boolean; counted?: boolean;
-}
 
-/** Khoản thẻ trong danh sách chọn: của NV hoặc chỉ có trong kho chung. */
-interface HniCardPickItem extends HniCardItem { poolOnly?: boolean; ownerName?: string }
 
 /** Thiết bị đang mở app (activeDevices). */
 interface HniActiveSession {

@@ -18,7 +18,8 @@ import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydr
 import { cloudUser, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
 import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
-import { isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
+import { isMonthPendingPruneOrPruned } from "./01-cloud-config-core.js";
+import { readPendingPruneMonths } from "../core/cloud-pending.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { applyRemoteMetaNode, ensureRemoteMonthContainer } from "./06-remote-apply.js";

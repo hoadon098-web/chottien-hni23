@@ -23,7 +23,8 @@ import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../session/06-
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
-import { ensureCardClaimsArr, fmtSharedTime, getCardPickItems, getPendingCardClaimState } from "./00-reports-core-helpers.js";
+import { ensureCardClaimsArr, fmtSharedTime } from "./00-reports-core-helpers.js";
+import { getCardPickItems, getPendingCardClaimState } from "../pure/card-claims.js";
 import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
 import { getCkAssignableSlots } from "./12-ckdv-claims.js";
 import { mustEl } from "../core/dom.js";

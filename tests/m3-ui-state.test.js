@@ -1973,7 +1973,7 @@ test("M3-UI-CSS-6: mobile <=640px day-action-menu, acting-as-staff #featureDropd
 
   // Base CSS <=640px fixes
   // Menu mặc định bám mép phải; khi đóng vai NV thì bám mép trái (luật ở theme.css, kiểm bên dưới).
-  assert.match(baseCss, /#featureDropdownMenu\s*\{\s*left:\s*auto;\s*right:\s*0;\s*\}/);
+  assert.match(baseCss, /#featureDropdownMenu\s*\{\s*left:\s*auto;\s*right:\s*0;[^}]*\}/);
   const mobDdStart = baseCss.indexOf(".day-action-menu {\n        left: 8px;");
   const mobMediaStart = baseCss.lastIndexOf("@media (max-width: 640px) {", mobDdStart);
   assert.ok(mobMediaStart >= 0 && mobDdStart > mobMediaStart);

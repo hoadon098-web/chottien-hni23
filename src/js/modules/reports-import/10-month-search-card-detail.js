@@ -15,8 +15,6 @@ import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/repo
 import { managerActAsStaffSlot, managerPreviewStaffMode, staffSelfEditCtx } from "../state/session.js";
 import { getCkClaimantsMap } from "./00-reports-core-helpers.js";
 
-// ==================== POPUP CHI TIẾT CÁC KHOẢN THẺ & GÁN SANG NHÂN VIÊN KHÁC ====================
-
 // ==================== TÌM KIẾM GIAO DỊCH TOÀN THÁNG (SEARCH 31 NGÀY) ====================
 
 /** @param {string} tok */

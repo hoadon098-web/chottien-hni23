@@ -182,3 +182,10 @@ type HniDayCell =
   | { t: "v"; k: string; s: number; from?: number; to?: number; mine?: number; cloud?: number }
   | { t: "d"; s: number; i: number; from?: number; to?: number; mine?: number; cloud?: number }
   | { t: "lock"; from?: number; to?: number; mine?: number; cloud?: number };
+
+/** Khoản thẻ đang chờ quản lý duyệt chuyển (getPendingCardClaimState). */
+interface HniPendingCardClaim {
+  slot: number; from: number; ts: number; id: string; item: HniCardPickItem; dup?: boolean; counted?: boolean;
+}
+/** Khoản thẻ trong danh sách chọn: của NV hoặc chỉ có trong kho chung. */
+interface HniCardPickItem extends HniCardItem { poolOnly?: boolean; ownerName?: string }

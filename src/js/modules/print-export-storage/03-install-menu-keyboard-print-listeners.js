@@ -5,7 +5,7 @@ import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
 import { closeCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
-import { closeDepositorManagerModal } from "../core/03-depositors-mb-slip.js";
+import { closeDepositorManagerModal } from "../depositors/03-depositors-mb-slip.js";
 import { callChunkFn, closeChunkModal } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
 import { isStaffCloudAccount } from "../core/session-role.js";

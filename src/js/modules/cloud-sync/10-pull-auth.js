@@ -14,11 +14,13 @@ import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.
 import { cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, fbDb, setCloudLastSyncTimeStr, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, needUser, setCloudReadDenied } from "../state/session.js";
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
-import { clearPendingDirtyMetaMonth, readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { clearPendingDirtyMetaMonth } from "./01-cloud-config-core.js";
+import { readPendingPruneMonths, readPendingResetMonths } from "../core/cloud-pending.js";
+import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { getCloudNowMs, getCloudServerTimestamp } from "../core/cloud-clock.js";
 import { deleteRecentlyResetMetaBase, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
 import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from "./02-firebase-sdk-session.js";
-import { buildCloudDayNode, getMetaPseudoBase, setMetaPseudoBase } from "./03-conflict-backup.js";
+import { buildCloudDayNode } from "./03-conflict-backup.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
 import { scrubLegacyMonthsForStaff, syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";

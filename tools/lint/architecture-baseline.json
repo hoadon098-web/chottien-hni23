@@ -36,19 +36,13 @@
       "admin",
       "app-lock",
       "data-mutations",
+      "depositors",
       "device-files",
       "notify",
       "print-export-storage",
       "render-views",
       "reports-import",
       "session",
-      "undo"
-    ],
-    "core": [
-      "cloud-sync",
-      "data-mutations",
-      "render-views",
-      "reports-import",
       "undo"
     ],
     "data-mutations": [
@@ -59,6 +53,10 @@
       "render-views",
       "reports-import",
       "session",
+      "undo"
+    ],
+    "depositors": [
+      "cloud-sync",
       "undo"
     ],
     "device-files": [
@@ -78,6 +76,7 @@
       "app-lock",
       "cloud-sync",
       "data-mutations",
+      "depositors",
       "device-files",
       "render-views",
       "reports-import",
@@ -96,6 +95,7 @@
       "approvals",
       "cloud-sync",
       "data-mutations",
+      "depositors",
       "notify",
       "print-export-storage",
       "reports-import",
@@ -115,6 +115,7 @@
       "app-lock",
       "cloud-sync",
       "data-mutations",
+      "depositors",
       "notify",
       "print-export-storage",
       "render-views",

@@ -22,7 +22,8 @@ import { cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, c
 import { managerPreviewStaffMode } from "../state/session.js";
 import { noteRemoteStaffSlotArrival } from "../undo/01-undo-redo.js";
 import { isAuthenticatedCloudManager } from "../core/manager-guard.js";
-import { isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
+import { isMonthPendingPruneOrPruned } from "./01-cloud-config-core.js";
+import { readPendingPruneMonths } from "../core/cloud-pending.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { ensureRemoteMonthContainer, isUserCurrentlyTyping } from "./06-remote-apply.js";
 import { slotOf } from "../pure/day-staff.js";

@@ -1,9 +1,10 @@
 // @chunk export
 // Phần 2 của 04-month-backup-storage.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { clearPendingMonthResetForCloud, markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { clearPendingMonthResetForCloud, markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
+import { readPendingResetMonths } from "../core/cloud-pending.js";
+import { setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { markMonthRecentlyReset, markMonthResetPendingForCloud } from "../cloud-sync/01-has-month-custom-meta.js";
-import { setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
 import { persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
 import { applyCloudProfileFromText } from "../cloud-sync/04-cloud-profile-file-p2.js";
 import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";

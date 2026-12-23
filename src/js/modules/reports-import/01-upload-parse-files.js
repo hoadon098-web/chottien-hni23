@@ -15,7 +15,8 @@ import { reportAutoImportTimer, setReportAutoImportTimer } from "../state/report
 import { managerPreviewStaffMode } from "../state/session.js";
 import { chkPrefGet } from "../core/check-pref.js";
 import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
-import { fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
+import { fmtSharedTime, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
+import { isSharedReportFresh } from "../core/shared-report.js";
 import { mustEl } from "../core/dom.js";
 
 // ==================== UPLOAD / PARSE 3 BÁO CÁO OFFLINE ====================

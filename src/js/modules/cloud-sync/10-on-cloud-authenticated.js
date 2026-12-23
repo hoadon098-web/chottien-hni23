@@ -17,7 +17,7 @@ import { startActiveDevicesWatcher, startDeviceStatusReporter } from "../admin/0
 import { startLateSubmitWatcher } from "../admin/04-late-submits-audit-backup.js";
 import { fetchCloudServerRole, getCloudUidHelpText } from "../session/05-admin-accounts-roles.js";
 import { startNotifyQueueWatcher } from "../notify/09-gateway-notify-p2.js";
-import { readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { readPendingPruneMonths, readPendingResetMonths } from "../core/cloud-pending.js";
 import { hasAnyCustomMetaOrDirtyStaff } from "./01-has-month-custom-meta.js";
 import { activateAppCheckOnInstance, enforcePersonalStaffSessionPersistence, isAppCheckEnforced } from "./02-firebase-sdk-session.js";
 import { loadPersistedCloudBaseMap } from "./03-conflict-backup.js";

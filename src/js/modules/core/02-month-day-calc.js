@@ -1,17 +1,17 @@
 // Lõi (tách từ 01-core-dialogs-state.js, V18.4): tạo tháng mới theo mẫu tháng trước, dọn trùng dữ liệu,
 // thông tin ngày (getDayMeta) và tính số liệu 1 ngày (calcDay).
-import { setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
+import { setMetaPseudoBase } from "./cloud-meta-base.js";
 import { BM_ROWS, DEFAULT_STAFF, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, createEmptyDay, dedupeMonthDataSilent, hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit } from "../pure/deposit-split.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
+import { getPendingCardClaimState } from "../pure/card-claims.js";
 import { _calcDayCtxCache, calcDayRenderCache, currentMonth, currentYear, db, dbDataRevision, setCalcDayRenderCache } from "../state/core.js";
 import { getInheritedTemplateForNewMonth } from "./01-core-dialogs-state-p2.js";
 import { getMonthKey } from "./01-core-dialogs-state.js";
 import { saveDB } from "./01-save-db.js";
-import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
+import { getAllDepositorsMap } from "./custom-depositors.js";
 import { swallow } from "./diag.js";
 
 /** @returns {HniMonth} */

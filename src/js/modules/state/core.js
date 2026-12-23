@@ -135,3 +135,26 @@ export let clientErrFlushTimer = null;
  * @param {typeof clientErrFlushTimer} v
  */
 export function setClientErrFlushTimer(v) { return (clientErrFlushTimer = v); }
+
+/** @type {ResizeObserver | null} */
+export let sec2ResizeObs = null;
+
+/**
+ * @param {typeof sec2ResizeObs} v
+ */
+export function setSec2ResizeObs(v) { return (sec2ResizeObs = v); }
+
+/** @type {Element | null} */
+export let sec2ObservedEl = null;
+
+/**
+ * @param {typeof sec2ObservedEl} v
+ */
+export function setSec2ObservedEl(v) { return (sec2ObservedEl = v); }
+
+export let sec2LastW = -1;
+
+/**
+ * @param {typeof sec2LastW} v
+ */
+export function setSec2LastW(v) { return (sec2LastW = v); }

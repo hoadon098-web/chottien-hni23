@@ -1,5 +1,5 @@
 // Phần 2 của 01-core-dialogs-state.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { applyParsedCloudBaseMap } from "../cloud-sync/03-apply-parsed-cloud-base-map.js";
+import { emitSignal } from "./signals.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { CLIENT_ERR_LOCAL_KEY, CLIENT_ERR_MAX_PER_SESSION, LOCAL_MIRROR_MAX_BYTES, LOCAL_STORAGE_META_KEY, STORAGE_KEY } from "../pure/app-keys.js";
 import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
@@ -8,7 +8,7 @@ import { otherTabActive } from "../state/pwa-boot.js";
 import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
 import { flushClientErrors } from "./client-errors.js";
 import { buildCompactDbForStorage, getAppVersion, idbGetRecord, idbSetRecord, openHniIndexedDB, refreshStorageEngineBadge, sanitizeAndValidateDb, scrubCompactDbForStaffStorage } from "./01-core-dialogs-state.js";
-import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
+import { getAllDepositorsMap } from "./custom-depositors.js";
 import { getCloudBaseStorageKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "./cloud-config.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";
 import { noteLocalSaveResult } from "./local-save-status.js";
@@ -159,12 +159,12 @@ export async function hydrateDbFromIndexedDB() {
     const baseLsKey = getCloudBaseStorageKey();
     const cbLsRaw = baseLsKey ? lsGet(baseLsKey) : null;
     if (cbRec && cbRec.map && typeof cbRec.map === "object" && !Array.isArray(cbRec.map)) {
-      applyParsedCloudBaseMap(cbRec.map);
+      emitSignal("cloudBaseRestored", cbRec.map);
     } else if (cbLsRaw) {
       const parsedCb = JSON.parse(cbLsRaw);
       if (parsedCb && typeof parsedCb === "object" && !Array.isArray(parsedCb)) {
         await idbSetRecord(cbIdbKey, { savedAt: Date.now(), map: parsedCb });
-        applyParsedCloudBaseMap(parsedCb);
+        emitSignal("cloudBaseRestored", parsedCb);
       }
     }
   } catch (e) { swallow(e, "01-core-dialogs-state:504"); }

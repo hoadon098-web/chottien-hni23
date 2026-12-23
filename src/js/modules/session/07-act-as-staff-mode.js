@@ -1,6 +1,6 @@
 // V22.1: tách từ 07-act-as-staff.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: openActAsStaffPicker, enterActAsStaff, exitActAsStaff, renderActAsBanner, toggleManagerStaffPreview, saveManagerEmailsFromUI, toggleReportRowsLock
-import { readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { readPendingResetMonths } from "../core/cloud-pending.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
@@ -12,7 +12,7 @@ import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
-import { closeDepositorManagerModal } from "../core/03-depositors-mb-slip.js";
+import { closeDepositorManagerModal } from "../depositors/03-depositors-mb-slip.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";

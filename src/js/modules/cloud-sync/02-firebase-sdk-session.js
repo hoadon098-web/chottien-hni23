@@ -1,4 +1,4 @@
-import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
+import { getCustomDepositors } from "../core/custom-depositors.js";
 import { getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 import { isPinnedPersonalStaffAccount } from "../core/session-role.js";

@@ -1,8 +1,8 @@
 // Tách từ 05-day-tables.js (V21.2): lưới mệnh giá tiền nộp và phần cuối bảng ngày của Quản lý.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { renderMBDepositSlip } from "../core/03-depositors-mb-slip-p2.js";
-import { isSecCollapsed, secCollapseBtnHtml } from "../core/03-depositors-mb-slip.js";
-import { renderDepositorSelectorBar } from "../core/03-render-depositor-selector-bar.js";
+import { renderMBDepositSlip } from "../depositors/03-depositors-mb-slip-p2.js";
+import { isSecCollapsed, secCollapseBtnHtml } from "../core/sec-collapse.js";
+import { renderDepositorSelectorBar } from "../depositors/03-render-depositor-selector-bar.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
 import { getStaffFullDisplayName } from "../pure/staff-full-name.js";

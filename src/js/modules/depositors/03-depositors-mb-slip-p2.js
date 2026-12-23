@@ -2,48 +2,9 @@
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty } from "../pure/data-sanitize.js";
 import { fmt, fmtSigned, numberToVietnameseWords } from "../pure/format-vn.js";
-import { layoutSec2Grid } from "../render-views/02-render-views.js";
-import { getSecCollapseState } from "./03-depositors-mb-slip.js";
 import { renderMbSlipPrintPage } from "./03-render-depositor-selector-bar.js";
-import { swallow } from "./diag.js";
-import { escXml } from "./ui-toast.js";
+import { escXml } from "../core/ui-toast.js";
 
-/** @param {string | null} key */
-export function toggleSecCollapse(key) {
-  if (key !== "sec2" && key !== "sec3") return;
-  const st = getSecCollapseState();
-  st[key] = !st[key];
-  const card = document.getElementById(key + "-card");
-  if (card) {
-    card.classList.toggle("is-collapsed", !!st[key]);
-    // hiệu ứng trượt mở (chỉ khi người dùng bấm, không chạy lại mỗi lần vẽ lại màn hình)
-    card.classList.remove("sec-anim-open");
-    if (!st[key]) { void card.offsetWidth; card.classList.add("sec-anim-open"); setTimeout(() => card.classList.remove("sec-anim-open"), 450); }
-  }
-  document.querySelectorAll(`.sec-collapse-btn[data-sec="${key}"]`).forEach(b => {
-    const lbl = st[key] ? "Mở rộng mục này" : "Thu nhỏ mục này";
-    const lb = b.querySelector(".sec-lbl");
-    if (lb) lb.textContent = st[key] ? "Mở rộng" : "Thu nhỏ"; else b.textContent = st[key] ? "▸ Mở rộng" : "▾ Thu nhỏ";
-    b.title = lbl + " (hoặc bấm vào chỗ trống trên thanh tiêu đề)";
-    b.setAttribute("aria-expanded", st[key] ? "false" : "true");
-  });
-  if (key === "sec2" && !st[key]) { try { layoutSec2Grid(); } catch (e) { swallow(e, "03-depositors-mb-slip:389"); } }
-}
-// bấm vào thanh tiêu đề mục (trừ các nút / ô nhập bên trong) để thu nhỏ hoặc mở rộng
-// Bấm tiêu đề thẻ để thu/mở mục — gọi từ modules/boot/boot.js lúc nạp trang.
-export function installSecCollapseClickListener() {
-  document.addEventListener("click", (e) => {
-    const t = e.target;
-    if (!t || !t.closest) return;
-    const title = t.closest(".card-title");
-    if (!title) return;
-    const btn = title.querySelector(".sec-collapse-btn[data-sec]");
-    if (!btn) return;
-    if (t.closest("button, a, input, select, textarea, label, [role=button], .day-action-dd-wrap")) return;
-    if (window.getSelection && String(window.getSelection()).length) return;
-    toggleSecCollapse(btn.getAttribute("data-sec"));
-  });
-}
 /**
  * @param {{ kind: "bm" | "dv"; dateStr: string; splitArr: number[]; sumAmount: number; targetAmount: number; diffAmount: number;
  *   remDenoms: number[]; isMerge?: boolean; dayNum?: number; disAttr?: string }} slip

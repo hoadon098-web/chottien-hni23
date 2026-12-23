@@ -187,6 +187,11 @@ export function mergeCronDay(rawDay, rawDayStaff) {
   const unwrappedDay = unwrapRtdbPayload(rawDay);
   let dayObj = (unwrappedDay && typeof unwrappedDay === "object") ? JSON.parse(JSON.stringify(unwrappedDay)) : {};
   if (!rawDayStaff || typeof rawDayStaff !== "object" || dayObj.locked) return dayObj;
+  // Ngày chưa có ô NV nào được gộp vẫn phải đủ các mảng cho phần soạn tin phía sau.
+  if (!dayObj.vals || typeof dayObj.vals !== "object") dayObj.vals = {};
+  if (!Array.isArray(dayObj.staffDenoms)) dayObj.staffDenoms = Array.from({ length: 9 }, () => Array(9).fill(0));
+  if (!Array.isArray(dayObj.staffNotes)) dayObj.staffNotes = Array(9).fill("");
+  if (!Array.isArray(dayObj.staffConfirms)) dayObj.staffConfirms = Array(9).fill(null);
   const dayUpdatedAt = Number(rawDay && rawDay.updatedAt) || 0;
   for (let i = 0; i < 9; i++) {
     const slotNode = rawDayStaff[String(i)];

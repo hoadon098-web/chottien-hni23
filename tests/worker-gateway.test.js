@@ -3961,7 +3961,8 @@ describe("Tier-5 Loop-2: mergeCronDay slot chưa gộp, resolve-alias không đ�
         }
       );
       assert.equal(merged.vals.bank[1], 200000, `${label}: ca NV 1 chưa gộp không được bị bỏ`);
-      assert.deepEqual(merged.staffConfirms[1], { ts: 2000, nop: 200000, diff: 0 }, label);
+      assert.equal(merged.staffConfirms[1].ts, 2000, label); // V24.1: xác nhận đi qua bộ làm sạch của app (bỏ diff = 0 và các trường app không dùng)
+      assert.equal(Number(merged.staffConfirms[1].diff) || 0, 0, label);
       assert.equal(merged.staffNotes[1], "Ca 1", label);
       assert.equal(merged.staffShifts[1], "ca1", label);
       assert.equal(merged.vals.erp[0], 1500000, `${label}: slot 0 của Quản lý giữ nguyên`);

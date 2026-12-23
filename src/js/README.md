@@ -26,13 +26,14 @@ Các thư mục module:
   `export function setX(v)`. Module khác chỉ đọc được, không gán được.
 - `modules/core/` — **lõi**: `01-core-dialogs-state.js` (lưu/nạp dữ liệu, IndexedDB), `ui-dialogs.js` (V18.4: hộp thoại
   `uiAlert` / `uiConfirm` / `uiPrompt` — import thẳng, không dùng `alert()`), `toroi-bridge.js` (V18.4: cầu nối tới công cụ tờ rơi), `02-month-day-calc.js`
-  (tạo tháng, tính số 1 ngày), `03-depositors-mb-slip.js` (người nộp, phiếu nộp MB), `safe-html.js` (V18.4: cửa duy nhất
+  (tạo tháng, tính số 1 ngày), `safe-html.js` (V18.4: cửa duy nhất
   chèn chuỗi HTML — `setHtml` / `appendHtml` có bộ lọc), `diag.js` (V21.4, module lá: `swallow(e, "chỗ")` thay `catch {}` rỗng;
   `lsGet` / `lsSet` / `lsSetStrict` / `lsRemove` / `lsKeys` — cửa duy nhất tới `localStorage`), `ui-toast.js` (V21.4, module lá:
   `showQuickToast`, `escXml`, `closeFeatureMenu`).
 - `modules/pwa-boot/` — **PWA / cài app / tải bộ file web** (`08`), phím tắt ô nhập số (`09`), kéo thả file (`10`).
 - `modules/session/` — **đăng nhập & quyền** (V24.3): cổng đăng nhập, đăng xuất, vai trò, đổi mật khẩu của mình, phiên nhân viên / Quản lý,
   xem thử / làm thay NV. Cần đồng bộ dọn dữ liệu thì gọi hàm trong `cloud-sync/05b-reset-on-signout.js`, không đổi biến của đồng bộ.
+- `modules/depositors/` — **người nộp tiền, phiếu nộp MB** (V24.3, tách từ lõi).
 - `modules/undo/` — **hoàn tác / làm lại** (V24.3).
 - `modules/admin/` — **quản trị** (V24.3): tài khoản, máy đang dùng, số gửi sau khóa sổ, nhật ký, sao lưu Cloud.
 - `modules/approvals/` — **việc cần Quản lý duyệt** (V24.3).
@@ -51,6 +52,7 @@ Các thư mục module:
 | `app-keys.js` | Khóa lưu trữ localStorage/IndexedDB, hằng cấu hình của các nhóm, `FIREBASE_SDK_VER` (V17.1) |
 | `data-sanitize.js` | Kiểm tra khóa tháng/ngày, kẹp số tiền, làm sạch & khử trùng lặp dữ liệu ngày/tháng |
 | `day-staff.js` | Danh sách NV thực tế của một ngày |
+| `card-claims.js` | (V24.3) Thẻ trong ngày, yêu cầu nhận thẻ còn chờ duyệt |
 | `login-name.js`, `version-compare.js` | (V24.3) Đổi tên đăng nhập và email, so sánh số phiên bản |
 | `format-vn.js` | Định dạng tiền, giờ VN, đọc số thành chữ, ghi chú NV |
 | `deposit-split.js` | Chia mệnh giá nộp tiền, chuẩn hóa người nộp |
@@ -88,7 +90,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   `core/ui-toast.js`, `core/session-role.js`, `core/manager-guard.js` (chặn khi không đủ quyền), `core/cloud-clock.js` (giờ máy chủ),
   `core/audit-log.js`, `core/activity-log.js`, `core/dyn-modal.js`, `core/staff-self-edit.js`, `core/cloud-config.js`).
 - **L.** (V24.0) Nhóm nào được import nhóm nào ghi ở `architecture-baseline.json` (mục `groups`). Thêm hướng phụ thuộc mới là CI
-  báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu.
+  báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu. Từ V24.3 `core/` không import nhóm tính năng nào.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` ghi
   `// @chunk reports|export|admin` ở dòng đầu; file không ghi thuộc khối chính.
 - **ESLint** (V21.4): `no-empty` cấm khối rỗng kể cả `catch {}` (module app + `worker/src`); cấm gọi `localStorage` trực tiếp
@@ -108,8 +110,8 @@ Tổng cộng 240 biến (gồm cả các Set/Map đệm dùng chung), nằm tro
 
 | Nhóm (kho) | Số biến | Nội dung |
 |---|---|---|
-| `modules/core` (`state/core.js`) | 20 | Dữ liệu app (`db`), tháng/ngày đang xem, hộp thoại chung |
-| `modules/render-views` (`state/render.js`) | 14 | Trạng thái hiển thị (ẩn/hiện cột, nhóm dòng) |
+| `modules/core` (`state/core.js`) | 23 | Dữ liệu app (`db`), tháng/ngày đang xem, hộp thoại chung |
+| `modules/render-views` (`state/render.js`) | 11 | Trạng thái hiển thị (ẩn/hiện cột, nhóm dòng) |
 | `modules/session` (`state/session.js`) | 33 | Tài khoản đang đăng nhập (`cloudUser`), vai trò, phiên NV / Quản lý, xem thử / làm thay NV |
 | `modules/undo` (`state/undo.js`) | 4 | Hoàn tác, làm lại |
 | `modules/admin` (`state/admin.js`) | 27 | Máy đang dùng, số gửi sau khóa sổ, nhật ký, sao lưu Cloud |

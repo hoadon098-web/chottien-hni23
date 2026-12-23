@@ -8,7 +8,7 @@ import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-clou
 import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { flushPendingIdbWrites, getAppVersion } from "../core/01-core-dialogs-state.js";
-import { getCustomDepositors } from "../core/03-depositors-mb-slip.js";
+import { getCustomDepositors } from "../core/custom-depositors.js";
 import { lsGet, swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { onSignal } from "../core/signals.js";

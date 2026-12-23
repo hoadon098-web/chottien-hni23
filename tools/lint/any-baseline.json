@@ -16,7 +16,7 @@
     "src/js/modules/cloud-sync/13-push-staff-p2.js": 1,
     "src/js/modules/cloud-sync/13-push-staff.js": 1,
     "src/js/modules/cloud-sync/14-push-manager-day-boot.js": 5,
-    "src/js/modules/core/03-render-depositor-selector-bar.js": 1,
+    "src/js/modules/depositors/03-render-depositor-selector-bar.js": 1,
     "src/js/modules/core/chunk-loader.js": 1,
     "src/js/modules/core/diag.js": 1,
     "src/js/modules/core/signals.js": 1,

@@ -247,3 +247,5 @@ onSignal("storageFull", (/** @type {string} */ key) => {
   const baseKey = getCloudBaseStorageKey();
   if (baseKey && key !== baseKey) persistCloudBaseMap();
 });
+
+onSignal("beforeSaveDb", materializeCloudBaseForDirty);

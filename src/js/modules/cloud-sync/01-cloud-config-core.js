@@ -4,6 +4,7 @@ import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { cloudForceOverwriteKeys, cloudRecentlyResetMetaBases, cloudSelfDeletedDayNodes, cloudSoftForceKeys } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { db } from "../state/core.js";
+import { readPendingResetMonths, readPendingResetMetaBaselines, readPendingDirtyMetaMonths, readPendingPruneMonths } from "../core/cloud-pending.js";
 
 // mã MÁY cố định theo trình duyệt (chỉ dùng cho danh sách máy) — trước đây mỗi lần tải lại trang sinh 1 dòng máy mới, không bao giờ xóa.
 // CLOUD_CLIENT_ID vẫn đổi mỗi lần mở (dùng để bỏ qua bản ghi do chính tab này gửi) — KHÔNG dùng chung.
@@ -36,15 +37,6 @@ export function getRecentlyResetMetaBase(mk) {
   }
   return undefined;
 }
-export function readPendingResetMonths() {
-  try { const a = JSON.parse(lsGet(PENDING_MONTH_RESETS_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
-}
-export function readPendingResetMetaBaselines() {
-  try { const o = JSON.parse(lsGet(PENDING_RESET_META_BASE_KEY) || "{}"); return (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; } catch { return {}; }
-}
-export function readPendingDirtyMetaMonths() {
-  try { const a = JSON.parse(lsGet(PENDING_DIRTY_META_MONTHS_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
-}
 /**
  * @param {string | number} mk
  */
@@ -70,9 +62,6 @@ export function clearPendingMonthResetForCloud(mk) {
       else lsRemove(PENDING_RESET_META_BASE_KEY);
     }
   } catch (e) { swallow(e, "01-cloud-config-core:211"); }
-}
-export function readPendingPruneMonths() {
-  try { const a = JSON.parse(lsGet(PENDING_MONTH_PRUNES_KEY) || "[]"); return Array.isArray(a) ? a.filter(isValidMonthKey) : []; } catch { return []; }
 }
 /**
  * @param {string | number} mk

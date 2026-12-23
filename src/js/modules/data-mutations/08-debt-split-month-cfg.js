@@ -3,7 +3,7 @@ import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
-import { getAllDepositorsMap } from "../core/03-depositors-mb-slip.js";
+import { getAllDepositorsMap } from "../core/custom-depositors.js";
 import { swallow } from "../core/diag.js";
 import { getPrevMonthClosingDebt, getPrevMonthRef } from "../core/prev-month-debt.js";
 import { isStaffCloudAccount } from "../core/session-role.js";

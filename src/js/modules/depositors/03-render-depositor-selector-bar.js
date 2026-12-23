@@ -8,18 +8,19 @@ import { DEFAULT_HNI23_FULL_ADDR, DEPOSITOR_PRESETS, isExactSafeDepositorId, MAX
 import { formatDateHeadingVN, normalizeIssuedDateVN, numberToVietnameseWords, toTitleCaseVN } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { pushUndoState } from "../undo/01-undo-redo.js";
-import { blockIfStaffCloudAccount } from "./manager-guard.js";
-import { getMonthKey } from "./01-core-dialogs-state.js";
-import { saveDB } from "./01-save-db.js";
-import { ensureMonth } from "./02-month-day-calc.js";
-import { editCustomDepositor, getAllDepositorsMap, getCustomDepositors, resetDepositorForm, saveCustomDepositors } from "./03-depositors-mb-slip.js";
-import { swallow } from "./diag.js";
-import { setHtml } from "./safe-html.js";
-import { isStaffCloudAccount } from "./session-role.js";
-import { emitSignal } from "./signals.js";
-import { uiAlert, uiConfirm } from "./ui-dialogs.js";
-import { escXml, showQuickToast } from "./ui-toast.js";
-import { mustEl } from "./dom.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
+import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { saveDB } from "../core/01-save-db.js";
+import { ensureMonth } from "../core/02-month-day-calc.js";
+import { editCustomDepositor, resetDepositorForm } from "./03-depositors-mb-slip.js";
+import { getAllDepositorsMap, getCustomDepositors, saveCustomDepositors } from "../core/custom-depositors.js";
+import { swallow } from "../core/diag.js";
+import { setHtml } from "../core/safe-html.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { mustEl } from "../core/dom.js";
 
 export function getSelectedDepositor() {
   const m = ensureMonth();

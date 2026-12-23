@@ -7,7 +7,7 @@ import { installDialogA11y } from "./dialog-a11y.js";
 import { hydrateDbFromIndexedDB, installClientErrorListeners, loadDB } from "../core/01-core-dialogs-state-p2.js";
 import { applyViettelLogos, sanitizeAndValidateDb } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { installSecCollapseClickListener } from "../core/03-depositors-mb-slip-p2.js";
+import { installSecCollapseClickListener } from "../core/sec-collapse.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsRemove, swallow } from "../core/diag.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";

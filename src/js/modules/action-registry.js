@@ -22,10 +22,7 @@ import { applyConflictCell, closeConflictCenter, dismissConflictRecord, openConf
 import { closeCloudSyncModal, copyFirebaseRules, openCloudSyncModal, unlockCloudSetupPanel } from "./cloud-sync/15-cloud-modal-ui-p2.js";
 import { switchCloudModalTab } from "./cloud-sync/15-cloud-modal-ui.js";
 import { lockCloudSetupPanelNow, submitCloudActionPw } from "./cloud-sync/15-update-cloud-status-ui.js";
-import { runManualDataDedupeAndCleanup } from "./core/02-run-manual-data-dedupe-and-cleanup.js";
-import { toggleSecCollapse } from "./core/03-depositors-mb-slip-p2.js";
-import { closeDepositorManagerModal, editCustomDepositor, resetDepositorForm } from "./core/03-depositors-mb-slip.js";
-import { deleteCustomDepositor, openDepositorManagerModal, saveCustomDepositorFromForm, updDepositor } from "./core/03-render-depositor-selector-bar.js";
+import { toggleSecCollapse } from "./core/sec-collapse.js";
 import { closeFeatureMenu } from "./core/ui-toast.js";
 import { confirmPreLockAndLockDay, openPreLockGuardInspect, toggleDayLock } from "./data-mutations/04-data-mutations-p2.js";
 import { closePreLockGuardModal, renderPreLockGuardModalBody } from "./data-mutations/04-data-mutations.js";
@@ -37,6 +34,9 @@ import { closeClearDataModal } from "./data-mutations/07-close-clear-data-modal.
 import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, markDayHoliday, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
 import { requestEditAutoDebt } from "./data-mutations/08-invalidate-merge-split-if-in-range.js";
 import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLatestStaffSwap, updStaffCfg } from "./data-mutations/09-staff-slots.js";
+import { runManualDataDedupeAndCleanup } from "./data-mutations/10-run-manual-data-dedupe-and-cleanup.js";
+import { closeDepositorManagerModal, editCustomDepositor, resetDepositorForm } from "./depositors/03-depositors-mb-slip.js";
+import { deleteCustomDepositor, openDepositorManagerModal, saveCustomDepositorFromForm, updDepositor } from "./depositors/03-render-depositor-selector-bar.js";
 import { forgetRememberedHandle, reconnectRememberedHandle } from "./device-files/07-folder-sync-portable-p2.js";
 import { disconnectSyncFolder } from "./device-files/08-auto-update.js";
 import { connectSyncFolder, reloadToUpdateNow } from "./device-files/08-connect-sync-folder.js";
