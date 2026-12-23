@@ -196,6 +196,27 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   }
   const outSlice = extractStaffSlotSlice(mergedDay, s);
   if (!outSlice) return null; // ô NV không hợp lệ
-  if (ccqMap.size > 0) outSlice.ccqApplied = Array.from(ccqMap.values());
-  return outSlice;
+  if (ccqMap.size === 0) return outSlice;
+  // Thứ tự trường và thứ tự khoản CCQ phải Y HỆT extractStaffSlotSlice: nơi gọi so sánh bằng chuỗi JSON,
+  // lệch thứ tự thì máy NV tưởng số vừa đổi giữa chừng và gửi lại mãi.
+  const dayOrder = (Array.isArray(dayCcqItemsOpt) ? dayCcqItemsOpt : []).map(x => String(x?.id || ""));
+  /** @param {{ id: string }} c */
+  const rank = (c) => { const i = dayOrder.indexOf(c.id); return i < 0 ? dayOrder.length : i; };
+  const { calcLog, dayLog, ...head } = outSlice;
+  delete head.ccqApplied;
+  return { ...head, ccqApplied: Array.from(ccqMap.values()).sort((a, b) => rank(a) - rank(b)), calcLog, dayLog };
+}
+
+/**
+ * Hai phần số của 1 NV có giống nhau không, bỏ qua danh sách `ccqApplied`.
+ * Danh sách này suy ra từ phần chung của ngày; Cloud có thể còn giữ khoản mà ngày trên máy đã bỏ.
+ * NV chọn hay bỏ chọn CCQ luôn làm đổi `vals.dv098`, nên thay đổi thật vẫn được nhận ra.
+ * @param {string} aStr
+ * @param {string} bStr
+ */
+export function isSameSliceExceptCcqList(aStr, bStr) {
+  if (aStr === bStr) return true;
+  /** @param {string} str */
+  const strip = (str) => { const o = JSON.parse(str); if (o) delete o.ccqApplied; return JSON.stringify(o); };
+  try { return strip(aStr) === strip(bStr); } catch { return false; }
 }
