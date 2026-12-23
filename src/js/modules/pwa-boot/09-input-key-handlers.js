@@ -225,7 +225,13 @@ export function installNumberKeyHandlers() {
       el.blur();
     }
   }, { passive: true });
-  window.addEventListener("scroll", hideCalcPreviewTip, { passive: true });
+  // Đang gõ phép tính mà trang cuộn (bàn phím điện thoại bật lên, trình duyệt tự cuộn tới ô): dời ô xem trước theo ô nhập, không ẩn mất.
+  window.addEventListener("scroll", () => {
+    const el = /** @type {HTMLElement | null} */ (document.activeElement);
+    const box = el && el.dataset && el.dataset.calc === "1" ? el.getBoundingClientRect() : null;
+    if (el && box && box.bottom > 0 && box.top < window.innerHeight) updateCalcPreviewTip(el);
+    else hideCalcPreviewTip();
+  }, { passive: true });
 }
 
 // Khởi động (3–4): giữ đúng ô đang sửa khi bấm ra ngoài; Enter/Tab lưu ô hiện tại và nhảy sang ô kế tiếp.
