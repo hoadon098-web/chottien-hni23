@@ -1,0 +1,42 @@
+<!-- Modal Xác nhận Nhân sự phát sinh ngoài bảng Nhân sự -->
+<div class="modal-backdrop no-print" id="extraStaffModal">
+  <div class="modal u-mw-860px">
+    <h3 class="u-c-b45309"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico t-warn"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>Phát sinh nhân viên mới trong báo cáo Upload</h3>
+    <p id="extraStaffDesc" class="u-m-0-0-10px_c-0f172a_fs-1-fb32"></p>
+    <div class="u-mh-290px_oy-auto_b-1px-s-102d">
+      <table>
+        <thead>
+          <tr>
+            <th class="u-w-48px">Gán?</th>
+            <th class="left">Nhân viên mới phát sinh trong file</th>
+            <th class="left">Dữ liệu tiền phát hiện</th>
+            <th class="u-w-158px">Gán vào cột</th>
+            <th class="u-w-128px">Tên cột (chỉ ngày này)</th>
+          </tr>
+        </thead>
+        <tbody id="extraStaffTbody"></tbody>
+      </table>
+    </div>
+    <div class="u-mt-10px_d-flex_fd-column-9a7c">
+      <label class="u-d-flex u-ai-center_g-6px_c-pointe-6c24">
+        <input type="checkbox" id="chkReplaceNameDayOnly" checked="" class="u-w-auto_mw-auto">
+        <span id="lblReplaceNameDayOnly">Đổi tên cột NV <strong>chỉ riêng ngày này</strong></span>
+      </label>
+      <div class="u-d-flex_ai-center_g-8px_fw-wrap">
+        <label class="u-d-flex u-ai-center_g-6px_c-pointe-6972">
+          <input type="checkbox" id="chkSaveExtraToConfig" class="u-w-auto_mw-auto">
+          <span>Lưu vào <strong>Nhân sự cả tháng</strong> (chỉ Quản lý)</span>
+        </label>
+        <span id="extraStaffLockNote" class="u-d-none u-c-b91c1c_fw-600">(Chỉ Quản lý mới được lưu cố định cả tháng — vẫn thay tên tạm riêng ngày hôm nay bình thường)</span>
+      </div>
+    </div>
+    <div class="modal-footer u-jc-space-between_fw-wrap">
+      <button class="btn-white u-b-1px-solid-border" data-act-click="closeExtraStaffModal()">Hủy nạp</button>
+      <div class="u-d-flex_g-8px_fw-wrap">
+        <button class="btn-dark" data-act-click="confirmExtraStaffImport(false)">Không gán (Bỏ qua NV mới)</button>
+        <button class="btn-blue" id="btnConfirmExtraStaff" data-act-click="confirmExtraStaffImport(true)">✓ Xác nhận gán &amp; thay tên trong ngày này</button>
+      </div>
+    </div>
+  </div>
+</div>
+

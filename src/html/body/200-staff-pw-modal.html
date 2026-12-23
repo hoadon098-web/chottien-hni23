@@ -1,0 +1,35 @@
+<!-- Modal Đặt / Đổi mật khẩu riêng cho Nhân sự -->
+<div class="modal-backdrop no-print" id="staffPwModal">
+  <div class="modal u-mw-440px">
+    <h3 id="staffPwModalTitle">Quản lý mật khẩu Nhân sự</h3>
+    <p id="staffPwModalDesc" class="u-m-0-0-12px_c-muted_fs-13px"></p>
+
+    <div class="u-d-none pw-field-group" id="staffPwOldGroup">
+      <label for="staffPwOldInput">Mật khẩu nhân sự hiện tại:</label>
+      <input type="password" id="staffPwOldInput" placeholder="Nhập mật khẩu hiện tại..." autocomplete="current-password" value="">
+    </div>
+    <div class="pw-field-group">
+      <label for="staffPwNewInput">Mật khẩu mới (tối thiểu 6 ký tự):</label>
+      <input type="password" id="staffPwNewInput" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="">
+    </div>
+    <div class="pw-field-group">
+      <label for="staffPwConfirmInput">Nhập lại mật khẩu mới:</label>
+      <input type="password" id="staffPwConfirmInput" placeholder="Xác nhận mật khẩu mới..." autocomplete="new-password" data-act-keydown="@enter saveStaffPassword()" value="">
+    </div>
+    <div class="pw-field-group">
+      <label for="staffPwHintInput">Gợi ý mật khẩu (tuỳ chọn):</label>
+      <input type="text" id="staffPwHintInput" placeholder="VD: Mã quản lý...">
+    </div>
+
+    <div id="staffPwModalMsg" class="u-fs-13px_fw-600_mh-18px_mb-6px"></div>
+
+    <div class="modal-footer u-jc-space-between">
+      <button class="u-d-none btn-dark u-b-b91c1c" id="btnRemoveStaffPw" data-act-click="removeStaffPassword()">Tắt mật khẩu</button>
+      <div class="u-d-flex_g-8px_ml-auto">
+        <button class="btn-white u-b-1px-solid-border" data-act-click="closeStaffPwModal()">Đóng</button>
+        <button class="btn-blue" data-act-click="saveStaffPassword()">Lưu mật khẩu</button>
+      </div>
+    </div>
+  </div>
+</div>
+

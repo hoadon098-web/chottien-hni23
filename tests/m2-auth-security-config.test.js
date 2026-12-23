@@ -594,7 +594,7 @@ test("Iter3 Exports + Manifest Parity: exportExcelOfflineVerified, exportHandove
 });
 
 test("V12.2 Active Logged-In Accounts: presence enrichment, live watcher for Manager/Admin, sign-out offline await, and offline cleanup", async (t) => {
-  const bodyHtml = fs.readFileSync(path.join(ROOT, "src/html/body.html"), "utf8");
+  const bodyHtml = require("./helpers/src-files.js").readBodyHtml(ROOT);
   for (const idAttr of ['id="btnOpenActiveSessions"', 'id="lblCloudBtnOnlineCnt"', 'id="lblDdOnlineCnt"', 'id="ddItemActiveSessions"', 'id="cloudLiveSessionsInline"']) {
     assert.ok(bodyHtml.includes(idAttr), `body.html must include ${idAttr}`);
   }

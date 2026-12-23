@@ -7,6 +7,13 @@ interface Error {
   idkitMessage?: string;
 }
 
+/** Node đọc thẳng từ RTDB: { payload: chuỗi JSON, updatedAt } (bản cũ có thể không gói payload). */
+interface CloudNodeRaw {
+  payload?: string;
+  updatedAt?: number;
+  [key: string]: unknown;
+}
+
 interface SubtleCrypto {
   timingSafeEqual(a: BufferSource, b: BufferSource): boolean;
 }

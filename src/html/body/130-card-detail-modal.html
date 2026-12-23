@@ -1,0 +1,30 @@
+<!-- Modal Chi tiết các khoản Thanh toán Thẻ & Chuyển khoản sang nhân viên khác -->
+<div class="modal-backdrop no-print" id="cardDetailModal">
+  <div class="modal u-mw-780px">
+    <h3 id="cardDetailTitle" class="u-c-1d4ed8">Chi tiết các khoản thanh toán</h3>
+    <p id="cardDetailSub" class="u-m-0-0-8px_c-muted_fs-13px"></p>
+    <div class="u-mb-8px">
+      <input type="text" id="cardDetailSearch" placeholder="🔍 Tìm nhanh theo nội dung, mã giao dịch hoặc số tiền..." data-act-input="debouncedRenderCardDetailModal()" class="u-p-6px-10px_br-6px">
+    </div>
+    <div class="detail-scroll u-oy-auto_b-1px-solid-bord-dbce">
+      <table>
+        <thead>
+          <tr>
+            <th class="u-w-40px">STT</th>
+            <th class="left">Nội dung / Chi tiết giao dịch từ báo cáo</th>
+            <th class="u-w-115px">Số tiền (VNĐ)</th>
+            <th class="u-w-210px">Gán sang nhân viên khác</th>
+          </tr>
+        </thead>
+        <tbody id="cardDetailTbody"></tbody>
+      </table>
+    </div>
+    <div id="cardDetailFooterInfo" class="u-mt-8px_fs-13px_fw-600_d-a208"></div>
+    <div class="modal-footer">
+      <button class="btn-white u-b-1px-solid-border" data-act-click="closeCardDetailModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+
+

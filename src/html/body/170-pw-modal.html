@@ -1,0 +1,52 @@
+<!-- Modal Đặt / Đổi mật khẩu -->
+<div class="modal-backdrop no-print" id="pwModal">
+  <div class="modal u-mw-440px">
+    <h3 id="pwModalTitle">Quản lý mật khẩu mở file</h3>
+    <p id="pwModalDesc" class="u-m-0-0-12px_c-muted_fs-13px"></p>
+
+    <div class="u-d-none pw-field-group" id="pwOldGroup">
+      <label for="pwOldInput">Mật khẩu hiện tại:</label>
+      <input type="password" id="pwOldInput" placeholder="Nhập mật khẩu hiện tại..." autocomplete="current-password" value="">
+    </div>
+    <div class="pw-field-group u-b-eff6ff_b-1px-solid-bfd-b574">
+      <label class="u-d-flex u-ai-center_g-8px_c-pointe-2775">
+        <input type="checkbox" id="pwDailyChk" checked="" data-act-change="syncPwDailyUI()" class="u-w-auto_m-0">
+        Mật khẩu tự đổi theo ngày (DDMM)
+      </label>
+      <div id="pwDailyNote" class="u-fs-12px_c-334155_mt-4px">Mật khẩu = ngày + tháng hôm nay theo giờ Việt Nam. VD ngày 30/11 là <b>3011</b>, ngày 01/12 là <b>0112</b>. Tự đổi lúc 0h mỗi ngày.</div>
+    </div>
+    <div class="pw-field-group">
+      <label for="pwNewInput" id="pwNewLabel">Mật khẩu mới (tối thiểu 6 ký tự):</label>
+      <input type="password" id="pwNewInput" placeholder="Nhập mật khẩu mới..." autocomplete="new-password" value="">
+    </div>
+    <div class="pw-field-group">
+      <label for="pwConfirmInput">Nhập lại mật khẩu mới:</label>
+      <input type="password" id="pwConfirmInput" placeholder="Xác nhận mật khẩu mới..." autocomplete="new-password" data-act-keydown="@enter savePasswordSettings()" value="">
+    </div>
+    <div class="pw-field-group">
+      <label for="pwHintInput">Gợi ý mật khẩu (tuỳ chọn, hiển thị khi mở khóa):</label>
+      <input type="text" id="pwHintInput" placeholder="VD: Số điện thoại cửa hàng...">
+    </div>
+    <div class="pw-field-group">
+      <label for="pwIdleSelect">Tự động khóa khi không thao tác:</label>
+      <select id="pwIdleSelect">
+        <option value="0">Không tự động khóa (chỉ khóa khi mở lại file / bấm Khóa ngay)</option>
+        <option value="5">Sau 5 phút không thao tác</option>
+        <option value="15">Sau 15 phút không thao tác</option>
+        <option value="30">Sau 30 phút không thao tác</option>
+      </select>
+    </div>
+
+    <div id="pwModalMsg" class="u-fs-13px_fw-600_mh-18px_mb-6px"></div>
+
+    <div class="modal-footer u-jc-space-between">
+      <button class="u-d-none btn-dark u-b-b91c1c" id="btnRemovePw" data-act-click="removePassword()">Tắt mật khẩu</button>
+      <div class="u-d-flex_g-8px_ml-auto">
+        <button class="btn-white u-b-1px-solid-border" data-act-click="closePwModal()">Đóng</button>
+        <button class="btn-blue" data-act-click="savePasswordSettings()">Lưu mật khẩu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+

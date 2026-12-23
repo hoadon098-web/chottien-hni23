@@ -1,0 +1,37 @@
+<!-- Modal Upload / Kéo thả / Dán dữ liệu 4 báo cáo -->
+<div class="modal-backdrop no-print" id="uploadModal" data-act-click="@self closeUploadModal()">
+  <div class="modal" id="uploadModalCard">
+    <h3 id="modalTitle">Nạp dữ liệu báo cáo</h3>
+    <p id="modalDesc" class="u-m-0-0-8px_c-muted_fs-13px"></p>
+
+    <input type="file" id="reportFileInput" accept=".xlsx,.csv,.tsv,.txt,.xls,.html,.htm" class="u-d-none" data-act-change="handleReportFile(event)">
+    <div id="reportDropZone" class="file-drop-zone" role="button" tabindex="0" data-act-click="clickEl('reportFileInput')" title="Kéo thả file Excel vào đây hoặc bấm để chọn file từ máy tính">
+      <div class="dz-icon" id="reportDropIcon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>
+      <div class="dz-title" id="reportDropTitle">Kéo thả file Excel (.xlsx, .xls, .csv) vào đây</div>
+      <div class="dz-sub fs-min12" id="reportDropSub">Hoặc bấm trực tiếp vào khung này để chọn file từ máy tính</div>
+      <span class="dz-btn-fake fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Chọn file từ máy tính</span>
+    </div>
+
+    <div class="u-mb-8px_d-flex_jc-space-b-b831">
+      <label class="u-d-inline-flex u-ai-center_g-6px_c-pointe-2040">
+        <input type="checkbox" id="chkAutoImportOnFile" checked="" class="u-w-auto_mw-auto">
+        <span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Nạp ngay khi chọn file</span>
+      </label>
+      <span class="fs-min12 u-c-muted_fs-11_5px">(Bỏ chọn nếu muốn xem dữ liệu trước khi nạp)</span>
+    </div>
+
+    <div id="uploadStaffFileOnlyNote" class="u-d-none upload-staff-note u-mb-8px_p-7px-10px_fs-13px_fw-600">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg><strong>Nhân viên quầy:</strong> chỉ nạp file báo cáo Excel, không sửa tay nội dung file.
+    </div>
+    <div id="reportPasteWrap">
+      <label for="reportPasteArea" class="u-d-block u-fw-600_mb-4px">Hoặc dán trực tiếp dữ liệu từ Excel / PDF (Ctrl+C → Ctrl+V):</label>
+      <textarea id="reportPasteArea" placeholder="Dán dữ liệu bảng vào đây hoặc kéo thả file trực tiếp vào cửa sổ này..." class="fs-min12"></textarea>
+    </div>
+    <div id="modalLog" class="u-c-1d4ed8 u-mt-6px_fs-13px_fw-600"></div>
+    <div class="modal-footer">
+      <button class="btn-white u-b-1px-solid-border" data-act-click="closeUploadModal()">Đóng</button>
+      <button class="btn-blue" id="btnManualImportReport" data-act-click="processUploadedReport()">Nạp vào bảng ngày</button>
+    </div>
+  </div>
+</div>
+

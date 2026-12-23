@@ -1,0 +1,26 @@
+<!-- Modal Xác Nhận Mã Nhân Viên Khi Đăng Nhập Tài Khoản Nhân Viên Quầy (V4.4) -->
+<div class="modal-backdrop no-print" id="staffErpUnlockModal" data-act-click="@self closeStaffErpUnlockModal(false)">
+  <div class="modal u-mw-435px">
+    <h3 id="staffErpModalTitle" class="u-c-1d4ed8_m-0-0-6px"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Xác nhận Mã nhân viên</h3>
+    <p id="staffErpModalDesc" class="u-m-0-0-10px_c-muted_fs-13-245e"></p>
+    <div class="pw-field-group">
+      <label for="staffErpCodeInput">Mã nhân viên ERP của bạn (6 số):</label>
+      <div class="pw-eye-wrap">
+        <input type="password" id="staffErpCodeInput" inputmode="numeric" placeholder="VD: 700102" autocomplete="off" data-act-keydown="@enter submitStaffErpUnlock()" value="">
+        <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('staffErpCodeInput', this)" title="Hiện / ẩn mã nhân viên" aria-label="Hiện / ẩn mã nhân viên"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      </div>
+    </div>
+    <div id="staffErpModalErr" class="u-c-b91c1c_fs-13px_fw-600-3d3c"></div>
+    <div class="fs-min12 u-fs-11_5px_c-475569_mb-8p-6284">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>Bạn chỉ thấy và sửa được <strong>số liệu của mình</strong>. Phiên kết thúc khi bấm <strong>Xác nhận đã chốt tiền</strong>, <strong>Kết thúc phiên</strong>, hoặc sau 10 phút không thao tác.
+    </div>
+    <div class="modal-footer u-jc-space-between_fw-wrap">
+      <button type="button" class="u-d-none btn-dark" id="btnStaffIdentityAlt" data-act-click="handleStaffIdentityAltAction()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>Đăng xuất</button>
+      <div class="u-d-flex_g-8px_ml-auto">
+        <button type="button" class="btn-white u-b-1px-solid-border" id="btnStaffIdentityCancel" data-act-click="closeStaffErpUnlockModal(false)">Hủy</button>
+        <button type="button" class="btn-blue" id="btnStaffIdentitySubmit" data-act-click="submitStaffErpUnlock()">✓ Xác nhận mã nhân viên</button>
+      </div>
+    </div>
+  </div>
+</div>
+

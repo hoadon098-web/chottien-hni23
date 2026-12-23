@@ -22,6 +22,7 @@
 //   K. (V23.5) mustEl("id") (core/dom.js) ném lỗi khi thiếu phần tử, nên id viết thẳng phải có thật trong HTML của app.
 //   L. (V24.0) Nhóm module chỉ được import những nhóm khác có trong architecture-baseline.json (mục "groups"). Muốn thêm hướng
 //      phụ thuộc mới: đưa hàm dùng chung xuống pure/ hoặc core/, hoặc phát tín hiệu; chỉ khi thật cần mới --update-baseline.
+//   M. (V24.1) Gateway (worker/src) chỉ dùng chung với app các module thuần (src/js/modules/pure/) và src/js/app-version.js.
 //   E. (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, import). Không file JS nào trong
 //      src/js hay worker/src quá 450 dòng code; file mới tối đa 400, file cũ dài hơn 400 chỉ được ngắn đi
 //      (architecture-baseline.json, mục "files").
@@ -372,6 +373,17 @@ const groupDeps = {};
       if (tg === g || free.has(tg)) continue;
       if (!(groupDeps[g] = groupDeps[g] || []).includes(tg)) groupDeps[g].push(tg);
     }
+  }
+}
+
+// ---- M. Gateway chỉ dùng chung module thuần với app ----
+for (const f of fs.readdirSync(WORKER_SRC).filter((x) => x.endsWith(".js"))) {
+  const ast = espree.parse(fs.readFileSync(path.join(WORKER_SRC, f), "utf8"), { ecmaVersion: 2023, sourceType: "module", loc: true });
+  for (const st of ast.body) {
+    if (st.type !== "ImportDeclaration") continue;
+    const abs = path.resolve(WORKER_SRC, String(st.source.value));
+    if (path.dirname(abs) === WORKER_SRC || path.dirname(abs) === PURE_DIR || abs === path.join(JS, "app-version.js")) continue;
+    errors.push(`[M] worker/src/${f}:${st.loc.start.line} chỉ được import file trong worker/src/ hoặc module thuần src/js/modules/pure/ (gặp "${st.source.value}")`);
   }
 }
 

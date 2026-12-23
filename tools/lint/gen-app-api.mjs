@@ -27,7 +27,8 @@ const scanActs = (t, where) => {
   }
   for (const m of t.matchAll(/\son[a-z]+=\\?["']/g)) { console.error(`${where}: còn thuộc tính ${m[0].trim()}… — dùng data-act-<sự kiện>="..." (xem core/ui-actions.js)`); process.exitCode = 1; }
 };
-for (const f of ["src/html/body.html","src/html/head.html"]) scanActs(fs.readFileSync(R+"/"+f,"utf8"), f);
+const bodyParts = fs.readdirSync(R+"/src/html/body").filter(f => f.endsWith(".html")).sort().map(f => "src/html/body/"+f);
+for (const f of [...bodyParts,"src/html/head.html"]) scanActs(fs.readFileSync(R+"/"+f,"utf8"), f);
 for (const f of files.filter(f=>!/action-registry\.js$|ui-actions\.js$/.test(f))) scanActs(fs.readFileSync(f,"utf8"), path.relative(R,f));
 const all = new Set([...groups.toroi, ...groups.e2e]);
 const setterName = n => ({ monthSearchCategory: "setMonthSearchCategoryValue" }[n] || ("set" + n.replace(/^_+/,"")[0].toUpperCase() + n.replace(/^_+/,"").slice(1)));

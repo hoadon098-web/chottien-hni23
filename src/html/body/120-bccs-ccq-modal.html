@@ -1,0 +1,33 @@
+<!-- Modal Hộp Kiểm Phát Hiện Chuyển Chủ Quyền Không Cấp SIM Trong Báo Cáo BCCS2 (V4.2) -->
+<div class="modal-backdrop no-print" id="bccsCcqModal" data-act-click="@self closeBccsCcqModal()">
+  <div class="modal u-mw-740px">
+    <div class="u-d-flex_jc-space-between-0725">
+      <h3 id="bccsCcqModalTitle" class="u-m-0_c-b45309"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M4.9 19.1a10 10 0 0 1 0-14.2"></path><path d="M7.8 16.2a6 6 0 0 1 0-8.4"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8a6 6 0 0 1 0 8.4"></path><path d="M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg>Phát hiện "Chuyển chủ quyền không cấp SIM" (BCCS2 → DV 098)</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeBccsCcqModal()">✕ Đóng</button>
+    </div>
+    <p id="bccsCcqModalDesc" class="u-m-0-0-10px_c-0f172a_fs-1-fb32"></p>
+    <div class="u-mh-300px_oy-auto_b-1px-s-84eb">
+      <table>
+        <thead>
+          <tr>
+            <th class="u-w-54px">Cộng?</th>
+            <th class="left">Dòng phát hiện trong báo cáo BCCS2</th>
+            <th class="u-w-118px">Số tiền (VNĐ)</th>
+            <th class="u-w-215px">Chọn nhân viên cộng vào DV 098</th>
+          </tr>
+        </thead>
+        <tbody id="bccsCcqTbody"></tbody>
+      </table>
+    </div>
+    <div id="bccsCcqFooterNote" class="fs-min12 u-mt-8px_fs-11_5px_c-475569_lh-1_4">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 18h6M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>Tích <strong>Cộng?</strong> và chọn nhân viên để cộng vào <strong>DV 098</strong> của người đó. Có thể đổi lại sau, không bị cộng trùng.
+    </div>
+    <div class="modal-footer u-jc-space-between_fw-wrap">
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeBccsCcqModal()">Để sau (Đóng)</button>
+      <div class="u-d-flex_g-8px_fw-wrap">
+        <button type="button" class="btn-blue" id="btnApplyBccsCcq" data-act-click="applyBccsCcqSelection()">✓ Xác nhận cộng vào DV 098</button>
+      </div>
+    </div>
+  </div>
+</div>
+

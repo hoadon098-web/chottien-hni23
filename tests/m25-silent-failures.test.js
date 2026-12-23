@@ -157,7 +157,7 @@ test("Hộp thoại giữ bề rộng riêng: không luật !important chung nà
 
 test("Biểu tượng emoji dùng trong menu và bảng đều có bản SVG (Windows cũ không có font sẽ hiện ô trống)", () => {
   const icons = new Set([...read("src", "js", "09-ui-polish.js").matchAll(/"([^"]+)": \["[a-z]+", "[^"]*", "[^"]*"\]/g)].map((m) => m[1]));
-  const html = read("src", "html", "body.html");
+  const html = require("./helpers/src-files.js").readBodyHtml(path.join(__dirname, ".."));
   const menu = [...html.matchAll(/<span class="dd-ico">([^<]+)<\/span>/g)].map((m) => m[1].replace(/\uFE0F/g, "").trim());
   assert.ok(menu.length > 0);
   for (const e of [...menu, "🔗", "🤖", "🗂", "📌", "🌐", "🚫", "⏱", "🏧", "📨", "📈", "◀", "☐"]) assert.ok(icons.has(e), "chưa có SVG: " + e);

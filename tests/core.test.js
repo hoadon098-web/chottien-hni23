@@ -8,7 +8,7 @@ const vm = require("node:vm");
 const { loadMainScriptSource } = require("./helpers/main-script.js");
 const crypto = require("node:crypto");
 
-const { readModuleDir, readCss, listCssFiles, readAppVersion } = require("./helpers/src-files.js");
+const { readModuleDir, readCss, listCssFiles, readAppVersion, readBodyHtml } = require("./helpers/src-files.js");
 const ROOT = process.env.HNI23_ROOT || path.resolve(__dirname, "..");
 const APP_VER = readAppVersion(ROOT);
 
@@ -1963,7 +1963,7 @@ test("Defects #1, #2, #4: html2canvas.min.js & split chunks in PWA bundle (with 
   }
 
   // Defect #2: Ca 1 default 16:00 across body.html, 09-gateway-notify.js, 08-auto-update.js
-  const bodyHtml = fs.readFileSync(path.join(ROOT, "src/html/body.html"), "utf8");
+  const bodyHtml = readBodyHtml(ROOT);
   assert.match(bodyHtml, /id="inpRemindHour"[^>]*value="16"/);
   assert.match(bodyHtml, /id="inpRemindMinute"[^>]*value="0"/);
   assert.ok(bodyHtml.includes("13 file"));

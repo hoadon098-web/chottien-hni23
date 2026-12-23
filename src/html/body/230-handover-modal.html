@@ -1,0 +1,104 @@
+<!-- Modal In Biên Bản Bàn Giao Ca (Theo mẫu Sổ bàn giao tiền mặt HNI23) -->
+<div class="modal-backdrop no-print" id="handoverModal" data-act-click="@self closeHandoverModal()">
+  <div class="modal u-mw-900px_mh-92vh_oy-auto">
+    <div class="handover-modal-header u-d-flex_jc-space-between-122d">
+      <h3 class="u-m-0_c-1d4ed8"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>In biên bản bàn giao ca tiền mặt — Siêu thị HNI23</h3>
+      <button class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeHandoverModal()">✕ Đóng</button>
+    </div>
+
+    <!-- Khu vực tùy chọn trước khi in -->
+    <div class="handover-controls u-b-f8fafc_b-1px-solid-bor-d9b3">
+      <!-- 1. Chọn chế độ in Ca 1 / Ca 2 / Cả ngày -->
+      <div class="ho-shift-bar">
+        <div class="u-d-flex_ai-center_g-8px_fw-wrap">
+          <strong class="u-fs-13px_c-0f172a">Phiếu cần in:</strong>
+          <div class="ho-mode-tabs">
+            <button type="button" class="ho-mode-btn" id="btnHoModeCa1" data-act-click="setHandoverShiftMode('ca1')">☀️ Ca 1 (15:00)</button>
+            <button type="button" class="ho-mode-btn" id="btnHoModeCa2" data-act-click="setHandoverShiftMode('ca2')">🌙 Ca 2 (22:00)</button>
+            <button type="button" class="ho-mode-btn" id="btnHoModeAll" data-act-click="setHandoverShiftMode('all')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Cuối ngày (Cả 2 ca)</button>
+          </div>
+        </div>
+        <div class="u-d-flex_g-5px_fw-wrap">
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12 u-b-1px-solid-fcd34d_c-b45309" data-act-click="setAllHandoverStaffShift('ca1')">Tất cả → Ca 1</button>
+          <button type="button" class="btn-white btn-sm admin-only-ui fs-min12 u-b-1px-solid-93c5fd_c-1d4ed8" data-act-click="setAllHandoverStaffShift('ca2')">Tất cả → Ca 2</button>
+        </div>
+      </div>
+
+      <!-- 2. Chọn ca cho từng nhân viên -->
+      <div class="ho-staff-shift-box">
+        <div class="u-d-flex_jc-space-between-7767">
+          <strong class="u-c-0f172a"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Chọn ca làm việc cho từng nhân viên (tự lưu theo ngày):</strong>
+          <span id="hoShiftSummaryCount" class="u-c-muted_fw-600"></span>
+        </div>
+        <div class="ho-staff-shift-grid" id="hoStaffShiftGrid"></div>
+        <div id="hoEmptyShiftWarn" class="u-d-none ho-empty-warn"></div>
+      </div>
+
+      <div class="u-d-grid_gtc-repeat-auto-f-8522">
+        <div>
+          <label for="hoManagerSelect" class="u-d-block u-fw-700_mb-4px_fs-13px">Quản lý ca (Bên nhận):</label>
+          <select id="hoManagerSelect" class="yellow-input" data-act-change="onHandoverManagerChange()">
+            <option value="Lê Ngọc Toán">Lê Ngọc Toán</option>
+            <option value="Phạm Văn Thắng">Phạm Văn Thắng</option>
+            <option value="__CUSTOM__">Nhập tên quản lý khác...</option>
+          </select>
+          <input type="text" id="hoManagerCustom" class="u-d-none yellow-input u-mt-5px" placeholder="Nhập họ tên quản lý ca..." data-act-input="renderHandoverPreview()">
+        </div>
+
+        <div>
+          <label for="hoTimeInput" id="lblHoTimeInput" class="u-d-block u-fw-700_mb-4px_fs-13px">Giờ bàn giao:</label>
+          <input type="text" id="hoTimeInput" class="yellow-input" value="15:00" placeholder="VD: 15:00 hoặc 22:00" data-act-input="onHandoverTimeInput()">
+        </div>
+
+        <div>
+          <label for="hoNoteInput" class="u-d-block u-fw-700_mb-4px_fs-13px">Ghi chú trên sổ (tuỳ chọn):</label>
+          <input type="text" id="hoNoteInput" placeholder="VD: Bàn giao ca 1 / cuối ca..." data-act-input="renderHandoverPreview()">
+        </div>
+      </div>
+
+      <div class="u-d-grid_gtc-repeat-auto-f-2aea">
+        <div>
+          <label class="u-d-flex u-ai-center_g-6px_c-pointe-e4bc">
+            <input type="checkbox" id="chkIncludeEndShift" checked="" class="u-w-auto_mw-auto" data-act-change="renderHandoverPreview()">
+            <span>Thêm phần Cuối ca</span>
+          </label>
+        </div>
+
+        <div>
+          <label for="hoEndReceiverInput" class="u-d-block u-fw-700_mb-4px_fs-13px">Bên nhận cuối ca (tuỳ chọn):</label>
+          <input type="text" id="hoEndReceiverInput" placeholder="Để trống để ký nhận hoặc nhập tên..." data-act-input="renderHandoverPreview()">
+        </div>
+
+        <div>
+          <label for="hoEndNoteInput" class="u-d-block u-fw-700_mb-4px_fs-13px">Ghi chú dòng Cuối ca:</label>
+          <input type="text" id="hoEndNoteInput" value="Cuối ca bàn giao" data-act-input="renderHandoverPreview()">
+        </div>
+      </div>
+
+      <div class="u-mt-9px_d-flex_ai-center-7f81">
+        <label class="u-d-flex u-ai-center_g-6px_c-pointe-2040">
+          <input type="checkbox" id="chkAutoFillManager" checked="" class="u-w-auto_mw-auto" data-act-change="renderHandoverPreview()">
+          <span>Tự điền tên Quản lý ca &amp; Bên giao</span>
+        </label>
+        <span class="u-c-muted">Cuối ca tự cộng tổng tiền mặt Bán máy &amp; Dịch vụ của nhân viên thuộc phiếu đang chọn</span>
+      </div>
+    </div>
+
+    <!-- Vùng xem trước & In chuẩn mẫu Sổ bàn giao tiền mặt -->
+    <div id="handoverPrintSheet" class="handover-sheet-box"></div>
+
+    <div class="modal-footer u-mt-12px_jc-space-between">
+      <button class="btn-white u-b-1px-solid-border" data-act-click="closeHandoverModal()">Đóng</button>
+      <div class="u-d-flex_g-8px_fw-wrap">
+        <button class="btn-green" id="btnExportHandoverExcel" data-act-click="exportHandoverExcel()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>Xuất file Excel Biên bản (.xls)</button>
+        <button class="btn-blue" id="btnPrintHandoverSheet" data-act-click="printHandoverSheet()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>In Biên Bản Bàn Giao Ca</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+

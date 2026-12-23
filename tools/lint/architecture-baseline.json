@@ -2,7 +2,6 @@
   "_comment": "Hàm cũ dài hơn 200 dòng và file cũ dài hơn 400 dòng code, không tính import (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.",
   "functions": {},
   "files": {
-    "worker/src/07-cron-eod.js": 450,
     "modules/pure/data-sanitize.js": 449,
     "modules/pure/sync-conflicts.js": 441,
     "modules/pure/report-text.js": 439,

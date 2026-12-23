@@ -1,0 +1,45 @@
+<!-- Modal Tìm Kiếm Giao Dịch Toàn Tháng (Search 31 Ngày) (V3.0) -->
+<div class="modal-backdrop no-print" id="monthSearchModal" data-act-click="@self closeMonthSearchModal()">
+  <div class="modal u-mw-980px_mh-92vh_d-flex-a2ea">
+    <div class="u-d-flex_jc-space-between-1e79">
+      <h3 id="monthSearchTitle" class="u-m-0_c-1d4ed8"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="11" cy="11" r="7.5"></circle><path d="m21 21-4.6-4.6"></path></svg>Tìm kiếm giao dịch toàn tháng (31 ngày)</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeMonthSearchModal()">✕ Đóng (Esc)</button>
+    </div>
+
+    <div class="msearch-toolbar">
+      <div class="msearch-input-wrap">
+        <input type="text" id="monthSearchInput" placeholder="Nhập số tiền (VD: 15.490.000 hoặc 500k), mã bút toán (FT..., TT...), tên nhân viên, loại thẻ hoặc ghi chú..." data-act-input="onMonthSearchInput()" data-act-keydown="@enter @prevent renderMonthSearchResults()" value="">
+        <button type="button" class="msearch-clear-btn fs-min12" id="btnMonthSearchClear" data-act-click="clearMonthSearchInput()" title="Xóa từ khóa">✕</button>
+      </div>
+      <select id="monthSearchStaffSel" aria-label="Lọc theo nhân viên" class="u-w-auto_mw-138px" data-act-change="renderMonthSearchResults()" title="Lọc theo nhân viên"></select>
+      <div class="u-d-inline-flex_ai-center-4fe4">
+        <span class="u-c-475569_fw-600">Ngày:</span>
+        <input type="number" id="monthSearchFromDay" aria-label="Từ ngày" min="1" max="31" value="1" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="renderMonthSearchResults()" title="Từ ngày">
+        <span>–</span>
+        <input type="number" id="monthSearchToDay" aria-label="Đến ngày" min="1" max="31" value="31" data-no-smart-zero="1" class="u-w-52px_mw-52px_ta-center" data-act-change="renderMonthSearchResults()" title="Đến ngày">
+      </div>
+    </div>
+
+    <div class="msearch-filters-row">
+      <button type="button" class="ms-cat-btn active fs-min12" data-mscat="all" data-act-click="setMonthSearchCategory('all')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Tất cả (<span id="msCntAll">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="card" data-act-click="setMonthSearchCategory('card')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path></svg>Thẻ / QR (<span id="msCntCard">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="ck_dv" data-act-click="setMonthSearchCategory('ck_dv')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 22h18"></path><path d="M6 18v-7M10 18v-7M14 18v-7M18 18v-7"></path><path d="M12 2 21 7H3z"></path></svg>CK DV (<span id="msCntCkDv">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="val" data-act-click="setMonthSearchCategory('val')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M3 3v18h18"></path><path d="M8 17v-5M13 17V7M18 17v-8"></path></svg>Bảng số liệu (<span id="msCntVal">0</span>)</button>
+      <button type="button" class="ms-cat-btn fs-min12" data-mscat="note" data-act-click="setMonthSearchCategory('note')"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>Ghi chú &amp; Nhật ký (<span id="msCntNote">0</span>)</button>
+      <label class="u-d-inline-flex u-ml-auto_ai-center_g-5px-003f">
+        <input type="checkbox" id="chkMonthSearchExactAmt" class="u-w-auto_mw-auto" data-act-change="renderMonthSearchResults()">
+        <span class="fs-min12">Đúng số tiền</span>
+      </label>
+    </div>
+
+    <div id="monthSearchSummaryBar" class="ms-summary-bar"></div>
+
+    <div class="ms-results-scroll" id="monthSearchResultsBox"></div>
+
+    <div class="modal-footer u-jc-space-between_mt-10px">
+      <span class="fs-min12 u-fs-11_5px_c-muted"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M9 18h6M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>Hỗ trợ gõ tắt <strong>500k</strong>, <strong>1.5tr</strong>, tìm nhiều từ cùng lúc (VD: <em>trang vnpay</em> hoặc <em>FT26 200k</em>) • Phím tắt: <strong>Ctrl + K</strong></span>
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeMonthSearchModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+

@@ -1,10 +1,12 @@
 // Cron tổng kết cuối ngày (giờ Việt Nam): đọc số ngày, soạn tin, chạy bù khi lỡ giờ.
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
-import { DEFAULT_EOD_HOUR_VN, DEFAULT_EOD_MINUTE_VN, DEFAULT_REMIND_HOUR_VN, DEFAULT_REMIND_MINUTE_VN, DEFAULT_STORE_ID_FALLBACK, DENOMS, getNowMs, getProjectId, sanitizeStoreId } from "./01-config-http.js";
+import { DEFAULT_EOD_HOUR_VN, DEFAULT_EOD_MINUTE_VN, DEFAULT_REMIND_HOUR_VN, DEFAULT_REMIND_MINUTE_VN, DEFAULT_STORE_ID_FALLBACK, getNowMs, getProjectId, sanitizeStoreId } from "./01-config-http.js";
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
 import { applyNotifyScheduleV2, runCronRemindForStore, runCronWeeklyForStore, storeNoteLines, WEEKLY_FROM_MIN_VN } from "./08-cron-weekly-remind.js";
 import { slotDueAmount } from "./09-telegram-texts.js";
+import { BM_ROWS, DENOMS, DV_ROWS } from "../../src/js/modules/pure/app-constants.js";
+import { applyStaffSlotOverlayToDay } from "../../src/js/modules/pure/sync-slot-projection.js";
 
 export function getVietnamDateParts(nowMs) {
   const vn = new Date(Number(nowMs || Date.now()) + 7 * 3600000);
@@ -28,38 +30,11 @@ export function fmtVndSigned(n) {
   return (v > 0 ? "+" : "") + v.toLocaleString("vi-VN");
 }
 
-export const CRON_BM_ROW_SIGNS = {
-  erp: 1,
-  mb_qr_code: -1,
-  onepay: -1,
-  payoo: -1,
-  vnpay: -1,
-  tragop_payoo_online: -1,
-  vnp_online: -1,
-  kredivo_online: -1,
-  voucher: -1,
-  momo_online: -1,
-  mb_qr_online: -1,
-  mb_qr_dv: -1,
-  ck_nh_online: -1,
-  tragop_taichinh: -1,
-  thukhac_erp: 1,
-  giamtru_erp: -1
-};
-
-export const CRON_DV_ROW_SIGNS = {
-  dv098: 1,
-  bank: 1,
-  sim_online: -1,
-  cuoc: 1,
-  cmgs: 1,
-  giamtru_dv: -1,
-  thukhac_dv: 1,
-  ck_dv: -1,
-  cuoc_truoc: 1
-};
-
-const CRON_ALL_ROW_KEYS = [...Object.keys(CRON_BM_ROW_SIGNS), ...Object.keys(CRON_DV_ROW_SIGNS)];
+// V24.1: bảng dấu +/− lấy thẳng từ hằng số của app, không chép tay nữa.
+/** @type {Record<string, number>} */
+export const CRON_BM_ROW_SIGNS = Object.fromEntries(BM_ROWS.map(r => [r.key, r.sign]));
+/** @type {Record<string, number>} */
+export const CRON_DV_ROW_SIGNS = Object.fromEntries(DV_ROWS.map(r => [r.key, r.sign]));
 
 // V13.2: 1 dòng ghi chú gộp cho mỗi NV (ghi chú NV + lý do lệch, không lặp), kèm số lệch để khỏi phải dò ngược lên.
 function staffNoteParts(cf, noteStr) {
@@ -205,49 +180,26 @@ function cronSlotHasManagerData(dayObj, i) {
   return false;
 }
 
-// Gộp số NV tự nhập (dayStaff) vào ngày chưa khóa, giống cách app Quản lý gộp.
+// Gộp số NV tự nhập (dayStaff) vào ngày chưa khóa. V24.1: phần gộp dùng chung hàm applyStaffSlotOverlayToDay với app Quản lý
+// (kể cả bù trừ khoản chuyển chủ quyền / CK DV đã đổi người nhận), ở đây chỉ còn quyết định ô nào cần gộp.
+/** @param {CloudNodeRaw | null | undefined} rawDay @param {Record<string, CloudNodeRaw> | null | undefined} rawDayStaff */
 export function mergeCronDay(rawDay, rawDayStaff) {
   const unwrappedDay = unwrapRtdbPayload(rawDay);
-  const dayObj = (unwrappedDay && typeof unwrappedDay === "object") ? JSON.parse(JSON.stringify(unwrappedDay)) : {};
-  if (rawDayStaff && typeof rawDayStaff === "object" && !dayObj.locked) {
-    if (!dayObj.vals || typeof dayObj.vals !== "object") dayObj.vals = {};
-    if (!Array.isArray(dayObj.staffDenoms)) dayObj.staffDenoms = Array.from({ length: 9 }, () => Array(9).fill(0));
-    if (!Array.isArray(dayObj.staffNotes)) dayObj.staffNotes = Array(9).fill("");
-    if (!Array.isArray(dayObj.staffConfirms)) dayObj.staffConfirms = Array(9).fill(null);
-
-    const dayUpdatedAt = Number(rawDay && rawDay.updatedAt) || 0;
-    for (let i = 0; i < 9; i++) {
-      const slotNode = rawDayStaff[String(i)];
-      if (!slotNode) continue;
-      const slotObj = unwrapRtdbPayload(slotNode);
-      if (!slotObj || typeof slotObj !== "object") continue;
-      const slotMergedAt = Number(dayObj.slotMergedAt && dayObj.slotMergedAt[String(i)]) || 0;
-      const slotUpdatedAt = Number(slotNode.updatedAt) || 0;
-      // slotMergedAt[i] = 0 nghĩa là Quản lý chưa từng gộp/xóa slot này (xóa luôn đóng dấu slotMergedAt > 0):
-      // slot còn trống trên days/<dk> thì áp dayStaff như app Quản lý; slot đã có số Quản lý thì chỉ áp khi dayStaff mới hơn ngày.
-      const shouldApply = slotMergedAt > 0
-        ? slotUpdatedAt > slotMergedAt
-        : (dayUpdatedAt === 0 || slotUpdatedAt >= dayUpdatedAt || !cronSlotHasManagerData(dayObj, i));
-      if (shouldApply) {
-        if (Array.isArray(slotObj.staffDenoms)) dayObj.staffDenoms[i] = slotObj.staffDenoms;
-        if (typeof slotObj.staffNote === "string") dayObj.staffNotes[i] = slotObj.staffNote;
-        if (slotObj.staffShift === "ca1" || slotObj.staffShift === "ca2") {
-          if (!Array.isArray(dayObj.staffShifts)) dayObj.staffShifts = Array(9).fill("ca2");
-          dayObj.staffShifts[i] = slotObj.staffShift;
-        }
-        if (slotObj.staffConfirm === null) dayObj.staffConfirms[i] = null;
-        else if (slotObj.staffConfirm && typeof slotObj.staffConfirm === "object") dayObj.staffConfirms[i] = slotObj.staffConfirm;
-        if (slotObj.vals && typeof slotObj.vals === "object") {
-          for (const k of CRON_ALL_ROW_KEYS) {
-            if (Array.isArray(dayObj.vals[k])) dayObj.vals[k][i] = 0;
-          }
-          Object.keys(slotObj.vals).forEach(k => {
-            if (!Array.isArray(dayObj.vals[k])) dayObj.vals[k] = Array(9).fill(0);
-            dayObj.vals[k][i] = Number(slotObj.vals[k]) || 0;
-          });
-        }
-      }
-    }
+  let dayObj = (unwrappedDay && typeof unwrappedDay === "object") ? JSON.parse(JSON.stringify(unwrappedDay)) : {};
+  if (!rawDayStaff || typeof rawDayStaff !== "object" || dayObj.locked) return dayObj;
+  const dayUpdatedAt = Number(rawDay && rawDay.updatedAt) || 0;
+  for (let i = 0; i < 9; i++) {
+    const slotNode = rawDayStaff[String(i)];
+    const slotObj = unwrapRtdbPayload(slotNode);
+    if (!slotObj || typeof slotObj !== "object") continue;
+    const slotUpdatedAt = Number(slotNode.updatedAt) || 0;
+    // slotMergedAt[i] = 0 nghĩa là Quản lý chưa từng gộp/xóa slot này (xóa luôn đóng dấu slotMergedAt > 0):
+    // slot còn trống trên days/<dk> thì áp dayStaff như app Quản lý; slot đã có số Quản lý thì chỉ áp khi dayStaff mới hơn ngày.
+    // Đã có dấu slotMergedAt thì applyStaffSlotOverlayToDay tự bỏ qua bản dayStaff cũ hơn.
+    const slotMergedAt = Number(dayObj.slotMergedAt && dayObj.slotMergedAt[String(i)]) || 0;
+    if (slotMergedAt <= 0 && dayUpdatedAt > 0 && slotUpdatedAt < dayUpdatedAt && cronSlotHasManagerData(dayObj, i)) continue;
+    const res = applyStaffSlotOverlayToDay(dayObj, i, { payload: JSON.stringify(slotObj), updatedAt: slotUpdatedAt });
+    if (res.applied) dayObj = res.day;
   }
   return dayObj;
 }

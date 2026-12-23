@@ -1,0 +1,19 @@
+<!-- Modal Nhật ký thao tác trong ngày (V2.7) -->
+<div class="modal-backdrop no-print" id="dayLogModal" data-act-click="@self closeDayLogModal()">
+  <div class="modal u-mw-620px">
+    <div class="u-d-flex_jc-space-between-0725">
+      <h3 id="dayLogTitle" class="u-m-0_c-1d4ed8"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7v5l3 2"></path></svg>Nhật ký thao tác trong ngày</h3>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeDayLogModal()">✕ Đóng</button>
+    </div>
+    <p class="u-m-0-0-8px_c-muted_fs-13px">
+      Lưu 80 thao tác quan trọng gần nhất trong ngày (nạp báo cáo, khóa ngày, sửa công nợ, gán thẻ...) và đồng bộ qua Cloud.
+    </p>
+    <div id="dayLogContent" class="daylog-list"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeDayLogModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="smartMultiFileInput" accept=".xlsx,.csv,.tsv,.txt,.xls,.html,.htm" multiple="" class="u-d-none" data-act-change="handleSmartMultiFileInput(event)">
+
+

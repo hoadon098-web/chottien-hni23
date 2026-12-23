@@ -9,7 +9,7 @@ const { loadMainScriptSource } = require("./helpers/main-script.js");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
 
-const { readModuleDir, readCss, listCssFiles } = require("./helpers/src-files.js");
+const { readModuleDir, readCss, listCssFiles, listBodyHtmlFiles, readBodyHtml } = require("./helpers/src-files.js");
 const ROOT = process.env.HNI23_ROOT || path.resolve(__dirname, "..");
 
 function createStorageMock() {
@@ -344,7 +344,7 @@ test("M3-PW-1: #pwModal and #staffPwModal labels match PW_MIN_LEN = 6 in source 
   const pwMinLen = vm.runInContext("PW_MIN_LEN", sb);
   assert.equal(pwMinLen, 6);
 
-  const bodyHtml = fs.readFileSync(path.join(ROOT, "src/html/body.html"), "utf8");
+  const bodyHtml = readBodyHtml(ROOT);
   assert.equal(bodyHtml.includes("tối thiểu 4 ký tự"), false, "body.html must not contain stale 'tối thiểu 4 ký tự'");
   assert.match(bodyHtml, /<label [^>]*id="pwNewLabel">Mật khẩu mới \(tối thiểu 6 ký tự\):<\/label>/);
   const staffModalChunk = bodyHtml.slice(bodyHtml.indexOf('id="staffPwModal"'), bodyHtml.indexOf('id="resetMonthPwModal"'));
@@ -650,7 +650,7 @@ test("M3-UI-CSS-3 (U4): <=860px horizontal .tabs-bar, .day-inline-dropzone nowra
   const baseCss = readCss(ROOT, "base");
   const v64Css = fs.readFileSync(path.join(ROOT, "src/css/theme.css"), "utf8");
   const v751Css = fs.readFileSync(path.join(ROOT, "src/css/features.css"), "utf8");
-  const bodyHtml = fs.readFileSync(path.join(ROOT, "src/html/body.html"), "utf8");
+  const bodyHtml = readBodyHtml(ROOT);
 
   assert.equal(baseCss.includes("repeat(16, minmax(0, 1fr))"), false);
   assert.match(baseCss, /@media \(max-width: 860px\)\s*\{\s*\.tabs-bar\s*\{[^}]*display:\s*flex(?:(?:\s*!important)?)?[^}]*overflow-x:\s*auto(?:(?:\s*!important)?)?/);
@@ -2599,7 +2599,7 @@ test("V18.1 nút bấm data-act-*: đọc đúng cờ, tên hàm và đối số
 });
 
 test("V18.1 mọi thuộc tính data-act-* trong HTML và module đều đọc được, mọi tên hàm có trong danh sách nút bấm", () => {
-  const files = [path.join(ROOT, "src/html/body.html"), path.join(ROOT, "src/html/head.html")];
+  const files = [...listBodyHtmlFiles(ROOT), path.join(ROOT, "src/html/head.html")];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith(".js")) files.push(p); } };
   walk(path.join(ROOT, "src/js/modules"));
   let n = 0;

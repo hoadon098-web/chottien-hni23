@@ -2477,28 +2477,35 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
   });
 });
 
-describe("V14.0 app và Worker dùng cùng bảng dấu +/− của dòng BM/DV", () => {
-  it("BM_ROWS / DV_ROWS (app) khớp CRON_BM_ROW_SIGNS / CRON_DV_ROW_SIGNS (Worker)", async () => {
-    const fs = require("node:fs");
-    const { pathToFileURL } = require("node:url");
-    const root = path.join(__dirname, "..");
-    // V16.4: hằng số app là module ES thật — import trực tiếp thay vì dò chữ trong file.
-    const appConsts = await import(pathToFileURL(path.join(root, "src/js/modules/pure/app-constants.js")).href);
-    // V18.3: Worker chia theo chức năng trong worker/src/ — bảng dấu nằm ở phần báo cáo Cron.
-    const wk = fs.readFileSync(path.join(root, "worker/src/07-cron-eod.js"), "utf8");
-    const appRows = (name) => {
-      assert.ok(Array.isArray(appConsts[name]), `Không thấy ${name} trong app`);
-      return Object.fromEntries(appConsts[name].map(r => [r.key, r.sign]));
+describe("V24.1 app và Worker gộp số nhân viên bằng cùng một hàm", () => {
+  const { pathToFileURL } = require("node:url");
+  const pure = (f) => import(pathToFileURL(path.join(__dirname, "..", "src/js/modules/pure", f)).href);
+  const node = (o, updatedAt) => ({ payload: JSON.stringify(o), updatedAt });
+
+  it("mergeCronDay cho đúng số như app Quản lý, kể cả khoản chuyển chủ quyền đã đổi người nhận", async () => {
+    const { extractDayForCloud } = await pure("sync-core.js");
+    const { applyStaffSlotOverlayToDay } = await pure("sync-slot-projection.js");
+    const day = extractDayForCloud({
+      vals: { erp: [100000, 200000], dv098: [0, 90000] },
+      bccsCcqItems: [{ id: "c1", label: "CCQ", amount: 25000, hintStaffIdx: 0, assignedStaffIdx: 1, status: "applied" }],
+      slotMergedAt: { 0: 1000, 1: 5000 }
+    });
+    const slots = {
+      0: node({ vals: { erp: 700000, dv098: 325000 }, staffDenoms: [2], staffNote: "ghi chú", ccqApplied: [{ id: "c1", amount: 25000 }] }, 2000),
+      1: node({ vals: { erp: 1 } }, 4000)
     };
-    const wkSigns = (name) => {
-      const m = wk.match(new RegExp(`const ${name} = \\{([\\s\\S]*?)\\};`));
-      assert.ok(m, `Không thấy ${name} trong Worker`);
-      return Object.fromEntries([...m[1].matchAll(/(\w+):\s*(-?1)/g)].map(x => [x[1], Number(x[2])]));
-    };
-    const bm = appRows("BM_ROWS"), dv = appRows("DV_ROWS");
-    assert.ok(Object.keys(bm).length >= 10 && Object.keys(dv).length >= 5);
-    assert.deepEqual(wkSigns("CRON_BM_ROW_SIGNS"), bm, "Sửa dòng BM trong app thì phải sửa CRON_BM_ROW_SIGNS trong Worker");
-    assert.deepEqual(wkSigns("CRON_DV_ROW_SIGNS"), dv, "Sửa dòng DV trong app thì phải sửa CRON_DV_ROW_SIGNS trong Worker");
+    const merged = gw.mergeCronDay(node(day, 3000), slots);
+    assert.deepEqual(merged, applyStaffSlotOverlayToDay(day, 0, slots[0]).day);
+    assert.equal(merged.vals.dv098[0], 300000, "khoản đã chuyển cho người khác phải được trừ ra");
+    assert.equal(merged.vals.erp[1], 200000, "bản nhân viên cũ hơn mốc Quản lý đã gộp thì bỏ qua");
+    assert.deepEqual(gw.mergeCronDay(node({ ...day, locked: true }, 3000), slots).vals, day.vals, "ngày đã khóa giữ nguyên");
+  });
+
+  it("chưa có mốc gộp: ô Quản lý đã nhập muộn hơn thì giữ, ô còn trống thì lấy số nhân viên", () => {
+    const day = node({ vals: { erp: [500000, 0] } }, 3000);
+    const r = gw.mergeCronDay(day, { 0: node({ vals: { erp: 1000 } }, 2000), 1: node({ vals: { erp: 2000 } }, 2000) });
+    assert.equal(r.vals.erp[0], 500000);
+    assert.equal(r.vals.erp[1], 2000);
   });
 });
 

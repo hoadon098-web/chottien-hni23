@@ -1,0 +1,39 @@
+
+<div id="previewStaffBanner" class="u-d-none no-print preview-staff-banner">
+  <span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><circle cx="11" cy="11" r="7.5"></circle><path d="m21 21-4.6-4.6"></path></svg><strong>Xem thử giao diện nhân viên</strong> — số liệu chỉ chạy thử trên màn hình, <strong>không lưu</strong> và không gửi lên Cloud.</span>
+  <div class="u-d-flex_g-6px_ai-center_fw-wrap">
+    <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-93c5fd_c-1e3a8a" data-act-click="resetManagerStaffPreviewSandbox()" title="Xóa toàn bộ số liệu &amp; file đã test để chạy thử lại từ đầu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"></path></svg>Xóa dữ liệu test</button>
+    <button type="button" class="btn-amber btn-sm fs-min12" data-act-click="toggleManagerStaffPreview(false)">↩ Thoát xem thử (Về Quản lý)</button>
+  </div>
+</div>
+<div id="cloudVersionBanner" class="u-d-none no-print cloud-ver-banner">
+  <span id="cloudVersionBannerText"></span>
+  <span class="u-d-flex_g-6px_fw-wrap">
+    <button type="button" id="cloudVersionReloadBtn" class="btn-sm fs-min12 u-b-1d4ed8_b-1px-solid-1d4-c3ed" data-act-click="reloadToUpdateNow()">🔄 Tải lại để cập nhật</button>
+    <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-f59e0b_c-92400e" data-act-click="dismissCloudVersionBanner()">✕ Để sau</button>
+  </span>
+</div>
+<div id="monthBackupBanner" class="u-d-none no-print cloud-ver-banner month-bk-banner">
+  <span id="monthBackupBannerText"></span>
+  <span class="u-d-flex_g-6px_fw-wrap">
+    <button type="button" class="btn-blue btn-sm fs-min12" id="monthBackupBannerBtn" data-act-click="downloadBannerMonthBackup()">⬇ Tải sao lưu</button>
+    <button type="button" class="u-d-none btn-amber btn-sm fs-min12" id="monthBackupPruneBtn" data-act-click="openMonthBackupModal()">🧹 Nén tháng cũ</button>
+    <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-cbd5e1" data-act-click="openMonthBackupModal()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Xem các tháng</button>
+    <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-86efac_c-166534" data-act-click="confirmMonthAlreadyBackedUp()">✓ Đã sao lưu rồi</button>
+    <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-cbd5e1" data-act-click="snoozeMonthBackupBanner()">Để mai nhắc</button>
+  </span>
+</div>
+<div id="folderStatusBar" class="u-d-none no-print folder-status-bar admin-only-ui">
+  <span id="folderStatusText"></span>
+  <div id="folderStatusActions" class="u-d-flex_g-6px_ai-center_fw-wrap"></div>
+</div>
+<div id="cloudStatusBar" class="u-d-none no-print cloud-banner-bar is-offline">
+  <span id="cloudStatusText">🟠 Đang mất mạng — Lưu tạm trên máy [HNI23], tự đồng bộ khi có Internet</span>
+  <div id="cloudStatusActions" class="u-d-flex_g-6px_ai-center_fw-wrap"><button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-cbd5e1" data-act-click="openCloudSyncModal()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>Quản lý Cloud</button></div>
+</div>
+<div id="localSaveWarnBar" class="no-print local-save-warn" role="alert">⚠️ Máy này không lưu được số vừa nhập (bộ nhớ trình duyệt đầy hoặc bị chặn). <strong>Đừng đóng app</strong> cho tới khi số đã lên Cloud, hoặc bấm Sao lưu để tải 1 bản về máy.</div>
+<div class="sticky-day-dock no-print" id="stickyDayDock">
+  <div class="tabs-bar no-print" id="tabsBar"></div>
+</div>
+<main id="app" class="app-soft-in"></main>
+

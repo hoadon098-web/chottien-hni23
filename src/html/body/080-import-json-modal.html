@@ -1,0 +1,23 @@
+<!-- Modal Khôi phục JSON (Hỗ trợ kéo thả file .json) -->
+<div class="modal-backdrop no-print" id="importJsonModal" data-act-click="@self closeImportJsonModal()">
+  <div class="modal u-mw-480px" id="importJsonModalCard">
+    <div class="u-d-flex_jc-space-between-c5f3">
+      <h3 class="u-m-0_c-1d4ed8"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>Khôi phục dữ liệu từ file JSON</h3>
+      <button class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeImportJsonModal()">✕ Đóng</button>
+    </div>
+    <p class="u-m-0-0-10px_c-muted_fs-13px">
+      Kéo thả file sao lưu <strong>(.json)</strong> vào khung bên dưới hoặc bấm để chọn file từ máy tính. Dữ liệu các tháng và cấu hình bảo mật sẽ được khôi phục ngay.
+    </p>
+    <div id="jsonDropZone" class="file-drop-zone" role="button" tabindex="0" data-act-click="clickEl('importJsonInput')" title="Kéo thả file .json vào đây hoặc bấm để chọn file">
+      <div class="dz-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg></div>
+      <div class="dz-title" id="jsonDropTitle">Kéo thả file sao lưu (.json) vào đây</div>
+      <div class="dz-sub fs-min12">Hỗ trợ file Sao_Luu_HNI23_*.json hoặc hni23_data_and_auth.json</div>
+      <span class="dz-btn-fake fs-min12"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Chọn file .json từ máy tính</span>
+    </div>
+    <div id="jsonModalLog" class="u-c-1d4ed8 u-fs-13px_fw-600_mh-18px"></div>
+    <div class="modal-footer">
+      <button class="btn-white u-b-1px-solid-border" data-act-click="closeImportJsonModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
