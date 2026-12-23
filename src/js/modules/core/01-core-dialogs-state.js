@@ -249,6 +249,13 @@ export async function idbGetRecord(key) {
 
 /** @param {string} key @param {HniIdbRecord} val */
 export async function idbSetRecord(key, val) {
+  if (await idbPutOnce(key, val)) return true;
+  // V23.4: trình duyệt (nhất là iPhone) hay đóng kết nối ngầm khi app nằm nền -> mở lại rồi ghi thêm 1 lần.
+  setHniIdbConnPromise(null);
+  return idbPutOnce(key, val);
+}
+/** @param {string} key @param {unknown} val @returns {Promise<boolean>} */
+async function idbPutOnce(key, val) {
   const conn = await openHniIndexedDB();
   if (!conn) return false;
   return new Promise(resolve => {

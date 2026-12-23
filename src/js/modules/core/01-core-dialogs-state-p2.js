@@ -11,7 +11,18 @@ import { buildCompactDbForStorage, getAppVersion, idbGetRecord, idbSetRecord, op
 import { getAllDepositorsMap } from "./03-depositors-mb-slip.js";
 import { getCloudBaseStorageKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "./cloud-config.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";
+import { noteLocalSaveResult } from "./local-save-status.js";
 import { isRealStaffAccount } from "./session-role.js";
+
+/** IndexedDB ghi hỏng: ghi đủ dữ liệu vào localStorage (lượt lưu mới hơn đã chạy thì để lượt đó lo). @param {string} jsonStr @param {number} snapTs @param {string} scope */
+function saveFullToLocalStorage(jsonStr, snapTs, scope) {
+  if (snapTs !== _hniIdbLastPersistTs || scope !== getActiveLocalStoreScopeId()) return true;
+  try {
+    lsSetStrict(STORAGE_KEY, jsonStr);
+    lsSetStrict(LOCAL_STORAGE_META_KEY, JSON.stringify({ ts: snapTs, len: jsonStr.length, isPrimaryStub: false }));
+    return true;
+  } catch (e) { swallow(e, "01-core-dialogs-state-p2:full"); return false; }
+}
 
 export function persistDbToLocalStorage() {
   if (otherTabActive) return; // tab này đã nhường cho tab khác -> chỉ xem, không ghi
@@ -26,14 +37,17 @@ export function persistDbToLocalStorage() {
   setHniIdbLastPersistTs(snapTs);
 
   if (!hasIdb) {
-    return safeStorageSet(STORAGE_KEY, jsonStr);
+    const ok = safeStorageSet(STORAGE_KEY, jsonStr);
+    noteLocalSaveResult(ok);
+    return ok;
   }
 
+  let mirroredOk = false;
   setHniIdbLastWritePromise(_hniIdbLastWritePromise
     .then(() => idbSetRecord(`db::${scope}`, { __hniIdbDb: true, savedAt: snapTs, app: getAppVersion(), storeId: scope, db: compact }))
-    .catch(() => false));
+    .catch(() => false)
+    .then(ok => { noteLocalSaveResult(ok || mirroredOk || saveFullToLocalStorage(jsonStr, snapTs, scope)); return ok; }));
 
-  let mirroredOk = false;
   if (jsonStr.length <= LOCAL_MIRROR_MAX_BYTES) {
     try {
       lsSetStrict(STORAGE_KEY, jsonStr);

@@ -563,3 +563,7 @@
 .st-dot { display: inline-block; width: .72em; height: .72em; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 1.5px rgba(34, 197, 94, .28); margin: 0 .35em 0 .1em; vertical-align: -.05em; flex: 0 0 auto; }
 .st-dot--warn { background: #f59e0b; box-shadow: 0 0 0 1.5px rgba(245, 158, 11, .28); }
 .st-dot--off { background: #cbd5e1; box-shadow: 0 0 0 1.5px rgba(148, 163, 184, .35); }
+
+/* V23.4: lưu vào máy bị hỏng — dải đỏ, chỉ hiện khi đang lỗi. */
+.local-save-warn { display: none; padding: 10px 14px; background: #fef2f2; color: #991b1b; border-bottom: 2px solid #f87171; font-size: 14px; line-height: 1.45; }
+.local-save-warn.is-on { display: block; }
