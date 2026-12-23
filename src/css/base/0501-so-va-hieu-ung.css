@@ -1,0 +1,41 @@
+    /* ==================== NÂNG CẤP GIAO DIỆN, TABULAR-NUMS & HIỆU ỨNG MƯỢT ==================== */
+    table td, table th, .day-kpi-box .k-val, .summary-kpi-item .sk-val, .staff-total-pill, .staff-diff-tag {
+      font-variant-numeric: tabular-nums;
+    }
+    button:not(:disabled) {
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    /* bấm nút không co/dịch nút nữa (co/dịch làm nhả chuột lệch ra ngoài nút -> mất cú bấm, ô bị nảy). Chỉ tối màu nhẹ. */
+    .card {
+      border-radius: 11px;
+    }
+    .day-kpi-box {
+      position: relative;
+      overflow: hidden;
+    }
+    @keyframes modalSpringPop {
+      0%   { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes drawerSlideLeft {
+      0%   { opacity: 0; transform: translateX(-28px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes drawerSlideRight {
+      0%   { opacity: 0; transform: translateX(28px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    .modal-backdrop.open .modal {
+      animation: modalSpringPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #summaryPopupBackdrop.open .summary-popup-drawer {
+      animation: drawerSlideLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #staffPopupBackdrop.open .staff-popup-drawer {
+      animation: drawerSlideRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .tabs-bar .day-pill.active {
+      box-shadow: 0 4px 12px rgba(224, 0, 36, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+

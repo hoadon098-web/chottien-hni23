@@ -1,0 +1,33 @@
+    /* ==================== THANH TRẠNG THÁI ĐỒNG BỘ & KẾT NỐI LẠI 1 CHẠM ==================== */
+    .folder-status-bar {
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1.5px solid #86efac;
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .folder-status-bar.is-pending {
+      background: #fef3c7;
+      color: #92400e;
+      border-bottom-color: #f59e0b;
+    }
+    .btn-reconnect-fast {
+      background: #15803d;
+      color: #ffffff;
+      border: 1px solid #166534;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 2px 5px rgba(21, 128, 61, 0.28);
+    }
+    .btn-reconnect-fast:hover {
+      background: #166534;
+    }
+

@@ -2,6 +2,8 @@
 //  1. Tên file/thư mục trong src/css không được mang số phiên bản (vd "v751", "v18") — đặt theo vai trò.
 //  2. Số `!important` của từng file chỉ được giảm, không được tăng (so với css-baseline.json).
 //  3. Số nhóm selector lặp lại (cùng selector, cùng @media, trong 1 file) chỉ được giảm.
+//     V24.2: đếm thêm nhóm selector nằm ở HAI file trở lên (crossFile), cũng chỉ được giảm — chia nhỏ file không được
+//     thành cách lách luật này.
 //  4. Không dùng lại token cũ --v64-* / --v682-* (đã gộp thành --ui-*).
 //  5. V22.4: CSS không được bắt theo chuỗi kiểu nội tuyến ([style*=...]) — gắn lớp cho phần tử thay vì dò chuỗi style.
 //  6. V22.4: số thuộc tính style="..." viết thẳng trong src/html + src/js/modules chỉ được giảm (trừ file sinh Excel/XML
@@ -107,14 +109,23 @@ export function measure(css) {
   return { important, duplicates, legacyTokens, styleAttrSelectors };
 }
 
+// Số nhóm selector (cùng selector, cùng @media) xuất hiện ở từ hai file trở lên.
+export function countCrossFile(/** @type {string[]} */ sources) {
+  const seen = new Map();
+  for (const css of sources) for (const k of new Set(parseRules(css).map((r) => `${r.ctx}§${r.selector}`))) seen.set(k, (seen.get(k) || 0) + 1);
+  return [...seen.values()].filter((n) => n > 1).length;
+}
+
 function main() {
   const update = process.argv.includes("--update");
   const files = listCss(CSS_DIR);
   const now = {};
   for (const f of files) now[f] = measure(fs.readFileSync(path.join(CSS_DIR, f), "utf8"));
+  const crossFile = countCrossFile(files.filter((f) => f !== "fonts.css").map((f) => fs.readFileSync(path.join(CSS_DIR, f), "utf8")));
   if (update) {
     const data = { _comment: "Mốc CSS: số !important và nhóm selector lặp của từng file chỉ được giảm. Cập nhật: node css-guard.mjs --update", files: {} };
     for (const f of files) data.files[f] = { important: now[f].important, duplicates: now[f].duplicates };
+    data.crossFile = crossFile;
     data.inlineStyles = countInlineStyles();
     fs.writeFileSync(BASELINE, JSON.stringify(data, null, 2) + "\n");
     console.log(`Đã ghi mốc cho ${files.length} file CSS.`);
@@ -135,12 +146,14 @@ function main() {
   const inline = countInlineStyles();
   const inlineBase = Number.isFinite(baseAll.inlineStyles) ? baseAll.inlineStyles : 0;
   if (inline > inlineBase) errors.push(`style="..." nội tuyến tăng ${inlineBase} → ${inline}. Kiểu cố định hãy đặt bằng lớp CSS (src/css/utilities.css hoặc file CSS theo vai trò).`);
+  const crossBase = Number.isFinite(baseAll.crossFile) ? baseAll.crossFile : 0;
+  if (crossFile > crossBase) errors.push(`nhóm selector khai ở nhiều file tăng ${crossBase} → ${crossFile}. Sửa thẳng rule gốc thay vì đè ở file khác.`);
   const tot = Object.values(now).reduce((a, m) => ({ important: a.important + m.important, duplicates: a.duplicates + m.duplicates }), { important: 0, duplicates: 0 });
   if (errors.length) {
     console.error("CSS guard: LỖI\n - " + errors.join("\n - "));
     process.exit(1);
   }
-  console.log(`CSS guard: OK — ${files.length} file, ${tot.important} !important, ${tot.duplicates} nhóm selector lặp, ${inline} style="..." nội tuyến (không tăng so với mốc), 0 selector [style...].`);
+  console.log(`CSS guard: OK — ${files.length} file, ${tot.important} !important, ${tot.duplicates} nhóm selector lặp trong file, ${crossFile} lặp giữa các file, ${inline} style="..." nội tuyến (không tăng so với mốc), 0 selector [style...].`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -1,0 +1,60 @@
+    /* ==================== THANH TRÊN CÙNG THIẾT KẾ LẠI — 1 hàng gọn, nút cao bằng nhau ==================== */
+    header.nav-header {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-areas: "logo date actions";
+      align-items: center;
+      gap: 12px 16px;
+      padding: 10px 18px;
+      min-height: 60px;
+      background: linear-gradient(100deg, #0b1f3f 0%, #12305e 55%, #1b3f73 100%);
+    }
+    header.nav-header .nav-center-logo { grid-area: logo; justify-self: start; order: 0; }
+    header.nav-header .nav-left-cluster { grid-area: date; justify-self: start; flex-wrap: nowrap; }
+    header.nav-header .nav-right-cluster { grid-area: actions; justify-self: end; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+    header.nav-header .vs-brand-badge { padding: 4px 12px; }
+    header.nav-header .vs-brand-logo-img { height: 26px; }
+    header.nav-header .nav-date-pill { height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); }
+    header.nav-header .nav-date-pill label { color: #cbd5e1; font-weight: 700; font-size: 12.5px; }
+    header.nav-header .nav-date-pill select, header.nav-header .nav-date-pill input[type="number"] { border-radius: 6px; font-weight: 800; height: 32px; font-size: 14px; }
+    /* Mọi nút trên thanh: cùng chiều cao 40px, căn giữa, không xuống dòng chữ */
+    header.nav-header .nav-tool-btn {
+      height: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 0 13px; border-radius: 10px; white-space: nowrap; line-height: 1.1; font-size: 13px;
+    }
+    header.nav-header .btn-actas-back { display: none; }
+    body.acting-as-staff header.nav-header .btn-actas-back { display: inline-flex; }
+    body.acting-as-staff header.nav-header .btn-actas-switch { display: none; }
+    header.nav-header #btnLockNow { background: #0f172a; color: #fff; border: 1px solid rgba(255,255,255,.28); }
+    header.nav-header #btnLockNow:hover { background: #020617; }
+    header.nav-header #btnCloudSync { padding: 0 12px; }
+    header.nav-header #btnCloudSync .cloud-chip-txt b { font-size: 12px; line-height: 1.15; }
+    header.nav-header #btnCloudSync .cloud-chip-txt small { font-size: 12px; line-height: 1.15; }
+    /* Máy tính nhỏ / máy tính bảng: 2 hàng — logo + tháng ở trên, các nút ở dưới (không bị lệch) */
+    @media (min-width: 641px) and (max-width: 1280px) {
+      header.nav-header { grid-template-columns: auto minmax(0, 1fr) !important; grid-template-areas: "logo date" "actions actions"; }
+      header.nav-header .nav-left-cluster { justify-self: end; }
+      header.nav-header .nav-right-cluster { justify-self: stretch; justify-content: flex-end; flex-wrap: wrap; }
+    }
+    @media (min-width: 641px) and (max-width: 1400px) {
+      body.has-back-btn header.nav-header { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "logo date" "actions actions"; }
+      body.has-back-btn header.nav-header .nav-left-cluster { justify-self: end; }
+      body.has-back-btn header.nav-header .nav-right-cluster { justify-self: stretch; justify-content: flex-end; flex-wrap: wrap; }
+    }
+    /* Điện thoại: xếp dọc gọn, nút chia lưới 2 cột đều nhau */
+    @media (max-width: 640px) {
+      header.nav-header { grid-template-columns: 1fr; grid-template-areas: "logo" "date" "actions"; justify-items: center; padding: 10px 12px; gap: 8px; }
+      header.nav-header .nav-center-logo, header.nav-header .nav-left-cluster { justify-self: center; }
+      header.nav-header .nav-left-cluster { flex-wrap: wrap; justify-content: center; }
+      header.nav-header .nav-right-cluster { justify-self: stretch; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-content: stretch; gap: 8px; width: 100%; }
+      header.nav-header .nav-right-cluster > * { width: 100%; min-width: 0; }
+      header.nav-header .nav-right-cluster .nav-tool-btn { width: 100%; min-width: 0; max-width: 100%; height: auto; min-height: 42px; padding: 4px 8px; font-size: 12.5px; white-space: normal; line-height: 1.15; text-align: center; }
+      header.nav-header #btnCloudSync { padding: 4px 8px; }
+      header.nav-header #btnCloudSync .cloud-chip-txt { min-width: 0; max-width: 100%; overflow: hidden; }
+      header.nav-header #btnCloudSync .cloud-chip-txt b, header.nav-header #btnCloudSync .cloud-chip-txt small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      header.nav-header #featureDropdownWrap .nav-tool-btn { width: 100%; }
+      header.nav-header #btnLockNow { grid-column: 1 / -1; }
+      #featureDropdownMenu { width: min(92vw, 380px); }
+    }
+    /* màn hình rộng dùng thêm bề ngang (đỡ trống 2 bên) */
+    @media (min-width: 1600px) and (max-width: 1999px) { main#app { max-width: 1760px; } }

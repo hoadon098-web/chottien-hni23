@@ -1,0 +1,25 @@
+    /* ==================== THIẾT KẾ THANH ĐIỀU HƯỚNG 2 NÚT NỔI BẬT TRÁI & PHẢI TRÊN CÙNG ==================== */
+    header.nav-header {
+      color: #fff;
+    }
+    .nav-ver-badge {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      font-weight: 700;
+      border-radius: 999px;
+    }
+    .nav-date-pill select,
+    .nav-date-pill input[type="number"] {
+      background: #ffffff;
+      color: #0f172a;
+      border: none;
+      min-width: auto;
+    }
+
+    .nav-tool-btn {
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .nav-tool-btn:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+

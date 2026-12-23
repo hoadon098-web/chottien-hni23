@@ -1,0 +1,44 @@
+    /* ==================== NÂNG CẤP MỤC IV & GHI CHÚ NHIỀU DÒNG ==================== */
+    .debt-edit-wrap {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      justify-content: flex-end;
+    }
+    .debt-edit-input {
+      background: transparent;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .debt-edit-input:hover:not(:disabled) {
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+    .debt-edit-input.is-manual {
+      background: #fef9c3;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      cursor: text;
+    }
+    .debt-edit-input:focus:not([readonly]) {
+      background: #fef08a !important;
+      border-color: #2563eb;
+      cursor: text;
+    }
+    .btn-debt-reset {
+      background: #ffffff;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+      border-radius: 4px;
+      padding: 0;
+      font-weight: 800;
+      line-height: 1;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-debt-reset:hover {
+      background: #fef3c7;
+      border-color: #d97706;
+    }

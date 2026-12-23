@@ -1,0 +1,60 @@
+    /* ==================== RÀ SOÁT UI/UX — in đúng 2 trang, điện thoại dễ nhập, chữ ≥12px, biểu tượng SVG ==================== */
+    /* (Sửa lỗi in) V6.1.2 đặt thanh trên cùng "display:grid !important" nên lớp .no-print không ẩn được khi in → thừa 1 trang trắng đầu. */
+    /* Mục 3: ô Tháng / Năm / nút Lịch cao hơn, dễ bấm */
+    header.nav-header .nav-date-pill .btn-sm { display: inline-flex; align-items: center; gap: 4px; height: 32px; font-size: 13px !important; padding: 0 10px; }
+    header.nav-header .nav-date-pill #selMonth { width: 58px !important; }
+    header.nav-header .nav-date-pill #inpYear { width: 72px; }
+    @media (max-width: 640px) {
+      header.nav-header .nav-date-pill { height: auto; min-height: 52px; padding: 6px 10px; }
+      header.nav-header .nav-date-pill select, header.nav-header .nav-date-pill input[type="number"] { height: 40px; font-size: 16px; }
+      header.nav-header .nav-date-pill .btn-sm { height: 40px; min-width: 44px; }
+      header.nav-header .nav-date-pill #selMonth { width: 64px !important; }
+      header.nav-header .nav-date-pill #inpYear { width: 78px; }
+    }
+    /* Mục 1: Bảng I trên điện thoại — chỉ ghim cột đầu, cột TỔNG cuộn theo để các cột NV có chỗ nhập */
+    @media (max-width: 640px) {
+      #sec1-table:not(.staff-single) th:last-child, #sec1-table:not(.staff-single) td:last-child,
+      #sec1-table tr.row-sec-dv td.sec-hd098-cell { position: static; box-shadow: none; }
+      #sec1-table:not(.staff-single) th:first-child, #sec1-table:not(.staff-single) td:first-child { width: 92px; min-width: 92px; max-width: 104px; font-size: 12px; padding-left: 6px; padding-right: 4px; }
+      #sec1-table:not(.staff-single) th:not(:first-child):not(:last-child), #sec1-table:not(.staff-single) td:not(:first-child):not(:last-child) { min-width: 112px; }
+      #sec1-table:not(.staff-single) th:last-child, #sec1-table:not(.staff-single) td:last-child { min-width: 104px; }
+      #sec1-table tr.row-sec-dv td.sec-hd098-cell .hd098-empty, #sec1-table tr.row-sec-dv td.sec-hd098-cell .hd098-main { white-space: normal; min-width: 0; }
+      /* Gợi ý vuốt ngang: bóng mờ mép phải khung bảng */
+      .sec1-scroll { background: linear-gradient(to left, rgba(15,23,42,.10), rgba(15,23,42,0) 14px) right / 14px 100% no-repeat; }
+    }
+    /* Mục 2: Thanh ngày trên điện thoại & máy tính bảng (≤860px) — 1 hàng vuốt ngang, mỗi ngày ≥44×44px */
+    @media (max-width: 860px) {
+      .tabs-bar {
+        display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+        gap: 6px; padding: 6px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin; overscroll-behavior-x: contain;
+      }
+      .tabs-bar .day-pill { flex: 0 0 46px; width: 46px; min-width: 46px; height: 44px; scroll-snap-align: center; }
+      .tabs-bar .day-pill .dp-num { font-size: 14.5px; }
+      .tabs-bar .day-pill .dp-dow { font-size: 12px; }
+    }
+    @media (max-width: 640px) {
+      .tabs-bar .day-pill { height: 46px; }
+      .tabs-bar .day-pill .dp-num { font-size: 15px; }
+    }
+    @media (max-width: 860px) and (max-height: 500px) { .tabs-bar .day-pill { height: 42px; } }
+    /* Mục 4: chữ tối thiểu 12px trên màn hình (bản in giữ nguyên cỡ chữ để vừa khổ giấy) */
+    @media screen {
+      .fs-min12 { font-size: 12px !important; }
+      .tabs-bar .day-pill .dp-dow { font-size: 12px; }
+    }
+    /* Mục 5: số 0 vẫn dịu nhưng đọc được (V18.4: #64748b, ≥4.5:1 theo WCAG AA); nút vàng đậm hơn để chữ trắng rõ (≥4.5:1) */
+    #app input.calc-input[value="0"]:not(:focus), #app input.qty-input[value="0"]:not(:focus), #app input.qty-input[value=""]:not(:focus) { color: #64748b !important; }
+    #app td.is-zero { color: #64748b !important; }
+    #app input.calc-input[value="0"]:disabled, #app input.qty-input[value="0"]:disabled { -webkit-text-fill-color: #cbd5e1; color: #64748b; -webkit-text-fill-color: #64748b; }
+    #app input.calc-input::placeholder, #app input.qty-input::placeholder { color: #64748b; opacity: 1; }
+    .btn-amber { color: #fff; }
+    .btn-other-rows span { color: #64748b; }
+    .btn-amber:hover:not(:disabled) { background: #92400e; }
+    /* Mục 7: biểu tượng SVG đồng bộ (thay emoji) */
+    .ui-ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.2em; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-right: .28em; }
+    .ui-ico.solo { margin-right: 0; }
+    .ui-ico.t-ok { color: #15803d; } .ui-ico.t-warn { color: #b45309; } .ui-ico.t-bad { color: #b91c1c; } .ui-ico.t-gold { color: #b45309; }
+    .staff-confirm-fab .ui-ico, .mgr-receipt-fab .ui-ico, .btn-dark .ui-ico, .btn-green .ui-ico, .btn-blue .ui-ico, .btn-red .ui-ico, .btn-amber .ui-ico, .btn-purple .ui-ico, .ho-mode-btn.active-ca1 .ui-ico, .ho-mode-btn.active-ca2 .ui-ico, .ho-mode-btn.active-all .ui-ico, .clear-tab-btn.active .ui-ico, .cloud-tab-btn.active .ui-ico, .ms-cat-btn.active .ui-ico, .shared-pull-btn.has-new .ui-ico, .hd098-blink .ui-ico, #btnLockNow .ui-ico, .btn-actas-back .ui-ico, .act-as-banner .ui-ico, .preview-staff-banner .ui-ico, .day-pill.active .ui-ico, .cal-cell.active .ui-ico, .sec-collapse-btn[aria-expanded="false"] .ui-ico { color: inherit; }
+    .ui-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+

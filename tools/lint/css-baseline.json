@@ -1,37 +1,345 @@
 {
   "_comment": "Mốc CSS: số !important và nhóm selector lặp của từng file chỉ được giảm. Cập nhật: node css-guard.mjs --update",
   "files": {
-    "base/01-core-layout-lock-table.css": {
-      "important": 9,
-      "duplicates": 0
-    },
-    "base/02-payment-nav-backup-slip.css": {
+    "base/0101-nen-chung.css": {
       "important": 4,
       "duplicates": 0
     },
-    "base/03-toast-sync-upload.css": {
-      "important": 6,
-      "duplicates": 0
-    },
-    "base/04-logo-login-roles.css": {
-      "important": 14,
-      "duplicates": 0
-    },
-    "base/05-polish-security-slate.css": {
-      "important": 7,
-      "duplicates": 0
-    },
-    "base/06-table-i-sim-dropzone.css": {
+    "base/0102-hop-thoai.css": {
       "important": 0,
       "duplicates": 0
     },
-    "base/07-dropzone-print.css": {
-      "important": 23,
+    "base/0103-bang-1-o-nhap.css": {
+      "important": 0,
       "duplicates": 0
     },
-    "base/08-compact-menu-mobile.css": {
-      "important": 39,
-      "duplicates": 9
+    "base/0104-khoa-app.css": {
+      "important": 3,
+      "duplicates": 0
+    },
+    "base/0105-ngay-da-khoa.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0106-lich.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0107-bang-1-cot-dau.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0108-thanh-hoan-tac.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0109-chi-so-dau-ngay.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0201-bang-1-hinh-thuc-tt.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0202-in-ban-giao.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0203-popup-nhan-su-tong-thang.css": {
+      "important": 2,
+      "duplicates": 0
+    },
+    "base/0204-thanh-tren-cung.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0205-thanh-31-ngay.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0206-muc-2-the-nhan-vien.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0207-menu-sao-luu.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0208-giay-nop-mb.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0209-logo.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0301-thong-bao-nho.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0302-the-va-chi-so.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0303-bang-kiem-tra-31-ngay.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0304-khung-chung.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0305-chon-ca-ban-giao.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0306-thanh-dong-bo.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0307-tinh-nhanh-trong-o.css": {
+      "important": 4,
+      "duplicates": 0
+    },
+    "base/0308-ck-dv-doi-soat.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0309-keo-tha-file.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0310-to-sang-erp-dv.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0311-cloud.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0401-thanh-tren-cung-logo.css": {
+      "important": 2,
+      "duplicates": 0
+    },
+    "base/0402-muc-4-cong-no.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0403-ghi-chu.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0404-cong-dang-nhap.css": {
+      "important": 2,
+      "duplicates": 0
+    },
+    "base/0405-nut-hien-mat-khau.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0406-thanh-viec-trong-ngay.css": {
+      "important": 3,
+      "duplicates": 0
+    },
+    "base/0407-nhat-ky-ngay.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0408-nguoi-nop.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0409-phan-quyen.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0410-nut-noi-chot-tien.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0411-an-nut-quan-tri.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0412-tim-kiem-thang.css": {
+      "important": 4,
+      "duplicates": 0
+    },
+    "base/0501-so-va-hieu-ung.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0502-file-cau-hinh-cloud.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0503-che-cau-hinh-cloud.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0504-phieu-nhan-vien.css": {
+      "important": 2,
+      "duplicates": 0
+    },
+    "base/0505-nv-mo-sua-cot.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0506-o-so-bo-mui-ten.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0507-thanh-tren-cung-mau.css": {
+      "important": 2,
+      "duplicates": 0
+    },
+    "base/0508-lich-o-dang-chon.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0509-khoa-app-mau.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0510-thanh-nap-in.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0601-thanh-tren-cung-bo-cuc.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0602-thanh-nguoi-nop.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0603-banner-sao-luu-phien-ban.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0604-ghi-chu-nhan-vien.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0605-giay-nop-tieu-de.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0606-chuyen-chu-quyen.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0607-muc-2-3-kich-thuoc.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0608-xoa-du-lieu.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0609-bang-1-chong-tran.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0610-nhan-nv-tam.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0611-doi-soat-quan-ly.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0701-keo-tha-thanh-ngay.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0702-muc-4-bang-cong-no.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0703-che-do-in.css": {
+      "important": 22,
+      "duplicates": 0
+    },
+    "base/0704-nv-chon-ck-dv.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0801-bang-1-gon.css": {
+      "important": 6,
+      "duplicates": 0
+    },
+    "base/0802-chu.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0803-diu-mat.css": {
+      "important": 7,
+      "duplicates": 0
+    },
+    "base/0804-lam-viec-thay-nv.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0805-menu-tinh-nang.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0806-bang-1-mau-chu.css": {
+      "important": 7,
+      "duplicates": 0
+    },
+    "base/0807-muc-2-den-5-thu-gon.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0808-co-gian-man-hinh.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0809-muc-2-rong.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0810-nut-noi-tron.css": {
+      "important": 5,
+      "duplicates": 0
+    },
+    "base/0811-hoan-thien.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0812-token-thiet-ke.css": {
+      "important": 2,
+      "duplicates": 0
+    },
+    "base/0813-thanh-tren-cung-1-hang.css": {
+      "important": 2,
+      "duplicates": 0
+    },
+    "base/0814-dien-thoai-chu-to.css": {
+      "important": 6,
+      "duplicates": 0
+    },
+    "base/0815-nap-file-1-nut.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0816-hoi-in-ban-giao.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0817-cong-tac-dong-bc.css": {
+      "important": 0,
+      "duplicates": 0
+    },
+    "base/0818-o-khoa-dong.css": {
+      "important": 1,
+      "duplicates": 0
+    },
+    "base/0819-tieu-de-muc.css": {
+      "important": 0,
+      "duplicates": 0
     },
     "features.css": {
       "important": 20,
@@ -58,5 +366,6 @@
       "duplicates": 0
     }
   },
+  "crossFile": 40,
   "inlineStyles": 9
 }

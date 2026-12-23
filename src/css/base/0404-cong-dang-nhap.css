@@ -1,0 +1,69 @@
+    /* ==================== CỔNG ĐĂNG NHẬP BẮT BUỘC TRÊN LINK WEB CÔNG KHAI ==================== */
+    body.cloud-gate-locked header,
+    body.cloud-gate-locked .sticky-day-dock,
+    body.cloud-gate-locked .tabs-bar,
+    body.cloud-gate-locked #folderStatusBar,
+    body.cloud-gate-locked #cloudStatusBar,
+    body.cloud-gate-locked main,
+    body.cloud-gate-locked .modal-backdrop:not(#cloudLoginGate),
+    body.cloud-gate-locked #lockScreen {
+      display: none !important;
+    }
+    #cloudLoginGate {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      z-index: 10000;
+      padding: 16px;
+      opacity: 1;
+      transition: opacity 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    body.cloud-gate-locked #cloudLoginGate {
+      display: flex !important;
+    }
+    /* Khung đăng nhập là thứ đầu tiên hiện ra: hiện ngay, không mờ dần (bớt chờ khi mở app). */
+    #cloudGateCard:not(.shake) { animation: none; }
+    img[data-vs-logo][src=""] { visibility: hidden; }
+    #cloudLoginGate.unlocking {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #cloudLoginGate.unlocking .lock-card {
+      transform: scale(1.06) translateY(-12px);
+      opacity: 0;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35), 0 24px 60px rgba(21, 128, 61, 0.35);
+    }
+    #cloudLoginGate.unlocking .lock-icon-wrap {
+      background: #dcfce7;
+      border-color: #4ade80;
+      box-shadow: 0 0 0 8px rgba(34, 197, 94, 0.18);
+    }
+    #cloudLoginGate.unlocking .lock-icon {
+      animation: lockIconPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    #cloudLoginGate.unlocking #gateCloudBtn {
+      background: #15803d;
+    }
+    /* Dòng "Đang kiểm tra" và ô đăng nhập chồng cùng một chỗ: khung đăng nhập giữ nguyên chiều cao khi đổi qua lại. */
+    .gate-stack { display: grid; align-items: center; }
+    .gate-stack > * { grid-area: 1 / 1; min-width: 0; }
+    .gate-stack > .is-waiting { visibility: hidden; }
+    .gate-checking-box {
+      padding: 16px 10px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e40af;
+    }
+    .gate-sec-foot {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed #e2e8f0;
+      font-size: 11.5px;
+      color: #64748b;
+      line-height: 1.45;
+    }
+

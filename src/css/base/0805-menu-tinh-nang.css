@@ -1,0 +1,18 @@
+    /* ==================== MENU TÍNH NĂNG GỌN 7 MỤC (NHÓM MỞ RỘNG) ==================== */
+    /* nút Tải HĐ 098 nhấp nháy xanh */
+    @keyframes hd098Blink { 0%,100% { background:#15803d; box-shadow:0 0 0 0 rgba(250,204,21,.9); } 50% { background:#166534; box-shadow:0 0 0 5px rgba(250,204,21,0); } }
+    .hd098-blink { animation: hd098Blink 1.3s ease-in-out infinite; color:#fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+    .hd098-blink:hover { animation-play-state: paused; background:#166534; color:#fff; }
+    #featureDropdownMenu .dd-group-head { position: relative; }
+    #featureDropdownMenu .dd-group-head .dd-caret { margin-left: auto; align-self: center; color: #64748b; font-size: 12px; transition: transform .15s ease; }
+    #featureDropdownMenu .dd-group-head.is-open { background: #eff6ff; }
+    #featureDropdownMenu .dd-group-head.is-open .dd-caret { transform: rotate(90deg); color: #1d4ed8; }
+    #featureDropdownMenu .dd-group-body { display: none; margin: 2px 0 6px 18px; padding-left: 8px; border-left: 2px solid #bfdbfe; }
+    #featureDropdownMenu .dd-group-body.open { display: block; }
+    #featureDropdownMenu .dd-sub-item { padding-top: 6px; padding-bottom: 6px; }
+    #featureDropdownMenu .dd-sub-item .dd-ico { font-size: 15px; }
+    #featureDropdownMenu .dd-sub-item strong { font-size: 13px; }
+    #featureDropdownMenu .dd-sub-item small { font-size: 11px; }
+    #featureDropdownMenu {
+      left: auto;
+      right: 0; max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; }

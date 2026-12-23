@@ -1,0 +1,32 @@
+    /* ==================== NÂNG CẤP V3.7: LOGO CHÍNH GIỮA + BẢNG I TỐI GIẢN DỊU MẮT ==================== */
+    .nav-left-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-center-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-right-cluster {
+      display: flex;
+      align-items: center;
+    }
+    header.nav-header .vs-brand-badge {
+      border-radius: 10px;
+      gap: 9px;
+      border: 1.5px solid rgba(255, 255, 255, 0.94);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+    }
+    @media (max-width: 980px) {
+      header.nav-header {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .nav-left-cluster,
+      .nav-right-cluster {
+        justify-content: center;
+      }
+    }
+

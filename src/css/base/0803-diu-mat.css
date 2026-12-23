@@ -1,0 +1,46 @@
+    /* ==================== GIAO DIỆN DỊU MẮT (UI POLISH) ==================== */
+    /* 1. Thanh nhóm BÁN MÁY / DỊCH VỤ: nền nhạt thay cho dải màu đậm */
+    #sec1-table tr.row-sec-bm td, #sec1-table tr.row-sec-bm td:first-child,
+    #sec1-table tbody tr.row-sec-bm:hover td {
+      background: #eef4ff !important; color: #1e3a8a;
+      border-left: 4px solid #2563eb !important; text-shadow: none;
+      letter-spacing: 0.3px; font-size: 13px;
+    }
+    #sec1-table tr.row-sec-dv td, #sec1-table tr.row-sec-dv td:first-child,
+    #sec1-table tbody tr.row-sec-dv:hover td {
+      background: #ecfdf5 !important; color: #065f46;
+      border-left: 4px solid #059669 !important; text-shadow: none;
+      letter-spacing: 0.3px; font-size: 13px;
+    }
+    /* 2. Số 0 mờ đi để số thật nổi bật */
+    #app td.is-zero { font-weight: 500; }
+    /* 3. Dòng đang nhập được tô nhẹ để dễ dò ngang 9 cột */
+    #sec1-table tbody tr:hover td { background-color: #f8fafc; }
+    #sec1-table tbody tr:focus-within td { background-color: #fffbeb !important; }
+    /* 4. Ô nhập: bo góc, viền chuyển mượt, vòng focus mềm */
+    #app input[type="text"], #app select, .modal input[type="text"], .modal input[type="email"], .modal input[type="password"], .modal textarea, .modal select {
+      border-radius: 6px;
+      transition: border-color .12s ease, box-shadow .12s ease, background-color .12s ease;
+    }
+    #app input[type="text"]:focus, #app select:focus, .modal input:focus, .modal textarea:focus, .modal select:focus {
+      outline: none; border-color: #3b82f6 !important;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.18);
+    }
+    #app input, #app td { font-variant-numeric: tabular-nums; }
+    /* 5. Nút: phản hồi nhẹ khi rê/bấm */
+    button:not(:disabled):active { filter: brightness(.94); }
+    button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    /* 6. Thẻ KPI: bóng mềm, gọn */
+    .day-kpi-box { box-shadow: 0 1px 2px rgba(15,23,42,.05); transition: box-shadow .15s ease; }
+    /* 7. Bỏ hiệu ứng nhấp nháy liên tục (gây rối mắt) */
+    /* 8. Chuyển ngày: hiện mượt 160ms, chỉ khi đổi trang */
+    @keyframes appSoftIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    /* fill 'backwards' (không giữ transform sau hiệu ứng) -> không tạo lớp chồng đè lên menu Tính năng */
+    #app.app-soft-in > * { animation: appSoftIn .16s ease-out backwards; }
+    /* thanh trên cùng luôn nằm trên nội dung trang -> menu Tính năng xổ xuống không bị thẻ tổng / Bảng I che */ /* < hộp thoại (95+) */
+    /* 9. Thanh cuộn mảnh */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    @media print { #app td.is-zero, #app input[value="0"] { color: inherit !important; } }
+    @media (prefers-reduced-motion: reduce) { #app.app-soft-in > * { animation: none; } }

@@ -1,0 +1,41 @@
+    /* ==================== TÍNH NHANH TRONG Ô TIỀN (+35000 / -35000 + ENTER) ==================== */
+    input.calc-input {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    input.calc-input.is-formula-editing {
+      background: #fef08a !important;
+      color: #1e3a8a !important;
+      font-weight: 700 !important;
+      border-color: #2563eb !important;
+    }
+    .calc-preview-tip {
+      position: fixed;
+      z-index: 9997;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.35);
+      border: 1px solid #38bdf8;
+      pointer-events: none;
+      max-width: calc(100vw - 16px);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      box-sizing: border-box;
+      display: none;
+    }
+    .calc-preview-tip.is-err {
+      background: #991b1b;
+      border-color: #fca5a5;
+    }
+    .calc-preview-tip .calc-hint-enter {
+      color: #fde047;
+      font-weight: 600;
+      font-size: 11.5px;
+      margin-left: 6px;
+    }
+

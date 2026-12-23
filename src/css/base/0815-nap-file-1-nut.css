@@ -1,0 +1,62 @@
+    /* ==================== gộp nạp file, nút Toàn quyền QL, ổ khóa động ==================== */
+    /* Ô "Kéo thả file hoặc tải lên" — 1 nút duy nhất, nổi bật */
+    .upload-bar .day-inline-dropzone { min-height: 38px; padding: 6px 16px; font-size: 13.5px; font-weight: 800; border: 2px dashed #2563eb; background: #eff6ff; color: #1d4ed8; border-radius: 9px; flex-wrap: wrap; justify-content: center; gap: 3px 8px; }
+    .upload-bar .day-inline-dropzone > span { white-space: nowrap; }
+    .upload-bar .day-inline-dropzone:hover:not(:disabled) { background: #dbeafe; border-style: solid; }
+    .upload-bar .day-inline-dropzone .dz-sub { font-size: 12px; font-weight: 600; color: #475569; padding-left: 8px; border-left: 1px solid #bfdbfe; white-space: nowrap; }
+    .upload-bar.is-staff-big .day-inline-dropzone { flex: 1 1 390px; min-width: 0; font-size: 15px; }
+    @media (max-width: 860px) { .upload-bar .day-inline-dropzone .dz-sub { border-left: none; padding-left: 0; } }
+    @media (max-width: 1320px) { .upload-bar.is-staff-big .day-inline-dropzone .dz-sub { border-left: none; padding-left: 0; } }
+    @media (max-width: 640px) {
+      .upload-bar .day-inline-dropzone,
+      .upload-bar.is-staff-big .day-inline-dropzone { flex: 1 1 100%; justify-content: center; }
+      .upload-bar .day-inline-dropzone .dz-sub { display: none; }
+    }
+    @media (max-width: 340px) { .upload-bar .day-inline-dropzone > span { white-space: normal; } }
+
+
+    /* màn rất hẹp (≤374px, điện thoại nhỏ / zoom lớn) — thanh trên không tràn ngang */
+    @media (max-width: 374px) {
+      header.nav-header { padding: 8px 8px; grid-template-columns: 1fr; grid-template-areas: "logo" "date" "actions"; justify-items: center; }
+      header.nav-header .nav-center-logo, header.nav-header .nav-left-cluster { justify-self: center; }
+      header.nav-header .nav-right-cluster { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      header.nav-header .nav-right-cluster .nav-tool-btn { padding: 4px 6px; font-size: 12.5px; white-space: normal; min-width: 0; }
+      header.nav-header .nav-date-pill { gap: 4px; padding: 6px 6px; flex-wrap: nowrap; }
+      header.nav-header .nav-date-pill #selMonth { width: 58px; }
+      header.nav-header .nav-date-pill #inpYear { width: 66px; }
+      header.nav-header .nav-date-pill .btn-sm { padding: 0 8px; }
+      header.nav-header .nav-date-pill label { font-size: 12px; }
+    }
+    @media (max-width: 640px) { .upload-bar .day-inline-dropzone { white-space: normal; text-align: center; min-width: 0; max-width: 100%; } }
+    @media (max-width: 640px) {
+      .upload-bar {
+        position: relative;
+      }
+      .day-action-dd-wrap {
+        position: static;
+      }
+      .day-action-menu {
+        left: 8px;
+        right: auto;
+        min-width: 0;
+        width: min(360px, calc(100% - 16px));
+        max-width: calc(100vw - 24px);
+        box-sizing: border-box;
+      }
+      .day-action-menu.align-right {
+        left: auto;
+        right: 8px;
+      }
+      .day-dd-btn > div {
+        min-width: 0;
+      }
+      .calc-preview-tip {
+        max-width: calc(100vw - 16px);
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .hni-toast {
+        max-width: calc(100vw - 24px);
+        right: 12px;
+      }
+    }

@@ -260,11 +260,6 @@
        GIAO DIỆN GỌN — ƯU TIÊN NHÌN ĐƯỢC NHIỀU SỐ LIỆU NHẤT TRÊN 1 MÀN HÌNH
        Thang chữ co giãn (clamp) theo bề rộng màn hình; thu nhỏ padding / khoảng trống / chiều cao dòng.
        =================================================================================== */
-    :root {
-      --ui-kpi: clamp(16px, 0.42vw + 12.2px, 19.5px); /* số tổng: 1024≈16.5 • 1366≈18 • 1920≈19.5 */
-      --ui-num: clamp(12.5px, 0.16vw + 10.8px, 13.8px); /* số trong bảng */
-      --ui-title: clamp(13.5px, 0.2vw + 11.3px, 15px); /* tiêu đề mục */
-    }
     @media screen and (min-width: 641px) {
       /* Thanh trên cùng & dải ngày */
       html body header.nav-header { padding-top: 6px; padding-bottom: 6px; }

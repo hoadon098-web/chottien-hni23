@@ -1,0 +1,154 @@
+    /* ==================== MÀN HÌNH KHÓA MẬT KHẨU & HIỆU ỨNG MỞ KHÓA ==================== */
+    body.app-locked header,
+    body.app-locked .sticky-day-dock,
+    body.app-locked .tabs-bar,
+    body.app-locked #folderStatusBar,
+    body.app-locked #cloudStatusBar,
+    body.app-locked main,
+    body.app-locked .modal-backdrop:not(#lockScreen) {
+      display: none;
+    }
+    @keyframes lockCardEnter {
+      0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes lockCardShake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-9px); }
+      40%, 80% { transform: translateX(9px); }
+    }
+    @keyframes lockIconPop {
+      0% { transform: scale(1) rotate(0deg); }
+      45% { transform: scale(1.32) rotate(-14deg); }
+      75% { transform: scale(1.14) rotate(6deg); }
+      100% { transform: scale(1.18) rotate(0deg); }
+    }
+    @keyframes appRevealIn {
+      0% { opacity: 0; transform: translateY(8px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    body.app-just-unlocked header,
+    body.app-just-unlocked .tabs-bar,
+    body.app-just-unlocked main {
+      animation: appRevealIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      z-index: 9999;
+      padding: 16px;
+      opacity: 1;
+      transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s ease;
+    }
+    body.app-locked #lockScreen {
+      display: flex !important;
+    }
+    #lockScreen.unlocking {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .lock-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 395px;
+      margin: auto;
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+      text-align: center;
+      animation: lockCardEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.42s ease, box-shadow 0.3s ease;
+    }
+    .lock-card.shake {
+      animation: lockCardShake 0.38s ease-in-out;
+    }
+    #lockScreen.unlocking .lock-card {
+      transform: scale(1.06) translateY(-12px);
+      opacity: 0;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35), 0 24px 60px rgba(21, 128, 61, 0.35);
+    }
+    .lock-icon-wrap {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      border: 2px solid #fecaca;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    #lockScreen.unlocking .lock-icon-wrap {
+      background: #dcfce7;
+      border-color: #4ade80;
+      box-shadow: 0 0 0 8px rgba(34, 197, 94, 0.18);
+    }
+    .lock-icon {
+      font-size: 34px;
+      line-height: 1;
+      display: inline-block;
+    }
+    #lockScreen.unlocking .lock-icon {
+      animation: lockIconPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .lock-card h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: var(--primary);
+      transition: color 0.25s ease;
+    }
+    #lockScreen.unlocking .lock-card h1 {
+      color: #15803d;
+    }
+    .lock-card p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    #unlockBtn {
+      transition: background 0.25s ease, transform 0.15s ease;
+    }
+    #lockScreen.unlocking #unlockBtn {
+      background: #15803d;
+      transform: scale(1.02);
+    }
+    .lock-input {
+      padding: 9px 11px !important;
+      font-size: 13px;
+      text-align: left;
+      border: 1.5px solid var(--border);
+      border-radius: 6px !important;
+    }
+    .lock-err {
+      color: var(--err-text);
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 18px;
+      margin-bottom: 8px;
+    }
+    .pw-field-group {
+      margin-bottom: 10px;
+      text-align: left;
+    }
+    .pw-field-group label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+    .pw-field-group input, .pw-field-group select {
+      width: 100%;
+      padding: 6px 8px;
+      text-align: left;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 13px;
+    }
+

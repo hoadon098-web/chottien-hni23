@@ -1,0 +1,90 @@
+    /* ==================== MÀN CHẮN BẢO MẬT CẤU HÌNH DỰ ÁN FIREBASE ==================== */
+    .cloud-lock-shield {
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1.5px solid #93c5fd;
+      border-radius: 10px;
+      padding: 22px 18px;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .cloud-lock-shield.is-warn-no-pw {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #f59e0b;
+    }
+    .cloud-lock-shield .cls-icon {
+      font-size: 36px;
+      line-height: 1.1;
+      margin-bottom: 8px;
+    }
+    .cloud-lock-shield .cls-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #1e3a8a;
+      margin-bottom: 6px;
+    }
+    .cloud-lock-shield.is-warn-no-pw .cls-title {
+      color: #92400e;
+    }
+    .cloud-lock-shield .cls-desc {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.5;
+      max-width: 520px;
+      margin: 0 auto 14px;
+    }
+    .cloud-lock-shield .cls-meta-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .cloud-lock-shield .cls-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .cfg-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+    .cfg-card-role { background:#f8fafc; }
+    .cfg-card-title { font-weight:800; font-size:13px; color:#0f172a; margin-bottom:8px; }
+    .cfg-role-line { font-size:13px; font-weight:700; color:#0f172a; margin-bottom:6px; }
+    .cfg-uid-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; }
+    .cfg-uid { font-family:monospace; font-size:11.5px; color:#334155; background:#f1f5f9; border-radius:5px; padding:2px 6px; word-break:break-all; }
+    .cfg-muted { color:#64748b; font-size:11.5px; font-weight:400; }
+    .cfg-summary { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; font-size:13px; margin-bottom:6px; }
+    .cfg-summary b { color:#475569; font-weight:600; }
+    .cfg-details > summary { cursor:pointer; font-size:13px; font-weight:700; color:#1d4ed8; padding:4px 0; }
+    .cfg-details-body { margin-top:8px; }
+    .cfg-legacy { margin-top:10px; }
+    .cfg-legacy > summary { color:#64748b; font-weight:600; font-size:11.5px; }
+    .cfg-grid2 { display:grid; grid-template-columns:2fr 1fr; gap:8px; }
+    .cfg-btn-row { display:flex; gap:7px; flex-wrap:wrap; margin-top:4px; }
+    .cfg-danger { border:1px solid #fca5a5; color:#b91c1c !important; }
+    .cfg-action-list { display:flex; flex-direction:column; gap:8px; }
+    .cfg-action { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; background:#f8fafc; border-radius:8px; font-size:13px; }
+    .cfg-action button { flex-shrink:0; }
+    .cfg-steps { margin:0; padding-left:18px; font-size:13px; line-height:1.55; color:#334155; }
+    @media (max-width:600px) { .cfg-grid2 { grid-template-columns:1fr; } .cfg-action { flex-direction:column; align-items:stretch; } }
+    .cloud-setup-unlocked-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      margin-bottom: 10px;
+      background: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #065f46;
+    }
+

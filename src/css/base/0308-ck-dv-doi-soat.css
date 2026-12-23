@@ -1,0 +1,43 @@
+    /* ==================== UPLOAD CK DV & ĐỐI SOÁT GHI CÓ (KHÔNG SỬA TAY) ==================== */
+    .btn-purple { background: #7c3aed; color: #fff; }
+    .btn-purple:hover { background: #6d28d9; }
+    .ckdv-label-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ckdv-ro-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      line-height: 1.25;
+      border: 1px solid #cbd5e1;
+      transition: filter 0.12s ease, transform 0.1s ease;
+    }
+    .ckdv-ro-badge:hover {
+      filter: brightness(0.95);
+    }
+    .ckdv-ro-badge.is-ok {
+      background: #dcfce7;
+      border-color: #4ade80;
+      color: #166534;
+    }
+    .ckdv-ro-badge.is-err {
+      background: #fee2e2;
+      border-color: #f87171;
+      color: #b91c1c;
+    }
+    .ckdv-ro-badge.is-empty {
+      background: #f8fafc;
+      border-style: dashed;
+      border-color: #94a3b8;
+      color: #64748b;
+    }
+

@@ -1,0 +1,23 @@
+    /* Thanh tóm tắt 4 chỉ số nổi bật đầu ngày */
+    .day-kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 820px) {
+      .day-kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+    .day-kpi-box {
+      background: #fff;
+    }
+    .day-kpi-box .k-lbl {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .day-kpi-box .k-val {
+      color: var(--text);
+    }
+    .day-kpi-box.kpi-ok .k-val { color: #15803d; }
+    .day-kpi-box.kpi-err .k-val { color: #b91c1c; }
+

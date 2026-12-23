@@ -6,7 +6,7 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
 
 - `src/` — Mã nguồn đã tách theo chức năng:
   - `src/html/` — Phần `<head>` (`head.html`) và thân trang trong `src/html/body/`: mỗi hộp thoại một file, ghép theo thứ tự tên file (V24.1)
-  - `src/css/` — CSS chia theo vai trò: `fonts.css`, `base/` (8 phần), `theme.css`, `features.css`, `phone.css`, `sync.css` — xem `src/css/README.md`
+  - `src/css/` — CSS chia theo vai trò: `fonts.css`, `base/` (85 file nhỏ, mỗi phần giao diện một file), `theme.css`, `features.css`, `phone.css`, `sync.css` — xem `src/css/README.md`
   - `src/js/` — Mã nguồn app. Từ `V18.0` toàn bộ là module ES trong `src/js/modules/` (điểm vào `main.js`, gom bằng esbuild); ngoài ra chỉ còn `app-version.js` (`APP_VERSION`), `00-store-switch-guard.js` và `09-ui-polish.js`. Xem `src/js/README.md`.
   - `src/toroi/` — Khung nhúng công cụ Tạo tờ rơi (`overlay.css`, `overlay.html`, `host.js`)
   - `src/config/` — Cấu hình nhúng (`embedded-data.json`, `cloud-config.json`)

@@ -1,0 +1,47 @@
+    /* ==================== BẢO MẬT QUẢN LÝ & TĂNG TỐC QUY TRÌNH ==================== */
+
+    input.report-cell-locked {
+      background: #f1f5f9;
+      color: #334155 !important;
+      border-color: #dbe2ea;
+      cursor: not-allowed;
+    }
+    .rep-lock-tag {
+      display: inline-block;
+      font-size: 12px;
+      margin-left: 4px;
+      padding: 0 4px;
+      border-radius: 3px;
+      background: #e2e8f0;
+      color: #475569;
+      vertical-align: middle;
+    }
+    .day-checklist-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      border: 1px solid #dbe2ea;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .chk-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      cursor: pointer;
+    }
+    .chk-pill:hover { filter: brightness(0.96); }
+    .chk-pill.is-ok { background: #dcfce7; border-color: #4ade80; color: #166534; }
+    .chk-pill.is-err { background: #fee2e2; border-color: #f87171; color: #b91c1c; }
+    .chk-pill.is-warn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+
+    .upload-bar.bar-dragover {
+      outline: 2.5px dashed #16a34a;
+      background: #dcfce7 !important;
+      border-left-color: #16a34a !important;
+    }

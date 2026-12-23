@@ -1,0 +1,36 @@
+    /* ==================== NÂNG CẤP UI/UX V1.9: LOGO CHÍNH GIỮA, NÚT TÍNH NĂNG, MÀU THỪA/THIẾU ==================== */
+    .surplus {
+      background: #dcfce7 !important;
+      color: #047857 !important;
+      font-weight: 700;
+    }
+    .day-kpi-box.kpi-surplus {
+      border-color: #6ee7b7;
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    }
+    .day-kpi-box.kpi-surplus .k-val {
+      color: #047857;
+    }
+    .nav-dd-item.dd-active-item {
+      background: #eff6ff;
+      border-color: #60a5fa;
+    }
+    .nav-dd-item.dd-danger:hover {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+    .nav-dd-item.dd-danger strong {
+      color: #b91c1c;
+    }
+    @media (max-width: 640px) {
+      .nav-dropdown-menu {
+        min-width: 270px;
+        max-width: calc(100vw - 24px);
+      }
+    }
+
+    /* ==================== BỐ CỤC HEADER TINH GỌN V2.0 (LOGO TRÊN CÙNG GIỮA + 1 HÀNG CÔNG CỤ) ==================== */
+    .btn-summary-compact:hover {
+      filter: brightness(1.04);
+    }
+

@@ -1,0 +1,45 @@
+    /* ==================== SỬA TRIỆT ĐỂ LỖI IN DÍNH THANH 31 NGÀY ==================== */
+
+    /* ==================== LOGO VIETTEL STORE & TỐI ƯU GIAO DIỆN ==================== */
+    .vs-brand-badge {
+      display: inline-flex;
+      align-items: center;
+      background: #ffffff;
+      color: #ee0033;
+      text-decoration: none;
+      line-height: 1;
+    }
+    .vs-brand-logo-img {
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+    /* Khai sẵn tỉ lệ ảnh (360 x 136): logo do JS gắn sau, không đẩy khung đăng nhập xuống khi ảnh hiện ra. */
+    .lock-vs-logo-img {
+      height: 46px;
+      width: 122px;
+      display: block;
+      margin: 0 auto 8px;
+      object-fit: contain;
+    }
+    .vs-brand-text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+    }
+    .vs-brand-sub {
+      text-transform: uppercase;
+    }
+    .lock-vs-logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+

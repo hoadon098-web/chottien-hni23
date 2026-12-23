@@ -1,0 +1,68 @@
+    /* ==================== TỐI ƯU KÍCH THƯỚC VỪA ĐỦ MỤC II & MỤC III ==================== */
+    #sec2-card {
+      margin: 0 auto 12px;
+    }
+    #sec2-card .staff-grid {
+      gap: 10px;
+      justify-content: center;
+    }
+    .staff-verify-empty-box {
+      padding: 20px 16px;
+      text-align: center;
+      background: #f8fafc;
+      border: 1.5px dashed #93c5fd;
+      border-radius: 9px;
+      color: #1e3a8a;
+      font-size: 13px;
+      font-weight: 600;
+      min-width: 300px;
+    }
+    #staffErpUnlockModal {
+      z-index: 190;
+    }
+    .staff-denom-card .staff-card-banner {
+      padding: 7px 9px;
+      gap: 6px;
+    }
+    .staff-denom-card .staff-num-pill {
+      min-width: 24px;
+      height: 24px;
+      font-size: 12px;
+    }
+    .staff-denom-card .staff-main-name {
+      font-size: 13px;
+    }
+    .staff-denom-card .staff-sub-meta {
+      font-size: 11.5px;
+    }
+    .staff-denom-card .staff-total-pill {
+      padding: 2px 7px;
+      font-size: 13px;
+    }
+    .staff-denom-card table {
+      table-layout: fixed;
+      width: 100%;
+    }
+    .staff-denom-card table th,
+    .staff-denom-card table td {
+      border-left: none;
+      border-right: none;
+      padding: 3px 6px;
+      font-size: 11.5px;
+    }
+    .staff-denom-card input.qty-input {
+      min-width: 0;
+      width: 100%;
+      padding: 2px 4px;
+    }
+
+    #sec3-card table {
+      table-layout: fixed;
+      width: 100%;
+    }
+    #sec3-card th,
+    #sec3-card td {
+      padding: 4px 7px;
+      font-size: 13px;
+    }
+

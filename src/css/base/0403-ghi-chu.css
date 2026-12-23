@@ -1,0 +1,33 @@
+    .note-textarea {
+      width: 100%;
+      min-height: 96px;
+      padding: 8px 10px;
+      margin-top: 4px;
+      border: 1.5px solid #cbd5e1;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #0f172a;
+      background: #fffef7;
+      resize: vertical;
+      white-space: pre-wrap;
+    }
+    .note-textarea:focus {
+      outline: 2px solid var(--primary);
+      border-color: transparent;
+      background: #ffffff;
+    }
+    .note-textarea:disabled {
+      background: #f1f5f9;
+      color: #334155;
+      cursor: not-allowed;
+    }
+    .audit-note-cell {
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-width: 190px;
+      max-width: 340px;
+      line-height: 1.42;
+      vertical-align: top;
+    }
+

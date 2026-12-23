@@ -1,0 +1,14 @@
+    /* ==================== NV TÍCH CHỌN CK DV ==================== */
+    .ck-claim-check { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #15803d; cursor: pointer; white-space: nowrap; }
+    .ck-claim-check input { width: 18px; height: 18px; accent-color: #16a34a; }
+    .ck-claim-others { margin-top: 3px; }
+    .ck-claim-chip { display: inline-flex; align-items: center; gap: 3px; background: #e0f2fe; color: #075985; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; margin: 1px 3px 1px 0; }
+    .ck-claim-chip.is-dup { background: #fee2e2; color: #b91c1c; }
+    .ck-claim-chip button { background: none; border: none; padding: 0 0 0 2px; color: inherit; font-weight: 800; cursor: pointer; }
+    .ck-dup-flag { color: #b91c1c; font-weight: 800; font-size: 11.5px; }
+    /* QL gán khoản CK DV cho NV + gỡ khoản trùng mã giao dịch */
+    .ck-assign-sel { margin-top: 3px; max-width: 150px; font-size: 12px; padding: 2px 4px; border: 1px dashed #64748b; background: #f8fafc; color: #0f172a; cursor: pointer; }
+    .ck-assign-sel:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+    .ck-txdup-box { margin: 6px 0 4px; padding: 7px 10px; border-radius: 8px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ck-txdup-box button { background: #c2410c; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; cursor: pointer; }
+    #ckDvDetailTbody tr.ck-row-mine td { background: #f0fdf4 !important; }

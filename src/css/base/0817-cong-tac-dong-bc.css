@@ -1,0 +1,13 @@
+    /* công tắc "Dòng BC" — Mở sửa / Đã khóa, cùng 1 kiểu cho mọi quyền */
+    .rep-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 3px 10px 3px 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; font-size: 12.5px; font-weight: 700; cursor: pointer; line-height: 1; }
+    .rep-switch:hover { border-color: #94a3b8; background: #f8fafc; }
+    .rep-switch:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    .rep-switch .rs-label { color: #475569; }
+    .rep-switch .rs-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: #cbd5e1; transition: background-color .2s ease; flex: 0 0 auto; }
+    .rep-switch .rs-thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.3); transition: transform .2s ease; }
+    .rep-switch .rs-state { min-width: 52px; text-align: left; }
+    .rep-switch.is-locked .rs-track { background: #1d4ed8; }
+    .rep-switch.is-locked .rs-thumb { transform: translateX(14px); }
+    .rep-switch.is-locked .rs-state { color: #1d4ed8; }
+    .rep-switch.is-open .rs-state { color: #15803d; }
+    @media (prefers-reduced-motion: reduce) { .rep-switch .rs-track, .rep-switch .rs-thumb { transition: none; } }

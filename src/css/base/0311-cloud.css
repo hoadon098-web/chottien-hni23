@@ -1,0 +1,104 @@
+    /* ==================== ĐỒNG BỘ CLOUD REAL-TIME (FIREBASE) ==================== */
+    .btn-cloud-idle {
+      background: #ffffff;
+      color: #1e40af;
+      border: 1.5px solid #93c5fd;
+    }
+    .btn-cloud-idle:hover { background: #eff6ff; }
+    .btn-cloud-warn {
+      background: #b45309;
+      color: #ffffff;
+      border: 1.5px solid #fde047;
+    }
+    .cloud-dot {
+      display: inline-block;
+      border-radius: 50%;
+      vertical-align: middle;
+    }
+    @keyframes cloudPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+    .cloud-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      border-bottom: 1.5px solid #e2e8f0;
+      padding-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .cloud-tab-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .cloud-tab-btn.active {
+      background: #1d4ed8;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+    .cloud-status-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .cloud-status-card.is-live {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #166534;
+    }
+    .cloud-status-card.is-warn {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    .cloud-code-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 7px;
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 6px 0;
+    }
+    .cloud-banner-bar {
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1.5px solid #93c5fd;
+    }
+    .cloud-banner-bar.is-live {
+      background: #ecfdf5;
+      color: #065f46;
+      border-bottom-color: #6ee7b7;
+    }
+    .cloud-banner-bar.is-offline {
+      background: #fffbeb;
+      color: #92400e;
+      border-bottom-color: #fcd34d;
+    }
+
+
+/* V20.3: chấm trạng thái vẽ bằng CSS thay emoji 🟢/🟠/⚪ — trình duyệt máy tính cũ không có font emoji màu nên hiện ô vuông. */
+.st-dot { display: inline-block; width: .72em; height: .72em; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 1.5px rgba(34, 197, 94, .28); margin: 0 .35em 0 .1em; vertical-align: -.05em; flex: 0 0 auto; }
+.st-dot--warn { background: #f59e0b; box-shadow: 0 0 0 1.5px rgba(245, 158, 11, .28); }
+.st-dot--off { background: #cbd5e1; box-shadow: 0 0 0 1.5px rgba(148, 163, 184, .35); }
+
+/* V23.4: lưu vào máy bị hỏng — dải đỏ, chỉ hiện khi đang lỗi. */
+.local-save-warn { display: none; padding: 10px 14px; background: #fef2f2; color: #991b1b; border-bottom: 2px solid #f87171; font-size: 14px; line-height: 1.45; }
+.local-save-warn.is-on { display: block; }

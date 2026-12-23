@@ -1,0 +1,27 @@
+    /* ==================== THU GỌN MỤC II/III & XẾP MỤC IV – V CẠNH NHAU ==================== */
+    .card-title-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+    .sec-collapse-btn { border: 1px solid var(--border); white-space: nowrap; margin-left: auto; }
+    .card-title-actions .sec-collapse-btn { margin-left: 0; }
+    .collapse-sum { display: none; font-weight: 600; color: #475569; font-size: 12.5px; }
+    .card.is-collapsed > :not(.card-title) { display: none; }
+    .card.is-collapsed > .card-title { border-bottom: none; }
+    .card.is-collapsed .collapse-sum { display: inline; }
+    #sec2-card.is-collapsed { width: 100%; max-width: none; }
+    .sec45-grid { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: start; margin-bottom: 12px; }
+    #sec4-card { overflow-x: auto; }
+    .sec45-left .debt-summary-table th, .sec45-left .debt-summary-table td { padding: 6px 5px; font-size: 12.5px; }
+    .sec45-left .debt-summary-table td.row-total { font-size: 13.5px; }
+    .sec45-left .debt-summary-table .debt-edit-input { min-width: 0; font-size: 12.5px; padding: 3px 4px; }
+    .sec45-left .debt-summary-table th:first-child, .sec45-left .debt-summary-table td:first-child { white-space: normal; }
+    .sec45-left #sec3-card .card-title { flex-wrap: nowrap; }
+    .sec45-left { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .sec45-left > .card, .sec45-grid > #print-zone { margin-bottom: 0; min-width: 0; }
+    @media screen {
+      .sec45-grid > #print-zone { container-type: inline-size; }
+      @container (max-width: 700px) { #print-zone .grid-2 { grid-template-columns: 1fr; } }
+    }
+    @media (max-width: 1180px) { .sec45-grid { grid-template-columns: 1fr; } }
+    @media print {
+      .sec45-grid { display: block; margin: 0; }
+      .card.is-collapsed > :not(.card-title) { display: revert !important; }
+    }
