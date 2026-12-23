@@ -26,6 +26,7 @@ import { publishCloudVersionIfNewer, signOutFirebaseCloud } from "./05-login-gat
 import { clearStoredCloudVerifiedUid, getStoredCloudVerifiedEntry, isCloudOfflineUidVerified, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "./05-login-gate-signout.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { backfillStaffProjectionsIfNeeded } from "./07-staff-projections.js";
+import { flushProjectionRetries } from "./07c-projection-retry.js";
 import { attachCloudConnectionWatchers, attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
 import { applyCloudBranchesToLocal, showCloudNoRoleWarning } from "./10-pull-auth-p2.js";
 import { readCloudBootBranches } from "./10-pull-auth.js";
@@ -195,7 +196,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   updateCloudStatusUI();
   setTimeout(() => { refreshCloudMonthKeys(); renderMonthBackupBanner(); }, 3000);
   if (!isRealStaffAccount() && !managerPreviewStaffMode) {
-    setTimeout(() => { backfillStaffProjectionsIfNeeded(storeId).catch(() => {}); }, 1800);
+    setTimeout(() => { backfillStaffProjectionsIfNeeded(storeId).then(() => flushProjectionRetries(storeId)).catch(e => swallow(e, "10-on-cloud-authenticated:proj")); }, 1800);
   }
   setTimeout(() => { try { maybeAutoPruneOldMonthsOnBoot(); } catch (e) { swallow(e, "10-pull-auth:547"); } }, 15000);
   if (localNeedsPushAfterMerge || pendingResets.length > 0 || pendingPrunes.length > 0) {

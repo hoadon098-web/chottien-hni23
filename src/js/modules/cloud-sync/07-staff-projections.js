@@ -1,5 +1,6 @@
 import { readStaffPendingSlots, swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
+import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { CLOUD_CLIENT_ID, CLOUD_PROJ_CACHE_TTL_MS } from "../pure/app-keys.js";
@@ -14,6 +15,7 @@ import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
 import { getCloudServerTimestamp } from "./01-cloud-config-core.js";
 import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
+import { clearProjectionPending, markProjectionPending } from "./07b-projection-queue.js";
 import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { overlayCachedStaffAndSharedOnDay } from "./06-schedule-safe-remote-uirefresh.js";
 
@@ -47,8 +49,9 @@ export function clearCloudProjWriteCache(mk, dk) {
  * @param {Partial<HniDay>} dayMapOpt
  * @param {string[] | null} deletedDksOpt
  * @param {string} whoOpt
+ * @param {string[]} [keepSharedDks] ngày không được ghi đè dayShared (Nhân viên vừa ghi, bản chính chưa có)
  */
-export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, dayMapOpt, deletedDksOpt, whoOpt) {
+export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, dayMapOpt, deletedDksOpt, whoOpt, keepSharedDks) {
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode || !isValidMonthKey(mk)) return false;
   const who = whoOpt || cloudUser.email || "manager";
   const srvTs = getCloudServerTimestamp();
@@ -121,7 +124,7 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
       }
       // Khi bỏ qua dayPublic, slotMergedAt mới đã tới máy NV qua daySlots/$s vừa ghi -> vẫn ghi nhận vào bộ nhớ.
       pendingCache.push([pubKey, { sigNoMerge: pubSigNoMerge, slotMergedAt: { ...(pubObj.slotMergedAt || {}) } }]);
-      const hasSharedData = !dObj.locked && (
+      const hasSharedData = !dObj.locked && !keepSharedDks?.includes(dk) && (
         (Array.isArray(dObj.bccsCcqItems) && dObj.bccsCcqItems.length > 0) ||
         (Array.isArray(dObj.cardPool) && dObj.cardPool.length > 0) ||
         !!dObj.ckDvReport ||
@@ -157,8 +160,11 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
     });
   }
   if (!hasOps) return false;
+  // "months/<tháng>/<nhánh>/.../<ngày>" -> "<tháng>/<ngày>"; metaStaff -> "<tháng>/meta"
+  const token = markProjectionPending(storeId, Array.from(new Set(Object.keys(up).map(p => `${mk}/${p.endsWith("/metaStaff") ? "meta" : p.slice(p.lastIndexOf("/") + 1)}`))));
   try {
     await fbDb.ref(`stores/${storeId}`).update(up);
+    clearProjectionPending(storeId, token);
     const nowMs = Date.now();
     pendingCache.forEach(([key, val]) => {
       if (typeof val === "string") cloudProjWriteCache.set(key, { sig: val, at: nowMs });
@@ -166,7 +172,8 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
     });
     return true;
   } catch (err) {
-    console.warn("Staff projection sync skipped:", err && err.message ? err.message : err);
+    console.warn("Staff projection sync failed, will retry:", err && err.message ? err.message : err);
+    emitSignal("staffProjRetry");
     return false;
   }
 }

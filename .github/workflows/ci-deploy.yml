@@ -96,10 +96,11 @@ jobs:
           # V18.4: unit test chạy kèm đo độ phủ; bước kiểm tra bên dưới đọc kết quả (không chạy test lần 2).
           HNI23_COVERAGE_DIR: ${{ runner.temp }}/hni23-coverage
         run: |
-          if [ "${{ github.event.inputs.run_e2e_full }}" = "true" ] || [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "${{ github.event.inputs.run_e2e_full }}" = "true" ] || [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "pull_request" ]; then
+            # V23.4: PR chạy ĐỦ bộ E2E (trước chỉ smoke) — lỗi phải lộ ra trước khi bản mới lên máy người dùng.
             python3 scripts/pipeline.py --minify --workers 2 --package --out-dir dist
           elif [ "${{ github.event_name }}" = "push" ]; then
-            # V19.2: push lên master là lúc merge PR, E2E smoke đã chạy đạt trên PR nên không chạy lại (tiết kiệm ~6 phút mỗi lần).
+            # V19.2: push lên master là lúc merge PR, E2E đầy đủ đã chạy đạt trên PR nên không chạy lại.
             # Build + unit test vẫn chạy; E2E đầy đủ vẫn chạy hằng tuần.
             python3 scripts/pipeline.py --minify --skip-e2e --package --out-dir dist
           else
@@ -231,12 +232,20 @@ jobs:
             echo "Thiếu CLOUDFLARE_API_TOKEN hoặc CLOUDFLARE_ACCOUNT_ID, bỏ qua deploy Worker."
             exit 0
           fi
-          # Sao lưu Firebase hằng đêm lên R2: chỉ bật khi biến R2_BACKUP = true (cần bật R2 trong tài khoản Cloudflare).
-          if [ "${{ vars.R2_BACKUP }}" = "true" ]; then
+          # Sao lưu Firebase hằng đêm lên R2. V23.4: bật sẵn (trước phải đặt biến R2_BACKUP = true nên sao lưu chưa từng chạy);
+          # muốn tắt thì đặt R2_BACKUP = false. Tài khoản chưa bật R2 / token thiếu quyền thì vẫn deploy Gateway, chỉ cảnh báo.
+          cp wrangler.toml /tmp/wrangler.no-r2.toml
+          if [ "${{ vars.R2_BACKUP }}" != "false" ]; then
             BUCKET="${{ vars.R2_BACKUP_BUCKET || 'hni23-backup' }}"
             npx --yes wrangler@4 r2 bucket create "$BUCKET" 2>&1 | tee /tmp/r2.log || grep -qi "already exists\|already own" /tmp/r2.log
             printf '\n[[r2_buckets]]\nbinding = "BACKUP_BUCKET"\nbucket_name = "%s"\n' "$BUCKET" >> wrangler.toml
-            echo "Bật sao lưu R2 vào bucket $BUCKET"
+            if npx --yes wrangler@4 deploy; then
+              echo "Bật sao lưu R2 vào bucket $BUCKET"
+              echo "deployed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::warning::Chưa bật được sao lưu đêm lên R2 (kiểm tra R2 và quyền Workers R2 Storage: Edit của CLOUDFLARE_API_TOKEN). Deploy Gateway không kèm sao lưu."
+            cp /tmp/wrangler.no-r2.toml wrangler.toml
           fi
           npx --yes wrangler@4 deploy
           echo "deployed=true" >> "$GITHUB_OUTPUT"

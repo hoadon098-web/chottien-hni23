@@ -406,8 +406,8 @@
     /* Ô nút HĐ 098 ở cột TỔNG của dòng "Dịch vụ (DV 098)" */
     #sec1-table tr.row-sec-dv td.sec-hd098-cell { position: sticky; right: 0; z-index: 5; padding: 4px 5px; border-left: 0 !important; text-align: center; letter-spacing: 0; vertical-align: middle; }
     .sec-hd098-cell .hd098-btn-group { display: flex; width: 100%; }
-    .sec-hd098-cell .hd098-main { flex: 1 1 auto; font-size: 12.5px; padding: 5px 8px; border: 1.5px solid #fde047; border-right: 0; border-radius: 7px 0 0 7px; }
-    .sec-hd098-cell .hd098-eye { border: 1.5px solid #fde047; border-left: 1px solid rgba(255,255,255,.5); border-radius: 0 7px 7px 0; padding: 5px 8px; background: #fff; }
+    .sec-hd098-cell .hd098-main { flex: 1 1 auto; min-width: 104px; font-size: 12.5px; padding: 5px 8px; border: 1.5px solid #fde047; border-right: 0; border-radius: 7px 0 0 7px; }
+    .sec-hd098-cell .hd098-eye { border: 1.5px solid #fde047; border-left: 1px solid rgba(255,255,255,.5); border-radius: 0 7px 7px 0; padding: 5px 6px; background: #fff; }
     .sec-hd098-cell .hd098-empty { width: 100%; background: rgba(255,255,255,.92); border: 1px dashed #fff; color: #065f46; font-size: 12px; padding: 5px 6px; }
     .hd098-ico { font-weight: 900; }
     /* Điện thoại: vùng chạm tối thiểu ~40px, ô nhập 16px để iPhone không tự phóng to */
@@ -502,7 +502,7 @@
       #sec1-table:not(.staff-single) th:first-child, #sec1-table:not(.staff-single) td:first-child { width: 92px; min-width: 92px; max-width: 104px; font-size: 12px; padding-left: 6px; padding-right: 4px; }
       #sec1-table:not(.staff-single) th:not(:first-child):not(:last-child), #sec1-table:not(.staff-single) td:not(:first-child):not(:last-child) { min-width: 112px; }
       #sec1-table:not(.staff-single) th:last-child, #sec1-table:not(.staff-single) td:last-child { min-width: 104px; }
-      #sec1-table tr.row-sec-dv td.sec-hd098-cell .hd098-empty, #sec1-table tr.row-sec-dv td.sec-hd098-cell .hd098-main { white-space: normal; }
+      #sec1-table tr.row-sec-dv td.sec-hd098-cell .hd098-empty, #sec1-table tr.row-sec-dv td.sec-hd098-cell .hd098-main { white-space: normal; min-width: 0; }
       /* Gợi ý vuốt ngang: bóng mờ mép phải khung bảng */
       .sec1-scroll { background: linear-gradient(to left, rgba(15,23,42,.10), rgba(15,23,42,0) 14px) right / 14px 100% no-repeat; }
     }

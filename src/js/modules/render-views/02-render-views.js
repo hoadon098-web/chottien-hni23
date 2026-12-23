@@ -77,8 +77,10 @@ export function renderTabs() {
   if (btnFeat) {
     const isSpecial = (currentTab === "audit" || currentTab === "merge" || isStaffOpen || isMonthCfgOpen);
     btnFeat.classList.toggle("is-active-tab", isSpecial);
-    if (currentTab === "audit") btnFeat.textContent = "🛠️ Tính năng (Kiểm tra 31N) ▾";
-    else if (currentTab === "merge") btnFeat.textContent = "🛠️ Tính năng (Nộp gộp) ▾";
+    // V23.4: màn hẹp thì bỏ tên mục để hàng nút trên cùng không bị ép chữ
+    const roomy = typeof innerWidth !== "number" || innerWidth > 640;
+    if (roomy && currentTab === "audit") btnFeat.textContent = "🛠️ Tính năng (31 ngày) ▾";
+    else if (roomy && currentTab === "merge") btnFeat.textContent = "🛠️ Tính năng (Nộp gộp) ▾";
     else btnFeat.textContent = "🛠️ Tính năng ▾";
   }
   const ddAudit = document.getElementById("ddItemAudit");

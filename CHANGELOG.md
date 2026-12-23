@@ -2,6 +2,16 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V23.1
+
+Bản siết bảo mật đăng nhập và chặn sai công nợ đầu tháng (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Tra tên đăng nhập chỉ qua Gateway:** Firebase Rules không còn cho đọc thẳng nhánh `loginAlias` (trừ Admin). Gateway tính giới hạn tần suất chặt hơn. Gateway lỗi hoặc mở file `index.html` thẳng trên máy: tài khoản thường vẫn đăng nhập được; tài khoản đang dùng mã tạm được báo "Chưa kiểm tra được mã tạm" thay vì "sai mật khẩu".
+- **Mật khẩu Cloud đặt mới tối thiểu 8 ký tự** (`MIN_CLOUD_PW_LEN`, `MIN_PASSWORD_LEN` của Worker). Mật khẩu cũ ngắn hơn vẫn đăng nhập được. Mật khẩu mở file và mật khẩu nhân sự giữ mức 6 ký tự.
+- **Cảnh báo tồn đầu tháng:** ngày 1 là ngày nghỉ mà tồn tháng trước trống hoặc khác công nợ cuối tháng trước thì mục IV báo cả hai số, kèm nút **⚡ Lấy lại tồn tháng trước** (`render-views/06-opening-debt-bar.js`). Tháng trước chưa tải thì app tự tải 1 lần để so.
+- **Gợi ý ngày lễ cố định** (01/01, 30/4, 01/5, 02/9): chưa đánh dấu nghỉ thì mục IV có nút **📅 Đặt là ngày nghỉ lễ**. Tết Âm lịch và Giỗ Tổ vẫn nhập tay.
+- Unit test mới: `tests/m10-opening-debt.test.js`.
+
 ## Điểm mới V23.0
 
 Bản tăng tốc lúc bấm Đăng nhập (không đổi dữ liệu, không đổi cách tính tiền):

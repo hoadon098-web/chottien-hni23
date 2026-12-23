@@ -8,6 +8,7 @@ import { sanitizeAndValidateDb } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { getCloudBaseStorageKey } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
+import { isLocalSaveFailing } from "../core/local-save-status.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, REPORT_LOCK_STORAGE_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY, SYNC_DATA_FILENAME } from "../pure/app-keys.js";
@@ -150,7 +151,9 @@ export function installLeaveAndStorageListeners() {
   // còn số chưa gửi lên Cloud -> trình duyệt hỏi lại trước khi đóng
   window.addEventListener("beforeunload", (ev) => {
     try {
-      if (!cloudUser || !fbDb || managerPreviewStaffMode || isStoreSwitching()) return;
+      if (managerPreviewStaffMode || isStoreSwitching()) return;
+      if (isLocalSaveFailing() && !(cloudUser && fbDb)) { ev.preventDefault(); ev.returnValue = "Số vừa nhập chưa lưu được vào máy — vẫn đóng?"; return; }
+      if (!cloudUser || !fbDb) return;
       if (countUnsyncedDaysThisMonth().length > 0 || cloudPushInFlight) { ev.preventDefault(); ev.returnValue = "Còn số chưa gửi lên Cloud — vẫn đóng?"; }
     } catch (e) { swallow(e, "07-folder-sync-portable:517"); }
   });

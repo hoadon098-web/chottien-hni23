@@ -249,6 +249,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
+| `V23.4` | 12/2026 | Số mới gửi sang máy nhân viên bị lỗi thì app **tự gửi lại**. Máy không lưu được số vừa nhập thì hiện **dải đỏ** ở đầu màn hình: đừng đóng app cho tới khi số đã lên Cloud. Hộp thoại nhỏ gọn hơn, các biểu tượng không còn hiện ô trống. |
 | `V23.3` | 12/2026 | **🛡️ Kiểm tra sổ** mục 8 (chia mệnh giá MB) báo màu theo số tiền chênh lệch: tới 10.000đ xanh, trên 10.000đ vàng, từ 100.000đ đỏ. Nút `📤 Báo cáo` đổi thành **`✈ Gửi báo cáo`**. |
 | `V23.2` | 12/2026 | App mở nhanh hơn, mạng yếu vẫn mở được bản đã lưu trên máy. Hộp thoại dùng được bằng bàn phím (`Tab`, `Esc`). Sao lưu đêm bị hỏng thì hệ thống tự chạy bù và nhắn Telegram. Cách dùng không đổi. |
 | `V23.1` | 12/2026 | Mật khẩu Cloud đặt mới từ **8 ký tự** (mật khẩu cũ vẫn dùng được). Ngày 1 là ngày nghỉ mà **tồn tháng trước** trống hoặc lệch thì mục IV báo và có nút **⚡ Lấy lại tồn tháng trước**. Ngày 01/01, 30/4, 01/5, 02/9 chưa đánh dấu nghỉ thì có nút **📅 Đặt là ngày nghỉ lễ**. |

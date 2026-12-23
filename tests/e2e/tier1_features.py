@@ -1555,7 +1555,9 @@ def t1_f18_01(h: HNI23Harness) -> None:
         inp = s.page.locator("input[data-fid='v-1-erp-0']")
         inp.click()
         inp.fill("500k + 1.5tr - 250.000")
-        assert s.page.locator("#calcPreviewTip").is_visible()
+        # V23.4: trang cuộn lúc đang gõ (bàn phím điện thoại, trình duyệt tự cuộn tới ô) không được làm mất ô xem trước
+        s.page.evaluate("() => window.dispatchEvent(new Event('scroll'))")
+        assert s.page.locator("#calcPreviewTip").is_visible(), "Ô xem trước phép tính bị ẩn khi trang cuộn"
         inp.press("Enter")
         assert parse_money_vn(s.read_sec1_cell(1, "erp", 0)) == 1750000
         inp2 = s.page.locator("input[data-fid='v-1-erp-1']")

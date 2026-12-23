@@ -165,7 +165,8 @@
       html body #handoverPrintSheet { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
       html body #monthBackupModal .mbk-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
       html body #monthBackupModal .mbk-table th, html body #monthBackupModal .mbk-table td { white-space: nowrap; }
-      html body .modal-backdrop.open > .modal { max-width: calc(100vw - 16px) !important; max-height: calc(100dvh - 16px); }
+      /* V23.4: không ép max-width ở đây — mọi hộp có width 92%, bề rộng tối đa do lớp u-mw-* của từng hộp quyết định */
+      html body .modal-backdrop.open > .modal { max-height: calc(100dvh - 16px); }
       /* ---------- Phần NV (mục II) ---------- */
       html body main#app .staff-denom-card { border-radius: 16px; box-shadow: var(--ui-shadow-sm); }
 
