@@ -136,6 +136,11 @@ def bump_app_version_in_source():
     with open(core_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(updated)
     print(f"🔖 Tang phien ban: {cur_ver} -> {new_ver}")
+    notes = os.path.join(ROOT, "release-notes", f"{new_ver}.md")
+    if not os.path.exists(notes):
+        with open(notes, "w", encoding="utf-8", newline="\n") as f:
+            f.write(f"## Điểm mới {new_ver}\n\n")
+        print(f"📝 Hay viet ghi chu phat hanh: release-notes/{new_ver}.md")
     return new_ver
 
 
@@ -578,14 +583,11 @@ def run_checks(out_dir, html_out, app_version, chunks_out=None):
     snippets.append(("toroi.b64", toroi_txt))
     check_js_syntax(snippets)
 
-    # 3b. Verify living user guide exists and remind if current APP_VERSION is not yet documented
+    # 3b. Verify living user guide exists
     guide_path = os.path.join(ROOT, "HUONG_DAN_SU_DUNG.md")
     if not os.path.isfile(guide_path) or os.path.getsize(guide_path) <= 1000:
         raise RuntimeError("Thieu hoac rong file HUONG_DAN_SU_DUNG.md tai thu muc goc du an")
-    guide_txt = open(guide_path, "r", encoding="utf-8").read()
     print(f"  ✓ HUONG_DAN_SU_DUNG.md OK ({os.path.getsize(guide_path):,} bytes)")
-    if app_version not in guide_txt:
-        print(f"  ℹ️ Nhac nho: Kiem tra & cap nhat HUONG_DAN_SU_DUNG.md neu ban {app_version} co thay doi cach dung!")
 
     # 4. Run Node unit test suites
     tests_dir = os.path.join(ROOT, "tests")

@@ -13,14 +13,14 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, `html2canvas.min.js`, 4 biểu tượng `.png`)
   - `src/firebase.rules.src.json` → `src/firebase.rules.json` — Nguồn macro và bản Rules bảo mật chuẩn cho Firebase Realtime Database (`scripts/gen_firebase_rules.py` sinh đồng bộ vào `src/firebase.rules.json` + `firebase.rules.json`, và `build.py` tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
-- `worker/` — **Cloudflare Worker Gateway (`V23.5`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
+- `worker/` — **Cloudflare Worker Gateway** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
 - `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 37 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 - `tests/*.test.js` — Bộ **37 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `m7-pure-robustness`, `m9-fast-login`, `m10-opening-debt`, `m11` đến `m25`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
 - `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **14 file PWA** (11 file nền gồm `index.html`, `app-core.js`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` tải riêng khi cần; từ V22.3 `index.html` không nhúng lại bản gzip của 3 gói này, file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng để chạy offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 37 bộ Node unit test.
 - `firebase.rules.json` — Bản Rules xuất ra ở thư mục gốc để tiện copy/publish lên Firebase Console (đã bổ sung `notifySecrets`, `notifyQueue`, `notifySent`).
 - `HUONG_DAN_SU_DUNG.md` — Tài liệu hướng dẫn sử dụng chi tiết cho Nhân viên quầy, Quản lý cửa hàng và Admin (*tài liệu sống*: luôn cập nhật kèm mỗi khi thay đổi giao diện, nút bấm, phân quyền hoặc cách dùng).
 - `HUONG_DAN_NHAN_VIEN.md` — Bản hướng dẫn nhanh 1 trang để in/dán tại quầy cho Nhân viên.
-- `CHANGELOG.md` — Lịch sử các phiên bản cũ (`V21.0` trở về trước); `README.md` chỉ giữ 3 bản mới nhất.
+- `release-notes/` — Ghi chú phát hành, mỗi phiên bản một file `V<số>.md`; `CHANGELOG.md` — các bản từ `V23.2` trở về trước.
 
 ## Cách build & chạy kiểm thử
 
@@ -71,10 +71,10 @@ Có thể mở trực tiếp `web_<APP_VERSION>/index.html` trên máy (qua `fil
 
 ## Tự động hóa trong CI (V12.4)
 
-- **Chặn quên nâng số:** PR có sửa `src/` hoặc `worker/` mà `APP_VERSION` không cao hơn nhánh gốc thì CI báo lỗi. Số phiên bản ở app, `worker/src/index.js` và `worker/package.json` phải khớp nhau (`scripts/release_tools.py check-version`).
+- **Chặn quên nâng số:** PR có sửa `src/` hoặc `worker/` mà `APP_VERSION` không cao hơn nhánh gốc thì CI báo lỗi. Số phiên bản chỉ khai báo ở `src/js/app-version.js` (nâng bằng `python3 build.py --bump`); Gateway đọc lại từ file đó. CI cũng báo lỗi khi thiếu `release-notes/V<số>.md` (`scripts/release_tools.py check-version`).
 - **Link xem thử cho mỗi PR:** CI tải bản build lên Cloudflare dưới dạng phiên bản xem thử (`wrangler versions upload --preview-alias pr-<số>`), bản chính thức giữ nguyên, rồi ghi link vào PR. Từ V14.2 bản xem thử **không dùng dữ liệu Firebase thật** (project thử riêng qua biến `PREVIEW_FIREBASE_CONFIG`, hoặc chỉ lưu trên máy).
 - **Kiểm tra trang thật sau deploy:** mở trang chính, `sw.js` (và `/api/health` của Gateway nếu vừa deploy) tới khi đúng số phiên bản mới, tối đa ~2 phút. Sai thì tự `wrangler rollback` về bản trước và báo lỗi.
-- **Bản phát hành GitHub:** deploy thành công trên `master` thì tự tạo tag + Release `V<số>` kèm 2 file zip, ghi chú lấy từ mục *Điểm mới* trong `README.md` (hoặc `CHANGELOG.md` với các bản cũ; mỗi số chỉ tạo 1 lần).
+- **Bản phát hành GitHub:** deploy thành công trên `master` thì tự tạo tag + Release `V<số>` kèm 2 file zip, ghi chú lấy từ `release-notes/V<số>.md` (hoặc `CHANGELOG.md` với các bản cũ; mỗi số chỉ tạo 1 lần).
 - **PR chạy đủ bộ E2E** (V23.4), push lên `master` không chạy lại, thêm 1 lần chạy đủ mỗi tuần.
 - **E2E tự chạy lại bài lỗi 1 lần** (`run_e2e.py --retries 1`): đạt khi chạy lại thì ghi là *FLAKY* (chập chờn) thay vì làm hỏng cả lần chạy.
 - **Tự cập nhật thư viện:** Dependabot mở PR hằng tuần cho GitHub Actions và công cụ build/test; workflow `weekly-checks.yml` mỗi thứ Hai kiểm tra Firebase JS SDK có bản mới thì mở issue nhắc.
@@ -116,38 +116,6 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`. **Từ V22.5, trước khi Enforce Realtime Database phải** thêm `"appCheckEnforced": true` vào `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; thiếu bước này thì app kết nối trước khi có mã App Check và bị từ chối.
 
-## Điểm mới V23.5
+## Ghi chú phát hành
 
-Bản siết độ an toàn của mã nguồn và dữ liệu (không đổi dữ liệu, không đổi cách tính tiền):
-
-- **Khoản chưa gán không còn bị tính cho STT 1:** khoản chuyển chủ quyền thiếu người nhận (`null`) trước đây có thể bị hiểu là STT 1. Nay về "chờ gán" (`slotOf` trong `pure/day-staff.js`).
-- **Kiểm rỗng toàn bộ app:** số chỗ dùng giá trị có thể rỗng mà chưa kiểm giảm từ 1.179 còn 0, `null-baseline.json` khóa ở 0. Phần tử cố định của trang lấy qua `mustEl("id")` (`core/dom.js`); kết nối Cloud lấy qua `needDb()`, `needUser()`... để thiếu thì báo lỗi rõ.
-- **Kiến trúc:** luật C cho gọi các hàm chỉ đọc `needX()` từ mọi nhóm nhưng cấm chúng ghi trạng thái. **Luật K mới:** mã viết trong `mustEl("id")` phải có thật trong HTML.
-- **Firebase Rules:** trường phụ của `devices`, `lateSubmits`, `audit`, `clientErrors`, `conflicts`, `history`, `notifyQueue` bị giới hạn kiểu và độ dài; dấu `updatedAt` / `clientId` phải đúng kiểu. Thêm 9 bài test Rules.
-- **Xuất CSV nhật ký:** chữ bắt đầu bằng `=`, `+`, `-`, `@` không còn chạy như công thức khi mở bằng Excel.
-- **CSS:** gỡ thêm 15 `!important` thừa (168 → 153).
-- Unit test mới: `tests/m26-races-and-guards.test.js` (số liệu đổi trong lúc hộp hỏi đang mở) và `tests/m27-cloud-panels.test.js` (bảng quản trị, xung đột, lịch sử).
-
-## Điểm mới V23.4
-
-Bản vá các lỗi im lặng và giao diện (không đổi dữ liệu, không đổi cách tính tiền):
-
-- **Máy nhân viên luôn nhận số mới:** bản dành cho Nhân viên gửi lỗi thì ngày đó vào hàng chờ trên máy Quản lý và tự gửi lại, kể cả khi đóng app rồi mở lại. Khi gửi lại, app lấy số mới nhất trên Cloud. Lỗi 2 lần liền thì báo Quản lý (`cloud-sync/07b-projection-queue.js`, `07c-projection-retry.js`).
-- **Lưu vào máy bị hỏng:** app mở lại kết nối bộ nhớ và lưu tiếp, vẫn lỗi thì ghi sang bộ nhớ dự phòng. Cả hai cùng hỏng thì hiện dải đỏ "Máy này không lưu được số vừa nhập" cho tới khi lưu lại được (`core/local-save-status.js`).
-- **Sao lưu đêm lên R2 bật sẵn** khi deploy Gateway (trước phải đặt biến `R2_BACKUP`). Gắn R2 không được thì Gateway vẫn deploy và CI hiện cảnh báo.
-- **CI chạy đủ bộ E2E trên mỗi PR** thay vì chỉ các bài chính.
-- **Giao diện:** hộp thoại nhỏ (đổi mật khẩu, mã nhân viên, cài đặt tháng) không còn giãn hết màn hình. Nút Khóa không rớt dòng ở màn Kiểm tra 31 ngày. Chữ "Tải HĐ 098" không bị cắt. Các biểu tượng hiện ô trống trên Windows cũ đổi sang SVG. Chữ trong ô chọn căn trái.
-- **App Check:** sửa `appCheckSiteKey` về đúng khóa trang web trong Google Cloud. Khóa cũ bị Google báo không hợp lệ nên chưa thiết bị nào có App Check. Vẫn ở chế độ theo dõi; khóa đăng ký trong Firebase Console → App Check phải trùng khóa này.
-- Unit test mới: `tests/m25-silent-failures.test.js`.
-
-## Điểm mới V23.3
-
-Bản chỉnh cảnh báo và chữ trên nút (không đổi dữ liệu, không đổi cách tính tiền):
-
-- **Kiểm tra sổ, mục 8 (Chia mệnh giá Giấy nộp tiền MB):** màu theo số tiền chênh lệch: tới 10.000đ xanh, trên 10.000đ vàng, từ 100.000đ đỏ (`getSplitDiffLevel` trong `pure/deposit-split.js`). Dòng chi tiết ghi rõ số lệch từng phiếu BM / DV.
-- **Nút 📤 Báo cáo đổi thành ✈ Gửi báo cáo** (biểu tượng máy bay giấy) để không nhầm với tải báo cáo lên.
-- **Thanh báo ngày đã khóa** rút còn "Ngày … đã khóa chỉnh sửa".
-
-## Lịch sử phiên bản cũ hơn
-
-Lịch sử phát hành từ `V23.2` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.
+Mỗi phiên bản có **một file riêng** trong [`release-notes/`](release-notes/) (từ `V23.3`), nên hai việc làm song song không sửa chung một file. Bản từ `V23.2` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). Cách viết: xem [`release-notes/README.md`](release-notes/README.md).

@@ -3,10 +3,10 @@
 Công cụ phát hành dùng trong CI (.github/workflows/*.yml). Chỉ dùng thư viện chuẩn Python 3.
 
   check-version [--base-ref origin/master]
-      Số phiên bản phải khớp ở app, Worker (worker/src/index.js, worker/package.json).
+      Số phiên bản chỉ ở src/js/app-version.js (Gateway đọc lại từ đó) và phải có release-notes/V<số>.md.
       Có --base-ref: nếu PR sửa src/ hoặc worker/ thì APP_VERSION phải CAO HƠN bản ở nhánh gốc.
   release-notes --version V12.4 [--out notes.md]
-      Lấy mục "## Điểm mới <version>" trong README.md (tìm README.md trước, sau đó CHANGELOG.md) làm ghi chú phát hành.
+      Lấy release-notes/<version>.md (các bản cũ: mục "## Điểm mới <version>" trong CHANGELOG.md) làm ghi chú phát hành.
   post-deploy-check --url https://... --expect V12.4 [--gateway https://...] [--attempts 12 --delay 10]
       Mở trang thật sau deploy: index.html, sw.js (và Gateway /api/health) phải đúng số phiên bản.
   firebase-sdk-check [--latest 13.5.0]
@@ -57,31 +57,27 @@ def app_version_from_text(txt: str) -> str:
 
 def read_versions(root: Path | None = None) -> dict[str, str]:
     base = ROOT if root is None else root
-    app = app_version_from_text((base / CORE_JS).read_text(encoding="utf-8"))
-    # V21.2: đọc số từ mã nguồn Worker (worker/hni23-gateway.js là file tự sinh, không commit).
+    return {"app": app_version_from_text((base / CORE_JS).read_text(encoding="utf-8"))}
+
+
+def version_source_errors(root: Path | None = None) -> list[str]:
+    """V24.0: số phiên bản chỉ ở src/js/app-version.js; Gateway phải đọc lại từ đó, không ghi số riêng."""
+    base = ROOT if root is None else root
+    errors = []
     gw_txt = (base / "worker/src/index.js").read_text(encoding="utf-8")
-    m_hdr = re.search(r"HNI23 Cloudflare Worker Gateway \((V[\d.]+)\)", gw_txt)
-    m_health = re.search(r'service:\s*"hni23-gateway",\s*version:\s*"(V[\d.]+)"', gw_txt)
-    pkg = json.loads((base / "worker/package.json").read_text(encoding="utf-8"))
-    pkg_ver = str(pkg.get("version", ""))
-    m_pkg = re.match(r"^(\d+)\.(\d+)\.\d+$", pkg_ver)
-    return {
-        "app": app,
-        "worker_header": m_hdr.group(1) if m_hdr else "",
-        "worker_health": m_health.group(1) if m_health else "",
-        "worker_package": f"V{m_pkg.group(1)}.{m_pkg.group(2)}" if m_pkg else pkg_ver,
-    }
+    if not re.search(r'service:\s*"hni23-gateway",\s*version:\s*GATEWAY_VERSION\b', gw_txt):
+        errors.append("worker/src/index.js: /api/health phải trả version: GATEWAY_VERSION (worker/src/00-version.js), không ghi số tay")
+    if "src/js/app-version.js" not in (base / "worker/src/00-version.js").read_text(encoding="utf-8"):
+        errors.append("worker/src/00-version.js phải import src/js/app-version.js")
+    return errors
 
 
-def version_consistency_errors(versions: dict[str, str]) -> list[str]:
-    app = versions["app"]
-    labels = {
-        "worker_header": "worker/src/index.js (dòng đầu)",
-        "worker_health": "worker/src/index.js (/api/health version)",
-        "worker_package": "worker/package.json",
-    }
-    return [f"{labels[k]} = {versions[k] or '(không thấy)'} nhưng APP_VERSION = {app}"
-            for k in labels if versions[k] != app]
+def release_notes_errors(version: str, root: Path | None = None) -> list[str]:
+    try:
+        resolve_release_notes(version, root)
+    except RuntimeError as e:
+        return [str(e)]
+    return []
 
 
 def needs_bump(changed_files: list[str]) -> bool:
@@ -98,7 +94,7 @@ def bump_errors(base_ver: str, head_ver: str, changed_files: list[str]) -> list[
         return [str(e)]
     if head_t <= base_t:
         return [f"PR có sửa mã app (src/ hoặc worker/) nhưng APP_VERSION = {head_ver} không cao hơn bản đang chạy {base_ver}. "
-                f"Hãy nâng số: python3 build.py --bump (rồi sửa số ở worker/src/index.js, worker/package.json)."]
+                f"Hãy nâng số: python3 build.py --bump (rồi viết release-notes/V<số>.md)."]
     return []
 
 
@@ -108,7 +104,7 @@ def _git(*args: str) -> str:
 
 def cmd_check_version(args) -> int:
     versions = read_versions()
-    errors = version_consistency_errors(versions)
+    errors = version_source_errors() + release_notes_errors(versions["app"])
     print(f"APP_VERSION = {versions['app']}")
     head_valid = True
     try:
@@ -135,7 +131,7 @@ def cmd_check_version(args) -> int:
 
 # ---------- Ghi chú phát hành ----------
 
-def extract_release_notes(readme_txt: str, version: str, source_name: str = "README.md") -> str:
+def extract_release_notes(readme_txt: str, version: str, source_name: str = "file ghi chú") -> str:
     normalized = readme_txt.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     m = re.search(rf"^## Điểm mới {re.escape(version)}\s*$([\s\S]*?)(?=^## |\Z)", normalized, re.M)
     if not m or not m.group(1).strip():
@@ -145,7 +141,7 @@ def extract_release_notes(readme_txt: str, version: str, source_name: str = "REA
 
 def resolve_release_notes(version: str, root: Path | None = None) -> str:
     base = ROOT if root is None else root
-    for rel in ("README.md", "CHANGELOG.md"):
+    for rel in (f"release-notes/{version}.md", "CHANGELOG.md"):
         fp = base / rel
         if not fp.is_file():
             continue
@@ -153,7 +149,7 @@ def resolve_release_notes(version: str, root: Path | None = None) -> str:
             return extract_release_notes(fp.read_text(encoding="utf-8-sig"), version, source_name=rel)
         except RuntimeError:
             continue
-    raise RuntimeError(f"README.md và CHANGELOG.md chưa có mục '## Điểm mới {version}'")
+    raise RuntimeError(f"Thiếu release-notes/{version}.md có dòng đầu '## Điểm mới {version}'")
 
 
 def cmd_release_notes(args) -> int:
