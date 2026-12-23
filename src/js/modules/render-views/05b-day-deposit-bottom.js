@@ -13,7 +13,7 @@ import { fmt, fmtSigned, getDiffClass, splitStaffNoteParts } from "../pure/forma
 import { normalizeStr } from "../pure/report-text.js";
 import { renderBankDepositDayBadgeCore } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
-import { isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approved.js";
+import { isStaffDiffApproved } from "../approvals/08-is-staff-diff-approved.js";
 import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
 import { renderOpeningDebtBar } from "./06-opening-debt-bar.js";
 

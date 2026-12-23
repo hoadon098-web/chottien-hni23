@@ -1,7 +1,8 @@
 // V22.1: tách từ 05-login-gate-signout-p2.js, 08-auto-update.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: renderCloudVersionBanner, performAutoUpdate, reloadToUpdateNow, checkForNewVersionNow, startAutoUpdateWatcher, initLocalServerMode, connectSyncFolder
-import { compareVersionStrings, noteRemoteAppVersion } from "../cloud-sync/05-login-gate-signout-p2.js";
-import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";
+import { noteRemoteAppVersion } from "../cloud-sync/05-app-version-notice.js";
+import { compareVersionStrings } from "../pure/version-compare.js";
+import { isPublicWebHost } from "../core/web-host.js";
 import { isUserCurrentlyTyping } from "../cloud-sync/06-remote-apply.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
 import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
@@ -14,13 +15,13 @@ import { onSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { SNAPSHOT_TS_KEY, SYNC_DATA_FILENAME } from "../pure/app-keys.js";
-import { cloudRemoteVersionNotice, cloudUser, cloudVersionBannerDismissed, fbDb } from "../state/cloud-sync.js";
+import { cloudRemoteVersionNotice, cloudVersionBannerDismissed, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { db } from "../state/core.js";
 import { autoUpdateBlockedVer, autoUpdateBusy, autoUpdateTimer, folderSyncTimer, localServerActive, setAutoUpdateBlockedVer, setAutoUpdateBusy, setAutoUpdateTimer, setFolderSyncTimer, setLocalServerActive } from "../state/device-files.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
-import { isReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { toggleManagerStaffPreview } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { getManagerEmailsList } from "../session/02-manager-emails.js";
+import { isReportRowsLocked } from "../session/07-act-as-staff.js";
+import { toggleManagerStaffPreview } from "../session/07-act-as-staff-mode.js";
 import { getAuthConfig } from "../app-lock/05-file-password.js";
 import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
 import { applyFullSnapshot, buildFullSnapshot, syncWithDirHandle } from "./07-build-full-snapshot.js";

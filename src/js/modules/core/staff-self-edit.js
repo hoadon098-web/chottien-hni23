@@ -4,7 +4,7 @@ import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
 import { currentTab, db } from "../state/core.js";
-import { cloudStaffPinnedSlot, managerActAsStaffSlot, staffSelfEditCtx } from "../state/undo-auth-admin.js";
+import { cloudStaffPinnedSlot, managerActAsStaffSlot, staffSelfEditCtx } from "../state/session.js";
 import { ensureMonth } from "./02-month-day-calc.js";
 import { readStaffPendingSlots } from "./diag.js";
 import { isManagerActingAsStaff, isPinnedPersonalStaffAccount, isStaffCloudAccount } from "./session-role.js";

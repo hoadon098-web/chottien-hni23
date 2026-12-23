@@ -1,6 +1,6 @@
 import { buildWebServiceWorkerJs } from "../boot/boot.js";
 import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
-import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";
+import { isHniRunningAsApp, isPublicWebHost } from "../core/web-host.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
@@ -17,10 +17,10 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { buildCleanPortableHTMLString, embedChunksForStandalone } from "../print-export-storage/08b-portable-export-slips.js";
 import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_CORE_FILE, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { fbDb } from "../state/cloud-sync.js";
+import { cloudUser } from "../state/session.js";
 import { hniDeferredInstallPrompt, otherTabActive, setHniDeferredInstallPrompt, setOtherTabActive, setSingleTabChannel } from "../state/pwa-boot.js";
-import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfNotRegion, blockIfStaffCloudAccount } from "../core/manager-guard.js";
 
 // ==================== BẢN WEB CÀI ĐƯỢC NHƯ APP (PWA) ====================
 
@@ -343,14 +343,6 @@ export function exportWebNetlifyHTML() {
   }, { alwaysPrompt: true });
 }
 
-export function isHniRunningAsApp() {
-  try {
-    if (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches
-      || window.matchMedia("(display-mode: window-controls-overlay)").matches
-      || window.matchMedia("(display-mode: minimal-ui)").matches)) return true;
-  } catch (e) { swallow(e, "08-pwa-boot:324"); }
-  return window.navigator.standalone === true;
-}
 
 export function hniDeviceKind() {
   const ua = navigator.userAgent || "";

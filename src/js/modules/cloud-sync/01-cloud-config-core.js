@@ -1,10 +1,9 @@
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 import { CLOUD_CLIENT_ID, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY } from "../pure/app-keys.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudForceOverwriteKeys, cloudRecentlyResetMetaBases, cloudSelfDeletedDayNodes, cloudServerTimeOffsetMs, cloudSoftForceKeys, cloudUser } from "../state/cloud-sync.js";
+import { cloudForceOverwriteKeys, cloudRecentlyResetMetaBases, cloudSelfDeletedDayNodes, cloudSoftForceKeys } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { db } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 // mã MÁY cố định theo trình duyệt (chỉ dùng cho danh sách máy) — trước đây mỗi lần tải lại trang sinh 1 dòng máy mới, không bao giờ xóa.
 // CLOUD_CLIENT_ID vẫn đổi mỗi lần mở (dùng để bỏ qua bản ghi do chính tab này gửi) — KHÔNG dùng chung.
@@ -19,14 +18,6 @@ export const HNI_DEVICE_ID = (() => {
   } catch { return CLOUD_CLIENT_ID; }
 })();
 
-export function getCloudNowMs() {
-  return Math.round(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
-}
-export function getCloudServerTimestamp() {
-  return (typeof window !== "undefined" && firebaseSdk() && needSdk().database && needSdk().database.ServerValue)
-    ? needSdk().database.ServerValue.TIMESTAMP
-    : getCloudNowMs();
-}
 export function readRecentlyResetMetaBasesObj() {
   try {
     const o = JSON.parse(lsGet(RECENTLY_RESET_META_BASE_KEY) || "{}");

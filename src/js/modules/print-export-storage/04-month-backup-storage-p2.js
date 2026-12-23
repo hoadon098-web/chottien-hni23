@@ -1,6 +1,7 @@
 // @chunk export
 // Phần 2 của 04-month-backup-storage.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { clearPendingMonthResetForCloud, getCloudNowMs, markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { clearPendingMonthResetForCloud, markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { markMonthRecentlyReset, markMonthResetPendingForCloud } from "../cloud-sync/01-has-month-custom-meta.js";
 import { setMetaPseudoBase } from "../cloud-sync/03-conflict-backup.js";
 import { persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
@@ -24,15 +25,14 @@ import { vnDateParts } from "../pure/format-vn.js";
 import { buildMonthClearUpdates, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { renderTabs } from "../render-views/02-render-views.js";
-import { cloudConnected, cloudForceOverwriteKeys, cloudUser, fbAuth, fbDb, needUser, needAuthUser } from "../state/cloud-sync.js";
+import { cloudConnected, cloudForceOverwriteKeys, fbAuth, fbDb, needAuthUser } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys, currentMonth, currentYear, db } from "../state/core.js";
 import { resetMonthMode, setResetMonthMode } from "../state/print-export-storage.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { blockIfNotRegion, isRegionManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { displayLoginName } from "../pure/login-name.js";
+import { auditLog } from "../core/audit-log.js";
+import { blockIfNotRegion, blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
 import { autoSwitchToRestoredMonthIfNeeded } from "./03-export-excel-json.js";
 import { blockCloudRestoreIfNotAdmin } from "./04-month-backup-storage.js";
 import { checkPwRateLimit, getAuthConfig, recordPwFail, resetPwFail } from "../app-lock/05-file-password.js";

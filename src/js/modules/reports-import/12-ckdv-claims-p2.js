@@ -1,6 +1,6 @@
 // @chunk reports
 // Phần 2 của 12-ckdv-claims.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -13,12 +13,12 @@ import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
 import { renderApp } from "../render-views/02-render-app.js";
-import { cloudUser } from "../state/cloud-sync.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { cloudUser } from "../state/session.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { displayLoginName } from "../pure/login-name.js";
+import { addDayActivityLog } from "../core/activity-log.js";
+import { auditLog } from "../core/audit-log.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
 import { getCkDvActionTargetMk, renderCkDvDetailModal } from "./12-ckdv-claims.js";

@@ -6,7 +6,7 @@ import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { cloudLastSyncedMap, cloudPersistedEqDbKeys, setCloudBaseMapLoadedOnce } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { managerPreviewStaffMode } from "../state/session.js";
 import { getRecentlyResetMetaBase, readPendingResetMetaBaselines } from "./01-cloud-config-core.js";
 import { addPendingDirtyMetaMonth, buildInheritedMetaBaselineForMonth, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
 import { applyParsedCloudBaseMap } from "./03-apply-parsed-cloud-base-map.js";

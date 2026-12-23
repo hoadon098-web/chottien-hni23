@@ -1,6 +1,6 @@
 // V22.1: tách từ boot.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: runLoadTimeSetup, init
-import { isCloudOfflineUidVerified, renderAuthorizedAppView, shouldRequireCloudLoginGate, showCloudLoginGate } from "../cloud-sync/05-login-gate-signout.js";
+import { isCloudOfflineUidVerified, renderAuthorizedAppView, shouldRequireCloudLoginGate, showCloudLoginGate } from "../session/05-login-gate-signout.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { initCloudSyncOnBoot } from "../cloud-sync/14-push-manager-day-boot-p2.js";
 import { installDialogA11y } from "./dialog-a11y.js";
@@ -28,15 +28,15 @@ import { installFocusAndEnterKeyHandlers, installNumberKeyHandlers, installSmart
 import { installJsonCloudGateDropHandlers, installReportFileDropHandlers } from "../pwa-boot/10-file-drop-handlers.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { clampCurrentTabToMonth, installRenderViewListeners, renderTabs } from "../render-views/02-render-views.js";
-import { cloudBootBranchesChecked, cloudReadDenied, cloudUser } from "../state/cloud-sync.js";
+import { cloudBootBranchesChecked } from "../state/cloud-sync.js";
+import { cloudAccountLocked, cloudReadDenied, cloudRoleFetchFailed, cloudServerRole, cloudServerRoleChecked, cloudUser } from "../state/session.js";
 import { currentMonth, currentYear, db, setCurrentMonth, setCurrentYear, setDb } from "../state/core.js";
-import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudServerRoleChecked } from "../state/undo-auth-admin.js";
-import { installMonthSearchPrefOnLoad } from "../undo-auth-admin/02-display-login-name.js";
-import { installRoleRetryAndStoreSwitchListeners } from "../undo-auth-admin/02-retry-cloud-role-fetch-if-needed.js";
-import { installDevicePresenceVisibilityListener } from "../undo-auth-admin/03-device-presence.js";
-import { startDailyCloudBackupTimer } from "../undo-auth-admin/04-maybe-run-daily-cloud-backup.js";
-import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { installStaffSessionGuards } from "../undo-auth-admin/06-submit-staff-erp-unlock.js";
+import { installMonthSearchPrefOnLoad } from "../core/check-pref.js";
+import { installRoleRetryAndStoreSwitchListeners } from "../session/02-retry-cloud-role-fetch-if-needed.js";
+import { installDevicePresenceVisibilityListener } from "../admin/03-device-presence.js";
+import { startDailyCloudBackupTimer } from "../admin/04-maybe-run-daily-cloud-backup.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { installStaffSessionGuards } from "../session/06-submit-staff-erp-unlock.js";
 import { mustEl, evEl } from "../core/dom.js";
 
 // ==================== KHỞI ĐỘNG APP ====================

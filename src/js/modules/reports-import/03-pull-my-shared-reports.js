@@ -12,7 +12,7 @@ import { parseErpProductSummary } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth, currentTab, setUploadContext } from "../state/core.js";
 import { activeBccsCcqDay, lastUploadCommitOutcome, pendingImportState, pendingManagerReconcileState, setLastUploadCommitOutcome, setSharedPullRunning, setSmartMultiImportRunning, sharedPullRunning, smartMultiImportRunning, smartUploadTargetDay } from "../state/reports-import.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
 import { fmtSharedTime, getSharedReportsForDay, isSharedReportFresh, markSharedReportPulled, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
 import { autoDetectReportType, readReportFileToText, showImportBatchSummary } from "./03-smart-import.js";
 import { waitForManagerReconcileModalResolution } from "./06-import-commit.js";

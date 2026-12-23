@@ -19,10 +19,11 @@ import { applyStaffSlotOverlayToDay, extractStaffSlotSlice, hasStaffSlotContent,
 import { buildHd098FromLines } from "../reports-import/00-reports-core-helpers-p2.js";
 import { upsertCrmNote } from "../reports-import/00-reports-core-helpers.js";
 import { cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPendingRemoteRender, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, setCloudPendingRemoteRender } from "../state/cloud-sync.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { noteRemoteStaffSlotArrival } from "../undo-auth-admin/01-undo-redo.js";
-import { isAuthenticatedCloudManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
+import { managerPreviewStaffMode } from "../state/session.js";
+import { noteRemoteStaffSlotArrival } from "../undo/01-undo-redo.js";
+import { isAuthenticatedCloudManager } from "../core/manager-guard.js";
+import { isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { ensureRemoteMonthContainer, isUserCurrentlyTyping } from "./06-remote-apply.js";
 import { slotOf } from "../pure/day-staff.js";
 

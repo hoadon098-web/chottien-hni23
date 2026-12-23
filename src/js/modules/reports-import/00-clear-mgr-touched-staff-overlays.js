@@ -5,7 +5,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { managerPreviewStaffMode } from "../state/session.js";
 import { fmtSharedTime, getSharedReportsForDay, getUnpulledSharedReports, isSharedReportFresh, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
 
 /** @param {string} mk @param {number} dayNum @param {number[]} slots */

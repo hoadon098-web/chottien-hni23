@@ -42,7 +42,7 @@ const PURE_DIR = path.join(MODULES_DIR, "pure");
 const STATE_DIR = path.join(MODULES_DIR, "state");
 // Kho trạng thái của từng nhóm: file trong modules/state -> thư mục module tính năng sở hữu nó.
 const STATE_MODULE_GROUP = {
-  "core.js": "core", "render.js": "render-views", "undo-auth-admin.js": "undo-auth-admin",
+  "core.js": "core", "render.js": "render-views", "undo.js": "undo", "session.js": "session", "admin.js": "admin", "approvals.js": "approvals", "notify.js": "notify",
   "data-mutations.js": "data-mutations", "reports-import.js": "reports-import",
   "print-export-storage.js": "print-export-storage", "app-lock.js": "app-lock", "device-files.js": "device-files", "cloud-sync.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
 };
@@ -53,7 +53,9 @@ const PUBLIC_STATE_SETTERS = new Set([
   "setCloudStaffPinnedSlotKnown", "setCloudAccountLocked", "setCloudRoleFetchFailed", "setAuditLogCachedRows",
   "setManagerPreviewStaffMode", "setPreviewSavedRealDbJson", "setPreviewSavedUndoStack", "setPreviewSavedRedoStack",
   "setPreviewSavedNav", "setPreviewDeferredCloudPull", "setManagerActAsStaffSlot", "setMonthSettingsUnlocked",
-  "setPendingFocusFid", "setDeferRenderForBtn", "setMonthSearchCorpusCache", "setStaffConfigUnlocked", "setFolderSyncTimer"
+  "setPendingFocusFid", "setDeferRenderForBtn", "setMonthSearchCorpusCache", "setStaffConfigUnlocked", "setFolderSyncTimer",
+  // V24.3: cloud-sync/ báo kết quả đăng nhập của Firebase về cho session/
+  "setCloudUser", "setCloudReadDenied", "setCloudAuthAttemptSeq", "setNoRoleWarned"
 ]);
 const MAX_FN_LINES = 200;
 const MUTATING_METHODS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"]);

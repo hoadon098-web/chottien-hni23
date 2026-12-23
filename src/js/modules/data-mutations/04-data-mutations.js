@@ -13,11 +13,11 @@ import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab-p2.j
 import { countCkDvTxDuplicates, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { preLockGuardState, setPreLockGuardState } from "../state/data-mutations.js";
-import { lateSubItems } from "../state/undo-auth-admin.js";
-import { openV751Modal } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approved.js";
-import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js";
+import { lateSubItems } from "../state/admin.js";
+import { openV751Modal } from "../core/dyn-modal.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
+import { isStaffDiffApproved } from "../approvals/08-is-staff-diff-approved.js";
+import { getGatewayPublicConfig } from "../notify/09-gateway-notify.js";
 
 // ==================== DATA MUTATIONS ====================
 

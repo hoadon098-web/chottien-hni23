@@ -5,8 +5,8 @@ import { isRealStaffAccount } from "../core/session-role.js";
 import { onSignal } from "../core/signals.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { fbDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
 import { dropProjectionPending, pendingProjectionKeys } from "./07b-projection-queue.js";
 

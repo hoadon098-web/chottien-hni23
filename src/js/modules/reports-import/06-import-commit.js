@@ -16,9 +16,10 @@ import { clampImportMoneyInt, isConfiguredSlot, stripAccentsVN } from "../pure/r
 import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { managerReconcileResolveFn, pendingManagerReconcileState, setLastUploadCommitOutcome, setManagerReconcileResolveFn, setPendingManagerReconcileState } from "../state/reports-import.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { blockIfStaffCloudAccount, isEffectiveReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { isEffectiveReportRowsLocked } from "../session/07-act-as-staff.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
+import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { mustEl } from "../core/dom.js";

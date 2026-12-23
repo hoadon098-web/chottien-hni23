@@ -127,3 +127,11 @@ export let secCollapseMem = { sec2: true, sec3: true };
  * @param {typeof secCollapseMem} v
  */
 export function setSecCollapseMem(v) { return (secCollapseMem = v); }
+
+/** @type {number | null} */
+export let clientErrFlushTimer = null;
+
+/**
+ * @param {typeof clientErrFlushTimer} v
+ */
+export function setClientErrFlushTimer(v) { return (clientErrFlushTimer = v); }

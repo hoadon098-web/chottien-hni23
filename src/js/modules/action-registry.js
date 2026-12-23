@@ -1,17 +1,22 @@
 // Danh sách hàm mà nút bấm được gọi (data-act-<sự kiện>="..."), xem core/ui-actions.js.
 // File do tools/lint/gen-app-api.mjs sinh ra từ chính các thuộc tính data-act-* trong src/html và module; CI báo lỗi khi lệch. Đừng sửa tay.
+import { regionIssueTempCode, regionKickSessions, regionToggleLock } from "./admin/02b-admin-temp-code.js";
+import { cleanupOfflineDeviceRecords, openActiveSessionsModal, refreshActiveSessionsFromCloud, regionKickFromSessionsModal } from "./admin/03b-active-sessions-modal.js";
+import { clearClientErrorLog, downloadLateSubmit, exportFilteredAuditLogCsv, openClientErrorLog, openCloudAuditLog, openCloudBackupList, openLateSubmitModal, renderAuditLogTable, resetAuditLogFilters, resolveAllLateSubmits, resolveLateSubmit, restoreCloudBackup, triggerManualCloudBackupNow } from "./admin/04b-audit-backup-modals.js";
+import { loadRegionRolesList, regionChangeRole, regionChangeStaffSlot, regionCreateAccountFromUI, regionGrantRoleFromUI, regionRevokeRole, submitRegionDirectResetPw, toggleRrNewStaffSlotUI } from "./admin/05b-admin-roles-ui.js";
+import { closeRegionDirectResetPwModal, fillRandomResetPw, openRegionDirectResetPwModal } from "./admin/05c-gateway-accounts.js";
 import { closePwModal, syncPwDailyUI } from "./app-lock/05-file-password.js";
 import { lockAppNowAnimated, savePasswordSettings, submitUnlock } from "./app-lock/05-lock-app-now.js";
 import { openPwModal, removePassword } from "./app-lock/05-update-auth-buttons.js";
 import { lockStaffConfig, removeStaffPassword, submitStaffUnlock } from "./app-lock/06-lock-staff-config.js";
 import { closeStaffPwModal, closeStaffUnlockModal, openStaffPwModal, openStaffUnlockModal, saveStaffPassword } from "./app-lock/06-staff-password.js";
+import { closeMgrTodoModal } from "./approvals/08-is-staff-diff-approved.js";
+import { goChecklistStep, mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff, mgrTodoOpenReceipt, openMgrTodoModal } from "./approvals/08-manager-shortcuts-approvals.js";
 import { setCloudSharedMachinePref, togglePwVisibility } from "./cloud-sync/02-firebase-sdk-session.js";
 import { exportCloudConflictBackups } from "./cloud-sync/03-persist-cloud-base-map.js";
 import { clearFirebaseConfig, handleCloudProfileFileInput, saveFirebaseConfigFromUI } from "./cloud-sync/04-cloud-profile-file-p2.js";
 import { closeCloudActionPwModal, downloadCloudProfileTemplate, exportCloudProfileFile } from "./cloud-sync/04-cloud-profile-file.js";
 import { dismissCloudVersionBanner } from "./cloud-sync/05-dismiss-cloud-version-banner.js";
-import { signOutFirebaseCloud } from "./cloud-sync/05-login-gate-signout-p2.js";
-import { signInFirebaseCloud, submitCloudGateLogin } from "./cloud-sync/05-submit-cloud-gate-login.js";
 import { manualCloudPullAll, manualCloudPushAll } from "./cloud-sync/10-pull-auth-p2.js";
 import { applyConflictCell, closeConflictCenter, dismissConflictRecord, openConflictCenter, switchConflictCenterTab, undoHistoryEntry } from "./cloud-sync/12b-conflict-history-ui.js";
 import { closeCloudSyncModal, copyFirebaseRules, openCloudSyncModal, unlockCloudSetupPanel } from "./cloud-sync/15-cloud-modal-ui-p2.js";
@@ -35,6 +40,7 @@ import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLate
 import { forgetRememberedHandle, reconnectRememberedHandle } from "./device-files/07-folder-sync-portable-p2.js";
 import { disconnectSyncFolder } from "./device-files/08-auto-update.js";
 import { connectSyncFolder, reloadToUpdateNow } from "./device-files/08-connect-sync-folder.js";
+import { enableTelegramLookupFromUI, saveGatewayAndNotifyConfigFromUI, sendManualEndOfDayNotification, sendTestNotificationFromUI, testCloudGatewayFromUI } from "./notify/09b-gateway-notify-ui.js";
 import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
 import { closeStaffSlipModal, exportStaffSlipExcel, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal } from "./print-export-storage/01-staff-slip-print-p2.js";
 import { onStaffSlipManagerChange, renderStaffSlipPreview } from "./print-export-storage/01-staff-slip-print.js";
@@ -51,6 +57,7 @@ import { closeMgrReceiptModal, openMgrReceiptModal } from "./render-views/03-con
 import { confirmStaffCashClose, unlockMyStaffConfirmToEdit } from "./render-views/03-confirm-receipt-fab.js";
 import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup, confirmMonthStaffEdit, confirmMonthStaffSame, openMonthSettingsModal, openStaffSettingsPopup, openSummaryPopup, snoozeMonthStaffReview, unlockMonthSettingsEdit } from "./render-views/07-summary-settings-views-p2.js";
 import { onSummaryRangeSelect, setSummaryRangePreset } from "./render-views/07-summary-settings-views.js";
+import { closeDayLogModal, openDayLogModal } from "./render-views/08-day-log-modal.js";
 import { closeUploadModal, openUploadModal } from "./reports-import/01-upload-parse-files.js";
 import { closeHd098Modal, downloadHd098Excel, downloadHd098ForDay, hd098DragLeave, hd098DragOver, hd098Drop, openHd098Modal, processHd098File } from "./reports-import/02-hd098-invoice.js";
 import { handleReportFile, handleSmartMultiFileInput, pullMySharedReports } from "./reports-import/03-pull-my-shared-reports.js";
@@ -71,22 +78,17 @@ import { closeBankReconcileModal } from "./reports-import/13-bank-deposit-reconc
 import { clearCardRecData, handleCardReconcileFiles, openCardReconcileModal, setCardRecFilter } from "./reports-import/14-card-report-reconcile-p2.js";
 import { closeCardReconcileModal } from "./reports-import/14-card-report-reconcile.js";
 import { openBccsCcqModal } from "./reports-import/17-import-commit-rows-p2.js";
-import { lockManagerSessionFromChip, submitForceChangePw } from "./undo-auth-admin/02-roles-login-session.js";
-import { closeCloudChangePwModal, openCloudChangePwModal, regionIssueTempCode, regionKickSessions, regionToggleLock, submitCloudChangePw, toggleCloudChangePwVisibility } from "./undo-auth-admin/02b-admin-temp-code.js";
-import { cleanupOfflineDeviceRecords, openActiveSessionsModal, refreshActiveSessionsFromCloud, regionKickFromSessionsModal } from "./undo-auth-admin/03b-active-sessions-modal.js";
-import { clearClientErrorLog, downloadLateSubmit, exportFilteredAuditLogCsv, openClientErrorLog, openCloudAuditLog, openCloudBackupList, openLateSubmitModal, renderAuditLogTable, resetAuditLogFilters, resolveAllLateSubmits, resolveLateSubmit, restoreCloudBackup, triggerManualCloudBackupNow } from "./undo-auth-admin/04b-audit-backup-modals.js";
-import { copyCloudUidToClipboard } from "./undo-auth-admin/05-admin-accounts-roles.js";
-import { loadRegionRolesList, regionChangeRole, regionChangeStaffSlot, regionCreateAccountFromUI, regionGrantRoleFromUI, regionRevokeRole, submitRegionDirectResetPw, toggleRrNewStaffSlotUI } from "./undo-auth-admin/05b-admin-roles-ui.js";
-import { endStaffSession, handleStaffIdentityAltAction } from "./undo-auth-admin/06-end-staff-session.js";
-import { closeStaffErpUnlockModal, openStaffErpUnlockModal } from "./undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { submitStaffErpUnlock } from "./undo-auth-admin/06-submit-staff-erp-unlock.js";
-import { closeDayLogModal, openDayLogModal } from "./undo-auth-admin/07-act-as-staff-p2.js";
-import { fillCurrentEmailAsManager, resetManagerStaffPreviewSandbox } from "./undo-auth-admin/07-act-as-staff.js";
-import { enterActAsStaff, exitActAsStaff, openActAsStaffPicker, saveManagerEmailsFromUI, toggleManagerStaffPreview, toggleReportRowsLock } from "./undo-auth-admin/07-add-day-activity-log.js";
-import { handleManagerSessionBtnClick } from "./undo-auth-admin/07-lock-manager-session-now.js";
-import { closeMgrTodoModal } from "./undo-auth-admin/08-is-staff-diff-approved.js";
-import { goChecklistStep, mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff, mgrTodoOpenReceipt, openMgrTodoModal } from "./undo-auth-admin/08-manager-shortcuts-approvals.js";
-import { closeRegionDirectResetPwModal, enableTelegramLookupFromUI, fillRandomResetPw, openRegionDirectResetPwModal, saveGatewayAndNotifyConfigFromUI, sendManualEndOfDayNotification, sendTestNotificationFromUI, testCloudGatewayFromUI } from "./undo-auth-admin/09b-gateway-notify-ui.js";
+import { lockManagerSessionFromChip, submitForceChangePw } from "./session/02-roles-login-session.js";
+import { closeCloudChangePwModal, openCloudChangePwModal, submitCloudChangePw, toggleCloudChangePwVisibility } from "./session/02c-change-password.js";
+import { copyCloudUidToClipboard } from "./session/05-admin-accounts-roles.js";
+import { signOutFirebaseCloud } from "./session/05-login-gate-signout-p2.js";
+import { signInFirebaseCloud, submitCloudGateLogin } from "./session/05-submit-cloud-gate-login.js";
+import { endStaffSession, handleStaffIdentityAltAction } from "./session/06-end-staff-session.js";
+import { closeStaffErpUnlockModal, openStaffErpUnlockModal } from "./session/06-get-staff-edit-block-reason.js";
+import { submitStaffErpUnlock } from "./session/06-submit-staff-erp-unlock.js";
+import { enterActAsStaff, exitActAsStaff, openActAsStaffPicker, saveManagerEmailsFromUI, toggleManagerStaffPreview, toggleReportRowsLock } from "./session/07-act-as-staff-mode.js";
+import { fillCurrentEmailAsManager, resetManagerStaffPreviewSandbox } from "./session/07-act-as-staff.js";
+import { handleManagerSessionBtnClick } from "./session/07-lock-manager-session-now.js";
 
 export const ACTIONS = Object.freeze({
   appendStaffNotesToManagerNote,

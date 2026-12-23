@@ -14,11 +14,12 @@ import { hasManagerBusinessDayDiff, hasStaffSlotMeaningfulDiff } from "../pure/s
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq, needDb } from "../state/cloud-sync.js";
+import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq, needDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
-import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
-import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
-import { getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
+import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
+import { isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { applyRemoteMetaNode, ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, overlayCachedStaffAndSharedOnDay, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";

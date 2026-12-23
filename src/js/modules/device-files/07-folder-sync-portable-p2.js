@@ -1,6 +1,6 @@
 // Phần 2 của 07-folder-sync-portable.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { loadPersistedCloudBaseMap } from "../cloud-sync/03-conflict-backup.js";
-import { isPublicWebHost } from "../cloud-sync/05-login-gate-signout.js";
+import { isPublicWebHost } from "../core/web-host.js";
 import { scheduleSafeRemoteUIRefresh } from "../cloud-sync/06-schedule-safe-remote-uirefresh.js";
 import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
@@ -14,12 +14,12 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, REPORT_LOCK_STORAGE_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY, SYNC_DATA_FILENAME } from "../pure/app-keys.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { renderTabs } from "../render-views/02-render-views.js";
-import { cloudPushInFlight, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudPushInFlight, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode, setPreviewSavedRealDbJson } from "../state/session.js";
 import { setDb } from "../state/core.js";
 import { pendingDirHandle, pendingFileHandle, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle } from "../state/device-files.js";
-import { managerPreviewStaffMode, setPreviewSavedRealDbJson } from "../state/undo-auth-admin.js";
-import { countUnsyncedDaysThisMonth } from "../undo-auth-admin/03-device-presence.js";
-import { applyCloudRoleBodyClass } from "../undo-auth-admin/07-act-as-staff.js";
+import { countUnsyncedDaysThisMonth } from "../admin/03-device-presence.js";
+import { applyCloudRoleBodyClass } from "../session/07-act-as-staff.js";
 import { autoSwitchToRestoredMonthIfNeeded } from "../print-export-storage/03-export-excel-json.js";
 import { getAuthConfig, invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
 import { lockAppNow } from "../app-lock/05-lock-app-now.js";

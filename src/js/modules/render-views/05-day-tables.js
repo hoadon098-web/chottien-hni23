@@ -11,7 +11,7 @@ import { normalizeStr } from "../pure/report-text.js";
 import { getCkClaimantsMap, getPendingCardAdjByStaff, getPendingCardClaimState, getUnassignedCardPoolCount, getUnclaimedCkDvCount, renderHd098Btn } from "../reports-import/00-reports-core-helpers.js";
 import { currentMonth } from "../state/core.js";
 import { expandPaymentGroups, showAllOtherRows, showAllStaffCols, showZeroPaymentRows } from "../state/render.js";
-import { isEffectiveReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
+import { isEffectiveReportRowsLocked } from "../session/07-act-as-staff.js";
 import { getMgrReceiptSig } from "./03-confirm-receipt-fab-p2.js";
 import { getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 

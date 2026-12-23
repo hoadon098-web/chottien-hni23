@@ -2,7 +2,7 @@
 // Gồm: saveDB
 import { materializeCloudBaseForDirty } from "../cloud-sync/03-persist-cloud-base-map.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { managerPreviewStaffMode } from "../state/session.js";
 import { invalidatePerfCaches, persistDbToLocalStorage, updateSaveIndicator } from "./01-core-dialogs-state-p2.js";
 import { swallow } from "./diag.js";
 import { emitSignal } from "./signals.js";

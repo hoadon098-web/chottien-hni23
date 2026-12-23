@@ -1,5 +1,5 @@
 // Nút nổi xác nhận đã chốt tiền (Nhân viên) và đã nhận tiền (Quản lý), kèm bảng Nhận tiền.
-import { autoSignOutPersonalStaffAfterPrint } from "../cloud-sync/05-login-gate-signout-p2.js";
+import { autoSignOutPersonalStaffAfterPrint } from "../session/05-login-gate-signout-p2.js";
 import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
 import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
@@ -17,17 +17,17 @@ import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned, vnClockOf } from "../pure/format-vn.js";
-import { cloudServerTimeOffsetMs, cloudUser } from "../state/cloud-sync.js";
+import { cloudServerTimeOffsetMs } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { activeStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose } from "../state/print-export-storage.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { endStaffSession } from "../undo-auth-admin/06-end-staff-session.js";
-import { ensureStaffIdentityVerifiedOnView, openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { getStaffDayEditRestriction } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
-import { ensureV67ModalEl } from "../undo-auth-admin/08-is-staff-diff-approved.js";
-import { maybeTriggerStaffCloseNotification } from "../undo-auth-admin/09-gateway-notify-p2.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { endStaffSession } from "../session/06-end-staff-session.js";
+import { ensureStaffIdentityVerifiedOnView, openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
+import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
+import { addDayActivityLog } from "../core/activity-log.js";
+import { ensureV67ModalEl } from "../core/dyn-modal.js";
+import { maybeTriggerStaffCloseNotification } from "../notify/09-gateway-notify-p2.js";
 import { renderTabs } from "./02-render-views.js";
 import { mustEl } from "../core/dom.js";
 

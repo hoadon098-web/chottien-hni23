@@ -12,7 +12,7 @@ import { fmt } from "../pure/format-vn.js";
 import { detectReportDateFromText } from "../pure/report-date.js";
 import { currentMonth, currentYear, uploadContext } from "../state/core.js";
 import { reportAutoImportTimer, reportUploadRunning, setLastUploadCommitOutcome, setReportAutoImportTimer, setReportUploadRunning } from "../state/reports-import.js";
-import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { openExtraStaffModal, routeManagerImportOrReconcile } from "./06b-extra-staff-modal.js";

@@ -6,7 +6,7 @@ import { isValidDayKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudMonthDaySlotRef, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudMonthDaySlotRef, setCloudStaffExtraRefs, setStaffSlotSyncSeq, staffSlotSyncSeq } from "../state/cloud-sync.js";
 import { currentTab } from "../state/core.js";
-import { getCloudNowMs } from "./01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 
 export function detachStaffActiveSlotListeners() {
   setStaffSlotSyncSeq(staffSlotSyncSeq + 1);

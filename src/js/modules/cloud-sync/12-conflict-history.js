@@ -15,11 +15,12 @@ import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, cloudUser, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs, needDb, needUser } from "../state/cloud-sync.js";
+import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs, needDb } from "../state/cloud-sync.js";
+import { cloudServerRole, cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
-import { cloudServerRole, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
-import { getCloudNowMs, getCloudServerTimestamp, readPendingResetMonths } from "./01-cloud-config-core.js";
+import { displayLoginName } from "../pure/login-name.js";
+import { readPendingResetMonths } from "./01-cloud-config-core.js";
+import { getCloudNowMs, getCloudServerTimestamp } from "../core/cloud-clock.js";
 import { getCloudConflictBackups } from "./03-conflict-backup.js";
 
 export const CONFLICT_LOCAL_KEEP = 30;

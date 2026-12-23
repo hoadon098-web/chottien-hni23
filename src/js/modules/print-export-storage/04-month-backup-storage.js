@@ -1,5 +1,6 @@
 // @chunk export
-import { clearPendingMonthPruneForCloud, getCloudNowMs, getCloudServerTimestamp } from "../cloud-sync/01-cloud-config-core.js";
+import { clearPendingMonthPruneForCloud } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs, getCloudServerTimestamp } from "../core/cloud-clock.js";
 import { markMonthPrunePendingForCloud } from "../cloud-sync/01-has-month-custom-meta.js";
 import { buildCloudDayNode, loadPersistedCloudBaseMap } from "../cloud-sync/03-conflict-backup.js";
 import { materializeCloudBaseForDirty, persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
@@ -21,12 +22,11 @@ import { CLOUD_CLIENT_ID, CLOUD_WARN_RATIO, PRUNE_KEEP_RECENT_MONTHS } from "../
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { fmtBytesVN, vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
-import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbDb, needDb, needUser } from "../state/cloud-sync.js";
+import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, needDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { auditLog } from "../core/audit-log.js";
+import { blockIfNotRegion, blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
 import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";

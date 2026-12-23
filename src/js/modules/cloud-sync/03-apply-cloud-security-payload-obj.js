@@ -12,12 +12,13 @@ import { closePwModal, invalidateAuthConfigCache } from "../app-lock/05-file-pas
 import { closeStaffPwModal } from "../app-lock/06-staff-password.js";
 import { AUTH_STORAGE_KEY, CLOUD_CLIENT_ID, STAFF_AUTH_STORAGE_KEY, TOROI_PRESETS_STORAGE_KEY } from "../pure/app-keys.js";
 import { hasOwn } from "../pure/data-sanitize.js";
-import { appRenderedOnce, cloudLastSyncedMap, cloudUser, fbDb, setCloudApplyingRemote, needDb } from "../state/cloud-sync.js";
-import { saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
-import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { applyCloudRoleBodyClass, setReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { lockManagerSessionNow } from "../undo-auth-admin/07-lock-manager-session-now.js";
-import { applyGatewayPublicConfigFromCloud } from "../undo-auth-admin/09-gateway-notify.js";
+import { cloudLastSyncedMap, fbDb, setCloudApplyingRemote, needDb } from "../state/cloud-sync.js";
+import { appRenderedOnce, cloudUser } from "../state/session.js";
+import { saveManagerEmailsList } from "../session/02-roles-login-session.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { applyCloudRoleBodyClass, setReportRowsLocked } from "../session/07-act-as-staff.js";
+import { lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
+import { applyGatewayPublicConfigFromCloud } from "../notify/09-gateway-notify.js";
 import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from "./02-firebase-sdk-session.js";
 
 // Đẩy 1 nút bảo mật bằng Transaction + gộp theo từng mục (không còn "máy nào ghi sau thắng" như V5.2)

@@ -13,10 +13,11 @@ import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { mgrReceiptDay, setMgrReceiptDay } from "../state/render.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { getStaffDayEditRestriction } from "../undo-auth-admin/06-staff-code-unlock.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { ensureV67ModalEl, isStaffDiffApproved } from "../undo-auth-admin/08-is-staff-diff-approved.js";
+import { managerPreviewStaffMode } from "../state/session.js";
+import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
+import { isStaffDiffApproved } from "../approvals/08-is-staff-diff-approved.js";
+import { ensureV67ModalEl } from "../core/dyn-modal.js";
 import { confirmStaffCashClose, getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
 
 // ==================== NÚT NỔI THU GỌN HÌNH TRÒN — di chuột vào tự bung ngang ====================

@@ -16,12 +16,12 @@ import { closeClearDataModal } from "../data-mutations/07-close-clear-data-modal
 import { closeCalendarNavModal, jumpToToday, switchTab } from "../render-views/02-render-views.js";
 import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup, snoozeMonthStaffReview } from "../render-views/07-summary-settings-views-p2.js";
 import { canStoreHd098 } from "../reports-import/00-reports-core-helpers.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { fbDb } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { isActiveInputDirtyForNativeUndo, performAppRedo, performAppUndo } from "../undo-auth-admin/01-undo-redo-p2.js";
-import { closeStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { closeDayLogModal } from "../undo-auth-admin/07-act-as-staff-p2.js";
+import { isActiveInputDirtyForNativeUndo, performAppRedo, performAppUndo } from "../undo/01-undo-redo-p2.js";
+import { closeStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
+import { closeDayLogModal } from "../render-views/08-day-log-modal.js";
 import { closeDayActionMenus } from "./03-export-excel-json.js";
 import { closePwModal } from "../app-lock/05-file-password.js";
 import { closeStaffPwModal, closeStaffUnlockModal } from "../app-lock/06-staff-password.js";

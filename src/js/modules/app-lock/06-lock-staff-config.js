@@ -6,7 +6,7 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { renderTabs } from "../render-views/02-render-views.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
-import { grantManagerSession, lockManagerSessionNow } from "../undo-auth-admin/07-lock-manager-session-now.js";
+import { grantManagerSession, lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "./05-file-password.js";
 import { getStaffAuthConfig, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 import { closeStaffPwModal, closeStaffUnlockModal, verifyStaffPasswordHash } from "./06-staff-password.js";

@@ -4,13 +4,17 @@
 //   2. Kiểm thử E2E (page.evaluate) — tests/e2e/*.py.
 // File do tools/lint/gen-app-api.mjs sinh ra; CI (architecture.mjs) báo lỗi khi thiếu/thừa tên. Đừng sửa tay.
 // Biến trạng thái được đọc/ghi qua getter/setter (ghi đi qua hàm setX của kho trạng thái).
+import { sendLateSubmitToCloud } from "./admin/04-send-late-submit-to-cloud.js";
+import { openClientErrorLog } from "./admin/04b-audit-backup-modals.js";
 import { resetIdleTimer } from "./app-lock/05-lock-app-now.js";
+import { getMgrTodoItems, mgrTodoApproveDiff } from "./approvals/08-manager-shortcuts-approvals.js";
 import { pushDirtyChangesToCloud } from "./cloud-sync/11-push-dirty.js";
 import { closeCloudSyncModal, openCloudSyncModal } from "./cloud-sync/15-cloud-modal-ui-p2.js";
 import { buildCompactDbForStorage, flushPendingIdbWrites, getMonthKey } from "./core/01-core-dialogs-state.js";
 import { saveDB } from "./core/01-save-db.js";
 import { calcDay, ensureMonth } from "./core/02-month-day-calc.js";
 import { safeStorageSet } from "./core/cloud-config.js";
+import { blockIfStaffCloudAccount } from "./core/manager-guard.js";
 import { setHtml } from "./core/safe-html.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "./core/session-role.js";
 import { registerToroi } from "./core/toroi-bridge.js";
@@ -30,15 +34,12 @@ import { openBankReconcileModal } from "./reports-import/13-bank-deposit-reconci
 import { closeBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile.js";
 import { openCardReconcileModal } from "./reports-import/14-card-report-reconcile-p2.js";
 import { computeCardReconcileForCurrentMonth } from "./reports-import/14-card-report-reconcile.js";
-import { cloudInFlightKeys, cloudPushInFlight, cloudUser, fbDb, setCloudInFlightKeys, setCloudPushInFlight, setCloudUser, setFbDb } from "./state/cloud-sync.js";
+import { lateSubmitSent, setLateSubmitSent } from "./state/admin.js";
+import { cloudInFlightKeys, cloudPushInFlight, fbDb, setCloudInFlightKeys, setCloudPushInFlight, setFbDb } from "./state/cloud-sync.js";
 import { calcDayRenderCache, clientErrCount, clientErrQueue, db, dbDataRevision, setCalcDayRenderCache, setClientErrCount, setClientErrQueue, setDb, setDbDataRevision } from "./state/core.js";
 import { setShowAllOtherRows, showAllOtherRows } from "./state/render.js";
 import { bankRecPendingFiles, cardRecData, setBankRecPendingFiles, setCardRecData } from "./state/reports-import.js";
-import { lateSubmitSent, setLateSubmitSent } from "./state/undo-auth-admin.js";
-import { sendLateSubmitToCloud } from "./undo-auth-admin/04-send-late-submit-to-cloud.js";
-import { openClientErrorLog } from "./undo-auth-admin/04b-audit-backup-modals.js";
-import { blockIfStaffCloudAccount } from "./undo-auth-admin/07-act-as-staff.js";
-import { getMgrTodoItems, mgrTodoApproveDiff } from "./undo-auth-admin/08-manager-shortcuts-approvals.js";
+import { cloudUser, setCloudUser } from "./state/session.js";
 
 export const HNI = Object.freeze({
   autoSplit,

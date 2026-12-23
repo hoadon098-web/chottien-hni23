@@ -10,7 +10,7 @@ import { cleanIdStr, cleanTextCap, sanitizeCardPool } from "../pure/data-sanitiz
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
 import { activeCkDvDetailDay, setActiveCkDvDetailDay, setCardPickCtx, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
-import { openStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
 import { ensureCardClaimsArr, getCardPickItems } from "./00-reports-core-helpers.js";
 import { openUploadModal } from "./01-upload-parse-files.js";
 import { matchStaffIndex } from "./05-staff-matching-p2.js";

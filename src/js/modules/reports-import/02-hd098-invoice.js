@@ -1,5 +1,5 @@
 // @chunk reports
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -9,7 +9,7 @@ import { sanitizeHd098Obj } from "../pure/data-sanitize.js";
 import { fmt } from "../pure/format-vn.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { hd098ModalDay, hd098State, setHd098ModalDay, setHd098State } from "../state/reports-import.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { buildHd098FromLines } from "./00-reports-core-helpers-p2.js";
 import { canStoreHd098, getHd098Store, hd098DayTag, stripXmlControlChars } from "./00-reports-core-helpers.js";
 import { HD098_STYLES_XML } from "./01-upload-parse-files-p2.js";

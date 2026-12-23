@@ -2,7 +2,7 @@ import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 import { AUTH_STORAGE_KEY, PW_MIN_LEN, PW_RATE_LIMIT_KEY } from "../pure/app-keys.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { cachedAuthConfig, pwRateLimitBuckets, setCachedAuthConfig } from "../state/app-lock.js";
-import { resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
+import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { mustEl } from "../core/dom.js";
 
 // ==================== BẢO MẬT MẬT KHẨU MỞ FILE (100% OFFLINE) ====================

@@ -1,5 +1,5 @@
 // @chunk reports
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -19,10 +19,11 @@ import { sanitizeSharedReports } from "../pure/sync-core.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { uploadContext } from "../state/core.js";
 import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
-import { managerPreviewStaffMode, undoHistoryStack } from "../state/undo-auth-admin.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
+import { managerPreviewStaffMode } from "../state/session.js";
+import { undoHistoryStack } from "../state/undo.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { ckItemTxKey, ckUniqByRef, ckUniqExclByRef, countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, markSharedReportPulled, upsertCrmNote } from "./00-reports-core-helpers.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";

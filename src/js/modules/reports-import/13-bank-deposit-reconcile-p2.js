@@ -15,8 +15,8 @@ import { sanitizeBankDeps } from "../pure/data-sanitize.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { bankRecPendingFiles, setBankRecPendingFiles } from "../state/reports-import.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { BANK_REC_STATUS, bankAccLabel, bankDepDateLabel, bankRecFilter, closeBankReconcileModal, computeBankReconcileForCurrentMonth, ensureBankReconcileModalEl, mergeBankDepsForMonth, parseBankDepositStatement } from "./13-bank-deposit-reconcile.js";
 

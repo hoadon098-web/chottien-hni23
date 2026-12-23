@@ -1,5 +1,5 @@
 // Phần 2 của 07-summary-settings-views.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -14,12 +14,11 @@ import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active
 import { STAFF_REVIEW_SNOOZE_KEY } from "../pure/app-keys.js";
 import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
-import { cloudUser } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode, monthSettingsUnlocked, setMonthSettingsUnlocked } from "../state/session.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
 import { setStaffReviewTimer, staffReviewTimer } from "../state/render.js";
-import { managerPreviewStaffMode, monthSettingsUnlocked, setMonthSettingsUnlocked } from "../state/undo-auth-admin.js";
-import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isManagerSessionActive } from "../core/manager-guard.js";
 import { renderStaffSettingsView, renderSummaryPopupContent } from "./07-summary-settings-views.js";
 import { mustEl } from "../core/dom.js";
 

@@ -1,6 +1,6 @@
 // Tiện ích nhẹ của nhóm báo cáo nằm ở Core để màn hình chính, tính toán ngày và đồng bộ Cloud
 // không cần tải sớm chunk-reports.js (~400KB).
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
 import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
@@ -12,7 +12,7 @@ import { buildCkItemIdMap, ckItemBaseId } from "../pure/ckdv-merge.js";
 import { sanitizeBankDeps, sanitizeCardClaimList, sanitizeCkClaimList } from "../pure/data-sanitize.js";
 import { fmt, vnClockOf } from "../pure/format-vn.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
-import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
+import { managerPreviewStaffMode } from "../state/session.js";
 
 /** @param {number} dayNum */
 export function getHd098Store(dayNum) {

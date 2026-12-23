@@ -1,5 +1,5 @@
 // Phần 2 của 04-data-mutations.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { getCloudNowMs } from "../cloud-sync/01-cloud-config-core.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -12,15 +12,14 @@ import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { renderTabs } from "../render-views/02-render-views.js";
-import { cloudUser } from "../state/cloud-sync.js";
+import { cloudUser } from "../state/session.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { deferRenderForBtn, pendingFocusFid, setDeferRenderForBtn, setPendingFocusFid } from "../state/data-mutations.js";
-import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
-import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
-import { isRegionManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
-import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
-import { maybeTriggerAutoEodOnLock } from "../undo-auth-admin/08-manager-shortcuts-approvals.js";
+import { pushUndoState } from "../undo/01-undo-redo.js";
+import { addDayActivityLog } from "../core/activity-log.js";
+import { auditLog } from "../core/audit-log.js";
+import { blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
+import { maybeTriggerAutoEodOnLock } from "../notify/10-end-of-day-report.js";
 import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, openPreLockGuardModal } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 

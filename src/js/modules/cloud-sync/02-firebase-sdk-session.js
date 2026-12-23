@@ -6,10 +6,11 @@ import { toroiApi } from "../core/toroi-bridge.js";
 import { getAuthConfig } from "../app-lock/05-file-password.js";
 import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
 import { CLOUD_SHARED_MACHINE_KEY, FIREBASE_SDK_VER } from "../pure/app-keys.js";
-import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, cloudUser, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
-import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
-import { isReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js";
+import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
+import { cloudUser } from "../state/session.js";
+import { getManagerEmailsList } from "../session/02-manager-emails.js";
+import { isReportRowsLocked } from "../session/07-act-as-staff.js";
+import { getGatewayPublicConfig } from "../notify/09-gateway-notify.js";
 import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 /**
