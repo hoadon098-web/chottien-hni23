@@ -98,7 +98,7 @@ export const SPLIT_DIFF_ERR_FROM = 100000;
  */
 export function getSplitDiffLevel(diffBM, diffDV, remDenoms) {
   const bm = Number(diffBM) || 0, dv = Number(diffDV) || 0;
-  const remAmt = (remDenoms || []).reduce((s, x, i) => s + Math.abs(Number(x) || 0) * DENOMS[i], 0);
+  const remAmt = (Array.isArray(remDenoms) ? remDenoms : []).reduce((s, x, i) => s + Math.abs(Number(x) || 0) * (DENOMS[i] || 0), 0);
   const amount = Math.max(Math.abs(bm), Math.abs(dv), Math.abs(bm + dv), remAmt);
   return { amount, level: amount >= SPLIT_DIFF_ERR_FROM ? "err" : (amount > SPLIT_DIFF_WARN_OVER ? "warn" : "ok") };
 }
