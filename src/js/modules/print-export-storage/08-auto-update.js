@@ -104,7 +104,7 @@ export function updateFolderStatusBar(text) {
         ? `🖥️ LOCAL SERVER đang chạy — Tự động lưu dữ liệu & mật khẩu vào [${SYNC_DATA_FILENAME}]`
         : (syncedDirHandle
             ? `📁 Đang kết nối thư mục [${syncedDirHandle.name}] — Tự động lưu dữ liệu & mật khẩu`
-            : `💽 Đang gắn file Local [${syncedFileHandle.name}] — Tự động lưu dữ liệu & mật khẩu`)
+            : `💽 Đang gắn file Local [${syncedFileHandle?.name || ""}] — Tự động lưu dữ liệu & mật khẩu`)
     );
     let actHtml = "";
     if (pendingDirHandle) {

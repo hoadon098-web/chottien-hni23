@@ -52,7 +52,7 @@ export function renderApp() {
     if (isStaffCloudAccount()) closeMgrReceiptModal();
     else renderMgrReceiptModal();
   }
-  try { applySoftUiPolish(app); } catch (e) { swallow(e, "02-render-views:423"); }
+  try { if (app) applySoftUiPolish(app); } catch (e) { swallow(e, "02-render-views:423"); }
   try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:424"); }
   try { scheduleMonthStaffReview(); } catch (e) { swallow(e, "02-render-views:425"); }
 }

@@ -21,6 +21,7 @@ import { setStaffReviewTimer, staffReviewTimer } from "../state/render.js";
 import { managerPreviewStaffMode, monthSettingsUnlocked, setMonthSettingsUnlocked } from "../state/undo-auth-admin.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
 import { renderStaffSettingsView, renderSummaryPopupContent } from "./07-summary-settings-views.js";
+import { mustEl } from "../core/dom.js";
 
 export function unlockMonthSettingsEdit() {
   requireStaffPwForCloud(`Mở khóa chỉnh sửa Cài đặt đầu tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}`, () => {
@@ -50,7 +51,7 @@ export function renderMonthSettingsView() {
       </div>
       <div class="pw-field-group u-mb-0">
         <label>Ngày nghỉ lễ trong tháng (cách nhau dấu phẩy):</label>
-        <input type="text" class="${cls}" ${dis} value="${escXml(m.holidays.join(', '))}" placeholder="VD: 1, 2, 30" data-act-change="updHolidays(this.value)" />
+        <input type="text" class="${cls}" ${dis} value="${escXml((m.holidays || []).join(', '))}" placeholder="VD: 1, 2, 30" data-act-change="updHolidays(this.value)" />
       </div>
       <div class="pw-field-group u-mb-0">
         <label>Tồn tháng trước ERP:</label>
@@ -85,12 +86,12 @@ export function openMonthSettingsModal() {
     staffEl.classList.remove("open");
   }
   renderMonthSettingsContent();
-  document.getElementById("monthSettingsModal").classList.add("open");
+  mustEl("monthSettingsModal").classList.add("open");
   emitSignal("renderTabs");
 }
 export function closeMonthSettingsModal() {
   if (!isManagerSessionActive()) setMonthSettingsUnlocked(false);
-  document.getElementById("monthSettingsModal").classList.remove("open");
+  mustEl("monthSettingsModal").classList.remove("open");
   emitSignal("renderTabs");
 }
 export function openStaffSettingsPopup() {
@@ -98,13 +99,13 @@ export function openStaffSettingsPopup() {
   flushActiveInputBeforeAction();
   const sumEl = document.getElementById("summaryPopupBackdrop");
   if (sumEl) sumEl.classList.remove("open");
-  document.getElementById("staffPopupBackdrop").classList.add("open");
+  mustEl("staffPopupBackdrop").classList.add("open");
   renderStaffPopupContent();
   emitSignal("renderTabs");
 }
 export function closeStaffSettingsPopup() {
   if (!isManagerSessionActive()) setStaffConfigUnlocked(false);
-  document.getElementById("staffPopupBackdrop").classList.remove("open");
+  mustEl("staffPopupBackdrop").classList.remove("open");
   emitSignal("renderTabs");
 }
 export function renderStaffPopupContent() {
@@ -124,12 +125,12 @@ export function openSummaryPopup() {
     if (!isManagerSessionActive()) setStaffConfigUnlocked(false);
     staffEl.classList.remove("open");
   }
-  document.getElementById("summaryPopupBackdrop").classList.add("open");
+  mustEl("summaryPopupBackdrop").classList.add("open");
   renderSummaryPopupContent();
   emitSignal("renderTabs");
 }
 export function closeSummaryPopup() {
-  document.getElementById("summaryPopupBackdrop").classList.remove("open");
+  mustEl("summaryPopupBackdrop").classList.remove("open");
   emitSignal("renderTabs");
 }
 // ==================== SANG THÁNG MỚI — HỎI QUẢN LÝ NHÂN SỰ CÓ THAY ĐỔI KHÔNG ====================
@@ -154,7 +155,7 @@ export function needMonthStaffReview() {
   return true;
 }
 export function scheduleMonthStaffReview() {
-  clearTimeout(staffReviewTimer);
+  clearTimeout(staffReviewTimer || 0);
   const el = document.getElementById("monthStaffReviewModal");
   if (el && el.classList.contains("open") && !needMonthStaffReview()) el.classList.remove("open");
   if (!needMonthStaffReview()) return;

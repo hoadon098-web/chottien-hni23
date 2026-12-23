@@ -24,7 +24,7 @@ import { maybeTriggerAutoEodOnLock } from "../undo-auth-admin/08-manager-shortcu
 import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, openPreLockGuardModal } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function confirmPreLockAndLockDay(dayNum) {
   if (!checkPreLockTargetMk()) return;
   const chkEl = document.getElementById("chkPreLockSendEod");
@@ -39,7 +39,7 @@ export function confirmPreLockAndLockDay(dayNum) {
 }
 /**
  * @param {number} day
- * @param {{ skipPreLockGuard: boolean; sendEodOverride: boolean; preLockWarnCount: number } | { reopenPreLockGuard: boolean }} opts
+ * @param {HniDayLockOpts} opts
  */
 export function toggleDayLock(day, opts) {
   const dayN = parseStrictIntIndex(day);
@@ -73,7 +73,7 @@ export function toggleDayLock(day, opts) {
     pushUndoState((wasLocked ? "Mở khóa" : "Khóa") + ` Ngày ${dayN}`, `meta-${dayN}-locked`, dayN); // hoàn tác chỉ trả cờ khóa của đúng ngày, không đè số NV
     if (!wasLocked) { try { freezeAutoDebtMerge(dNow, calcDay(dayN)); } catch (e) { swallow(e, "04-data-mutations:506"); } }
     dNow.locked = !wasLocked;
-    const warnNote = (!wasLocked && o.preLockWarnCount > 0) ? ` (bỏ qua ${o.preLockWarnCount} cảnh báo kiểm tra sổ)` : "";
+    const warnNote = (!wasLocked && (o.preLockWarnCount || 0) > 0) ? ` (bỏ qua ${o.preLockWarnCount} cảnh báo kiểm tra sổ)` : "";
     addDayActivityLog(dayN, wasLocked ? "🔓 Mở khóa chỉnh sửa ngày đã chốt" : `🔒 Khóa sổ ngày${warnNote}`);
     if (!wasLocked) { try { auditLog("Khóa sổ ngày", `Ngày ${dayN}/${currentMonth}/${currentYear}${warnNote}`); } catch (e) { swallow(e, "04-data-mutations:510"); } } // V8.3.1 (mở khóa đã có nhật ký riêng)
     saveDB(`${targetMk}/day/${dayN}`);

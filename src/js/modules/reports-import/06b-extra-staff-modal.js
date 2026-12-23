@@ -20,6 +20,7 @@ import { chkPrefGet } from "../undo-auth-admin/02-display-login-name.js";
 import { hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
 import { closeManagerReconcileModal, hasAnyExistingDataForReportType, notifyManagerReconcileModalResolved, openManagerReconcileModal } from "./06-import-commit.js";
 import { commitImportPayload } from "./17-import-commit-rows-p2.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {HniImportPayload} payload */
 export function openExtraStaffModal(payload) {
@@ -115,15 +116,15 @@ export function openExtraStaffModal(payload) {
   const chkDayOnly = document.getElementById("chkReplaceNameDayOnly");
   if (chkDayOnly) chkDayOnly.checked = chkPrefGet("chkReplaceNameDayOnly", true);
 
-  const chkSave = document.getElementById("chkSaveExtraToConfig");
-  const lockNote = document.getElementById("extraStaffLockNote");
+  const chkSave = mustEl("chkSaveExtraToConfig");
+  const lockNote = mustEl("extraStaffLockNote");
   const lockedCfg = isStaffCloudAccount() || (isStaffProtected() && !staffConfigUnlocked && !hasFullManagerPrivilege());
   chkSave.checked = false;
   chkSave.disabled = lockedCfg;
   try { const lb = chkSave.closest("label"); if (lb) lb.style.display = isStaffCloudAccount() ? "none" : ""; } catch (e) { swallow(e, "06-import-commit:572"); } // NV không thấy ô lưu Nhân sự cả tháng (Rules cũng chặn NV ghi)
   lockNote.style.display = lockedCfg ? "inline" : "none";
 
-  document.getElementById("extraStaffModal").classList.add("open");
+  mustEl("extraStaffModal").classList.add("open");
 }
 export function waitForExtraStaffModalResolution() {
   return /** @type {Promise<void>} */ (new Promise(resolve => {
@@ -139,7 +140,7 @@ export function notifyExtraStaffModalResolved() {
 export function closeExtraStaffModal() {
   if (pendingImportState) setLastUploadCommitOutcome("cancelled");
   setPendingImportState(null);
-  document.getElementById("extraStaffModal").classList.remove("open");
+  mustEl("extraStaffModal").classList.remove("open");
   notifyExtraStaffModalResolved();
 }
 /** @param {boolean} includeChecked */
@@ -172,7 +173,7 @@ export async function confirmExtraStaffImport(includeChecked) {
       selectedExtras.push({ ...u, targetSlot, customShortName });
     });
   }
-  const saveCfg = includeChecked && document.getElementById("chkSaveExtraToConfig").checked;
+  const saveCfg = includeChecked && mustEl("chkSaveExtraToConfig").checked;
   // chặn 2 người mới vào CÙNG 1 cột cả khi chỉ gán riêng ngày (trước đây chỉ chặn khi lưu cả tháng:
   // số của 2 người bị cộng chung 1 cột và chỉ còn tên người sau).
   if (!saveCfg && selectedExtras.length) {
@@ -229,7 +230,7 @@ export async function confirmExtraStaffImport(includeChecked) {
   }
   const replaceDayOnly = includeChecked && (document.getElementById("chkReplaceNameDayOnly")?.checked !== false);
   setPendingImportState(null);
-  document.getElementById("extraStaffModal").classList.remove("open");
+  mustEl("extraStaffModal").classList.remove("open");
   routeManagerImportOrReconcile(payload, selectedExtras, saveCfg, replaceDayOnly);
   notifyExtraStaffModalResolved();
 }
@@ -292,7 +293,7 @@ export function applyManagerReconcileSelection() {
     r && (r.status !== "ok" || r.missingCardDetail) && !selectedSlots.includes(r.sIdx)
   );
   setPendingManagerReconcileState(null);
-  document.getElementById("managerReconcileModal").classList.remove("open");
+  mustEl("managerReconcileModal").classList.remove("open");
   commitImportPayload(st.payload, st.selectedExtras, st.saveExtraToConfig, st.replaceDayOnlyNames, selectedSlots, {
     okModalSlots,
     hasUncheckedDiffs

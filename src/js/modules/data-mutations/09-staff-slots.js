@@ -230,7 +230,7 @@ export function readStaffSlotDay(id) {
   const v = parseInt(String(el ? el.value : "").trim(), 10);
   return (Number.isInteger(v) && v >= 1 && v <= 31) ? v : 0;
 }
-/** @param {number} [idx] */
+/** @param {number} idx */
 export async function submitStaffSlotSwap(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
@@ -263,7 +263,7 @@ export async function submitStaffSlotSwap(idx) {
   openStaffSlotModal(idxN);
   uiAlert(`✅ Từ ngày ${fromDay}, STT ${idxN + 1} là ${res.newName}. ${res.kept.length} ngày trước đó vẫn ghi ${res.oldName}.${cloudUser ? "\n\nNếu dùng Cloud: vào Cấu hình & Phân quyền gán tài khoản cho người mới và khóa tài khoản người cũ." : ""}`);
 }
-/** @param {number} [idx] */
+/** @param {number} idx */
 export async function submitStaffSlotLeave(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
@@ -282,7 +282,7 @@ export async function submitStaffSlotLeave(idx) {
   openStaffSlotModal(idxN);
   uiAlert(`✅ ${res.oldName} nghỉ từ ngày ${fromDay}. ${res.kept.length} ngày trước đó vẫn ghi ${res.oldName}.`);
 }
-/** @param {number} [idx] */
+/** @param {number} idx */
 export async function undoLatestStaffSwap(idx) {
   const idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;

@@ -292,7 +292,7 @@ export function renderDayManagerBottomHtml(dv) {
       <div class="grid-2">
         ${renderMBDepositSlip({
           kind: "bm",
-          dateStr: getDebtMergeSlipDateStr(dv.c),
+          dateStr: getDebtMergeSlipDateStr(dv.c) || "",
           splitArr: dv.c.splitBM,
           sumAmount: dv.c.sumSplitBM,
           targetAmount: dv.c.splitTargetBM,
@@ -304,7 +304,7 @@ export function renderDayManagerBottomHtml(dv) {
         })}
         ${renderMBDepositSlip({
           kind: "dv",
-          dateStr: getDebtMergeSlipDateStr(dv.c),
+          dateStr: getDebtMergeSlipDateStr(dv.c) || "",
           splitArr: dv.c.splitDV,
           sumAmount: dv.c.sumSplitDV,
           targetAmount: dv.c.splitTargetDV,

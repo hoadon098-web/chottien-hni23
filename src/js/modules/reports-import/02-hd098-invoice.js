@@ -145,7 +145,7 @@ export function downloadHd098Rows(rows, dayNum) {
   showQuickToast(`📄 Đã tải Hóa đơn 098 ngày ${hd098DayTag(dayNum)} — sẵn sàng up lên hệ thống!`);
 }
 
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function downloadHd098ForDay(dayNum) {
   if (blockIfStaffCloudAccount("Tải Hóa đơn 098")) return;
   const h = getHd098Store(dayNum);
@@ -286,20 +286,20 @@ export function downloadHd098Excel() {
   downloadHd098Rows(hd098State.rows, hd098ModalDay);
 }
 
-/** @param {DragEvent} [e] */
+/** @param {DragEvent} e */
 export function hd098DragOver(e) {
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
   e.preventDefault(); e.stopPropagation();
   e.dataTransfer.dropEffect = "copy";
   document.getElementById("hd098DropZone")?.classList.add("is-dragover");
 }
-/** @param {FocusEvent} [e] */
+/** @param {FocusEvent} e */
 export function hd098DragLeave(e) {
   const m = document.getElementById("hd098Modal");
   if (m && e.relatedTarget && m.contains(/** @type {Node} */ (e.relatedTarget))) return;
   document.getElementById("hd098DropZone")?.classList.remove("is-dragover");
 }
-/** @param {DragEvent} [e] */
+/** @param {DragEvent} e */
 export function hd098Drop(e) {
   if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
   e.preventDefault(); e.stopPropagation();

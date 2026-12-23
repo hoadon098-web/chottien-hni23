@@ -9,7 +9,7 @@
       color: #92400e;
     }
     tr.row-group-summary:hover td {
-      background-color: #fef3c7 !important;
+      background-color: #fef3c7;
     }
     .btn-toggle-group {
       background: #ffffff;

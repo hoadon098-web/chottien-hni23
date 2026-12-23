@@ -4,6 +4,17 @@ import { hasOwn } from "./data-sanitize.js";
 import { isValidErpHashToken } from "./erp-hash.js";
 
 /**
+ * V23.5: STT nhân viên (0..8) của một khoản, -1 khi chưa gán. Dùng thay cho so sánh thẳng `x.assignedStaffIdx >= 0`:
+ * trong JavaScript `null >= 0` là đúng và Number(null) là 0, nên khoản chưa gán từng có thể bị tính cho STT 1.
+ * @param {unknown} v @returns {number}
+ */
+export function slotOf(v) {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean") return -1;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 8 ? n : -1;
+}
+
+/**
  * Nhân viên thực tế của ô sIdx trong ngày dayNum (cấu hình tháng + đổi người trong ngày).
  * @param {any} m tháng (HniMonth, có thể thiếu trường)
  * @param {number|string} dayNum

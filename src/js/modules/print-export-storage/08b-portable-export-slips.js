@@ -9,7 +9,7 @@ import { DEFAULT_HNI23_FULL_ADDR } from "../pure/deposit-split.js";
 export function buildCleanPortableHTMLString(snap, cloudCfgOverride) {
   const safeJson = JSON.stringify(snap).replace(/<\//g, "<\\/");
   const clone = /** @type {HTMLElement} */ (document.documentElement.cloneNode(true));
-  /** @param {string} sel @returns {HTMLInputElement} */
+  /** @param {string} sel @returns {HTMLInputElement | null} */
   const q = (sel) => clone.querySelector(sel);
   /** @param {string} sel @param {string} v */
   const setVal = (sel, v) => {

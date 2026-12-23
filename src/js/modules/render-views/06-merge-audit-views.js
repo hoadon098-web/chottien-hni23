@@ -97,10 +97,10 @@ export function renderMergeView() {
   avail = removeDepositedFromPool(avail, nopDaySum);
 
   const splitBM = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9)
-    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM[i]))
+    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM?.[i]))
     : autoSplit(avail, targetBM);
   const splitDV = (Array.isArray(m.mergeSplitDV) && m.mergeSplitDV.length === 9)
-    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitDV[i]))
+    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitDV?.[i]))
     : avail.map((v, i) => clampDenomQty(v - splitBM[i]));
   const rem = avail.map((v, i) => v - splitBM[i] - splitDV[i]);
   const sumBM = splitBM.reduce((s, c, i) => s + c * DENOMS[i], 0);

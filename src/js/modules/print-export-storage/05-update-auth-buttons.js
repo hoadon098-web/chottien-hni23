@@ -12,8 +12,9 @@ import { updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff-p2.js
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, openPwModalVerified, recordPwFail, resetPwFail, todayDDMM } from "./05-file-password.js";
 import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
+import { mustEl } from "../core/dom.js";
 
-/** @param {{ salt: string; hash: string; hint: unknown; idleMinutes: number; dailyMode: boolean }} cfg */
+/** @param {{ salt: string; hash: string; hint: unknown; idleMinutes: number; dailyMode: boolean } | null} cfg */
 export function saveAuthConfig(cfg) {
   setCachedAuthConfig(cfg || null);
   if (!cfg) lsRemove(AUTH_STORAGE_KEY);
@@ -54,7 +55,7 @@ export function verifyPasswordHash(pw, salt, storedHash) {
 export function verifyAppPassword(pw, cfg) {
   if (!cfg || !cfg.hash) return false;
   if (isDailyPwMode(cfg)) return timingSafeEqual(String(pw || "").trim(), todayDDMM());
-  return verifyPasswordHash(pw, cfg.salt, cfg.hash);
+  return verifyPasswordHash(pw, String(cfg.salt), cfg.hash);
 }
 
 export function updateAuthButtons() {
@@ -82,14 +83,14 @@ export function openPwModal() {
 export async function removePassword() {
   const cfg = getAuthConfig();
   if (!cfg || !cfg.hash) return;
-  const msgEl = document.getElementById("pwModalMsg");
+  const msgEl = mustEl("pwModalMsg");
   msgEl.style.color = "#b91c1c";
   const waitSec = checkPwRateLimit("app_pw");
   if (waitSec > 0) {
     msgEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
     return;
   }
-  const oldPw = document.getElementById("pwOldInput").value;
+  const oldPw = mustEl("pwOldInput").value;
   if (!verifyAppPassword(oldPw, cfg)) {
     const failSt = recordPwFail("app_pw");
     msgEl.textContent = failSt.locked

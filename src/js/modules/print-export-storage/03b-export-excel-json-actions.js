@@ -47,7 +47,7 @@ export function exportExcelOfflineVerified() {
     const d = m.days[i];
     const ckManual = (d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);
     const hasCkRep = !!(d.ckDvReport && typeof d.ckDvReport.total === "number");
-    const ckRepTotal = hasCkRep ? d.ckDvReport.total : 0;
+    const ckRepTotal = hasCkRep ? (d.ckDvReport?.total || 0) : 0;
     const ckDiff = hasCkRep ? (ckManual - ckRepTotal) : 0;
     let spStatus = "";
     if (hasOwn(auditCarriedMap, String(i))) {
@@ -140,7 +140,7 @@ export function exportExcelOfflineVerified() {
   const content = "\uFEFF" + xml;
   if (syncedDirHandle) {
     writeTextToSyncedFolder(fileName, content)
-      .then(() => uiAlert(`Đã xuất Excel trực tiếp vào thư mục [${syncedDirHandle.name}]:\n${fileName}`))
+      .then(() => uiAlert(`Đã xuất Excel trực tiếp vào thư mục [${syncedDirHandle?.name || ""}]:\n${fileName}`))
       .catch(() => downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8"));
   } else {
     downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8");

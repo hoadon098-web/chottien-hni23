@@ -24,6 +24,7 @@ import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overl
 import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { renderCardPickModal } from "./11-card-claims-p2.js";
 import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
+import { mustEl } from "../core/dom.js";
 
 /**
  * @param {number} dayNum
@@ -40,12 +41,12 @@ export function openCardDetailModal(dayNum, key, staffIdx, presetQuery) {
   const sEl = document.getElementById("cardDetailSearch");
   if (sEl) sEl.value = presetQuery || "";
   renderCardDetailModal();
-  document.getElementById("cardDetailModal").classList.add("open");
+  mustEl("cardDetailModal").classList.add("open");
 }
 
 export function closeCardDetailModal() {
   setActiveCardDetailCtx(null);
-  document.getElementById("cardDetailModal").classList.remove("open");
+  mustEl("cardDetailModal").classList.remove("open");
 }
 
 export function debouncedRenderCardDetailModal() {
@@ -85,8 +86,8 @@ export function renderCardDetailModal() {
     : allStaffItems;
   const sumItems = allStaffItems.reduce((s, it) => s + (Number(it.amount) || 0), 0);
 
-  document.getElementById("cardDetailTitle").textContent = `📋 Chi tiết ${label} — ${staffName} (Ngày ${dayNum}/${currentMonth})`;
-  document.getElementById("cardDetailSub").textContent = isStaffCloudAccount()
+  mustEl("cardDetailTitle").textContent = `📋 Chi tiết ${label} — ${staffName} (Ngày ${dayNum}/${currentMonth})`;
+  mustEl("cardDetailSub").textContent = isStaffCloudAccount()
     ? "🛡️ Chế độ Nhân viên quầy (chỉ xem). Khoản do NV khác lên hộ cho bạn: bấm nút [🔎 Khoản thẻ NV khác lên hộ] ở dòng Tổng thanh toán thẻ để xin nhận."
     : (isDayLocked(dayNum)
         ? "🔒 Ngày này đang khóa chỉnh sửa (chỉ xem). Mở khóa ngày để chuyển khoản sang nhân viên khác."

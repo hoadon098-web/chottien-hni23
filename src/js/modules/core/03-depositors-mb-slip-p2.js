@@ -8,7 +8,7 @@ import { renderMbSlipPrintPage } from "./03-render-depositor-selector-bar.js";
 import { swallow } from "./diag.js";
 import { escXml } from "./ui-toast.js";
 
-/** @param {string} key */
+/** @param {string | null} key */
 export function toggleSecCollapse(key) {
   if (key !== "sec2" && key !== "sec3") return;
   const st = getSecCollapseState();

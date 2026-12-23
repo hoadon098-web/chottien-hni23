@@ -75,7 +75,7 @@ export function persistDbToLocalStorage() {
 }
 export function loadDB() {
   try {
-    const parsed = JSON.parse(lsGet(STORAGE_KEY));
+    const parsed = JSON.parse(lsGet(STORAGE_KEY) || "null");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.__idbPrimary) return {};
     return parsed;
   } catch {
@@ -209,7 +209,7 @@ export function getInheritedTemplateForNewMonth(mk) {
   };
 }
 
-/** @param {string} msg @param {string} [where] @param {string} [stack] */
+/** @param {string} msg @param {string} where @param {string} stack */
 export function recordClientError(msg, where, stack) {
   try {
     const m = String(msg == null ? "" : msg).replace(/\s+/g, " ").trim().slice(0, 300);

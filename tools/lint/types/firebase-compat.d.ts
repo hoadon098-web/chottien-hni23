@@ -64,12 +64,12 @@ interface FbUser {
   readonly uid: string;
   readonly email: string | null;
   getIdToken(forceRefresh?: boolean): Promise<string>;
-  getIdTokenResult?(forceRefresh?: boolean): Promise<{ claims: Record<string, FbJson>; token: string; authTime: string }>;
+  getIdTokenResult(forceRefresh?: boolean): Promise<{ claims: Record<string, FbJson>; token: string; authTime: string }>;
   reauthenticateWithCredential(credential: FbJson): Promise<FbUserCredential>;
   updatePassword(newPassword: string): Promise<void>;
 }
 
-interface FbUserCredential { user: FbUser | null }
+interface FbUserCredential { user: FbUser }
 
 interface FbAuth {
   readonly currentUser: FbUser | null;

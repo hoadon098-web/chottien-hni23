@@ -24,7 +24,7 @@ import { vnDateParts } from "../pure/format-vn.js";
 import { buildMonthClearUpdates, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { renderTabs } from "../render-views/02-render-views.js";
-import { cloudConnected, cloudForceOverwriteKeys, cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { cloudConnected, cloudForceOverwriteKeys, cloudUser, fbAuth, fbDb, needUser, needAuthUser } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentMonth, currentYear, db } from "../state/core.js";
 import { resetMonthMode, setResetMonthMode } from "../state/print-export-storage.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
@@ -42,7 +42,8 @@ import { getStaffAuthConfig } from "./06-is-staff-protected.js";
 import { verifyStaffPasswordHash } from "./06-staff-password.js";
 import { applyFullSnapshot, buildFullSnapshot, markLocalUpdatedAndSync, syncLocalDiskOnly } from "./07-build-full-snapshot.js";
 import { downloadBlobFile, hasMeaningfulData } from "./07-folder-sync-portable.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
+import { mustEl, evEl } from "../core/dom.js";
 
 export function openImportJsonModal() {
   if (blockIfStaffCloudAccount("Khôi phục dữ liệu từ file sao lưu (.json)")) return;
@@ -168,10 +169,10 @@ export function processJsonFileObject(file) {
   };
   reader.readAsText(file, "UTF-8");
 }
-/** @param {Event} [e] */
+/** @param {Event} e */
 export function importJSON(e) {
   const file = /** @type {HTMLInputElement} */ (e.target).files?.[0];
-  e.target.value = "";
+  evEl(e).value = "";
   if (!file) return;
   processJsonFileObject(file);
 }
@@ -186,28 +187,28 @@ export function resetCurrentMonth() {
   setResetMonthMode(cloudOn ? "firebase" : ((staffCfg && staffCfg.hash) ? "staff" : "none"));
   if (resetMonthMode === "none") { uiAlert("🔒 Xóa toàn bộ tháng cần mật khẩu.\nMáy này chưa đặt Mật khẩu Nhân sự — hãy vào 🛠️ Tính năng → 👥 Nhân sự đặt mật khẩu trước, rồi xóa lại."); return; }
   setHtml(document.getElementById("resetMonthPwDesc"), resetMonthMode === "firebase"
-    ? `Xóa toàn bộ dữ liệu <strong>Tháng ${currentMonth}/${currentYear}</strong> trên máy này <strong>và trên Cloud cho mọi máy</strong>. Nhập <strong>mật khẩu đăng nhập</strong> của tài khoản Admin <strong>${escXml(displayLoginName(cloudUser.email))}</strong> để xác nhận:`
+    ? `Xóa toàn bộ dữ liệu <strong>Tháng ${currentMonth}/${currentYear}</strong> trên máy này <strong>và trên Cloud cho mọi máy</strong>. Nhập <strong>mật khẩu đăng nhập</strong> của tài khoản Admin <strong>${escXml(displayLoginName(needUser().email))}</strong> để xác nhận:`
     : `Bạn đang yêu cầu xóa toàn bộ dữ liệu <strong>Tháng ${currentMonth}/${currentYear}</strong>. Nhập <strong>Mật khẩu Nhân sự</strong> để xác nhận:`);
-  document.getElementById("resetMonthPwInput").value = "";
-  document.getElementById("resetMonthPwErr").textContent = "";
-  document.getElementById("resetMonthPwHint").textContent = (resetMonthMode === "staff" && staffCfg.hint) ? ("Gợi ý: " + staffCfg.hint) : "";
-  document.getElementById("resetMonthPwModal").classList.add("open");
-  setTimeout(() => document.getElementById("resetMonthPwInput").focus(), 50);
+  mustEl("resetMonthPwInput").value = "";
+  mustEl("resetMonthPwErr").textContent = "";
+  mustEl("resetMonthPwHint").textContent = (resetMonthMode === "staff" && staffCfg.hint) ? ("Gợi ý: " + staffCfg.hint) : "";
+  mustEl("resetMonthPwModal").classList.add("open");
+  setTimeout(() => mustEl("resetMonthPwInput").focus(), 50);
 }
 export function closeResetMonthPwModal() {
-  document.getElementById("resetMonthPwModal").classList.remove("open");
+  mustEl("resetMonthPwModal").classList.remove("open");
 }
 export async function submitResetMonthPw() {
   const waitSec = checkPwRateLimit("reset_month_pw");
-  const errEl = document.getElementById("resetMonthPwErr");
+  const errEl = mustEl("resetMonthPwErr");
   if (waitSec > 0) { errEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây!`; return; }
-  const entered = document.getElementById("resetMonthPwInput").value;
+  const entered = mustEl("resetMonthPwInput").value;
   let ok = false;
   if (resetMonthMode === "firebase") {
     errEl.textContent = "⏳ Đang kiểm tra mật khẩu...";
     try {
-      const u = fbAuth && fbAuth.currentUser;
-      const cred = firebaseSdk().auth.EmailAuthProvider.credential(u.email, entered);
+      const u = needAuthUser();
+      const cred = needSdk().auth.EmailAuthProvider.credential(u.email || "", entered);
       await u.reauthenticateWithCredential(cred);
       ok = true;
     } catch (err) { ok = false; }
@@ -218,7 +219,7 @@ export async function submitResetMonthPw() {
   if (!ok) {
     const f = recordPwFail("reset_month_pw");
     errEl.textContent = f.locked ? "🔒 Nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!" : `✖ Mật khẩu không đúng (còn ${f.failsLeft} lần thử)! Không xóa gì.`;
-    document.getElementById("resetMonthPwInput").select();
+    mustEl("resetMonthPwInput").select();
     return;
   }
   resetPwFail("reset_month_pw");

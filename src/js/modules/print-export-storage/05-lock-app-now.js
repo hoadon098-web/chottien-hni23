@@ -10,6 +10,7 @@ import { lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-
 import { lockManagerSessionNow } from "../undo-auth-admin/07-lock-manager-session-now.js";
 import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, recordPwFail, resetPwFail } from "./05-file-password.js";
 import { saveAuthConfig, updateAuthButtons, verifyAppPassword } from "./05-update-auth-buttons.js";
+import { mustEl } from "../core/dom.js";
 
 // ổ khóa động — đóng lại rồi mới khóa màn hình
 export function lockAppNowAnimated() {
@@ -45,9 +46,9 @@ export function lockAppNow() {
   document.body.classList.remove("app-just-unlocked");
   document.body.classList.add("app-locked");
   resetPwFieldAndEye("unlockPwInput");
-  document.getElementById("unlockErr").textContent = "";
-  document.getElementById("unlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
-  setTimeout(() => document.getElementById("unlockPwInput").focus(), 60);
+  mustEl("unlockErr").textContent = "";
+  mustEl("unlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
+  setTimeout(() => mustEl("unlockPwInput").focus(), 60);
 }
 
 export function submitUnlock() {
@@ -59,17 +60,17 @@ export function submitUnlock() {
   }
   const waitSec = checkPwRateLimit("app_unlock");
   if (waitSec > 0) {
-    document.getElementById("unlockErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
+    mustEl("unlockErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
     return;
   }
-  const entered = document.getElementById("unlockPwInput").value;
+  const entered = mustEl("unlockPwInput").value;
   if (verifyAppPassword(entered, cfg)) {
     resetPwFail("app_unlock");
     setIsUnlockingAnim(true);
     const screen = document.getElementById("lockScreen");
     const iconEl = document.getElementById("lockIcon");
     const btnEl = document.getElementById("unlockBtn");
-    document.getElementById("unlockErr").textContent = "";
+    mustEl("unlockErr").textContent = "";
     if (iconEl) iconEl.textContent = "🔓";
     if (btnEl) btnEl.textContent = "✓ Mở khóa thành công!";
     if (screen) screen.classList.add("unlocking");
@@ -93,10 +94,10 @@ export function submitUnlock() {
       card.classList.add("shake");
     }
     const failSt = recordPwFail("app_unlock");
-    document.getElementById("unlockErr").textContent = failSt.locked
+    mustEl("unlockErr").textContent = failSt.locked
       ? "🔒 Đã nhập sai 5 lần liên tiếp — tạm khóa mở file trong 30 giây!"
       : `✖ Mật khẩu không đúng (còn ${failSt.failsLeft} lần thử). Vui lòng thử lại!`;
-    document.getElementById("unlockPwInput").select();
+    mustEl("unlockPwInput").select();
   }
 }
 
@@ -119,7 +120,7 @@ export function resetIdleTimer(ev) {
 export function savePasswordSettings() {
   const cfg = getAuthConfig();
   const hasPw = !!(cfg && cfg.hash);
-  const msgEl = document.getElementById("pwModalMsg");
+  const msgEl = mustEl("pwModalMsg");
   msgEl.style.color = "#b91c1c";
 
   if (hasPw) {
@@ -128,7 +129,7 @@ export function savePasswordSettings() {
       msgEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
       return;
     }
-    const oldPw = document.getElementById("pwOldInput").value;
+    const oldPw = mustEl("pwOldInput").value;
     if (!verifyAppPassword(oldPw, cfg)) {
       const failSt = recordPwFail("app_pw");
       msgEl.textContent = failSt.locked
@@ -139,10 +140,10 @@ export function savePasswordSettings() {
     resetPwFail("app_pw");
   }
 
-  const newPw = document.getElementById("pwNewInput").value;
-  const confirmPw = document.getElementById("pwConfirmInput").value;
-  const hint = document.getElementById("pwHintInput").value.trim();
-  const idleMinutes = parseInt(document.getElementById("pwIdleSelect").value, 10) || 0;
+  const newPw = mustEl("pwNewInput").value;
+  const confirmPw = mustEl("pwConfirmInput").value;
+  const hint = mustEl("pwHintInput").value.trim();
+  const idleMinutes = parseInt(mustEl("pwIdleSelect").value, 10) || 0;
   const dailyEl = document.getElementById("pwDailyChk");
   const dailyMode = dailyEl ? !!dailyEl.checked : true;
 

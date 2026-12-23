@@ -6,6 +6,7 @@
 //   B. Hằng số cấu hình viết HOA (BM_ROWS, CARD_RULES, ...) không bị sửa ở đâu cả (lõi thuần dựa vào điều này).
 //   C. Mọi biến trạng thái nằm trong kho module (src/js/modules/state/<nhóm>.js), chỉ đổi qua hàm setX.
 //      Hàm setX của nhóm G chỉ được gọi trong nhóm G, trừ các hàm có trong PUBLIC_STATE_SETTERS (cửa công khai).
+//      (V23.5) Hàm needX chỉ đọc (ném lỗi khi chưa kết nối) thì nhóm nào cũng gọi được, nhưng không được đổi biến.
 //   G. Không module nào dùng globalThis (V18.0: hết cầu nối). Phần ngoài khối module (nút bấm HTML, công cụ tờ rơi,
 //      E2E) chỉ gọi app qua window.HNI — modules/app-api.js phải khớp đúng các tên HNI.x đang được dùng
 //      (sinh lại bằng: node tools/lint/gen-app-api.mjs). Chỉ main.js được gắn window.HNI.
@@ -18,6 +19,7 @@
 //      00-store-switch-guard.js). Dữ liệu dùng chung giữa module → kho trạng thái (luật C); công cụ tờ rơi → core/toroi-bridge.js.
 //   J. (V21.4, V22.1) Không có vòng import nào và không còn cổng gọi ngược (core/ports.js đã bỏ). Tầng dưới báo tầng trên
 //      chỉ qua tín hiệu core/signals.js: tên tín hiệu phải nằm trong danh sách SignalName, mỗi tín hiệu phát ra phải có hàm nghe.
+//   K. (V23.5) mustEl("id") (core/dom.js) ném lỗi khi thiếu phần tử, nên id viết thẳng phải có thật trong HTML của app.
 //   E. (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, import). Không file JS nào trong
 //      src/js hay worker/src quá 450 dòng code; file mới tối đa 400, file cũ dài hơn 400 chỉ được ngắn đi
 //      (architecture-baseline.json, mục "files").
@@ -140,7 +142,14 @@ for (const m of modules.filter(x => path.dirname(x.abs) === STATE_DIR)) {
   const group = STATE_MODULE_GROUP[path.basename(m.abs)];
   if (!group) { errors.push(`[C] ${m.rel}: kho trạng thái chưa gắn nhóm trong STATE_MODULE_GROUP`); continue; }
   for (const e of exportsOf(m.ast)) {
-    if (e.kind === "fn") setterGroup.set(e.name, group);
+    if (e.kind === "fn" && /^need[A-Z]/.test(e.name)) {
+      // needX: cửa CHỈ ĐỌC (ném lỗi rõ nghĩa khi chưa có kết nối) — mọi nhóm được gọi, nhưng không được đổi biến trạng thái.
+      const own = localNames(e.node);
+      estraverse.traverse(e.node.body, { enter(n) {
+        const t = n.type === "AssignmentExpression" ? n.left : (n.type === "UpdateExpression" ? n.argument : null);
+        if (t && t.type === "Identifier" && !own.has(t.name)) errors.push(`[C] ${m.rel}:${n.loc.start.line} ${e.name}() chỉ được đọc, không được đổi biến ${t.name}`);
+      } });
+    } else if (e.kind === "fn") setterGroup.set(e.name, group);
     else if (e.kind === "let") stateVarCount++;
     else errors.push(`[C] ${m.rel}: kho trạng thái chỉ chứa export let + hàm set (gặp ${e.kind} ${e.name})`);
   }
@@ -343,6 +352,25 @@ for (const banned of ["modules/core/ports.js", "modules/ports-bind.js"]) {
     }
     for (const [sig, where] of emitted) if (!heard.has(sig)) errors.push(`[J] tín hiệu "${sig}" được phát (${where}) nhưng không module nào onSignal("${sig}", ...)`);
     for (const sig of allowed) if (!emitted.has(sig)) errors.push(`[J] tín hiệu "${sig}" trong SignalName không còn nơi nào phát — hãy xóa khỏi core/signals.js`);
+  }
+}
+
+// ---- K. mustEl("id"): id viết thẳng phải có trong HTML của app (index.template.html, src/html/) hoặc trong chuỗi HTML của module ----
+{
+  const htmlText = [];
+  for (const { rel } of modules) htmlText.push(fs.readFileSync(path.join(JS, rel), "utf8"));
+  const listHtml = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? listHtml(path.join(dir, e.name)) : (e.name.endsWith(".html") ? [path.join(dir, e.name)] : []));
+  for (const f of listHtml(path.join(ROOT, "src"))) htmlText.push(fs.readFileSync(f, "utf8"));
+  const ids = new Set();
+  for (const t of htmlText) for (const x of t.matchAll(/\bid\s*=\s*\\?["']([\w-]+)\\?["']/g)) ids.add(x[1]);
+  for (const { rel, ast } of modules) {
+    estraverse.traverse(ast, { enter(n) {
+      if (n.type !== "CallExpression" || n.callee.type !== "Identifier" || n.callee.name !== "mustEl") return;
+      const lits = [];
+      const collect = (a) => { if (!a) return; if (a.type === "Literal") lits.push(a.value); else if (a.type === "ConditionalExpression") { collect(a.consequent); collect(a.alternate); } };
+      collect(n.arguments[0]);
+      for (const id of lits) if (!ids.has(id)) errors.push(`[K] ${rel}:${n.loc.start.line} mustEl("${id}") nhưng không có phần tử id="${id}" nào trong HTML của app — nút bấm này sẽ báo lỗi`);
+    } });
   }
 }
 

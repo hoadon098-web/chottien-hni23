@@ -29,7 +29,7 @@ export function getActiveStaffSelfEditIdx(optMk, optDayNum) {
   return -1;
 }
 
-/** @param {number} sIdx */
+/** @param {number | undefined} sIdx */
 export function isStaffSelfEditActiveFor(sIdx) {
   return isStaffCloudAccount() && getActiveStaffSelfEditIdx() === Number(sIdx);
 }

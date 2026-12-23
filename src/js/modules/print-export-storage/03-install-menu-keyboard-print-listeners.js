@@ -26,6 +26,7 @@ import { closeDayActionMenus } from "./03-export-excel-json.js";
 import { closePwModal } from "./05-file-password.js";
 import { closeStaffPwModal, closeStaffUnlockModal } from "./06-staff-password.js";
 import { flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
+import { evEl } from "../core/dom.js";
 
 // Gắn bộ nghe click/phím/beforeprint (trước V17.3 chạy ngay khi nạp file; nay gọi từ modules/boot/boot.js, đúng thứ tự cũ).
 export function installMenuKeyboardPrintListeners() {
@@ -34,7 +35,7 @@ export function installMenuKeyboardPrintListeners() {
     if (fWrap && !fWrap.contains(/** @type {Node} */ (e.target))) {
       closeFeatureMenu();
     }
-    if (!e.target.closest(".day-action-dd-wrap")) {
+    if (!evEl(e).closest(".day-action-dd-wrap")) {
       closeDayActionMenus();
     }
   });
@@ -88,7 +89,7 @@ export function installMenuKeyboardPrintListeners() {
         ["cloudSyncModal", closeCloudSyncModal]
       ];
       if (document.getElementById("toRoiOverlay")?.classList.contains("open") && toroiApi()) {
-        toroiApi().close();
+        toroiApi()?.close();
         return;
       }
       const dynOpenModals = Array.from(document.querySelectorAll(".v751-modal.open:not(.v751-locked), .v67-dyn-modal.open"));

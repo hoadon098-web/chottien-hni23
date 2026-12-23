@@ -21,7 +21,7 @@ import { CLOUD_CLIENT_ID, CLOUD_WARN_RATIO, PRUNE_KEEP_RECENT_MONTHS } from "../
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
-import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbDb, needDb, needUser } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
@@ -111,7 +111,7 @@ export async function downloadMonthBackupDirect(mk) {
 }
 
 // Tải file sao lưu CHỈ 1 tháng (lấy bản mới nhất từ Cloud nếu đang đăng nhập)
-/** @param {string} [mk] */
+/** @param {string} mk */
 export function downloadMonthBackup(mk) {
   if (!isValidMonthKey(mk)) return;
   if (blockIfStaffCloudAccount("Tải file sao lưu theo tháng (.json)")) return;
@@ -199,7 +199,7 @@ export async function pruneOldMonthData(mk, opts) {
     try {
       const cfg = getSavedCloudConfig();
       const storeId = getCloudStoreId(cfg);
-      const who = cloudUser.email || "manager";
+      const who = needUser().email || "manager";
       /** @type {Record<string, unknown>} */
       const updates = {};
       const metaObj = extractMonthMetaForCloud(m);
@@ -230,7 +230,7 @@ export async function pruneOldMonthData(mk, opts) {
       }
       updates[`months/${mk}/dayStaff`] = null;
       updates[`months/${mk}/dayShared`] = null;
-      await fbDb.ref(`stores/${storeId}`).update(updates);
+      await needDb().ref(`stores/${storeId}`).update(updates);
       cloudUpdateCommitted = true;
       clearPendingMonthPruneForCloud(mk);
       // Cloud đã nhận bản có mốc slotMergedAt/sharedMergedAt mới -> chép mốc về ngày trên máy để bản máy khớp mốc đồng bộ
@@ -245,7 +245,7 @@ export async function pruneOldMonthData(mk, opts) {
       await syncStaffProjectionsForMonthDays(storeId, mk, metaObj, projDayMap, deletedDks.length ? deletedDks : null, who);
       if (cloudRemoteDayStaffCache[mk]) delete cloudRemoteDayStaffCache[mk];
       if (cloudRemoteDaySharedCache[mk]) delete cloudRemoteDaySharedCache[mk];
-      const newVal = (await fbDb.ref(`stores/${storeId}/months/${mk}`).once("value")).val();
+      const newVal = (await needDb().ref(`stores/${storeId}/months/${mk}`).once("value")).val();
       recordCloudMonthSize(mk, newVal);
       persistCloudBaseMap();
       try { auditLog("Nén gọn tháng cũ", `${mk} • giảm ${fmtBytesVN(savedBytes)} (${prunedDays} ngày)`); } catch (e) { swallow(e, "04-month-backup-storage:243"); }
@@ -282,7 +282,7 @@ export async function pruneOldMonthData(mk, opts) {
   return { ok: true, mk, savedBytes, prunedDays };
 }
 
-/** @param {string} [mk] */
+/** @param {string} mk */
 export function pruneSingleOldMonthUI(mk) {
   if (!isValidMonthKey(mk)) return;
   if (blockIfStaffCloudAccount("Nén gọn báo cáo thô tháng cũ")) return;

@@ -12,7 +12,7 @@ import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-m
 import { CARD_RULES } from "../pure/app-constants.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { ckDvHash12, ckDvSigEx, cleanIdStr, cleanTextCap, parseCkDvPTx } from "../pure/data-sanitize.js";
-import { getDayStaffName } from "../pure/day-staff.js";
+import { getDayStaffName, slotOf } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { clampImportMoneyInt, isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-text.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
@@ -47,7 +47,7 @@ export function commitStaffUploadedReport(payload, m) {
     ? (Math.round(Number(knownSums.erp[myIdx]) || 0) !== 0)
     : (type === "card")
       ? (CARD_RULES.some(r => Math.round(Number(knownSums[r.key][myIdx]) || 0) !== 0) || knownCardItems.some((it) => it.staffIdx === myIdx))
-      : ((Math.round(Number(knownSums.dv098[myIdx]) || 0) !== 0) || (Math.round(Number(knownSums.bank[myIdx]) || 0) !== 0) || knownCcqItems.some((it) => it.hintStaffIdx === myIdx || it.hintStaffIdx < 0));
+      : ((Math.round(Number(knownSums.dv098[myIdx]) || 0) !== 0) || (Math.round(Number(knownSums.bank[myIdx]) || 0) !== 0) || knownCcqItems.some((it) => it.hintStaffIdx === myIdx || slotOf(it.hintStaffIdx) < 0));
 
   /** @param {HniDay} dd */
   const saveSharedDraftIfPresent = (dd) => {
@@ -179,7 +179,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
       }
     });
   }
-  const parsedItemsActive = parsed.items.filter((it) => {
+  const parsedItemsActive = (parsed.items || []).filter((it) => {
     const tk = ckItemTxKey(it);
     if (prevExclKeys.has(tk)) return false;
     if (prunedTxSet && tk.startsWith("R|") && prunedTxSet.has(ckDvHash12(tk))) return false;
@@ -230,7 +230,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
   return { done: false, mergedItems: u1.out, mergedExcl: u2.out, addedCount: u1.added, mergePreUndoEntry, changedSlots: fixRes.changedSlots || [] };
 }
 
-/** @param {HniDay} d @param {HniCkDvReport} oldRep @param {HniBankTxn[]} mergedItems */
+/** @param {HniDay} d @param {HniCkDvReport | null} oldRep @param {HniBankTxn[]} mergedItems */
 function reconcileCkClaimsOnReplace(d, oldRep, mergedItems) {
   /** @type {number[]} */
   const ckChangedSlots = [];
@@ -314,18 +314,19 @@ export async function commitCkDvBankReport(day, lines) {
   const latestOldRep = (d.ckDvReport && Array.isArray(d.ckDvReport.items)) ? d.ckDvReport : null;
   if (!latestOldRep) mergeMode = false;
   // trong cùng 1 file, mỗi mã bút toán chỉ lấy 1 dòng
-  parsed.items = ckUniqByRef(parsed.items);
+  const parsedItems = ckUniqByRef(parsed.items || []);
+  parsed.items = parsedItems;
   parsed.excludedItems = ckUniqByRef(parsed.excludedItems || []);
-  let mergedItems = parsed.items, mergedExcl = parsed.excludedItems || [], addedCount = parsed.items.length;
+  let mergedItems = parsedItems, mergedExcl = parsed.excludedItems || [], addedCount = parsedItems.length;
   let mergePreUndoEntry = null;
   /** @type {number[]} */
     let ckChangedSlots = [];
-  if (mergeMode) {
+  if (mergeMode && latestOldRep) {
     const res = mergeCkDvIntoOldReport(day, targetMk, d, latestOldRep, parsed);
     if (res.done) return;
-    mergedItems = res.mergedItems;
-    mergedExcl = res.mergedExcl;
-    addedCount = res.addedCount;
+    mergedItems = res.mergedItems || [];
+    mergedExcl = res.mergedExcl || [];
+    addedCount = res.addedCount || 0;
     mergePreUndoEntry = res.mergePreUndoEntry;
     ckChangedSlots = Array.isArray(res.changedSlots) ? res.changedSlots : [];
   }
@@ -345,14 +346,14 @@ export async function commitCkDvBankReport(day, lines) {
   parsed.excludedItems = mergedExcl;
   parsed.excludedTotal = sumAmt(mergedExcl);
   const upTs = getCloudNowMs();
-  const nextRepId = mergeMode
+  const nextRepId = mergeMode && latestOldRep
     ? cleanIdStr(latestOldRep.repId, 24)
     : cleanIdStr(`r${Math.round(upTs).toString(36)}${Math.random().toString(36).slice(2, 8)}`, 24);
   const nextPTx = (keepPrunedBase && latestOldRep.pTx) ? String(latestOldRep.pTx) : "";
   d.ckDvReport = {
     total: parsed.total,
     count: parsed.count,
-    fileName: cleanTextCap(mergeMode ? `${latestOldRep.fileName || ""} + ${uploadContext.fileName || "dữ liệu dán"}` : (uploadContext.fileName || "Dữ liệu dán trực tiếp"), 140),
+    fileName: cleanTextCap(mergeMode && latestOldRep ? `${latestOldRep.fileName || ""} + ${uploadContext.fileName || "dữ liệu dán"}` : (uploadContext.fileName || "Dữ liệu dán trực tiếp"), 140),
     uploadedAt: upTs,
     items: parsed.items,
     excludedItems: parsed.excludedItems || [],

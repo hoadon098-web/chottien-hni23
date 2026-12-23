@@ -21,13 +21,14 @@ import { commitCkDvBankReport, commitStaffUploadedReport } from "./09-process-up
 import { parseCardReportLines, parseErpReportLines } from "./15-erp-card-parsers.js";
 import { parseBccsReportLines } from "./16-card-bccs-parsers.js";
 import { saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
+import { mustEl } from "../core/dom.js";
 
 export async function processUploadedReportInner() {
   if (isStaffCloudAccount() && !uploadContext.fromFile) {
     uiAlert("🛡️ Chế độ Nhân viên quầy chỉ cho phép nạp báo cáo trực tiếp từ file Excel (.xlsx / .csv)!");
     return;
   }
-  const raw = document.getElementById("reportPasteArea").value.trim();
+  const raw = mustEl("reportPasteArea").value.trim();
   if (!raw) { uiAlert("Chưa có dữ liệu để nạp!"); return; }
 
   let m = ensureMonth();
@@ -49,7 +50,7 @@ export async function processUploadedReportInner() {
       confirmMsg =
         `⚠️ CẢNH BÁO BÁO CÁO NHIỀU NGÀY (CỘNG DỒN)!\n\n` +
         `• Ngày đang mở trên bảng: ${curStr}\n` +
-        `• Khoảng ngày phát hiện từ ${detectedDt.source}: ${fmtD(detectedDt.fromDate)} → ${fmtD(detectedDt.toDate)}\n\n` +
+        `• Khoảng ngày phát hiện từ ${detectedDt.source}: ${fmtD(detectedDt.fromDate || detectedDt)} → ${fmtD(detectedDt.toDate || detectedDt)}\n\n` +
         `File này gom số liệu nhiều ngày (không phải riêng 1 ngày). Nếu nạp sẽ cộng dồn nhiều ngày vào Ngày ${curStr}.\n` +
         `Bạn có chắc chắn vẫn muốn nạp vào Ngày ${curStr} không?\n` +
         `(Bấm Hủy để KHÔNG nạp — hãy xuất báo cáo theo đúng 1 ngày rồi nạp lại)`;
@@ -69,8 +70,8 @@ export async function processUploadedReportInner() {
   if (isDayLocked(day) || postBlk) {
     setLastUploadCommitOutcome("cancelled");
     if (isDayLocked(day)) uiAlert(`Ngày ${day} vừa bị khóa chỉnh sửa!`);
-    else if (postBlk.code === "unverified") openStaffErpUnlockModal(true);
-    else uiAlert(postBlk.msg);
+    else if (postBlk?.code === "unverified") openStaffErpUnlockModal(true);
+    else if (postBlk) uiAlert(postBlk.msg);
     return;
   }
 
@@ -96,13 +97,14 @@ export async function processUploadedReportInner() {
 
   /** @param {Partial<HniUnknownStaff>} info */
   function getOrCreateUnknown(info) {
-    if (!unknownMap[info.key]) {
+    const key = String(info.key);
+    if (!unknownMap[key]) {
       const values = type === "erp" ? { erp: 0 }
         : type === "bccs" ? { dv098: 0, bank: 0 }
         : CARD_RULES.reduce((acc, r) => { acc[r.key] = 0; return acc; }, /** @type {Record<string, number>} */ ({}));
-      unknownMap[info.key] = { ...info, values, total: 0, rowCount: 0, items: [] };
+      unknownMap[key] = { ...info, values, total: 0, rowCount: 0, items: [] };
     }
-    return unknownMap[info.key];
+    return unknownMap[key];
   }
 
   let knownSums = {};
@@ -110,7 +112,7 @@ export async function processUploadedReportInner() {
   /** @type {HniCardPoolItem[]} */ let cardPoolItems = [];
   /** @type {HniCcqItem[]} */ let knownCcqItems = [];
   const bccsInfo = { userHeaders: 0, fileTotal: 0, dv: 0, bank: 0 }; // nhận diện BCCS tổng cửa hàng (không chia theo NV)
-  /** @type {number | null} */ let fileReportedTotal = null;
+  let fileReportedTotal = /** @type {number | null} */ (null);
   let hasBankInFile = false; // chỉ dùng cho BCCS: file có mục BankPlus không
 
   // Ngữ cảnh dùng chung cho 3 bộ đọc dòng báo cáo (ERP / thẻ / BCCS): kết quả cộng dồn ghi ngược về biến bên trên.
@@ -227,7 +229,7 @@ export async function processReportFileObject(file, forceAutoImport) {
     const text = await readReportFileToText(file);
     if (isStale()) return false;
     uploadContext.fromFile = true;
-    document.getElementById("reportPasteArea").value = text;
+    mustEl("reportPasteArea").value = text;
     const lineCount = text.split(/\r\n?|\n/).filter(l => l.trim()).length;
     if (dz) dz.classList.add("has-file");
     if (ico) ico.textContent = "✅";

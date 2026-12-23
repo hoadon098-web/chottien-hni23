@@ -26,6 +26,7 @@ import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overl
 import { ensureCardClaimsArr, fmtSharedTime, getCardPickItems, getPendingCardClaimState } from "./00-reports-core-helpers.js";
 import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
 import { getCkAssignableSlots } from "./12-ckdv-claims.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {number} dayNum @param {boolean} [onlyPending] @param {boolean} [onlyUnassigned] */
 export function openCardPickModal(dayNum, onlyPending, onlyUnassigned) {
@@ -53,7 +54,7 @@ export function renderCardPickModal() {
   const locked = isDayLocked(dayNum) || !!staffCardBlk;
   const st = getPendingCardClaimState(d);
   const items = getCardPickItems(d);
-  /** @param {number} [s] */
+  /** @param {number} s */
   const nameOf = s => (s >= 0 && s <= 8) ? getDayStaffName(m, dayNum, s) : "?";
   /**
    * @param {HniCardPickItem} it
@@ -74,7 +75,7 @@ export function renderCardPickModal() {
   const cardSrInfo = (!isStaff && cardSr && cardSr.uploadedAt)
     ? `<br>File Thẻ mới nhất: <strong>${escXml(cardSr.fileName || "Báo cáo Thẻ")}</strong> • Nạp lúc: <strong>${escXml(fmtSharedTime(cardSr.uploadedAt))}</strong>${cardSr.by ? ` bởi <strong>${escXml(cardSr.by)}</strong>` : ""}`
     : "";
-  document.getElementById("cardPickTitle").textContent = `💳 Khoản thanh toán thẻ — Ngày ${dayNum}/${currentMonth}/${currentYear}`;
+  mustEl("cardPickTitle").textContent = `💳 Khoản thanh toán thẻ — Ngày ${dayNum}/${currentMonth}/${currentYear}`;
   setHtml(document.getElementById("cardPickSub"), isStaff
     ? (mySlot < 0 ? "Nhập Mã NV để chọn khoản của bạn." : `Tìm khoản thẻ do <strong>nhân viên khác lên hộ</strong> cho bạn rồi tích <strong>"Của tôi"</strong>: số tiền được tính tạm ngay vào phần chốt tiền của bạn (và trừ tạm khỏi người đang giữ). Quản lý sẽ duyệt sau để chốt chính thức.`)
     : `Chọn nhân viên ở ô <strong>«＋ Gán NV…»</strong> / <strong>«⇄ Chuyển NV…»</strong> (hoặc bấm <strong>＋ Nạp cho…</strong>) để gán trực tiếp vào bảng. Yêu cầu <strong>⏳ chờ duyệt</strong>: bấm <strong>✓ Duyệt</strong> hoặc <strong>✕ Từ chối</strong>.${cardSrInfo}`);
@@ -136,7 +137,7 @@ export function renderCardPickModal() {
     setHtml(foot, `<span>⏳ Yêu cầu chờ duyệt: <strong>${ids.length}</strong> khoản${unassCnt ? ` • Chưa vào bảng: <strong class="u-c-b45309">${unassCnt}</strong>` : ""}${dup ? ` • <span class="u-c-b91c1c">⚠ ${dup} khoản bị 2 NV cùng xin</span>` : ""}</span><span>Tổng ${items.length} khoản thẻ trong ngày</span>`);
   }
 }
-/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
+/** @param {number} dayNum @param {string} id @param {HTMLElement} el */
 export async function toggleMyCardClaim(dayNum, id, el) {
   const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
   const targetMk = modalMk || getMonthKey();
@@ -326,7 +327,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
   renderCardPickModal();
 }
 // ô "Chỉ hiện khoản chờ duyệt" trong bảng chọn Thẻ.
-/** @param {boolean} [checked] */
+/** @param {boolean} checked */
 export function setCardPickOnlyPending(checked) {
   if (cardPickCtx) cardPickCtx.onlyPending = checked;
   renderCardPickModal();

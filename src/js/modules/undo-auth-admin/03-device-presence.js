@@ -18,11 +18,11 @@ import { getDayStaffName } from "../pure/day-staff.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { extractSharedDaySlice, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { isHniRunningAsApp } from "../pwa-boot/08-pwa-boot.js";
-import { cloudConnected, cloudDeniedKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudServerTimeOffsetMs, cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { cloudConnected, cloudDeniedKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudServerTimeOffsetMs, cloudUser, fbAuth, fbDb, needUser, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentTab, db } from "../state/core.js";
 import { activeDevicesMap, activeDevicesRef, activeDevicesUiTimer, cloudAccountLocked, cloudStaffPinnedSlot, deviceCleanupDone, devPingDebounce, devSessionLoginAt, devStatusLastAt, devStatusLastSig, devStatusRef, devStatusTickFn, devStatusTimer, lastActiveOnlineCountRendered, managerActAsStaffSlot, setActiveDevicesMap, setActiveDevicesRef, setActiveDevicesUiTimer, setActiveRoleNamesCache, setDeviceCleanupDone, setDevPingDebounce, setDevSessionLoginAt, setDevStatusLastAt, setDevStatusLastSig, setDevStatusRef, setDevStatusTickFn, setDevStatusTimer, setLastActiveOnlineCountRendered } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "./02-display-login-name.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 // ==================== TRẠNG THÁI TỪNG MÁY TRÊN CLOUD (mục 25) ====================
 export function countUnsyncedDaysThisMonth() {
@@ -140,7 +140,7 @@ export function stopDeviceStatusReporter() {
       staffSlot: -1,
       staffName: "",
       actAsName: "",
-      at: firebaseSdk().database.ServerValue.TIMESTAMP,
+      at: needSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email || ""
     })).catch(() => {});
   } catch {
@@ -153,16 +153,16 @@ export function startDeviceStatusReporter(storeId) {
   stopDeviceStatusReporter();
   if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return;
   setDevSessionLoginAt(Date.now());
-  setDevStatusRef(fbDb.ref(`stores/${storeId}/devices/${HNI_DEVICE_ID}`));
+  setDevStatusRef(needDb().ref(`stores/${storeId}/devices/${HNI_DEVICE_ID}`));
   cleanupOldDeviceRecords(storeId);
   recordLastLogin(storeId);
   try {
-    devStatusRef.onDisconnect().update({
+    devStatusRef?.onDisconnect().update({
       online: false,
       staffSlot: -1,
       staffName: "",
       actAsName: "",
-      at: firebaseSdk().database.ServerValue.TIMESTAMP,
+      at: needSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email
     });
   } catch (e) { swallow(e, "03-device-presence:163"); }
@@ -178,7 +178,7 @@ export function startDeviceStatusReporter(storeId) {
     setDevStatusLastAt(Date.now());
     devStatusRef.set({
       by: cloudUser.email,
-      at: firebaseSdk().database.ServerValue.TIMESTAMP,
+      at: needSdk().database.ServerValue.TIMESTAMP,
       online: true,
       loginAt: devSessionLoginAt,
       uid: meta.uid,
@@ -207,19 +207,19 @@ export function recordLastLogin(storeId) {
   try {
     if (!fbDb || !cloudUser || !cloudUser.uid || !cloudUser.email || !firebaseSdk()) return;
     fbDb.ref(`stores/${storeId}/lastLogin/${cloudUser.uid}`).set({
-      at: firebaseSdk().database.ServerValue.TIMESTAMP,
+      at: needSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email
     }).catch(() => {});
   } catch (e) { swallow(e, "03-device-presence:207"); }
 }
 
-/** @param {string} cid @param {HniActiveSession} rec @param {number} [nowMsOpt] */
+/** @param {string} cid @param {HniActiveSession} rec @param {number} nowMsOpt */
 export function isDeviceRecordOnline(cid, rec, nowMsOpt) {
   if (!rec || typeof rec !== "object" || !rec.by) return false;
   const selfOnline = typeof cloudUser !== "undefined" && cloudUser && cloudUser.email
     && typeof cloudConnected !== "undefined" && cloudConnected
     && (typeof navigator === "undefined" || navigator.onLine !== false);
-  if (cid === HNI_DEVICE_ID && selfOnline && rec.by === cloudUser.email && rec.online !== false) {
+  if (cid === HNI_DEVICE_ID && selfOnline && rec.by === needUser().email && rec.online !== false) {
     return true;
   }
   if (rec.online !== true) return false;
@@ -229,7 +229,7 @@ export function isDeviceRecordOnline(cid, rec, nowMsOpt) {
   return (adjNow - at) <= DEVICE_ONLINE_TTL_MS;
 }
 
-/** @param {string} tabStr @param {string} [monthStr] */
+/** @param {string} tabStr @param {string} monthStr */
 export function formatDeviceTabLabel(tabStr, monthStr) {
   const s = String(tabStr || "").trim();
   if (/^day-\d+$/.test(s)) return `Ngày ${s.slice(4)}${monthStr ? " (" + monthStr + ")" : ""}`;
@@ -271,7 +271,7 @@ export function getActiveSessionsSummary(nowMsOpt) {
     const meta = buildCurrentDevicePresenceMeta();
     const days = countUnsyncedDaysThisMonth();
     entries[HNI_DEVICE_ID] = {
-      by: cloudUser.email,
+      by: needUser().email,
       at: adjNow,
       online: true,
       loginAt: devSessionLoginAt || adjNow,
@@ -345,18 +345,17 @@ export function startActiveDevicesWatcher(storeId) {
   stopActiveDevicesWatcher();
   const r = getCloudRole();
   if (!fbDb || !cloudUser || (r !== "manager" && r !== "region")) return;
-  setActiveDevicesRef(fbDb.ref(`stores/${storeId}/devices`));
-  /** @param {any} sn */
-  const handleUpsert = (sn) => {
+  const activeDevicesNewRef = needDb().ref(`stores/${storeId}/devices`);
+  setActiveDevicesRef(activeDevicesNewRef);
+  const handleUpsert = (/** @type {any} */ sn) => {
     if (!sn || !sn.key) return;
     const v = sn.val();
     if (v && typeof v === "object") activeDevicesMap[sn.key] = v;
     else delete activeDevicesMap[sn.key];
     refreshActiveSessionsUI();
   };
-  activeDevicesRef.on("child_added", handleUpsert, () => {});
-  activeDevicesRef.on("child_changed", handleUpsert, () => {});
-  activeDevicesRef.on("child_removed", sn => {
+  for (const ev of /** @type {const} */ (["child_added", "child_changed"])) activeDevicesNewRef.on(ev, handleUpsert, () => {});
+  activeDevicesNewRef.on("child_removed", sn => {
     if (!sn || !sn.key) return;
     delete activeDevicesMap[sn.key];
     refreshActiveSessionsUI();

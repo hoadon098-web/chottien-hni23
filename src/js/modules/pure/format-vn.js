@@ -5,7 +5,7 @@
 // Điện thoại đặt sai múi giờ trước đây sẽ ghi sai giờ xác nhận và tự đoán sai Ca 1 / Ca 2.
 const MAX_VN_CLOCK_MS = 8640000000000000 - 7 * 3600000;
 
-/** @param {unknown} [dt] @returns {number} */
+/** @param {unknown} dt @returns {number} */
 function resolveVnClockMs(dt) {
   if (dt instanceof Date) {
     const ms = dt.getTime();
@@ -44,13 +44,13 @@ export function vnDateParts(dt) {
   return { year, month, day, h, m, s, dow, mk, isoDate, hhmm };
 }
 
-/** Giờ Việt Nam (UTC+7) của thời điểm dt. @param {unknown} [dt] @returns {{ h: number, m: number, hhmm: string }} */
+/** Giờ Việt Nam (UTC+7) của thời điểm dt. @param {unknown} dt @returns {{ h: number, m: number, hhmm: string }} */
 export function vnClockOf(dt) {
   const { h, m, hhmm } = vnDateParts(dt);
   return { h, m, hhmm };
 }
 
-/** @param {unknown} [dt] @returns {number} */
+/** @param {unknown} dt @returns {number} */
 export function vnClockDay(dt) { return vnDateParts(dt).day; }
 
 /** Số tiền kiểu Việt Nam (1.234.567). @param {unknown} n @returns {string} */
@@ -117,7 +117,7 @@ export function readThreeDigitsVN(num, fullZero) {
   return res.trim();
 }
 
-/** Đọc số tiền bằng chữ. @param {unknown} amount @param {boolean} [useNgan] @returns {string} */
+/** Đọc số tiền bằng chữ. @param {unknown} amount @param {boolean} useNgan @returns {string} */
 export function numberToVietnameseWords(amount, useNgan) {
   const raw = Number(amount);
   if (!Number.isFinite(raw)) return "Không đồng";
@@ -173,7 +173,7 @@ export function normalizeIssuedDateVN(raw) {
   return t;
 }
 
-/** @param {unknown} [dt] @returns {string} */
+/** @param {unknown} dt @returns {string} */
 export function formatSlipPrintStamp(dt) {
   const p = vnDateParts(dt);
   const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][p.month - 1];

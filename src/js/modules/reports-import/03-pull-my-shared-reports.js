@@ -18,6 +18,7 @@ import { autoDetectReportType, readReportFileToText, showImportBatchSummary } fr
 import { waitForManagerReconcileModalResolution } from "./06-import-commit.js";
 import { waitForBccsCcqModalResolution, waitForExtraStaffModalResolution } from "./06b-extra-staff-modal.js";
 import { processReportFileObject, processUploadedReport } from "./09-process-uploaded-report-p2.js";
+import { mustEl, evEl } from "../core/dom.js";
 
 // ===== LẤY DỮ LIỆU CHỐT CỦA TÔI từ báo cáo chung =====
 /** @param {number} dayNum @param {string[]} onlyTypes @param {{ auto: boolean }} opts */
@@ -66,7 +67,7 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
       try {
         setUploadContext({ day: dayNum, type, fileName: rep.fileName || "", fromFile: true, fromShared: true, targetMk });
         setLastUploadCommitOutcome("none");
-        document.getElementById("reportPasteArea").value = rep.text;
+        mustEl("reportPasteArea").value = rep.text;
         await processUploadedReport();
         if (pendingImportState) await waitForExtraStaffModalResolution();
         if (pendingManagerReconcileState) await waitForManagerReconcileModalResolution();
@@ -180,7 +181,7 @@ export async function processSmartMultiFiles(dayNum, fileList) {
       try {
         setUploadContext({ day: dayNum, type: job.type, fileName: job.name, fromFile: true, targetMk });
         setLastUploadCommitOutcome("none");
-        document.getElementById("reportPasteArea").value = job.text;
+        mustEl("reportPasteArea").value = job.text;
         await processUploadedReport();
         if (pendingImportState) await waitForExtraStaffModalResolution();
         if (pendingManagerReconcileState) await waitForManagerReconcileModalResolution();
@@ -215,21 +216,21 @@ export async function processSmartMultiFiles(dayNum, fileList) {
   return results;
 }
 
-/** @param {Event} [e] */
+/** @param {Event} e */
 export async function handleSmartMultiFileInput(e) {
   const files = /** @type {HTMLInputElement} */ (e.target).files;
   if (!files || !files.length) return;
   const arr = Array.from(files);
-  e.target.value = "";
+  evEl(e).value = "";
   // luôn nạp vào đúng ngày đang mở trên màn hình
   const tabDay = String(currentTab).startsWith("day-") ? (Number(String(currentTab).slice(4)) || 0) : 0;
   await processSmartMultiFiles(tabDay || smartUploadTargetDay, arr);
 }
 
-/** @param {Event} [e] */
+/** @param {Event} e */
 export async function handleReportFile(e) {
-  const file = /** @type {HTMLInputElement} */ (e.target).files && /** @type {HTMLInputElement} */ (e.target).files[0];
-  e.target.value = "";
+  const file = /** @type {HTMLInputElement} */ (e.target).files?.[0];
+  evEl(e).value = "";
   if (!file) return;
   await processReportFileObject(file, false);
 }

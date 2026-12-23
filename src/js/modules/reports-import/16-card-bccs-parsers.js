@@ -74,7 +74,7 @@ export function handleCardReportLine(cl, line, lineIdx) {
     const nv = parseNumberVN(cols[ci]);
     return Number.isFinite(nv) && nv === 0;
   };
-  /** @param {number} [ci] @param {number} [cap] */
+  /** @param {number} ci @param {number} [cap] */
   const cleanCell = (ci, cap) => {
     if (ci < 0 || ci >= cols.length) return "";
     const s = String(cols[ci] || "").replace(/\|/g, "/").trim().replace(/\s+/g, " ");

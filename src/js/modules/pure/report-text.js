@@ -11,8 +11,8 @@ export function clampImportMoneyInt(v) {
 /**
  * @param {unknown} str
  * @param {string} chTarget
- * @param {boolean} [useTargetOnlyStop]
- * @param {boolean} [allowLeadingSpace]
+ * @param {boolean} useTargetOnlyStop
+ * @param {boolean} allowLeadingSpace
  * @returns {{ count: number, unclosed: boolean, badClose: boolean, quotedNewlines: number, cleanQuotedNewlines: number, hasCrossLineBadClose: boolean, quotedTargets: number }}
  */
 export function scanDelimitedQuotes(str, chTarget, useTargetOnlyStop, allowLeadingSpace) {
@@ -267,7 +267,7 @@ export function containsWholeWordVN(haystack, needle) {
 }
 
 // Nhận diện chính xác dòng TỔNG CỘNG / TỒN TIỀN / TIÊU ĐỀ PHỤ ở BẤT KỲ cột nhãn nào (chống lấy nhầm dòng Tổng thành nhân viên!)
-/** @param {unknown} cols @param {unknown} [line] @returns {boolean} */
+/** @param {unknown} cols @param {unknown} line @returns {boolean} */
 export function isReportSummaryRow(cols, line) {
   /** @type {string[]} */
   const checkCells = [];
@@ -326,7 +326,7 @@ export function isCrmDepositAcc(counterAcc) {
   return /^815118[0-9X*]*1557$/.test(acc) && acc.length >= 11;
 }
 
-/** @param {unknown} ref @param {unknown} counterAcc @param {unknown} desc @param {unknown} [cols] @returns {{ excluded: boolean, crm?: boolean, reason: string }} */
+/** @param {unknown} ref @param {unknown} counterAcc @param {unknown} desc @param {unknown} cols @returns {{ excluded: boolean, crm?: boolean, reason: string }} */
 export function detectCounterCashDeposit(ref, counterAcc, desc, cols) {
   const refClean = String(ref || "").trim().toUpperCase();
   if (isCrmDepositAcc(counterAcc)) {

@@ -26,55 +26,55 @@ import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBo
 import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 import { isAutoLockDisabledForTest } from "../core/app-globals.js";
 
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export async function preLockQuickApproveCards(dayNum) {
   if (!checkPreLockTargetMk()) return;
   await mgrTodoApproveAllCards(dayNum, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export async function preLockQuickDedupeCkDv(dayNum) {
   if (!checkPreLockTargetMk()) return;
   await callChunkFn("reports", "managerDedupeCkDv", dayNum);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export async function preLockQuickConfirmStaff(dayNum) {
   if (!checkPreLockTargetMk()) return;
   await mgrTodoConfirmForStaff(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export async function preLockQuickAcceptChanged(dayNum) {
   if (!checkPreLockTargetMk()) return;
   await mgrTodoAcceptChanged(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
-/** @param {number} [dayNum] @param {number} [slot] */
+/** @param {number} dayNum @param {number} slot */
 export async function preLockQuickApproveSingleDiff(dayNum, slot) {
   if (!checkPreLockTargetMk()) return;
   await mgrTodoApproveDiff(dayNum, slot, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export async function preLockQuickApproveDiffs(dayNum) {
   if (!checkPreLockTargetMk()) return;
   await mgrTodoApproveDiff(dayNum, -1, true);
   if (!checkPreLockTargetMk()) return;
   renderPreLockGuardModalBody();
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function preLockUnlockToEdit(dayNum) {
   if (!checkPreLockTargetMk()) return;
   closePreLockGuardModal();
   toggleDayLock(dayNum, { reopenPreLockGuard: true });
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function preLockQuickFixMbSplit(dayNum) {
   if (!checkPreLockTargetMk()) return;
   const dayN = parseStrictIntIndex(dayNum);

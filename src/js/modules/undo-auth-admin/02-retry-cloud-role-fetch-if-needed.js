@@ -13,7 +13,7 @@ import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { renderTabs } from "../render-views/02-render-views.js";
-import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, fbAuth, fbDb, needDb } from "../state/cloud-sync.js";
 import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchKickRef, acctWatchRoleFailed, acctWatchRoleRef, cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, retryRoleFetchInFlight, setAcctLoginTimeMs, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setRetryRoleFetchInFlight } from "../state/undo-auth-admin.js";
 import { stopAccountWatchers } from "./02-roles-login-session.js";
 import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
@@ -29,8 +29,9 @@ export async function startAccountWatchers(storeId) {
   const uid = cloudUser.uid;
   setAcctWatchBaselineRole(cloudServerRole || "");
   setAcctWatchRoleFailed(!!cloudRoleFetchFailed);
-  setAcctWatchRoleRef(fbDb.ref(`stores/${storeId}/roles/${uid}`));
-  acctWatchRoleRef.on("value", snap => {
+  const acctWatchRoleNewRef = needDb().ref(`stores/${storeId}/roles/${uid}`);
+  setAcctWatchRoleRef(acctWatchRoleNewRef);
+  acctWatchRoleNewRef.on("value", snap => {
     const v = String(snap.val() || "").trim().toLowerCase();
     if (v.indexOf("off:") === 0) {
       try { clearStoredCloudVerifiedUid(); } catch (e) { swallow(e, "02-roles-login-session:340"); }
@@ -56,8 +57,9 @@ export async function startAccountWatchers(storeId) {
     showQuickToast("🔁 Quyền tài khoản vừa thay đổi — đang tải lại trang...");
     setTimeout(() => location.reload(), 1500);
   }, () => {});
-  setAcctWatchKickRef(fbDb.ref(`stores/${storeId}/kick/${uid}`));
-  acctWatchKickRef.on("value", snap => {
+  const acctWatchKickNewRef = needDb().ref(`stores/${storeId}/kick/${uid}`);
+  setAcctWatchKickRef(acctWatchKickNewRef);
+  acctWatchKickNewRef.on("value", snap => {
     const k = Number(snap.val()) || 0;
     if (k && acctLoginTimeMs && k > acctLoginTimeMs) signOutFirebaseCloud("⎋ Admin đã yêu cầu ĐĂNG XUẤT tài khoản này trên mọi máy.\nHãy đăng nhập lại.");
   }, () => {});
@@ -124,7 +126,7 @@ export function installRoleRetryAndStoreSwitchListeners() {
     setTimeout(() => {
       try {
         if (getStoreSwitchError()) uiAlert("⚠️ " + getStoreSwitchError());
-        else if (getStoreSwitchResult()) showQuickToast(`🔁 Đã chuyển sang cửa hàng ${getStoreSwitchResult().to}` + (getStoreSwitchResult().restored ? " (lấy lại số liệu đã cất trên máy)" : " — đang tải số liệu từ Cloud"));
+        else if (getStoreSwitchResult()) showQuickToast(`🔁 Đã chuyển sang cửa hàng ${getStoreSwitchResult()?.to}` + (getStoreSwitchResult()?.restored ? " (lấy lại số liệu đã cất trên máy)" : " — đang tải số liệu từ Cloud"));
       } catch (e) { swallow(e, "05-admin-accounts-roles:147"); }
     }, 1200);
   });

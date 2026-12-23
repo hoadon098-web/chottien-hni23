@@ -14,7 +14,7 @@ import { hasManagerBusinessDayDiff, hasStaffSlotMeaningfulDiff } from "../pure/s
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq } from "../state/cloud-sync.js";
+import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudStaffSlotPushBackKeys, cloudSyncTimer, cloudUser, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
@@ -45,7 +45,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
     /** @param {string | number} dk */
     const fetchStaffDay = (dk) => {
       if (cloudRemoteDayPublicCache?.[mk]?.[dk]?.locked) return Promise.resolve(null);
-      return fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`).once("value")
+      return needDb().ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`).once("value")
         .then((sn) => ({ dk, sNode: sn ? sn.val() : null }))
         .catch(() => /** @type {FbDataSnapshot | null} */ (null));
     };
@@ -54,7 +54,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
     const hydTimeoutMs = isDisconn ? 1500 : 8000;
     /** @param {Promise<unknown>} p */
     const raceHyd = (p) => {
-      /** @type {number} */
+      /** @type {number | null} */
       let tid = null;
       return Promise.race([
         Promise.resolve(p).then(v => { if (tid) clearTimeout(tid); return v; }, err => { if (tid) clearTimeout(tid); throw err; }),
@@ -62,7 +62,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
       ]);
     };
     const batchRes = await raceHyd(Promise.all([
-      fbDb.ref(`stores/${storeId}/months/${mk}/daySlots/${s}`).once("value").catch(() => /** @type {FbDataSnapshot | null} */ (null)),
+      needDb().ref(`stores/${storeId}/months/${mk}/daySlots/${s}`).once("value").catch(() => /** @type {FbDataSnapshot | null} */ (null)),
       Promise.all(initialDks.map(fetchStaffDay))
     ]));
     if (mySeq !== staffSlotSyncSeq) return null;
@@ -136,7 +136,7 @@ export async function hydrateStaffSlotFromCloud(storeId, mk, s, mySeq) {
 /**
  * @param {any} mkOpt
  * @param {unknown} slotOpt
- * @param {{ attachOnly?: boolean, force?: boolean }} [opts]
+ * @param {{ attachOnly?: boolean, force?: boolean }} opts
  */
 export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   if (!fbDb || !cloudUser || !isRealStaffAccount() || managerPreviewStaffMode) return false;
@@ -206,10 +206,10 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
     }
     if (cloudRemoteDaySlotProjCache?.[mk]?.[dk]) delete cloudRemoteDaySlotProjCache[mk][dk][String(s)];
   };
-  setCloudMonthDaySlotRef(fbDb.ref(`stores/${storeId}/months/${mk}/daySlots/${s}`));
-  cloudMonthDaySlotRef.on("child_added", handleSlotProjSnap);
-  cloudMonthDaySlotRef.on("child_changed", handleSlotProjSnap);
-  cloudMonthDaySlotRef.on("child_removed", handleSlotProjRemoved);
+  const monthDaySlotRef = needDb().ref(`stores/${storeId}/months/${mk}/daySlots/${s}`);
+  setCloudMonthDaySlotRef(monthDaySlotRef);
+  for (const ev of /** @type {const} */ (["child_added", "child_changed"])) monthDaySlotRef.on(ev, handleSlotProjSnap);
+  monthDaySlotRef.on("child_removed", handleSlotProjRemoved);
 
   const watchDays = new Set();
   const nowMs = getCloudNowMs();
@@ -221,7 +221,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
   if (curDay >= 1 && curDay <= 31) watchDays.add(String(curDay));
 
   watchDays.forEach(dk => {
-    const ref = fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`);
+    const ref = needDb().ref(`stores/${storeId}/months/${mk}/dayStaff/${dk}/${s}`);
     ref.on("value", (snap) => {
       const val = snap.val();
       if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }

@@ -417,7 +417,7 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
       ? Math.max(0, Math.round(slotProjNode.slotMergedAt))
       : (Number(slotProjNode?.updatedAt) || 0);
     if (mySlot >= 0 && slotProjMergedTs > 0) {
-      remoteDay.slotMergedAt[String(mySlot)] = Math.max(Number(remoteDay.slotMergedAt?.[String(mySlot)]) || 0, slotProjMergedTs);
+      (remoteDay.slotMergedAt ||= {})[String(mySlot)] = Math.max(Number(remoteDay.slotMergedAt?.[String(mySlot)]) || 0, slotProjMergedTs);
     }
     if (!cloudRemoteDaySlotProjCache[mk]) cloudRemoteDaySlotProjCache[mk] = {};
     cloudRemoteDaySlotProjCache[mk][String(dk)] = cloudRemoteDaySlotProjCache[mk][String(dk)] || {};
@@ -469,7 +469,7 @@ export function applyRemoteDaySlotProjectionNode(mk, dk, slot, slotNode) {
       ? Math.max(0, Math.round(slotNode.slotMergedAt))
       : (Number(slotNode.updatedAt) || 0);
     if (slotNodeMergedTs > 0) {
-      remoteDay.slotMergedAt[String(s)] = Math.max(Number(remoteDay.slotMergedAt?.[String(s)]) || 0, slotNodeMergedTs);
+      (remoteDay.slotMergedAt ||= {})[String(s)] = Math.max(Number(remoteDay.slotMergedAt?.[String(s)]) || 0, slotNodeMergedTs);
     }
     const writerSlots = getStaffWriterSlots(mk, dk);
     const hasLocalChanges = !baseDayStr ? (localCleanStr !== emptyCleanStr) : (localCleanStr !== baseDayStr);

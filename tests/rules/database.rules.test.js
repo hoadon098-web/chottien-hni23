@@ -585,3 +585,47 @@ describe("Thông báo Telegram/Zalo (notifySecrets / notifyQueue / notifySent)",
     await assertFails(db("staff2").ref(`${S}/notifySent`).once("value"));
   });
 });
+
+// V23.5: không ai (kể cả NV) nhét được dữ liệu lạ, quá to hoặc lồng nhau vào các nhánh mà mọi vai trò đều ghi được.
+describe("V23.5: giới hạn trường phụ ở các nhánh nhiều vai trò cùng ghi", () => {
+  const big = "x".repeat(5000);
+  const cases = [
+    ["devices", "d1", () => ({
+      by: USERS.staff2.email, at: Date.now(), online: true, loginAt: Date.now(), uid: USERS.staff2.uid, role: "staff", tab: "day-7", pinnedSlot: -1,
+      staffSlot: 2, staffName: "Nguyễn Thu Trang", actAsName: "", sharedMachine: false, month: MK, pendingDays: "1,2,3", pending: 3, label: "Windows · Chrome", app: "V23.5"
+    })],
+    ["lateSubmits", "ls_a1b2", () => ({ ts: Date.now(), by: USERS.staff2.email, role: "staff", mk: MK, dk: "7", slots: "1,2,3,4,5,6,7,8,9", reason: "Ngày đã khóa", payload: "x".repeat(20000) })],
+    ["audit", "a1b2", () => ({ ts: Date.now() - 1000, by: USERS.staff2.email, role: "staff", action: "Sửa số", detail: "x".repeat(500) })],
+    ["clientErrors", "c1b2", () => ({ ts: Date.now(), at: Date.now(), by: USERS.staff2.email, role: "staff", ver: "V23.5", msg: "x".repeat(300), where: "x".repeat(200), stack: "x".repeat(1200), ua: "x".repeat(160) })],
+    [`conflicts/${MK}`, "abc_123", () => ({ at: Date.now(), by: USERS.staff2.email, dk: "7", reason: "x".repeat(300), kind: "conflict", clientId: "c1", cells: "x".repeat(20000), day: "x".repeat(20000) })],
+    [`history/${MK}/7`, "h1b2", () => ({ at: Date.now(), by: USERS.staff2.email, kind: "nv3", n: 4, changes: "x".repeat(20000), clientId: "c1" })],
+    ["notifyQueue", "staff_close_1", () => ({ eventType: "staff_close", title: "NV chốt ca", text: "x".repeat(4096), dedupeKey: "staff_close_1", byUid: USERS.staff2.uid, createdAt: Date.now() })]
+  ];
+  for (const [node, key, make] of cases) {
+    it(`${node}: mẫu app đang ghi thì nhận; thêm trường quá dài hoặc lồng nhau thì chặn`, async () => {
+      const ref = () => db("staff2").ref(`${S}/${node}/${key}`);
+      await assertFails(ref().set({ ...make(), la: big }));
+      await assertFails(ref().set({ ...make(), la: { a: { b: 1 } } }));
+      await assertSucceeds(ref().set({ ...make(), phu: "ngắn" }));
+    });
+  }
+
+  it("lateSubmits: tháng / ngày sai định dạng thì chặn", async () => {
+    const v = { ts: Date.now(), by: USERS.staff2.email, mk: MK, dk: "7", payload: "{}" };
+    await assertFails(db("staff2").ref(`${S}/lateSubmits/k1`).set({ ...v, mk: "2026-13" }));
+    await assertFails(db("staff2").ref(`${S}/lateSubmits/k1`).set({ ...v, dk: "32" }));
+    await assertFails(db("staff2").ref(`${S}/lateSubmits/k1`).set({ ...v, dk: "../x" }));
+    await assertSucceeds(db("staff2").ref(`${S}/lateSubmits/k1`).set(v));
+  });
+
+  it("Số liệu của Quản lý: mốc giờ phải là số và mã máy phải là chữ (đồng bộ dựa vào 2 trường này)", async () => {
+    const day = stamp("manager", { locked: false, byStaff: false });
+    for (const [p, ok] of [[`months/${MK}/days/7`, day], [`months/${MK}/meta`, stamp("manager")], [`months/${MK}/metaStaff`, stamp("manager")], ["security", stamp("manager")], ["securityPublic", stamp("manager")]]) {
+      await assertFails(db("manager").ref(`${S}/${p}`).set({ ...ok, updatedAt: "hôm nay" }));
+      await assertFails(db("manager").ref(`${S}/${p}`).set({ ...ok, clientId: 12 }));
+      await assertSucceeds(db("manager").ref(`${S}/${p}`).set(ok));
+    }
+    await assertFails(db("manager").ref(`${S}/appVersion`).set({ version: "V23.5", updatedAt: "x" }));
+    await assertSucceeds(db("manager").ref(`${S}/appVersion`).set({ version: "V23.5", updatedAt: Date.now(), updatedBy: USERS.manager.email }));
+  });
+});

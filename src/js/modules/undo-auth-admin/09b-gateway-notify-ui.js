@@ -193,7 +193,7 @@ export async function resetPasswordViaCloudGateway(storeId, payload) {
   });
 }
 
-/** @param {string} [uid] */
+/** @param {string} uid */
 export function openRegionDirectResetPwModal(uid) {
   if (blockIfNotRegion("Đặt lại mật khẩu trực tiếp")) return;
   if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud để đặt lại mật khẩu."); return; }

@@ -65,7 +65,7 @@ export function applyUndoRedoEntry(entry, isUndo) {
       });
       targetM.bankDeps = restoredMeta.bankDeps || null; // V15.1
       dirtySaveHint = `${entry.mk}/meta`;
-    } else if (entry.scope === "day" && entry.dayNum >= 1 && entry.dayNum <= 31) {
+    } else if (entry.scope === "day" && entry.dayNum && entry.dayNum >= 1 && entry.dayNum <= 31) {
       if (applyUndoRedoDayScope(uctx) === false) return false;
     } else {
       if (applyUndoRedoMonthScope(uctx) === false) return false;
@@ -83,8 +83,9 @@ export function applyUndoRedoEntry(entry, isUndo) {
     if (monthChanged && cloudUser) attachCloudRealtimeListeners();
     renderTabs();
     renderApp();
-    if (entry.focusFid) {
-      requestAnimationFrame(() => focusByFid(entry.focusFid));
+    const fid = entry.focusFid;
+    if (fid) {
+      requestAnimationFrame(() => focusByFid(fid));
     }
 
     const rem = undoHistoryStack.length;
@@ -166,9 +167,10 @@ export function applyUndoRedoMonthScope(uctx) {
         for (let sI = 0; sI < 9; sI++) {
           if (staffSlotArrivedAfter(uctx.entry.mk, di, sI, uctx.entry.at) && restoreStaffSlotInDay(rD, pD, sI)) keptStaffCols++;
         }
-        if (pD.slotMergedAt && typeof pD.slotMergedAt === "object") {
+        const pDMerged = pD.slotMergedAt;
+        if (pDMerged && typeof pDMerged === "object") {
           const ms = { ...(rD.slotMergedAt || {}) };
-          Object.keys(pD.slotMergedAt).forEach(k => { ms[k] = Math.max(Number(ms[k]) || 0, Number(pD.slotMergedAt[k]) || 0); });
+          Object.keys(pDMerged).forEach(k => { ms[k] = Math.max(Number(ms[k]) || 0, Number(pDMerged[k]) || 0); });
           rD.slotMergedAt = ms;
         }
         if (Number(pD.sharedMergedAt) > 0 || Number(rD.sharedMergedAt) > 0) {
@@ -195,23 +197,23 @@ export function applyUndoRedoMonthScope(uctx) {
 }
 export function performAppUndo() {
   if (document.body.classList.contains("app-locked") || document.body.classList.contains("cloud-gate-locked")) return false;
-  if (!undoHistoryStack.length) {
+  const entry = undoHistoryStack.pop();
+  if (!entry) {
     showQuickToast("ℹ️ Không còn thao tác nào để hoàn tác (Ctrl + Z)");
     return false;
   }
-  const entry = undoHistoryStack.pop();
   return applyUndoRedoEntry(entry, true);
 }
 export function performAppRedo() {
   if (document.body.classList.contains("app-locked") || document.body.classList.contains("cloud-gate-locked")) return false;
-  if (!redoHistoryStack.length) {
+  const entry = redoHistoryStack.pop();
+  if (!entry) {
     showQuickToast("ℹ️ Không còn thao tác nào để làm lại (Ctrl + Y)");
     return false;
   }
-  const entry = redoHistoryStack.pop();
   return applyUndoRedoEntry(entry, false);
 }
-/** @param {Element} el */
+/** @param {Element | null} el */
 export function isActiveInputDirtyForNativeUndo(el) {
   if (!el) return false;
   if (el.tagName === "TEXTAREA") return true;

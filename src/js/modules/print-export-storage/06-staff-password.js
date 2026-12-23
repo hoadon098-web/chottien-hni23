@@ -13,6 +13,7 @@ import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js"
 import { checkPwRateLimit, generateSecureSalt, recordPwFail, resetPwFail } from "./05-file-password.js";
 import { scheduleHashUpgrade } from "./05-update-auth-buttons.js";
 import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {string} pw @param {string} salt @param {string} storedHash */
 export function verifyStaffPasswordHash(pw, salt, storedHash) {
@@ -35,44 +36,44 @@ export function openStaffUnlockModal() {
     return;
   }
   resetPwFieldAndEye("staffUnlockInput");
-  document.getElementById("staffUnlockErr").textContent = "";
-  document.getElementById("staffUnlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
-  document.getElementById("staffUnlockModal").classList.add("open");
-  setTimeout(() => document.getElementById("staffUnlockInput").focus(), 50);
+  mustEl("staffUnlockErr").textContent = "";
+  mustEl("staffUnlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
+  mustEl("staffUnlockModal").classList.add("open");
+  setTimeout(() => mustEl("staffUnlockInput").focus(), 50);
 }
 export function closeStaffUnlockModal() {
   resetPwFieldAndEye("staffUnlockInput");
-  document.getElementById("staffUnlockModal").classList.remove("open");
+  mustEl("staffUnlockModal").classList.remove("open");
 }
 
 export function openStaffPwModal() {
   if (blockIfStaffCloudAccount("Đặt / Đổi mật khẩu Nhân sự")) return;
   const cfg = getStaffAuthConfig();
   const hasPw = !!(cfg && cfg.hash);
-  document.getElementById("staffPwModalTitle").textContent = hasPw ? "🔑 Đổi mật khẩu Nhân sự" : "🔒 Đặt mật khẩu Nhân sự";
-  document.getElementById("staffPwModalDesc").textContent = hasPw
+  mustEl("staffPwModalTitle").textContent = hasPw ? "🔑 Đổi mật khẩu Nhân sự" : "🔒 Đặt mật khẩu Nhân sự";
+  mustEl("staffPwModalDesc").textContent = hasPw
     ? "Nhập mật khẩu nhân sự hiện tại để đổi mật khẩu mới (tự động cập nhật đồng bộ cho Nhân sự, Xóa tháng, Khôi phục JSON & Quản lý Cloud Real-time)."
     : "Đặt mật khẩu nhân sự để tự động bảo vệ cùng lúc: chỉnh sửa Nhân sự, Xóa dữ liệu tháng, Khôi phục JSON và các nút thao tác Quản lý Cloud Real-time.";
-  document.getElementById("staffPwOldGroup").style.display = hasPw ? "block" : "none";
-  document.getElementById("btnRemoveStaffPw").style.display = hasPw ? "inline-block" : "none";
+  mustEl("staffPwOldGroup").style.display = hasPw ? "block" : "none";
+  mustEl("btnRemoveStaffPw").style.display = hasPw ? "inline-block" : "none";
   resetPwFieldAndEye("staffPwOldInput");
   resetPwFieldAndEye("staffPwNewInput");
   resetPwFieldAndEye("staffPwConfirmInput");
-  document.getElementById("staffPwHintInput").value = hasPw ? (cfg.hint || "") : "";
-  document.getElementById("staffPwModalMsg").textContent = "";
-  document.getElementById("staffPwModal").classList.add("open");
-  setTimeout(() => (hasPw ? document.getElementById("staffPwOldInput") : document.getElementById("staffPwNewInput")).focus(), 50);
+  mustEl("staffPwHintInput").value = hasPw ? (cfg.hint || "") : "";
+  mustEl("staffPwModalMsg").textContent = "";
+  mustEl("staffPwModal").classList.add("open");
+  setTimeout(() => mustEl(hasPw ? "staffPwOldInput" : "staffPwNewInput").focus(), 50);
 }
 export function closeStaffPwModal() {
   resetPwFieldAndEye("staffPwOldInput");
   resetPwFieldAndEye("staffPwNewInput");
   resetPwFieldAndEye("staffPwConfirmInput");
-  document.getElementById("staffPwModal").classList.remove("open");
+  mustEl("staffPwModal").classList.remove("open");
 }
 export function saveStaffPassword() {
   const cfg = getStaffAuthConfig();
   const hasPw = !!(cfg && cfg.hash);
-  const msgEl = document.getElementById("staffPwModalMsg");
+  const msgEl = mustEl("staffPwModalMsg");
   msgEl.style.color = "#b91c1c";
 
   if (hasPw) {
@@ -81,7 +82,7 @@ export function saveStaffPassword() {
       msgEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
       return;
     }
-    const oldPw = document.getElementById("staffPwOldInput").value;
+    const oldPw = mustEl("staffPwOldInput").value;
     if (!verifyStaffPasswordHash(oldPw, cfg.salt, cfg.hash)) {
       const failSt = recordPwFail("staff_pw");
       msgEl.textContent = failSt.locked
@@ -92,9 +93,9 @@ export function saveStaffPassword() {
     resetPwFail("staff_pw");
   }
 
-  const newPw = document.getElementById("staffPwNewInput").value;
-  const confirmPw = document.getElementById("staffPwConfirmInput").value;
-  const hint = document.getElementById("staffPwHintInput").value.trim();
+  const newPw = mustEl("staffPwNewInput").value;
+  const confirmPw = mustEl("staffPwConfirmInput").value;
+  const hint = mustEl("staffPwHintInput").value.trim();
 
   if (!newPw && hasPw) {
     cfg.hint = hint;

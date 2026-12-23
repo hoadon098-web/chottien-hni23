@@ -192,7 +192,7 @@ export async function getCloudCurrentIdToken(forceRefresh) {
   return cur.uid ? ("mock_idtoken_" + cur.uid) : "";
 }
 
-/** @param {string} raw */
+/** @param {string | undefined} raw */
 export function sanitizeNotifySafeKey(raw) {
   return String(raw || "").trim().replace(/[^a-zA-Z0-9_.:-]/g, "_").slice(0, 120);
 }

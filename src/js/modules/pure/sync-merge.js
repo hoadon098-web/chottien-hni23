@@ -26,8 +26,8 @@ import { mergeClaimSetThreeWay, mergeDayCardItemsAndValsThreeWay, reconcileCkCla
  * @param {unknown} baseRaw
  * @param {unknown} localRaw
  * @param {unknown} remoteRaw
- * @param {boolean} [staffWriteOnly]
- * @param {unknown} [allowedStaffIdx]
+ * @param {boolean} staffWriteOnly
+ * @param {unknown} allowedStaffIdx
  * @returns {{ merged: HniDay, anyLocalDiffApplied: boolean }}
  */
 export function mergeDayThreeWay(baseRaw, localRaw, remoteRaw, staffWriteOnly, allowedStaffIdx) {

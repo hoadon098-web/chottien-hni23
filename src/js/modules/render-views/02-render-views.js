@@ -25,6 +25,7 @@ import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-sta
 import { blockIfStaffCloudAccount, isManagerSessionActive } from "../undo-auth-admin/07-act-as-staff.js";
 import { renderMonthSettingsContent, renderStaffPopupContent } from "./07-summary-settings-views-p2.js";
 import { renderSummaryPopupContent } from "./07-summary-settings-views.js";
+import { mustEl } from "../core/dom.js";
 
 // ==================== RENDER TABS & VIEWS ====================
 export function renderTabs() {
@@ -122,20 +123,20 @@ export function renderTabs() {
 
 export function openCalendarNavModal() {
   flushActiveInputBeforeAction();
-  const calSelM = document.getElementById("calSelMonth");
+  const calSelM = mustEl("calSelMonth");
   if (calSelM.options.length === 0) {
     for (let i = 1; i <= 12; i++) {
       appendHtml(calSelM, `<option value="${i}">${i}</option>`);
     }
   }
   calSelM.value = String(currentMonth);
-  document.getElementById("calInpYear").value = currentYear;
+  mustEl("calInpYear").value = currentYear;
   renderCalendarGrid();
-  document.getElementById("calendarNavModal").classList.add("open");
+  mustEl("calendarNavModal").classList.add("open");
 }
 
 export function closeCalendarNavModal() {
-  document.getElementById("calendarNavModal").classList.remove("open");
+  mustEl("calendarNavModal").classList.remove("open");
 }
 
 export function clampCurrentTabToMonth() {
@@ -156,14 +157,14 @@ export function onCalMonthYearChange() {
   if (active && active.id !== "calInpYear" && active.id !== "calSelMonth") {
     flushActiveInputBeforeAction();
   }
-  const rawM = Math.round(Number(document.getElementById("calSelMonth").value)) || currentMonth;
+  const rawM = Math.round(Number(mustEl("calSelMonth").value)) || currentMonth;
   const newM = Math.max(1, Math.min(12, rawM));
-  const newY = normalizeAppYear(document.getElementById("calInpYear").value, currentYear);
+  const newY = normalizeAppYear(mustEl("calInpYear").value, currentYear);
   setCurrentMonth(newM);
   setCurrentYear(newY);
-  document.getElementById("selMonth").value = String(currentMonth);
-  document.getElementById("inpYear").value = currentYear;
-  document.getElementById("calInpYear").value = currentYear;
+  mustEl("selMonth").value = String(currentMonth);
+  mustEl("inpYear").value = currentYear;
+  mustEl("calInpYear").value = currentYear;
   ensureMonth();
   clampCurrentTabToMonth();
   if (cloudUser) attachCloudRealtimeListeners();
@@ -182,10 +183,10 @@ export function shiftCalMonth(delta) {
   if (m > 12) { m = 1; y++; }
   setCurrentMonth(m);
   setCurrentYear(y);
-  document.getElementById("selMonth").value = String(currentMonth);
-  document.getElementById("inpYear").value = currentYear;
-  document.getElementById("calSelMonth").value = String(currentMonth);
-  document.getElementById("calInpYear").value = currentYear;
+  mustEl("selMonth").value = String(currentMonth);
+  mustEl("inpYear").value = currentYear;
+  mustEl("calSelMonth").value = String(currentMonth);
+  mustEl("calInpYear").value = currentYear;
   ensureMonth();
   clampCurrentTabToMonth();
   if (cloudUser) attachCloudRealtimeListeners();
@@ -200,8 +201,8 @@ export function jumpToToday() {
   const vn = vnDateParts(getCloudNowMs());
   setCurrentMonth(vn.month);
   setCurrentYear(vn.year);
-  document.getElementById("selMonth").value = String(currentMonth);
-  document.getElementById("inpYear").value = currentYear;
+  mustEl("selMonth").value = String(currentMonth);
+  mustEl("inpYear").value = currentYear;
   ensureMonth();
   if (cloudUser) attachCloudRealtimeListeners();
   selectCalendarDay(vn.day);
@@ -363,8 +364,10 @@ export function layoutSec2Grid() {
   const cards = grid.querySelectorAll(":scope > .staff-denom-card");
   const n = cards.length;
   if (!n) { grid.style.removeProperty("grid-template-columns"); grid.style.removeProperty("max-width"); return; }
-  watchSec2GridWidth(grid.parentElement);
-  const W = grid.parentElement.clientWidth - 2;
+  const wrap = grid.parentElement;
+  if (!wrap) return;
+  watchSec2GridWidth(wrap);
+  const W = wrap.clientWidth - 2;
   // mục II đang bị ẩn (màn khóa mật khẩu / cổng đăng nhập Cloud / tab nền) → chưa đo được, để ResizeObserver tính lại khi hiện ra
   if (W <= 0) return;
   if (W < 560) { grid.style.gridTemplateColumns = "1fr"; grid.style.maxWidth = ""; grid.dataset.cols = "1"; return; }
@@ -378,7 +381,7 @@ export function layoutSec2Grid() {
   grid.style.marginLeft = grid.style.marginRight = "auto";
   grid.dataset.cols = String(cols);
 }
-/** @param {HTMLElement} el */
+/** @param {HTMLElement | null} el */
 export function watchSec2GridWidth(el) {
   if (typeof ResizeObserver === "undefined" || !el || el === sec2ObservedEl) return;
   if (!sec2ResizeObs) {
@@ -389,6 +392,7 @@ export function watchSec2GridWidth(el) {
       requestAnimationFrame(() => { try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:379"); } });
     }));
   }
+  if (!sec2ResizeObs) return;
   if (sec2ObservedEl) sec2ResizeObs.unobserve(sec2ObservedEl);
   setSec2ObservedEl(el); setSec2LastW(-1);
   sec2ResizeObs.observe(el);
@@ -422,8 +426,8 @@ export function installRenderViewListeners() {
     e.preventDefault(); e.stopImmediatePropagation();
     document.querySelectorAll(".fab-compact.is-open").forEach(x => x.classList.remove("is-open"));
     f.classList.add("is-open");
-    clearTimeout(fabTouchTimer); setFabTouchTimer(setTimeout(() => f.classList.remove("is-open"), 4000));
+    clearTimeout(fabTouchTimer || 0); setFabTouchTimer(setTimeout(() => f.classList.remove("is-open"), 4000));
   }, true);
-  window.addEventListener("resize", () => { clearTimeout(sec2LayoutTimer); setSec2LayoutTimer(setTimeout(() => { try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:457"); } }, 80)); });
+  window.addEventListener("resize", () => { clearTimeout(sec2LayoutTimer || 0); setSec2LayoutTimer(setTimeout(() => { try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:457"); } }, 80)); });
 }
 onSignal("renderTabs", renderTabs);

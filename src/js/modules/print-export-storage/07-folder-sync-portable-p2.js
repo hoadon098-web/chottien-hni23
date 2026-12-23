@@ -56,7 +56,7 @@ export async function restoreRememberedHandles() {
   }
   refreshFolderStatusBarUI();
 }
-/** @param {string} [kind] */
+/** @param {string} kind */
 export async function reconnectRememberedHandle(kind) {
   const handle = (kind === "dir") ? pendingDirHandle : pendingFileHandle;
   if (!handle || typeof handle.requestPermission !== "function") {
@@ -80,7 +80,7 @@ export async function reconnectRememberedHandle(kind) {
     uiAlert("Không thể kết nối lại: " + (err ? err.message : err));
   }
 }
-/** @param {string} [kind] */
+/** @param {string} kind */
 export async function forgetRememberedHandle(kind) {
   if (kind === "dir" || kind === "all") {
     setSyncedDirHandle(null);

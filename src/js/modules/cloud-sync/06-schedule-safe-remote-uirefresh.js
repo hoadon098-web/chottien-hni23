@@ -24,6 +24,7 @@ import { noteRemoteStaffSlotArrival } from "../undo-auth-admin/01-undo-redo.js";
 import { isAuthenticatedCloudManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { getCloudNowMs, isMonthPendingPruneOrPruned, readPendingPruneMonths } from "./01-cloud-config-core.js";
 import { ensureRemoteMonthContainer, isUserCurrentlyTyping } from "./06-remote-apply.js";
+import { slotOf } from "../pure/day-staff.js";
 
 /**
  * @param {string} mk
@@ -309,11 +310,11 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     const outPool = [...(day.cardPool || [])];
     const byId = new Map(outPool.map((x, idx) => [x.id, idx]));
     norm.cardPool.forEach(x => {
-      if (!byId.has(x.id)) {
+      const idx = byId.get(x.id);
+      if (idx === undefined) {
         byId.set(x.id, outPool.length);
         outPool.push(x);
       } else {
-        const idx = byId.get(x.id);
         const ex = outPool[idx];
         if (ex && (isByMgr || (ex.owner < 0 && x.owner >= 0))) {
           outPool[idx] = { ...ex, owner: x.owner, ownerName: isByMgr ? (x.ownerName ?? "") : (x.ownerName || ex.ownerName), detail: x.detail || ex.detail };
@@ -330,7 +331,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     const outCcq = (day.bccsCcqItems || []).map(x => {
       if (!x || !x.id || !incById.has(x.id)) return x;
       const incIt = incById.get(x.id);
-      const prevDecided = ((x.status === "applied" && x.assignedStaffIdx >= 0) || x.status === "skipped");
+      const prevDecided = ((x.status === "applied" && slotOf(x.assignedStaffIdx) >= 0) || x.status === "skipped");
       const differs = (incIt.status !== x.status || incIt.assignedStaffIdx !== x.assignedStaffIdx);
       if (!isSt && !isByMgr && prevDecided && differs) {
         needsPushBack = true;
@@ -347,8 +348,8 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     const stSet = isSt ? new Set((mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : [getActiveStaffSelfEditIdx(mkOpt, Number(dkOpt))].filter(x => x >= 0)) : null;
     nextById.forEach((nIt, id) => {
       const pIt = prevCcqMap.get(id);
-      if (pIt && pIt.status === "applied" && pIt.assignedStaffIdx >= 0 && (nIt.status !== "applied" || nIt.assignedStaffIdx !== pIt.assignedStaffIdx)) {
-        const oldS = pIt.assignedStaffIdx;
+      if (pIt && pIt.status === "applied" && slotOf(pIt.assignedStaffIdx) >= 0 && (nIt.status !== "applied" || nIt.assignedStaffIdx !== pIt.assignedStaffIdx)) {
+        const oldS = slotOf(pIt.assignedStaffIdx);
         if (!stSet || stSet.has(oldS)) {
           day.vals.dv098[oldS] = clampMoneyInt((Number(day.vals.dv098[oldS]) || 0) - clampMoneyInt(pIt.amount));
           day.splitBM = null; day.splitDV = null; ccqAdjusted = true;

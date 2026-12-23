@@ -4,7 +4,7 @@
 import { setHtml } from "./safe-html.js";
 import { swallow } from "./diag.js";
 
-/** @type {Array<({ kind: string; msg: unknown } & object) | ({ kind: string; msg: unknown; def: unknown } & object)>} */
+/** @type {HniDialogJob[]} */
 const Q = [];
 let dlgSeq = 0;
 let busy = false;
@@ -19,10 +19,12 @@ function tone(msg) {
   return "info";
 }
 function next() {
-  if (busy || !Q.length) return;
+  const job = Q[0];
+  if (busy || !job) return;
   if (!document.body) { setTimeout(next, 50); return; }
   busy = true;
-  show(Q.shift());
+  Q.shift();
+  show(job);
 }
 /** @param {HniDialogJob} job */
 function show(job) {
@@ -41,14 +43,15 @@ function show(job) {
     + '<div class="hni-dlg-btns">'
     + (job.kind !== "alert" ? '<button type="button" class="hni-dlg-cancel">Hủy</button>' : "")
     + '<button type="button" class="hni-dlg-okbtn"></button></div></div>');
-  bd.querySelector(".hni-dlg-msg").textContent = String(job.msg == null ? "" : job.msg);
-  bd.querySelector(".hni-dlg-okbtn").textContent = okLbl;
+  const okBtn = /** @type {HTMLElement} */ (bd.querySelector(".hni-dlg-okbtn"));
+  /** @type {HTMLElement} */ (bd.querySelector(".hni-dlg-msg")).textContent = String(job.msg == null ? "" : job.msg);
+  okBtn.textContent = okLbl;
   const cBtn0 = bd.querySelector(".hni-dlg-cancel");
   if (cBtn0) cBtn0.textContent = job.cancelLabel || "Hủy";
   const inp = bd.querySelector(".hni-dlg-inp");
   if (inp) inp.value = job.def == null ? "" : String(job.def);
   let finished = false;
-  /** @param {KeyboardEvent} [e] */
+  /** @param {KeyboardEvent} e */
   function onKey(e) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!job.noEscape) cancel(); }
     else if (e.key === "Enter") {
@@ -57,7 +60,7 @@ function show(job) {
     } else if (e.key === "Tab") {
       const f = Array.from(bd.querySelectorAll("button, input"));
       if (!f.length) return;
-      const i = f.indexOf(document.activeElement);
+      const i = f.indexOf(/** @type {HTMLElement} */ (document.activeElement));
       e.preventDefault();
       f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
     }
@@ -70,17 +73,17 @@ function show(job) {
     bd.remove();
     busy = false;
     try { if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus(); } catch (e) { swallow(e, "ui-dialogs:66"); }
-    try { job.resolve(val); } catch (e) { swallow(e, "ui-dialogs:67"); }
+    try { job.resolve?.(val); } catch (e) { swallow(e, "ui-dialogs:67"); }
     setTimeout(next, 0);
   }
-  function ok() { done(job.kind === "confirm" ? true : (job.kind === "prompt" ? inp.value : undefined)); }
+  function ok() { done(job.kind === "confirm" ? true : (job.kind === "prompt" ? inp?.value : undefined)); }
   function cancel() { done(job.kind === "confirm" ? false : (job.kind === "prompt" ? null : undefined)); }
-  bd.querySelector(".hni-dlg-okbtn").onclick = ok;
+  okBtn.onclick = ok;
   const c = bd.querySelector(".hni-dlg-cancel");
   if (c) c.onclick = cancel;
   document.addEventListener("keydown", onKey, true);
   document.body.appendChild(bd);
-  setTimeout(() => { try { (inp || bd.querySelector(".hni-dlg-okbtn")).focus(); if (inp) inp.select(); } catch (e) { swallow(e, "ui-dialogs:77"); } }, 30);
+  setTimeout(() => { try { (inp || okBtn).focus(); if (inp) inp.select(); } catch (e) { swallow(e, "ui-dialogs:77"); } }, 30);
 }
 /** @param {HniDialogJob} job */
 function push(job) { return new Promise(r => { job.resolve = r; Q.push(job); next(); }); }

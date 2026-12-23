@@ -101,7 +101,7 @@ export function findDayCellConflicts(baseRaw, localRaw, remoteRaw, slotsOpt) {
 }
 
 // Tên dễ đọc của 1 ô: "ERP (Bán máy) • NV2", "Tờ 500.000 • NV2", "Khóa sổ".
-/** @param {HniDayCell | null | undefined} c @param {unknown} [staffNames] @returns {string} */
+/** @param {HniDayCell | null | undefined} c @param {unknown} staffNames @returns {string} */
 export function describeDayCell(c, staffNames) {
   if (!c) return "";
   if (c.t === "lock") return "Khóa sổ";
@@ -177,7 +177,7 @@ export function hasStaffSlotMeaningfulDiff(localDay, remoteDay, slots) {
   return false;
 }
 
-/** @param {unknown} aRaw @param {unknown} bRaw @param {boolean} [ignorePrunedHeavy] @returns {boolean} */
+/** @param {unknown} aRaw @param {unknown} bRaw @param {boolean} ignorePrunedHeavy @returns {boolean} */
 export function hasManagerBusinessDayDiff(aRaw, bRaw, ignorePrunedHeavy) {
   /** @param {unknown} obj */
   const strip = (obj) => {
@@ -387,8 +387,8 @@ function buildSideCkMaps(rep) {
 /**
  * @param {string[]} ids
  * @param {Map<string, number>} amtMap
- * @param {Map<string, number>} [fallbackAmtMap]
- * @param {Map<string, number>} [excludedBaseAmtMap]
+ * @param {Map<string, number>} fallbackAmtMap
+ * @param {Map<string, number>} excludedBaseAmtMap
  * @returns {number}
  */
 function sumCkIdsAmt(ids, amtMap, fallbackAmtMap, excludedBaseAmtMap) {

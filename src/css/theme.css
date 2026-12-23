@@ -291,7 +291,7 @@
       html body main#app .day-kpi-box { padding: 6px 12px; border-radius: 12px; }
       html body main#app .day-kpi-box .k-lbl { font-size: 12px; line-height: 1.3; }
       html body main#app .day-kpi-box .k-val { font-size: var(--ui-kpi); line-height: 1.2; margin-top: 1px; letter-spacing: 0; }
-      html body main#app .day-kpi-strip.is-compact .day-kpi-box .k-val { font-size: 15px !important; }
+      html body main#app .day-kpi-strip.is-compact .day-kpi-box .k-val { font-size: 15px; }
       html body main#app .day-checklist-bar { padding: 4px 8px; margin-bottom: 8px; gap: 5px; }
       html body main#app .chk-pill { padding: 3px 9px; }
       html body main#app .chk-todo-btn { padding: 3px 10px; }
@@ -368,7 +368,7 @@
       html body main#app .day-kpi-strip { gap: 6px; margin-bottom: 8px; }
       html body main#app .day-kpi-box { padding: 6px 9px; }
       html body main#app .day-kpi-box .k-lbl { font-size: 12px; line-height: 1.25; }
-      html body main#app .day-kpi-box .k-val { font-size: clamp(13px, 4.1vw, 17px) !important; line-height: 1.2; }
+      html body main#app .day-kpi-box .k-val { font-size: clamp(13px, 4.1vw, 17px); line-height: 1.2; }
       html body main#app .day-checklist-bar { padding: 5px 7px; margin-bottom: 8px; }
       html body main#app #sec1-table td { padding: 3px 5px; }
       html body main#app #sec1-table th { padding: 5px 5px; font-size: 12.5px; }

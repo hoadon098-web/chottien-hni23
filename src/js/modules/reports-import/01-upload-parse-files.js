@@ -16,6 +16,7 @@ import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { chkPrefGet } from "../undo-auth-admin/02-display-login-name.js";
 import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { fmtSharedTime, isSharedReportFresh, SHARED_TYPE_LABEL } from "./00-reports-core-helpers.js";
+import { mustEl } from "../core/dom.js";
 
 // ==================== UPLOAD / PARSE 3 BÁO CÁO OFFLINE ====================
 
@@ -50,8 +51,8 @@ export function openUploadModal(day, type) {
     bccs: "Chọn trực tiếp file BCCS2 (.xlsx) hoặc dán toàn bộ bảng từ Excel. Hỗ trợ cấu trúc nhóm theo User (VD: 2200240005 | NVMAU01_HNI_NVBH_DLXNK - Nguyễn Văn A) và tự lấy đúng cột Tiền có VAT / Tổng tiền.",
     ck_dv: "Kéo thả hoặc chọn file Excel (.xlsx / .csv / .xls) Báo cáo chi tiết số dư tài khoản ngân hàng. Hệ thống TỰ CỘNG TỔNG từng dòng cột [Ghi có], tự động loại trừ mã bút toán nộp tiền tại quầy (TT...) và bỏ qua dòng TỔNG CỘNG ở cuối."
   };
-  document.getElementById("modalTitle").textContent = titles[type];
-  document.getElementById("modalDesc").textContent = descs[type];
+  mustEl("modalTitle").textContent = titles[type];
+  mustEl("modalDesc").textContent = descs[type];
   const pasteEl = document.getElementById("reportPasteArea");
   if (pasteEl) {
     pasteEl.value = "";
@@ -65,8 +66,8 @@ export function openUploadModal(day, type) {
       });
     }
   }
-  document.getElementById("reportFileInput").value = "";
-  document.getElementById("modalLog").textContent = "";
+  mustEl("reportFileInput").value = "";
+  mustEl("modalLog").textContent = "";
   const isStaff = isStaffCloudAccount();
   const pasteWrap = document.getElementById("reportPasteWrap");
   const staffNote = document.getElementById("uploadStaffFileOnlyNote");

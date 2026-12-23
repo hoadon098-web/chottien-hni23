@@ -2,6 +2,17 @@
 
 Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
 
+## Điểm mới V23.2
+
+Bản nâng chất lượng: tải nhanh hơn, dễ dùng bằng bàn phím và trình đọc màn hình, canh sao lưu đêm (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Tải trang:** phần lõi app tách ra `app-core.js`, nên `index.html` còn khoảng 81 KB (gzip). Font không còn chặn lúc hiện trang. Mạng yếu thì Service Worker mở bản đã lưu trên máy thay vì chờ.
+- **Khả năng truy cập:** mọi hộp thoại dùng được bằng bàn phím (`Tab` chạy trong hộp, `Esc` đóng, đóng xong trở về nút vừa bấm), ô nhập có nhãn, trang có tiêu đề và vùng rõ ràng (`boot/dialog-a11y.js`). E2E quét WCAG 2.2 bằng axe, 0 lỗi.
+- **Gateway canh sao lưu đêm:** đêm nào sao lưu R2 thiếu hoặc hỏng thì Worker tự chạy bù và nhắn Telegram (`worker/src/15-cron-backup-watch.js`). Header bảo mật gom về 1 file.
+- **CSS:** gỡ khai báo thừa và `!important` không cần (266 → 168), kiểu viết thẳng còn 9 chỗ.
+- **Kiểu dữ liệu:** mọi tham số trong app đều có kiểu. `typecheck.mjs` thêm tầng `noImplicitAny` cho toàn app, khóa số chữ `any` (`any-baseline.json`) và số chỗ chưa kiểm null (`null-baseline.json`), cả hai chỉ được giảm.
+- **Unit test:** thêm các bộ `m11` đến `m24`, độ phủ dòng cả app và Worker lên trên 98%, `coverage-baseline.json` khóa mức mới.
+
 ## Điểm mới V23.1
 
 Bản siết bảo mật đăng nhập và chặn sai công nợ đầu tháng (không đổi dữ liệu, không đổi cách tính tiền):

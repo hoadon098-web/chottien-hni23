@@ -102,20 +102,21 @@
     s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("focusable", "false");
     s.setAttribute("class", "ui-ico" + (m[1] ? " " + m[1] : "")); s.innerHTML = P[m[0]]; return s;
   }
-  /** @param {ParentNode} el */
+  /** @param {HTMLElement} el */
   function skipEl(el) { return !el || SKIP_TAGS[el.tagName] || (el.closest && (el.closest("svg") || el.closest(SKIP_SEL))); }
   /** @param {HTMLElement} root */
   function iconize(root) {
     if (root.nodeType === 3) root = /** @type {HTMLElement} */ (root.parentNode);
     if (!root || root.nodeType !== 1 || skipEl(root)) return;
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
-    while ((n = w.nextNode())) if (RE.test(n.nodeValue)) list.push(n);
+    while ((n = w.nextNode())) if (RE.test(n.nodeValue || "")) list.push(n);
     list.forEach(function (t) {
-      var p = t.parentNode; if (!p || skipEl(p)) return;
+      var p = t.parentNode; if (!p || skipEl(/** @type {HTMLElement} */ (p))) return;
       var guard = 0, m;
-      while (t && (m = RE.exec(t.nodeValue)) && guard++ < 12) {
+      while (t && (m = RE.exec(t.nodeValue || "")) && guard++ < 12) {
         var k = m[1], after = /** @type {Text} */ (t).splitText(m.index), rest = after.splitText(m[0].length);
         var host = after.parentNode, ic = svg(k);
+        if (!host) break;
         host.replaceChild(ic, after);
         if (!(rest.nodeValue || "").trim() && !ic.nextSibling) ic.classList.add("solo"); else if (!(rest.nodeValue || "").trim() && ic.nextSibling === rest && !rest.nextSibling) ic.classList.add("solo");
         var btn = host.closest && host.closest("button, a, [role=button]");
@@ -177,7 +178,7 @@
       if (SKIP_TAGS[e.tagName] && e.tagName !== "INPUT" && e.tagName !== "SELECT" && e.tagName !== "TEXTAREA") { e.__hniMf = 1; continue; }
       if (e.classList.contains("fs-min12") || e.closest(SKIP_SEL)) { e.__hniMf = 1; continue; }
       var has = /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName);
-      if (!has) for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) { has = true; break; }
+      if (!has) for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && (c.nodeValue || "").trim()) { has = true; break; }
       if (!has) continue;
       e.__hniMf = 1;
       var fs = parseFloat(getComputedStyle(e).fontSize);
@@ -203,7 +204,7 @@
     scheduled = false; var q = queue; queue = [];
     var seen = new Set(), roots = [];
     for (var i = 0; i < q.length; i++) {
-      var r = q[i]; if (r.nodeType === 3) r = r.parentNode; if (!r || seen.has(r) || !r.isConnected) continue; seen.add(r); roots.push(r);
+      var r = /** @type {HTMLElement} */ (q[i]); if (r.nodeType === 3) r = /** @type {HTMLElement} */ (r.parentNode); if (!r || seen.has(r) || !r.isConnected) continue; seen.add(r); roots.push(r);
     }
     for (var k = 0; k < roots.length; k++) {
       var rt = /** @type {HTMLElement} */ (roots[k]), covered = false;
@@ -225,7 +226,7 @@
       }
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
     new MutationObserver(function () { requestAnimationFrame(syncCenterDay); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".tabs-bar, #selMonth, #inpYear")) setTimeout(function () { lastActive = ""; enqueue(document.body.firstElementChild || document.body); }, 60); }, true);
+    document.addEventListener("click", function (e) { var et = /** @type {HTMLElement} */ (e.target); if (et && et.closest && et.closest(".tabs-bar, #selMonth, #inpYear")) setTimeout(function () { lastActive = ""; enqueue(document.body.firstElementChild || document.body); }, 60); }, true);
     var rzPending = false, rzTimer = 0;
     window.addEventListener("resize", function () {
       if (typeof clearTimeout === "function") clearTimeout(rzTimer);

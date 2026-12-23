@@ -109,7 +109,7 @@ export function addPreLockReportItems(pl) {
     const ckManual = (pl.d.vals?.ck_dv || []).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + (Number(b) || 0), 0);
     const ckDiff = (typeof ckRep.total === "number") ? (ckManual - ckRep.total) : 0;
     const idMapT = buildCkItemIdMap(ckRep.items);
-    const unclaimed = ckRep.items.filter((/** @type {string} */ it) => !(claims[idMapT.get(it)] || []).length).length;
+    const unclaimed = ckRep.items.filter((/** @type {string} */ it) => !(claims[idMapT.get(it) || ""] || []).length).length;
     const ckErrParts = [];
     if (dupClaim) ckErrParts.push(`${dupClaim} khoản bị 2 NV chọn trùng`);
     if (ckDiff !== 0) ckErrParts.push(`lệch sao kê ${fmtSigned(ckDiff)}đ (NV ${fmt(ckManual)}đ / BC ${fmt(ckRep.total)}đ)`);

@@ -12,12 +12,12 @@ import { vnDateParts } from "../pure/format-vn.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { buildDayWithSingleSlotSlice, extractStaffSlotSlice, isSameStaffSlotOwnedFields, normalizeStaffSlotOwnedFields } from "../pure/sync-slot-projection.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, fbDb, needDb, needUser } from "../state/cloud-sync.js";
 import { clientErrQueue, db } from "../state/core.js";
 import { clientErrFlushTimer, lateSubDoneKeys, lateSubDoneLoaded, lateSubDoneRef, lateSubItems, lateSubmitSent, lateSubRef, managerPreviewStaffMode, setClientErrFlushTimer, setLateSubDoneKeys, setLateSubDoneLoaded, setLateSubDoneRef, setLateSubItems, setLateSubRef } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "./02-display-login-name.js";
 import { isAuthenticatedCloudManager } from "./06-staff-code-unlock-p2.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 // ==================== SỐ GỬI SAU KHÓA SỔ — QL / ADMIN THẤY ĐƯỢC (mục 26) ====================
 /** @param {string} sig */
@@ -93,17 +93,18 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
   await Promise.all(Array.from({ length: 9 }, async (_, s) => {
     const ks = String(s);
     const seenTs = Math.round(Number(seenSlotMergedAt?.[ks]) || 0);
-    /** @type {HniStaffSlotNode | null} */ let keepNode = null;
+    let kept = /** @type {HniStaffSlotNode | null} */ (null);
     let res;
     try {
-      res = await fbDb.ref(`${dayPath}/${ks}`).transaction(cur => {
-        keepNode = null;
+      res = await needDb().ref(`${dayPath}/${ks}`).transaction(cur => {
+        kept = null;
         if (!cur) return null;
         if (isStaffSlotNodeMergedIntoDay(cur, lockedDayObj, s, seenTs)) return null;
-        keepNode = cur;
+        kept = cur;
         return;
       });
     } catch { return; }
+    const keepNode = kept;
     if (!keepNode) {
       if (res && res.committed) removed++;
       return;
@@ -115,16 +116,16 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
     let dayPayload = "";
     try {
       let slice = {};
-      try { slice = JSON.parse(keepNode.payload) || {}; } catch (e) { swallow(e, "04-late-submits-audit-backup:142"); }
+      try { slice = JSON.parse(keepNode.payload || "null") || {}; } catch (e) { swallow(e, "04-late-submits-audit-backup:142"); }
       dayPayload = JSON.stringify(extractDayForCloud(buildDayWithSingleSlotSlice(s, slice)));
       const doneKey = lateSubmitContentKey(mk, dk, [s], dayPayload);
       if (doneKey && lateSubDoneKeys.has(doneKey)) {
         saved = true; // QL đã xử lý đúng số này trước đó -> không đưa lại vào danh sách
       } else if (dayPayload.length <= 480000) {
         const staffName = displayLoginName(String(keepNode.updatedBy || "")) || `STT ${s + 1}`;
-        await fbDb.ref(`stores/${storeId}/lateSubmits/${lateKey}`).set({
-          ts: firebaseSdk().database.ServerValue.TIMESTAMP,
-          by: cloudUser.email,
+        await needDb().ref(`stores/${storeId}/lateSubmits/${lateKey}`).set({
+          ts: needSdk().database.ServerValue.TIMESTAMP,
+          by: needUser().email,
           role: String(getCloudRole() || "").slice(0, 20),
           mk, dk: String(dk), slots: String(s + 1),
           reason: (reasonOpt ? `${reasonOpt} (${staffName})` : `Số của ${staffName} gửi đúng lúc ngày bị khóa sổ — chưa vào bảng chính`).slice(0, 200),
@@ -135,14 +136,14 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
     } catch {
       // Máy QL khác đã chép trước (mục đã tồn tại) thì kiểm tra đúng payload rồi coi như đã lưu.
       try {
-        const existingLate = (await fbDb.ref(`stores/${storeId}/lateSubmits/${lateKey}`).once("value")).val();
+        const existingLate = (await needDb().ref(`stores/${storeId}/lateSubmits/${lateKey}`).once("value")).val();
         saved = !!(existingLate && typeof existingLate.payload === "string" && (!dayPayload || existingLate.payload === dayPayload));
       } catch (e) { swallow(e, "04-late-submits-audit-backup:164"); }
     }
     if (!saved) return; // Không chép được: giữ nguyên dayStaff, không xóa.
     rescued++;
     try {
-      await fbDb.ref(`${dayPath}/${ks}`).transaction(cur => {
+      await needDb().ref(`${dayPath}/${ks}`).transaction(cur => {
         if (!cur) return null;
         if (Number(cur.updatedAt) === Number(keepNode.updatedAt) && cur.payload === keepNode.payload) return null;
         return;
@@ -175,7 +176,7 @@ export function sweepDoneLateSubmits() {
   Object.keys(lateSubItems).forEach(k => {
     if (!isLateSubmitItemDone(k, lateSubItems[k])) return;
     delete lateSubItems[k];
-    try { fbDb.ref(`stores/${storeId}/lateSubmits/${k}`).remove().catch(() => {}); } catch (e) { swallow(e, "04-late-submits-audit-backup:201"); }
+    try { needDb().ref(`stores/${storeId}/lateSubmits/${k}`).remove().catch(() => {}); } catch (e) { swallow(e, "04-late-submits-audit-backup:201"); }
   });
 }
 /** @param {string} storeId */
@@ -183,8 +184,9 @@ export function startLateSubmitWatcher(storeId) {
   stopLateSubmitWatcher();
   const r = getCloudRole();
   if (!fbDb || !cloudUser || (r !== "manager" && r !== "region")) return;
-  setLateSubDoneRef(fbDb.ref(`stores/${storeId}/lateSubmitsDone`));
-  lateSubDoneRef.on("value", sn => {
+  const lateSubDoneNewRef = needDb().ref(`stores/${storeId}/lateSubmitsDone`);
+  setLateSubDoneRef(lateSubDoneNewRef);
+  lateSubDoneNewRef.on("value", sn => {
     const v = (sn && sn.val()) || {};
     setLateSubDoneKeys(new Set(Object.keys(v && typeof v === "object" ? v : {})));
     setLateSubDoneLoaded(true);
@@ -192,16 +194,17 @@ export function startLateSubmitWatcher(storeId) {
     try {
       const oldCut = getCloudNowMs() - LATE_SUB_DONE_KEEP_MS;
       Object.keys(v || {}).forEach(k => {
-        if ((Number(v[k] && v[k].ts) || 0) > 0 && Number(v[k].ts) < oldCut) fbDb.ref(`stores/${storeId}/lateSubmitsDone/${k}`).remove().catch(() => {});
+        if ((Number(v[k] && v[k].ts) || 0) > 0 && Number(v[k].ts) < oldCut) needDb().ref(`stores/${storeId}/lateSubmitsDone/${k}`).remove().catch(() => {});
       });
     } catch (e) { swallow(e, "04-late-submits-audit-backup:219"); }
     sweepDoneLateSubmits();
     renderLateSubmitChip();
   }, () => { setLateSubDoneLoaded(false); });
-  setLateSubRef(fbDb.ref(`stores/${storeId}/lateSubmits`));
-  lateSubRef.on("child_added", sn => { lateSubItems[sn.key] = sn.val() || {}; sweepDoneLateSubmits(); renderLateSubmitChip(); }, () => {});
-  lateSubRef.on("child_changed", sn => { lateSubItems[sn.key] = sn.val() || {}; sweepDoneLateSubmits(); renderLateSubmitChip(); }, () => {});
-  lateSubRef.on("child_removed", sn => { delete lateSubItems[sn.key]; renderLateSubmitChip(); }, () => {});
+  const lateSubNewRef = needDb().ref(`stores/${storeId}/lateSubmits`);
+  setLateSubRef(lateSubNewRef);
+  lateSubNewRef.on("child_added", sn => { lateSubItems[String(sn.key)] = sn.val() || {}; sweepDoneLateSubmits(); renderLateSubmitChip(); }, () => {});
+  lateSubNewRef.on("child_changed", sn => { lateSubItems[String(sn.key)] = sn.val() || {}; sweepDoneLateSubmits(); renderLateSubmitChip(); }, () => {});
+  lateSubNewRef.on("child_removed", sn => { delete lateSubItems[String(sn.key)]; renderLateSubmitChip(); }, () => {});
 }
 // V18.5: mục có số NV GIỐNG HỆT số trong ngày đã khóa trên máy QL = không có gì để xử lý -> ẩn
 // (máy NV bản cũ có thể đã gửi nhầm khi mất mốc đồng bộ dù NV không sửa gì).
@@ -255,7 +258,7 @@ export function auditLog(action, detail) {
     if (!fbDb || !cloudUser || !cloudUser.email || managerPreviewStaffMode || !firebaseSdk()) return;
     const storeId = getCloudStoreId(getSavedCloudConfig());
     fbDb.ref(`stores/${storeId}/audit`).push().set({
-      ts: firebaseSdk().database.ServerValue.TIMESTAMP,
+      ts: needSdk().database.ServerValue.TIMESTAMP,
       by: cloudUser.email,
       role: String(getCloudRole() || "").slice(0, 20),
       action: String(action || "").slice(0, 80),
@@ -274,15 +277,15 @@ export function auditLog(action, detail) {
 export function openV751Modal(id, title, bodyHtml, maxW, onClose) {
   let bd = document.getElementById(id);
   if (!bd) {
-    bd = document.createElement("div");
+    const box = bd = document.createElement("div");
     bd.id = id;
     bd.className = "modal-backdrop no-print v751-modal";
     bd.setAttribute("role", "dialog");
     bd.setAttribute("aria-modal", "true");
     bd.addEventListener("click", e => {
-      if (e.target === bd && !bd.classList.contains("v751-locked")) {
-        if (typeof bd._onClose === "function") bd._onClose();
-        else bd.classList.remove("open");
+      if (e.target === box && !box.classList.contains("v751-locked")) {
+        if (typeof box._onClose === "function") box._onClose();
+        else box.classList.remove("open");
       }
     });
     document.body.appendChild(bd);
@@ -325,7 +328,7 @@ export async function backupPayloadSig(str) {
 // ==================== LỖI TRÊN CÁC MÁY (clientErrors) ====================
 export function flushClientErrors() {
   if (!clientErrQueue.length) return;
-  if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk() || !firebaseSdk().database) {
+  if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk() || !needSdk().database) {
     if (!clientErrFlushTimer) setClientErrFlushTimer(setInterval(() => { try { flushClientErrors(); } catch (e) { swallow(e, "04-late-submits-audit-backup:410"); } }, 60000));
     return;
   }
@@ -333,10 +336,10 @@ export function flushClientErrors() {
   const items = clientErrQueue.splice(0, clientErrQueue.length);
   items.forEach(it => {
     try {
-      fbDb.ref(`stores/${storeId}/clientErrors`).push().set({
-        ts: firebaseSdk().database.ServerValue.TIMESTAMP,
+      needDb().ref(`stores/${storeId}/clientErrors`).push().set({
+        ts: needSdk().database.ServerValue.TIMESTAMP,
         at: Number(it.at) || 0,
-        by: cloudUser.email,
+        by: needUser().email,
         role: String(getCloudRole() || "").slice(0, 20),
         ver: String(getAppVersion()).slice(0, 20),
         msg: it.msg,

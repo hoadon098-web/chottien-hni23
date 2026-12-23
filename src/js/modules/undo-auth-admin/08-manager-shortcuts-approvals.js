@@ -118,7 +118,7 @@ export function getMgrTodoItems(dayNum) {
         acts: locked ? [] : [{ lbl: "Gỡ dòng trùng", cls: "btn-blue", fn: `closeMgrTodoModal(); managerDedupeCkDv(${dayNum})` }] });
       const ckManual = (d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);
       if (typeof rep.total === "number" && ckManual !== rep.total) {
-        const idMapT = buildCkItemIdMap(rep.items); const unclaimed = rep.items.filter(it => !(claims[idMapT.get(it)] || []).length).length;
+        const idMapT = buildCkItemIdMap(rep.items); const unclaimed = rep.items.filter(it => !(claims[idMapT.get(it) || ""] || []).length).length;
         out.push({ id: "ckdiff", lv: "err", ico: "⚖️", title: `CK DV lệch báo cáo ${fmtSigned(ckManual - rep.total)}đ`, sub: `NV nhập ${fmt(ckManual)}đ • Báo cáo ${fmt(rep.total)}đ${unclaimed ? ` • ${unclaimed} khoản chưa ai nhận` : ""}`,
           acts: [{ lbl: "Mở bảng CK DV", cls: "btn-blue", fn: `closeMgrTodoModal(); openCkDvDetailModal(${dayNum})` }] });
       }
@@ -128,7 +128,7 @@ export function getMgrTodoItems(dayNum) {
     const notCf = st.list.filter(x => !x.confirmed), changed = st.list.filter(x => x.changed);
     if (!d.locked && notCf.length) out.push({ id: "nocf", lv: "warn", ico: "⏳", title: `${notCf.length}/${st.list.length} NV chưa xác nhận chốt tiền`, sub: notCf.map(x => x.name).join(", "),
       acts: [{ lbl: `✓ QL xác nhận thay (${notCf.length})`, cls: "btn-green", fn: `mgrTodoConfirmForStaff(${dayNum})` }] });
-    if (!d.locked && changed.length) out.push({ id: "chg", lv: "warn", ico: "✏️", title: `${changed.length} NV sửa số sau khi xác nhận`, sub: changed.map(x => `${x.name} (XN ${x.cf.time})`).join(", "),
+    if (!d.locked && changed.length) out.push({ id: "chg", lv: "warn", ico: "✏️", title: `${changed.length} NV sửa số sau khi xác nhận`, sub: changed.map(x => `${x.name} (XN ${x.cf?.time || ""})`).join(", "),
       acts: [{ lbl: "✓ Chấp nhận số mới", cls: "btn-green", fn: `mgrTodoAcceptChanged(${dayNum})` }] });
     // 4. NV lệch tiền mặt — V6.9: kèm lý do NV ghi + nút Duyệt lệch (đã duyệt thì không nhắc nữa)
     const diffs = st.list.filter(x => x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x));
@@ -155,7 +155,7 @@ export function markMgrTodoSeen(dayNum) {
     document.querySelectorAll(".todo-bell.ringing").forEach(el => el.classList.remove("ringing"));
   } catch (e) { swallow(e, "08-manager-shortcuts-approvals:175"); }
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function openMgrTodoModal(dayNum) {
   if (blockIfStaffCloudAccount("Xem việc cần duyệt")) return;
   flushActiveInputBeforeAction();
@@ -275,9 +275,9 @@ export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
         d.staffNotes[x.s] = String(d.staffNotes[x.s] || "").split("\n").filter(l => !/^📝 Lý do lệch/.test(l.trim())).join("\n");
       }
     }
-    d.staffConfirms[x.s] = cf;
+    d.staffConfirms[x.s] = /** @type {HniStaffConfirm} */ (cf);
     clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
-    addDayActivityLog(dayNum, `✓ QL chấp nhận số mới của ${x.name} (sửa sau XN ${x.cf.time}) lúc ${time}`);
+    addDayActivityLog(dayNum, `✓ QL chấp nhận số mới của ${x.name} (sửa sau XN ${x.cf?.time || ""}) lúc ${time}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã chấp nhận số mới của ${list.length} NV`);
 }
@@ -335,7 +335,7 @@ export function commitManagerReceiptSilent(dayNum, src) {
 }
 
 // việc cần làm của Quản lý → mở bảng Nhận tiền của ngày đó.
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function mgrTodoOpenReceipt(dayNum) {
   closeMgrTodoModal();
   if (currentTab !== "day-" + dayNum) switchTab("day-" + dayNum);

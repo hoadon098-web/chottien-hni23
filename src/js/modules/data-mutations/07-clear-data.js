@@ -26,6 +26,7 @@ import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js"
 import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
 import { clearSingleStaffInDayObj, closeClearDataModal, getDefaultDayNumForClearModal } from "./07-close-clear-data-modal.js";
 import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {number} dayNum @param {number} sIdx */
 export function doesStaffHaveAnyDayDataFull(dayNum, sIdx) {
@@ -120,7 +121,7 @@ export function openClearDataModal(mode, optDay, optStaffIdx) {
   if (staffDayWrap) staffDayWrap.style.display = "block";
   populateClearDataDropdowns(dayNum, typeof optStaffIdx === "number" ? optStaffIdx : -1);
   switchClearDataTab(mode === "day" ? "day" : "staff");
-  document.getElementById("clearDataModal").classList.add("open");
+  mustEl("clearDataModal").classList.add("open");
 }
 
 /** @param {string} tab */
@@ -181,7 +182,7 @@ export function renderClearDataPreview() {
         btn.textContent = "🔒 Ngày đang khóa sổ";
         return;
       }
-      if (!doesStaffHaveAnyDayDataFull(dayNum, sIdx)) {
+      if (!d || !doesStaffHaveAnyDayDataFull(dayNum, sIdx)) {
         box.className = "clear-preview-box is-empty";
         setHtml(box, `ℹ️ Nhân viên <strong>${escXml(stName)}</strong> hiện <strong>không có dữ liệu</strong> trong Ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}.`);
         btn.disabled = true;
@@ -253,7 +254,7 @@ export function renderClearDataPreview() {
     btn.textContent = "🔒 Ngày đang khóa sổ";
     return;
   }
-  if (!hasSingleDayMeaningfulData(safeDayForMeaningfulCheck(d))) {
+  if (!d || !hasSingleDayMeaningfulData(safeDayForMeaningfulCheck(d))) {
     box.className = "clear-preview-box is-empty";
     setHtml(box, `ℹ️ <strong>Ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}</strong> hiện đang trống, không có dữ liệu để xóa.`);
     btn.disabled = true;
@@ -272,7 +273,7 @@ export function renderClearDataPreview() {
       <div>• TM Dịch vụ (DV 098): <strong>${fmt(c.tongDV)} đ</strong></div>
       <div>• Tiền nộp NV (Mục II): <strong>${fmt(c.tongNopNV)} đ</strong></div>
       <div>• Khoản Thẻ/QR: <strong>${cardCnt} khoản</strong></div>
-      <div>• Báo cáo CK DV: <strong>${hasCk ? fmt(d.ckDvReport.total) + " đ" : "Chưa nạp"}</strong></div>
+      <div>• Báo cáo CK DV: <strong>${hasCk ? fmt(d.ckDvReport?.total || 0) + " đ" : "Chưa nạp"}</strong></div>
       <div>• Ghi chú &amp; CCQ: <strong>${(typeof d.note === "string" && d.note.trim() ? "Ghi chú QL + " : "")}${stNoteCnt} GC NV • ${ccqCnt} CCQ</strong></div>
     </div>
     <div class="u-mt-4px">Bao gồm cả bảng kê Mục I–V, tiền nộp N-1, công nợ chỉnh tay &amp; chia mệnh giá MB của ngày này.</div>
@@ -384,7 +385,7 @@ export function executeClearDataAction() {
     return;
   }
   const dWhole = (m && m.days && hasOwn(m.days, String(dayNum))) ? m.days[dayNum] : null;
-  if (!hasSingleDayMeaningfulData(safeDayForMeaningfulCheck(dWhole))) return;
+  if (!dWhole || !hasSingleDayMeaningfulData(safeDayForMeaningfulCheck(dWhole))) return;
 
   const doClearWholeDay = async () => {
     if (blockIfStaffCloudAccount("Xóa dữ liệu ngày / nhân viên")) return;

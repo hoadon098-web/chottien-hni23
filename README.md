@@ -13,7 +13,7 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, `html2canvas.min.js`, 4 biểu tượng `.png`)
   - `src/firebase.rules.src.json` → `src/firebase.rules.json` — Nguồn macro và bản Rules bảo mật chuẩn cho Firebase Realtime Database (`scripts/gen_firebase_rules.py` sinh đồng bộ vào `src/firebase.rules.json` + `firebase.rules.json`, và `build.py` tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
-- `worker/` — **Cloudflare Worker Gateway (`V23.4`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
+- `worker/` — **Cloudflare Worker Gateway (`V23.5`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
 - `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 37 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 - `tests/*.test.js` — Bộ **37 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `m7-pure-robustness`, `m9-fast-login`, `m10-opening-debt`, `m11` đến `m25`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
 - `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **14 file PWA** (11 file nền gồm `index.html`, `app-core.js`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` tải riêng khi cần; từ V22.3 `index.html` không nhúng lại bản gzip của 3 gói này, file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng để chạy offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 37 bộ Node unit test.
@@ -45,7 +45,7 @@ python3 -m unittest discover -s tests/scripts -v
 python3 scripts/release_tools.py check-version
 python3 scripts/release_tools.py release-notes --version V21.3
 
-# 3. Kiểm tra tĩnh, kiến trúc (luật A–I), CSS guard, kiểu dữ liệu (TypeScript/JSDoc) & độ phủ unit test
+# 3. Kiểm tra tĩnh, kiến trúc (luật A–K), CSS guard, kiểu dữ liệu (TypeScript/JSDoc) & độ phủ unit test
 (cd tools/lint && node lint.mjs && node architecture.mjs && node css-guard.mjs && node typecheck.mjs && node coverage.mjs)
 
 # 4. Kiểm thử Firebase Realtime Database Rules trên Emulator (cần Java 25)
@@ -116,6 +116,18 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`. **Từ V22.5, trước khi Enforce Realtime Database phải** thêm `"appCheckEnforced": true` vào `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; thiếu bước này thì app kết nối trước khi có mã App Check và bị từ chối.
 
+## Điểm mới V23.5
+
+Bản siết độ an toàn của mã nguồn và dữ liệu (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Khoản chưa gán không còn bị tính cho STT 1:** khoản chuyển chủ quyền thiếu người nhận (`null`) trước đây có thể bị hiểu là STT 1. Nay về "chờ gán" (`slotOf` trong `pure/day-staff.js`).
+- **Kiểm rỗng toàn bộ app:** số chỗ dùng giá trị có thể rỗng mà chưa kiểm giảm từ 1.179 còn 0, `null-baseline.json` khóa ở 0. Phần tử cố định của trang lấy qua `mustEl("id")` (`core/dom.js`); kết nối Cloud lấy qua `needDb()`, `needUser()`... để thiếu thì báo lỗi rõ.
+- **Kiến trúc:** luật C cho gọi các hàm chỉ đọc `needX()` từ mọi nhóm nhưng cấm chúng ghi trạng thái. **Luật K mới:** mã viết trong `mustEl("id")` phải có thật trong HTML.
+- **Firebase Rules:** trường phụ của `devices`, `lateSubmits`, `audit`, `clientErrors`, `conflicts`, `history`, `notifyQueue` bị giới hạn kiểu và độ dài; dấu `updatedAt` / `clientId` phải đúng kiểu. Thêm 9 bài test Rules.
+- **Xuất CSV nhật ký:** chữ bắt đầu bằng `=`, `+`, `-`, `@` không còn chạy như công thức khi mở bằng Excel.
+- **CSS:** gỡ thêm 15 `!important` thừa (168 → 153).
+- Unit test mới: `tests/m26-races-and-guards.test.js` (số liệu đổi trong lúc hộp hỏi đang mở) và `tests/m27-cloud-panels.test.js` (bảng quản trị, xung đột, lịch sử).
+
 ## Điểm mới V23.4
 
 Bản vá các lỗi im lặng và giao diện (không đổi dữ liệu, không đổi cách tính tiền):
@@ -136,17 +148,6 @@ Bản chỉnh cảnh báo và chữ trên nút (không đổi dữ liệu, khôn
 - **Nút 📤 Báo cáo đổi thành ✈ Gửi báo cáo** (biểu tượng máy bay giấy) để không nhầm với tải báo cáo lên.
 - **Thanh báo ngày đã khóa** rút còn "Ngày … đã khóa chỉnh sửa".
 
-## Điểm mới V23.2
-
-Bản nâng chất lượng: tải nhanh hơn, dễ dùng bằng bàn phím và trình đọc màn hình, canh sao lưu đêm (không đổi dữ liệu, không đổi cách tính tiền):
-
-- **Tải trang:** phần lõi app tách ra `app-core.js`, nên `index.html` còn khoảng 81 KB (gzip). Font không còn chặn lúc hiện trang. Mạng yếu thì Service Worker mở bản đã lưu trên máy thay vì chờ.
-- **Khả năng truy cập:** mọi hộp thoại dùng được bằng bàn phím (`Tab` chạy trong hộp, `Esc` đóng, đóng xong trở về nút vừa bấm), ô nhập có nhãn, trang có tiêu đề và vùng rõ ràng (`boot/dialog-a11y.js`). E2E quét WCAG 2.2 bằng axe, 0 lỗi.
-- **Gateway canh sao lưu đêm:** đêm nào sao lưu R2 thiếu hoặc hỏng thì Worker tự chạy bù và nhắn Telegram (`worker/src/15-cron-backup-watch.js`). Header bảo mật gom về 1 file.
-- **CSS:** gỡ khai báo thừa và `!important` không cần (266 → 168), kiểu viết thẳng còn 9 chỗ.
-- **Kiểu dữ liệu:** mọi tham số trong app đều có kiểu. `typecheck.mjs` thêm tầng `noImplicitAny` cho toàn app, khóa số chữ `any` (`any-baseline.json`) và số chỗ chưa kiểm null (`null-baseline.json`), cả hai chỉ được giảm.
-- **Unit test:** thêm các bộ `m11` đến `m24`, độ phủ dòng cả app và Worker lên trên 98%, `coverage-baseline.json` khóa mức mới.
-
 ## Lịch sử phiên bản cũ hơn
 
-Lịch sử phát hành từ `V23.0` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.
+Lịch sử phát hành từ `V23.2` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.

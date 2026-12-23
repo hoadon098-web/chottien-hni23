@@ -104,7 +104,7 @@ export function renderBankReconcileBody() {
   const depCell = (r) => {
     if (!r.deps.length) return `<span class="u-c-94a3b8">—</span>`;
     return r.deps.map(x => `${x.crm ? "🏧 CRM " : ""}<strong>${fmt(x.amt)}</strong> <small>${bankDepDateLabel(x)}${x.ref ? ` • ${escXml(x.ref)}` : ""}</small>`).join("<br>")
-      + (r.st === "ok_group" ? `<br><small>(nộp chung cho ngày ${r.groupDays.join(", ")})</small>` : "");
+      + (r.st === "ok_group" ? `<br><small>(nộp chung cho ngày ${(r.groupDays || []).join(", ")})</small>` : "");
   };
   const tableHtml = bd || rec.rows.length ? `
     <div class="msearch-toolbar u-mt-10px_fw-wrap_g-8px">
@@ -174,7 +174,7 @@ export function setBankRecPendingAccount(i, val) {
   if (!pf || (val !== "bm" && val !== "dv")) return;
   pf.account = val;
 }
-/** @param {FileList | File[]} [fileList] */
+/** @param {FileList | File[]} fileList */
 export async function handleBankReconcileFiles(fileList) {
   if (blockIfStaffCloudAccount("Nạp sao kê đối chiếu tiền nộp ngân hàng")) return;
   const files = Array.from(fileList || []).filter(Boolean);
@@ -194,7 +194,7 @@ export async function handleBankReconcileFiles(fileList) {
       const lines = text.split(/\r\n?|\n/).filter(l => l.trim());
       const res = parseBankDepositStatement(lines, file.name || "file");
       if (!res.ok) { errs.push(`${file.name}: ${res.error}`); continue; }
-      if (!res.deposits.length) { errs.push(`${file.name}: không có khoản nộp tiền tại quầy / CRM nào.`); continue; }
+      if (!res.deposits?.length) { errs.push(`${file.name}: không có khoản nộp tiền tại quầy / CRM nào.`); continue; }
       bankRecPendingFiles.push(res);
     } catch (e) {
       if (isStale()) { if (getMonthKey() !== targetMk) closeBankReconcileModal(); return; }

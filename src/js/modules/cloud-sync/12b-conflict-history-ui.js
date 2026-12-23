@@ -13,7 +13,7 @@ import { CLOUD_CONFLICT_SEEN_KEY } from "../pure/app-keys.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { describeDayCell, diffDayCells, formatDayCellValue, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudConflictRemoteList, cloudUser, fbDb, setCloudConflictRemoteList } from "../state/cloud-sync.js";
+import { cloudConflictRemoteList, cloudUser, fbDb, setCloudConflictRemoteList, needDb } from "../state/cloud-sync.js";
 import { currentTab, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
@@ -52,7 +52,7 @@ export async function loadDayHistory(mk, dk) {
   historyView = { mk, dk: String(dk), rows: [], loading: true, err: "" };
   renderConflictCenter();
   try {
-    const snap = await fbDb.ref(`stores/${storeIdNow()}/history/${mk}/${dk}`).limitToLast(HISTORY_KEEP_PER_DAY).once("value");
+    const snap = await needDb().ref(`stores/${storeIdNow()}/history/${mk}/${dk}`).limitToLast(HISTORY_KEEP_PER_DAY).once("value");
     const val = snap.val() || {};
     historyView.rows = Object.entries(val).map(([id, n]) => ({ id, ts: Number(n?.at) || 0, who: String(n?.by || ""), kind: String(n?.kind || ""), changes: unpackDayCells(n?.changes) }))
       .sort((a, b) => b.ts - a.ts);
@@ -258,7 +258,7 @@ export async function dismissConflictRecord(idx) {
   const local = getCloudConflictBackups().filter(r => (r.id || `${r.mk}_${r.dk}_${r.ts}`) !== (rec.id || `${rec.mk}_${rec.dk}_${rec.ts}`));
   writeLocalConflictList(local);
   if (rec.onCloud && canUseCloud() && rec.id) {
-    try { await fbDb.ref(`stores/${storeIdNow()}/conflicts/${rec.mk}/${rec.id}`).remove(); } catch (err) { console.warn(err); }
+    try { await needDb().ref(`stores/${storeIdNow()}/conflicts/${rec.mk}/${rec.id}`).remove(); } catch (err) { console.warn(err); }
   }
   setCloudConflictRemoteList((cloudConflictRemoteList || []).filter(r => r.id !== rec.id));
   updateConflictBadge();

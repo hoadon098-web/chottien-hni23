@@ -18,6 +18,7 @@ import { resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../undo-auth-admin/07-act-as-staff.js";
 import { parseFirebaseConfigInput } from "./02-firebase-sdk-session.js";
 import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
+import { mustEl } from "../core/dom.js";
 
 // ==================== FILE CẤU HÌNH ĐĂNG NHẬP NHANH FIREBASE CLOUD ====================
 /**
@@ -341,7 +342,7 @@ export function requireStaffPwForCloud(actionLabel, onVerified, opts) {
   }
   setPendingCloudPwCallback(onVerified);
   setPendingCloudPwAllowSession(!alwaysPrompt && !isStaffCloudAccount());
-  document.getElementById("cloudActionPwTitle").textContent = "🔒 Xác nhận Mật khẩu Nhân sự";
+  mustEl("cloudActionPwTitle").textContent = "🔒 Xác nhận Mật khẩu Nhân sự";
   setHtml(document.getElementById("cloudActionPwDesc"), alwaysPrompt
     ? `Thao tác <strong>${escXml(actionLabel)}</strong> <strong>luôn yêu cầu xác nhận bằng Mật khẩu Nhân sự</strong> (kể cả khi đang đăng nhập tài khoản Quản lý).`
     : `Thao tác <strong>${escXml(actionLabel)}</strong> được bảo vệ bằng <strong>Mật khẩu Nhân sự</strong> để tránh nhân viên bấm nhầm hoặc sửa sai số liệu.`);
@@ -351,16 +352,16 @@ export function requireStaffPwForCloud(actionLabel, onVerified, opts) {
   if (sessWrap) sessWrap.style.display = alwaysPrompt ? "none" : "block";
   const sessChk = document.getElementById("chkRememberManagerSession");
   if (sessChk) sessChk.checked = !alwaysPrompt && chkPrefGet("chkRememberManagerSession", false); // mặc định TẮT
-  document.getElementById("cloudActionPwErr").textContent = "";
-  document.getElementById("cloudActionPwHint").textContent = staffCfg.hint ? ("Gợi ý: " + staffCfg.hint) : "";
-  document.getElementById("cloudActionPwModal").classList.add("open");
+  mustEl("cloudActionPwErr").textContent = "";
+  mustEl("cloudActionPwHint").textContent = staffCfg.hint ? ("Gợi ý: " + staffCfg.hint) : "";
+  mustEl("cloudActionPwModal").classList.add("open");
   setTimeout(() => document.getElementById("cloudActionPwInput")?.focus(), 50);
 }
 
 export function closeCloudActionPwModal() {
   setPendingCloudPwCallback(null);
   resetPwFieldAndEye("cloudActionPwInput");
-  document.getElementById("cloudActionPwModal").classList.remove("open");
+  mustEl("cloudActionPwModal").classList.remove("open");
 }
 
 // Ô trạng thái Cloud — chấm nhấp nháy theo trạng thái thật: XANH = online đã đồng bộ • VÀNG = đang chờ / đang gửi • ĐỎ = mất kết nối

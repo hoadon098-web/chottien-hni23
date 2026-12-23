@@ -14,6 +14,7 @@ import { currentMonth, currentYear } from "../state/core.js";
 import { activeHandoverDay, activeHandoverShiftMode } from "../state/print-export-storage.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
+import { mustEl } from "../core/dom.js";
 
 // ==================== BIÊN BẢN BÀN GIAO CA TIỀN MẶT ====================
 
@@ -21,7 +22,7 @@ export function getSelectedHandoverManager() {
   const sel = document.getElementById("hoManagerSelect");
   if (!sel) return "Lê Ngọc Toán";
   if (sel.value === "__CUSTOM__") {
-    return (document.getElementById("hoManagerCustom").value || "").trim();
+    return (mustEl("hoManagerCustom").value || "").trim();
   }
   return sel.value;
 }
@@ -36,7 +37,7 @@ export function onHandoverManagerChange() {
   renderHandoverPreview();
 }
 
-/** @param {number} [sIdx] @param {string} [shiftVal] */
+/** @param {number} sIdx @param {string} shiftVal */
 export function setHandoverStaffShift(sIdx, shiftVal) {
   if (isDayLocked(activeHandoverDay)) { showQuickToast("🔒 Ngày đã khóa sổ — không thể đổi ca!"); return; }
   if (isStaffCloudAccount() && !isStaffSelfEditActiveFor(sIdx)) {
@@ -55,7 +56,7 @@ export function setHandoverStaffShift(sIdx, shiftVal) {
   renderHandoverPreview();
 }
 
-/** @param {string} [shiftVal] */
+/** @param {string} shiftVal */
 export function setAllHandoverStaffShift(shiftVal) {
   if (blockIfStaffCloudAccount("Đổi ca hàng loạt cho tất cả nhân viên")) return;
   if (isDayLocked(activeHandoverDay)) { showQuickToast("🔒 Ngày đã khóa sổ — không thể đổi ca!"); return; }
@@ -171,14 +172,14 @@ export function buildHandoverRowsData(dayNum) {
   const m = ensureMonth();
   const d = m.days[dayNum];
   const c = calcDay(dayNum);
-  const autoFill = document.getElementById("chkAutoFillManager") ? document.getElementById("chkAutoFillManager").checked : true;
+  const autoFill = document.getElementById("chkAutoFillManager") ? mustEl("chkAutoFillManager").checked : true;
   const managerName = autoFill ? getSelectedHandoverManager() : "";
   const inputTime = (document.getElementById("hoTimeInput")?.value || "").trim();
   const times = (d && d.shiftTimes) ? d.shiftTimes : { ca1: "15:00", ca2: "22:00" };
   const ca1Time = (activeHandoverShiftMode === "ca1" && inputTime) ? inputTime : (times.ca1 || "15:00");
   const ca2Time = (activeHandoverShiftMode !== "ca1" && inputTime) ? inputTime : (times.ca2 || "22:00");
   const noteStr = (document.getElementById("hoNoteInput")?.value || "").trim();
-  const includeEndShift = document.getElementById("chkIncludeEndShift") ? document.getElementById("chkIncludeEndShift").checked : true;
+  const includeEndShift = document.getElementById("chkIncludeEndShift") ? mustEl("chkIncludeEndShift").checked : true;
   const endReceiver = (document.getElementById("hoEndReceiverInput")?.value || "").trim();
   const endNote = (document.getElementById("hoEndNoteInput")?.value || "Cuối ca bàn giao").trim();
   const dateShort = `${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;

@@ -11,7 +11,7 @@ import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, cloudUser, fbDb, setCloudLastSyncTimeStr, setCloudReadDenied } from "../state/cloud-sync.js";
+import { cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, cloudUser, fbDb, setCloudLastSyncTimeStr, setCloudReadDenied, needDb, needUser } from "../state/cloud-sync.js";
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { clearPendingDirtyMetaMonth, getCloudNowMs, getCloudServerTimestamp, readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
@@ -34,7 +34,7 @@ export async function pushAllLocalToCloud() {
   const who = cloudUser.email || "user";
   /** @type {Record<string, unknown>} */
   const updates = {};
-  /** @type {Record<string, { metaObj: ReturnType<typeof extractMonthMetaForCloud>, days: Record<string, HniDay>, deletedDks: string[] }>} */
+  /** @type {Record<string, { metaObj: ReturnType<typeof extractMonthMetaForCloud> | null, days: Record<string, HniDay>, deletedDks: string[] }>} */
   const projByMonth = {};
 
   Object.keys(db || {}).forEach(mk => {
@@ -144,7 +144,7 @@ const isDeniedErr = (e) => /permission_denied/i.test(String(e && e.message ? e.m
  * @param {() => void} [onDenied]
  */
 async function readBranchOrNull(pathStr, onDenied) {
-  try { return (await fbDb.ref(pathStr).once("value")).val(); } catch (e) {
+  try { return (await needDb().ref(pathStr).once("value")).val(); } catch (e) {
     if (!isDeniedErr(e)) throw e;
     if (onDenied) onDenied();
     return null;
@@ -181,13 +181,13 @@ async function readStaffMonthProjection(storeId, mk, nowMs, onDenied) {
   await Promise.all([
     (async () => {
       try {
-        const slotMonthMap = (await fbDb.ref(`${base}/daySlots/${mySlot}`).once("value")).val();
+        const slotMonthMap = (await needDb().ref(`${base}/daySlots/${mySlot}`).once("value")).val();
         if (slotMonthMap && typeof slotMonthMap === "object") mProj.daySlots[String(mySlot)] = slotMonthMap;
       } catch (e) { swallow(e, "10-pull-auth:186"); }
     })(),
     ...openDks.map(async dk => {
       try {
-        const sNode = (await fbDb.ref(`${base}/dayStaff/${dk}/${mySlot}`).once("value")).val();
+        const sNode = (await needDb().ref(`${base}/dayStaff/${dk}/${mySlot}`).once("value")).val();
         if (sNode && typeof sNode.payload === "string") mProj.dayStaff[dk] = { [String(mySlot)]: sNode };
       } catch (e) { swallow(e, "10-pull-auth:203"); }
     })
@@ -202,7 +202,7 @@ async function readStaffMonthProjection(storeId, mk, nowMs, onDenied) {
  */
 async function readManagerMonth(storeId, mk) {
   const names = ["meta", "days", "dayStaff", "dayShared"];
-  const vals = await Promise.all(names.map(async n => (await fbDb.ref(`stores/${storeId}/months/${mk}/${n}`).once("value")).val()));
+  const vals = await Promise.all(names.map(async n => (await needDb().ref(`stores/${storeId}/months/${mk}/${n}`).once("value")).val()));
   /** @type {Record<string, unknown>} */
   const out = {};
   names.forEach((n, i) => { if (vals[i]) out[n] = vals[i]; });
@@ -307,7 +307,7 @@ export async function readCloudStoreBranches(storeId, opts) {
     // Fallback tạm thời nếu cửa hàng đang dùng Rules V10.0 cũ (chưa cập nhật V10.1): đọc months rồi lọc sạch số liệu đồng nghiệp ngay lập tức
     try {
       /** @type {FbQuery} */
-      let q = fbDb.ref(`stores/${storeId}/months`);
+      let q = needDb().ref(`stores/${storeId}/months`);
       let startMk = "";
       if (recentOnly) {
         let y = currentYear, mo = currentMonth - 2;
@@ -326,7 +326,7 @@ export async function readCloudStoreBranches(storeId, opts) {
       // Under V10.1 rules, staff reading /months gets permission_denied when metaStaff is empty! Check role directly:
       let verifiedRole = null;
       try {
-        const rv = String((await fbDb.ref(`stores/${storeId}/roles/${cloudUser.uid}`).once("value")).val() || "").trim().toLowerCase();
+        const rv = String((await needDb().ref(`stores/${storeId}/roles/${needUser().uid}`).once("value")).val() || "").trim().toLowerCase();
         if (rv === "staff" || rv === "manager" || rv === "region") verifiedRole = rv;
       } catch (e) { swallow(e, "10-pull-auth:242"); }
       out.months = {};
@@ -340,7 +340,7 @@ export async function readCloudStoreBranches(storeId, opts) {
 
   try {
     /** @type {FbQuery} */
-    let q = fbDb.ref(`stores/${storeId}/months`);
+    let q = needDb().ref(`stores/${storeId}/months`);
     let startMk = "";
     if (recentOnly) {
       let y = currentYear, mo = currentMonth - 2;
@@ -357,7 +357,7 @@ export async function readCloudStoreBranches(storeId, opts) {
       ])).filter(mk => isValidMonthKey(mk) && (!startMk || mk < startMk));
       for (const emk of extraMks) {
         try {
-          const ev = (await fbDb.ref(`stores/${storeId}/months/${emk}`).once("value")).val();
+          const ev = (await needDb().ref(`stores/${storeId}/months/${emk}`).once("value")).val();
           if (ev && typeof ev === "object") {
             if (!out.months || typeof out.months !== "object") out.months = {};
             out.months[emk] = ev;
@@ -373,7 +373,7 @@ export async function readCloudStoreBranches(storeId, opts) {
     if (out.months && typeof out.months === "object" && Object.keys(out.months).length) {
       out.anyCloudMonth = true;
     } else if (recentOnly) {
-      const lastSnap = await fbDb.ref(`stores/${storeId}/months`).orderByKey().limitToLast(1).once("value");
+      const lastSnap = await needDb().ref(`stores/${storeId}/months`).orderByKey().limitToLast(1).once("value");
       out.anyCloudMonth = !!lastSnap.val();
     }
   } catch (e) {

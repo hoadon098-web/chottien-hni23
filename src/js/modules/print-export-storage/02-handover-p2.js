@@ -23,6 +23,7 @@ import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
 import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
 import { writeTextToSyncedFolder } from "./08-auto-update.js";
 import { hniRequestPrint } from "./09-mobile-print.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {string} mode */
 export function setHandoverShiftMode(mode) {
@@ -54,7 +55,7 @@ export function setHandoverShiftMode(mode) {
   renderHandoverStaffShiftPicker();
   renderHandoverPreview();
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function openHandoverModal(dayNum) {
   if (blockIfStaffCloudAccount("In Biên bản bàn giao ca")) return;
   flushActiveInputBeforeAction();
@@ -72,8 +73,8 @@ export function openHandoverModal(dayNum) {
     d.shiftTimes = { ca1: "15:00", ca2: "22:00" };
   }
 
-  document.getElementById("hoNoteInput").value = (!isStaffCloudAccount() && d && d.note) ? d.note : "";
-  document.getElementById("chkAutoFillManager").checked = chkPrefGet("chkAutoFillManager", true);
+  mustEl("hoNoteInput").value = (!isStaffCloudAccount() && d && d.note) ? d.note : "";
+  mustEl("chkAutoFillManager").checked = chkPrefGet("chkAutoFillManager", true);
   const chkEnd = document.getElementById("chkIncludeEndShift");
   if (chkEnd) chkEnd.checked = chkPrefGet("chkIncludeEndShift", true);
 
@@ -84,11 +85,11 @@ export function openHandoverModal(dayNum) {
   const initMode = (curHour < 17 && hasCa1) ? "ca1" : "all";
   setHandoverShiftMode(initMode);
 
-  document.getElementById("handoverModal").classList.add("open");
+  mustEl("handoverModal").classList.add("open");
 }
 export function closeHandoverModal() {
   document.body.classList.remove("printing-handover");
-  document.getElementById("handoverModal").classList.remove("open");
+  mustEl("handoverModal").classList.remove("open");
 }
 export function printHandoverSheet() {
   closeFeatureMenu();
@@ -221,7 +222,7 @@ export function exportHandoverExcel() {
   const content = "\uFEFF" + xml;
   if (syncedDirHandle) {
     writeTextToSyncedFolder(fileName, content)
-      .then(() => uiAlert(`Đã xuất file Biên bản bàn giao ca vào thư mục [${syncedDirHandle.name}]:\n${fileName}`))
+      .then(() => uiAlert(`Đã xuất file Biên bản bàn giao ca vào thư mục [${syncedDirHandle?.name || ""}]:\n${fileName}`))
       .catch(() => downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8"));
   } else {
     downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8");
@@ -271,7 +272,7 @@ export function printStaffSlipSheet() {
   document.body.classList.add("printing-staff-slip");
   if (postPrintFn) {
     let printHandled = false;
-    /** @type {number} */
+    /** @type {number | null} */
     let fbTimer = null;
     const runPostPrint = () => {
       if (printHandled) return;

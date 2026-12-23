@@ -24,7 +24,7 @@ export function toggleDayActionMenu(menuId, e) {
   if (willOpen) target.classList.add("open");
 }
 
-/** @param {Event} [e] */
+/** @param {Event} e */
 export function toggleFeatureMenu(e) {
   if (e) e.stopPropagation();
   closeDayActionMenus();
@@ -35,7 +35,7 @@ export function toggleFeatureMenu(e) {
 }
 
 // Menu Tính năng gọn 7 mục — 4 nhóm bấm để mở danh sách con (chỉ mở 1 nhóm một lúc)
-/** @param {string} [key] @param {Event} [e] */
+/** @param {string} key @param {Event} e */
 export function toggleFeatureGroup(key, e) {
   if (e) e.stopPropagation();
   document.querySelectorAll("#featureDropdownMenu .dd-group-head").forEach(h => {

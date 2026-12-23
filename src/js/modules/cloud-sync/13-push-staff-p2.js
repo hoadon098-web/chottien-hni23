@@ -9,7 +9,7 @@ import { extractDayForCloud } from "../pure/sync-core.js";
 import { mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
+import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { sendLateSubmitToCloud } from "../undo-auth-admin/04-send-late-submit-to-cloud.js";
 import { clearStaffPendingSlots } from "../undo-auth-admin/06-staff-code-unlock.js";
@@ -158,7 +158,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   const getProjMergedTs = (node) => (node && typeof node.slotMergedAt === "number")
     ? Math.max(0, Math.round(node.slotMergedAt))
     : (Number(node?.updatedAt) || 0);
-  let fallbackSlotProjNode = cloudRemoteDaySlotProjCache?.[item.mk]?.[item.dk]?.[String(s)] || null;
+  let fallbackSlotProjNode = /** @type {CloudPayloadNode | null} */ (cloudRemoteDaySlotProjCache?.[item.mk]?.[item.dk]?.[String(s)] || null);
   let fallbackSlotProjObj = null;
   const skipFreshSlotProjFetch = !isSlotPushBack
     && cloudActiveSlotHydratedOk
@@ -179,10 +179,9 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   let finalSlotStr = sliceStr;
   let txReadFailed = false;
   let txNoChangeNeeded = false;
-  /** @type {CloudPayloadNode | null} */
-  let txRemoteNodeObj = null;
+  let txRemoteNodeObj = /** @type {CloudPayloadNode | null} */ (null);
   let txSawRemoteSlot = false;
-  const txRes = await fbDb.ref(slotPath).transaction((remoteNode) => {
+  const txRes = await needDb().ref(slotPath).transaction((remoteNode) => {
     txReadFailed = false;
     txNoChangeNeeded = false;
     txRemoteNodeObj = null;
@@ -286,8 +285,9 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
           s,
           { payload: finalSlotStr, updatedAt: Math.max(pushCtx.nowTs, prevTs + 1) }
         ).day;
-        if (prevTs > 0) nextMergeDay.slotMergedAt[String(s)] = prevTs;
-        else delete nextMergeDay.slotMergedAt[String(s)];
+        const mergedAt = (nextMergeDay.slotMergedAt ||= {});
+        if (prevTs > 0) mergedAt[String(s)] = prevTs;
+        else delete mergedAt[String(s)];
         nextMergeDay.undoSnapshot = curDayLive.undoSnapshot || null;
         db[item.mk].days[item.dk] = nextMergeDay;
         dayCtx.staffAnySlotAbsorbed = true;

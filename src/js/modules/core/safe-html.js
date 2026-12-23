@@ -47,7 +47,7 @@ function parseSafeFragment(el, markup) {
   return frag;
 }
 
-/** @param {HTMLElement | HTMLDivElement | Element} el @param {string} markup */
+/** @param {Element | null | undefined} el phần tử vắng mặt thì bỏ qua @param {string} markup */
 export function setHtml(el, markup) {
   if (!el) return;
   const s = markup == null ? "" : String(markup);
@@ -59,7 +59,7 @@ export function setHtml(el, markup) {
   el.innerHTML = s;
 }
 
-/** @param {HTMLElement} el @param {string} markup */
+/** @param {Element | null | undefined} el @param {string} markup */
 export function appendHtml(el, markup) {
   if (!el) return;
   const s = markup == null ? "" : String(markup);

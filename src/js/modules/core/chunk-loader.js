@@ -178,7 +178,7 @@ export function callChunkFn(chunkName, fnName, ...args) {
   });
 }
 
-/** @param {string} [chunkName] @param {string} [fnName] */
+/** @param {string} chunkName @param {string} fnName */
 export function lazyAction(chunkName, fnName) {
   return function (/** @type {unknown[]} */ ...args) {
     return callChunkFn(chunkName, fnName, ...args);

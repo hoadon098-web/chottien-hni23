@@ -21,7 +21,7 @@ import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, mo
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { hasMeaningfulData } from "./07-folder-sync-portable.js";
 
-/** * @param {number} idx @param {HniStaff} st */
+/** * @param {number} idx @param {HniStaff | null} st */
 export function getStaffFullDisplayName(st, idx) {
   if (!st) return "";
   if (st.fullName && String(st.fullName).trim()) return String(st.fullName).trim();
@@ -174,7 +174,7 @@ export function prevMonthKeyOf(date) {
   if (m === 0) { m = 12; y--; }
   return `${y}-${String(m).padStart(2, "0")}`;
 }
-/** @param {number} b */
+/** @param {number | undefined} b */
 export function fmtBytesVN(b) {
   const n = Number(b) || 0;
   if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2).replace(".", ",") + " GB";

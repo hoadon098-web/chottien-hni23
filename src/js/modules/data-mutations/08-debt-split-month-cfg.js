@@ -30,7 +30,7 @@ import { resolveCalcInput } from "./05-money-calc-input.js";
 import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput } from "./06-value-updates.js";
 import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
 
-/** @param {number} day @param {string} field @param {string} val @param {HTMLInputElement} [el] */
+/** @param {number} day @param {string} field @param {string} val @param {HTMLInputElement} el */
 export function updDebtOverride(day, field, val, el) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
@@ -195,7 +195,7 @@ export function autoFillRemainingToDV(day) {
   pushUndoState(`Bù phần còn lại → DV (Ngày ${dayN})`, null, dayN);
   const c = calcDay(dayN);
   const bm = (Array.isArray(dRec.splitBM) && dRec.splitBM.length === 9)
-    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(dRec.splitBM[i]))
+    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(dRec.splitBM?.[i]))
     : [...c.splitBM];
   freezeAutoDebtMerge(dRec, c);
   dRec.splitBM = bm;
@@ -301,7 +301,7 @@ export function autoFillMergeRemainingToDV(f, t) {
   }
   avail = removeDepositedFromPool(avail, nopDaySum);
   const bm = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9)
-    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM[i]))
+    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM?.[i]))
     : autoSplit(avail, targetBM);
   m.mergeSplitBM = bm;
   m.mergeSplitDV = avail.map((v, i) => clampDenomQty(v - bm[i]));
@@ -326,8 +326,8 @@ export function updMergeSplit(side, idx, val) {
     for (let k = 0; k < 9; k++) avail[k] += c.totalDenoms[k];
   }
   avail = removeDepositedFromPool(avail, nopDaySum);
-  const bmArr = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9) ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM[i])) : autoSplit(avail, targetBM);
-  const dvArr = (Array.isArray(m.mergeSplitDV) && m.mergeSplitDV.length === 9) ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitDV[i])) : avail.map((v, i) => clampDenomQty(v - bmArr[i]));
+  const bmArr = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9) ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM?.[i])) : autoSplit(avail, targetBM);
+  const dvArr = (Array.isArray(m.mergeSplitDV) && m.mergeSplitDV.length === 9) ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitDV?.[i])) : avail.map((v, i) => clampDenomQty(v - bmArr[i]));
   const parsed = parseDenomQtyInput(val);
   const v = clampDenomQty(parsed.qty);
   const curRaw = side === "bm" ? bmArr[idxN] : dvArr[idxN];
@@ -376,7 +376,7 @@ export function updMonthCfg(field, val) {
   pushUndoState(`Sửa cài đặt đầu tháng`, null, "meta");
   /** @type {Record<string, unknown>} */ (m)[field] = nextVal; saveDB(`${getMonthKey()}/meta`); renderTabs(); renderApp();
 }
-/** @param {string} field @param {string} val @param {HTMLInputElement} [el] */
+/** @param {string} field @param {string} val @param {HTMLInputElement} el */
 export function updMonthCfgMoney(field, val, el) {
   if (field !== "prevERP" && field !== "prevDV") return;
   if (blockIfStaffCloudAccount("Thay đổi Tồn tháng trước ERP/DV")) { renderApp(); return; }

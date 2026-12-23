@@ -21,8 +21,9 @@ import { blockIfStaffCloudAccount, isEffectiveReportRowsLocked } from "../undo-a
 import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
+import { mustEl } from "../core/dom.js";
 
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function undoDayImport(dayNum) {
   if (blockIfStaffCloudAccount("Hoàn tác lần nạp báo cáo")) return;
   if (isDayLocked(dayNum)) {
@@ -58,15 +59,15 @@ export function undoDayImport(dayNum) {
     }
     if (snap.cardPool !== undefined) {
       if (snap.cardPool) d.cardPool = JSON.parse(JSON.stringify(snap.cardPool));
-      else delete d.cardPool;
+      else delete /** @type {Partial<HniDay>} */ (d).cardPool;
     }
     if (snap.cardClaims !== undefined) {
       if (snap.cardClaims) d.cardClaims = JSON.parse(JSON.stringify(snap.cardClaims));
-      else delete d.cardClaims;
+      else delete /** @type {Partial<HniDay>} */ (d).cardClaims;
     }
     if (snap.ckClaims !== undefined) {
       if (snap.ckClaims) d.ckClaims = JSON.parse(JSON.stringify(snap.ckClaims));
-      else delete d.ckClaims;
+      else delete /** @type {Partial<HniDay>} */ (d).ckClaims;
     }
     if (snap.hd098 !== undefined) {
       d.hd098 = snap.hd098 ? JSON.parse(JSON.stringify(snap.hd098)) : null;
@@ -397,7 +398,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
 
   closeUploadModal();
   updateManagerReconcileBtnLabel();
-  document.getElementById("managerReconcileModal").classList.add("open");
+  mustEl("managerReconcileModal").classList.add("open");
 }
 
 export function updateManagerReconcileBtnLabel() {
@@ -435,6 +436,6 @@ export function closeManagerReconcileModal(isAuditOnly) {
     if (isAuditOnly) showQuickToast("⚖️ Đã đối soát xong — giữ nguyên toàn bộ số liệu nhân viên!");
   }
   setPendingManagerReconcileState(null);
-  document.getElementById("managerReconcileModal").classList.remove("open");
+  mustEl("managerReconcileModal").classList.remove("open");
   notifyManagerReconcileModalResolved();
 }

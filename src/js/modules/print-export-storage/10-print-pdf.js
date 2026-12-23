@@ -104,7 +104,7 @@ function computePageSlices(doc, totalH, pageH) {
   const soft = [];
   const top0 = doc.body.getBoundingClientRect().top;
   doc.body.querySelectorAll("*").forEach((el) => {
-    const cs = doc.defaultView.getComputedStyle(el);
+    const cs = (doc.defaultView || window).getComputedStyle(el);
     if (cs.display === "none") return;
     const r = el.getBoundingClientRect();
     if (!r.height) return;
@@ -192,7 +192,7 @@ function dataUrlToBytes(url) {
   return out;
 }
 
-/** @type {Promise<any>} */
+/** @type {Promise<Function> | null} */
 let h2cPromise = null;
 /** Nạp html2canvas khi cần. @returns {Promise<Function>} */
 function loadHtml2Canvas() {
@@ -225,6 +225,7 @@ export async function renderSnapshotToPdf(snap) {
   document.body.appendChild(frame);
   try {
     const doc = frame.contentDocument;
+    if (!doc) throw new Error("Trình duyệt không tạo được khung dựng PDF");
     doc.open();
     doc.write(`<!DOCTYPE html><html class="${snap.htmlClass.replace(/"/g, "&quot;")}"><head><meta charset="utf-8"><base href="${location.href.replace(/"/g, "&quot;")}"><style>${snap.css}</style>` +
       `<style>html,body{margin:0!important;padding:0!important;background:#fff!important;width:${contentW}px;}</style></head>` +
