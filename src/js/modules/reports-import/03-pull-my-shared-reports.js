@@ -7,7 +7,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { getAlertSink, setAlertSink, uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { parseErpProductSummary } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth, currentTab, setUploadContext } from "../state/core.js";

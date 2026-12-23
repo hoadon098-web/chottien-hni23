@@ -20,6 +20,8 @@
 //   J. (V21.4, V22.1) Không có vòng import nào và không còn cổng gọi ngược (core/ports.js đã bỏ). Tầng dưới báo tầng trên
 //      chỉ qua tín hiệu core/signals.js: tên tín hiệu phải nằm trong danh sách SignalName, mỗi tín hiệu phát ra phải có hàm nghe.
 //   K. (V23.5) mustEl("id") (core/dom.js) ném lỗi khi thiếu phần tử, nên id viết thẳng phải có thật trong HTML của app.
+//   L. (V24.0) Nhóm module chỉ được import những nhóm khác có trong architecture-baseline.json (mục "groups"). Muốn thêm hướng
+//      phụ thuộc mới: đưa hàm dùng chung xuống pure/ hoặc core/, hoặc phát tín hiệu; chỉ khi thật cần mới --update-baseline.
 //   E. (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, import). Không file JS nào trong
 //      src/js hay worker/src quá 450 dòng code; file mới tối đa 400, file cũ dài hơn 400 chỉ được ngắn đi
 //      (architecture-baseline.json, mục "files").
@@ -41,7 +43,7 @@ const STATE_DIR = path.join(MODULES_DIR, "state");
 const STATE_MODULE_GROUP = {
   "core.js": "core", "render.js": "render-views", "undo-auth-admin.js": "undo-auth-admin",
   "data-mutations.js": "data-mutations", "reports-import.js": "reports-import",
-  "print-export-storage.js": "print-export-storage", "cloud-sync.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
+  "print-export-storage.js": "print-export-storage", "app-lock.js": "app-lock", "device-files.js": "device-files", "cloud-sync.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
 };
 // Hàm set được nhóm khác gọi (cửa công khai, có từ V16.3). Thêm vào đây = cố ý mở cho nhóm khác đổi biến đó.
 const PUBLIC_STATE_SETTERS = new Set([
@@ -355,6 +357,24 @@ for (const banned of ["modules/core/ports.js", "modules/ports-bind.js"]) {
   }
 }
 
+// ---- L. Hướng phụ thuộc giữa các nhóm ----
+// pure/, state/, core/ là tầng nền ai cũng dùng; file ở gốc modules/ (main.js, danh sách tự sinh) và boot/ nối mọi nhóm nên không tính.
+/** @type {Record<string, string[]>} */
+const groupDeps = {};
+{
+  const groupOf = (rel) => { const p = rel.split("/"); return p.length > 2 ? p[1] : ""; };
+  const free = new Set(["", "boot", "pure", "state", "core"]);
+  for (const [rel, outs] of importGraph) {
+    const g = groupOf(rel);
+    if (g === "" || g === "boot" || g === "pure" || g === "state") continue;
+    for (const t of outs) {
+      const tg = groupOf(t);
+      if (tg === g || free.has(tg)) continue;
+      if (!(groupDeps[g] = groupDeps[g] || []).includes(tg)) groupDeps[g].push(tg);
+    }
+  }
+}
+
 // ---- K. mustEl("id"): id viết thẳng phải có trong HTML của app (index.template.html, src/html/) hoặc trong chuỗi HTML của module ----
 {
   const htmlText = [];
@@ -393,10 +413,12 @@ for (const { rel, ast } of modules) {
 if (process.argv.includes("--update-baseline")) {
   const sorted = Object.fromEntries(Object.entries(lengths).sort((a, b) => b[1] - a[1]));
   const sortedFiles = Object.fromEntries(Object.entries(longFiles).sort((a, b) => b[1] - a[1]));
+  const sortedGroups = Object.fromEntries(Object.keys(groupDeps).sort().map(g => [g, groupDeps[g].sort()]));
   fs.writeFileSync(BASELINE_PATH, JSON.stringify({
     _comment: `Hàm cũ dài hơn ${MAX_FN_LINES} dòng và file cũ dài hơn ${NEW_FILE_MAX_LINES} dòng code, không tính import (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.`,
     functions: sorted,
-    files: sortedFiles
+    files: sortedFiles,
+    groups: sortedGroups
   }, null, 2) + "\n");
   console.log(`Đã ghi ${Object.keys(sorted).length} hàm và ${Object.keys(sortedFiles).length} file vào ${path.relative(ROOT, BASELINE_PATH)}`);
 } else {
@@ -406,6 +428,10 @@ if (process.argv.includes("--update-baseline")) {
   for (const [rel, n] of Object.entries(longFiles)) {
     if (!(rel in baseFiles)) errors.push(`[E] ${rel} dài ${n} dòng (> ${NEW_FILE_MAX_LINES}, file mới / chưa có mức cũ) — hãy tách theo nhóm việc sang file mới cùng thư mục`);
     else if (n > baseFiles[rel]) errors.push(`[E] ${rel} dài ${n} dòng, vượt mức cũ ${baseFiles[rel]} — không được làm file dài thêm, hãy đưa phần mới sang file khác`);
+  }
+  const baseGroups = baseAll.groups || {};
+  for (const [g, outs] of Object.entries(groupDeps)) for (const t of outs) {
+    if (!(baseGroups[g] || []).includes(t)) errors.push(`[L] nhóm ${g}/ bắt đầu import nhóm ${t}/ — đưa hàm dùng chung xuống pure/ hoặc core/, hoặc phát tín hiệu core/signals.js`);
   }
   for (const c of sccList) errors.push(`[J] vòng import: ${c.join(" → ")} — tầng dưới không import thẳng tầng trên; đưa hàm dùng chung xuống tầng dưới, hoặc để tầng dưới phát tín hiệu core/signals.js (onSignal ở module tầng trên)`);
   const shrunkFiles = Object.entries(baseFiles).filter(([k, v]) => !(k in longFiles) || longFiles[k] < v);

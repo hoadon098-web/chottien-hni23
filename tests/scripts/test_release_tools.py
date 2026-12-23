@@ -15,6 +15,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import release_tools as rt  # noqa: E402
 
 
+def write_repo(tmp: Path, version: str) -> None:
+    for d in ("src/js", "worker/src", "release-notes"):
+        (tmp / d).mkdir(parents=True, exist_ok=True)
+    (tmp / "src/js/app-version.js").write_text(f'const APP_VERSION = "{version}";\n', encoding="utf-8")
+    (tmp / "worker/src/00-version.js").write_text('import "../../src/js/app-version.js";\n', encoding="utf-8")
+    (tmp / "worker/src/index.js").write_text('service: "hni23-gateway", version: GATEWAY_VERSION\n', encoding="utf-8")
+    (tmp / f"release-notes/{version}.md").write_text(f"## Điểm mới {version}\n\n- Một\n", encoding="utf-8")
+
+
 class VersionTests(unittest.TestCase):
     def test_parse_and_compare(self):
         self.assertEqual(rt.parse_version("V12.4"), (12, 4))
@@ -22,14 +31,18 @@ class VersionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rt.parse_version("12.4")
 
-    def test_repo_versions_are_consistent(self):
-        versions = rt.read_versions()
-        self.assertEqual(rt.version_consistency_errors(versions), [], versions)
+    def test_repo_has_single_version_source(self):
+        self.assertEqual(rt.version_source_errors(), [])
 
-    def test_consistency_detects_stale_worker(self):
-        errs = rt.version_consistency_errors({"app": "V12.5", "worker_header": "V12.5", "worker_health": "V12.4", "worker_package": "V12.5"})
-        self.assertEqual(len(errs), 1)
-        self.assertIn("/api/health", errs[0])
+    def test_detects_handwritten_gateway_version(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            write_repo(tmp, "V19.5")
+            self.assertEqual(rt.version_source_errors(tmp), [])
+            (tmp / "worker/src/index.js").write_text('service: "hni23-gateway", version: "V19.5"\n', encoding="utf-8")
+            errs = rt.version_source_errors(tmp)
+            self.assertEqual(len(errs), 1)
+            self.assertIn("/api/health", errs[0])
 
     def test_bump_required_only_for_app_code(self):
         self.assertEqual(rt.bump_errors("V12.4", "V12.4", ["README.md", "tests/core.test.js", ".github/workflows/ci-deploy.yml"]), [])
@@ -44,23 +57,14 @@ class VersionTests(unittest.TestCase):
     def test_cli_check_version_detects_mismatch_and_base_ref_bump(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
-            (tmp / "src/js").mkdir(parents=True)
-            (tmp / "worker/src").mkdir(parents=True)
-            (tmp / "src/js/app-version.js").write_text('const APP_VERSION = "V19.5";\n', encoding="utf-8")
-            (tmp / "worker/src/index.js").write_text(
-                '* HNI23 Cloudflare Worker Gateway (V19.5)\n'
-                'service: "hni23-gateway", version: "V19.5"\n',
-                encoding="utf-8",
-            )
-            (tmp / "worker/package.json").write_text(json.dumps({"version": "19.5.0"}), encoding="utf-8")
+            write_repo(tmp, "V19.5")
 
             with mock.patch.object(rt, "ROOT", tmp):
                 self.assertEqual(rt.main(["check-version"]), 0)
 
-                (tmp / "worker/package.json").write_text(json.dumps({"version": "19.4.0"}), encoding="utf-8")
+                (tmp / "release-notes/V19.5.md").unlink()
                 self.assertEqual(rt.main(["check-version"]), 1)
-
-                (tmp / "worker/package.json").write_text(json.dumps({"version": "19.5.0"}), encoding="utf-8")
+                write_repo(tmp, "V19.5")
 
                 def fake_git_bumped(*args):
                     if args[0] == "show":
@@ -103,15 +107,7 @@ class VersionTests(unittest.TestCase):
     def test_cli_check_version_rejects_invalid_minor_in_all_modes(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
-            (tmp / "src/js").mkdir(parents=True)
-            (tmp / "worker/src").mkdir(parents=True)
-            (tmp / "src/js/app-version.js").write_text('const APP_VERSION = "V19.6";\n', encoding="utf-8")
-            (tmp / "worker/src/index.js").write_text(
-                '* HNI23 Cloudflare Worker Gateway (V19.6)\n'
-                'service: "hni23-gateway", version: "V19.6"\n',
-                encoding="utf-8",
-            )
-            (tmp / "worker/package.json").write_text(json.dumps({"version": "19.6.0"}), encoding="utf-8")
+            write_repo(tmp, "V19.6")
 
             with mock.patch.object(rt, "ROOT", tmp):
                 buf = io.StringIO()
@@ -147,13 +143,7 @@ class VersionTests(unittest.TestCase):
                 self.assertIn("::error::", buf.getvalue())
 
                 # Valid head (V19.5) with invalid base_ver (V19.6) fails cleanly if app code changed, passes on docs-only
-                (tmp / "src/js/app-version.js").write_text('const APP_VERSION = "V19.5";\n', encoding="utf-8")
-                (tmp / "worker/src/index.js").write_text(
-                    '* HNI23 Cloudflare Worker Gateway (V19.5)\n'
-                    'service: "hni23-gateway", version: "V19.5"\n',
-                    encoding="utf-8",
-                )
-                (tmp / "worker/package.json").write_text(json.dumps({"version": "19.5.0"}), encoding="utf-8")
+                write_repo(tmp, "V19.5")
 
                 def fake_git_bad_base_app(*args):
                     if args[0] == "show":
@@ -192,71 +182,32 @@ class ReleaseNotesTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             rt.extract_release_notes(self.README, "V12.5")
 
-    def test_repo_readme_has_current_version_notes(self):
-        ver = rt.read_versions()["app"]
-        notes = rt.extract_release_notes((ROOT / "README.md").read_text(encoding="utf-8"), ver)
-        self.assertGreater(len(notes), 50)
+    def test_repo_has_current_version_notes(self):
+        self.assertGreater(len(rt.resolve_release_notes(rt.read_versions()["app"])), 50)
 
-    def test_resolve_release_notes_prefers_readme_then_falls_back_to_changelog(self):
+    def test_resolve_release_notes_prefers_version_file_then_changelog(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
-            (tmp / "README.md").write_text(
-                "# Repo\n\n## Điểm mới V19.5\n\n- Bản mới\n\n"
-                "## Điểm mới V19.4\n\n- Ghi chú README V19.4\n\n"
-                "## Điểm mới V19.3\n\n"
-                "## Lịch sử phiên bản cũ hơn\n\nXem CHANGELOG.md\n",
-                encoding="utf-8",
-            )
-            (tmp / "CHANGELOG.md").write_text(
-                "# Changelog\n\n## Điểm mới V19.4\n\n- Ghi chú CHANGELOG V19.4\n\n"
-                "## Điểm mới V19.3\n\n- Ghi chú CHANGELOG V19.3\n\n"
-                "## Điểm mới V11.0\n\n- Ghi chú đầu tiên V11.0\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(rt.resolve_release_notes("V19.4", tmp), "- Ghi chú README V19.4\n")
-            self.assertEqual(rt.resolve_release_notes("V19.3", tmp), "- Ghi chú CHANGELOG V19.3\n")
-            self.assertEqual(rt.resolve_release_notes("V11.0", tmp), "- Ghi chú đầu tiên V11.0\n")
+            write_repo(tmp, "V19.5")
+            (tmp / "CHANGELOG.md").write_bytes(
+                "\ufeff# Changelog\n\n## Điểm mới V19.5\n\n- Trùng\n\n## Điểm mới V19.3\n\n- Cũ\n".encode("utf-8"))
+            self.assertEqual(rt.resolve_release_notes("V19.5", tmp), "- Một\n")
+            self.assertEqual(rt.resolve_release_notes("V19.3", tmp), "- Cũ\n")
             with self.assertRaises(RuntimeError):
                 rt.resolve_release_notes("V99.0", tmp)
-
+            (tmp / "release-notes/V19.5.md").write_text("## Điểm mới V19.5\n\n", encoding="utf-8")
             (tmp / "CHANGELOG.md").unlink()
-            self.assertEqual(rt.resolve_release_notes("V19.5", tmp), "- Bản mới\n")
             with self.assertRaises(RuntimeError):
-                rt.resolve_release_notes("V19.3", tmp)
+                rt.resolve_release_notes("V19.5", tmp)
 
-            (tmp / "CHANGELOG.md").write_text("## Điểm mới V19.3\n\n- Chỉ có ở CHANGELOG\n", encoding="utf-8")
-            (tmp / "README.md").unlink()
-            self.assertEqual(rt.resolve_release_notes("V19.3", tmp), "- Chỉ có ở CHANGELOG\n")
-
-    def test_repo_readme_and_changelog_split(self):
-        readme_txt = (ROOT / "README.md").read_text(encoding="utf-8")
-        v194_notes = rt.resolve_release_notes("V19.4")
-        self.assertIn("23h tới 24h", v194_notes)
-        self.assertNotIn("CHANGELOG.md", v194_notes)
-        self.assertNotIn("Lịch sử phiên bản", v194_notes)
-        with self.assertRaises(RuntimeError):
-            rt.extract_release_notes(readme_txt, "V19.3")
-        v193_notes = rt.resolve_release_notes("V19.3")
-        self.assertIn("chottien-hni23", v193_notes)
-        v110_notes = rt.resolve_release_notes("V11.0")
-        self.assertIn("Tối giản bảng kê mệnh giá", v110_notes)
+    def test_repo_old_versions_still_resolve(self):
+        for ver, text in (("V23.5", "slotOf"), ("V19.4", "23h tới 24h"), ("V19.3", "chottien-hni23"), ("V11.0", "Tối giản bảng kê mệnh giá")):
+            with self.subTest(ver=ver):
+                self.assertIn(text, rt.resolve_release_notes(ver))
         with tempfile.TemporaryDirectory() as td:
             out_file = Path(td) / "notes.md"
-            rc = rt.main(["release-notes", "--version", "V19.3", "--out", str(out_file)])
-            self.assertEqual(rc, 0)
-            self.assertEqual(out_file.read_text(encoding="utf-8"), v193_notes)
-
-    def test_release_notes_handles_utf8_bom(self):
-        self.assertEqual(
-            rt.extract_release_notes("\ufeff## Điểm mới V19.5\n\n- Ghi chú có BOM\n", "V19.5"),
-            "- Ghi chú có BOM\n",
-        )
-        with tempfile.TemporaryDirectory() as td:
-            tmp = Path(td)
-            (tmp / "README.md").write_bytes("\ufeff## Điểm mới V19.5\n\n- README BOM\n".encode("utf-8"))
-            (tmp / "CHANGELOG.md").write_bytes("\ufeff## Điểm mới V19.3\n\n- CHANGELOG BOM\n".encode("utf-8"))
-            self.assertEqual(rt.resolve_release_notes("V19.5", tmp), "- README BOM\n")
-            self.assertEqual(rt.resolve_release_notes("V19.3", tmp), "- CHANGELOG BOM\n")
+            self.assertEqual(rt.main(["release-notes", "--version", "V19.3", "--out", str(out_file)]), 0)
+            self.assertEqual(out_file.read_text(encoding="utf-8"), rt.resolve_release_notes("V19.3"))
 
 
 class PostDeployCheckTests(unittest.TestCase):

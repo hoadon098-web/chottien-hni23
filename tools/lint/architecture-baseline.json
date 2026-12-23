@@ -12,5 +12,82 @@
     "modules/undo-auth-admin/03-device-presence.js": 419,
     "modules/reports-import/16-card-bccs-parsers.js": 410,
     "modules/cloud-sync/08-staff-active-slot.js": 408
+  },
+  "groups": {
+    "app-lock": [
+      "cloud-sync",
+      "render-views",
+      "undo-auth-admin"
+    ],
+    "cloud-sync": [
+      "app-lock",
+      "data-mutations",
+      "device-files",
+      "print-export-storage",
+      "render-views",
+      "reports-import",
+      "undo-auth-admin"
+    ],
+    "core": [
+      "cloud-sync",
+      "data-mutations",
+      "render-views",
+      "reports-import",
+      "undo-auth-admin"
+    ],
+    "data-mutations": [
+      "app-lock",
+      "cloud-sync",
+      "render-views",
+      "reports-import",
+      "undo-auth-admin"
+    ],
+    "device-files": [
+      "app-lock",
+      "cloud-sync",
+      "data-mutations",
+      "print-export-storage",
+      "render-views",
+      "undo-auth-admin"
+    ],
+    "print-export-storage": [
+      "app-lock",
+      "cloud-sync",
+      "data-mutations",
+      "device-files",
+      "render-views",
+      "reports-import",
+      "undo-auth-admin"
+    ],
+    "pwa-boot": [
+      "cloud-sync",
+      "data-mutations",
+      "print-export-storage",
+      "undo-auth-admin"
+    ],
+    "render-views": [
+      "app-lock",
+      "cloud-sync",
+      "data-mutations",
+      "print-export-storage",
+      "reports-import",
+      "undo-auth-admin"
+    ],
+    "reports-import": [
+      "app-lock",
+      "cloud-sync",
+      "data-mutations",
+      "render-views",
+      "undo-auth-admin"
+    ],
+    "undo-auth-admin": [
+      "app-lock",
+      "cloud-sync",
+      "data-mutations",
+      "device-files",
+      "pwa-boot",
+      "render-views",
+      "reports-import"
+    ]
   }
 }

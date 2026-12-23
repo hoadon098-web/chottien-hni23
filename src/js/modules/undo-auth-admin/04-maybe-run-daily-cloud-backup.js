@@ -6,7 +6,7 @@ import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { getCloudRole, isRealStaffAccount } from "../core/session-role.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { buildFullSnapshot } from "../print-export-storage/07-build-full-snapshot.js";
+import { buildFullSnapshot } from "../device-files/07-build-full-snapshot.js";
 import { CLOUD_BACKUP_KEEP } from "../pure/app-keys.js";
 import { cloudLastSyncedMap, cloudPushInFlight, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";

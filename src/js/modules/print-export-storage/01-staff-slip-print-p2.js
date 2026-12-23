@@ -15,17 +15,19 @@ import { cleanTextCap } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { currentMonth, currentYear } from "../state/core.js";
-import { activeStaffSlipCtx, setActiveStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose, staffSlipOnClose, syncedDirHandle } from "../state/print-export-storage.js";
+import { activeStaffSlipCtx, setActiveStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose, staffSlipOnClose } from "../state/print-export-storage.js";
+import { syncedDirHandle } from "../state/device-files.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { pushUndoState } from "../undo-auth-admin/01-undo-redo.js";
 import { isStaffSlotSoftLocked } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { getStaffDayEditRestriction } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js";
-import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
+import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 import { buildStaffSlipData, getSelectedStaffSlipManager, renderStaffSlipPreview } from "./01-staff-slip-print.js";
 import { xmlCell } from "./03-export-excel-json.js";
-import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { writeTextToSyncedFolder } from "./08-auto-update.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { downloadBlobFile } from "../core/download-file.js";
+import { writeTextToSyncedFolder } from "../device-files/08-auto-update.js";
 import { mustEl } from "../core/dom.js";
 
 export function onStaffSlipShiftChange() {

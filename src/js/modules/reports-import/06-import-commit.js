@@ -8,7 +8,7 @@ import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
-import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";

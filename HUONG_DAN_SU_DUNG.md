@@ -247,6 +247,8 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
 
 ## VII. Nhật ký cập nhật Hướng dẫn sử dụng theo phiên bản
 
+Từ `V24.0`, thay đổi cách dùng của từng bản ghi trong `release-notes/V<số>.md`. Bảng dưới giữ lịch sử tới `V23.5`.
+
 | Phiên bản | Ngày / Mốc | Nội dung thay đổi cách dùng đã cập nhật vào tài liệu |
 |---|---|---|
 | `V23.5` | 12/2026 | Khoản **chuyển chủ quyền** chưa có người nhận luôn nằm ở "chờ gán", không tính nhầm cho STT 1. File CSV nhật ký mở bằng Excel an toàn hơn. Cách dùng không đổi. |

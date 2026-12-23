@@ -19,7 +19,7 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { CLOUD_CLIENT_ID, CLOUD_WARN_RATIO, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { vnDateParts } from "../pure/format-vn.js";
+import { fmtBytesVN, vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudUser, fbDb, needDb, needUser } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
@@ -27,9 +27,11 @@ import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { fmtBytesVN, getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
-import { syncLocalDiskOnly } from "./07-build-full-snapshot.js";
-import { downloadBlobFile, flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "./07-folder-sync-portable.js";
+import { getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
+import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { downloadBlobFile } from "../core/download-file.js";
+import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 
 // ==================== V5.5.2 + V10.0: SAO LƯU THEO THÁNG • CẢNH BÁO DUNG LƯỢNG • DỌN THÁNG CŨ (>3 THÁNG) ====================
 

@@ -10,7 +10,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal, hasSignalListener } from "../core/signals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, cleanTextCap, hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";

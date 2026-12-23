@@ -1,5 +1,5 @@
 import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMonths } from "../cloud-sync/01-cloud-config-core.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { DEFAULT_STAFF, UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
 import { HNI_IDB_NAME, HNI_IDB_STORE, HNI_IDB_VERSION, VIETTEL_LOGO_DATA_URI } from "../pure/app-keys.js";
 import { cleanIdStr, createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";

@@ -3,7 +3,7 @@ import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { findDayCellConflicts, hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";

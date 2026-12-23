@@ -2,7 +2,7 @@
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getActiveStaffSelfEditIdx, isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
+import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 import { BM_ROWS, CARD_RULES, DV_MANAGER_ALWAYS_SHOW_KEYS, DV_ROWS } from "../pure/app-constants.js";
 import { REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
 import { getDayStaffName, getEffectiveStaffForDay, slotOf } from "../pure/day-staff.js";

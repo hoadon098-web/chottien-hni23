@@ -33,7 +33,9 @@ Các thư mục module:
 - `modules/pwa-boot/` — **PWA / cài app / tải bộ file web** (`08`), phím tắt ô nhập số (`09`), kéo thả file (`10`).
 - `modules/undo-auth-admin/` — **hoàn tác / đăng nhập / quản trị**.
 - `modules/render-views/` — **hiển thị**.
-- `modules/print-export-storage/` — **in / xuất file / lưu trữ**.
+- `modules/print-export-storage/` — **in / xuất file / sao lưu tháng**.
+- `modules/app-lock/` — **khóa app** (V24.0, tách từ nhóm in): mật khẩu mở app, mật khẩu nhân sự, tự khóa khi không dùng.
+- `modules/device-files/` — **file trên máy** (V24.0, tách từ nhóm in): đồng bộ thư mục / file, bản chụp toàn bộ dữ liệu, tự cập nhật phiên bản.
 - `modules/cloud-sync/` — **đồng bộ Cloud** (sơ đồ trong `modules/cloud-sync/README.md`).
 - `modules/data-mutations/` — **sửa dữ liệu**.
 - `modules/reports-import/` — **nạp báo cáo**.
@@ -57,6 +59,8 @@ Các thư mục module:
 | `sync-merge-slices.js` | (V21.2) Gộp 3 chiều tháng, lát dùng chung, lát NV |
 | `ckdv-merge-tokens.js` | (V21.2) Gộp khoản CK DV đang hoạt động theo mã (token) |
 | `sync-merge.js` | (V18.4) Gộp 3 chiều, so sánh khác biệt |
+| `day-has-data.js` | (V24.0) Ngày / tháng đã có số liệu thật hay chưa |
+| `staff-full-name.js` | (V24.0) Tên đầy đủ của nhân viên trên bảng, phiếu in, báo cáo |
 | `html-safety.js` | (V18.4) Luật lọc chuỗi HTML (thẻ / thuộc tính nguy hiểm) cho `core/safe-html.js` |
 
 Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint/architecture.mjs` (chạy trong CI):
@@ -76,6 +80,8 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   (`emitSignal("render")`…); module tầng trên đăng ký `onSignal("render", renderApp)` ở cuối file của mình. Tên tín hiệu phải
   nằm trong `SignalName`, tín hiệu phát ra phải có nơi nghe. Hàm dùng ở nhiều nơi đặt ở tầng lõi (`core/diag.js`,
   `core/ui-toast.js`, `core/session-role.js`, `core/staff-self-edit.js`, `core/cloud-config.js`).
+- **L.** (V24.0) Nhóm nào được import nhóm nào ghi ở `architecture-baseline.json` (mục `groups`). Thêm hướng phụ thuộc mới là CI
+  báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` ghi
   `// @chunk reports|export|admin` ở dòng đầu; file không ghi thuộc khối chính.
 - **ESLint** (V21.4): `no-empty` cấm khối rỗng kể cả `catch {}` (module app + `worker/src`); cấm gọi `localStorage` trực tiếp
@@ -100,7 +106,9 @@ Tổng cộng 238 biến (gồm cả các Set/Map đệm dùng chung), nằm tro
 | `modules/undo-auth-admin` (`state/undo-auth-admin.js`) | 62 | Hoàn tác, đăng nhập & vai trò, phiên NV, chế độ xem thử / làm thay NV |
 | `modules/data-mutations` (`state/data-mutations.js`) | 4 | Ô đang nhập, hoãn vẽ lại |
 | `modules/reports-import` (`state/reports-import.js`) | 29 | Nạp báo cáo, đối chiếu, tìm kiếm tháng |
-| `modules/print-export-storage` (`state/print-export-storage.js`) | 28 | In, xuất file, mật khẩu cấu hình, đồng bộ thư mục, tự cập nhật |
+| `modules/print-export-storage` (`state/print-export-storage.js`) | 10 | In, xuất file, sao lưu tháng |
+| `modules/app-lock` (`state/app-lock.js`) | 6 | Mật khẩu mở app, khóa nhân sự |
+| `modules/device-files` (`state/device-files.js`) | 11 | Đồng bộ thư mục, tự cập nhật |
 | `modules/cloud-sync` (`state/cloud-sync.js`) | 79 | Đồng bộ Firebase (xem `modules/cloud-sync/README.md`) |
 | `modules/pwa-boot` (`state/pwa-boot.js`) | 3 | Khởi động app |
 

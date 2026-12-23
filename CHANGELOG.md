@@ -1,6 +1,6 @@
 # Lịch sử phiên bản Chốt Tiền HNI23
 
-Lưu trữ ghi chú phát hành các phiên bản cũ. 3 phiên bản gần nhất xem tại [`README.md`](README.md).
+Lưu trữ ghi chú phát hành các phiên bản cũ. Từ V23.3 mỗi phiên bản có file riêng trong [`release-notes/`](release-notes/).
 
 ## Điểm mới V23.2
 

@@ -5,7 +5,7 @@ import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
 import { cloudConnected, cloudSetupManualHide, cloudSetupUnlocked, cloudUser } from "../state/cloud-sync.js";
 import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
 import { isRegionManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";

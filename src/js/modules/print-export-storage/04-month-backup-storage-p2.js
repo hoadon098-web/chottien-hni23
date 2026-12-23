@@ -35,13 +35,14 @@ import { blockIfNotRegion, isRegionManager } from "../undo-auth-admin/06-staff-c
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { autoSwitchToRestoredMonthIfNeeded } from "./03-export-excel-json.js";
 import { blockCloudRestoreIfNotAdmin } from "./04-month-backup-storage.js";
-import { checkPwRateLimit, getAuthConfig, recordPwFail, resetPwFail } from "./05-file-password.js";
-import { lockAppNow } from "./05-lock-app-now.js";
-import { updateAuthButtons } from "./05-update-auth-buttons.js";
-import { getStaffAuthConfig } from "./06-is-staff-protected.js";
-import { verifyStaffPasswordHash } from "./06-staff-password.js";
-import { applyFullSnapshot, buildFullSnapshot, markLocalUpdatedAndSync, syncLocalDiskOnly } from "./07-build-full-snapshot.js";
-import { downloadBlobFile, hasMeaningfulData } from "./07-folder-sync-portable.js";
+import { checkPwRateLimit, getAuthConfig, recordPwFail, resetPwFail } from "../app-lock/05-file-password.js";
+import { lockAppNow } from "../app-lock/05-lock-app-now.js";
+import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
+import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
+import { verifyStaffPasswordHash } from "../app-lock/06-staff-password.js";
+import { applyFullSnapshot, buildFullSnapshot, markLocalUpdatedAndSync, syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
+import { downloadBlobFile } from "../core/download-file.js";
+import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { firebaseSdk, needSdk } from "../core/app-globals.js";
 import { mustEl } from "../core/dom.js";
 

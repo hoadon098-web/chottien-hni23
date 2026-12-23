@@ -18,7 +18,7 @@ if (extraArgs.length > 0) {
   const entry = path.join(ROOT, "worker/src/index.js");
   const outPath = path.join(ROOT, "worker/hni23-gateway.js");
   const head = fs.readFileSync(entry, "utf8").match(/^\/\*\*[\s\S]*?\*\//);
-  if (!head) throw new Error("worker/src/index.js phải mở đầu bằng khối chú thích /** ... */ (dòng 2 ghi số phiên bản)");
+  if (!head) throw new Error("worker/src/index.js phải mở đầu bằng khối chú thích /** ... */");
   const banner = `${head[0]}\n// FILE TỰ SINH — đừng sửa tay. Sửa trong worker/src/ rồi chạy: python3 build.py\n`;
   const res = buildSync({
     absWorkingDir: ROOT,

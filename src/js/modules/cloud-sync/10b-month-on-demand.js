@@ -3,7 +3,7 @@ import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { emitSignal, onSignal } from "../core/signals.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { hasMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { cloudAuthAttemptSeq, cloudLoadedMonths, cloudMergeHolds, cloudPushInFlight, cloudPushPromise, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";

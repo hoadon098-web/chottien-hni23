@@ -7,7 +7,7 @@ import { emitSignal } from "../core/signals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { AUTH_STORAGE_KEY } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, hashPassword, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { idleTimer, setCachedAuthConfig } from "../state/print-export-storage.js";
+import { idleTimer, setCachedAuthConfig } from "../state/app-lock.js";
 import { updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff-p2.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, openPwModalVerified, recordPwFail, resetPwFail, todayDDMM } from "./05-file-password.js";

@@ -7,7 +7,7 @@ import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js
 import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { maybeAutoPruneOldMonthsOnBoot, refreshCloudMonthKeys, renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
-import { hasMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudLastSyncedMap, cloudManualSignInInProgress, cloudMergeHolds, cloudUser, fbAuth, fbDb, isCloudGateUnlocking, noRoleWarned, setCloudBootBranchesChecked, setCloudReadDenied, setCloudServerTimeOffsetMs, setCloudStaffSlotNeedsHydration, setCloudUser, setNoRoleWarned } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";

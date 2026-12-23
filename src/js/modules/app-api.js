@@ -4,6 +4,7 @@
 //   2. Kiểm thử E2E (page.evaluate) — tests/e2e/*.py.
 // File do tools/lint/gen-app-api.mjs sinh ra; CI (architecture.mjs) báo lỗi khi thiếu/thừa tên. Đừng sửa tay.
 // Biến trạng thái được đọc/ghi qua getter/setter (ghi đi qua hàm setX của kho trạng thái).
+import { resetIdleTimer } from "./app-lock/05-lock-app-now.js";
 import { pushDirtyChangesToCloud } from "./cloud-sync/11-push-dirty.js";
 import { closeCloudSyncModal, openCloudSyncModal } from "./cloud-sync/15-cloud-modal-ui-p2.js";
 import { buildCompactDbForStorage, flushPendingIdbWrites, getMonthKey } from "./core/01-core-dialogs-state.js";
@@ -17,10 +18,9 @@ import { uiConfirm, uiPrompt } from "./core/ui-dialogs.js";
 import { escXml, showQuickToast } from "./core/ui-toast.js";
 import { updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
 import { getDebtMergeCarriedMap } from "./data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { markLocalUpdatedAndSync } from "./device-files/07-build-full-snapshot.js";
 import { openImportJsonModal } from "./print-export-storage/04-month-backup-storage-p2.js";
 import { openMonthBackupModal } from "./print-export-storage/04-month-backup-storage.js";
-import { resetIdleTimer } from "./print-export-storage/05-lock-app-now.js";
-import { markLocalUpdatedAndSync } from "./print-export-storage/07-build-full-snapshot.js";
 import { getDayStaffName } from "./pure/day-staff.js";
 import { autoSplit } from "./pure/deposit-split.js";
 import { renderApp } from "./render-views/02-render-app.js";

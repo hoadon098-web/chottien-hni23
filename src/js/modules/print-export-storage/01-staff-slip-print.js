@@ -11,7 +11,7 @@ import { fmt, numberToVietnameseWords } from "../pure/format-vn.js";
 import { extractBccsUserInfo, isBccsPipeHeaderStr, isReportSummaryRow, normalizeStr, parseNumberVN } from "../pure/report-text.js";
 import { findCkItemById, getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
 import { activeStaffSlipCtx } from "../state/print-export-storage.js";
-import { getStaffFullDisplayName } from "./00-export-core-helpers.js";
+import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 
 // ==================== IN PHIẾU CHỐT TIỀN CÁ NHÂN TỪNG NHÂN VIÊN (MỤC II) ====================
 

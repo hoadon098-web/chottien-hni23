@@ -14,7 +14,7 @@ import { emitSignal } from "../core/signals.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
+import { downloadBlobFile } from "../core/download-file.js";
 import { buildCleanPortableHTMLString, embedChunksForStandalone } from "../print-export-storage/08b-portable-export-slips.js";
 import { CLOUD_CLIENT_ID, HNI_CHUNK_FILES, HNI_CORE_FILE, HNI_PWA_FILES, HNI_PWA_ICON_SPECS } from "../pure/app-keys.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";

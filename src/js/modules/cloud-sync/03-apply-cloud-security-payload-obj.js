@@ -8,8 +8,8 @@ import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js
 import { emitSignal } from "../core/signals.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { closeClearDataModal } from "../data-mutations/07-close-clear-data-modal.js";
-import { closePwModal, invalidateAuthConfigCache } from "../print-export-storage/05-file-password.js";
-import { closeStaffPwModal } from "../print-export-storage/06-staff-password.js";
+import { closePwModal, invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
+import { closeStaffPwModal } from "../app-lock/06-staff-password.js";
 import { AUTH_STORAGE_KEY, CLOUD_CLIENT_ID, STAFF_AUTH_STORAGE_KEY, TOROI_PRESETS_STORAGE_KEY } from "../pure/app-keys.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { appRenderedOnce, cloudLastSyncedMap, cloudUser, fbDb, setCloudApplyingRemote, needDb } from "../state/cloud-sync.js";

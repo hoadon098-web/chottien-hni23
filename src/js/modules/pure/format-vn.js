@@ -202,3 +202,11 @@ export function splitStaffNoteParts(noteStr, cf) {
 export function formatStaffNoteLine(x) {
   return `- ${x.name}${x.diff ? ` (${fmtSigned(x.diff)}đ)` : ""}: ${x.text}`;
 }
+
+/** @param {number | undefined} b */
+export function fmtBytesVN(b) {
+  const n = Number(b) || 0;
+  if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2).replace(".", ",") + " GB";
+  if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
+  return Math.max(1, Math.round(n / 1024)) + " KB";
+}
