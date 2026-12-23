@@ -18,7 +18,7 @@ import { autoDetectReportType, readReportFileToText, showImportBatchSummary } fr
 import { waitForManagerReconcileModalResolution } from "./06-import-commit.js";
 import { waitForBccsCcqModalResolution, waitForExtraStaffModalResolution } from "./06b-extra-staff-modal.js";
 import { processReportFileObject, processUploadedReport } from "./09-process-uploaded-report-p2.js";
-import { mustEl, evEl } from "../core/dom.js";
+import { mustEl } from "../core/dom.js";
 
 // ===== LẤY DỮ LIỆU CHỐT CỦA TÔI từ báo cáo chung =====
 /** @param {number} dayNum @param {string[]} onlyTypes @param {{ auto: boolean }} opts */
@@ -221,7 +221,7 @@ export async function handleSmartMultiFileInput(e) {
   const files = /** @type {HTMLInputElement} */ (e.target).files;
   if (!files || !files.length) return;
   const arr = Array.from(files);
-  evEl(e).value = "";
+  /** @type {HTMLInputElement} */ (e.target).value = "";
   // luôn nạp vào đúng ngày đang mở trên màn hình
   const tabDay = String(currentTab).startsWith("day-") ? (Number(String(currentTab).slice(4)) || 0) : 0;
   await processSmartMultiFiles(tabDay || smartUploadTargetDay, arr);
@@ -230,7 +230,7 @@ export async function handleSmartMultiFileInput(e) {
 /** @param {Event} e */
 export async function handleReportFile(e) {
   const file = /** @type {HTMLInputElement} */ (e.target).files?.[0];
-  evEl(e).value = "";
+  /** @type {HTMLInputElement} */ (e.target).value = "";
   if (!file) return;
   await processReportFileObject(file, false);
 }

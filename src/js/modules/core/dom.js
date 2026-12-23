@@ -13,6 +13,8 @@ export function mustEl(id) {
 /**
  * Phần tử phát ra sự kiện. e.target có thể là document / nút chữ (không có closest) — khi đó trả thẻ <html> để
  * các lệnh .closest(...) phía sau trả null như bấm ra ngoài, không ném lỗi.
+ * Chỉ dùng cho bộ nghe gắn thẳng (addEventListener). Hàm gọi qua data-act với ô chọn file nhận BẢN CHỤP của ô
+ * (snapEventTarget trong ui-actions.js, không có closest) nên phải dùng thẳng e.target.
  * @param {Event} e @returns {HTMLElement}
  */
 export function evEl(e) {

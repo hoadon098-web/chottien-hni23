@@ -43,7 +43,7 @@ import { verifyStaffPasswordHash } from "./06-staff-password.js";
 import { applyFullSnapshot, buildFullSnapshot, markLocalUpdatedAndSync, syncLocalDiskOnly } from "./07-build-full-snapshot.js";
 import { downloadBlobFile, hasMeaningfulData } from "./07-folder-sync-portable.js";
 import { firebaseSdk, needSdk } from "../core/app-globals.js";
-import { mustEl, evEl } from "../core/dom.js";
+import { mustEl } from "../core/dom.js";
 
 export function openImportJsonModal() {
   if (blockIfStaffCloudAccount("Khôi phục dữ liệu từ file sao lưu (.json)")) return;
@@ -172,7 +172,7 @@ export function processJsonFileObject(file) {
 /** @param {Event} e */
 export function importJSON(e) {
   const file = /** @type {HTMLInputElement} */ (e.target).files?.[0];
-  evEl(e).value = "";
+  /** @type {HTMLInputElement} */ (e.target).value = "";
   if (!file) return;
   processJsonFileObject(file);
 }

@@ -45,6 +45,15 @@ test("mustEl báo rõ mã phần tử bị thiếu; evEl nhận cả đích khô
   assert.equal(sb.dropData({ dataTransfer: el }), el);
 });
 
+test("Chọn file: ô chọn file được xóa ngay để nạp lại đúng file đó vẫn chạy (sự kiện từ data-act là bản chụp, không có closest)", async () => {
+  day().locked = true; // ngày khóa: chỉ kiểm việc xóa ô, không nạp gì
+  for (const fn of ["handleSmartMultiFileInput", "handleReportFile", "importJSON"]) {
+    const target = { files: [{ name: "a.txt", size: 1, text: async () => "" }], value: "C:/fakepath/a.txt", checked: false, dataset: {} };
+    await sb[fn]({ type: "change", target }); assert.equal(target.value, "", fn);
+  }
+  day().locked = false;
+});
+
 test("Chưa kết nối Cloud thì các hàm lấy kết nối ném lỗi nói rõ thiếu gì", () => {
   kit.set("fbApp", null); kit.set("cloudUser", null);
   for (const [fn, part] of [["needApp", "fbApp"], ["needAuth", "fbAuth"], ["needDb", "fbDb"], ["needUser", "cloudUser"]]) assert.throws(() => sb[fn](), new RegExp(part), fn);
