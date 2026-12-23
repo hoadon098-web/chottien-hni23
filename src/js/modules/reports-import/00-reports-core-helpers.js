@@ -97,7 +97,7 @@ export function getUnclaimedCkDvCount(d) {
   if (!items.length) return 0;
   const idMap = buildCkItemIdMap(items);
   const claimsBy = getCkClaimantsMap(d);
-  return items.filter(it => !(claimsBy[idMap.get(it)] || []).length).length;
+  return items.filter(it => !(claimsBy[idMap.get(it) || ""] || []).length).length;
 }
 /** @param {number} dayNum @param {string} disAttr */
 export function renderManagerLatestReportsBar(dayNum, disAttr) {
@@ -261,7 +261,7 @@ export function getCkClaimantsMap(d) {
   }
   return out;
 }
-/** @param {HniDay} d @param {string} id */
+/** @param {HniDay | null} d @param {string | undefined} id */
 export function findCkItemById(d, id) {
   const items = Array.isArray(d?.ckDvReport?.items) ? d.ckDvReport.items : [];
   const map = buildCkItemIdMap(items);
@@ -300,8 +300,8 @@ export function dedupeCkDvReportItems(d) {
   const idRemap = {};
   /** @type {Record<string, number>} */
   const amtById = {};
-  oldItems.forEach(it => { const keeper = twinOf.get(it) || it; idRemap[oldIdMap.get(it)] = newIdMap.get(keeper); });
-  kept.forEach(it => { amtById[newIdMap.get(it)] = Math.round(Number(it.amount) || 0); });
+  oldItems.forEach(it => { const keeper = twinOf.get(it) || it; idRemap[oldIdMap.get(it) || ""] = /** @type {string} */ (newIdMap.get(keeper)); });
+  kept.forEach(it => { amtById[newIdMap.get(it) || ""] = Math.round(Number(it.amount) || 0); });
   if (Array.isArray(d.ckClaims)) {
     for (let s = 0; s < d.ckClaims.length; s++) {
       const arr = d.ckClaims[s];

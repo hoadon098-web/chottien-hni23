@@ -6,7 +6,7 @@ import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY } from "../pure/app-keys.js";
 import { fmt } from "../pure/format-vn.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, fbDb, needDb } from "../state/cloud-sync.js";
 import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, managerPreviewStaffMode, setGwNotifyQueueRef, setGwNotifyQueueStoreId } from "../state/undo-auth-admin.js";
 import { buildStaffCloseNotificationText, getCloudCurrentIdToken, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeNotifySafeKey, sendDirectBrowserNotification } from "./09-gateway-notify.js";
 
@@ -160,8 +160,9 @@ export function startNotifyQueueWatcher(storeId) {
   if (gwNotifyQueueRef && gwNotifyQueueStoreId === sId) return;
   stopNotifyQueueWatcher();
   setGwNotifyQueueStoreId(sId);
-  setGwNotifyQueueRef(fbDb.ref(`stores/${sId}/notifyQueue`));
-  gwNotifyQueueRef.on("value", async snap => {
+  const gwNotifyQueueNewRef = needDb().ref(`stores/${sId}/notifyQueue`);
+  setGwNotifyQueueRef(gwNotifyQueueNewRef);
+  gwNotifyQueueNewRef.on("value", async snap => {
     const val = snap ? snap.val() : null;
     if (!val || typeof val !== "object") return;
     const keys = Object.keys(val);
@@ -173,7 +174,7 @@ export function startNotifyQueueWatcher(storeId) {
       // hàng chờ do NV ghi -> chỉ chuyển tiếp đúng loại tin app tạo (NV chốt ca) và giới hạn theo từng người gửi,
       // để NV không lách giới hạn 30 tin/giờ của Gateway bằng cách nhờ máy Quản lý gửi hộ.
       if (String(item.eventType || "staff_close") !== "staff_close" || !notifyQueueSenderAllowed(item.byUid)) {
-        try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:518"); }
+        try { await needDb().ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:518"); }
         continue;
       }
       try {
@@ -185,7 +186,7 @@ export function startNotifyQueueWatcher(storeId) {
           force: false
         });
       } catch (e) { swallow(e, "09-gateway-notify:529"); }
-      try { await fbDb.ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:530"); }
+      try { await needDb().ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:530"); }
     }
   }, () => {});
 }
@@ -217,7 +218,7 @@ export function maybeTriggerStaffCloseNotification(info) {
 /**
  * @param {string} endpointPath
  * @param {string} method
- * @param {unknown} [bodyObj]
+ * @param {unknown} bodyObj
  * @param {string} [overrideBaseUrl]
  * @param {{ skipAuth?: boolean }} [opts]
  */

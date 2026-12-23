@@ -5,7 +5,7 @@ import { vnClockOf, vnDateParts } from "./format-vn.js";
 
 const MAX_VN_TS_MS = 8640000000000000 - 7 * 3600000;
 
-/** @param {unknown} raw @param {number} [fallbackYear] @returns {number} */
+/** @param {unknown} raw @param {number} fallbackYear @returns {number} */
 export function normalizeAppYear(raw, fallbackYear) {
   const s = String(raw ?? "").trim();
   if (!s || raw === null || raw === false) return fallbackYear || vnDateParts().year;
@@ -20,7 +20,7 @@ export function isValidMonthKey(mk) {
   return typeof mk === "string" && !UNSAFE_OBJ_KEYS.has(mk) && /^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/.test(mk);
 }
 
-/** @param {unknown} dk @returns {boolean} */
+/** @param {unknown} dk @returns {dk is string} */
 export function isValidDayKey(dk) {
   if (typeof dk !== "string" && typeof dk !== "number") return false;
   const s = String(dk);
@@ -47,7 +47,7 @@ export function clampDenomQty(v) {
   return Math.min(99999, Math.floor(n));
 }
 
-/** @param {unknown} v @param {number} [maxLen] @returns {string} */
+/** @param {unknown} v @param {number} maxLen @returns {string} */
 export function cleanTextCap(v, maxLen) {
   const s = String(v ?? "");
   return maxLen && s.length > maxLen ? s.slice(0, maxLen) : s;
@@ -323,7 +323,7 @@ export function sanitizeStaffConfirm(v) {
   return out;
 }
 
-/** @param {unknown} v @param {number} [slot] @returns {{ id: string, from: number, ts: number }[]} */
+/** @param {unknown} v @param {number} slot @returns {{ id: string, from: number, ts: number }[]} */
 export function sanitizeCardClaimList(v, slot) {
   if (!Array.isArray(v)) return Array.from([]);
   /** @type {{ id: string, from: number, ts: number }[]} */
@@ -463,7 +463,7 @@ export function sanitizeCkDvReportObj(raw) {
  * @param {any[]} sideRestored
  * @param {unknown[]} bItemList
  * @param {Map<string, number>} dropCounts
- * @param {unknown[]} [removedItemsOpt]
+ * @param {unknown[]} removedItemsOpt
  * @returns {{ count: number, amount: number, txDrops: Map<string, { count: number, allowZero: boolean }> }}
  */
 export function detectWipedCkDvPrePruneDedupe(bCk, side, sideAdded, sideRestored, bItemList, dropCounts, removedItemsOpt) {

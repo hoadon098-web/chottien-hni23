@@ -7,7 +7,7 @@ import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { MIN_CLOUD_PW_LEN, RR_ROLE_LABEL } from "../pure/app-keys.js";
-import { cloudConnected, cloudServerTimeOffsetMs, cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudConnected, cloudServerTimeOffsetMs, cloudUser, fbDb, needDb, needUser } from "../state/cloud-sync.js";
 import { regionCreateAccountBusy, regionGrantBusy, rrAccountMetaCache, setRegionCreateAccountBusy, setRegionGrantBusy } from "../state/undo-auth-admin.js";
 import { aliasLoginBaseName, cleanUsername, displayLoginName, normalizeLoginId } from "./02-display-login-name.js";
 import { regionFindLoginAliasesFor, regionRewriteLoginAliasForNewPw } from "./02-roles-login-session.js";
@@ -16,7 +16,7 @@ import { auditLog } from "./04-late-submits-audit-backup.js";
 import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
 import { getGatewayPublicConfig } from "./09-gateway-notify.js";
 import { closeRegionDirectResetPwModal, createAccountViaCloudGateway, resetPasswordViaCloudGateway } from "./09b-gateway-notify-ui.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 export function toggleRrNewStaffSlotUI() {
   const roleSel = document.getElementById("rrNewRole");
@@ -96,10 +96,10 @@ export async function regionCreateAccountFromUIInner() {
   let tmpApp = null;
   let createdUser = null;
   try {
-    tmpApp = firebaseSdk().initializeApp(cfg, "hni23_tao_tk_" + Date.now());
+    tmpApp = needSdk().initializeApp(cfg, "hni23_tao_tk_" + Date.now());
     const cred = await tmpApp.auth().createUserWithEmailAndPassword(email, pw);
     createdUser = cred.user;
-    const uid = createdUser.uid;
+    const uid = cred.user.uid;
     await regionWriteRole(uid, role, `${displayLoginName(email)}${fullName ? " — " + fullName : ""}`, staffSlotChoice);
     if (mustChangePw) {
       try { await fbDb.ref(`stores/${storeId}/mustChangePw/${uid}`).set(true); } catch (e) { swallow(e, "05b-admin-roles-ui:100"); }
@@ -129,7 +129,7 @@ export async function regionCreateAccountFromUIInner() {
   } finally {
     if (tmpApp) {
       try { await tmpApp.auth().signOut(); } catch (e) { swallow(e, "05b-admin-roles-ui:125"); }
-      try { await tmpApp.delete(); } catch (e) { swallow(e, "05b-admin-roles-ui:126"); }
+      try { await tmpApp.delete?.(); } catch (e) { swallow(e, "05b-admin-roles-ui:126"); }
     }
   }
   loadRegionRolesList();
@@ -210,9 +210,9 @@ export async function loadRegionRolesList() {
       const rRaw = String(roles[uid] || "");
       const isOff = rRaw.indexOf("off:") === 0;
       const r = isOff ? rRaw.slice(4) : rRaw;
-      const nm = names[uid] ? escXml(String(names[uid])) : (uid === cloudUser.uid ? escXml(cloudUser.email || "") : `<span class="cfg-muted">(chưa ghi tên)</span>`);
-      const me = uid === cloudUser.uid ? ` <span class="cfg-muted">(bạn)</span>` : "";
-      const locked = r === "region" || uid === cloudUser.uid;
+      const nm = names[uid] ? escXml(String(names[uid])) : (uid === needUser().uid ? escXml(needUser().email || "") : `<span class="cfg-muted">(chưa ghi tên)</span>`);
+      const me = uid === needUser().uid ? ` <span class="cfg-muted">(bạn)</span>` : "";
+      const locked = r === "region" || uid === needUser().uid;
       const slotMissing = staffSlots[uid] === undefined || staffSlots[uid] === null;
       const pinnedRaw = !slotMissing ? String(staffSlots[uid]) : "";
       const slotOpts = (slotMissing ? [`<option value="" selected disabled>⚠️ Chưa gắn cột (chưa nhập số được — hãy chọn cột)</option>`] : [])
@@ -251,7 +251,7 @@ export async function loadRegionRolesList() {
   }
 }
 
-/** @param {string} uid @param {string} role @param {string} nameOrNull @param {string} [slotOpt] */
+/** @param {string} uid @param {string} role @param {string | null} nameOrNull @param {string} [slotOpt] */
 export async function regionWriteRole(uid, role, nameOrNull, slotOpt) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
   /** @type {Record<string, unknown>} */
@@ -261,17 +261,17 @@ export async function regionWriteRole(uid, role, nameOrNull, slotOpt) {
     let slot = /^[0-8]$/.test(String(slotOpt ?? "").trim()) ? String(slotOpt).trim() : (String(slotOpt ?? "").trim() === "*" ? "*" : "");
     if (!slot) {
       let cur = null;
-      try { cur = (await fbDb.ref(`stores/${storeId}/staffSlots/${uid}`).once("value")).val(); } catch (e) { swallow(e, "05b-admin-roles-ui:250"); }
+      try { cur = (await needDb().ref(`stores/${storeId}/staffSlots/${uid}`).once("value")).val(); } catch (e) { swallow(e, "05b-admin-roles-ui:250"); }
       slot = (cur === "*" || /^[0-8]$/.test(String(cur ?? ""))) ? String(cur) : "*";
     }
     up[`staffSlots/${uid}`] = slot;
   } else {
     up[`staffSlots/${uid}`] = null;
   }
-  await fbDb.ref(`stores/${storeId}`).update(up);
+  await needDb().ref(`stores/${storeId}`).update(up);
   if (nameOrNull !== null && nameOrNull !== undefined) {
     const nm = String(nameOrNull || "").trim().slice(0, 120);
-    try { await fbDb.ref(`stores/${storeId}/roleNames/${uid}`).set(nm || null); } catch (e) { console.warn("Không ghi được tên gợi nhớ:", e); }
+    try { await needDb().ref(`stores/${storeId}/roleNames/${uid}`).set(nm || null); } catch (e) { console.warn("Không ghi được tên gợi nhớ:", e); }
   }
 }
 
@@ -283,7 +283,7 @@ export async function regionGrantRoleFromUI() {
   const name = String(document.getElementById("rrNameInput")?.value || "").trim();
   const role = document.getElementById("rrRoleSelect")?.value === "staff" ? "staff" : "manager";
   if (!isValidFirebaseUid(uid)) { uiAlert("UID không hợp lệ. UID gồm chữ và số, dài khoảng 28 ký tự (copy từ màn hình 'chưa được cấp quyền' của người đó)."); return; }
-  if (uid === cloudUser.uid) { uiAlert("Không tự đổi quyền của chính mình."); return; }
+  if (uid === needUser().uid) { uiAlert("Không tự đổi quyền của chính mình."); return; }
   const storeId = getCloudStoreId(getSavedCloudConfig());
   if (!(await uiConfirm(`Cấp quyền ${role === "manager" ? "QUẢN LÝ" : "NHÂN VIÊN"} cửa hàng ${storeId} cho:\n${name || "(chưa ghi tên)"}\nUID: ${uid}`))) return;
   setRegionGrantBusy(true);
@@ -307,7 +307,7 @@ export async function regionChangeStaffSlot(uid, slotVal) {
   const cleanVal = /^[0-8]$/.test(String(slotVal || "").trim()) ? String(slotVal).trim() : "*";
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
-    await fbDb.ref(`stores/${storeId}/staffSlots/${uid}`).set(cleanVal);
+    await needDb().ref(`stores/${storeId}/staffSlots/${uid}`).set(cleanVal);
     showQuickToast(cleanVal === "*" ? "✅ Đã đặt chế độ mọi cột (máy chung)" : `✅ Đã gắn tài khoản vào cột STT ${Number(cleanVal) + 1}`);
     try { auditLog("Gắn cột nhân viên", `${uid} → ${cleanVal === "*" ? "Mọi cột" : ("STT " + (Number(cleanVal) + 1))}`); } catch (e) { swallow(e, "05b-admin-roles-ui:297"); }
   } catch (err) {
@@ -336,10 +336,10 @@ export async function regionRevokeRole(uid) {
   if (!(await uiConfirm(`THU QUYỀN tài khoản ${uid}?\nNgười này sẽ không mở được số liệu cửa hàng nữa.`))) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
-    await fbDb.ref(`stores/${storeId}/roles/${uid}`).remove();
-    try { await fbDb.ref(`stores/${storeId}/roleNames/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:323"); }
-    try { await fbDb.ref(`stores/${storeId}/staffSlots/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:324"); }
-    try { await fbDb.ref(`stores/${storeId}/lastLogin/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:325"); }
+    await needDb().ref(`stores/${storeId}/roles/${uid}`).remove();
+    try { await needDb().ref(`stores/${storeId}/roleNames/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:323"); }
+    try { await needDb().ref(`stores/${storeId}/staffSlots/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:324"); }
+    try { await needDb().ref(`stores/${storeId}/lastLogin/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:325"); }
     showQuickToast("✅ Đã thu quyền");
     try { auditLog("Thu quyền", uid); } catch (e) { swallow(e, "05b-admin-roles-ui:327"); }
   } catch (err) { uiAlert("✖ Firebase không cho thu quyền: " + (err && err.message ? err.message : err)); }

@@ -12,13 +12,13 @@ import { CLOUD_BASE_EQ_DB_MARKER, CLOUD_CONFLICT_STORAGE_KEY } from "../pure/app
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { cloudAppCheckActivatedKey, cloudBaseMapLoadedOnce, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudLastSyncedMap, cloudPersistedEqDbKeys, cloudUser, fbActiveConfigKey, fbApp, fbAuthUnsubscribe, setCloudAppCheckActivatedKey, setCloudLastSyncedMap, setFbActiveConfigKey, setFbApp, setFbAuth, setFbAuthUnsubscribe, setFbDb } from "../state/cloud-sync.js";
+import { cloudAppCheckActivatedKey, cloudBaseMapLoadedOnce, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudLastSyncedMap, cloudPersistedEqDbKeys, cloudUser, fbActiveConfigKey, fbApp, fbAuthUnsubscribe, setCloudAppCheckActivatedKey, setCloudLastSyncedMap, setFbActiveConfigKey, setFbApp, setFbAuth, setFbAuthUnsubscribe, setFbDb, needApp } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, ensureFirebaseSDKLoaded } from "./02-firebase-sdk-session.js";
 import { getCloudConflictBackups, loadPersistedCloudBaseMap, pruneCloudBaseMap, trackDirtyMetaOnSave } from "./03-conflict-backup.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
-import { firebaseSdk, skipFirebaseAuthPopupFrame } from "../core/app-globals.js";
+import { firebaseSdk, skipFirebaseAuthPopupFrame, needSdk } from "../core/app-globals.js";
 
 export function updateConflictCountLabel() {
   updateConflictBadge();
@@ -194,7 +194,7 @@ export function seedCloudFingerprintsFromLocal() {
 
 /**
  * @param {CloudConfig} cfg
- * @param {{ skipAppCheck?: boolean }} [opts]
+ * @param {{ skipAppCheck?: boolean }} opts
  */
 export async function initFirebaseInstance(cfg, opts) {
   const skipAc = !!(opts && opts.skipAppCheck);
@@ -203,21 +203,21 @@ export async function initFirebaseInstance(cfg, opts) {
   const authSid = (cfg && cfg.authStoreId) ? String(cfg.authStoreId).trim().replace(/[^a-zA-Z0-9_-]/g, "") : "";
   const appName = "hni23_" + (cfg.projectId || "default") + "_" + (authSid || getCloudStoreId(cfg));
   const cfgKey = `${cfg.apiKey}|${cfg.databaseURL}|${cfg.authDomain || ""}|${cfg.projectId || ""}|${getCloudStoreId(cfg)}|${String(cfg.appCheckSiteKey || "").trim()}`;
-  const existing = (firebaseSdk().apps || []).find((a) => a.name === appName);
+  const existing = (needSdk().apps || []).find((a) => a.name === appName);
   if (existing && fbActiveConfigKey && fbActiveConfigKey !== cfgKey) {
     detachCloudListeners();
     if (fbAuthUnsubscribe) {
       try { fbAuthUnsubscribe(); } catch (e) { swallow(e, "03-conflict-backup:420"); }
       setFbAuthUnsubscribe(null);
     }
-    try { await existing.delete(); } catch (e) { swallow(e, "03-conflict-backup:423"); }
+    try { await existing.delete?.(); } catch (e) { swallow(e, "03-conflict-backup:423"); }
     setFbApp(null);
     setCloudAppCheckActivatedKey("");
   } else {
     setFbApp(existing || null);
   }
   if (!fbApp) {
-    setFbApp(firebaseSdk().initializeApp({
+    setFbApp(needSdk().initializeApp({
       apiKey: cfg.apiKey,
       authDomain: cfg.authDomain || "",
       databaseURL: cfg.databaseURL,
@@ -235,8 +235,8 @@ export async function initFirebaseInstance(cfg, opts) {
   }
   setFbActiveConfigKey(cfgKey);
   skipFirebaseAuthPopupFrame();
-  setFbAuth(fbApp.auth());
-  setFbDb(fbApp.database());
+  setFbAuth(needApp().auth());
+  setFbDb(needApp().database());
   return true;
 }
 

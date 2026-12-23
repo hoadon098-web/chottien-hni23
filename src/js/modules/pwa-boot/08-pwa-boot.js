@@ -158,7 +158,8 @@ export function buildWebAppBundleFiles(webHtml, toroiFallbackB64, iconFilesOpt, 
   const html2 = html.replace(/(<script id="hni23-toroi-gz" type="application\/octet-stream">)([\s\S]*?)(<\/script>)/, (all, a, b, c) => { toroiB64 = b.trim(); return a + c; });
   // bản web không nhúng sẵn Tờ rơi -> lấy từ file toroi.b64 đang chạy (trước đây xuất ra toroi.b64 RỖNG)
   if (!toroiB64 && toroiFallbackB64) toroiB64 = String(toroiFallbackB64).trim();
-  toroiB64 = toroiApi() ? toroiApi().unwrapB64(toroiB64) : String(toroiB64 || "").trim();
+  const toroi = toroiApi();
+    toroiB64 = toroi ? toroi.unwrapB64(toroiB64) : String(toroiB64 || "").trim();
   const toroiFileData = toroiB64 ? `window.__HNI_TOROI_B64="${toroiB64}";` : "";
   const allowEmptyToroi = !!(opts && opts.allowEmptyToroi);
   /** @type {HniBundleFile[]} */
@@ -280,7 +281,7 @@ export function exportWebNetlifyHTML() {
             try { code = await readEmbeddedChunkCode(chunkName); } catch (e) { swallow(e, "08-pwa-boot:255"); }
           }
           return code ? { name: fn, data: code, mime: "application/javascript;charset=utf-8" } : null;
-        })).then(xs => xs.filter(Boolean))
+        })).then(xs => xs.filter(x => !!x))
       ]);
       const fontsCss = fetchedFontsCss || extractFontsCssFromStyleSheets();
       return { err: /** @type {unknown} */ (null), iconFiles, fontsCss, html2canvasJs, chunkFiles };

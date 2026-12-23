@@ -243,8 +243,11 @@ function makeMockFbDb(initialData = {}, opts = {}) {
       once: async () => {
         if (opts.onOnce) await opts.onOnce(pathStr);
         const v = getAt(pathStr);
-        return { key: pathStr.split("/").pop(), val: () => v };
+        // forEach duyệt con theo thứ tự khóa như Firebase; trả true thì dừng
+        const forEach = (cb) => Object.keys(v && typeof v === "object" ? v : {}).sort().some(k => cb({ key: k, val: () => v[k] }) === true);
+        return { key: pathStr.split("/").pop(), val: () => v, forEach };
       },
+      child: (p) => makeRef(`${pathStr}/${p}`),
       on: (event, cb) => { listeners.push({ path: pathStr, event, cb }); },
       off: () => {
         for (let i = listeners.length - 1; i >= 0; i--) {

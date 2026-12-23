@@ -10,6 +10,13 @@ export function firebaseSdk() {
   return typeof window !== "undefined" ? window.firebase : undefined;
 }
 
+/** V23.5: SDK khi đã chắc nạp xong; chưa nạp thì ném lỗi rõ nghĩa. @returns {FbNamespace} */
+export function needSdk() {
+  const sdk = firebaseSdk();
+  if (!sdk) throw new Error("Chưa nạp được thư viện Firebase");
+  return sdk;
+}
+
 /**
  * V22.5: trên điện thoại / Safari, Firebase Auth luôn mở sẵn khung của Google (apis.google.com) cho kiểu đăng nhập bằng
  * cửa sổ popup rồi MỚI báo trạng thái đăng nhập. App chỉ dùng tên + mật khẩu nên báo "không có" ngay để khỏi chờ.

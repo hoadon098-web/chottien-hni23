@@ -14,19 +14,19 @@ import { DENOMS } from "../pure/app-constants.js";
 import { cleanIdStr } from "../pure/data-sanitize.js";
 import { fmt } from "../pure/format-vn.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudUser, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, fbDb, needDb } from "../state/cloud-sync.js";
 import { auditLogCachedRows, lateSubDoneKeys, lateSubItems, lateSubmitBusy, setAuditLogCachedRows, setLateSubmitBusy } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "./02-display-login-name.js";
 import { auditLog, lateSubmitItemContentKey, localDateKey, openV751Modal, renderLateSubmitChip, visibleLateSubmitKeys } from "./04-late-submits-audit-backup.js";
 import { maybeRunDailyCloudBackup } from "./04-maybe-run-daily-cloud-backup.js";
 import { blockIfNotRegion } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 /** @param {HniLateSubmit} it */
 export function lateSubmitSummary(it) {
   try {
-    const d = extractDayForCloud(JSON.parse(it.payload));
+    const d = extractDayForCloud(JSON.parse(it.payload || "null"));
     const slots = String(it.slots || "").split(",").filter(Boolean).map(x => Number(x) - 1);
     const list = slots.length ? slots : Array.from({ length: 9 }, (_, s) => s).filter(s => (d.staffDenoms[s] || []).some(x => x > 0));
     const parts = list.map(s => {
@@ -56,20 +56,20 @@ export function openLateSubmitModal() {
     ${bulkBar}${keys.length ? `<div class="tbl-scroll u-o-auto"><table class="rr-table"><thead><tr><th>Lúc</th><th>Tài khoản</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="cfg-muted">Không còn mục nào.</div>`}`, 820);
 }
 
-/** @param {string} [k] */
+/** @param {string} k */
 export function downloadLateSubmit(k) {
   if (blockIfStaffCloudAccount("Tải số NV gửi sau khóa sổ")) return;
   const it = lateSubItems[k];
   if (!it) return;
   let pretty = it.payload;
-  try { pretty = JSON.stringify({ tu: it.by, luc: it.ts, thang: it.mk, ngay: it.dk, lyDo: it.reason, duLieuNgay: JSON.parse(it.payload) }, null, 2); } catch (e) { swallow(e, "04b-audit-backup-modals:58"); }
-  downloadBlobFile(pretty, `So_gui_sau_khoa_so_${it.mk}_ngay${it.dk}_${displayLoginName(it.by || "").replace(/[^a-z0-9._-]/gi, "_")}.json`, "application/json;charset=utf-8");
+  try { pretty = JSON.stringify({ tu: it.by, luc: it.ts, thang: it.mk, ngay: it.dk, lyDo: it.reason, duLieuNgay: JSON.parse(it.payload || "null") }, null, 2); } catch (e) { swallow(e, "04b-audit-backup-modals:58"); }
+  downloadBlobFile(pretty || "", `So_gui_sau_khoa_so_${it.mk}_ngay${it.dk}_${displayLoginName(it.by || "").replace(/[^a-z0-9._-]/gi, "_")}.json`, "application/json;charset=utf-8");
 }
 
 /** @param {string[]} keys */
 export async function markLateSubmitsDoneOnCloud(keys) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
-  const ts = firebaseSdk() && firebaseSdk().database ? firebaseSdk().database.ServerValue.TIMESTAMP : Date.now();
+  const ts = firebaseSdk() && needSdk().database ? needSdk().database.ServerValue.TIMESTAMP : Date.now();
   /** @type {Record<string, unknown>} */
   const up = {};
   keys.forEach((k) => {
@@ -80,7 +80,7 @@ export async function markLateSubmitsDoneOnCloud(keys) {
     up[`lateSubmitsDone/${k}`] = mark;
     up[`lateSubmits/${k}`] = null;
   });
-  await fbDb.ref(`stores/${storeId}`).update(up);
+  await needDb().ref(`stores/${storeId}`).update(up);
   keys.forEach((k) => {
     lateSubDoneKeys.add(k);
     const ck = lateSubmitItemContentKey(lateSubItems[k]);
@@ -88,7 +88,7 @@ export async function markLateSubmitsDoneOnCloud(keys) {
   });
 }
 
-/** @param {string} [k] */
+/** @param {string} k */
 export async function resolveLateSubmit(k) {
   if (blockIfStaffCloudAccount("Xử lý số gửi sau khóa sổ")) return;
   if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước."); return; }
@@ -214,8 +214,9 @@ export function resetAuditLogFilters() {
 export function exportFilteredAuditLogCsv() {
   const filtered = getFilteredAuditLogRows();
   if (!filtered.length) { showQuickToast("⚠️ Không có dòng nào để xuất CSV"); return; }
+  // V23.5: chữ bắt đầu bằng = + - @ được thêm dấu ' để Excel không chạy như công thức (chi tiết nhật ký có chữ do nhân viên gõ).
   /** @param {number | string} val */
-  const csvEsc = (val) => '"' + String(val === undefined || val === null ? "" : val).replace(/"/g, '""') + '"';
+  const csvEsc = (val) => '"' + String(val ?? "").replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
   const lines = [["Thoi gian", "Tai khoan", "Quyen", "Thao tac", "Chi tiet"].map(csvEsc).join(",")];
   filtered.forEach(v => {
     const tsStr = v.ts ? new Date(Number(v.ts)).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -395,7 +396,7 @@ export async function clearClientErrorLog() {
     const snap = await fbDb.ref(`stores/${storeId}/clientErrors`).once("value");
     /** @type {Record<string, unknown>} */
     const up = {};
-    snap.forEach(ch => { up[ch.key] = null; });
+    snap.forEach(ch => { up[String(ch.key)] = null; });
     if (Object.keys(up).length) await fbDb.ref(`stores/${storeId}/clientErrors`).update(up);
     try { auditLog("Xóa danh sách lỗi trên các máy", `${Object.keys(up).length} mục`); } catch (e) { swallow(e, "04b-audit-backup-modals:370"); }
     openClientErrorLog();

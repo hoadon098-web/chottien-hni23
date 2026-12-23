@@ -104,8 +104,9 @@ export function parseErpReportLines(rctx) {
         if (excludedCols.has(ci)) continue;
         const cellStr = String(cols[ci] || "").trim();
         if (!cellStr) continue;
-        if (!colStats.has(ci)) colStats.set(ci, []);
-        colStats.get(ci).push({ cellStr, absAmt, nameNorm });
+        let stats = colStats.get(ci);
+        if (!stats) colStats.set(ci, stats = []);
+        stats.push({ cellStr, absAmt, nameNorm });
       }
     });
     for (const [ci, entries] of colStats.entries()) {

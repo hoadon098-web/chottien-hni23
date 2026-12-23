@@ -381,10 +381,10 @@ export function calcDay(dayNum, optCtx) {
 
   // Chia mệnh giá BM / DV
   const splitBM = (Array.isArray(d.splitBM) && d.splitBM.length === 9)
-    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(d.splitBM[i]))
+    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(d.splitBM?.[i]))
     : autoSplit(splitPool, splitTargetBM);
   const splitDV = (Array.isArray(d.splitDV) && d.splitDV.length === 9)
-    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(d.splitDV[i]))
+    ? Array.from({ length: 9 }, (_, i) => clampDenomQty(d.splitDV?.[i]))
     : splitPool.map((t, i) => Math.max(0, t - splitBM[i]));
   const remDenoms = splitPool.map((t, i) => t - splitBM[i] - splitDV[i]);
 
@@ -406,13 +406,13 @@ export function calcDay(dayNum, optCtx) {
     debtChainDays: debtChainShown.sort((a, b) => a - b), debtChainAll: debtChainDays.slice().sort((a, b) => a - b), debtChainHitsPrevMonth
   };
   if (useCache) {
-    if (!calcDayRenderCache) setCalcDayRenderCache({});
-    calcDayRenderCache[cacheKey] = resultObj;
+    const renderCache = calcDayRenderCache || setCalcDayRenderCache({}) || {};
+    renderCache[cacheKey] = resultObj;
   }
   if (ctxCache) ctxCache.map.set(dN, resultObj);
   return resultObj;
 }
-/** @param {number} day */
+/** @param {number | null | undefined} day */
 export function isDayLocked(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return false;

@@ -186,14 +186,14 @@ export function isExactSafeDepositorId(rawId) {
     && !Object.prototype.hasOwnProperty.call(Object.prototype, cleaned));
 }
 
-/** @param {unknown} rawId @param {unknown} [fallbackSeed] @returns {string} */
+/** @param {unknown} rawId @param {unknown} fallbackSeed @returns {string} */
 export function normalizeDepositorId(rawId, fallbackSeed) {
   const rawStr = String(rawId ?? "").trim();
   if (isExactSafeDepositorId(rawStr)) return rawStr;
   return ("dep_" + shortFnv1aHex(rawStr + "|" + String(fallbackSeed || ""))).slice(0, 64);
 }
 
-/** @param {any} raw @param {Set<string>} [usedIds] @returns {HniDepositor | null} */
+/** @param {any} raw @param {Set<string>} usedIds @returns {HniDepositor | null} */
 export function normalizeCustomDepositor(raw, usedIds) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const fullNameVN = cleanTextCap(String(raw.fullNameVN || "").trim(), 120);

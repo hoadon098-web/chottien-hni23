@@ -31,8 +31,10 @@ interface Element extends FormLikeProps {
   focus(options?: FocusOptions): void;
   blur(): void;
   click(): void;
+  select(): void;
+  setSelectionRange(start: number | null, end: number | null, direction?: string): void;
   /** Hàm dọn dẹp khi đóng hộp (modal tự tạo). */
-  _onClose?: () => void;
+  _onClose?: (() => void) | null;
 }
 
 interface HTMLElement extends FormLikeProps {

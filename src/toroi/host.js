@@ -5,9 +5,9 @@
 //   Quản lý ghi – không cần sửa Rules Firebase).
 const TOROI_STATE_KEY = "hni23_toroi_state_v1";
 const TOROI_PRESETS_KEY = "hni23_toroi_presets_v1";
-/** @type {string} */
+/** @type {string | null} */
 let toRoiHtmlCache = null;
-/** @type {HTMLIFrameElement} */
+/** @type {HTMLIFrameElement | null} */
 let toRoiFrame = null;
 let toRoiLoading = false;
 /** @param {any} p */

@@ -8,6 +8,7 @@
 
 import { BM_ROWS, DAY_LOG_MAX, DEFAULT_STAFF, DV_ROWS, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TOTAL_CAP, SHARED_REPORT_TYPES, VALID_ALL_ROW_KEYS_SET, VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
+import { slotOf } from "./day-staff.js";
 import { ckDvItemToken, clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, dedupeCsvTokens, parseCkDvPTx, sanitizeBankDeps, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeCkDvReportObj, sanitizeHd098Obj, sanitizeMgrReceipt, sanitizeStaffConfirm, serializeCkDvPTx } from "./data-sanitize.js";
 
 /** @param {any} raw @returns {Record<string, { text: string, fileName: string, uploadedAt: number, by: string }>} */
@@ -80,8 +81,8 @@ export function extractDayForCloud(dayObj) {
       if (id && seenCcqIds.has(id)) return;
       if (id) seenCcqIds.add(id);
       const st = (it.status === "applied" || it.status === "skipped") ? it.status : "pending";
-      const hIdx = Number.isInteger(Number(it.hintStaffIdx)) && Number(it.hintStaffIdx) >= -1 && Number(it.hintStaffIdx) <= 8 ? Number(it.hintStaffIdx) : -1;
-      const aIdx = (st === "applied" && Number.isInteger(Number(it.assignedStaffIdx)) && Number(it.assignedStaffIdx) >= 0 && Number(it.assignedStaffIdx) <= 8) ? Number(it.assignedStaffIdx) : -1;
+      const hIdx = slotOf(it.hintStaffIdx);
+      const aIdx = st === "applied" ? slotOf(it.assignedStaffIdx) : -1;
       cleanCcqItems.push({
         id,
         label: cleanTextCap(it.label || "Chuyển chủ quyền không cấp SIM", 160),

@@ -9,6 +9,7 @@ import { managerSessionUntil } from "../state/undo-auth-admin.js";
 import { showMgrSessionChip } from "./02-display-login-name.js";
 import { isAuthenticatedCloudManager } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount, isManagerSessionActive } from "./07-act-as-staff.js";
+import { mustEl } from "../core/dom.js";
 
 export function updateManagerSessionUI() {
   showMgrSessionChip(0);
@@ -63,8 +64,8 @@ export function openDayLogModal(dayNum) {
       `).join(""));
     }
   }
-  document.getElementById("dayLogModal").classList.add("open");
+  mustEl("dayLogModal").classList.add("open");
 }
 export function closeDayLogModal() {
-  document.getElementById("dayLogModal").classList.remove("open");
+  mustEl("dayLogModal").classList.remove("open");
 }

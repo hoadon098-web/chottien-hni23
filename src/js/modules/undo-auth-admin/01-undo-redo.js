@@ -33,7 +33,7 @@ export function staffSlotArrivedAfter(mk, dk, slot, ts) {
   return (Number(undoStaffSlotArrivalAt[`${mk}/${dk}/${Number(slot)}`]) || 0) > (Number(ts) || 0);
 }
 
-/** @param {string | number} dayScopeNum @returns {HniUndoEntry} */
+/** @param {string | number | null | undefined} dayScopeNum @returns {HniUndoEntry} */
 export function captureUndoPayload(dayScopeNum) {
   const mk = getMonthKey();
   const m = ensureMonth();
@@ -76,7 +76,7 @@ export function captureUndoPayload(dayScopeNum) {
   };
 }
 
-/** @param {string} actionLabel @param {string} [focusFid] @param {string | number} [dayScopeNum] */
+/** @param {string} actionLabel @param {string | null} [focusFid] @param {string | number | null} [dayScopeNum] */
 export function pushUndoState(actionLabel, focusFid, dayScopeNum) {
   if (isUndoRedoApplying) return;
   try {
@@ -170,7 +170,7 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
 /** @param {HniUndoCtx} uctx */
 export function applyUndoRedoDayScope(uctx) {
   const targetM = db[uctx.entry.mk] || ensureMonth();
-  const di = uctx.entry.dayNum;
+  const di = Number(uctx.entry.dayNum);
   const curDay = targetM.days?.[di] || createEmptyDay();
   if (curDay.locked) {
     uiAlert(`🔒 Ngày ${di} đã được khóa sổ — hãy mở khóa trước khi hoàn tác!`);
@@ -317,9 +317,10 @@ export function applyUndoRedoDayScope(uctx) {
     } else {
       restoredDay.undoSnapshot = curDay.undoSnapshot || null;
       const mergedSlots = { ...(restoredDay.slotMergedAt || {}) };
-      if (curDay.slotMergedAt && typeof curDay.slotMergedAt === "object") {
-        Object.keys(curDay.slotMergedAt).forEach(k => {
-          mergedSlots[k] = Math.max(Number(mergedSlots[k]) || 0, Number(curDay.slotMergedAt[k]) || 0);
+      const curMerged = curDay.slotMergedAt;
+      if (curMerged && typeof curMerged === "object") {
+        Object.keys(curMerged).forEach(k => {
+          mergedSlots[k] = Math.max(Number(mergedSlots[k]) || 0, Number(curMerged[k]) || 0);
         });
       }
       if (Object.keys(mergedSlots).length) restoredDay.slotMergedAt = mergedSlots;

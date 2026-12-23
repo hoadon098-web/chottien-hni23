@@ -11,7 +11,7 @@ import { cloudServerTimeOffsetMs, cloudUser } from "../state/cloud-sync.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
 
 // ==================== RÚT GỌN BƯỚC CHO QUẢN LÝ ====================
-/** @param {HTMLElement | Element} el @param {string} [block] */
+/** @param {HTMLElement | Element | null} el @param {string} [block] */
 export function flashDayTarget(el, block) {
   if (!el) return;
   if (el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: /** @type {ScrollLogicalPosition} */ (block || "start") });

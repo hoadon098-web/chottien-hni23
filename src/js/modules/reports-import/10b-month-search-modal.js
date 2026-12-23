@@ -16,6 +16,7 @@ import { buildMonthSearchCorpus, compileSearchTokens, doesItemMatchMonthSearch, 
 import { openCardDetailModal } from "./10b-card-detail-modal.js";
 import { openCkDvDetailModal } from "./11-card-claims.js";
 import { openBccsCcqModal } from "./17-import-commit-rows-p2.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {string} [presetQuery] */
 export function openMonthSearchModal(presetQuery) {
@@ -49,7 +50,7 @@ export function openMonthSearchModal(presetQuery) {
   updateMonthSearchCatButtons();
   updateMonthSearchClearBtn();
   renderMonthSearchResults();
-  document.getElementById("monthSearchModal").classList.add("open");
+  mustEl("monthSearchModal").classList.add("open");
   setTimeout(() => {
     if (inp) { inp.focus(); inp.select(); }
   }, 40);
@@ -59,7 +60,7 @@ export function closeMonthSearchModal() {
     clearTimeout(monthSearchDebounceTimer);
     setMonthSearchDebounceTimer(null);
   }
-  document.getElementById("monthSearchModal").classList.remove("open");
+  mustEl("monthSearchModal").classList.remove("open");
 }
 export function updateMonthSearchClearBtn() {
   const inp = document.getElementById("monthSearchInput");
@@ -97,7 +98,7 @@ export function setMonthSearchCategory(cat) {
   updateMonthSearchCatButtons();
   renderMonthSearchResults();
 }
-/** @param {string} [mode] */
+/** @param {string} mode */
 export function applyMonthSearchQuickPreset(mode) {
   const inp = document.getElementById("monthSearchInput");
   if (inp) inp.value = "";
@@ -272,7 +273,7 @@ export function flashElementByFid(fid) {
   }
   setTimeout(() => el.classList.remove("search-flash-hit"), 3400);
 }
-/** @param {number} [idx] */
+/** @param {number} idx */
 export function jumpToMonthSearchResult(idx) {
   const item = monthSearchLastResults[idx];
   if (!item) return;

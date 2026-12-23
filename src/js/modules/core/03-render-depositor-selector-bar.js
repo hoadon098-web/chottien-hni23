@@ -19,6 +19,7 @@ import { isStaffCloudAccount } from "./session-role.js";
 import { emitSignal } from "./signals.js";
 import { uiAlert, uiConfirm } from "./ui-dialogs.js";
 import { escXml, showQuickToast } from "./ui-toast.js";
+import { mustEl } from "./dom.js";
 
 export function getSelectedDepositor() {
   const m = ensureMonth();
@@ -46,7 +47,7 @@ export function openDepositorManagerModal(editSelected) {
   requireStaffPwForCloud("Quản lý danh sách Người nộp tiền ngân hàng MB", () => {
     resetDepositorForm();
     renderDepositorManagerList();
-    document.getElementById("depositorManagerModal").classList.add("open");
+    mustEl("depositorManagerModal").classList.add("open");
     // mở sẵn form sửa người đang chọn, con trỏ đặt vào ô CCCD
     if (editSelected) {
       const dep = getSelectedDepositor();
@@ -86,7 +87,7 @@ export function renderDepositorManagerList() {
   `).join(""));
 }
 
-/** @param {string} [id] */
+/** @param {string} id */
 export async function deleteCustomDepositor(id) {
   if (blockIfStaffCloudAccount("Quản lý danh sách Người nộp tiền")) return;
   if (typeof id !== "string" || hasOwn(DEPOSITOR_PRESETS, id)) return;

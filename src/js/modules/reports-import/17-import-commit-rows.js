@@ -16,8 +16,9 @@ import { closeUploadModal } from "./01-upload-parse-files.js";
 import { matchCcqPairs, matchCcqPairsDetailed } from "./06-import-commit.js";
 import { openCardPickModal } from "./11-card-claims-p2.js";
 import { mergeCardPoolInto } from "./11-card-claims.js";
+import { slotOf } from "../pure/day-staff.js";
 
-/** @param {number} day @param {HniImportPayload} payload @param {HniDay} [d] */
+/** @param {number} day @param {HniImportPayload} payload @param {HniDay} d */
 export function saveUnmatchedCardPoolForManager(day, payload, d) {
   if (!d || payload?.type !== "card" || !Array.isArray(payload.cardPoolItems) || !payload.cardPoolItems.length) return false;
   const added = mergeCardPoolInto(d, payload.cardPoolItems);
@@ -129,7 +130,7 @@ export function commitBccsImportRows(ictx) {
   if (ictx.isStaffMode) {
     // Giữ nguyên các khoản CCQ đã gán cho nhân viên khác; chỉ bổ sung khoản mới thuộc nhân viên này nếu chưa có
     const mySlot = ictx.appliedSlotIndices[0];
-    const myCcqIncoming = ictx.ccqListInPayload.filter((it) => it && (it.hintStaffIdx === mySlot || it.hintStaffIdx < 0));
+    const myCcqIncoming = ictx.ccqListInPayload.filter((it) => it && (it.hintStaffIdx === mySlot || slotOf(it.hintStaffIdx) < 0));
     if (myCcqIncoming.length > 0) {
       const matched = matchCcqPairs(prevCcq, myCcqIncoming);
       const toAdd = myCcqIncoming.filter((it, idx) => it && !matched[idx]);
@@ -138,7 +139,7 @@ export function commitBccsImportRows(ictx) {
   } else if (!ictx.allowedSlotSet || ictx.appliedSlotIndices.length === 9) {
     ictx.d.bccsCcqItems = mergeCcqListPreserve(ictx.ccqListInPayload);
   } else {
-    const okSlotSet = new Set(Array.isArray(ictx.reconcileMeta && ictx.reconcileMeta.okModalSlots) ? ictx.reconcileMeta.okModalSlots : []);
+    const okSlotSet = new Set(ictx.reconcileMeta?.okModalSlots || []);
     const hasUncheckedDiffs = ictx.reconcileMeta ? !!ictx.reconcileMeta.hasUncheckedDiffs : true;
     /** @param {number} s */
     const isSlotReconciled = (s) => ictx.shouldUpdateSlot(s) || okSlotSet.has(s);
@@ -162,10 +163,10 @@ export function commitBccsImportRows(ictx) {
   }
   if (Array.isArray(ictx.d.bccsCcqItems)) {
     ictx.d.bccsCcqItems.forEach((it) => {
-      if (it && it.status === "applied" && it.assignedStaffIdx >= 0 && it.assignedStaffIdx <= 8 && ictx.shouldUpdateSlot(it.assignedStaffIdx)) {
+      if (it && it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0 && slotOf(it.assignedStaffIdx) <= 8 && ictx.shouldUpdateSlot(slotOf(it.assignedStaffIdx))) {
         const ccqAmt = clampImportMoneyInt(it.amount);
-        ictx.d.vals.dv098[it.assignedStaffIdx] = clampImportMoneyInt((Number(ictx.d.vals.dv098[it.assignedStaffIdx]) || 0) + ccqAmt);
-        ictx.finalSums.dv098[it.assignedStaffIdx] = clampImportMoneyInt((Number(ictx.finalSums.dv098[it.assignedStaffIdx]) || 0) + ccqAmt);
+        ictx.d.vals.dv098[slotOf(it.assignedStaffIdx)] = clampImportMoneyInt((Number(ictx.d.vals.dv098[slotOf(it.assignedStaffIdx)]) || 0) + ccqAmt);
+        ictx.finalSums.dv098[slotOf(it.assignedStaffIdx)] = clampImportMoneyInt((Number(ictx.finalSums.dv098[slotOf(it.assignedStaffIdx)]) || 0) + ccqAmt);
       }
     });
   }

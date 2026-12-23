@@ -389,7 +389,7 @@ export function buildCkTargetInfo(items, excludedItems) {
 
 /**
  * @param {unknown} claimIds @param {Map<string, unknown>} sourceById @param {Map<string, unknown>} fallbackById @param {ReturnType<typeof buildCkTargetInfo>} targetInfo @param {Set<string>} otherClaimedSet
- * @param {boolean} [preserveUnknownOpt] @param {Set<string> | null} [pTxSigsOpt] @returns {string[]}
+ * @param {boolean} preserveUnknownOpt @param {Set<string> | null} pTxSigsOpt @returns {string[]}
  */
 export function mapCkClaimsToTarget(claimIds, sourceById, fallbackById, targetInfo, otherClaimedSet, preserveUnknownOpt, pTxSigsOpt) {
   /** @type {string[]} */ const out = [];

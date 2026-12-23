@@ -15,7 +15,7 @@ import { clampMoneyInt, createEmptyDay, isValidDayKey } from "../pure/data-sanit
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { mergeSharedDaySliceThreeWay } from "../pure/sync-merge-slices.js";
 import { extractSharedDaySlice } from "../pure/sync-slot-projection.js";
-import { cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSelfDeletedDayNodes, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPushNeedsRetry, setCloudQueuedRemoteNodes } from "../state/cloud-sync.js";
+import { cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSelfDeletedDayNodes, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPushNeedsRetry, setCloudQueuedRemoteNodes, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { clearPendingDirtyMetaMonth, clearPendingMonthPruneForCloud, getCloudNowMs, isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
@@ -34,7 +34,7 @@ import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
  * @param {string} storeId
  * @param {Set<string>} committedDayKeys
  * @param {Map<string, Set<string>>} committedStaffPaths
- * @param {Map<string, CloudCleanedDayInfo>} [cleanedDayKeysOpt]
+ * @param {Map<string, CloudCleanedDayInfo>} cleanedDayKeysOpt
  */
 export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths, cleanedDayKeysOpt) {
   const queuedKeys = Object.keys(cloudQueuedRemoteNodes);
@@ -50,6 +50,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
       queuedKeys.forEach(qk => {
         const q = toApply[qk];
         if (!q) return;
+        const cleanedInfo = cleanedDayKeysOpt ? cleanedDayKeysOpt.get(`${q.mk}/day/${q.dk}`) : undefined;
         let r = { changed: false, needsPushBack: false };
         if (q.kind === "dayStaffSlotRemoved") {
           if (cloudRemoteDayStaffCache?.[q.mk]?.[String(q.dk)]) delete cloudRemoteDayStaffCache[q.mk][String(q.dk)][String(q.slot)];
@@ -88,7 +89,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
                 const actP = `stores/${storeId}/months/${q.mk}/dayStaff/${q.dk}/${actSlot}`;
                 if (!checkPaths.includes(actP)) checkPaths.push(actP);
               }
-              Promise.all(checkPaths.map(p => fbDb.ref(p).once("value").then((sn) => !!sn.val())))
+              Promise.all(checkPaths.map(p => needDb().ref(p).once("value").then((sn) => !!sn.val())))
                 .then(existsArr => {
                   const pubExists = !!existsArr[0];
                   const anyStaffExists = existsArr.slice(1).some(Boolean);
@@ -109,8 +110,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
           && (Number(q.val.updatedAt) || 0) <= (Number(cloudLastDayCommittedTsMap[`${q.mk}/day/${q.dk}`]) || 0)) {
           // Bản Cloud cũ hơn lần máy này vừa ghi xong (transaction đã gộp bản mới nhất) -> bỏ qua, không áp số cũ.
         } else if (q.val && (q.kind === "dayShared" || q.kind === "dayStaff")
-          && cleanedDayKeysOpt && cleanedDayKeysOpt.has(`${q.mk}/day/${q.dk}`)) {
-          const cleanedInfo = cleanedDayKeysOpt.get(`${q.mk}/day/${q.dk}`);
+          && cleanedInfo) {
           if (q.kind === "dayStaff" && !cleanedInfo.hardWipe && !cleanedInfo.locked && fbDb) {
             /** @type {Record<string, unknown>} */
             const filtered = {};
@@ -126,7 +126,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
               fbDb.ref(pth).once("value").then((sn) => {
                 const live = sn && typeof sn.val === "function" ? sn.val() : null;
                 if (!live || typeof live !== "object") return;
-                /** @type {Record<string, unknown>} */
+                /** @type {Record<string, HniStaffSlotNode>} */
                 const liveFiltered = {};
                 Object.keys(filtered).forEach(sk => {
                   if (live[sk] && typeof live[sk].payload === "string") liveFiltered[sk] = live[sk];
@@ -202,13 +202,12 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
   const shKey = `${item.mk}/dayShared/${item.dk}`;
   const cachedShPayload = cloudRemoteDaySharedCache?.[item.mk]?.[item.dk]?.payload;
   if (localShStr !== baseShStr && localShStr !== cloudLastSharedSyncedMap[shKey] && localShStr !== cachedShPayload) {
-    const shRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
+    const shRef = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
     let finalShStr = localShStr;
     let shSkipped = false;
     /** @type {any} */
     let shMergeRes = null;
-    /** @type {CloudPayloadNode | null} */
-    let latestRemoteShNode = null;
+    let latestRemoteShNode = /** @type {CloudPayloadNode | null} */ (null);
     const shTx = await shRef.transaction((remoteShNode) => {
       shSkipped = false;
       if (!remoteShNode || typeof remoteShNode.payload !== "string") {
@@ -315,10 +314,10 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
     const isDisconn = (typeof cloudConnected === "boolean" && !cloudConnected)
       || (typeof navigator !== "undefined" && navigator.onLine === false);
     const projTimeoutMs = isDisconn ? 1500 : 2500;
-    /** @type {number} */
+    /** @type {number | null} */
     let pTid = null;
     const pRes = await Promise.race([
-      fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/daySlots/${s}/${item.dk}`).once("value")
+      needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/daySlots/${s}/${item.dk}`).once("value")
         .then((sn) => {
           if (pTid) clearTimeout(pTid);
           return { ok: true, val: (sn && typeof sn.val === "function") ? sn.val() : null };

@@ -341,7 +341,7 @@ export function pickBestRankedIndex(hits) {
   return sorted[0].i;
 }
 
-/** @param {unknown} fullName @param {string} [fallbackCode] @param {HniMonth} [m] @param {number | string} [dayNum] @returns {string} */
+/** @param {unknown} fullName @param {string} fallbackCode @param {HniMonth} m @param {number | string} dayNum @returns {string} */
 export function suggestShortStaffName(fullName, fallbackCode, m, dayNum) {
   const clean = String(fullName || "").trim().replace(/\s+/g, " ");
   if (!clean) return fallbackCode || "";

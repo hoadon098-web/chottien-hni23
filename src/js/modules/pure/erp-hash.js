@@ -29,7 +29,7 @@ export function isValidErpHashToken(h) {
   return typeof h === "string" && /^eh1:[0-9a-f]{32}$/.test(h);
 }
 
-/** Mã băm eh1:... của 1 mã ERP (theo cửa hàng). @param {unknown} rawToken @param {unknown} [storeIdOpt] @returns {string} */
+/** Mã băm eh1:... của 1 mã ERP (theo cửa hàng). @param {unknown} rawToken @param {unknown} storeIdOpt @returns {string} */
 export function computeErpTokenHash(rawToken, storeIdOpt) {
   const tok = String(rawToken || "").trim().toLowerCase();
   if (!tok) return "";
@@ -47,7 +47,7 @@ export function computeErpTokenHash(rawToken, storeIdOpt) {
   return out;
 }
 
-/** @param {unknown} erpCodeCsv @param {unknown} [existingHashes] @param {unknown} [storeIdOpt] @returns {string[]} */
+/** @param {unknown} erpCodeCsv @param {unknown} existingHashes @param {unknown} [storeIdOpt] @returns {string[]} */
 export function buildStaffErpHashes(erpCodeCsv, existingHashes, storeIdOpt) {
   const cleanTokens = String(erpCodeCsv || "")
     .split(/[,\s;/|]+/)

@@ -56,7 +56,7 @@ export function openActAsStaffPicker() {
   if (!el) {
     el = document.createElement("div");
     el.className = "modal-backdrop no-print"; el.id = "actAsStaffModal";
-    el.addEventListener("click", ev => { if (ev.target === el) el.classList.remove("open"); });
+    el.addEventListener("click", ev => { if (ev.target === el) el?.classList.remove("open"); });
     document.body.appendChild(el);
   }
   setHtml(el, `<div class="modal u-mw-440px">
@@ -68,7 +68,7 @@ export function openActAsStaffPicker() {
   </div>`);
   el.classList.add("open");
 }
-/** @param {number} [slot] */
+/** @param {number} slot */
 export function enterActAsStaff(slot) {
   if (isRealStaffAccount() || managerPreviewStaffMode || !(slot >= 0 && slot <= 8)) return;
   try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "07-act-as-staff:65"); }
@@ -148,7 +148,7 @@ export function toggleManagerStaffPreview(enable) {
     setPreviewDeferredCloudPull(false);
 
     // Tạo bản sao độc lập hoàn toàn trong RAM để test (mọi thao tác nhập & upload file chỉ tác động bản sao này)
-    setDb(JSON.parse(previewSavedRealDbJson));
+    setDb(JSON.parse(previewSavedRealDbJson || "null"));
     setUndoHistoryStack([]);
     setRedoHistoryStack([]);
     setManagerPreviewStaffMode(true);
@@ -180,7 +180,7 @@ export function toggleManagerStaffPreview(enable) {
     closeChunkModal("export", "closeHandoverModal", "handoverModal");
 
     if (previewSavedRealDbJson !== null) {
-      try { setDb(JSON.parse(previewSavedRealDbJson)); } catch (e) { swallow(e, "07-act-as-staff:190"); }
+      try { setDb(JSON.parse(previewSavedRealDbJson || "null")); } catch (e) { swallow(e, "07-act-as-staff:190"); }
       setPreviewSavedRealDbJson(null);
     }
     if (previewSavedUndoStack !== null) {
@@ -269,7 +269,7 @@ export async function saveManagerEmailsFromUI() {
     }
   }, { alwaysPrompt: true });
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export function toggleReportRowsLock(dayNum) {
   if (isStaffCloudAccount()) {
     uiAlert("🛡️ Chế độ Nhân viên quầy: KHÔNG chỉnh sửa tay được các dòng số liệu nạp từ báo cáo (ERP / Thẻ / DV 098). Hãy nạp file báo cáo.");

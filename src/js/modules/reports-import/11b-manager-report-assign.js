@@ -20,7 +20,7 @@ import { processUploadedReport } from "./09-process-uploaded-report-p2.js";
 import { openCardPickModal, renderCardPickModal } from "./11-card-claims-p2.js";
 import { applyCardAssignmentToDay, closeCardPickModal, getOtherCardClaimants, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
 
-/** @param {boolean} [checked] */
+/** @param {boolean} checked */
 export function setCardPickOnlyUnassigned(checked) {
   if (cardPickCtx) cardPickCtx.onlyUnassigned = !!checked;
   renderCardPickModal();
@@ -42,7 +42,7 @@ export function reuploadCardFromModal() {
   openUploadModal(dayNum, "card");
 }
 
-/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
+/** @param {number} dayNum @param {string} id @param {HTMLElement} el */
 export async function managerAssignCard(dayNum, id, el) {
   const raw = el ? String(el.value || "") : "";
   if (el) el.value = "";
@@ -97,7 +97,7 @@ export async function managerAssignCard(dayNum, id, el) {
   d.splitDV = null;
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
-  clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots);
+  clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots || []);
   addDayActivityLog(dayNum, fromLabel
     ? `💳 QL chuyển khoản thẻ ${fmt(res.amt)}đ: ${fromLabel} → ${toName}`
     : `💳 QL gán khoản thẻ ${fmt(res.amt)}đ → ${toName}`);
@@ -107,7 +107,7 @@ export async function managerAssignCard(dayNum, id, el) {
   showQuickToast(fromLabel ? `✅ Đã chuyển khoản thẻ ${fmt(res.amt)}đ sang ${toName}` : `✅ Đã gán khoản thẻ ${fmt(res.amt)}đ cho ${toName}`);
 }
 
-/** @param {number} [dayNum] @param {string} [id] @param {number} [targetSlot] */
+/** @param {number} dayNum @param {string} id @param {number} targetSlot */
 export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   const slot = Number(targetSlot);
   if (!Number.isInteger(slot) || slot < 0 || slot > 8) return;
@@ -143,7 +143,7 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   d.splitDV = null;
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
-  clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots);
+  clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots || []);
   addDayActivityLog(dayNum, `💳 QL nạp khoản thẻ ${fmt(res.amt)}đ → ${toName}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   renderApp();
@@ -151,7 +151,7 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   showQuickToast(`✅ Đã gán ${fmt(res.amt)}đ vào ô thẻ của ${toName}`);
 }
 
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export async function managerAssignAllMatchedPoolCards(dayNum) {
   if (blockIfStaffCloudAccount("Nạp nhanh các khoản thẻ theo tên thu ngân")) return;
   const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
@@ -206,8 +206,8 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
     const res = applyCardAssignmentToDay(m, d, dayNum, x.id, x.slot);
     if (res.ok) {
       appliedN++;
-      appliedSum += res.amt;
-      res.touchedSlots.forEach(s => allTouched.add(s));
+      appliedSum += res.amt || 0;
+      (res.touchedSlots || []).forEach(s => allTouched.add(s));
     }
   });
   if (!appliedN) return;
@@ -223,7 +223,7 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
   showQuickToast(`✅ Đã nạp ${appliedN} khoản thẻ (${fmt(appliedSum)}đ) vào bảng`);
 }
 
-/** @param {number} [dayNum] @param {string} [id] */
+/** @param {number} dayNum @param {string} id */
 export async function managerUnassignCardItem(dayNum, id) {
   if (blockIfStaffCloudAccount("Gỡ khoản thẻ khỏi nhân viên")) return;
   const modalMk = (cardPickCtx && cardPickCtx.targetMk) ? cardPickCtx.targetMk : "";
@@ -287,7 +287,7 @@ export async function managerUnassignCardItem(dayNum, id) {
   showQuickToast(`✅ Đã gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName}`);
 }
 
-/** @param {number} [dayNum] @param {string} [type] */
+/** @param {number} dayNum @param {string} type */
 export async function managerApplyLatestSharedReport(dayNum, type) {
   if (blockIfStaffCloudAccount("Lấy báo cáo mới nhất trong ngày")) return;
   if (isDayLocked(dayNum)) {

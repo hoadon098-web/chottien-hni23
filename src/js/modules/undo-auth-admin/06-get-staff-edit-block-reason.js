@@ -14,6 +14,7 @@ import { cloudLastSyncedMap } from "../state/cloud-sync.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/undo-auth-admin.js";
 import { addStaffPendingSlot, getStaffDayEditRestriction, resetPwFieldAndEye } from "./06-staff-code-unlock.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {number} dayNum @param {number} slot */
 export function isStaffSlotSoftLocked(dayNum, slot) {
@@ -132,7 +133,7 @@ export function openStaffErpUnlockModal(isMandatory) {
 
   if (inp) resetPwFieldAndEye(inp);
   if (err) err.textContent = "";
-  document.getElementById("staffErpUnlockModal").classList.add("open");
+  mustEl("staffErpUnlockModal").classList.add("open");
   setTimeout(() => {
     // Đang bắt đặt mật khẩu mới (mã tạm) -> không giành focus khỏi ô mật khẩu.
     if (document.querySelector("#forceChangePwModal.open")) return;
@@ -152,7 +153,7 @@ export function closeStaffErpUnlockModal(forceClose) {
   staffSelfEditCtx.mandatoryOpen = false;
   const inp = document.getElementById("staffErpCodeInput");
   if (inp) resetPwFieldAndEye(inp);
-  document.getElementById("staffErpUnlockModal").classList.remove("open");
+  mustEl("staffErpUnlockModal").classList.remove("open");
 }
 
 // V22.1: tầng dưới phát tín hiệu thay vì gọi thẳng (core/signals.js)

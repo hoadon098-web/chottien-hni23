@@ -290,16 +290,16 @@
       text-align: center;
     }
     .ss-table tr.ss-group-hdr td {
-      background: #e2e8f0 !important;
+      background: #e2e8f0;
       font-weight: 700;
       text-align: left;
     }
     .ss-table tr.ss-sub-tot td {
-      background: #f8fafc !important;
+      background: #f8fafc;
       font-weight: 700;
     }
     .ss-table tr.ss-grand-tot td {
-      background: #dbeafe !important;
+      background: #dbeafe;
       font-weight: 700;
       font-size: 12px;
     }

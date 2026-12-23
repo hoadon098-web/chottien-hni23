@@ -10,7 +10,7 @@ import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
 import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
 import { LEGACY_LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
-import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, fbAuth, fbDb, needDb, needAuthUser, needUser } from "../state/cloud-sync.js";
 import { acctLoginTimeMs, managerPreviewStaffMode, regionIssueTempCodeBusy, setAcctLoginTimeMs, setRegionIssueTempCodeBusy } from "../state/undo-auth-admin.js";
 import { cleanUsername, displayLoginName } from "./02-display-login-name.js";
 import { clearSessionLoginPwForAlias, loginAliasPwKey, refreshOwnLoginAliasAfterPwChange, regionFindLoginAliasesFor } from "./02-roles-login-session.js";
@@ -18,7 +18,7 @@ import { auditLog, openV751Modal } from "./04-late-submits-audit-backup.js";
 import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
 import { blockIfNotRegion, isRegionManager } from "./06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "./07-act-as-staff.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 export function openCloudChangePwModal() {
   if ((typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())
@@ -167,12 +167,12 @@ export async function submitCloudChangePw() {
   err.style.color = "#0369a1";
   err.textContent = "⏳ Đang xác thực & cập nhật mật khẩu trên Cloud...";
   try {
-    const u = fbAuth.currentUser;
-    const emailAuthProv = firebaseSdk() && firebaseSdk().auth && firebaseSdk().auth.EmailAuthProvider;
+    const u = needAuthUser();
+    const emailAuthProv = firebaseSdk() && needSdk().auth && needSdk().auth.EmailAuthProvider;
     if (!emailAuthProv || typeof emailAuthProv.credential !== "function") {
       throw new Error("Không tìm thấy bộ xác thực EmailAuthProvider của Firebase.");
     }
-    const cred = emailAuthProv.credential(u.email || cloudUser.email, curPw);
+    const cred = emailAuthProv.credential(u.email || needUser().email || "", curPw);
     await u.reauthenticateWithCredential(cred);
     await u.updatePassword(newPw);
     await refreshOwnLoginAliasAfterPwChange(newPw, curPw);
@@ -219,7 +219,7 @@ export async function submitCloudChangePw() {
 export async function regionToggleLock(uid, lockIt) {
   if (blockIfNotRegion("Tạm khóa / mở khóa tài khoản")) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
-  const ref = fbDb.ref(`stores/${storeId}/roles/${uid}`);
+  const ref = needDb().ref(`stores/${storeId}/roles/${uid}`);
   try {
     const cur = String((await ref.once("value")).val() || "");
     const base = cur.indexOf("off:") === 0 ? cur.slice(4) : cur;
@@ -240,7 +240,7 @@ export async function regionKickSessions(uid) {
   if (!(await uiConfirm(`⎋ ĐĂNG XUẤT tài khoản ${uid} trên MỌI máy?\nNgười đó phải đăng nhập lại mới dùng tiếp được.`))) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
-    await fbDb.ref(`stores/${storeId}/kick/${uid}`).set(firebaseSdk().database.ServerValue.TIMESTAMP);
+    await needDb().ref(`stores/${storeId}/kick/${uid}`).set(needSdk().database.ServerValue.TIMESTAMP);
     try { auditLog("Đăng xuất từ xa", uid); } catch (e) { swallow(e, "02b-admin-temp-code:235"); }
     showQuickToast("⎋ Đã yêu cầu đăng xuất trên mọi máy");
   } catch (err) { uiAlert("✖ Firebase không cho ghi: " + (err && err.message ? err.message : err) + "\n\n(Kiểm tra đã dán Rules mới nhất chưa — Admin: Phân quyền → 📋 Copy Rules Firebase.)"); }
@@ -278,11 +278,11 @@ export async function regionIssueTempCodeInner(uid) {
     if (!(await uiConfirm(`🔑 Cấp MÃ TẠM cho "${username}"?\n• Mật khẩu cũ hết dùng được, người đó bị đăng xuất trên mọi máy.\n• Đăng nhập bằng tên "${username}" + mã tạm, rồi phải đặt mật khẩu mới ngay.`))) return;
     const code = makeTempCode();
     const newEmail = `${username}.t${Date.now().toString(36)}@${LEGACY_LOGIN_DOMAIN}`;
-    tmpApp = firebaseSdk().initializeApp(getSavedCloudConfig(), "hni23_ma_tam_" + Date.now());
+    tmpApp = needSdk().initializeApp(getSavedCloudConfig(), "hni23_ma_tam_" + Date.now());
     const cred = await tmpApp.auth().createUserWithEmailAndPassword(newEmail, code);
     createdUser = cred.user;
-    const newUid = createdUser.uid;
-    const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
+    const newUid = cred.user.uid;
+    const TS = needSdk().database.ServerValue.TIMESTAMP;
     /** @type {Record<string, unknown>} */
   const up = {};
     up[`roles/${newUid}`] = roleRaw.indexOf("off:") === 0 ? roleRaw : role;
@@ -311,7 +311,7 @@ export async function regionIssueTempCodeInner(uid) {
   } finally {
     if (tmpApp) {
       try { await tmpApp.auth().signOut(); } catch (e) { swallow(e, "02b-admin-temp-code:301"); }
-      try { await tmpApp.delete(); } catch (e) { swallow(e, "02b-admin-temp-code:302"); }
+      try { await tmpApp.delete?.(); } catch (e) { swallow(e, "02b-admin-temp-code:302"); }
     }
   }
   loadRegionRolesList();

@@ -22,7 +22,7 @@ import { setBankRecPendingFiles } from "../state/reports-import.js";
 export const BANK_DEP_WINDOW_DAYS = 7; // tìm tiền vào trong tối đa 7 ngày sau ngày giấy nộp
 export const bankRecFilter = { acc: "all", status: "all", from: 1, to: 31 };
 
-/** @param {HniBankDep} [it] */
+/** @param {HniBankDep} it */
 export function bankDepItemKey(it) {
   return [it.a, it.n ? 1 : 0, it.d, it.t || "", String(it.ref || "").toUpperCase(), it.amt].join("|");
 }
@@ -130,7 +130,7 @@ export function mergeBankDepsForMonth(existing, files, year, month) {
       if (c > 0) cov[a] = Math.min(62, Math.max(cov[a] || 0, c));
     }
   });
-  const fileNames = base.files.concat((files || []).map(f => f.fileName).filter(Boolean));
+  const fileNames = (base.files || []).concat((files || []).map(f => f.fileName || "").filter(Boolean));
   const out = sanitizeBankDeps({ items, cov, files: Array.from(new Set(fileNames)), at: Date.now() });
   const truncated = Math.max(0, items.length - ((out && out.items) ? out.items.length : 0));
   return { bankDeps: out, added, skipped, truncated };
@@ -226,7 +226,7 @@ export function buildBankDepositSlips(calcFn, metaFn, year, month) {
 }
 
 // Đối chiếu thuần (không đụng DOM) -> rows theo từng giấy nộp, khoản tiền vào chưa khớp, CRM theo ngày.
-/** @param {HniBankSlip[]} slips @param {HniBankDeps | null} bankDeps @param {{ daysInMonth?: number; todayAbs?: number }} [opts] */
+/** @param {HniBankSlip[]} slips @param {HniBankDeps | null} bankDeps @param {{ daysInMonth?: number; todayAbs?: number }} opts */
 export function reconcileBankDeposits(slips, bankDeps, opts) {
   const o = opts || {};
   const dim = Number(o.daysInMonth) || 31;
@@ -304,7 +304,7 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     });
     ss.forEach(s => {
       const got = s.st === "ok_group" ? null : s.deps.reduce((a, x) => a + x.amt, 0);
-      rows.push({ ...s, got, diff: (s.st === "diff") ? (got - s.amt) : 0, deps: s.deps.map((x) => ({ d: x.d, n: !!x.n, t: x.t, ref: x.ref, amt: x.amt, crm: !!x.crm })) });
+      rows.push({ ...s, got, diff: (s.st === "diff") ? ((got || 0) - s.amt) : 0, deps: s.deps.map((x) => ({ d: x.d, n: !!x.n, t: x.t, ref: x.ref, amt: x.amt, crm: !!x.crm })) });
     });
   });
   // CRM chưa gắn vào giấy nộp nào -> liệt kê riêng theo tài khoản & ngày (không tính là lỗi)

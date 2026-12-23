@@ -47,7 +47,7 @@ export function renderActiveSessionsModalBody() {
       tags.push(`<span class="as-tag is-staff-on">🔄 Đang làm thay: ${escXml(it.actAsName)}</span>`);
     }
     if (it.sharedMachine) tags.push(`<span class="as-tag">🖥️ Tự đăng xuất khi đóng tab</span>`);
-    if (it.tab || it.month) tags.push(`<span class="as-tag">📍 ${escXml(formatDeviceTabLabel(it.tab, it.month))}</span>`);
+    if (it.tab || it.month) tags.push(`<span class="as-tag">📍 ${escXml(formatDeviceTabLabel(it.tab || "", it.month || ""))}</span>`);
     if (isOn) {
       const pendCnt = Number(it.pending || 0);
       tags.push(pendCnt > 0
@@ -73,7 +73,7 @@ export function renderActiveSessionsModalBody() {
         <div class="as-meta">
           💻 <strong>${escXml(it.label || "Thiết bị")}</strong>
           ${it.app ? ` • Bản <strong>${escXml(it.app)}</strong>` : ""}
-          • ${isOn ? "Hoạt động" : "Ngắt kết nối"}: <strong>${escXml(formatRelativeSessionTime(it.at, adjNow))}</strong>
+          • ${isOn ? "Hoạt động" : "Ngắt kết nối"}: <strong>${escXml(formatRelativeSessionTime(it.at || 0, adjNow))}</strong>
           ${loginTimeTxt ? ` • Đăng nhập lúc ${escXml(loginTimeTxt)}` : ""}
         </div>
         ${tags.length ? `<div class="as-tags">${tags.join("")}</div>` : ""}
@@ -139,7 +139,7 @@ export async function cleanupOfflineDeviceRecords() {
   }
 }
 
-/** @param {string} [uid] */
+/** @param {string} uid */
 export async function regionKickFromSessionsModal(uid) {
   await regionKickSessions(uid);
   renderActiveSessionsModalBody();

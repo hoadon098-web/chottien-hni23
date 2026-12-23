@@ -12,6 +12,7 @@ import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js"
 import { syncCloudSharedMachineCheckboxes } from "./02-firebase-sdk-session.js";
 import { requireStaffPwForCloud } from "./04-cloud-profile-file.js";
 import { refreshCloudGuideTabVisibility, renderCloudSetupLockState, setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
+import { mustEl } from "../core/dom.js";
 
 // khóa lại khung cấu hình Cloud và xóa các ô đang hiện (gọi từ ngoài thư mục 07-cloud-sync khi hết phiên Quản lý).
 export function lockCloudSetupPanel() {
@@ -57,12 +58,12 @@ export function openCloudSyncModal() {
   setCloudModalMsg("", false);
   emitSignal("cloudStatus");
   refreshCloudGuideTabVisibility();
-  document.getElementById("cloudSyncModal").classList.add("open");
+  mustEl("cloudSyncModal").classList.add("open");
 }
 export function closeCloudSyncModal() {
   setCloudSetupUnlocked(false);
   wipeCloudSetupInputsDOM();
-  document.getElementById("cloudSyncModal").classList.remove("open");
+  mustEl("cloudSyncModal").classList.remove("open");
 }
 export function copyFirebaseRules() {
   const txt = document.getElementById("firebaseRulesPreview")?.textContent || "";

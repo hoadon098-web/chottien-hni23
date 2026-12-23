@@ -5,7 +5,7 @@ import { swallow } from "../core/diag.js";
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { extractDayForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
+import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { cleanupStaffSlotsAfterLock } from "../undo-auth-admin/04-late-submits-audit-backup.js";
@@ -66,13 +66,13 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
       pushCtx.deferredPostProjCleanups.push(async () => {
         await Promise.all([
           cleanupStaffSlotsAfterLock(pushCtx.storeId, fMk, fDk, mergedObjCheck, seenSlotMergedAt, "Số NV gửi khi Quản lý đang xóa / hoàn tác ngày — chưa vào bảng chính").catch(() => {}),
-          fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/dayShared/${fDk}`).remove().catch(() => {})
+          needDb().ref(`stores/${pushCtx.storeId}/months/${fMk}/dayShared/${fDk}`).remove().catch(() => {})
         ]);
         if (mergedEmpty) {
           // Chỉ xóa nút ngày khi trên Cloud vẫn đúng là bản trống máy này vừa ghi (chưa ai ghi thêm / khóa).
           /** @type {any} */
           let pendingSelfDelEntry = null;
-          await fbDb.ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(/** @returns {unknown} */ (cur) => {
+          await needDb().ref(`stores/${pushCtx.storeId}/months/${fMk}/days/${fDk}`).transaction(/** @returns {unknown} */ (cur) => {
             if (pendingSelfDelEntry) {
               removeSelfDeletedDayEntry(fKey, pendingSelfDelEntry);
               pendingSelfDelEntry = null;
@@ -117,7 +117,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
       if (pushCtx.cleanedDayKeys) pushCtx.cleanedDayKeys.set(item.key, { hardWipe: false, locked: true, seenSlotMergedAt });
       pushCtx.deferredPostProjCleanups.push(() => Promise.all([
         cleanupStaffSlotsAfterLock(pushCtx.storeId, lockMk, lockDk, mergedObjCheck, seenSlotMergedAt).catch(() => {}),
-        fbDb.ref(`stores/${pushCtx.storeId}/months/${lockMk}/dayShared/${lockDk}`).remove().catch(() => {})
+        needDb().ref(`stores/${pushCtx.storeId}/months/${lockMk}/dayShared/${lockDk}`).remove().catch(() => {})
       ]));
     } else if (mergedObjCheck) {
       for (let s = 0; s <= 8; s++) {
@@ -130,7 +130,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         if (slotModifiedInTx || cachedStStale) {
           if (cloudRemoteDayStaffCache?.[item.mk]?.[item.dk]) delete cloudRemoteDayStaffCache[item.mk][item.dk][ks];
           delete cloudLastSlotSyncedMap[`${item.mk}/dayStaff/${item.dk}/${ks}`];
-          const stRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${ks}`);
+          const stRef = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${ks}`);
           pushCtx.deferredPostProjCleanups.push(() =>
             stRef.transaction(/** @returns {unknown} */ (cur) => {
               if (!cur) return;
@@ -147,7 +147,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
       if (mergedSharedTs > priorSharedTs || cachedShStale) {
         if (cloudRemoteDaySharedCache?.[item.mk]) delete cloudRemoteDaySharedCache[item.mk][item.dk];
         delete cloudLastSharedSyncedMap[`${item.mk}/dayShared/${item.dk}`];
-        const shRef = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
+        const shRef = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
         pushCtx.deferredPostProjCleanups.push(() =>
           shRef.transaction(/** @returns {unknown} */ (cur) => {
             if (!cur) return;

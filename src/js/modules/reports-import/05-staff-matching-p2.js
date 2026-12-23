@@ -135,10 +135,8 @@ export function matchStaffIndex(rowText, m, dayNum) {
   for (let si = 0; si < prep.staffEntries.length; si++) {
     const e = prep.staffEntries[si];
     if (doesSlotContradictInput(e, explicitErpCodes, multiWordNames)) continue;
-    /** @type {any[]} */
-    let bestDist = null;
-    /** @type {any[]} */
-    let bestPure = null;
+    let bestDist = /** @type {number[] | null} */ (null);
+    let bestPure = /** @type {number[] | null} */ (null);
     /** @param {number} tier @param {string} tok */
     const evalTok = (tok, tier) => {
       if (!tok || tok.length < 3) return;

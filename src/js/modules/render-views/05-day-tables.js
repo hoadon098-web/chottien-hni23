@@ -5,7 +5,7 @@ import { escXml } from "../core/ui-toast.js";
 import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
 import { BM_ROWS, CARD_RULES, DV_MANAGER_ALWAYS_SHOW_KEYS, DV_ROWS } from "../pure/app-constants.js";
 import { REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
-import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { getDayStaffName, getEffectiveStaffForDay, slotOf } from "../pure/day-staff.js";
 import { fmt, fmtSigned, getDiffClass } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
 import { getCkClaimantsMap, getPendingCardAdjByStaff, getPendingCardClaimState, getUnassignedCardPoolCount, getUnclaimedCkDvCount, renderHd098Btn } from "../reports-import/00-reports-core-helpers.js";
@@ -209,7 +209,7 @@ export function renderDayStaffTableBodyHtml(dv) {
   const calcLogs = (dv.d.calcLog && typeof dv.d.calcLog === "object") ? dv.d.calcLog : {};
   const repLocked = isEffectiveReportRowsLocked();
   const repBadge = repLocked ? `<span class="rep-lock-tag" title="Dòng số liệu báo cáo đang khóa chống gõ nhầm">🔒 BC</span>` : "";
-  /** @param {string} [key] @param {number} [idx] */
+  /** @param {string} key @param {number} idx */
   const buildCalcInputHtml = (key, idx) => {
     const rawNum = Math.round(Number(dv.d.vals[key][idx]) || 0);
     const isStaffRestrictedRow = dv.isStaffRole && !STAFF_ALWAYS_OPEN_KEYS.has(key);
@@ -302,7 +302,7 @@ export function renderDayStaffTableBodyHtml(dv) {
   /** @param {HniMoneyRow} r */
   const isOtherRowActive = (r) => ALWAYS_SHOW_OTHER_KEYS.includes(r.key) || dv.visibleStaffIndices.some((idx) => (Number(dv.d.vals[r.key][idx]) || 0) !== 0)
     || (r.key === "ck_dv" && !!(dv.realM.days[dv.dayNum] && dv.realM.days[dv.dayNum].ckDvReport));
-  /** @param {HniMoneyRow[]} rows @param {string} grp @param {Set<string>} alwaysKeys */
+  /** @param {HniMoneyRow[]} rows @param {string} grp @param {Set<string>} [alwaysKeys] */
   const renderOtherRowsBlock = (rows, grp, alwaysKeys) => {
     const shown = showAllOtherRows ? rows : rows.filter((r) => (alwaysKeys && alwaysKeys.has(r.key)) || isOtherRowActive(r));
     const hiddenRows = rows.filter((r) => !shown.includes(r));
@@ -393,7 +393,7 @@ export function renderDayStaffTableRowsHtml(tv) {
                   const ccqList = Array.isArray(tv.dv.d.bccsCcqItems) ? tv.dv.d.bccsCcqItems : [];
                   if (!ccqList.length) return `<strong>DV 098</strong>${tv.repBadge}`;
                   const pendItems = ccqList.filter(it => it && it.status === "pending");
-                  const appItems = ccqList.filter((/** @type {HniCcqItem} */ it) => it && it.status === "applied" && it.assignedStaffIdx >= 0);
+                  const appItems = ccqList.filter((/** @type {HniCcqItem} */ it) => it && it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0);
                   /** @param {HniCcqItem[]} arr */
                   const sumAmt = (arr) => arr.reduce((s, it) => s + (Number(it.amount) || 0), 0);
                   let cls = "is-skipped", chkMark = "", labelTxt = "", tipTxt = "";
@@ -405,7 +405,7 @@ export function renderDayStaffTableRowsHtml(tv) {
                   } else if (appItems.length > 0) {
                     cls = "is-applied";
                     chkMark = "✓";
-                    const names = Array.from(new Set(appItems.map((/** @type {HniCcqItem} */ it) => getDayStaffName(tv.dv.m, tv.dv.dayNum, it.assignedStaffIdx)))).join(", ");
+                    const names = Array.from(new Set(appItems.map((/** @type {HniCcqItem} */ it) => getDayStaffName(tv.dv.m, tv.dv.dayNum, slotOf(it.assignedStaffIdx))))).join(", ");
                     labelTxt = `CCQ: +${fmt(sumAmt(appItems))}đ (${names})`;
                     tipTxt = `Đã cộng ${appItems.length} khoản "Chuyển chủ quyền không cấp SIM" vào DV 098 (${names}). Bấm để xem lại, đổi nhân viên hoặc bỏ chọn.`;
                   } else {

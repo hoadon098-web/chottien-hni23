@@ -21,7 +21,7 @@ import { confirmStaffCashClose, getStaffConfirmSig } from "./03-confirm-receipt-
 
 // ==================== NÚT NỔI THU GỌN HÌNH TRÒN — di chuột vào tự bung ngang ====================
 // Điện thoại (không có chuột): chạm lần 1 để bung xem chữ, chạm lần 2 mới thực hiện (tránh bấm nhầm).
-/** @param {HTMLElement} el */
+/** @param {HTMLElement | null} el */
 export function compactFab(el) {
   if (!el) return;
   el.classList.add("fab-compact");
@@ -162,13 +162,13 @@ export function renderMgrReceiptFabInner() {
   fab.style.display = "";
   fab.classList.remove("is-done", "is-warn", "is-locked");
   const rc = d && d.mgrReceipt && d.mgrReceipt.ts ? d.mgrReceipt : null;
-  if (rc && d.locked) {
+  if (d && rc && d.locked) {
     const changed = rc.sig && rc.sig !== getMgrReceiptSig(dayNum);
     fab.classList.add(changed ? "is-warn" : "is-done");
     setHtml(fab, `📥 Đã nhận tiền lúc ${escXml(rc.time)}<small>${changed ? "Số đã đổi sau khi nhận" : "Ngày đã khóa sổ"}</small>`);
     return;
   }
-  if (rc && !d.locked) {
+  if (d && rc && !d.locked) {
     fab.classList.add("is-warn");
     setHtml(fab, `📥 Nhận lại tiền<small>Đã mở khóa sau khi nhận lúc ${escXml(rc.time)}</small>`);
     return;
@@ -218,8 +218,8 @@ export function renderMgrReceiptModal() {
   const rows = list.map(x => {
     let st, cls;
     if (!x.confirmed) { st = "⛔ Chưa xác nhận"; cls = "lv-warn"; }
-    else if (x.changed) { st = `✏️ Sửa số sau XN ${escXml(x.cf.time || "")}`; cls = "lv-warn"; }
-    else { st = `✓ XN ${escXml(x.cf.time || "")}${x.cf.byMgr ? " (QL)" : ""}`; cls = "lv-ok"; }
+    else if (x.changed) { st = `✏️ Sửa số sau XN ${escXml(x.cf?.time || "")}`; cls = "lv-warn"; }
+    else { st = `✓ XN ${escXml(x.cf?.time || "")}${x.cf?.byMgr ? " (QL)" : ""}`; cls = "lv-ok"; }
     const diffTxt = x.diff ? `<span class="u-fw-700 ${x.diff < 0 ? "u-c-b91c1c" : "u-c-b45309"}">${fmtSigned(x.diff)}</span>` : `<span class="u-c-15803d">0</span>`;
     const appr = x.diff && isStaffDiffApproved(x) ? ` <span class="u-c-15803d">✓ QL duyệt</span>` : "";
     const reason = x.cf && x.cf.reason ? `<div class="u-fs-12px_c-475569">📝 ${escXml(x.cf.reason)}</div>` : "";

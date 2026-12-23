@@ -305,10 +305,11 @@ export function renderDayKpiProgressHtml(dv) {
       const cashTxt = !hasCashAct ? "○ 2. Chưa đếm tiền" : (cashOk ? (dv.c.tongDiffNV === 0 ? "✓ 2. Tiền mặt khớp 0đ" : `✓ 2. TM ${fmtSigned(dv.c.tongDiffNV)}đ`) : `✖ 2. Lệch TM ${fmtSigned(dv.c.tongDiffNV)}đ`);
 
       const ckManual = (dv.d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);
-      const hasCkRep = !!(dv.d.ckDvReport && typeof dv.d.ckDvReport.total === "number");
-      const ckCls = hasCkRep ? ((ckManual === dv.d.ckDvReport.total) ? "is-ok" : "is-err") : (ckManual > 0 ? "is-warn" : "");
+      const ckRepTotal = dv.d.ckDvReport?.total;
+      const hasCkRep = typeof ckRepTotal === "number";
+      const ckCls = hasCkRep ? ((ckManual === ckRepTotal) ? "is-ok" : "is-err") : (ckManual > 0 ? "is-warn" : "");
       const ckTxt = hasCkRep
-        ? ((ckManual === dv.d.ckDvReport.total) ? "✓ 3. CK DV khớp BC" : `✖ 3. Lệch CK DV ${fmtSigned(ckManual - dv.d.ckDvReport.total)}đ`)
+        ? ((ckManual === ckRepTotal) ? "✓ 3. CK DV khớp BC" : `✖ 3. Lệch CK DV ${fmtSigned(ckManual - ckRepTotal)}đ`)
         : (ckManual > 0 ? "⏳ 3. Chưa nạp BC CK DV" : "○ 3. CK DV (0đ)");
 
       const spOk = (dv.banner.cls === "ok");
@@ -382,7 +383,7 @@ export function renderDayKpiProgressHtml(dv) {
       } else if (dv.staffSoftLocked) {
         stripCls = changed ? "is-warn" : "is-done";
         pillCls = changed ? "is-warn" : "is-done";
-        pillTxt = changed ? `⚠️ Đã sửa sau chốt (${cf.time})` : `✓ Đã xác nhận chốt lúc ${cf.time}`;
+        pillTxt = changed ? `⚠️ Đã sửa sau chốt (${cf?.time || ""})` : `✓ Đã xác nhận chốt lúc ${cf?.time || ""}`;
       } else if (myDiff !== 0 && (myChot !== 0 || myNop !== 0)) {
         stripCls = "is-warn";
         pillCls = "is-warn";

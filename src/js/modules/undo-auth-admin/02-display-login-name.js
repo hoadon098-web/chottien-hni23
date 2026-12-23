@@ -26,7 +26,7 @@ export function normalizeLoginId(v, domain) {
   if (s.indexOf("@") >= 0) return s;
   return s.toLowerCase().replace(/[^a-z0-9._-]/g, "") + "@" + (domain || LOGIN_DOMAIN);
 }
-/** @param {string} email */
+/** @param {string | null | undefined} email */
 export function displayLoginName(email) {
   const e = String(email || "");
   const lo = e.toLowerCase();
@@ -41,7 +41,7 @@ export function cleanUsername(v) { return String(v || "").trim().toLowerCase(); 
 // ==================== KHÓA TẠM / ĐĂNG XUẤT TỪ XA / MÃ TẠM ====================
 /** @param {string} u */
 export function loginAliasKey(u) { return cleanUsername(u).replace(/[^a-z0-9._-]/g, "").replace(/\./g, ","); }
-/** @param {string} email */
+/** @param {string | null | undefined} email */
 export function aliasLoginBaseName(email) {
   const m = ALIAS_LOGIN_EMAIL_RE.exec(String(email || "").trim().toLowerCase());
   return m ? m[1] : "";
@@ -77,14 +77,14 @@ export function showMgrSessionChip(minsLeft) {
     setHtml(el, `<span class="msc-txt"></span><button type="button" data-act-click="lockManagerSessionFromChip()">🔒 Khóa ngay</button>`);
     document.body.appendChild(el);
   }
-  el.querySelector(".msc-txt").textContent = `🔓 Đang mở khóa Quản lý (${minsLeft} phút)`;
+  /** @type {HTMLElement} */ (el.querySelector(".msc-txt")).textContent = `🔓 Đang mở khóa Quản lý (${minsLeft} phút)`;
 }
 
 // Khôi phục ô 'đúng số tiền' khi trang nạp xong (trước V17.5 chạy ngay khi nạp file; nay gọi từ modules/boot/boot.js, đúng thứ tự cũ).
 export function installMonthSearchPrefOnLoad() {
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (t && t.type === "checkbox" && CHK_PREF_IDS.includes(t.id) && !t.disabled) chkPrefSet(t.id, t.checked);
+    if (t && t.id && t.type === "checkbox" && CHK_PREF_IDS.includes(t.id) && !t.disabled) chkPrefSet(t.id, t.checked);
   }, true);
   const restore = () => {
     const ex = document.getElementById("chkMonthSearchExactAmt");

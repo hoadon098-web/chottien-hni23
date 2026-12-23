@@ -10,6 +10,7 @@ import { grantManagerSession, lockManagerSessionNow } from "../undo-auth-admin/0
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "./05-file-password.js";
 import { getStaffAuthConfig, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 import { closeStaffPwModal, closeStaffUnlockModal, verifyStaffPasswordHash } from "./06-staff-password.js";
+import { mustEl } from "../core/dom.js";
 
 export function lockStaffConfig() {
   lockManagerSessionNow(false);
@@ -25,10 +26,10 @@ export function submitStaffUnlock() {
   }
   const waitSec = checkPwRateLimit("staff_pw");
   if (waitSec > 0) {
-    document.getElementById("staffUnlockErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây!`;
+    mustEl("staffUnlockErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây!`;
     return;
   }
-  const entered = document.getElementById("staffUnlockInput").value;
+  const entered = mustEl("staffUnlockInput").value;
   if (verifyStaffPasswordHash(entered, cfg.salt, cfg.hash)) {
     resetPwFail("staff_pw");
     closeStaffUnlockModal();
@@ -36,24 +37,24 @@ export function submitStaffUnlock() {
     showQuickToast("🔓 Đã mở khóa tất cả các phần Quản lý trong 15 phút!");
   } else {
     const f = recordPwFail("staff_pw");
-    document.getElementById("staffUnlockErr").textContent = f.locked
+    mustEl("staffUnlockErr").textContent = f.locked
       ? "🔒 Nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!"
       : `✖ Mật khẩu phần nhân sự không đúng (còn ${f.failsLeft} lần thử)!`;
-    document.getElementById("staffUnlockInput").select();
+    mustEl("staffUnlockInput").select();
   }
 }
 
 export async function removeStaffPassword() {
   const cfg = getStaffAuthConfig();
   if (!cfg || !cfg.hash) return;
-  const msgEl = document.getElementById("staffPwModalMsg");
+  const msgEl = mustEl("staffPwModalMsg");
   msgEl.style.color = "#b91c1c";
   const waitSec = checkPwRateLimit("staff_pw");
   if (waitSec > 0) {
     msgEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
     return;
   }
-  const oldPw = document.getElementById("staffPwOldInput").value;
+  const oldPw = mustEl("staffPwOldInput").value;
   if (!verifyStaffPasswordHash(oldPw, cfg.salt, cfg.hash)) {
     const failSt = recordPwFail("staff_pw");
     msgEl.textContent = failSt.locked

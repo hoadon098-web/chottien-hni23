@@ -445,7 +445,7 @@
       padding: 7px 10px;
     }
     #sec1-table tbody tr.row-sec-bm:hover td {
-      background: linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 65%, #2563eb 100%) !important;
+      background: linear-gradient(90deg, #1e3a8a 0%, #1d4ed8 65%, #2563eb 100%);
       color: #ffffff;
     }
     #sec1-table tr.row-sec-dv td,
@@ -455,7 +455,7 @@
       padding: 7px 10px;
     }
     #sec1-table tbody tr.row-sec-dv:hover td {
-      background: linear-gradient(90deg, #064e3b 0%, #047857 65%, #059669 100%) !important;
+      background: linear-gradient(90deg, #064e3b 0%, #047857 65%, #059669 100%);
       color: #ffffff;
     }
     input.calc-input.has-calc-log {

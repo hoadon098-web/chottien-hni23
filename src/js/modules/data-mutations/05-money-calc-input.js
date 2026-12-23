@@ -5,7 +5,7 @@ import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { clampMoneyInt } from "../pure/data-sanitize.js";
 import { fmt, fmtSigned, getDiffClass, numberToVietnameseWords } from "../pure/format-vn.js";
 
-/** @param {EventTarget} inp */
+/** @param {HTMLInputElement} inp */
 export function previewDenomRow(inp) {
   if (!inp) return;
   let cleaned = String(inp.value || "").replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
@@ -245,8 +245,8 @@ export function tokenizeArithmetic(expr) {
 export function evalSafeArithmetic(expr) {
   // Tokenizer & Recursive Descent Parser (không dùng eval, 100% an toàn & chính xác thứ tự nhân/chia trước cộng/trừ)
   if (typeof expr !== "string" || expr.length > 500) return NaN;
-  const tokens = tokenizeArithmetic(expr);
-  if (!tokens || !tokens.length) return NaN;
+  const tokens = tokenizeArithmetic(expr) || [];
+  if (!tokens.length) return NaN;
 
   let pos = 0;
   function peek() { return tokens[pos]; }
@@ -462,7 +462,7 @@ export function parseCalcDisplayToRaw(str) {
   return clampMoneyInt(n);
 }
 
-/** @param {HTMLElement} el @param {number} [authoritativePrev] @param {string | number} rawVal */
+/** @param {HTMLElement} el @param {number} authoritativePrev @param {string | number} rawVal */
 export function resolveCalcInput(el, rawVal, authoritativePrev) {
   const prev = getCalcInputBaseValue(el, authoritativePrev);
   const rawStr = String(rawVal ?? "").trim();
@@ -500,7 +500,7 @@ export function resolveCalcInput(el, rawVal, authoritativePrev) {
   return { changed: true, value: res.value, isFormula: res.isFormula, exprLabel: res.exprLabel };
 }
 
-/** @param {EventTarget} el */
+/** @param {HTMLElement | null} el */
 export function isNumericOrCalcInput(el) {
   return !!(el && el.tagName === "INPUT" && (el.type === "number" || el.dataset.calc === "1" || el.dataset.qty === "1"));
 }

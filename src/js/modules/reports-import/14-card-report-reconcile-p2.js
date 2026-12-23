@@ -145,7 +145,7 @@ export function renderCardReconcileBody() {
     </div>
     ${infoHtml}${tableHtml}`);
 }
-/** @param {FileList | File[]} [fileList] */
+/** @param {FileList | File[]} fileList */
 export async function handleCardReconcileFiles(fileList) {
   if (blockIfStaffCloudAccount("Nạp báo cáo thẻ để đối chiếu")) return;
   const files = Array.from(fileList || []).filter(Boolean);
@@ -180,7 +180,7 @@ export async function handleCardReconcileFiles(fileList) {
 export function applyCardRecParsedFiles(parsed) {
   /** @type {Record<string, number>} */
   const cnt = {};
-  parsed.forEach(pf => pf.rows.forEach((r) => { const k = `${r.y}-${r.mo}`; cnt[k] = (cnt[k] || 0) + 1; }));
+  parsed.forEach(pf => (pf.rows || []).forEach((r) => { const k = `${r.y}-${r.mo}`; cnt[k] = (cnt[k] || 0) + 1; }));
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
   if (!best) return;
   const [y, mo] = best[0].split("-").map(Number);

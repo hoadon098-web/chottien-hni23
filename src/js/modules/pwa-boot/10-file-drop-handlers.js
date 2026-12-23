@@ -6,6 +6,7 @@ import { callChunkFn } from "../core/chunk-loader.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
+import { dropData, evEl } from "../core/dom.js";
 
 // Khởi động (5–5b): kéo thả file báo cáo vào cửa sổ nạp, thanh Dữ liệu ngày và 4 nút nạp báo cáo.
 /** @param {HTMLElement} appEl */
@@ -13,7 +14,7 @@ export function installReportFileDropHandlers(appEl) {
   window.addEventListener("dragover", function(e) {
     if (hasDraggedFiles(e, true)) {
       e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
+      dropData(e).dropEffect = "copy";
     }
   });
   window.addEventListener("drop", function(e) {
@@ -38,7 +39,7 @@ export function installReportFileDropHandlers(appEl) {
       if (!hasDraggedFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      e.dataTransfer.dropEffect = "copy";
+      dropData(e).dropEffect = "copy";
       reportDzEl.classList.add("is-dragover");
     });
     uploadModalEl.addEventListener("dragleave", function(e) {
@@ -54,7 +55,7 @@ export function installReportFileDropHandlers(appEl) {
       e.stopPropagation();
       reportDragDepth = 0;
       reportDzEl.classList.remove("is-dragover");
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      const file = dropData(e).files?.[0];
       if (file) Promise.resolve(callChunkFn("reports", "processReportFileObject", file, false)).catch(err => console.warn(err));
     });
   }
@@ -62,29 +63,29 @@ export function installReportFileDropHandlers(appEl) {
   // 5a-extra. Kéo thả 1 hoặc NHIỀU file trực tiếp lên thanh Dữ liệu ngày (#dayUploadBar) -> tự nhận diện loại báo cáo!
   appEl.addEventListener("dragover", function(e) {
     if (!hasDraggedFiles(e)) return;
-    if (e.target.closest(".upload-drop-btn")) return;
-    const bar = e.target.closest("#dayUploadBar");
+    if (evEl(e).closest(".upload-drop-btn")) return;
+    const bar = evEl(e).closest("#dayUploadBar");
     if (!bar) return;
     e.preventDefault();
     e.stopPropagation();
     const dayNum = Number(bar.dataset.smartDay);
     const staffDropBlk = (dayNum && isStaffCloudAccount()) ? getStaffEditBlockReason(dayNum) : null;
     if (dayNum && (isDayLocked(dayNum) || staffDropBlk)) {
-      e.dataTransfer.dropEffect = "none";
+      dropData(e).dropEffect = "none";
       bar.classList.remove("bar-dragover");
       return;
     }
-    e.dataTransfer.dropEffect = "copy";
+    dropData(e).dropEffect = "copy";
     bar.classList.add("bar-dragover");
   });
   appEl.addEventListener("dragleave", function(e) {
-    const bar = e.target.closest("#dayUploadBar");
+    const bar = evEl(e).closest("#dayUploadBar");
     if (bar && !bar.contains(/** @type {Node} */ (e.relatedTarget))) bar.classList.remove("bar-dragover");
   });
   appEl.addEventListener("drop", function(e) {
     if (!hasDraggedFiles(e)) return;
-    if (e.target.closest(".upload-drop-btn")) return;
-    const bar = e.target.closest("#dayUploadBar");
+    if (evEl(e).closest(".upload-drop-btn")) return;
+    const bar = evEl(e).closest("#dayUploadBar");
     if (!bar) return;
     e.preventDefault();
     e.stopPropagation();
@@ -110,20 +111,20 @@ export function installReportFileDropHandlers(appEl) {
 
   // 5b. Kéo thả trực tiếp file báo cáo lên 4 nút Upload (ERP / Thanh Toán / BCCS Bank / CK DV) ở màn hình ngày
   appEl.addEventListener("dragover", function(e) {
-    const btn = e.target.closest(".upload-drop-btn");
+    const btn = evEl(e).closest(".upload-drop-btn");
     if (!btn || !hasDraggedFiles(e)) return;
     e.preventDefault();
     e.stopPropagation();
-    e.dataTransfer.dropEffect = btn.disabled ? "none" : "copy";
+    dropData(e).dropEffect = btn.disabled ? "none" : "copy";
     if (!btn.disabled) btn.classList.add("btn-dragover");
   });
   appEl.addEventListener("dragleave", function(e) {
-    const btn = e.target.closest(".upload-drop-btn");
+    const btn = evEl(e).closest(".upload-drop-btn");
     if (!btn) return;
     if (!btn.contains(/** @type {Node} */ (e.relatedTarget))) btn.classList.remove("btn-dragover");
   });
   appEl.addEventListener("drop", function(e) {
-    const btn = e.target.closest(".upload-drop-btn");
+    const btn = evEl(e).closest(".upload-drop-btn");
     if (!btn || !hasDraggedFiles(e)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -142,7 +143,7 @@ export function installReportFileDropHandlers(appEl) {
         return;
       }
     }
-    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    const file = dropData(e).files?.[0];
     if (!file) return;
     Promise.resolve()
       .then(() => callChunkFn("reports", "openUploadModal", dayNum, type))
@@ -168,7 +169,7 @@ export function installJsonCloudGateDropHandlers() {
       if (!hasDraggedFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      e.dataTransfer.dropEffect = "copy";
+      dropData(e).dropEffect = "copy";
       jsonDzEl.classList.add("is-dragover");
     });
     jsonModalEl.addEventListener("dragleave", function(e) {
@@ -184,7 +185,7 @@ export function installJsonCloudGateDropHandlers() {
       e.stopPropagation();
       jsonDragDepth = 0;
       jsonDzEl.classList.remove("is-dragover");
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      const file = dropData(e).files?.[0];
       if (file) Promise.resolve(callChunkFn("export", "processJsonFileObject", file)).catch(err => console.warn(err));
     });
   }
@@ -205,7 +206,7 @@ export function installJsonCloudGateDropHandlers() {
       if (!hasDraggedFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      e.dataTransfer.dropEffect = "copy";
+      dropData(e).dropEffect = "copy";
       cloudDzEl.classList.add("is-dragover");
     });
     cloudModalEl.addEventListener("dragleave", function(e) {
@@ -221,7 +222,7 @@ export function installJsonCloudGateDropHandlers() {
       e.stopPropagation();
       cloudDragDepth = 0;
       cloudDzEl.classList.remove("is-dragover");
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      const file = dropData(e).files?.[0];
       if (file) processCloudProfileFileObject(file, "modal");
     });
   }
@@ -232,7 +233,7 @@ export function installJsonCloudGateDropHandlers() {
       if (!hasDraggedFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      e.dataTransfer.dropEffect = "copy";
+      dropData(e).dropEffect = "copy";
       hdrCloudBtn.classList.add("btn-dragover");
     });
     hdrCloudBtn.addEventListener("dragleave", function() {
@@ -243,7 +244,7 @@ export function installJsonCloudGateDropHandlers() {
       e.preventDefault();
       e.stopPropagation();
       hdrCloudBtn.classList.remove("btn-dragover");
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      const file = dropData(e).files?.[0];
       if (!file) return;
       openCloudSyncModal();
       processCloudProfileFileObject(file, "modal");
@@ -267,7 +268,7 @@ export function installJsonCloudGateDropHandlers() {
       if (!hasDraggedFiles(e, true)) return;
       e.preventDefault();
       e.stopPropagation();
-      e.dataTransfer.dropEffect = "copy";
+      dropData(e).dropEffect = "copy";
       gateCardEl.classList.add("is-dragover");
       if (gateDzEl) gateDzEl.classList.add("is-dragover");
     });
@@ -288,7 +289,7 @@ export function installJsonCloudGateDropHandlers() {
       gateDragDepth = 0;
       gateCardEl.classList.remove("is-dragover");
       if (gateDzEl) gateDzEl.classList.remove("is-dragover");
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      const file = dropData(e).files?.[0];
       if (file) processCloudProfileFileObject(file, "gate");
     });
   }

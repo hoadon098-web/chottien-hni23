@@ -5,6 +5,7 @@ import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnClockDay } from "../pure/format-vn.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
+import { mustEl } from "../core/dom.js";
 
 // ==================== XÓA DỮ LIỆU 1 NGÀY / 1 NHÂN VIÊN (CHỈ QUẢN LÝ) ====================
 
@@ -60,7 +61,7 @@ export function clearSingleStaffInDayObj(dayObj, sIdx) {
   return true;
 }
 
-/** @param {number} optDay */
+/** @param {number} [optDay] */
 export function getDefaultDayNumForClearModal(optDay) {
   const maxD = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   if (typeof optDay === "number" && optDay >= 1 && optDay <= maxD) return optDay;
@@ -72,5 +73,5 @@ export function getDefaultDayNumForClearModal(optDay) {
 }
 
 export function closeClearDataModal() {
-  document.getElementById("clearDataModal").classList.remove("open");
+  mustEl("clearDataModal").classList.remove("open");
 }

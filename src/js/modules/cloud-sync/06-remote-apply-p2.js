@@ -12,7 +12,7 @@ import { getCloudNowMs } from "./01-cloud-config-core.js";
 
 /**
  * @param {HniDay} obj
- * @param {HniDay} baseObj
+ * @param {HniDay | null} baseObj
  * @param {number} nowTs
  * @param {boolean} forceAll
  * @param {string} mkOpt

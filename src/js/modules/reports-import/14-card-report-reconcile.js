@@ -48,7 +48,7 @@ export function cardRecLabel(key) {
   const r = CARD_RULES.find(x => x.key === key);
   return r ? r.label : key;
 }
-/** @param {string} s */
+/** @param {string | undefined} s */
 export function cardRecNormRef(s) {
   return stripAccentsVN(String(s || "")).replace(/[^a-z0-9]/g, "");
 }
@@ -126,14 +126,14 @@ export function buildCardRecData(parsedFiles, year, month) {
   const hasAnyFileTotal = validFiles.some(pf => Number.isFinite(pf.fileTotal));
   let fileTotal = hasAnyFileTotal ? 0 : null;
   validFiles.forEach(pf => {
-    files.push(pf.fileName);
+    files.push(pf.fileName || "");
     /** @type {Record<string, number>} */
     const dupInFile = {};
     let pfRetainedCount = 0;
     let pfRetainedAmt = 0;
     let pfDupAmt = 0;
     let pfOtherMonthAmt = 0;
-    pf.rows.forEach(r => {
+    (pf.rows || []).forEach(r => {
       if (r.y !== year || r.mo !== month) {
         otherMonth++;
         pfOtherMonthAmt += r.amt;
@@ -154,7 +154,7 @@ export function buildCardRecData(parsedFiles, year, month) {
       pfRetainedAmt += r.amt;
     });
     if (pfRetainedCount > 0 && fileTotal !== null) {
-      if (Number.isFinite(pf.fileTotal)) {
+      if (typeof pf.fileTotal === "number" && Number.isFinite(pf.fileTotal)) {
         fileTotal += pf.fileTotal - pfDupAmt - pfOtherMonthAmt;
       } else if (hasAnyFileTotal) {
         fileTotal += pfRetainedAmt;
@@ -215,7 +215,7 @@ export function reconcileCardReport(data, m, opts) {
     repSupported.forEach(r => {
       repByKey[r.key] += r.amt;
       let s = -1;
-      if (r.cashier && d) { try { s = matchStaffIndex(r.cashier, m, day); } catch { s = -1; } }
+      if (r.cashier && d && m) { try { s = matchStaffIndex(r.cashier, m, day); } catch { s = -1; } }
       const sk = s >= 0 ? String(s) : `?${r.cashierCode || r.cashierName}`;
       const nm = s >= 0 ? staffNameOf(day, s) : (r.cashierName || r.cashier || "Không rõ");
       if (!repStaff[sk]) repStaff[sk] = { s, name: nm, amt: 0 };
@@ -309,7 +309,7 @@ export function reconcileCardReport(data, m, opts) {
     (appOnly || []).forEach(x => {
       let nm = "";
       if (Number.isInteger(x.s) && x.s >= 0) nm = staffNameOf(day, x.s);
-      out.txCases.push({ kind: "txExtra", day, name: nm, label: cardRecLabel(x.key), amt: x.amt, ref: x.detail.split("|").slice(1, 2).join("").trim(), cust: "" });
+      out.txCases.push({ kind: "txExtra", day, name: nm, label: cardRecLabel(x.key || ""), amt: x.amt, ref: x.detail.split("|").slice(1, 2).join("").trim(), cust: "" });
     });
   }
   return out;
@@ -369,7 +369,7 @@ export function cardRecDetailHtml(r) {
   }
   if (r.cellDiffs && r.cellDiffs.length) {
     parts.push(`<div><strong>Theo nhân viên × loại thẻ:</strong><ul class="u-m-2px-0-4px-18px">${r.cellDiffs.map(x =>
-      `<li>${escXml(x.name)}${x.s < 0 ? " <small>(không có trong danh sách NV của ngày)</small>" : ""} • ${escXml(cardRecLabel(x.key))}: báo cáo <strong>${fmt(x.rep)}</strong> • app <strong>${fmt(x.app)}</strong> • <span class="u-c-b45309">chênh ${fmtSigned(x.diff)}</span></li>`).join("")}</ul></div>`);
+      `<li>${escXml(x.name)}${(x.s ?? 0) < 0 ? " <small>(không có trong danh sách NV của ngày)</small>" : ""} • ${escXml(cardRecLabel(x.key || ""))}: báo cáo <strong>${fmt(x.rep)}</strong> • app <strong>${fmt(x.app)}</strong> • <span class="u-c-b45309">chênh ${fmtSigned(x.diff)}</span></li>`).join("")}</ul></div>`);
   }
   if (r.repOnly && r.repOnly.length) {
     parts.push(`<div><strong class="u-c-b91c1c">Có trong báo cáo, app chưa có (${r.repOnly.length}):</strong><ul class="u-m-2px-0-4px-18px">${r.repOnly.slice(0, 40).map((x) =>
@@ -377,7 +377,7 @@ export function cardRecDetailHtml(r) {
   }
   if (r.appOnly && r.appOnly.length) {
     parts.push(`<div><strong class="u-c-b91c1c">App có, báo cáo không có (${r.appOnly.length}):</strong><ul class="u-m-2px-0-4px-18px">${r.appOnly.slice(0, 40).map((x) =>
-      `<li>${escXml(cardRecLabel(x.key))} • <strong>${fmt(x.amt)}</strong> • <small>${escXml(x.detail.slice(0, 120))}</small></li>`).join("")}</ul></div>`);
+      `<li>${escXml(cardRecLabel(x.key || ""))} • <strong>${fmt(x.amt)}</strong> • <small>${escXml(x.detail.slice(0, 120))}</small></li>`).join("")}</ul></div>`);
   }
   if (!r.hasItems && r.app && r.st !== "staff") parts.push(`<div class="u-c-64748b">Ngày này nhập tay (chưa nạp chi tiết khoản thẻ) nên chỉ so được tổng.</div>`);
   return parts.length ? `<tr data-card-rec-detail="${r.day}"><td colspan="7" class="left u-fs-12_5px_b-fff">${parts.join("")}</td></tr>` : "";

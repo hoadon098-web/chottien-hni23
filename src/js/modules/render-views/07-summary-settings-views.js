@@ -57,7 +57,7 @@ export function onSummaryRangeSelect(which, val) {
   if (which === "from") setSummaryRange(v, Math.max(v, r.to));
   else setSummaryRange(Math.min(v, r.from), v);
 }
-/** @param {string} [kind] */
+/** @param {string} kind */
 export function setSummaryRangePreset(kind) {
   const dim = summaryDaysInMonth();
   const def = getSummaryDefaultRange();

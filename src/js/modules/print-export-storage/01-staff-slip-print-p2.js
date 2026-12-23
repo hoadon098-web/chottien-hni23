@@ -26,6 +26,7 @@ import { buildStaffSlipData, getSelectedStaffSlipManager, renderStaffSlipPreview
 import { xmlCell } from "./03-export-excel-json.js";
 import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
 import { writeTextToSyncedFolder } from "./08-auto-update.js";
+import { mustEl } from "../core/dom.js";
 
 export function onStaffSlipShiftChange() {
   if (!activeStaffSlipCtx) return;
@@ -77,7 +78,7 @@ export function onStaffSlipNoteChange() {
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   safeRenderApp();
 }
-/** @param {number} [dayNum] @param {number} [staffIdx] */
+/** @param {number} dayNum @param {number} staffIdx */
 export function openStaffSlipModal(dayNum, staffIdx) {
   if (isStaffCloudAccount() && !isStaffSelfEditActiveFor(staffIdx)) {
     uiAlert("🔒 Bạn chỉ được xem và in phiếu chốt tiền của chính mình!");
@@ -105,7 +106,7 @@ export function openStaffSlipModal(dayNum, staffIdx) {
   }
 
   renderStaffSlipPreview();
-  document.getElementById("staffSlipModal").classList.add("open");
+  mustEl("staffSlipModal").classList.add("open");
   if (d && d.sharedReports && d.sharedReports.bccs && d.sharedReports.bccs.text && !getChunkFnSync("reports", "matchStaffIndex")) {
     ensureChunkLoaded("reports").then(() => {
       if (activeStaffSlipCtx && activeStaffSlipCtx.dayNum === dayNum && activeStaffSlipCtx.staffIdx === staffIdx) {
@@ -118,7 +119,7 @@ export function closeStaffSlipModal() {
   try { flushActiveInputBeforeAction(); } catch (e) { swallow(e, "01-staff-slip-print:141"); }
   document.body.classList.remove("printing-staff-slip");
   setActiveStaffSlipCtx(null);
-  document.getElementById("staffSlipModal").classList.remove("open");
+  mustEl("staffSlipModal").classList.remove("open");
   setStaffSlipAfterPrint(null);
   if (staffSlipOnClose) { const f = staffSlipOnClose; setStaffSlipOnClose(null); try { f(); } catch (e) { swallow(e, "01-staff-slip-print:146"); } }
 }
@@ -216,7 +217,7 @@ export function exportStaffSlipExcel() {
   const content = "\uFEFF" + xml;
   if (syncedDirHandle) {
     writeTextToSyncedFolder(fileName, content)
-      .then(() => uiAlert(`Đã xuất Phiếu chốt tiền cá nhân vào thư mục [${syncedDirHandle.name}]:\n${fileName}`))
+      .then(() => uiAlert(`Đã xuất Phiếu chốt tiền cá nhân vào thư mục [${syncedDirHandle?.name || ""}]:\n${fileName}`))
       .catch(() => downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8"));
   } else {
     downloadBlobFile(content, fileName, "application/vnd.ms-excel;charset=utf-8");

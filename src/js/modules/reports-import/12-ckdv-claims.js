@@ -23,6 +23,7 @@ import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
 import { compileSearchTokens } from "./10-month-search-card-detail.js";
+import { mustEl } from "../core/dom.js";
 
 // ==================== NV TÍCH CHỌN KHOẢN CK DV CỦA MÌNH ====================
 export function getCkDvActionTargetMk() {
@@ -32,7 +33,7 @@ export function getCkDvActionTargetMk() {
   }
   return "";
 }
-/** @param {number} [dayNum] */
+/** @param {number} dayNum */
 export async function managerDedupeCkDv(dayNum) {
   if (blockIfStaffCloudAccount("Gỡ khoản CK DV trùng mã giao dịch")) return;
   const modalMk = getCkDvActionTargetMk();
@@ -61,7 +62,7 @@ export async function managerDedupeCkDv(dayNum) {
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã gỡ ${r.removed} khoản trùng — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
 }
-/** @param {boolean} [checked] */
+/** @param {boolean} checked */
 export function setCkDvOnlyUnclaimed(checked) {
   setCkDvOnlyUnclaimedFilter(!!checked);
   renderCkDvDetailModal();
@@ -76,7 +77,7 @@ export function getCkAssignableSlots(m, dayNum) {
   }
   return out.length ? out : [0, 1, 2, 3, 4, 5, 6, 7, 8];
 }
-/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
+/** @param {number} dayNum @param {string} id @param {HTMLElement} el */
 export async function managerAssignCk(dayNum, id, el) {
   const raw = el ? String(el.value || "") : "";
   if (el) el.value = "";
@@ -128,7 +129,7 @@ export async function managerAssignCk(dayNum, id, el) {
   emitSignal("render");
   renderCkDvDetailModal();
 }
-/** @param {number} [dayNum] @param {string} [id] @param {HTMLElement} [el] */
+/** @param {number} dayNum @param {string} id @param {HTMLElement} el */
 export async function toggleMyCkClaim(dayNum, id, el) {
   const modalMk = getCkDvActionTargetMk();
   const targetMk = modalMk || getMonthKey();
@@ -208,10 +209,10 @@ export function renderCkDvDetailModal() {
     btnRe.textContent = rep ? "⬆ Nạp thêm file mới (chỉ khi có giao dịch mới)" : "⬆ Nạp file CK DV";
   }
 
-  document.getElementById("ckDvDetailTitle").textContent = `🏦 Chi tiết Báo cáo CK DV (Cộng cột Ghi có) — Ngày ${dayNum}/${currentMonth}/${currentYear}`;
+  mustEl("ckDvDetailTitle").textContent = `🏦 Chi tiết Báo cáo CK DV (Cộng cột Ghi có) — Ngày ${dayNum}/${currentMonth}/${currentYear}`;
 
   const tbody = document.getElementById("ckDvDetailTbody");
-  const subEl = document.getElementById("ckDvDetailSub");
+  const subEl = mustEl("ckDvDetailSub");
   const footEl = document.getElementById("ckDvDetailFooterInfo");
   const unclWrap = document.getElementById("ckDvUnclaimedWrap");
   if (unclWrap) unclWrap.style.display = rep && !isStaffViewer ? "inline-flex" : "none";
@@ -262,7 +263,7 @@ export function renderCkDvDetailModal() {
       })
     : allItems;
   const items = (!isStaffViewer && ckDvOnlyUnclaimedFilter)
-    ? qFiltered.filter(it => (claimsBy[idMap.get(it)] || []).length !== 1)
+    ? qFiltered.filter(it => (claimsBy[idMap.get(it) || ""] || []).length !== 1)
     : qFiltered;
   const mySlotCk = isStaffViewer ? getActiveStaffSelfEditIdx(getMonthKey(), dayNum) : -1;
   const assignSlots = isStaffViewer ? [] : getCkAssignableSlots(m, dayNum);
@@ -275,7 +276,7 @@ export function renderCkDvDetailModal() {
   /** @param {HniBankTxn} it */
   const claimCell = (it) => {
     const id = idMap.get(it);
-    const who = claimsBy[id] || [];
+    const who = claimsBy[id || ""] || [];
     /** @param {string[]} list */
     const chips = (list) => list.map(s => `<span class="ck-claim-chip${who.length > 1 ? " is-dup" : ""}">${escXml(getDayStaffName(m, dayNum, s))}${!isStaffViewer && !locked ? `<button type="button" title="Bỏ khoản này khỏi ${escXml(getDayStaffName(m, dayNum, s))}" data-act-click="managerRemoveCkClaim(${dayNum},${s},'${id}')">✕</button>` : ""}</span>`).join("");
     if (isStaffViewer) {
@@ -296,7 +297,7 @@ export function renderCkDvDetailModal() {
     setHtml(tbody, `<tr><td colspan="7" class="center u-p-18px_c-muted">${allItems.length === 0 ? "Tất cả khoản trong ngày đã được loại trừ khỏi danh sách." : "Không có giao dịch chuyển khoản Ghi có nào khớp từ khóa tìm kiếm."}</td></tr>`);
   } else {
     setHtml(tbody, items.map((it, idx) => `
-      <tr class="${(claimsBy[idMap.get(it)] || []).length > 1 ? "ck-row-dup" : ((isStaffViewer && (claimsBy[idMap.get(it)] || []).includes(mySlotCk)) ? "ck-row-mine" : "")}">
+      <tr class="${(claimsBy[idMap.get(it) || ""] || []).length > 1 ? "ck-row-dup" : ((isStaffViewer && (claimsBy[idMap.get(it) || ""] || []).includes(mySlotCk)) ? "ck-row-mine" : "")}">
         <td class="center">${idx + 1}</td>
         <td class="center u-fs-11_5px">${escXml(it.date || "")}</td>
         <td class="center u-fs-11_5px">${escXml(it.counterAcc || "—")}</td>
@@ -338,7 +339,7 @@ export function renderCkDvDetailModal() {
     const mine = mySlot >= 0 ? Math.round(Number(d.vals.ck_dv?.[mySlot]) || 0) : 0;
     const myIds = mySlot >= 0 && Array.isArray(d.ckClaims?.[mySlot]) ? d.ckClaims[mySlot] : [];
     const myIdSet = new Set(myIds);
-    const myClaimSum = allItems.filter(it => myIdSet.has(idMap.get(it))).reduce((a, it) => a + (Number(it.amount) || 0), 0);
+    const myClaimSum = allItems.filter(it => myIdSet.has(idMap.get(it) || "")).reduce((a, it) => a + (Number(it.amount) || 0), 0);
     setHtml(footEl, `
       <span>Danh sách: <strong>${allItems.length} GD</strong></span>
       <span>Bạn đã chọn ${myIds.length} khoản: <strong class="u-fs-13px_c-15803d">${fmt(myClaimSum)} đ</strong></span>
@@ -349,7 +350,7 @@ export function renderCkDvDetailModal() {
   const manualSum = (d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);
   const diff = manualSum - rep.total;
   const dupCount = Object.values(claimsBy).filter(a => a.length > 1).length;
-  const unclaimedCount = allItems.filter(it => !(claimsBy[idMap.get(it)] || []).length).length;
+  const unclaimedCount = allItems.filter(it => !(claimsBy[idMap.get(it) || ""] || []).length).length;
   const isMatch = (diff === 0);
   setHtml(footEl, `
     <span>🔒 Tổng Ghi có (File BC — ${allItems.length} GD): <strong class="u-c-6d28d9_fs-13px">${fmt(rep.total)} đ</strong></span>

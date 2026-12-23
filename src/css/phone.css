@@ -91,7 +91,7 @@
   html body main#app .day-checklist-bar .chk-pill > span, html body main#app .day-checklist-bar .chk-todo-btn > span { white-space: normal; min-width: 0; }
   /* nút thao tác ngày (In, Xóa, Kiểm tra sổ, Báo cáo, Khóa ngày): 3 nút 1 hàng; V19.1: hàng cuối thiếu nút thì các nút kéo rộng, không để ô trống */
   html body main#app .upload-bar > div.day-actions {
-    margin-left: 0 !important; width: 100%; display: flex;
+    margin-left: 0; width: 100%; display: flex;
  }
   html body main#app .upload-bar > div.day-actions > *,
   html body main#app .upload-bar > div.day-actions .day-action-dd-wrap > .btn-sm { width: 100%; min-width: 0; }

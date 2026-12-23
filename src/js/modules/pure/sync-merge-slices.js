@@ -56,8 +56,8 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
  * @param {unknown} baseSliceRaw
  * @param {unknown} localSliceRaw
  * @param {unknown} remoteSliceRaw
- * @param {boolean} [isStaffMode]
- * @param {unknown} [allowedSlotsOpt]
+ * @param {boolean} isStaffMode
+ * @param {unknown} allowedSlotsOpt
  * @returns {{ merged: { ckDvReport: unknown, sharedReports: Record<string, unknown>, cardPool: unknown[], bccsCcqItems: unknown[] }, anyChanged: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }}
  */
 export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, isStaffMode, allowedSlotsOpt) {
@@ -147,8 +147,8 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
  * @param {any} localSliceRaw
  * @param {any} remoteSliceRaw
  * @param {number | string} slot
- * @param {HniCcqItem[]} [dayCcqItemsOpt]
- * @param {any} [dayCkDvOpt]
+ * @param {HniCcqItem[]} dayCcqItemsOpt
+ * @param {any} dayCkDvOpt
  * @returns {Record<string, unknown> | null}
  */
 export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, slot, dayCcqItemsOpt, dayCkDvOpt) {

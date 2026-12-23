@@ -9,10 +9,10 @@ import { deriveStretchedHashV3 } from "../pure/password-hash.js";
 // ==================== MẬT KHẨU RIÊNG CHO NHÂN SỰ ====================
 
 export function getStaffAuthConfig() {
-  try { return JSON.parse(lsGet(STAFF_AUTH_STORAGE_KEY)) || null; }
+  try { return JSON.parse(lsGet(STAFF_AUTH_STORAGE_KEY) || "null"); }
   catch { return null; }
 }
-/** @param {{ salt: string; hash: string; hint: unknown }} cfg */
+/** @param {{ salt: string; hash: string; hint: unknown } | null} cfg */
 export function saveStaffAuthConfig(cfg) {
   if (!cfg) lsRemove(STAFF_AUTH_STORAGE_KEY);
   else safeStorageSet(STAFF_AUTH_STORAGE_KEY, JSON.stringify(cfg));

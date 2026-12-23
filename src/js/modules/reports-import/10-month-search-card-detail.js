@@ -7,7 +7,7 @@ import { escXml } from "../core/ui-toast.js";
 import { BM_ROWS, CARD_RULES, DV_ROWS } from "../pure/app-constants.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { buildDayNoteSummary } from "../pure/day-note-summary.js";
-import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { getDayStaffName, getEffectiveStaffForDay, slotOf } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { currentMonth, currentYear, dbDataRevision } from "../state/core.js";
@@ -231,7 +231,7 @@ export function indexMonthSearchDay(sx, day) {
           return;
         }
       }
-      const stIdx = (it.status === "applied" && it.assignedStaffIdx >= 0) ? it.assignedStaffIdx : -1;
+      const stIdx = (it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0) ? slotOf(it.assignedStaffIdx) : -1;
       const stName = stIdx >= 0 ? getDayStaffName(sx.m, day, stIdx) : "Chưa chọn NV";
       sx.pushIndexed({
         day, dateShort, cat: "val", subType: "bccs_ccq",
@@ -410,7 +410,7 @@ export function compileSearchTokens(tokens) {
   });
 }
 
-/** @param {HniSearchRow} item @param {HniSearchToken[]} compiledTokens @param {boolean} [exactAmt] */
+/** @param {HniSearchRow} item @param {HniSearchToken[]} compiledTokens @param {boolean} exactAmt */
 export function doesItemMatchMonthSearch(item, compiledTokens, exactAmt) {
   if (!compiledTokens.length) return true;
   const hayNoAcc = item._hay;

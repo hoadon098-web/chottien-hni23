@@ -435,7 +435,7 @@
     #sec1-table tr.row-sec td:first-child { background: #e2e8f0; }
     #sec1-table tr.row-total td:first-child { background: #f1f5f9; }
     #sec1-table tbody tr.row-highlight:hover td {
-      background-color: #dbeafe !important;
+      background-color: #dbeafe;
     }
     #sec1-table tbody tr.row-total:hover td {
       background-color: #e2e8f0 !important;

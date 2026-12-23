@@ -14,7 +14,7 @@ import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-
 import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { dedupeDayDataSilent } from "../pure/data-sanitize.js";
-import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
+import { getDayStaffName, getEffectiveStaffForDay, slotOf } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { compareRankTuples } from "../pure/report-staff-names.js";
 import { clampImportMoneyInt, normalizeStr } from "../pure/report-text.js";
@@ -41,7 +41,7 @@ import { applySelectedExtraStaffToSums, commitBccsImportRows, handleDroppedDupli
  * @param {HniSelectedExtra[]} selectedExtras
  * @param {boolean} saveExtraToConfig
  * @param {boolean} replaceDayOnlyNames
- * @param {number[] | null} [targetSlotsFilter]
+ * @param {number[] | null} targetSlotsFilter
  * @param {HniReconcileMeta | null} [reconcileMeta]
  */
 export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames, targetSlotsFilter, reconcileMeta) {
@@ -59,7 +59,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   const allowedSlotSet = Array.isArray(targetSlotsFilter)
     ? new Set(targetSlotsFilter.map(Number).filter(n => n >= 0 && n <= 8))
     : null;
-  /** @param {number} [sIdx] */
+  /** @param {number} sIdx */
   const shouldUpdateSlot = (sIdx) => !allowedSlotSet || allowedSlotSet.has(sIdx);
 
   const canSaveConfig = saveExtraToConfig && !isStaffMode && !(isStaffProtected() && !staffConfigUnlocked && !hasFullManagerPrivilege());
@@ -100,7 +100,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     return;
   }
 
-  /** @param {string[]} [keys] */
+  /** @param {string[]} keys */
   const clearCalcLogsForKeys = (keys) => {
     if (!d.calcLog || typeof d.calcLog !== "object") return;
     keys.forEach((k) => {
@@ -119,7 +119,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   // Dữ liệu đã chuẩn bị cho bước ghi số theo loại báo cáo (chỉ đọc; mảng/đối tượng bên trong được ghi trực tiếp).
   const ictx = {
     payload, d, finalSums, isStaffMode, allowedSlotSet, shouldUpdateSlot, appliedSlotIndices,
-    clearCalcLogsForKeys, reconcileMeta, selectedExtras, ccqListInPayload
+    clearCalcLogsForKeys, reconcileMeta: reconcileMeta || null, selectedExtras, ccqListInPayload
   };
   if (type === "erp") {
     appliedSlotIndices.forEach(s => { d.vals.erp[s] = clampImportMoneyInt(finalSums.erp[s]); });
@@ -182,7 +182,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
       .filter(x => x.dv !== 0 || x.bk !== 0)
       .map(x => `• ${x.name}: DV 098 = ${fmt(x.dv)} đ | Bank${bankPreserved ? " (giữ nguyên)" : ""} = ${fmt(x.bk)} đ | Tổng = ${fmt(x.dv + x.bk)} đ`);
     const relevantCcq = isStaffMode
-      ? (d.bccsCcqItems || []).filter(it => it && (it.hintStaffIdx === appliedSlotIndices[0] || it.hintStaffIdx < 0))
+      ? (d.bccsCcqItems || []).filter(it => it && (it.hintStaffIdx === appliedSlotIndices[0] || slotOf(it.hintStaffIdx) < 0))
       : (d.bccsCcqItems || []);
     const pendingRelevantCcq = relevantCcq.filter(it => it && it.status === "pending");
     const ccqTotal = pendingRelevantCcq.reduce((s, it) => s + (Number(it.amount) || 0), 0);
@@ -209,7 +209,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     uiAlert(testPrefix + `Nạp Báo cáo Thanh toán Thẻ thành công vào Ngày ${day}:\n\n` + (cardLines.length ? cardLines.join("\n") : "(0 đ)") + `\n\nTỔNG CẬP NHẬT: ${fmt(totalCardApplied)} đ` + fileTotalNote + staffScopeNote);
   }
   closeUploadModal();
-  const shouldOpenCcq = (type === "bccs") && (d.bccsCcqItems || []).some(it => it && it.status === "pending" && (!isStaffMode || it.hintStaffIdx === appliedSlotIndices[0] || it.hintStaffIdx < 0));
+  const shouldOpenCcq = (type === "bccs") && (d.bccsCcqItems || []).some(it => it && it.status === "pending" && (!isStaffMode || it.hintStaffIdx === appliedSlotIndices[0] || slotOf(it.hintStaffIdx) < 0));
   if (shouldOpenCcq) {
     openBccsCcqModal(day);
   }
@@ -261,9 +261,10 @@ export function commitCardImportRows(ictx) {
     if (!incomingSlotsById.has(ci.id)) incomingSlotsById.set(ci.id, new Set());
     incomingSlotsById.get(ci.id).add(cs);
   });
+  const okModalSlots = ictx.reconcileMeta?.okModalSlots;
   const okSlotSet = new Set(
-    Array.isArray(ictx.reconcileMeta && ictx.reconcileMeta.okModalSlots)
-      ? ictx.reconcileMeta.okModalSlots
+    Array.isArray(okModalSlots)
+      ? okModalSlots
       : (!ictx.isStaffMode && ictx.allowedSlotSet
           ? Array.from({ length: 9 }, (_, s) => s).filter(s =>
               !ictx.shouldUpdateSlot(s)
@@ -321,11 +322,12 @@ export function commitCardImportRows(ictx) {
     }
   });
   handleDroppedDuplicateCardItems(ictx, droppedDupItems, existingByNid, normalizedExistingItems, preCardVals);
-  const preservedOtherItems = ictx.allowedSlotSet
-    ? normalizedExistingItems.filter(it => it && !ictx.allowedSlotSet.has(Number(it.staffIdx)))
+  const allowedSlots = ictx.allowedSlotSet;
+  const preservedOtherItems = allowedSlots
+    ? normalizedExistingItems.filter(it => it && !allowedSlots.has(Number(it.staffIdx)))
     : [];
-  const filteredIncomingItems = ictx.allowedSlotSet
-    ? incomingCardItems.filter((it) => it && ictx.allowedSlotSet.has(Number(it.staffIdx)))
+  const filteredIncomingItems = allowedSlots
+    ? incomingCardItems.filter((it) => it && allowedSlots.has(Number(it.staffIdx)))
     : incomingCardItems;
   // khoản đã được QL gán / duyệt sang NV khác (cùng mã hoặc mã legacy trước nâng cấp) -> nạp lại file KHÔNG trả khoản về người cũ, không tính 2 lần
   /** @type {Record<string, number>} */
@@ -403,17 +405,17 @@ export function openBccsCcqModal(dayNum) {
   const tbody = document.getElementById("bccsCcqTbody");
   if (tbody) {
     setHtml(tbody, list.map((it, idx) => {
-      const assignedOther = isStaffCcq && it.status === "applied" && it.assignedStaffIdx >= 0 && it.assignedStaffIdx !== myCcqIdx;
+      const assignedOther = isStaffCcq && it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0 && it.assignedStaffIdx !== myCcqIdx;
       const rowLocked = locked || assignedOther || (isStaffCcq && myCcqIdx < 0);
       const isChecked = isStaffCcq
-        ? (it.status === "applied" && it.assignedStaffIdx >= 0)
+        ? (it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0)
         : (it.status === "pending" || it.status === "applied");
-      const curSel = (it.status === "applied" && it.assignedStaffIdx >= 0) ? it.assignedStaffIdx : (isStaffCcq && myCcqIdx >= 0 ? myCcqIdx : -1);
-      const hintTxt = (it.hintStaffIdx >= 0 && m.staff[it.hintStaffIdx])
-        ? `<div class="u-fs-11_5px_c-64748b_mt-2px">Gợi ý gần nhất trong file: <strong>${escXml(getDayStaffName(m, dayNum, it.hintStaffIdx))}</strong></div>`
+      const curSel = (it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0) ? slotOf(it.assignedStaffIdx) : (isStaffCcq && myCcqIdx >= 0 ? myCcqIdx : -1);
+      const hintTxt = (slotOf(it.hintStaffIdx) >= 0 && m.staff[slotOf(it.hintStaffIdx)])
+        ? `<div class="u-fs-11_5px_c-64748b_mt-2px">Gợi ý gần nhất trong file: <strong>${escXml(getDayStaffName(m, dayNum, slotOf(it.hintStaffIdx)))}</strong></div>`
         : "";
-      const statusBadge = it.status === "applied" && it.assignedStaffIdx >= 0
-        ? `<span class="u-d-inline-block_ml-6px_p-d984">✓ Đã cộng → ${escXml(getDayStaffName(m, dayNum, it.assignedStaffIdx))}</span>`
+      const statusBadge = it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0
+        ? `<span class="u-d-inline-block_ml-6px_p-d984">✓ Đã cộng → ${escXml(getDayStaffName(m, dayNum, slotOf(it.assignedStaffIdx)))}</span>`
         : (it.status === "skipped"
             ? `<span class="u-d-inline-block_ml-6px_p-7179">Đang bỏ qua</span>`
             : `<span class="u-d-inline-block_ml-6px_p-5895">Chưa cộng</span>`);
@@ -421,8 +423,8 @@ export function openBccsCcqModal(dayNum) {
       let staffOpts = "";
       if (isStaffCcq) {
         if (assignedOther) {
-          const oSt = getEffectiveStaffForDay(m, dayNum, it.assignedStaffIdx);
-          staffOpts = `<option value="${it.assignedStaffIdx}" selected>🔒 ${escXml(oSt?.name || ("NV" + (it.assignedStaffIdx + 1)))} (Đã nhận)</option>`;
+          const oSt = getEffectiveStaffForDay(m, dayNum, slotOf(it.assignedStaffIdx));
+          staffOpts = `<option value="${it.assignedStaffIdx}" selected>🔒 ${escXml(oSt?.name || ("NV" + (slotOf(it.assignedStaffIdx) + 1)))} (Đã nhận)</option>`;
         } else if (myCcqIdx >= 0) {
           const mySt = getEffectiveStaffForDay(m, dayNum, myCcqIdx);
           staffOpts = `<option value="${myCcqIdx}" selected>👤 ${escXml(mySt?.name || ("NV" + (myCcqIdx + 1)))} (Cột của bạn)</option>`;

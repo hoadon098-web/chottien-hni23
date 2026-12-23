@@ -29,6 +29,7 @@ import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js
 import { ensureV67ModalEl } from "../undo-auth-admin/08-is-staff-diff-approved.js";
 import { maybeTriggerStaffCloseNotification } from "../undo-auth-admin/09-gateway-notify-p2.js";
 import { renderTabs } from "./02-render-views.js";
+import { mustEl } from "../core/dom.js";
 
 // ==================== NÚT NỔI [✅ XÁC NHẬN ĐÃ CHỐT TIỀN] CHO NHÂN VIÊN QUẦY ====================
 /** @param {HniDayCalc} c @param {number} slot */
@@ -184,17 +185,17 @@ export function openStaffDiffReasonModal(info) {
       <button type="button" class="btn-green" id="btnStaffDiffReasonOk" disabled>✅ Xác nhận chốt tiền &amp; in phiếu</button>
     </div></div>`);
   bd.classList.add("open");
-  const ta = document.getElementById("staffDiffReasonInput");
-  const errEl = document.getElementById("staffDiffReasonErr");
+  const ta = mustEl("staffDiffReasonInput");
+  const errEl = mustEl("staffDiffReasonErr");
   const kindNow = () => { const r = bd.querySelector('input[name="staffDiffReasonKind"]:checked'); return r ? r.value : ""; };
-  const okBtn = document.getElementById("btnStaffDiffReasonOk");
+  const okBtn = mustEl("btnStaffDiffReasonOk");
   // nút chỉ sáng khi đã chọn "Chênh lệch tiền lẻ", hoặc chọn "Khác" và đã ghi lý do.
   const isReady = () => { const k = kindNow(); return k === "le" || (k === "khac" && String(ta.value || "").replace(/\s+/g, " ").trim().length >= 3); };
   const syncOk = () => { okBtn.disabled = !isReady(); okBtn.title = okBtn.disabled ? "Chọn lý do (nếu chọn Khác thì ghi rõ lý do) để bật nút" : ""; };
   ta.addEventListener("input", syncOk);
   const paint = () => {
     const k = kindNow();
-    bd.querySelectorAll(".sdr-opt").forEach(l => { const on = l.querySelector("input").checked; l.style.borderColor = on ? "#16a34a" : "#cbd5e1"; l.style.background = on ? "#f0fdf4" : "#fff"; });
+    bd.querySelectorAll(".sdr-opt").forEach(l => { const on = !!l.querySelector("input")?.checked; l.style.borderColor = on ? "#16a34a" : "#cbd5e1"; l.style.background = on ? "#f0fdf4" : "#fff"; });
     ta.hidden = k !== "khac";
     errEl.textContent = "";
     if (k === "khac") setTimeout(() => { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { swallow(e, "03-confirm-receipt-fab:286"); } }, 30);
@@ -202,7 +203,7 @@ export function openStaffDiffReasonModal(info) {
   };
   bd.querySelectorAll('input[name="staffDiffReasonKind"]').forEach(r => r.addEventListener("change", paint));
   paint();
-  document.getElementById("btnStaffDiffReasonOk").onclick = () => {
+  okBtn.onclick = () => {
     const k = kindNow();
     if (!k) { errEl.textContent = "Hãy chọn 1 lý do chênh lệch rồi mới xác nhận."; return; }
     let reason = LE;
@@ -367,10 +368,10 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
     }
     endStaffSession("confirmed", endNote);
   };
-  /** @param {KeyboardEvent} [e] */
+  /** @param {KeyboardEvent} e */
   const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); finish(false); } };
-  bd.querySelector("#btnAskPrintNo").onclick = () => finish(false);
-  bd.querySelector("#btnAskPrintYes").onclick = async () => {
+  mustEl("btnAskPrintNo").onclick = () => finish(false);
+  const printConfirmed = async () => {
     bd.classList.remove("open");
     // hộp hỏi đã đóng -> gỡ phím Esc của hộp này (trước đây Esc khi đang ở phiếu / cảnh báo làm kết thúc phiên luôn)
     document.removeEventListener("keydown", onKey, true);
@@ -387,8 +388,9 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
     } catch (e) { console.error(e); }
     finish(false);
   };
+  mustEl("btnAskPrintYes").onclick = printConfirmed;
   document.addEventListener("keydown", onKey, true);
-  if (printNow) { bd.querySelector("#btnAskPrintYes").onclick(); return; }
+  if (printNow) { printConfirmed(); return; }
   bd.classList.add("open");
   setTimeout(() => { const y = bd.querySelector("#btnAskPrintYes"); if (y) y.focus(); }, 50);
 }

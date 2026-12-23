@@ -15,7 +15,7 @@ import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, cloudUser, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs } from "../state/cloud-sync.js";
+import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, cloudUser, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs, needDb, needUser } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
 import { cloudServerRole, managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
@@ -57,7 +57,7 @@ export function uploadConflictRecordToCloud(rec) {
   if (!sid || !/^[a-z0-9_]{6,40}$/.test(String(rec.id || ""))) return null;
   /** @type {Record<string, unknown>} */
   const node = {
-    at: getCloudServerTimestamp(), by: String(cloudUser.email || ""), dk: String(rec.dk),
+    at: getCloudServerTimestamp(), by: String(needUser().email || ""), dk: String(rec.dk),
     reason: String(rec.reason || "").slice(0, 300), kind: rec.kind === "conflict" ? "conflict" : "backup", clientId: CLOUD_CLIENT_ID
   };
   if (Array.isArray(rec.cells) && rec.cells.length) node.cells = packDayCells(rec.cells);
@@ -65,7 +65,7 @@ export function uploadConflictRecordToCloud(rec) {
     const dayStr = JSON.stringify(rec.day);
     if (dayStr.length <= 490000) node.day = dayStr;
   }
-  return fbDb.ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).set(node).catch((err) => console.warn("Không gửi được bản xung đột lên Cloud:", err));
+  return needDb().ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).set(node).catch((err) => console.warn("Không gửi được bản xung đột lên Cloud:", err));
 }
 
 // Gọi ngay sau khi 1 bản ghi được lưu trên máy (saveCloudConflictBackup / recordDayCellConflicts).
@@ -77,7 +77,7 @@ export function afterConflictRecordSaved(rec) {
   updateConflictBadge();
   if (!rec || managerPreviewStaffMode) return;
   if (rec.kind === "conflict") {
-    showQuickToast(`⚠️ Ngày ${dayLabel(rec.mk, rec.dk)}: máy khác cũng vừa sửa ${rec.cells.length} ô ra số khác — đang giữ số của máy này. Bấm nút ⚠️ Xung đột để xem và chọn số đúng.`);
+    showQuickToast(`⚠️ Ngày ${dayLabel(rec.mk, rec.dk)}: máy khác cũng vừa sửa ${(rec.cells || []).length} ô ra số khác — đang giữ số của máy này. Bấm nút ⚠️ Xung đột để xem và chọn số đúng.`);
   } else if (isManagerLike()) {
     showQuickToast(`⛑️ Ngày ${dayLabel(rec.mk, rec.dk)}: đã cất bản của máy này (${String(rec.reason || "").slice(0, 80)}). Xem ở nút ⚠️ Xung đột.`);
   }
@@ -168,7 +168,7 @@ export async function loadCloudConflictRecords() {
   const out = [];
   for (const k of [mk, prev]) {
     try {
-      const snap = await fbDb.ref(`stores/${sid}/conflicts/${k}`).limitToLast(40).once("value");
+      const snap = await needDb().ref(`stores/${sid}/conflicts/${k}`).limitToLast(40).once("value");
       const val = snap.val() || {};
       for (const [id, n] of Object.entries(val)) {
         if (!n || typeof n !== "object") continue;
@@ -195,8 +195,8 @@ export function appendDayHistoryEntry(mk, dk, changes, kind) {
   if (!canUseCloud() || !Array.isArray(changes) || !changes.length) return null;
   if (!isValidMonthKey(mk) || !isValidDayKey(String(dk))) return null;
   const sid = storeIdNow();
-  const ref = fbDb.ref(`stores/${sid}/history/${mk}/${dk}`);
-  const entry = { at: getCloudServerTimestamp(), by: String(cloudUser.email || ""), kind: String(kind || "ql").slice(0, 12), n: changes.length, changes: packDayCells(changes), clientId: CLOUD_CLIENT_ID };
+  const ref = needDb().ref(`stores/${sid}/history/${mk}/${dk}`);
+  const entry = { at: getCloudServerTimestamp(), by: String(needUser().email || ""), kind: String(kind || "ql").slice(0, 12), n: changes.length, changes: packDayCells(changes), clientId: CLOUD_CLIENT_ID };
   return ref.push(entry).then(() => {
     if (isManagerLike()) return pruneDayHistory(ref);
     return null;
@@ -327,7 +327,7 @@ async function listStoreBranchMonthKeys(storeId, branch) {
     } catch (e) { swallow(e, "12-conflict-history:268"); }
   }
   try {
-    const snap = await fbDb.ref(`stores/${storeId}/${branch}`).once("value");
+    const snap = await needDb().ref(`stores/${storeId}/${branch}`).once("value");
     const val = snap && snap.val ? snap.val() : null;
     return (val && typeof val === "object") ? Object.keys(val).filter(isValidMonthKey).sort() : [];
   } catch { return []; }
@@ -342,7 +342,7 @@ async function deleteBranchAgedMonthLeaves(storeId, branch, agedMonths, cutoffMs
   if (!agedMonths.length) return 0;
   const cutoffMs = Number(cutoffMsOpt) || 0;
   let removed = 0;
-  const rootRef = fbDb.ref(`stores/${storeId}/${branch}`);
+  const rootRef = needDb().ref(`stores/${storeId}/${branch}`);
   for (const mk of agedMonths) {
     try {
       const snap = await rootRef.child(mk).once("value");
@@ -412,8 +412,8 @@ export function resetConflictLoaderState() {
   }
 }
 export function ensureConflictRecordsLoaded() {
-  if (!canUseCloud() || !(cloudServerRole === "manager" || cloudServerRole === "region") || !cloudUser.uid || loadedFor.uid === cloudUser.uid) return;
-  loadedFor.uid = cloudUser.uid;
+  if (!canUseCloud() || !(cloudServerRole === "manager" || cloudServerRole === "region") || !needUser().uid || loadedFor.uid === needUser().uid) return;
+  loadedFor.uid = needUser().uid;
   if (loadedFor.timer) clearTimeout(loadedFor.timer);
   loadedFor.timer = setTimeout(() => {
     loadedFor.timer = 0;

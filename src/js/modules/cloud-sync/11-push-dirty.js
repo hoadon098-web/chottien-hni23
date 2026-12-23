@@ -150,7 +150,7 @@ export function collectCloudDirtyWork() {
       checkMeta(mk, m);
     });
   } else {
-    candidateKeys.forEach(k => {
+    (candidateKeys || []).forEach(k => {
       const dm = k.match(/^(\d{4}-\d{2})\/day\/(\d+)$/);
       if (dm) { checkDay(dm[1], db[dm[1]], dm[2]); return; }
       const mm = k.match(/^(\d{4}-\d{2})\/meta$/);
@@ -266,8 +266,7 @@ export async function pushDirtyChangesToCloud(silent) {
   const uncommittedPruneMonths = new Set();
   /** @param {string} dKey @param {string} pth */
   const addCommittedStaffPath = (dKey, pth) => {
-    if (!committedStaffPaths.has(dKey)) committedStaffPaths.set(dKey, new Set());
-    committedStaffPaths.get(dKey).add(pth);
+    committedStaffPaths.set(dKey, (committedStaffPaths.get(dKey) || new Set()).add(pth));
   };
 
   try {
@@ -279,7 +278,7 @@ export async function pushDirtyChangesToCloud(silent) {
     const batchDayItems = [];
     /** @type {CloudDirtyDayItem[]} */
     const batchDeletedDayItems = [];
-    /** @type {Record<string, unknown>} */
+    /** @type {CloudPushCtx["syncedProjMetas"]} */
     const syncedProjMetas = {};
     /** @type {Record<string, Record<string, HniDay>>} */
     const syncedProjDays = {};
@@ -292,6 +291,7 @@ export async function pushDirtyChangesToCloud(silent) {
     const allowForceBatch = !staffOnlyWrite;
     // Ngữ cảnh dùng chung của lượt đẩy này cho các hàm con (gửi gộp, từng tháng, từng ngày NV / Quản lý):
     // getter/setter đọc & ghi thẳng vào biến cục bộ bên trên, nên mọi hàm con thấy cùng 1 trạng thái của lượt đẩy.
+    /** @type {CloudPushCtx} */
     const pushCtx = {
       get storeId() { return storeId; },
       get who() { return who; },
@@ -350,7 +350,7 @@ export async function pushDirtyChangesToCloud(silent) {
       }
     }
     if (deferredPostProjCleanups.length) {
-      /** @type {number} */
+      /** @type {number | null} */
       let rmTid = null;
       const cleanupTimeoutMs = (cloudConnected && (typeof navigator === "undefined" || navigator.onLine !== false)) ? 5000 : 1500;
       await Promise.race([
@@ -407,8 +407,7 @@ export async function pushDirtyChangesToCloud(silent) {
       scheduleCloudDirtySync();
     }
     updateCloudStatusUI(permStatusMsg || undefined);
-    /** @type {Function} */
-    const doneResolve = resolvePushPromise;
+    const doneResolve = /** @type {(() => void) | null} */ (resolvePushPromise);
     setCloudPushPromise(null);
     if (doneResolve) doneResolve();
   }

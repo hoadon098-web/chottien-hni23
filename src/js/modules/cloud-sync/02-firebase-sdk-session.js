@@ -10,7 +10,7 @@ import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, cloudUser, fbApp, 
 import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
 import { isReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
 import { getGatewayPublicConfig } from "../undo-auth-admin/09-gateway-notify.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
 
 /**
  * @param {string} rawText
@@ -94,7 +94,7 @@ export function getCloudAppCheckSiteKey(cfgOpt) {
 /**
  * V22.5: Firebase đã bắt buộc (Enforce) App Check chưa. Chưa thì kết nối dữ liệu trước, xin mã App Check ở nền:
  * thư viện Firebase chờ mã (tối đa 60 giây) mới mở kết nối nếu App Check được bật trước khi kết nối.
- * @param {CloudConfig | null} [cfgOpt]
+ * @param {CloudConfig | null} cfgOpt
  */
 export function isAppCheckEnforced(cfgOpt) {
   return !!(cfgOpt && cfgOpt.appCheckEnforced && getCloudAppCheckSiteKey(cfgOpt));
@@ -102,14 +102,14 @@ export function isAppCheckEnforced(cfgOpt) {
 
 /**
  * @param {CloudConfig} cfgOpt
- * @param {{ withAppCheck?: boolean }} [opts]
+ * @param {{ withAppCheck?: boolean }} opts
  */
 export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
   const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VER}`;
   const needAppCheck = !!(opts && opts.withAppCheck && getCloudAppCheckSiteKey(cfgOpt));
-  const coreReady = !!(firebaseSdk() && typeof firebaseSdk().initializeApp === "function"
-    && typeof firebaseSdk().auth === "function"
-    && typeof firebaseSdk().database === "function");
+  const coreReady = !!(firebaseSdk() && typeof needSdk().initializeApp === "function"
+    && typeof needSdk().auth === "function"
+    && typeof needSdk().database === "function");
   if (!coreReady) {
     // Không chặn sớm khi mất mạng — bản Web có Service Worker (sw.js) sẽ nạp Firebase SDK từ bộ nhớ đệm để vẫn mở được Offline
     if (!fbSdkPromise) {
@@ -117,12 +117,12 @@ export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
         // TẢI SONG SONG các file SDK (app -> auth -> database).
         // Thẻ <script async=false> chèn cùng lúc vẫn CHẠY đúng thứ tự chèn, nên app luôn chạy trước auth / database.
         const need = [];
-        if (!firebaseSdk() || typeof firebaseSdk().initializeApp !== "function") need.push(`${base}/firebase-app-compat.js`);
-        if (!firebaseSdk() || typeof firebaseSdk().auth !== "function") need.push(`${base}/firebase-auth-compat.js`);
-        if (!firebaseSdk() || typeof firebaseSdk().database !== "function") need.push(`${base}/firebase-database-compat.js`);
+        if (!firebaseSdk() || typeof needSdk().initializeApp !== "function") need.push(`${base}/firebase-app-compat.js`);
+        if (!firebaseSdk() || typeof needSdk().auth !== "function") need.push(`${base}/firebase-auth-compat.js`);
+        if (!firebaseSdk() || typeof needSdk().database !== "function") need.push(`${base}/firebase-database-compat.js`);
         need.forEach(u => runtimeLoadedScripts.delete(u));
         await Promise.all(need.map(u => loadScriptOnce(u)));
-        if (!firebaseSdk() || typeof firebaseSdk().auth !== "function" || typeof firebaseSdk().database !== "function") {
+        if (!firebaseSdk() || typeof needSdk().auth !== "function" || typeof needSdk().database !== "function") {
           throw new Error("Thư viện Firebase SDK chưa khởi tạo đầy đủ. Vui lòng bấm Ctrl + F5 để tải lại trang.");
         }
       })().catch(err => {
@@ -132,7 +132,7 @@ export async function ensureFirebaseSDKLoaded(cfgOpt, opts) {
     }
     await fbSdkPromise;
   }
-  if (needAppCheck && (!firebaseSdk() || typeof firebaseSdk().appCheck !== "function")) {
+  if (needAppCheck && (!firebaseSdk() || typeof needSdk().appCheck !== "function")) {
     const acUrl = `${base}/firebase-app-check-compat.js`;
     try { await loadScriptOnce(acUrl); } catch (e) { console.warn("App Check SDK không tải được (bỏ qua):", e); }
   }
@@ -159,7 +159,7 @@ export async function activateAppCheckOnInstance(cfgOpt) {
       const ac = fbApp.appCheck();
       // V21.0: mặc định dùng Fraud Defense (reCAPTCHA Enterprise) vì Firebase đã ngừng nhận khóa reCAPTCHA v3 mới.
       // Khóa v3 cũ vẫn dùng được khi đặt appCheckProvider = "v3" trong cấu hình Cloud.
-      const acNs = firebaseSdk() && firebaseSdk().appCheck;
+      const acNs = firebaseSdk() && needSdk().appCheck;
       const wantV3 = String((cfg && cfg.appCheckProvider) || "").trim().toLowerCase() === "v3";
       if (acNs && !wantV3 && typeof acNs.ReCaptchaEnterpriseProvider === "function") {
         ac.activate(new acNs.ReCaptchaEnterpriseProvider(siteKey), true);
@@ -184,7 +184,7 @@ export async function getFirebaseAppCheckToken(forceRefresh) {
   const cfg = getSavedCloudConfig();
   const siteKey = getCloudAppCheckSiteKey(cfg);
   if (!siteKey) return "";
-  /** @type {number} */
+  /** @type {number | null} */
   let tid = null;
   try {
     if (fbApp && cloudAppCheckActivatedKey !== `${fbApp.name}|${siteKey}`) {
@@ -228,8 +228,8 @@ export function setCloudSharedMachinePref(on) {
  * @param {boolean} [preferSession]
  */
 export async function applySafeFirebasePersistence(preferSession) {
-  if (!fbAuth || !firebaseSdk() || !firebaseSdk().auth || !firebaseSdk().auth.Auth) return "";
-  const P = firebaseSdk().auth.Auth.Persistence;
+  if (!fbAuth || !firebaseSdk() || !needSdk().auth || !needSdk().auth.Auth) return "";
+  const P = needSdk().auth.Auth.Persistence;
   const wantSession = preferSession === true || isCloudSharedMachinePref();
   const order = wantSession ? ["SESSION", "NONE"] : ["LOCAL", "SESSION", "NONE"];
   for (const mode of order) {
@@ -245,11 +245,11 @@ export async function applySafeFirebasePersistence(preferSession) {
 // tài khoản RIÊNG của 1 nhân viên (gắn cố định 1 cột) → luôn SESSION (đóng tab/trình duyệt = đăng xuất Cloud).
 // Firebase cho đổi persistence khi đang đăng nhập: phiên hiện tại được chuyển từ localStorage sang sessionStorage.
 export async function enforcePersonalStaffSessionPersistence() {
-  if (!fbAuth || !cloudUser || !firebaseSdk() || !firebaseSdk().auth || !firebaseSdk().auth.Auth) return false;
+  if (!fbAuth || !cloudUser || !firebaseSdk() || !needSdk().auth || !needSdk().auth.Auth) return false;
   if (!isPinnedPersonalStaffAccount()) return false;
   if (cloudAuthPersistenceMode === "SESSION" || cloudAuthPersistenceMode === "NONE") return true;
   try {
-    await fbAuth.setPersistence(firebaseSdk().auth.Auth.Persistence.SESSION);
+    await fbAuth.setPersistence(needSdk().auth.Auth.Persistence.SESSION);
     setCloudAuthPersistenceMode("SESSION");
     return true;
   } catch {

@@ -108,7 +108,7 @@ export function parseActs(src) {
   return out;
 }
 
-/** @param {HniActArg} a @param {HTMLElement} el @param {Event} ev @param {HniActSnap | null} [snap] @returns {unknown} */
+/** @param {HniActArg} a @param {HTMLElement} el @param {Event} ev @param {HniActSnap | null} snap @returns {unknown} */
 function argValue(a, el, ev, snap) {
   if (a.arr) return a.arr.map((x) => argValue(x, el, ev, snap));
   if (!a.ref) return a.v;
@@ -147,14 +147,15 @@ function snapEventTarget(t) {
 /** @param {HTMLElement} el @param {HniActEvent} ev */
 function makeActSnapshot(el, ev) {
   const files = (el && el.files) ? Array.from(el.files) : null;
-  const dtFiles = (ev && ev.dataTransfer && ev.dataTransfer.files) ? Array.from(ev.dataTransfer.files) : null;
+  const dt = ev && ev.dataTransfer;
+  const dtFiles = (dt && dt.files) ? Array.from(dt.files) : null;
   const val = el ? el.value : undefined;
   const checked = el ? el.checked : undefined;
-  const dtSnap = (ev && ev.dataTransfer) ? {
+  const dtSnap = dt ? {
     files: dtFiles || [],
-    types: Array.from(ev.dataTransfer.types || []),
-    get dropEffect() { return ev.dataTransfer.dropEffect; },
-    set dropEffect(v) { try { ev.dataTransfer.dropEffect = v; } catch (e) { swallow(e, "ui-actions:141"); } }
+    types: Array.from(dt.types || []),
+    get dropEffect() { return dt.dropEffect; },
+    set dropEffect(v) { try { dt.dropEffect = v; } catch (e) { swallow(e, "ui-actions:141"); } }
   } : undefined;
   const evProxy = ev ? {
     type: ev.type,

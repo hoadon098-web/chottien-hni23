@@ -8,6 +8,11 @@ export let fbApp = null;
  * @param {typeof fbApp} v
  */
 export function setFbApp(v) { return (fbApp = v); }
+/** V23.5: Firebase app đang dùng — gọi khi đã chắc có kết nối; chưa có thì ném lỗi rõ nghĩa (nơi gọi bắt lỗi như mất mạng). @returns {FbApp} */
+export function needApp() {
+  if (!fbApp) throw new Error("Chưa kết nối Cloud (fbApp)");
+  return fbApp;
+}
 
 /** @type {FbAuth | null} */
 export let fbAuth = null;
@@ -15,6 +20,11 @@ export let fbAuth = null;
  * @param {typeof fbAuth} v
  */
 export function setFbAuth(v) { return (fbAuth = v); }
+/** V23.5: phần đăng nhập Firebase đang dùng — gọi khi đã chắc có kết nối; chưa có thì ném lỗi rõ nghĩa (nơi gọi bắt lỗi như mất mạng). @returns {FbAuth} */
+export function needAuth() {
+  if (!fbAuth) throw new Error("Chưa kết nối Cloud (fbAuth)");
+  return fbAuth;
+}
 
 /** @type {FbDatabase | null} */
 export let fbDb = null;
@@ -22,6 +32,11 @@ export let fbDb = null;
  * @param {typeof fbDb} v
  */
 export function setFbDb(v) { return (fbDb = v); }
+/** V23.5: Realtime Database đang dùng — gọi khi đã chắc có kết nối; chưa có thì ném lỗi rõ nghĩa (nơi gọi bắt lỗi như mất mạng). @returns {FbDatabase} */
+export function needDb() {
+  if (!fbDb) throw new Error("Chưa kết nối Cloud (fbDb)");
+  return fbDb;
+}
 
 /** @type {Promise<void> | null} */
 export let fbSdkPromise = null;
@@ -36,6 +51,17 @@ export let cloudUser = null;
  * @param {typeof cloudUser} v
  */
 export function setCloudUser(v) { return (cloudUser = v); }
+/** V23.5: tài khoản đang đăng nhập trong Firebase Auth (đổi mật khẩu, xác thực lại). @returns {FbUser} */
+export function needAuthUser() {
+  const u = needAuth().currentUser;
+  if (!u) throw new Error("Chưa đăng nhập Cloud (currentUser)");
+  return u;
+}
+/** V23.5: tài khoản Cloud đang dùng — gọi khi đã chắc có kết nối; chưa có thì ném lỗi rõ nghĩa (nơi gọi bắt lỗi như mất mạng). @returns {FbUser} */
+export function needUser() {
+  if (!cloudUser) throw new Error("Chưa kết nối Cloud (cloudUser)");
+  return cloudUser;
+}
 
 export let cloudConnected = false;
 /**

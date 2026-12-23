@@ -102,7 +102,7 @@ export function getStaffSlipCardLines(d, key, staffIdx) {
 /** @param {HniDay} d @param {number} staffIdx */
 export function getStaffSlipCkLines(d, staffIdx) {
   const ids = Array.isArray(d.ckClaims) && Array.isArray(d.ckClaims[staffIdx]) ? d.ckClaims[staffIdx] : [];
-  return ids.map(id => findCkItemById(d, id)).filter(Boolean).map(it => ({
+  return ids.map(id => findCkItemById(d, id)).filter(it => !!it).map(it => ({
     text: [it.date, it.ref, it.desc].map(x => String(x || "").trim()).filter(Boolean).join(" • ").slice(0, 110) || "Giao dịch CK",
     amount: Math.round(Number(it.amount) || 0)
   }));

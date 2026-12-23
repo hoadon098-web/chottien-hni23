@@ -22,6 +22,7 @@ import { renderGatewayAndNotifyConfigUI } from "../undo-auth-admin/09-gateway-no
 import { closeCloudActionPwModal, getCloudRoleTagHtml } from "./04-cloud-profile-file.js";
 import { ensureConflictRecordsLoaded, pendingCloudCount, schedulePendingRecheck, trackPendingAge } from "./12-conflict-history.js";
 import { maskEmailForDisplay, refreshCloudGuideTabVisibility, renderCloudSetupLockState, renderCloudSetupSummary, shouldMaskCloudSecrets, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
+import { mustEl } from "../core/dom.js";
 
 /**
  * @param {string} [modeText]
@@ -191,14 +192,14 @@ export function submitCloudActionPw() {
   }
   const waitSec = checkPwRateLimit("staff_pw");
   if (waitSec > 0) {
-    document.getElementById("cloudActionPwErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây!`;
+    mustEl("cloudActionPwErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây!`;
     return;
   }
   const inp = document.getElementById("cloudActionPwInput");
   const entered = inp ? inp.value : "";
   if (!verifyStaffPasswordHash(entered, staffCfg.salt, staffCfg.hash)) {
     const f = recordPwFail("staff_pw");
-    document.getElementById("cloudActionPwErr").textContent = f.locked
+    mustEl("cloudActionPwErr").textContent = f.locked
       ? "🔒 Nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!"
       : `✖ Mật khẩu Quản lý / Nhân sự không đúng (còn ${f.failsLeft} lần thử)!`;
     if (inp) inp.select();
@@ -222,7 +223,7 @@ export function submitCloudActionPw() {
  * @param {string} [storeIdOpt]
  * @param {number} [staleMinOpt]
  */
-export function cloudChipHtml(st, pendingCnt, roleTag, sending, storeIdOpt, staleMinOpt) {
+export function cloudChipHtml(st, pendingCnt, roleTag, sending, storeIdOpt, staleMinOpt = 0) {
   const staleTxt = staleMinOpt > 0 ? ` · ${staleMinOpt} phút` : "";
   const label = st === "ok" ? "Đã đồng bộ" : (st === "off" ? `Mất kết nối${pendingCnt > 0 ? " · chờ gửi " + pendingCnt : ""}${staleTxt}` : (sending ? "Đang gửi…" : (staleMinOpt > 0 ? `Chưa gửi được ${pendingCnt}${staleTxt}` : `Chờ gửi ${pendingCnt}`)));
   const sid = storeIdOpt || getCloudStoreId(getSavedCloudConfig()) || "";

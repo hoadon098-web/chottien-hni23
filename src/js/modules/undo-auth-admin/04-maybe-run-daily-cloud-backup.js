@@ -12,7 +12,7 @@ import { cloudLastSyncedMap, cloudPushInFlight, cloudUser, fbDb } from "../state
 import { cloudPendingDirtyKeys } from "../state/core.js";
 import { cloudBackupDoneDay, cloudBackupRunning, managerPreviewStaffMode, setCloudBackupDoneDay, setCloudBackupRunning } from "../state/undo-auth-admin.js";
 import { backupPayloadSig, localDateKey } from "./04-late-submits-audit-backup.js";
-import { firebaseSdk, isCloudBlockedByStoreSwitch } from "../core/app-globals.js";
+import { firebaseSdk, isCloudBlockedByStoreSwitch, needSdk } from "../core/app-globals.js";
 
 /** @param {boolean} force */
 export async function maybeRunDailyCloudBackup(force) {
@@ -61,7 +61,7 @@ export async function maybeRunDailyCloudBackup(force) {
         }
       } catch (e) { swallow(e, "04-late-submits-audit-backup:380"); }
     }
-    const TS = firebaseSdk().database.ServerValue.TIMESTAMP;
+    const TS = needSdk().database.ServerValue.TIMESTAMP;
     /** @type {Record<string, unknown>} */
     const up = {};
     up[`backups/${today}`] = { payload, createdAt: TS, by: cloudUser.email, size: payload.length, version: getAppVersion() };

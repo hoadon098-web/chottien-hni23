@@ -81,7 +81,7 @@ export function isCloudOfflineUidVerified(storeIdOpt) {
 
 /**
  * @param {boolean} isChecking
- * @param {string} errMsg
+ * @param {string | undefined} errMsg
  */
 export function showCloudLoginGate(isChecking, errMsg) {
   setIsCloudGateUnlocking(false);

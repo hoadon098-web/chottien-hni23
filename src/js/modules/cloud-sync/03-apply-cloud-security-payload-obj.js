@@ -12,7 +12,7 @@ import { closePwModal, invalidateAuthConfigCache } from "../print-export-storage
 import { closeStaffPwModal } from "../print-export-storage/06-staff-password.js";
 import { AUTH_STORAGE_KEY, CLOUD_CLIENT_ID, STAFF_AUTH_STORAGE_KEY, TOROI_PRESETS_STORAGE_KEY } from "../pure/app-keys.js";
 import { hasOwn } from "../pure/data-sanitize.js";
-import { appRenderedOnce, cloudLastSyncedMap, cloudUser, fbDb, setCloudApplyingRemote } from "../state/cloud-sync.js";
+import { appRenderedOnce, cloudLastSyncedMap, cloudUser, fbDb, setCloudApplyingRemote, needDb } from "../state/cloud-sync.js";
 import { saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { applyCloudRoleBodyClass, setReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
@@ -35,7 +35,7 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
   let secReadFailed = false;
   /** @param {unknown[]} v */
   const isEmptyVal = (v) => v === null || v === undefined || (Array.isArray(v) && v.length === 0);
-  const txRes = await fbDb.ref(`stores/${storeId}/${key}`).transaction((remote) => {
+  const txRes = await needDb().ref(`stores/${storeId}/${key}`).transaction((remote) => {
     finalStr = localStr;
     if (!remote || typeof remote.payload !== "string") {
       return { payload: localStr, updatedAt: nowTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
@@ -81,12 +81,13 @@ export function applyCloudSecurityPayloadObj(sec, secKey) {
   if (sec.staffAuth && sec.staffAuth.hash) safeStorageSet(STAFF_AUTH_STORAGE_KEY, JSON.stringify(sec.staffAuth));
   else if (sec.staffAuth === null) lsRemove(STAFF_AUTH_STORAGE_KEY);
   if (typeof sec.lockReportRows === "boolean") setReportRowsLocked(sec.lockReportRows, true);
-  if (secKey === "securityPublic" && sec.toRoiPresets && toroiApi()) {
+  const toroi = toroiApi();
+  if (secKey === "securityPublic" && sec.toRoiPresets && toroi) {
     // nhận mẫu Tờ rơi từ Cloud (máy Quản lý khác vừa lưu)
-    const trp = toroiApi().cleanPresets(sec.toRoiPresets);
+    const trp = toroi.cleanPresets(sec.toRoiPresets);
     if (trp) {
       safeStorageSet(TOROI_PRESETS_STORAGE_KEY, JSON.stringify(trp));
-      toroiApi().post("presets", trp);
+      toroi.post("presets", trp);
     }
   }
   if (secKey === "securityPublic" && hasOwn(sec, "gatewayCfg")) {

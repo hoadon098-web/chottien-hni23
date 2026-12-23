@@ -17,7 +17,7 @@ export function buildHd098FromLines(lines) {
       break;
     }
   }
-  if (hIdx < 0) throw new Error("Không thấy dòng tiêu đề (Mã hàng / Mặt hàng / Tiền có VAT). Hãy nạp đúng file BÁO CÁO DOANH THU THEO LOẠI HÀNG (BCCS2).");
+  if (hIdx < 0 || !col) throw new Error("Không thấy dòng tiêu đề (Mã hàng / Mặt hàng / Tiền có VAT). Hãy nạp đúng file BÁO CÁO DOANH THU THEO LOẠI HÀNG (BCCS2).");
   if (col.qty < 0) throw new Error("Không thấy cột \"Số lượng\" trong báo cáo.");
 
   let period = "";
@@ -33,7 +33,7 @@ export function buildHd098FromLines(lines) {
   }
   if (fromD || toD) period = (fromD && toD && fromD !== toD) ? `${fromD} - ${toD}` : (toD || fromD);
 
-  /** @param {string} [s] */
+  /** @param {string} s */
   const cleanHdrNorm = s => norm(s).replace(/[:\-–—.,;\s]+$/g, "").trim();
 
   let hasDvParent = false;
@@ -43,7 +43,7 @@ export function buildHd098FromLines(lines) {
     if (cleanHdrNorm(r[0]) === "ctv/dl lam dich vu") { hasDvParent = true; break; }
   }
 
-  /** @param {string} [tClean] */
+  /** @param {string} tClean */
   const isKnownSiblingLevel2 = (tClean) => {
     if (!tClean || tClean === "ctv/dl lam dich vu") return false;
     if (tClean.includes("bankplus")) return true;
@@ -77,7 +77,7 @@ export function buildHd098FromLines(lines) {
     }
     return false;
   };
-  /** @param {string[]} [r] @param {string} [first] @param {string} [tClean] */
+  /** @param {string[]} r @param {string} first @param {string} tClean */
   const isStaffBlockBoundaryRow = (r, first, tClean) => {
     if (!r) return true;
     if (first.includes("|") || isBccsPipeHeaderStr(first)) return true;
@@ -91,7 +91,7 @@ export function buildHd098FromLines(lines) {
   const groups = new Map();
   /** @type {string[]} */ const catOrder = [];
   let curCat = "", parent = "";
-  let /** @type {number} */ totalReport = null, dvTotal = 0, dvHasSubtotal = false, dvAllHaveSubtotal = true;
+  let totalReport = /** @type {number | null} */ (null), dvTotal = 0, dvHasSubtotal = false, dvAllHaveSubtotal = true;
   /** @type {number | null} */ let staffTargetAmt = null;
   /** @type {number | null} */
   let dvTargetAmt = null;
@@ -278,8 +278,8 @@ export function scanHd098ItemRows(hx) {
     if (amt === 0) continue;
     const name = stripXmlControlChars(r[hx.col.name]).trim() || code;
     const key = hx.norm(name);
-    if (!hx.groups.has(key)) hx.groups.set(key, { code, name, price, qty: 0, amt: 0, cat: hx.curCat });
-    const g = hx.groups.get(key);
+    let g = hx.groups.get(key);
+    if (!g) hx.groups.set(key, g = { code, name, price, qty: 0, amt: 0, cat: hx.curCat });
     if (!g.price && price) g.price = price;
     g.qty += qty;
     g.amt += amt;

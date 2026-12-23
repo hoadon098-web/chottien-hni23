@@ -2,15 +2,15 @@
   "_comment": "Mốc CSS: số !important và nhóm selector lặp của từng file chỉ được giảm. Cập nhật: node css-guard.mjs --update",
   "files": {
     "base/01-core-layout-lock-table.css": {
-      "important": 10,
+      "important": 9,
       "duplicates": 0
     },
     "base/02-payment-nav-backup-slip.css": {
-      "important": 5,
+      "important": 4,
       "duplicates": 0
     },
     "base/03-toast-sync-upload.css": {
-      "important": 8,
+      "important": 6,
       "duplicates": 0
     },
     "base/04-logo-login-roles.css": {
@@ -18,11 +18,11 @@
       "duplicates": 0
     },
     "base/05-polish-security-slate.css": {
-      "important": 10,
+      "important": 7,
       "duplicates": 0
     },
     "base/06-table-i-sim-dropzone.css": {
-      "important": 1,
+      "important": 0,
       "duplicates": 0
     },
     "base/07-dropzone-print.css": {
@@ -30,7 +30,7 @@
       "duplicates": 0
     },
     "base/08-compact-menu-mobile.css": {
-      "important": 42,
+      "important": 39,
       "duplicates": 9
     },
     "features.css": {
@@ -42,7 +42,7 @@
       "duplicates": 0
     },
     "phone.css": {
-      "important": 4,
+      "important": 3,
       "duplicates": 0
     },
     "sync.css": {
@@ -50,7 +50,7 @@
       "duplicates": 0
     },
     "theme.css": {
-      "important": 31,
+      "important": 28,
       "duplicates": 0
     },
     "utilities.css": {

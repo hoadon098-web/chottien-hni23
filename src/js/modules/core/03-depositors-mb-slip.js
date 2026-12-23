@@ -8,6 +8,7 @@ import { currentMonth, currentTab, currentYear, secCollapseDayKey, secCollapseMe
 import { safeStorageSet } from "./cloud-config.js";
 import { lsGet, swallow } from "./diag.js";
 import { emitSignal } from "./signals.js";
+import { mustEl } from "./dom.js";
 
 export function getCustomDepositors() {
   try {
@@ -52,7 +53,7 @@ export function getAllDepositorsMap() {
 }
 
 export function closeDepositorManagerModal() {
-  document.getElementById("depositorManagerModal").classList.remove("open");
+  mustEl("depositorManagerModal").classList.remove("open");
 }
 
 export function resetDepositorForm() {
@@ -78,19 +79,19 @@ export function resetDepositorForm() {
 export function editCustomDepositor(id) {
   const item = getCustomDepositors().find(x => x.id === id) || (hasOwn(DEPOSITOR_PRESETS, id) ? { ...DEPOSITOR_PRESETS[id] } : null);
   if (!item) return;
-  setTimeout(() => { try { document.getElementById("depFormHeading").scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { swallow(e, "03-depositors-mb-slip:152"); } }, 30);
-  document.getElementById("depEditId").value = item.id;
-  document.getElementById("depInpName").value = item.signName || item.fullNameVN || "";
-  document.getElementById("depInpIdNo").value = item.idNo || "";
-  document.getElementById("depInpDate").value = item.issuedDate || "";
-  document.getElementById("depInpPlace").value = item.placeVN || "Cục trưởng Cục cảnh sát QLHC về TTXH";
-  document.getElementById("depInpPhone").value = item.phone || "";
-  document.getElementById("depInpIssuedBy").value = item.issuedBy || "Bộ Công An";
-  document.getElementById("depInpAddr").value = item.fullAddressVN || DEFAULT_HNI23_FULL_ADDR;
-  document.getElementById("depFormHeading").textContent = `✏️ Đang sửa thông tin: ${item.fullNameVN}`;
-  document.getElementById("btnDepSave").textContent = "💾 Cập nhật thông tin người nộp";
-  document.getElementById("btnDepCancelEdit").style.display = "inline-block";
-  document.getElementById("depInpIdNo").focus();
+  setTimeout(() => { try { mustEl("depFormHeading").scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { swallow(e, "03-depositors-mb-slip:152"); } }, 30);
+  mustEl("depEditId").value = item.id;
+  mustEl("depInpName").value = item.signName || item.fullNameVN || "";
+  mustEl("depInpIdNo").value = item.idNo || "";
+  mustEl("depInpDate").value = item.issuedDate || "";
+  mustEl("depInpPlace").value = item.placeVN || "Cục trưởng Cục cảnh sát QLHC về TTXH";
+  mustEl("depInpPhone").value = item.phone || "";
+  mustEl("depInpIssuedBy").value = item.issuedBy || "Bộ Công An";
+  mustEl("depInpAddr").value = item.fullAddressVN || DEFAULT_HNI23_FULL_ADDR;
+  mustEl("depFormHeading").textContent = `✏️ Đang sửa thông tin: ${item.fullNameVN}`;
+  mustEl("btnDepSave").textContent = "💾 Cập nhật thông tin người nộp";
+  mustEl("btnDepCancelEdit").style.display = "inline-block";
+  mustEl("depInpIdNo").focus();
 }
 export function getSecCollapseState() {
   // mỗi khi sang ngày / tháng / năm khác -> thu nhỏ lại, chỉ mở khi bấm

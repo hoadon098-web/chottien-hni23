@@ -7,7 +7,7 @@ import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { isValidDayKey } from "../pure/data-sanitize.js";
 import { buildMonthClearUpdates, dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry } from "../state/cloud-sync.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { clearAllowPayloadMatchSelfDeletes, clearPendingDirtyMetaMonth, clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud, readPendingPruneMonths, recordSelfDeletedDayNode } from "./01-cloud-config-core.js";
@@ -73,7 +73,7 @@ export function planCloudPushBatch(pushCtx, dirtyMetas, dirtyDays, pendingResetS
  */
 export async function pushBatchUpdatesToCloud(pushCtx) {
   if (Object.keys(pushCtx.batchUpdates).length > 0) {
-    await fbDb.ref(`stores/${pushCtx.storeId}`).update(pushCtx.batchUpdates);
+    await needDb().ref(`stores/${pushCtx.storeId}`).update(pushCtx.batchUpdates);
     pushCtx.batchMetaItems.forEach((item) => {
       cloudLastSyncedMap[item.key] = item.localStr;
       if (getMetaPseudoBase(item.mk)) setMetaPseudoBase(item.mk, null);
@@ -136,7 +136,7 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
  * @param {CloudDirtyMetaItem} item
  */
 export async function pushManagerMetaItemToCloud(pushCtx, item) {
-  const ref = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/meta`);
+  const ref = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/meta`);
   let finalMergedMetaStr = item.localStr;
   let mergedDiffersFromLocal = false;
 
@@ -246,7 +246,7 @@ export async function finalizePendingPrunedMonths(pushCtx, storeId, staffOnlyWri
     if (Array.from(cloudPendingDirtyKeys).some(k => k.startsWith(pfx))) continue;
     if (Array.from(cloudDeniedKeys.keys()).some(k => k.startsWith(pfx) || k === metaKey)) continue;
     if (db?.[pmk]?.days && Object.values(db[pmk].days).some(dayHasUnprunedHeavyDetails)) continue;
-    await fbDb.ref(`stores/${storeId}`).update({
+    await needDb().ref(`stores/${storeId}`).update({
       [`months/${pmk}/dayStaff`]: null,
       [`months/${pmk}/dayShared`]: null
     });

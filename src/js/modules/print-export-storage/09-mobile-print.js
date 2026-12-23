@@ -44,7 +44,7 @@ export function hniOpenInSystemBrowserUrl(env) {
 
 /**
  * @param {{ isIOS: boolean; isAndroid: boolean; isMobile: boolean; inAppName: string; iosStandalone: boolean }} env
- * @param {{ setup: { w: number; h: number; margin: number }; css: string; htmlClass: string; bodyClass: string; bodyHtml: string }} snap
+ * @param {{ setup: { w: number; h: number; margin: number }; css: string; htmlClass: string; bodyClass: string; bodyHtml: string } | null} snap
  */
 export function hniShowMobilePrintHelp(env, snap) {
   if (snap) {

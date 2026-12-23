@@ -39,7 +39,7 @@
     p = { from: "KHAC_" + Date.now(), to: "HNI23", backHome: true };
   }
   var keys = [];
-  for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (isStoreKey(k)) keys.push(k); }
+  for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && isStoreKey(k)) keys.push(k); }
   /** @type {Record<string, unknown>} */
   var data = {};
   keys.forEach(function (k) {

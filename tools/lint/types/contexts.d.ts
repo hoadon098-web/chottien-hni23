@@ -35,7 +35,7 @@ interface HniUnknownStaff {
 interface HniSelectedExtra extends HniUnknownStaff { targetSlot: number; customShortName: string }
 
 /** Khoản tiền vào khi đối chiếu (thêm vị trí ngày liên tục `abs` và đã khớp hay chưa). */
-interface HniReconDep extends HniBankDep { idx?: number; abs?: number; used?: boolean }
+interface HniReconDep extends HniBankDep { idx?: number; abs: number; used?: boolean }
 
 /** Một giấy nộp ngân hàng của tháng (buildBankDepositSlips). */
 interface HniBankSlip { day: number; acc: string; amt: number; fromTarget: boolean; chain: number[]; exp: number; inDay?: boolean }
@@ -110,7 +110,7 @@ interface HniStaffCloseInfo {
 /** Yêu cầu gửi thông báo. */
 interface HniNotifyOpts {
   eventType?: string; title?: string; text?: string; dedupeKey?: string; force?: boolean; meta?: unknown; storeId?: string;
-  sendEodOverride?: boolean;
+  sendEodOverride?: boolean | undefined;
 }
 
 /** Dòng lịch sử cộng / trừ nhanh của một ô. */
@@ -123,7 +123,7 @@ interface HniReconcileMeta { [k: string]: any }
 interface HniSharedDraft { text: string; fileName: string; by: string; bySlot: number }
 
 /** Một kết quả tìm kiếm cả tháng. */
-interface HniSearchRow { day: number; cat?: string; text?: string; amount?: number; [k: string]: any }
+interface HniSearchRow { day: number; cat?: string; text?: string; amount?: number | null; [k: string]: any }
 
 /** Giá trị đang hiển thị trên máy, dùng để làm sạch bản HTML mang đi. */
 interface HniPortableSnap { [k: string]: any }
@@ -147,7 +147,7 @@ interface HniDayViewCtx {
   mgrDisAttr: string;
   realM: HniMonth;
   staffDateRestr: { allowed: boolean; code: string; msg: string; };
-  staffEditBlk: { code: string; msg: string; };
+  staffEditBlk: { code: string; msg: string; } | null;
   staffPinned: boolean;
   staffReadOnly: boolean;
   staffSoftLocked: boolean;
@@ -164,7 +164,7 @@ interface HniDayTableCtx {
   bmOutsideRows: HniMoneyRow[];
   bmVisibleDetailRows: HniMoneyRow[];
   bmZeroToggleHtml: string;
-  buildCalcInputHtml: (key?: string, idx?: number) => string;
+  buildCalcInputHtml: (key: string, idx: number) => string;
   cardPendAdj: number[];
   cardPendCount: number;
   dv: HniDayViewCtx;
@@ -213,7 +213,7 @@ interface HniXlsxSheetsCtx {
 /** Làm sạch bản HTML mang đi trước khi lưu ra file. */
 interface HniPortableCloneCtx {
   clone: HTMLElement;
-  q: (sel?: string) => HTMLInputElement;
+  q: (sel: string) => HTMLInputElement | null;
   snap: HniPortableSnap;
   setVal: (sel: string, v: string) => void;
   setDisp: (sel: string, d: string) => void;
@@ -236,15 +236,15 @@ interface HniMonthSearchCtx {
 /** Trạng thái khi quét các dòng Hóa đơn 098. */
 interface HniHd098ScanCtx {
   catOrder: string[];
-  cleanHdrNorm: (s?: string) => string;
+  cleanHdrNorm: (s: string) => string;
   col: { code: number; name: number; qty: number; price: number; amt: number; };
   evalTargetReturn: (hdrIdx: number, nextIsSubCat: boolean, targetAmt: number) => boolean;
   groups: Map<string, HniHd098Row>;
   hIdx: number;
   hasDvParent: boolean;
-  isKnownSiblingLevel2: (tClean?: string) => boolean;
-  isStaffBlockBoundaryRow: (r?: string[], first?: string, tClean?: string) => boolean;
-  norm: (s?: string) => string;
+  isKnownSiblingLevel2: (tClean: string) => boolean;
+  isStaffBlockBoundaryRow: (r: string[], first: string, tClean: string) => boolean;
+  norm: (s: string) => string;
   resetDvBlock: () => void;
   rowsArr: string[][];
   curCat: string;
@@ -252,18 +252,18 @@ interface HniHd098ScanCtx {
   dvHasSubtotal: boolean;
   dvSeenAmt: number;
   dvSeenItems: number;
-  dvSubcatHasNumAmt: boolean;
-  dvTargetAmt: number;
+  dvSubcatHasNumAmt: boolean | null;
+  dvTargetAmt: number | null;
   dvTotal: number;
   parent: string;
-  staffTargetAmt: number;
-  totalReport: number;
+  staffTargetAmt: number | null;
+  totalReport: number | null;
 }
 
 /** Ghép chữ chi tiết của một khoản thẻ. */
 interface HniCardDetailCtx {
   amtCol: number;
-  cleanCell: (ci?: number, cap?: number) => string;
+  cleanCell: (ci: number, cap?: number) => string;
   cols: string[];
   compactSieuThi: (raw?: string) => string;
   effHdCaTheCol: number;
@@ -286,10 +286,10 @@ interface HniImportCtx {
   d: HniDay;
   finalSums: Record<string, number[]>;
   isStaffMode: boolean;
-  allowedSlotSet: Set<number>;
-  shouldUpdateSlot: (sIdx?: number) => boolean;
+  allowedSlotSet: Set<number> | null;
+  shouldUpdateSlot: (sIdx: number) => boolean;
   appliedSlotIndices: number[];
-  clearCalcLogsForKeys: (keys?: string[]) => void;
+  clearCalcLogsForKeys: (keys: string[]) => void;
   reconcileMeta: HniReconcileMeta | null;
   selectedExtras: HniSelectedExtra[];
   ccqListInPayload: HniCcqItem[];
@@ -300,7 +300,7 @@ interface HniCardLineCtx {
   cardHeaderExtraExcl: Set<number>;
   chiColIdx: number;
   chiFeeColIdx: number;
-  findCardRuleWithCol: (cols: string[], line?: string) => { rule: { key: string; label: string; keywords: string[]; }; ruleColIdx: number; };
+  findCardRuleWithCol: (cols: string[], line?: string) => { rule: { key: string; label: string; keywords: string[]; } | null; ruleColIdx: number; };
   hdCaTheColIdx: number;
   headerRowIdx: number;
   khachHangColIdx: number;
@@ -355,7 +355,7 @@ interface HniExtraSumsCtx {
   m: HniMonth;
   replacedTempLog: string[];
   selectedExtras: HniSelectedExtra[];
-  shouldUpdateSlot: (sIdx?: number) => boolean;
+  shouldUpdateSlot: (sIdx: number) => boolean;
   type: string;
   totalImportedRows: number;
 }
@@ -373,7 +373,7 @@ interface HniReportCtx {
   knownMatchedRows: number;
   knownCardItems: HniCardItem[];
   cardPoolItems: HniCardPoolItem[];
-  fileReportedTotal: number;
+  fileReportedTotal: number | null;
   hasBankInFile: boolean;
 }
 
@@ -388,7 +388,7 @@ interface HniImportPayload {
   knownCardItems: HniCardItem[];
   cardPoolItems: HniCardPoolItem[];
   knownCcqItems: HniCcqItem[];
-  fileReportedTotal: number;
+  fileReportedTotal: number | null;
   hasBankInFile: boolean;
   sharedReportDraft: HniSharedDraft | null;
   hd098Lines: string[] | null;
@@ -423,7 +423,7 @@ interface HniTodoItem { id: string; lv: string; ico: string; title: string; sub:
 
 /** Cách khóa sổ một ngày. */
 interface HniDayLockOpts {
-  skipPreLockGuard?: boolean; preLockWarnCount?: number; reopenPreLockGuard?: boolean; trigger?: string; sendEodOverride?: boolean;
+  skipPreLockGuard?: boolean; preLockWarnCount?: number; reopenPreLockGuard?: boolean; trigger?: string; sendEodOverride?: boolean | undefined;
 }
 
 /** Báo cáo đang mở để nạp (uploadContext). */
@@ -433,7 +433,7 @@ interface HniUploadContext {
 
 /** Bản ghi hoàn tác / làm lại. */
 interface HniUndoEntry {
-  scope: string; dayNum: number; at: number; mk: string; month: number; year: number; tab: string; snapshotJson: string;
+  scope: string; dayNum: number | null; at: number; mk: string; month: number; year: number; tab: string; snapshotJson: string;
   label?: string; focusFid?: string | null; [k: string]: any;
 }
 

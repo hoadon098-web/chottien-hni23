@@ -5,7 +5,7 @@ import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, sha256Hex } from "../pure/password-hash.js";
-import { cloudUser, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { cloudUser, fbAuth, fbDb, needAuth, needDb, needUser, needAuthUser } from "../state/cloud-sync.js";
 import { acctWatchKickRef, acctWatchRoleRef, sessionLoginPwForAlias, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/undo-auth-admin.js";
 import { aliasLoginBaseName, cleanUsername, displayLoginName, loginAliasKey, normalizeLoginId, PENDING_ALIAS_KEY_STORAGE, readPendingAliasKeyMap, showMgrSessionChip } from "./02-display-login-name.js";
 import { stopActiveDevicesWatcher } from "./03-device-presence.js";
@@ -15,7 +15,8 @@ import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { stopNotifyQueueWatcher } from "./09-gateway-notify-p2.js";
 import { getGatewayPublicConfig, normalizeGatewayUrl } from "./09-gateway-notify.js";
-import { firebaseSdk } from "../core/app-globals.js";
+import { firebaseSdk, needSdk } from "../core/app-globals.js";
+import { mustEl } from "../core/dom.js";
 
 /** @param {string[]} emails @param {boolean} [skipSync] */
 export function saveManagerEmailsList(emails, skipSync) {
@@ -39,7 +40,7 @@ export function loginAliasHashKey(u, storeIdOpt) {
 // V16.0 (L1): khóa tra cứu tên đăng nhập của TK "mã tạm" gắn với MẬT KHẨU (p_ = băm kéo giãn tên + mật khẩu + mã kho).
 // Người lạ chỉ biết tên đăng nhập thì KHÔNG tra được email nữa. Khóa cũ (h_ / tên thường) chỉ còn để chuyển tiếp:
 // đăng nhập thành công bằng khóa cũ thì app tự ghi khóa p_ mới và xóa khóa cũ.
-/** @param {string} u @param {string} pw @param {string} [storeIdOpt] */
+/** @param {string} u @param {string} pw @param {string} storeIdOpt */
 export function loginAliasPwKey(u, pw, storeIdOpt) {
   const cleanU = loginAliasKey(u);
   if (!cleanU || !pw) return "";
@@ -93,7 +94,7 @@ export function loginGatewayBase(cfg) {
   return gwBase && (!gwBase.startsWith("/") || hasHttpOrigin) ? gwBase : "";
 }
 // V23.0: 1 yêu cầu dò mọi kiểu khóa. Gateway bản cũ chỉ hiểu khóa đầu thì hỏi các khóa còn lại cùng lúc (trước đây 3 lượt nối đuôi).
-/** @param {string} gwBase @param {string} storeId @param {{ key: string, legacy: boolean }[]} candidates @param {string} [loginKey] */
+/** @param {string} gwBase @param {string} storeId @param {{ key: string, legacy: boolean }[]} candidates @param {string} loginKey */
 async function findAliasViaGateway(gwBase, storeId, candidates, loginKey) {
   const [first, ...rest] = candidates;
   if (!first) return null;
@@ -137,7 +138,7 @@ export async function resolveLoginEmail(v, pw) {
   return { email: normalizeLoginId(u), legacyKeys: [], aliasUnchecked: true };
 }
 // Ghi khóa tra cứu p_ của CHÍNH MÌNH (Rules chỉ cho trỏ về email của người đang đăng nhập) và xóa các khóa cũ.
-/** @param {string} username @param {string} pw @param {string[]} [removeKeys] */
+/** @param {string} username @param {string} pw @param {string[]} removeKeys */
 export async function writeOwnLoginAlias(username, pw, removeKeys) {
   const cu = (fbAuth && fbAuth.currentUser) || cloudUser;
   if (!fbDb || !cu || !cu.email) return false;
@@ -145,13 +146,13 @@ export async function writeOwnLoginAlias(username, pw, removeKeys) {
   const email = String(cu.email).toLowerCase();
   const pKey = loginAliasPwKey(username, pw, storeId);
   if (!pKey || !/@hni23\.local$/.test(email)) return false;
-  await fbDb.ref(`stores/${storeId}/loginAlias/${pKey}`).set({ email, at: firebaseSdk().database.ServerValue.TIMESTAMP });
+  await fbDb.ref(`stores/${storeId}/loginAlias/${pKey}`).set({ email, at: needSdk().database.ServerValue.TIMESTAMP });
   for (const k of (removeKeys || [])) {
     if (k && k !== pKey) { try { await fbDb.ref(`stores/${storeId}/loginAlias/${k}`).remove(); } catch (e) { swallow(e, "02-roles-login-session:180"); } }
   }
   return true;
 }
-/** @param {string} [storeIdOpt] @param {string} [uidOpt] */
+/** @param {string} storeIdOpt @param {string | null | undefined} uidOpt */
 function pendingAliasScope(storeIdOpt, uidOpt) {
   const sid = String(storeIdOpt || (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function" ? getCloudStoreId(getSavedCloudConfig()) : "HNI23") || "HNI23").trim().toUpperCase() || "HNI23";
   const uid = String(uidOpt || (fbAuth && fbAuth.currentUser && fbAuth.currentUser.uid) || (cloudUser && cloudUser.uid) || "").trim();
@@ -167,7 +168,7 @@ export function savePendingAliasKeyForForceChange(storeIdOpt, uidOpt, aliasKey) 
     sessionStorage.setItem(PENDING_ALIAS_KEY_STORAGE, JSON.stringify(map));
   } catch (e) { swallow(e, "02-roles-login-session:204"); }
 }
-/** @param {string} [storeIdOpt] @param {string} [uidOpt] */
+/** @param {string} storeIdOpt @param {string | null | undefined} uidOpt */
 export function readPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
   try {
     const scope = pendingAliasScope(storeIdOpt, uidOpt);
@@ -176,12 +177,12 @@ export function readPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
     return /^p_[0-9a-f]{40}$/.test(val) ? val : "";
   } catch { return ""; }
 }
-/** @param {string} [storeIdOpt] @param {string} [uidOpt] */
+/** @param {string} [storeIdOpt] @param {string | null} [uidOpt] */
 export function clearPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
   try {
     if (typeof sessionStorage === "undefined") return;
     if (uidOpt) {
-      const scope = pendingAliasScope(storeIdOpt, uidOpt);
+      const scope = pendingAliasScope(storeIdOpt || "", uidOpt);
       if (!scope) return;
       const map = readPendingAliasKeyMap();
       if (Object.prototype.hasOwnProperty.call(map, scope)) {
@@ -195,7 +196,7 @@ export function clearPendingAliasKeyForForceChange(storeIdOpt, uidOpt) {
   } catch (e) { swallow(e, "02-roles-login-session:229"); }
 }
 // Sau khi TK mã tạm đổi mật khẩu: ghi khóa p_ theo mật khẩu mới, xóa khóa theo mật khẩu cũ (kể cả sau F5).
-/** @param {string} newPw @param {string} [oldPwOpt] */
+/** @param {string} newPw @param {string} oldPwOpt */
 export async function refreshOwnLoginAliasAfterPwChange(newPw, oldPwOpt) {
   try {
     const cu = (fbAuth && fbAuth.currentUser) || cloudUser;
@@ -243,8 +244,8 @@ export async function regionRewriteLoginAliasForNewPw(storeId, username, newPw) 
   const up = {};
   found.keys.forEach(k => { up[k] = null; });
   const pKey = loginAliasPwKey(username, newPw, storeId);
-  up[pKey] = { email: found.latestEmail, at: firebaseSdk().database.ServerValue.TIMESTAMP };
-  await fbDb.ref(`stores/${storeId}/loginAlias`).update(up);
+  up[pKey] = { email: found.latestEmail, at: needSdk().database.ServerValue.TIMESTAMP };
+  await needDb().ref(`stores/${storeId}/loginAlias`).update(up);
   return true;
 }
 export function clearSessionLoginPwForAlias() {
@@ -265,7 +266,7 @@ export async function signInWithLoginId(v, pw) {
   const idKey = s.indexOf("@") >= 0 ? "" : loginAliasHashKey(s);
   if (idKey && readDirectLoginIds().includes(idKey)) {
     try {
-      const direct = await fbAuth.signInWithEmailAndPassword(normalizeLoginId(s), pw);
+      const direct = await needAuth().signInWithEmailAndPassword(normalizeLoginId(s), pw);
       setSessionLoginPwForAlias(pw);
       return direct;
     } catch (err) {
@@ -276,14 +277,14 @@ export async function signInWithLoginId(v, pw) {
   const first = res.email;
   let cred;
   try {
-    cred = await fbAuth.signInWithEmailAndPassword(first, pw);
+    cred = await needAuth().signInWithEmailAndPassword(first, pw);
   } catch (err) {
     const code = err && err.code ? String(err.code) : "";
     const notFound = code === "auth/invalid-credential" || code === "auth/user-not-found" || code === "auth/wrong-password" || code === "auth/invalid-login-credentials";
     const legacy = normalizeLoginId(s, LEGACY_LOGIN_DOMAIN);
     if (!notFound || s.indexOf("@") >= 0 || !legacy || !first.toLowerCase().endsWith("@" + LOGIN_DOMAIN)) throw err; // có mã tạm (alias) thì không thử tài khoản cũ
     try {
-      const legacyCred = await fbAuth.signInWithEmailAndPassword(legacy, pw);
+      const legacyCred = await needAuth().signInWithEmailAndPassword(legacy, pw);
       setSessionLoginPwForAlias(pw);
       return legacyCred;
     } catch {
@@ -343,18 +344,18 @@ export function showForceChangePwModal() {
 export async function submitForceChangePw() {
   const a = document.getElementById("fcpNew")?.value || "";
   const b = document.getElementById("fcpNew2")?.value || "";
-  const err = document.getElementById("fcpErr");
+  const err = mustEl("fcpErr");
   if (a.length < MIN_CLOUD_PW_LEN) { err.textContent = `Mật khẩu tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`; return; }
   if (a !== b) { err.textContent = "Hai lần nhập không khớp."; return; }
   err.textContent = "⏳ Đang lưu...";
   try {
     const oldPw = sessionLoginPwForAlias;
-    await fbAuth.currentUser.updatePassword(a);
+    await needAuthUser().updatePassword(a);
     await refreshOwnLoginAliasAfterPwChange(a, oldPw);
     clearSessionLoginPwForAlias();
     const storeId = getCloudStoreId(getSavedCloudConfig());
-    await fbDb.ref(`stores/${storeId}/mustChangePw/${cloudUser.uid}`).remove();
-    try { auditLog("Đổi mật khẩu sau mã tạm", displayLoginName(cloudUser.email)); } catch (e) { swallow(e, "02-roles-login-session:404"); }
+    await needDb().ref(`stores/${storeId}/mustChangePw/${needUser().uid}`).remove();
+    try { auditLog("Đổi mật khẩu sau mã tạm", displayLoginName(needUser().email)); } catch (e) { swallow(e, "02-roles-login-session:404"); }
     const m = document.getElementById("forceChangePwModal");
     if (m) m.classList.remove("open");
     uiAlert("✅ Đã đặt mật khẩu mới. Lần sau đăng nhập bằng mật khẩu này.");

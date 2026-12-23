@@ -11,7 +11,7 @@ import { syncLocalDiskOnly } from "../print-export-storage/07-build-full-snapsho
 import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
 import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnected, cloudConnRef, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnected, setCloudConnRef, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef } from "../state/cloud-sync.js";
+import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnected, cloudConnRef, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudUser, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnected, setCloudConnRef, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { clearAllowPayloadMatchSelfDeletes, isSelfDeletedDayEcho, readPendingPruneMonths, readPendingResetMonths } from "./01-cloud-config-core.js";
@@ -77,14 +77,16 @@ export function attachCloudConnectionWatchers() {
   // 0. V5.3+: Theo dõi liên tục độ lệch đồng hồ máy so với máy chủ Firebase (giờ Xác nhận chốt tiền & gộp 3 chiều dùng giờ chuẩn máy chủ)
   if (!cloudServerTimeOffsetRef) {
     try {
-      setCloudServerTimeOffsetRef(fbDb.ref(".info/serverTimeOffset"));
-      cloudServerTimeOffsetRef.on("value", (sn) => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); });
+      const serverTimeOffsetRef = needDb().ref(".info/serverTimeOffset");
+      setCloudServerTimeOffsetRef(serverTimeOffsetRef);
+      serverTimeOffsetRef.on("value", (sn) => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); });
     } catch (e) { swallow(e, "09-realtime-listeners:65"); }
   }
   // 1. Theo dõi trạng thái kết nối mạng thật với Firebase (.info/connected)
   if (!cloudConnRef) {
-    setCloudConnRef(fbDb.ref(".info/connected"));
-    cloudConnRef.on("value", (snap) => {
+    const connRef = needDb().ref(".info/connected");
+    setCloudConnRef(connRef);
+    connRef.on("value", (snap) => {
       const wasOff = !cloudConnected;
       setCloudConnected(!!snap.val());
       if (!cloudConnected) {
@@ -151,18 +153,21 @@ export function attachCloudSessionWatchers(storeId) {
   };
   if (!cloudSecurityRef && !isRealStaffAccount()) {
     // NV quầy KHÔNG được đọc nút security (chứa mã băm mật khẩu) theo Rules V5.3
-    setCloudSecurityRef(fbDb.ref(`stores/${storeId}/security`));
-    cloudSecurityRef.on("value", makeSecListener("security"), () => {});
+    const securityRef = needDb().ref(`stores/${storeId}/security`);
+    setCloudSecurityRef(securityRef);
+    securityRef.on("value", makeSecListener("security"), () => {});
   }
   if (!cloudSecurityPublicRef) {
-    setCloudSecurityPublicRef(fbDb.ref(`stores/${storeId}/securityPublic`));
-    cloudSecurityPublicRef.on("value", makeSecListener("securityPublic"), () => {});
+    const securityPublicRef = needDb().ref(`stores/${storeId}/securityPublic`);
+    setCloudSecurityPublicRef(securityPublicRef);
+    securityPublicRef.on("value", makeSecListener("securityPublic"), () => {});
   }
 
   // 2b. Nghe phiên bản mới nhất trên Cloud (tự cảnh báo khi máy khác đã nâng cấp lên bản mới hơn)
   if (!cloudVersionRef) {
-    setCloudVersionRef(fbDb.ref(`stores/${storeId}/appVersion`));
-    cloudVersionRef.on("value", (snap) => {
+    const versionRef = needDb().ref(`stores/${storeId}/appVersion`);
+    setCloudVersionRef(versionRef);
+    versionRef.on("value", (snap) => {
       const val = snap.val();
       if (val && val.version) {
         setCloudRemoteVersionNotice(String(val.version));
@@ -208,7 +213,7 @@ export function switchCloudListenMonth(mk, isStaffRole) {
  * @param {boolean} changed
  * @param {boolean} needsPushBack
  * @param {string} labelTxt
- * @param {string} dirtyPushKey
+ * @param {string | null} dirtyPushKey
  */
 export function commitCloudRemotePatch(changed, needsPushBack, labelTxt, dirtyPushKey) {
   if (changed) {
@@ -251,8 +256,9 @@ export function handleCloudDaySharedRemoved(mk, snap) {
  * @param {string} mk
  */
 export function attachStaffMonthListeners(storeId, mk) {
-  setCloudMonthMetaRef(fbDb.ref(`stores/${storeId}/months/${mk}/metaStaff`));
-  cloudMonthMetaRef.on("value", (snap) => {
+  const monthMetaRef = needDb().ref(`stores/${storeId}/months/${mk}/metaStaff`);
+  setCloudMonthMetaRef(monthMetaRef);
+  monthMetaRef.on("value", (snap) => {
     const val = snap.val();
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     if (!val) {
@@ -298,10 +304,11 @@ export function attachStaffMonthListeners(storeId, mk) {
       commitCloudRemotePatch(true, false, `Xóa Ngày ${dk}/${mk.slice(5)}`, null);
     }
   };
-  setCloudMonthDaysRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayPublic`));
-  cloudMonthDaysRef.on("child_added", handleDayPubSnap);
-  cloudMonthDaysRef.on("child_changed", handleDayPubSnap);
-  cloudMonthDaysRef.on("child_removed", handleDayPubRemoved);
+  const monthDaysRef = needDb().ref(`stores/${storeId}/months/${mk}/dayPublic`);
+  setCloudMonthDaysRef(monthDaysRef);
+  monthDaysRef.on("child_added", handleDayPubSnap);
+  monthDaysRef.on("child_changed", handleDayPubSnap);
+  monthDaysRef.on("child_removed", handleDayPubRemoved);
 
   /** @param {FbDataSnapshot} snap */
   const handleStaffSharedSnap = (snap) => {
@@ -320,10 +327,11 @@ export function attachStaffMonthListeners(storeId, mk) {
     finally { setCloudApplyingRemote(false); }
     commitCloudRemotePatch(res.changed, !!res.needsPushBack, res.changed ? `Báo cáo Ngày ${dk}/${mk.slice(5)}` : "", dKey);
   };
-  setCloudMonthDaySharedRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayShared`));
-  cloudMonthDaySharedRef.on("child_added", handleStaffSharedSnap);
-  cloudMonthDaySharedRef.on("child_changed", handleStaffSharedSnap);
-  cloudMonthDaySharedRef.on("child_removed", (snap) => handleCloudDaySharedRemoved(mk, snap));
+  const monthDaySharedRef = needDb().ref(`stores/${storeId}/months/${mk}/dayShared`);
+  setCloudMonthDaySharedRef(monthDaySharedRef);
+  monthDaySharedRef.on("child_added", handleStaffSharedSnap);
+  monthDaySharedRef.on("child_changed", handleStaffSharedSnap);
+  monthDaySharedRef.on("child_removed", (snap) => handleCloudDaySharedRemoved(mk, snap));
 
   const activeSlot = getActiveStaffSelfEditIdx(mk);
   if (activeSlot >= 0) {
@@ -337,8 +345,9 @@ export function attachStaffMonthListeners(storeId, mk) {
  * @param {string} mk
  */
 export function attachManagerMonthListeners(storeId, mk) {
-  setCloudMonthMetaRef(fbDb.ref(`stores/${storeId}/months/${mk}/meta`));
-  cloudMonthMetaRef.on("value", (snap) => {
+  const monthMetaRef = needDb().ref(`stores/${storeId}/months/${mk}/meta`);
+  setCloudMonthMetaRef(monthMetaRef);
+  monthMetaRef.on("value", (snap) => {
     const val = snap.val();
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const mKey = `${mk}/meta`;
@@ -400,10 +409,11 @@ export function attachManagerMonthListeners(storeId, mk) {
     }
   };
 
-  setCloudMonthDaysRef(fbDb.ref(`stores/${storeId}/months/${mk}/days`));
-  cloudMonthDaysRef.on("child_added", handleDayChildSnap);
-  cloudMonthDaysRef.on("child_changed", handleDayChildSnap);
-  cloudMonthDaysRef.on("child_removed", handleDayChildRemoved);
+  const monthDaysRef = needDb().ref(`stores/${storeId}/months/${mk}/days`);
+  setCloudMonthDaysRef(monthDaysRef);
+  monthDaysRef.on("child_added", handleDayChildSnap);
+  monthDaysRef.on("child_changed", handleDayChildSnap);
+  monthDaysRef.on("child_removed", handleDayChildRemoved);
 
   /** @param {FbDataSnapshot} snap */
   const handleDayStaffSnap = (snap) => {
@@ -437,10 +447,11 @@ export function attachManagerMonthListeners(storeId, mk) {
     if (cloudRemoteDayStaffCache[mk]) delete cloudRemoteDayStaffCache[mk][String(dk)];
     for (let s = 0; s <= 8; s++) delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`];
   };
-  setCloudMonthDayStaffRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff`));
-  cloudMonthDayStaffRef.on("child_added", handleDayStaffSnap);
-  cloudMonthDayStaffRef.on("child_changed", handleDayStaffSnap);
-  cloudMonthDayStaffRef.on("child_removed", handleDayStaffRemoved);
+  const monthDayStaffRef = needDb().ref(`stores/${storeId}/months/${mk}/dayStaff`);
+  setCloudMonthDayStaffRef(monthDayStaffRef);
+  monthDayStaffRef.on("child_added", handleDayStaffSnap);
+  monthDayStaffRef.on("child_changed", handleDayStaffSnap);
+  monthDayStaffRef.on("child_removed", handleDayStaffRemoved);
 
   /** @param {FbDataSnapshot} snap */
   const handleDaySharedSnap = (snap) => {
@@ -459,8 +470,9 @@ export function attachManagerMonthListeners(storeId, mk) {
     finally { setCloudApplyingRemote(false); }
     commitCloudRemotePatch(res.changed, res.needsPushBack, res.changed ? `Báo cáo Ngày ${dk}/${mk.slice(5)}` : "", dKey);
   };
-  setCloudMonthDaySharedRef(fbDb.ref(`stores/${storeId}/months/${mk}/dayShared`));
-  cloudMonthDaySharedRef.on("child_added", handleDaySharedSnap);
-  cloudMonthDaySharedRef.on("child_changed", handleDaySharedSnap);
-  cloudMonthDaySharedRef.on("child_removed", (snap) => handleCloudDaySharedRemoved(mk, snap));
+  const monthDaySharedRef = needDb().ref(`stores/${storeId}/months/${mk}/dayShared`);
+  setCloudMonthDaySharedRef(monthDaySharedRef);
+  monthDaySharedRef.on("child_added", handleDaySharedSnap);
+  monthDaySharedRef.on("child_changed", handleDaySharedSnap);
+  monthDaySharedRef.on("child_removed", (snap) => handleCloudDaySharedRemoved(mk, snap));
 }

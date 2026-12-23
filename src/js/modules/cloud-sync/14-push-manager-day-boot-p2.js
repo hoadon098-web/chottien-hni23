@@ -8,7 +8,7 @@ import { createEmptyDay } from "../pure/data-sanitize.js";
 import { findDayCellConflicts, hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudManualSignInInProgress, cloudReadDenied, cloudSoftForceKeys, cloudUser, fbAuth, fbAuthUnsubscribe, fbDb, isCloudGateUnlocking, setCloudAuthAttemptSeq, setCloudPushNeedsRetry, setCloudUser, setFbAuthUnsubscribe } from "../state/cloud-sync.js";
+import { cloudAuthAttemptSeq, cloudBootBranchesChecked, cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudManualSignInInProgress, cloudReadDenied, cloudSoftForceKeys, cloudUser, fbAuth, fbAuthUnsubscribe, fbDb, isCloudGateUnlocking, setCloudAuthAttemptSeq, setCloudPushNeedsRetry, setCloudUser, setFbAuthUnsubscribe, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudServerRoleChecked, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/undo-auth-admin.js";
 import { displayLoginName } from "../undo-auth-admin/02-display-login-name.js";
@@ -39,7 +39,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
   const prunedAtMs = Number(db?.[item.mk]?.prunedAt) || 0;
   const isStalePrunedLocal = prunedAtMs > 0 && !dayHasUnprunedHeavyDetails(item.localObj);
   const isPendingPruneDay = isExplicitPendingPrune || isStalePrunedLocal;
-  const ref = fbDb.ref(`stores/${pushCtx.storeId}/months/${item.mk}/days/${item.dk}`);
+  const ref = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/days/${item.dk}`);
   let finalMergedStr = item.localStr;
   let mergedDiffersFromLocal = false;
   let blockedByRemoteLock = false;
@@ -377,6 +377,7 @@ export async function initCloudSyncOnBoot() {
     await initFirebaseInstance(cfg, { skipAppCheck: true });
     return await new Promise(resolve => {
       let resolved = false;
+      /** @type {number | null} */
       let bootWaitTimer = setTimeout(() => {
         if (!resolved) {
           resolved = true;

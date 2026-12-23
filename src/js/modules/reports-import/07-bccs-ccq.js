@@ -7,7 +7,7 @@ import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
-import { getDayStaffName } from "../pure/day-staff.js";
+import { getDayStaffName, slotOf } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
 import { clampImportMoneyInt } from "../pure/report-text.js";
 import { renderApp } from "../render-views/02-render-app.js";
@@ -19,7 +19,7 @@ import { addDayActivityLog } from "../undo-auth-admin/07-add-day-activity-log.js
 import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { notifyBccsCcqModalResolved } from "./06b-extra-staff-modal.js";
 
-/** @param {number} [idx] @param {boolean} [checked] */
+/** @param {number} idx @param {boolean} checked */
 export function onBccsCcqChkToggle(idx, checked) {
   const sel = document.querySelector(`.bccs-ccq-staff[data-idx="${idx}"]`);
   if (sel) {
@@ -78,7 +78,7 @@ export function applyBccsCcqSelection() {
   const selections = [];
   for (let i = 0; i < d.bccsCcqItems.length; i++) {
     const it = d.bccsCcqItems[i];
-    if (isStaffCcq && it.status === "applied" && it.assignedStaffIdx >= 0 && it.assignedStaffIdx !== myCcqIdx) {
+    if (isStaffCcq && it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0 && it.assignedStaffIdx !== myCcqIdx) {
       selections.push({ checked: true, staffIdx: it.assignedStaffIdx, lockedOther: true });
       continue;
     }
@@ -104,8 +104,8 @@ export function applyBccsCcqSelection() {
   d.bccsCcqItems.forEach((it, i) => {
     if (selections[i].lockedOther) return;
     const amt = clampImportMoneyInt(it.amount);
-    const wasApplied = (it.status === "applied" && it.assignedStaffIdx >= 0 && it.assignedStaffIdx <= 8);
-    const oldIdx = wasApplied ? it.assignedStaffIdx : -1;
+    const wasApplied = (it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0 && slotOf(it.assignedStaffIdx) <= 8);
+    const oldIdx = wasApplied ? slotOf(it.assignedStaffIdx) : -1;
     const { checked: nowChecked, staffIdx: newIdx } = selections[i];
 
     if (wasApplied && (!nowChecked || oldIdx !== newIdx)) {

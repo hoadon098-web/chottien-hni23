@@ -5,10 +5,11 @@ import { getCalcInputBaseValue, hasCalcOperator, hideCalcPreviewTip, isCalcInput
 import { fmt } from "../pure/format-vn.js";
 import { cloudPendingRemoteRender } from "../state/cloud-sync.js";
 import { pendingFocusFid, setDeferRenderForBtn, setPendingFocusFid } from "../state/data-mutations.js";
+import { evEl } from "../core/dom.js";
 
 // Khởi động (1): ô số thông minh — bấm vào ô 0 thì xóa rỗng để gõ, ô khác 0 thì bôi đen; rời ô trống trả lại 0; chặn kéo thả số giữa các ô.
 export function installSmartZeroInputHandlers() {
-  /** @type {EventTarget} */
+  /** @type {EventTarget | null} */
   let lastPointerDownEl = null;
   document.addEventListener("mousedown", function(e) {
     lastPointerDownEl = e.target;
@@ -192,7 +193,7 @@ export function installNumberKeyHandlers() {
       if (e.key === "Escape") {
         e.preventDefault();
         el.value = el.dataset.prevVal !== undefined ? el.dataset.prevVal : "0";
-        previewDenomRow(el);
+        previewDenomRow(/** @type {HTMLInputElement} */ (el));
         el.select();
         return;
       }
@@ -243,12 +244,12 @@ export function installFocusAndEnterKeyHandlers(appEl) {
     if (!inp || inp.readOnly || inp.disabled) setPendingFocusFid(null);
   }, true);
   appEl.addEventListener("pointerdown", function(e) {
-    const inp = e.target.closest("input[data-fid], select[data-fid], textarea[data-fid]");
+    const inp = evEl(e).closest("input[data-fid], select[data-fid], textarea[data-fid]");
     if (inp && inp !== document.activeElement && !inp.readOnly) {
-      setPendingFocusFid(inp.dataset.fid);
+      setPendingFocusFid(inp.dataset.fid || null);
       return;
     }
-    const btn = e.target.closest("button");
+    const btn = evEl(e).closest("button");
     const cur = /** @type {HTMLElement} */ (document.activeElement);
     const isDirtyTextarea = !!(cur && cur.tagName === "TEXTAREA" && cur.dataset.prevVal !== undefined && cur.value !== cur.dataset.prevVal);
     if (btn && cur && ((cur.tagName === "INPUT" && isCalcInputDirty(cur)) || isDirtyTextarea)) {

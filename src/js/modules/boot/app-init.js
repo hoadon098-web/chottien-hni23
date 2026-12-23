@@ -37,6 +37,7 @@ import { installDevicePresenceVisibilityListener } from "../undo-auth-admin/03-d
 import { startDailyCloudBackupTimer } from "../undo-auth-admin/04-maybe-run-daily-cloud-backup.js";
 import { ensureStaffIdentityVerifiedOnView } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { installStaffSessionGuards } from "../undo-auth-admin/06-submit-staff-erp-unlock.js";
+import { mustEl, evEl } from "../core/dom.js";
 
 // ==================== KHỞI ĐỘNG APP ====================
 // Trước V18.0 phần này là code cũ chạy chung phạm vi toàn cục (01-core-dialogs-state.js + 08-pwa-boot.js).
@@ -91,11 +92,11 @@ export async function init() {
   try { await restoreRememberedHandles(); } catch (e) { console.warn("restoreRememberedHandles:", e); }
   try { await initCloudSyncOnBoot(); } catch (e) { console.warn("initCloudSyncOnBoot:", e); }
   startAutoUpdateWatcher(); // có bản mới → tự cập nhật, không hỏi
-  const selM = document.getElementById("selMonth");
+  const selM = mustEl("selMonth");
   for (let i = 1; i <= 12; i++) {
     appendHtml(selM, `<option value="${i}" ${i===currentMonth?"selected":""}>${i}</option>`);
   }
-  document.getElementById("inpYear").value = currentYear;
+  mustEl("inpYear").value = currentYear;
   selM.addEventListener("change", () => {
     flushActiveInputBeforeAction();
     setCurrentMonth(Number(selM.value));
@@ -106,10 +107,10 @@ export async function init() {
     renderApp();
   ensureStaffIdentityVerifiedOnView();
   });
-  document.getElementById("inpYear").addEventListener("change", (e) => {
+  mustEl("inpYear").addEventListener("change", (e) => {
     flushActiveInputBeforeAction();
-    setCurrentYear(normalizeAppYear(e.target.value, currentYear));
-    e.target.value = String(currentYear);
+    setCurrentYear(normalizeAppYear(evEl(e).value, currentYear));
+    evEl(e).value = String(currentYear);
     ensureMonth();
     clampCurrentTabToMonth();
     if (cloudUser) attachCloudRealtimeListeners();
@@ -129,7 +130,7 @@ export async function init() {
   installNumberKeyHandlers();
 
   // 3. GIỮ FOCUS KHI CLICK SANG Ô KHÁC & CHỐNG BẤM TRƯỢT NÚT KHI ĐANG SỬA Ô SỐ
-  const appEl = document.getElementById("app");
+  const appEl = mustEl("app");
   // bấm vào bất cứ chỗ nào không phải ô nhập có data-fid (vùng trống, tiêu đề mục, ô năm, modal…) -> quên "ô sẽ focus".
   // Trước đây giá trị cũ còn sót lại: gõ số ở ô A rồi bấm ra ngoài, app lưu ô A xong lại kéo con trỏ về ô A ("nảy"),
   // gõ tiếp là đè mất số cũ.
