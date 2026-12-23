@@ -153,6 +153,18 @@ test("Kiểm tra trước khi khóa: chia mệnh giá MB khớp thì xanh, chia 
   sb.preLockQuickFixMbSplit(12); assert.equal(mb().status, "ok");
 });
 
+test("Kiểm tra trước khi khóa: mục 8 báo màu theo số tiền chênh (tới 10k xanh, trên 10k vàng, từ 100k đỏ)", () => {
+  const mb = () => sb.buildPreLockChecklist(12).items.find((i) => i.id === "mb_split");
+  const withErp = (v) => { ev(`{ const d = ensureMonth().days[12]; d.vals.erp[0] = ${v}; d.staffDenoms[0] = [2,0,0,0,0,0,0,0,0]; d.splitBM = null; d.splitDV = null; invalidatePerfCaches(); }`); return mb(); };
+  [[1000000, "ok"], [1009000, "ok"], [1010000, "ok"], [1011000, "warn"], [1099000, "warn"], [1100000, "err"], [1200000, "err"]].forEach(([v, want]) => assert.equal(withErp(v).status, want, String(v)));
+  const small = withErp(1009000); assert.match(small.detail, /9\.000đ/); assert.equal(small.actions.length, 0);
+  assert.ok(withErp(1050000).actions.some((a) => a.fn === "preLockQuickFixMbSplit(12)"));
+  const lv = (...a) => ({ ...sb.getSplitDiffLevel(...a) });
+  assert.deepEqual(lv(60000, 60000, []), { amount: 120000, level: "err" });
+  assert.deepEqual(lv(0, 0, [-1, 5, 0, 0, 0, 0, 0, 0, 0]).level, "err");
+  assert.deepEqual(lv(0, 0, [0, 0, 0, 0, 0, 0, 0, 0, 1]), { amount: 1000, level: "ok" });
+});
+
 test("Bộ nhớ trình duyệt đầy: bỏ báo cáo dùng chung đã cũ, dọn bản phụ, cuối cùng mới báo người dùng", () => {
   const orig = sb.localStorage.setItem;
   const over = (max) => { sb.localStorage.setItem = function (k, v) { if (max(k, String(v))) throw new Error("QuotaExceededError"); return orig.call(this, k, v); }; };

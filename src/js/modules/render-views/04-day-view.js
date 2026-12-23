@@ -259,7 +259,7 @@ export function renderDayUploadBarHtml(dv) {
           🛡️ Kiểm tra sổ
         </button>
         <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-15803d" id="btnSendEodNotify" data-act-click="sendManualEndOfDayNotification(${dv.dayNum})" title="Gửi ngay báo cáo chốt tiền cuối ngày + ghi chú nhân viên qua Telegram / Zalo">
-          📤 Báo cáo
+          ✈ Gửi báo cáo
         </button>
         <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white btn-lock-day'} btn-sm admin-only-ui" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
           ${dv.isLocked ? '🔒 Đã khóa ngày' : '🔓 Khóa ngày'}
@@ -340,7 +340,7 @@ export function renderDayKpiProgressHtml(dv) {
 
     ${dv.isLocked ? `
       <div class="day-locked-banner no-print">
-        <span>🔒 Ngày ${dv.dayNum} đã khóa chỉnh sửa — Đang ở chế độ chỉ xem để tránh xóa nhầm dữ liệu.</span>
+        <span>🔒 Ngày ${dv.dayNum} đã khóa chỉnh sửa</span>
         <button class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-166534" data-act-click="toggleDayLock(${dv.dayNum})">🔓 Mở khóa để sửa</button>
       </div>
     ` : ""}

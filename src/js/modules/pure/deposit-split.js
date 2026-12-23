@@ -88,6 +88,21 @@ export function removeDepositedFromPool(pool, amt) {
   return pool.map((t, k) => t - (dep[k] || 0));
 }
 
+/** V23.3: ngưỡng báo màu ở mục 8 "Kiểm tra sổ": tới 10.000đ xanh, trên 10.000đ vàng, từ 100.000đ đỏ. */
+export const SPLIT_DIFF_WARN_OVER = 10000;
+export const SPLIT_DIFF_ERR_FROM = 100000;
+
+/**
+ * Số tiền chênh lệch khi chia giấy nộp: lấy số lớn nhất trong lệch phiếu BM, lệch phiếu DV, lệch tổng và tiền của các tờ chia thiếu / thừa.
+ * @param {number} diffBM @param {number} diffDV @param {number[]} remDenoms @returns {{ amount: number, level: "ok" | "warn" | "err" }}
+ */
+export function getSplitDiffLevel(diffBM, diffDV, remDenoms) {
+  const bm = Number(diffBM) || 0, dv = Number(diffDV) || 0;
+  const remAmt = (Array.isArray(remDenoms) ? remDenoms : []).reduce((s, x, i) => s + Math.abs(Number(x) || 0) * (DENOMS[i] || 0), 0);
+  const amount = Math.max(Math.abs(bm), Math.abs(dv), Math.abs(bm + dv), remAmt);
+  return { amount, level: amount >= SPLIT_DIFF_ERR_FROM ? "err" : (amount > SPLIT_DIFF_WARN_OVER ? "warn" : "ok") };
+}
+
 /** @param {number} diffBM @param {number} diffDV @param {unknown} remDenoms @returns {{ cls: "ok" | "err", text: string }} */
 export function getSplitStatusBanner(diffBM, diffDV, remDenoms) {
   const arr = Array.isArray(remDenoms) ? remDenoms : [Number(remDenoms) || 0];

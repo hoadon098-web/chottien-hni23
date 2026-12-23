@@ -2513,7 +2513,8 @@ test("M3-V12.3-PLG-1: Pre-Lock Guard allows blank days 1-click lock, blocks unre
     await sb.preLockQuickApproveSingleDiff(11, 0);
     sb.preLockQuickFixMbSplit(11);
     const chkFixed = sb.buildPreLockChecklist(11);
-    assert.equal(chkFixed.errCount, 0, "Quick-fixes clear blocking err items");
+    // V23.3: thiếu 200k tiền mặt nên mục 8 (chia mệnh giá MB) vẫn đỏ sau khi đã duyệt lệch; các mục khác hết lỗi
+    assert.deepEqual(Array.from(chkFixed.items.filter(x => x.status === "err"), x => x.id), ["mb_split"], "Quick-fixes clear the other err items");
     sb.toggleDayLock(11, { skipPreLockGuard: true });
     assert.equal(vm.runInContext("db['2026-12'].days[11].locked", sb), true);
   } finally {

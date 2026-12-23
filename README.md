@@ -13,7 +13,7 @@ Dự án PWA hỗ trợ chốt tiền cuối ngày, đối chiếu báo cáo và
   - `src/assets/` — Tệp tĩnh PWA (`manifest.webmanifest`, `toroi.b64`, `html2canvas.min.js`, 4 biểu tượng `.png`)
   - `src/firebase.rules.src.json` → `src/firebase.rules.json` — Nguồn macro và bản Rules bảo mật chuẩn cho Firebase Realtime Database (`scripts/gen_firebase_rules.py` sinh đồng bộ vào `src/firebase.rules.json` + `firebase.rules.json`, và `build.py` tự động bơm vào `#firebaseRulesPreview` trong app)
   - `src/sw.template.js` — Mẫu Service Worker (dùng chung 1 nguồn cho cả build script và tính năng tự xuất Web trong app)
-- `worker/` — **Cloudflare Worker Gateway (`V23.2`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
+- `worker/` — **Cloudflare Worker Gateway (`V23.3`)** (mã nguồn `worker/src/`, `wrangler.toml`; `hni23-gateway.js` là bản gom tự sinh, không lưu trong repo) hỗ trợ Admin tạo/đặt lại mật khẩu trực tiếp không cần mở Console Firebase, gửi thông báo **Telegram / Zalo** chống trùng (`dedupeKey`), tra cứu Telegram webhook, tra cứu bí danh đăng nhập (`/api/auth/resolve-alias`) + xác thực Firebase App Check tùy chọn, và Cron Trigger tự tổng kết Ca 1 (`16:00`), cuối ngày (`22:30`), báo cáo tuần (Thứ Hai `08:00`), tóm tắt lỗi trên các máy (`08:00`, khi bật) và sao lưu R2 phân mảnh theo tháng (`03:00`) theo giờ Việt Nam (`UTC+7`).
 - `scripts/pipeline.py` & `.github/workflows/ci-deploy.yml` — Pipeline tự động **Build + Syntax Check + 36 Unit Test Suites + Playwright E2E + Đóng gói ZIP + Deploy** lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 - `tests/*.test.js` — Bộ **36 unit test suites Node** (`core`, `m1-card-ckdv-claims`, `m1-parsers-xlsx`, `m1-reconcile-fixtures`, `m1-staff-matching`, `m2-auth-security-config`, `m2-ccq-kiosk-history`, `m2-lock-late-rules`, `m2-month-reset`, `m2-staff-slot-sync`, `m3-ui-state`, `m5-cloud-admin-coverage`, `m5-core-print-coverage`, `m5-reports-mutations-coverage`, `m6-manager-shared-loop`, `m6-nopday-debt`, `m7-pure-robustness`, `m9-fast-login`, `m10-opening-debt`, `m11` đến `m24`, `worker-gateway`, chạy qua `node --test`) và bộ kiểm thử E2E Playwright (`tests/e2e/`).
 - `build.py` — Script build bằng **Python 3 thuần** ghép `src/` thành đúng **14 file PWA** (11 file nền gồm `index.html`, `app-core.js`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, 4 biểu tượng `.png` + 3 gói JS tải lười `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js` tải riêng khi cần; từ V22.3 `index.html` không nhúng lại bản gzip của 3 gói này, file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng để chạy offline `file://`; `--minify` thu gọn JS cho bản phát hành, xem bên dưới), kiểm tra cú pháp JS/JSON (bao gồm `worker/hni23-gateway.js` do build gom từ `worker/src/`), kiểm tra CSP, kiểm tra ngân sách dung lượng (`tools/size-budget.json`, khi `--minify`), kiểm tra `HUONG_DAN_SU_DUNG.md` và chạy tự động tất cả 36 bộ Node unit test.
@@ -115,6 +115,14 @@ Cấu hình trong `src/config/cloud-config.json` (được nhúng vào `#hni23-c
    - Có thể đăng ký ứng dụng Web trong **Firebase Console → App Check** với **reCAPTCHA v3** hoặc Enterprise cho các domain HTTPS chính thức để lấy Site Key.
    - **Ghi chú tương thích ngược:** App Check là **tùy chọn** — các bản triển khai hiện tại **chưa cấu hình / chưa bật App Check vẫn hoạt động hoàn toàn bình thường (no-op)** không bị gián đoạn. Chỉ bật **Enforce** trên Firebase Console (Realtime Database / Authentication) sau khi đã cấu hình đầy đủ Site Key cho môi trường HTTPS và xác nhận không dùng đăng nhập Cloud qua `file://`. **Từ V22.5, trước khi Enforce Realtime Database phải** thêm `"appCheckEnforced": true` vào `src/config/cloud-config.json`, phát hành và chờ các máy lên bản mới; thiếu bước này thì app kết nối trước khi có mã App Check và bị từ chối.
 
+## Điểm mới V23.3
+
+Bản chỉnh cảnh báo và chữ trên nút (không đổi dữ liệu, không đổi cách tính tiền):
+
+- **Kiểm tra sổ, mục 8 (Chia mệnh giá Giấy nộp tiền MB):** màu theo số tiền chênh lệch: tới 10.000đ xanh, trên 10.000đ vàng, từ 100.000đ đỏ (`getSplitDiffLevel` trong `pure/deposit-split.js`). Dòng chi tiết ghi rõ số lệch từng phiếu BM / DV.
+- **Nút 📤 Báo cáo đổi thành ✈ Gửi báo cáo** (biểu tượng máy bay giấy) để không nhầm với tải báo cáo lên.
+- **Thanh báo ngày đã khóa** rút còn "Ngày … đã khóa chỉnh sửa".
+
 ## Điểm mới V23.2
 
 Bản nâng chất lượng: tải nhanh hơn, dễ dùng bằng bàn phím và trình đọc màn hình, canh sao lưu đêm (không đổi dữ liệu, không đổi cách tính tiền):
@@ -136,17 +144,6 @@ Bản siết bảo mật đăng nhập và chặn sai công nợ đầu tháng (
 - **Gợi ý ngày lễ cố định** (01/01, 30/4, 01/5, 02/9): chưa đánh dấu nghỉ thì mục IV có nút **📅 Đặt là ngày nghỉ lễ**. Tết Âm lịch và Giỗ Tổ vẫn nhập tay.
 - Unit test mới: `tests/m10-opening-debt.test.js`.
 
-## Điểm mới V23.0
-
-Bản tăng tốc lúc bấm Đăng nhập (không đổi dữ liệu, không đổi cách tính tiền):
-
-- **Dò tên đăng nhập trong 1 yêu cầu:** trước đây app hỏi Gateway 3 lần nối đuôi nhau (khóa `p_`, `h_`, tên thường) rồi mới kiểm tra mật khẩu. Nay `POST /api/auth/resolve-alias` nhận thêm `loginKey`, Gateway tự dò cả 3 kiểu và tính giới hạn tần suất theo tên đăng nhập. Gateway bản cũ vẫn dùng được. Không có Gateway thì đọc 3 khóa trên Firebase cùng lúc.
-- **Máy từng đăng nhập bằng tên đó:** vào thẳng, không dò nữa (lưu tên đã băm, `hni23_direct_login_ids_v1`). Sai mật khẩu hoặc bị từ chối quyền thì dò lại như thường.
-- **Hiện form đăng nhập là mở sẵn kết nối dữ liệu** và xin sẵn mã App Check (khi có Gateway), nên bấm Đăng nhập không phải chờ hai việc này.
-- **Gateway không trả lời sau 5 giây** thì dò thẳng trên Firebase.
-- Hiệu ứng mở khóa rút từ 0,42 xuống 0,16 giây.
-- **Đo trên máy thử** (Firebase giả, trễ 60 ms mỗi lượt đọc, Gateway trả lời sau 600 ms), từ lúc bấm Đăng nhập tới khi vào bảng: Nhân viên 2,9 → 1,6 giây, lần sau trên cùng máy 0,8 giây; Quản lý 2,6 → 1,2 giây.
-
 ## Lịch sử phiên bản cũ hơn
 
-Lịch sử phát hành từ `V22.5` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.
+Lịch sử phát hành từ `V23.0` trở về trước nằm ở [`CHANGELOG.md`](CHANGELOG.md). README chỉ giữ 3 bản gần nhất.

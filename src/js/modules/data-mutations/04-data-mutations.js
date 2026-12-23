@@ -6,6 +6,7 @@ import { flushActiveInputBeforeAction, hasSingleDayMeaningfulData } from "../pri
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
+import { getSplitDiffLevel } from "../pure/deposit-split.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab-p2.js";
 import { countCkDvTxDuplicates, getCkClaimantsMap, getPendingCardClaimState } from "../reports-import/00-reports-core-helpers.js";
@@ -265,44 +266,29 @@ export function addPreLockConfirmAndSplitItems(pl) {
       actions: []
     });
   } else {
-    const hasNeg = (pl.c.remDenoms || []).some((/** @type {number} */ x) => x < 0);
-    const absRem = (pl.c.remDenoms || []).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + Math.abs(b), 0);
-    const totalSplitDiff = Math.abs(pl.c.diffSplitBM || 0) + Math.abs(pl.c.diffSplitDV || 0);
-    if (!hasNeg && absRem === 0 && totalSplitDiff === 0) {
-      pl.items.push({
-        id: "mb_split",
-        status: "ok",
-        title: "8. Chia mệnh giá Giấy nộp tiền MB",
-        detail: `Khớp hoàn toàn 100% (BM ${fmt(pl.c.sumSplitBM)}đ • DV ${fmt(pl.c.sumSplitDV)}đ).`,
-        actions: []
-      });
-    } else if (!hasNeg && absRem === 0 && totalSplitDiff > 0) {
-      pl.items.push({
-        id: "mb_split",
-        status: "warn",
-        title: "8. Chia mệnh giá Giấy nộp tiền MB",
-        detail: `Tổng tờ khớp nhưng tiền 2 phiếu BM/DV lệch bù nhau ${fmtSigned(pl.c.diffSplitBM)}đ / ${fmtSigned(pl.c.diffSplitDV)}đ.`,
-        actions: [
-          ...(pl.d.locked
-            ? [{ lbl: "🔓 Mở khóa để chia lại MB", cls: "btn-amber", fn: `preLockUnlockToEdit(${pl.dayN})` }]
-            : [{ lbl: "⚡ Chia lại tối ưu", cls: "btn-blue", fn: `preLockQuickFixMbSplit(${pl.dayN})` }]),
-          { lbl: "🧾 Xem Mục V", cls: "btn-white", fn: `closePreLockGuardModal(); goChecklistStep(${pl.dayN}, 4)` }
-        ]
-      });
-    } else {
-      pl.items.push({
-        id: "mb_split",
-        status: "err",
-        title: "8. Chia mệnh giá Giấy nộp tiền MB",
-        detail: hasNeg ? "Có mệnh giá chia vượt quá số tờ thực đếm (cột Còn lại âm)." : `Còn ${absRem} tờ tiền mặt chưa chia hết vào 2 phiếu MB.`,
-        actions: [
-          ...(pl.d.locked
-            ? [{ lbl: "🔓 Mở khóa để chia lại MB", cls: "btn-amber", fn: `preLockUnlockToEdit(${pl.dayN})` }]
-            : [{ lbl: "⚡ Tự động chia khớp", cls: "btn-green", fn: `preLockQuickFixMbSplit(${pl.dayN})` }]),
-          { lbl: "🧾 Xem Mục V", cls: "btn-white", fn: `closePreLockGuardModal(); goChecklistStep(${pl.dayN}, 4)` }
-        ]
-      });
-    }
+    const rem = /** @type {number[]} */ (pl.c.remDenoms || []);
+    const hasNeg = rem.some(x => x < 0);
+    const absRem = rem.reduce((a, b) => a + Math.abs(b), 0);
+    const { amount, level } = getSplitDiffLevel(pl.c.diffSplitBM, pl.c.diffSplitDV, rem);
+    // V23.3: màu theo số tiền chênh lệch (xem getSplitDiffLevel), không theo số tờ.
+    const why = hasNeg
+      ? "Có mệnh giá chia vượt quá số tờ thực đếm (cột Còn lại âm)"
+      : (absRem > 0 ? `Còn ${absRem} tờ tiền mặt chưa chia hết vào 2 phiếu MB` : "Đã chia hết số tờ");
+    const detail = amount === 0
+      ? `Khớp hoàn toàn 100% (BM ${fmt(pl.c.sumSplitBM)}đ • DV ${fmt(pl.c.sumSplitDV)}đ).`
+      : `Chênh lệch ${fmt(amount)}đ${level === "ok" ? " (trong mức cho phép 10.000đ)" : ""}: BM ${fmtSigned(pl.c.diffSplitBM)}đ • DV ${fmtSigned(pl.c.diffSplitDV)}đ. ${why}.`;
+    pl.items.push({
+      id: "mb_split",
+      status: level,
+      title: "8. Chia mệnh giá Giấy nộp tiền MB",
+      detail,
+      actions: level === "ok" ? [] : [
+        ...(pl.d.locked
+          ? [{ lbl: "🔓 Mở khóa để chia lại MB", cls: "btn-amber", fn: `preLockUnlockToEdit(${pl.dayN})` }]
+          : [{ lbl: absRem > 0 ? "⚡ Tự động chia khớp" : "⚡ Chia lại tối ưu", cls: absRem > 0 ? "btn-green" : "btn-blue", fn: `preLockQuickFixMbSplit(${pl.dayN})` }]),
+        { lbl: "🧾 Xem Mục V", cls: "btn-white", fn: `closePreLockGuardModal(); goChecklistStep(${pl.dayN}, 4)` }
+      ]
+    });
   }
 }
 
@@ -349,7 +335,7 @@ export function renderPreLockGuardModalBody() {
 
   const nCfg = getGatewayPublicConfig();
   const eodOptHtml = (!isLocked && nCfg && nCfg.notifyEnabled)
-    ? `<label class="plg-eod-chk"><input type="checkbox" id="chkPreLockSendEod" ${nCfg.notifyOnDayLock ? "checked" : ""}> <span>📤 Tự gửi Báo cáo tổng kết cuối ngày + ghi chú NV qua Telegram / Zalo ngay khi khóa</span></label>`
+    ? `<label class="plg-eod-chk"><input type="checkbox" id="chkPreLockSendEod" ${nCfg.notifyOnDayLock ? "checked" : ""}> <span>✈ Tự gửi Báo cáo tổng kết cuối ngày + ghi chú NV qua Telegram / Zalo ngay khi khóa</span></label>`
     : "";
 
   const forceBtnCls = res.allClear ? "btn-green" : (res.errCount > 0 ? "btn-danger-outline" : "btn-amber");
