@@ -11,7 +11,7 @@ import { isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffAccountWithout
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { autoLockDaysAfterCutoff } from "../data-mutations/04b-day-lock-auto.js";
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "../print-export-storage/05-file-password.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../app-lock/05-file-password.js";
 import { STAFF_IDLE_END_MS, STAFF_SESSION_ERP_KEY } from "../pure/app-keys.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";

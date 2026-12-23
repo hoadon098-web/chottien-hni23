@@ -7,7 +7,7 @@ import { isManagerActingAsStaff, isRealStaffAccount, isStaffCloudAccount } from 
 import { onSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { cloudLastSyncedMap } from "../state/cloud-sync.js";

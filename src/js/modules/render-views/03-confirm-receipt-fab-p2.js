@@ -7,7 +7,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { getHandoverActiveStaffIndices } from "../print-export-storage/00-export-core-helpers.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";

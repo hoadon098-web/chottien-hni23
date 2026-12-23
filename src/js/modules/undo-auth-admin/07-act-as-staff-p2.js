@@ -3,7 +3,7 @@ import { ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { managerSessionUntil } from "../state/undo-auth-admin.js";
 import { showMgrSessionChip } from "./02-display-login-name.js";

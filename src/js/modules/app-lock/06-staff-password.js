@@ -5,7 +5,7 @@ import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { PW_MIN_LEN } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { setStaffConfigUnlocked } from "../state/print-export-storage.js";
+import { setStaffConfigUnlocked } from "../state/app-lock.js";
 import { auditLog } from "../undo-auth-admin/04-late-submits-audit-backup.js";
 import { resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { updateManagerSessionUI } from "../undo-auth-admin/07-act-as-staff-p2.js";

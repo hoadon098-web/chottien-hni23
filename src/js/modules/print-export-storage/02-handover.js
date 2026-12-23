@@ -13,7 +13,8 @@ import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { activeHandoverDay, activeHandoverShiftMode } from "../state/print-export-storage.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
-import { getHandoverActiveStaffIndices, getStaffFullDisplayName } from "./00-export-core-helpers.js";
+import { getHandoverActiveStaffIndices } from "./00-export-core-helpers.js";
+import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 import { mustEl } from "../core/dom.js";
 
 // ==================== BIÊN BẢN BÀN GIAO CA TIỀN MẶT ====================

@@ -10,7 +10,7 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { renderPreLockGuardModalBody } from "../data-mutations/04-data-mutations.js";
 import { freezeAutoDebtMerge } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { buildDayNoteSummary } from "../pure/day-note-summary.js";

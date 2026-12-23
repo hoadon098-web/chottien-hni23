@@ -18,13 +18,14 @@ import { getSplitStatusBanner } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
 import { getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
-import { syncedDirHandle } from "../state/print-export-storage.js";
+import { syncedDirHandle } from "../state/device-files.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";
 import { markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./00-export-core-helpers.js";
 import { xmlCell } from "./03-export-excel-json.js";
-import { buildFullSnapshot } from "./07-build-full-snapshot.js";
-import { downloadBlobFile, flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
-import { writeTextToSyncedFolder } from "./08-auto-update.js";
+import { buildFullSnapshot } from "../device-files/07-build-full-snapshot.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { downloadBlobFile } from "../core/download-file.js";
+import { writeTextToSyncedFolder } from "../device-files/08-auto-update.js";
 
 export function exportExcelOffline() {
   if (blockIfStaffCloudAccount("Xuất Excel (số liệu mọi nhân viên)")) return;

@@ -9,7 +9,7 @@ import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hideCalcPreviewTip } from "../data-mutations/05-money-calc-input.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { renderTabs } from "../render-views/02-render-views.js";
 import { currentTab } from "../state/core.js";

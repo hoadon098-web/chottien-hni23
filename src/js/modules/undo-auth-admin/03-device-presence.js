@@ -11,7 +11,7 @@ import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, DEVICE_ONLINE_TTL_MS } from "../pure/app-keys.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { getDayStaffName } from "../pure/day-staff.js";

@@ -5,7 +5,7 @@ import { emitSignal } from "../core/signals.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { fallbackCopyText } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
-import { isStaffProtected } from "../print-export-storage/06-is-staff-protected.js";
+import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
 import { setCloudSetupManualHide, setCloudSetupUnlocked } from "../state/cloud-sync.js";
 import { blockIfNotRegion } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { blockIfStaffCloudAccount } from "../undo-auth-admin/07-act-as-staff.js";

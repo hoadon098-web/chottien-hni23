@@ -5,7 +5,7 @@ import { uiAlert } from "../core/ui-dialogs.js";
 import { closeFeatureMenu } from "../core/ui-toast.js";
 import { PW_MIN_LEN } from "../pure/app-keys.js";
 import { hashPassword } from "../pure/password-hash.js";
-import { idleTimer, isUnlockingAnim, lastIdleResetTs, setIdleTimer, setIsUnlockingAnim, setLastIdleResetTs } from "../state/print-export-storage.js";
+import { idleTimer, isUnlockingAnim, lastIdleResetTs, setIdleTimer, setIsUnlockingAnim, setLastIdleResetTs } from "../state/app-lock.js";
 import { lockStaffSelfEditNow, resetPwFieldAndEye } from "../undo-auth-admin/06-staff-code-unlock.js";
 import { lockManagerSessionNow } from "../undo-auth-admin/07-lock-manager-session-now.js";
 import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, recordPwFail, resetPwFail } from "./05-file-password.js";

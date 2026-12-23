@@ -1,5 +1,10 @@
 // Danh sách hàm mà nút bấm được gọi (data-act-<sự kiện>="..."), xem core/ui-actions.js.
 // File do tools/lint/gen-app-api.mjs sinh ra từ chính các thuộc tính data-act-* trong src/html và module; CI báo lỗi khi lệch. Đừng sửa tay.
+import { closePwModal, syncPwDailyUI } from "./app-lock/05-file-password.js";
+import { lockAppNowAnimated, savePasswordSettings, submitUnlock } from "./app-lock/05-lock-app-now.js";
+import { openPwModal, removePassword } from "./app-lock/05-update-auth-buttons.js";
+import { lockStaffConfig, removeStaffPassword, submitStaffUnlock } from "./app-lock/06-lock-staff-config.js";
+import { closeStaffPwModal, closeStaffUnlockModal, openStaffPwModal, openStaffUnlockModal, saveStaffPassword } from "./app-lock/06-staff-password.js";
 import { setCloudSharedMachinePref, togglePwVisibility } from "./cloud-sync/02-firebase-sdk-session.js";
 import { exportCloudConflictBackups } from "./cloud-sync/03-persist-cloud-base-map.js";
 import { clearFirebaseConfig, handleCloudProfileFileInput, saveFirebaseConfigFromUI } from "./cloud-sync/04-cloud-profile-file-p2.js";
@@ -27,6 +32,9 @@ import { closeClearDataModal } from "./data-mutations/07-close-clear-data-modal.
 import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, markDayHoliday, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
 import { requestEditAutoDebt } from "./data-mutations/08-invalidate-merge-split-if-in-range.js";
 import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLatestStaffSwap, updStaffCfg } from "./data-mutations/09-staff-slots.js";
+import { forgetRememberedHandle, reconnectRememberedHandle } from "./device-files/07-folder-sync-portable-p2.js";
+import { disconnectSyncFolder } from "./device-files/08-auto-update.js";
+import { connectSyncFolder, reloadToUpdateNow } from "./device-files/08-connect-sync-folder.js";
 import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
 import { closeStaffSlipModal, exportStaffSlipExcel, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal } from "./print-export-storage/01-staff-slip-print-p2.js";
 import { onStaffSlipManagerChange, renderStaffSlipPreview } from "./print-export-storage/01-staff-slip-print.js";
@@ -36,14 +44,6 @@ import { closeDayActionMenus, toggleDayActionMenu, toggleFeatureGroup, toggleFea
 import { exportExcelOffline, exportJSON } from "./print-export-storage/03b-export-excel-json-actions.js";
 import { closeImportJsonModal, closeResetMonthPwModal, importJSON, openImportJsonModal, resetCurrentMonth, submitResetMonthPw } from "./print-export-storage/04-month-backup-storage-p2.js";
 import { closeMonthBackupModal, downloadMonthBackup, openMonthBackupModal, pruneAllOldMonthsUI, pruneSingleOldMonthUI } from "./print-export-storage/04-month-backup-storage.js";
-import { closePwModal, syncPwDailyUI } from "./print-export-storage/05-file-password.js";
-import { lockAppNowAnimated, savePasswordSettings, submitUnlock } from "./print-export-storage/05-lock-app-now.js";
-import { openPwModal, removePassword } from "./print-export-storage/05-update-auth-buttons.js";
-import { lockStaffConfig, removeStaffPassword, submitStaffUnlock } from "./print-export-storage/06-lock-staff-config.js";
-import { closeStaffPwModal, closeStaffUnlockModal, openStaffPwModal, openStaffUnlockModal, saveStaffPassword } from "./print-export-storage/06-staff-password.js";
-import { forgetRememberedHandle, reconnectRememberedHandle } from "./print-export-storage/07-folder-sync-portable-p2.js";
-import { disconnectSyncFolder } from "./print-export-storage/08-auto-update.js";
-import { connectSyncFolder, reloadToUpdateNow } from "./print-export-storage/08-connect-sync-folder.js";
 import { exportWebNetlifyHTML, installHniApp } from "./pwa-boot/08-pwa-boot.js";
 import { closeCalendarNavModal, goBackTab, jumpToToday, onCalMonthYearChange, openCalendarNavModal, selectCalendarDay, shiftCalMonth, switchTab, toggleAllOtherRows, toggleAllPaymentGroups, toggleAllStaffCols, togglePaymentGroup, toggleZeroPaymentRows } from "./render-views/02-render-views.js";
 import { commitMgrReceiptFromModal } from "./render-views/03-commit-mgr-receipt-from-modal.js";

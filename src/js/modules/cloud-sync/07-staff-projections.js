@@ -2,7 +2,7 @@ import { readStaffPendingSlots, swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
-import { hasSingleDayMeaningfulData } from "../print-export-storage/07-folder-sync-portable.js";
+import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, CLOUD_PROJ_CACHE_TTL_MS } from "../pure/app-keys.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";

@@ -6,8 +6,8 @@ import { isManagerActingAsStaff, isStaffCloudAccount } from "../core/session-rol
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiPrompt } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { getStaffAuthConfig } from "../print-export-storage/06-is-staff-protected.js";
-import { downloadBlobFile } from "../print-export-storage/07-folder-sync-portable.js";
+import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
+import { downloadBlobFile } from "../core/download-file.js";
 import { CLOUD_PIN_ITER } from "../pure/app-keys.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { cloudUser, setPendingCloudPwAllowSession, setPendingCloudPwCallback } from "../state/cloud-sync.js";

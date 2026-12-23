@@ -13,44 +13,13 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { AUTO_PRUNE_PREF_KEY, CLOUD_BACKUP_WARN_BYTES, CLOUD_DAILY_BACKUP_LIMIT_BYTES, CLOUD_FREE_LIMIT_BYTES, CLOUD_USAGE_KEY, CLOUD_WARN_RATIO, MONTH_BACKUP_LOG_KEY, MONTH_BACKUP_SNOOZE_KEY, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
-import { vnDateParts } from "../pure/format-vn.js";
-import { extractBccsUserInfo, normalizeStr } from "../pure/report-text.js";
+import { fmtBytesVN, vnDateParts } from "../pure/format-vn.js";
 import { cloudUser, fbDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, monthBackupMigrated, setAutoPruneBootDone, setMonthBackupBannerTarget } from "../state/print-export-storage.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
-import { hasMeaningfulData } from "./07-folder-sync-portable.js";
+import { hasMeaningfulData } from "../pure/day-has-data.js";
 
-/** * @param {number} idx @param {HniStaff | null} st */
-export function getStaffFullDisplayName(st, idx) {
-  if (!st) return "";
-  if (st.fullName && String(st.fullName).trim()) return String(st.fullName).trim();
-  const bccsInfo = extractBccsUserInfo(st.bccs || "");
-  if (bccsInfo && bccsInfo.fullName) return bccsInfo.fullName.trim();
-  const rawBccs = (st.bccs || "").trim();
-  if (rawBccs) {
-    const dashParts = rawBccs.split(/\s+-\s+/);
-    if (dashParts.length > 1 && /[a-zA-ZÀ-ỹ]{2,}/.test(dashParts[dashParts.length - 1])) {
-      return dashParts[dashParts.length - 1].trim();
-    }
-    if (!rawBccs.includes("|") && !rawBccs.includes("_") && /[a-zA-ZÀ-ỹ]{2,}/.test(rawBccs)) {
-      return rawBccs;
-    }
-  }
-  /** @type {Record<string, string>} */
-  const shortMap = {
-    "toán": "Lê Ngọc Toán",
-    "thắng": "Phạm Văn Thắng",
-    "trang": "Nguyễn Thu Trang",
-    "dũng béo": "Chu Việt Dũng",
-    "dũng": "Chu Việt Dũng",
-    "phương": "Đinh Thanh Phương",
-    "đức anh": "Nguyễn Đức Anh"
-  };
-  const lowName = normalizeStr(st.name || "");
-  if (shortMap[lowName]) return shortMap[lowName];
-  return (st.name || `Nhân viên ${idx + 1}`).trim();
-}
 
 /** @param {number} dayNum */
 export function getHandoverActiveStaffIndices(dayNum) {
@@ -173,13 +142,6 @@ export function prevMonthKeyOf(date) {
   let y = vn.year, m = vn.month - 1;
   if (m === 0) { m = 12; y--; }
   return `${y}-${String(m).padStart(2, "0")}`;
-}
-/** @param {number | undefined} b */
-export function fmtBytesVN(b) {
-  const n = Number(b) || 0;
-  if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2).replace(".", ",") + " GB";
-  if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
-  return Math.max(1, Math.round(n / 1024)) + " KB";
 }
 /** @param {string} mk */
 export function monthHasLocalData(mk) {

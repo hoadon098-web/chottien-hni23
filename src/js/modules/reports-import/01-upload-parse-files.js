@@ -7,7 +7,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { setUploadContext, uploadContext } from "../state/core.js";

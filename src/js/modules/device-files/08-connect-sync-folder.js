@@ -16,15 +16,17 @@ import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { SNAPSHOT_TS_KEY, SYNC_DATA_FILENAME } from "../pure/app-keys.js";
 import { cloudRemoteVersionNotice, cloudUser, cloudVersionBannerDismissed, fbDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { autoUpdateBlockedVer, autoUpdateBusy, autoUpdateTimer, folderSyncTimer, localServerActive, setAutoUpdateBlockedVer, setAutoUpdateBusy, setAutoUpdateTimer, setFolderSyncTimer, setLocalServerActive } from "../state/print-export-storage.js";
+import { autoUpdateBlockedVer, autoUpdateBusy, autoUpdateTimer, folderSyncTimer, localServerActive, setAutoUpdateBlockedVer, setAutoUpdateBusy, setAutoUpdateTimer, setFolderSyncTimer, setLocalServerActive } from "../state/device-files.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
 import { isReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
 import { toggleManagerStaffPreview } from "../undo-auth-admin/07-add-day-activity-log.js";
-import { getAuthConfig } from "./05-file-password.js";
-import { getStaffAuthConfig } from "./06-is-staff-protected.js";
+import { getAuthConfig } from "../app-lock/05-file-password.js";
+import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
 import { applyFullSnapshot, buildFullSnapshot, syncWithDirHandle } from "./07-build-full-snapshot.js";
-import { flushActiveInputBeforeAction, hasMeaningfulData, saveStoredHandle } from "./07-folder-sync-portable.js";
+import { saveStoredHandle } from "./07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { autoUpdateGuardAllows, fetchLatestAppVersion, isAutoUpdateBlockedByOpenDialog, updateFolderStatusBar, withTimeout } from "./08-auto-update.js";
 
 export function renderCloudVersionBanner() {

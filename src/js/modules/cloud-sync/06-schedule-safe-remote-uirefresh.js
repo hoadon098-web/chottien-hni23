@@ -8,7 +8,7 @@ import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { updateAuthButtons } from "../print-export-storage/05-update-auth-buttons.js";
+import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
 import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey, sanitizeCardPool, sanitizeHd098Obj } from "../pure/data-sanitize.js";

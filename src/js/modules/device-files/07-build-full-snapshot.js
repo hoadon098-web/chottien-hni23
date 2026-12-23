@@ -14,18 +14,19 @@ import { AUTH_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY,
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { cloudPushInFlight, cloudPushNeedsRetry, cloudUser, fbDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db, setDb } from "../state/core.js";
-import { folderSyncTimer, localServerActive, setFolderSyncTimer, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/print-export-storage.js";
+import { folderSyncTimer, localServerActive, setFolderSyncTimer, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/device-files.js";
 import { managerPreviewStaffMode } from "../state/undo-auth-admin.js";
 import { getManagerEmailsList } from "../undo-auth-admin/02-display-login-name.js";
 import { saveManagerEmailsList } from "../undo-auth-admin/02-roles-login-session.js";
 import { isRegionManager } from "../undo-auth-admin/06-staff-code-unlock-p2.js";
 import { isReportRowsLocked, setReportRowsLocked } from "../undo-auth-admin/07-act-as-staff.js";
-import { autoSwitchToRestoredMonthIfNeeded } from "./03-export-excel-json.js";
-import { getAuthConfig, invalidateAuthConfigCache } from "./05-file-password.js";
-import { lockAppNow } from "./05-lock-app-now.js";
-import { updateAuthButtons } from "./05-update-auth-buttons.js";
-import { getStaffAuthConfig } from "./06-is-staff-protected.js";
-import { flushActiveInputBeforeAction, hasMeaningfulData } from "./07-folder-sync-portable.js";
+import { autoSwitchToRestoredMonthIfNeeded } from "../print-export-storage/03-export-excel-json.js";
+import { getAuthConfig, invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
+import { lockAppNow } from "../app-lock/05-lock-app-now.js";
+import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
+import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { updateFolderStatusBar, writeTextToSyncedFolder } from "./08-auto-update.js";
 
 /** @param {boolean} [preserveZeroWhenEmpty] */

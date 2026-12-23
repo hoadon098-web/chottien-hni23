@@ -9,7 +9,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
-import { flushActiveInputBeforeAction } from "../print-export-storage/07-folder-sync-portable.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { BANK_DEP_MAX_ITEMS } from "../pure/app-constants.js";
 import { sanitizeBankDeps } from "../pure/data-sanitize.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";

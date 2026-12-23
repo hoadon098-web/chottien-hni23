@@ -2,7 +2,7 @@ import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { escXml } from "../core/ui-toast.js";
 import { APP_VERSION_IN_HTML_RE, AUTO_UPDATE_GUARD_KEY, SYNC_DATA_FILENAME } from "../pure/app-keys.js";
-import { autoUpdateModalWaitSince, lastFolderStatusText, localServerActive, pendingDirHandle, pendingFileHandle, setAutoUpdateModalWaitSince, setLastFolderStatusText, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/print-export-storage.js";
+import { autoUpdateModalWaitSince, lastFolderStatusText, localServerActive, pendingDirHandle, pendingFileHandle, setAutoUpdateModalWaitSince, setLastFolderStatusText, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/device-files.js";
 import { deleteStoredHandle } from "./07-folder-sync-portable.js";
 
 // ==================== CÓ BẢN MỚI → MỌI MÁY TỰ CẬP NHẬT (KHÔNG HỎI) ====================

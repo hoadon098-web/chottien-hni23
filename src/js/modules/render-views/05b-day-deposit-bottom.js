@@ -5,7 +5,7 @@ import { isSecCollapsed, secCollapseBtnHtml } from "../core/03-depositors-mb-sli
 import { renderDepositorSelectorBar } from "../core/03-render-depositor-selector-bar.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { getStaffFullDisplayName } from "../print-export-storage/00-export-core-helpers.js";
+import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";

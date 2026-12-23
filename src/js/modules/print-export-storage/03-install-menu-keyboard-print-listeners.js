@@ -23,9 +23,9 @@ import { isActiveInputDirtyForNativeUndo, performAppRedo, performAppUndo } from 
 import { closeStaffErpUnlockModal } from "../undo-auth-admin/06-get-staff-edit-block-reason.js";
 import { closeDayLogModal } from "../undo-auth-admin/07-act-as-staff-p2.js";
 import { closeDayActionMenus } from "./03-export-excel-json.js";
-import { closePwModal } from "./05-file-password.js";
-import { closeStaffPwModal, closeStaffUnlockModal } from "./06-staff-password.js";
-import { flushActiveInputBeforeAction } from "./07-folder-sync-portable.js";
+import { closePwModal } from "../app-lock/05-file-password.js";
+import { closeStaffPwModal, closeStaffUnlockModal } from "../app-lock/06-staff-password.js";
+import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { evEl } from "../core/dom.js";
 
 // Gắn bộ nghe click/phím/beforeprint (trước V17.3 chạy ngay khi nạp file; nay gọi từ modules/boot/boot.js, đúng thứ tự cũ).

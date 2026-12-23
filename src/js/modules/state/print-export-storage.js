@@ -1,8 +1,6 @@
-// Kho trạng thái của nhóm 06-print-export-storage/ (in, xuất, mật khẩu, đồng bộ thư mục, tự cập nhật).
+// Kho trạng thái của nhóm print-export-storage/ (in, xuất, sao lưu tháng). Mật khẩu: state/app-lock.js; file trên máy: state/device-files.js.
 // Mỗi biến chỉ đổi được qua hàm set... đi kèm (module khác không gán được biến export).
 // Module khác import để đọc; muốn đổi thì gọi hàm set... tương ứng (gán thẳng biến import là lỗi của ngôn ngữ).
-import { PW_RATE_LIMIT_KEY } from "../pure/app-keys.js";
-import { lsGet } from "../core/diag.js";
 
 /** @type {{ dayNum: number, staffIdx: number } | null} */
 export let activeStaffSlipCtx = null; // { dayNum, staffIdx }
@@ -42,112 +40,21 @@ export let resetMonthMode = "staff";
  */
 export function setResetMonthMode(v) { return (resetMonthMode = v); }
 
-/** @type {number | null} */
-export let idleTimer = null;
-/**
- * @param {typeof idleTimer} v
- */
-export function setIdleTimer(v) { return (idleTimer = v); }
 
-/** @type {any} */
-export let cachedAuthConfig;
-/**
- * @param {typeof cachedAuthConfig} v
- */
-export function setCachedAuthConfig(v) { return (cachedAuthConfig = v); }
 
-export let isUnlockingAnim = false;
-/**
- * @param {typeof isUnlockingAnim} v
- */
-export function setIsUnlockingAnim(v) { return (isUnlockingAnim = v); }
 
-export let lastIdleResetTs = 0;
-/**
- * @param {typeof lastIdleResetTs} v
- */
-export function setLastIdleResetTs(v) { return (lastIdleResetTs = v); }
 
-export let staffConfigUnlocked = false;
-/**
- * @param {typeof staffConfigUnlocked} v
- */
-export function setStaffConfigUnlocked(v) { return (staffConfigUnlocked = v); }
 
-/** @type {FileSystemDirectoryHandle | null} */
-export let syncedDirHandle = null;
-/**
- * @param {typeof syncedDirHandle} v
- */
-export function setSyncedDirHandle(v) { return (syncedDirHandle = v); }
 
-/** @type {FileSystemFileHandle | null} */
-export let syncedFileHandle = null;
-/**
- * @param {typeof syncedFileHandle} v
- */
-export function setSyncedFileHandle(v) { return (syncedFileHandle = v); }
 
-/** @type {FileSystemDirectoryHandle | null} */
-export let pendingDirHandle = null;
-/**
- * @param {typeof pendingDirHandle} v
- */
-export function setPendingDirHandle(v) { return (pendingDirHandle = v); }
 
-/** @type {FileSystemFileHandle | null} */
-export let pendingFileHandle = null;
-/**
- * @param {typeof pendingFileHandle} v
- */
-export function setPendingFileHandle(v) { return (pendingFileHandle = v); }
 
-export let localServerActive = false;
-/**
- * @param {typeof localServerActive} v
- */
-export function setLocalServerActive(v) { return (localServerActive = v); }
 
-/** @type {number | null} */
-export let folderSyncTimer = null;
-/**
- * @param {typeof folderSyncTimer} v
- */
-export function setFolderSyncTimer(v) { return (folderSyncTimer = v); }
 
-/** @type {number | null} */
-export let autoUpdateTimer = null;
-/**
- * @param {typeof autoUpdateTimer} v
- */
-export function setAutoUpdateTimer(v) { return (autoUpdateTimer = v); }
 
-export let autoUpdateBusy = false;
-/**
- * @param {typeof autoUpdateBusy} v
- */
-export function setAutoUpdateBusy(v) { return (autoUpdateBusy = v); }
 
-// Bản mới mà trình duyệt đã tải lại 2 lần vẫn chưa nhận: không tự tải lại nữa, chỉ hiện nút "Tải lại để cập nhật".
-export let autoUpdateBlockedVer = "";
-/**
- * @param {typeof autoUpdateBlockedVer} v
- */
-export function setAutoUpdateBlockedVer(v) { return (autoUpdateBlockedVer = v); }
 
-// đang mở hộp thoại xác nhận / màn hình xem trước (nạp báo cáo, nhận tiền...) thì hoãn tự cập nhật,
-// tránh tải lại trang cắt ngang thao tác. Chờ tối đa 10 phút rồi mới cập nhật dù vẫn còn hộp thoại.
-export let autoUpdateModalWaitSince = 0;
-/**
- * @param {typeof autoUpdateModalWaitSince} v
- */
-export function setAutoUpdateModalWaitSince(v) { return (autoUpdateModalWaitSince = v); }
 
-export let lastFolderStatusText = "";
-/**
- * @param {typeof lastFolderStatusText} v
- */
-export function setLastFolderStatusText(v) { return (lastFolderStatusText = v); }
 
 // tháng đã sao lưu chưa — xét cả nhật ký trên máy lẫn cờ trong dữ liệu tháng (đồng bộ Cloud)
 export let monthBackupMigrated = new Set();
@@ -163,28 +70,6 @@ export let monthBackupCloudChecked = new Set();
  */
 export function setMonthBackupCloudChecked(v) { return (monthBackupCloudChecked = v); }
 
-export let pwRateLimitBuckets = (() => {
-  try {
-    const o = JSON.parse(lsGet(PW_RATE_LIMIT_KEY) || "{}");
-    /** @type {Record<string, { fails: number, lockUntil: number }>} */
-    const out = {};
-    if (o && typeof o === "object") {
-      Object.keys(o).forEach(k => {
-        const v = o[k];
-        if (!v || typeof v !== "object") return;
-        const fails = Math.max(0, Math.min(5, Number(v.fails) || 0));
-        const lockUntil = Number(v.lockUntil) || 0;
-        // chặn giá trị khóa bất thường (> 1 phút tới) do sửa tay localStorage
-        out[k] = { fails, lockUntil: Math.min(lockUntil, Date.now() + 60000) };
-      });
-    }
-    return out;
-  } catch { return {}; }
-})();
-/**
- * @param {typeof pwRateLimitBuckets} v
- */
-export function setPwRateLimitBuckets(v) { return (pwRateLimitBuckets = v); }
 
 // ---------- Phiếu NV: việc làm sau khi in / khi đóng (V18.4: thay window.__staffSlipAfterPrint / __staffSlipOnClose) ----------
 /** @type {(() => void) | null} */
