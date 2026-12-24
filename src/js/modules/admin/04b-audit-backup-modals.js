@@ -101,7 +101,7 @@ export async function resolveLateSubmit(k) {
     await markLateSubmitsDoneOnCloud([k]);
     delete lateSubItems[k];
     renderLateSubmitChip();
-    try { auditLog("Xử lý số gửi sau khóa sổ", `${displayLoginName(it.by || "")} • Ngày ${it.dk}/${it.mk}`); } catch (e) { swallow(e, "04b-audit-backup-modals:93"); }
+    try { auditLog("Xử lý số gửi sau khóa sổ", `${displayLoginName(it.by || "")} • Ngày ${it.dk}/${String(it.mk || "").split("-").reverse().join("/")}`); } catch (e) { swallow(e, "04b-audit-backup-modals:93"); }
   } catch (err) {
     uiAlert("✖ Không xóa được: " + (err && err.message ? err.message : err));
   } finally {
@@ -243,7 +243,9 @@ export async function openCloudAuditLog() {
     const snap = await fbDb.ref(`stores/${storeId}/audit`).orderByKey().limitToLast(500).once("value");
     /** @type {HniAuditRow[]} */ const rows = [];
     snap.forEach(ch => { const v = ch.val() || {}; rows.push(v); });
-    rows.reverse();
+    // Dòng do máy chủ ghi trước V25.2 có khóa dạng số nên nằm sai chỗ: xếp theo giờ ghi, không theo khóa.
+    rows.sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+    rows.forEach(r => { if (r.action === "telegram_webhook_set") { r.action = "Bật lệnh tra cứu Telegram"; r.detail = ""; } });
     setAuditLogCachedRows(rows);
     const users = Array.from(new Set(rows.map(r => displayLoginName(r && r.by || "")).filter(Boolean))).sort((a, b) => a.localeCompare(b));
     const barHtml = `
@@ -324,7 +326,10 @@ export async function restoreCloudBackup(key, btn) {
     const v = (await fbDb.ref(`stores/${storeId}/backups/${k}`).once("value")).val();
     if (!v || typeof v.payload !== "string") { uiAlert("Không tìm thấy bản sao lưu " + k); return; }
     const m = document.getElementById("cloudBackupModal"); if (m) m.classList.remove("open");
-    await callChunkFn("export", "processJsonFileObject", new File([v.payload], `Sao_Luu_Cloud_HNI23_${k}.json`, { type: "application/json" }));
+    // Bản sao lưu Cloud chỉ để lấy lại SỐ LIỆU: bỏ mật khẩu cũ trong đó, giữ mật khẩu đang dùng.
+    const snap = JSON.parse(v.payload);
+    delete snap.auth; delete snap.staffAuth;
+    await callChunkFn("export", "processJsonFileObject", new File([JSON.stringify(snap)], `Sao_Luu_Cloud_HNI23_${k}.json`, { type: "application/json" }));
   } catch (err) {
     uiAlert("✖ Không tải được bản sao lưu: " + (err && err.message ? err.message : err));
   } finally {

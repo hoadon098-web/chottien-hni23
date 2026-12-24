@@ -9,15 +9,16 @@ import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { MIN_CLOUD_PW_LEN, RR_ROLE_LABEL } from "../pure/app-keys.js";
 import { cloudConnected, cloudServerTimeOffsetMs, fbDb, needDb } from "../state/cloud-sync.js";
 import { cloudUser, needUser } from "../state/session.js";
-import { regionCreateAccountBusy, regionGrantBusy, rrAccountMetaCache, setRegionCreateAccountBusy, setRegionGrantBusy } from "../state/admin.js";
+import { regionCreateAccountBusy, regionGrantBusy, rrAccountMetaCache, rrKickedAt, setRegionCreateAccountBusy, setRegionGrantBusy } from "../state/admin.js";
 import { aliasLoginBaseName, cleanUsername, displayLoginName, normalizeLoginId } from "../pure/login-name.js";
 import { regionFindLoginAliasesFor, regionRewriteLoginAliasForNewPw } from "../core/login-alias.js";
+import { accountLabel } from "./02c-account-label.js";
 import { isDeviceRecordOnline } from "./03-active-sessions-summary.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfNotRegion, isRegionManager } from "../core/manager-guard.js";
 import { getGatewayPublicConfig } from "../core/gateway-config.js";
 import { closeRegionDirectResetPwModal, createAccountViaCloudGateway, resetPasswordViaCloudGateway } from "./05c-gateway-accounts.js";
-import { firebaseSdk, needSdk } from "../core/app-globals.js";
+import { needSdk } from "../core/app-globals.js";
 
 export function toggleRrNewStaffSlotUI() {
   const roleSel = document.getElementById("rrNewRole");
@@ -43,6 +44,17 @@ export async function regionCreateAccountFromUI() {
   try { return await regionCreateAccountFromUIInner(); } finally { setRegionCreateAccountBusy(false); }
 }
 
+// Tài khoản đang có trong cửa hàng dùng tên đăng nhập này (kể cả tài khoản mã tạm, email thật của nó khác tên). Trả về tên hiển thị hoặc "".
+/** @param {string} login */
+async function findAccountByLogin(login) {
+  const base = `stores/${getCloudStoreId(getSavedCloudConfig())}`, want = String(login || "").toLowerCase();
+  try {
+    const [names, roles] = (await Promise.all(["roleNames", "roles"].map(k => needDb().ref(`${base}/${k}`).once("value")))).map(s => s.val() || {});
+    const uid = Object.keys(roles).find(u => displayLoginName(String(names[u] || "").split(" — ")[0].trim()).toLowerCase() === want);
+    return uid ? String(names[uid]) : "";
+  } catch (e) { swallow(e, "05b-admin-roles-ui:dup"); return ""; } // không đọc được thì để bước tạo tài khoản tự báo lỗi
+}
+
 export async function regionCreateAccountFromUIInner() {
   if (blockIfNotRegion("Tạo tài khoản mới")) return;
   if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud để tạo tài khoản."); return; }
@@ -57,6 +69,8 @@ export async function regionCreateAccountFromUIInner() {
   if (!isEmail && !/^[a-z0-9][a-z0-9._-]{2,29}$/.test(user)) { uiAlert("Tên đăng nhập 3–30 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm, gạch ngang (VD: nv.lan, ql.hung)."); return; }
   if (pw.length < MIN_CLOUD_PW_LEN) { uiAlert(`Mật khẩu tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`); return; }
   const email = normalizeLoginId(user);
+  const dup = await findAccountByLogin(displayLoginName(email));
+  if (dup) { uiAlert(`✖ Tên đăng nhập "${displayLoginName(email)}" đang được dùng (${dup}).\n\nTạo trùng tên sẽ làm người đó không đăng nhập được nữa. Hãy chọn tên khác, hoặc bấm "Đặt lại MK" / "Mã tạm" ở dòng của tài khoản đó trong bảng bên dưới.`); return; }
   const slotDesc = role === "staff" ? (staffSlotChoice === "*" ? "\n• Loại TK: 🌐 Máy chung (mọi cột)" : `\n• Loại TK: 📌 Cá nhân — STT ${Number(staffSlotChoice) + 1}`) : "";
   if (!(await uiConfirm(`Tạo tài khoản ${role === "manager" ? "QUẢN LÝ" : "NHÂN VIÊN"} cửa hàng HNI23:\n• Tên đăng nhập: ${displayLoginName(email)}\n• Tên: ${fullName || "(không ghi)"}${slotDesc}`))) return;
   const cfg = getSavedCloudConfig();
@@ -179,19 +193,24 @@ export async function loadRegionRolesList() {
     const lastLoginByUid = {};
     /** @type {Record<string, number>} */
     const lastLoginByLogin = {};
+    // Tên đăng nhập theo uid, dùng khi tài khoản chưa ghi tên.
+    /** @type {Record<string, string>} */
+    const loginByUid = {};
     Object.keys(lastLogins).forEach(uid => {
       const at = Number(lastLogins[uid] && lastLogins[uid].at) || 0;
       if (at > 0) lastLoginByUid[uid] = at;
+      if (lastLogins[uid] && lastLogins[uid].by) loginByUid[uid] = displayLoginName(lastLogins[uid].by);
     });
     Object.keys(devs).forEach(cid => {
       const rec = devs[cid];
       const lAt = Number(rec && (rec.loginAt || rec.at)) || 0;
       if (rec && lAt > 0) {
+        if (rec.uid && rec.by && !loginByUid[String(rec.uid)]) loginByUid[String(rec.uid)] = displayLoginName(rec.by);
         if (rec.uid) lastLoginByUid[String(rec.uid)] = Math.max(lastLoginByUid[String(rec.uid)] || 0, lAt);
         const lgL = displayLoginName(rec.by || "").toLowerCase();
         if (lgL) lastLoginByLogin[lgL] = Math.max(lastLoginByLogin[lgL] || 0, lAt);
       }
-      if (typeof isDeviceRecordOnline === "function" && isDeviceRecordOnline(cid, rec, adjNow)) {
+      if (typeof isDeviceRecordOnline === "function" && isDeviceRecordOnline(cid, rec, adjNow) && !(Number(rec.at) <= (rrKickedAt[String(rec.uid)] || 0))) {
         if (rec.uid) onlineUids.add(String(rec.uid));
         const lg = displayLoginName(rec.by || "").toLowerCase();
         if (lg) onlineLogins.add(lg);
@@ -211,7 +230,7 @@ export async function loadRegionRolesList() {
       const rRaw = String(roles[uid] || "");
       const isOff = rRaw.indexOf("off:") === 0;
       const r = isOff ? rRaw.slice(4) : rRaw;
-      const nm = names[uid] ? escXml(String(names[uid])) : (uid === needUser().uid ? escXml(needUser().email || "") : `<span class="cfg-muted">(chưa ghi tên)</span>`);
+      const nm = names[uid] ? escXml(String(names[uid])) : (uid === needUser().uid ? escXml(needUser().email || "") : `${loginByUid[uid] ? escXml(loginByUid[uid]) + " " : ""}<span class="cfg-muted">(chưa ghi tên)</span>`);
       const me = uid === needUser().uid ? ` <span class="cfg-muted">(bạn)</span>` : "";
       const locked = r === "region" || uid === needUser().uid;
       const slotMissing = staffSlots[uid] === undefined || staffSlots[uid] === null;
@@ -230,11 +249,11 @@ export async function loadRegionRolesList() {
         : `<select data-rr-uid="${escXml(uid)}" data-act-change="regionChangeRole(this.dataset.rrUid, this.value)"><option value="manager"${r === "manager" ? " selected" : ""}>👑 Quản lý</option><option value="staff"${r === "staff" ? " selected" : ""}>👤 Nhân viên</option></select>${slotSelect}`;
       const uname = String(names[uid] || "").split(" — ")[0].trim();
       const canTmp = /^[a-z0-9][a-z0-9._-]{2,29}$/.test(uname);
-      const isOnlineNow = onlineUids.has(uid) || (uname && onlineLogins.has(uname.toLowerCase()));
+      const isOnlineNow = !isOff && (onlineUids.has(uid) || (uname && onlineLogins.has(uname.toLowerCase())));
       const onBadge = isOnlineNow ? ` <span class="rr-online-badge"><span class="st-dot" aria-hidden="true"></span>Đang online</span>` : "";
       const lastAt = Math.max(lastLoginByUid[uid] || 0, (uname && lastLoginByLogin[uname.toLowerCase()]) || 0);
       const lastLoginHtml = `<div class="rr-last-login">🕒 Đăng nhập lần cuối: ${lastAt > 0 ? escXml(formatLastLoginTime(lastAt)) : "chưa có dữ liệu"}</div>`;
-      rrAccountMetaCache[uid] = { uid, role: r, displayName: String(names[uid] || uid), uname };
+      rrAccountMetaCache[uid] = { uid, role: r, displayName: String(names[uid] || loginByUid[uid] || uid), uname };
       const act = locked ? `<span class="cfg-muted fs-min12">${r === "region" ? "Chỉ đổi trên Firebase Console" : ""}</span>`
         : `<div class="rr-acts">`
           + `<button type="button" class="btn-white btn-sm fs-min12" data-rr-uid="${escXml(uid)}" data-act-click="openRegionDirectResetPwModal(this.dataset.rrUid)">🔑 Đặt lại MK</button>`
@@ -252,12 +271,14 @@ export async function loadRegionRolesList() {
   }
 }
 
-/** @param {string} uid @param {string} role @param {string | null} nameOrNull @param {string} [slotOpt] */
+/** @param {string} uid @param {string} role @param {string | null} nameOrNull @param {string} [slotOpt] @returns {Promise<boolean>} tài khoản có đang tạm khóa không */
 export async function regionWriteRole(uid, role, nameOrNull, slotOpt) {
   const storeId = getCloudStoreId(getSavedCloudConfig());
   /** @type {Record<string, unknown>} */
   const up = {};
-  up[`roles/${uid}`] = role;
+  // Đang tạm khóa thì giữ khóa: đổi / cấp quyền không được tự mở khóa tài khoản.
+  const isOff = String((await needDb().ref(`stores/${storeId}/roles/${uid}`).once("value")).val() || "").indexOf("off:") === 0;
+  up[`roles/${uid}`] = isOff ? `off:${role}` : role;
   if (role === "staff") {
     let slot = /^[0-8]$/.test(String(slotOpt ?? "").trim()) ? String(slotOpt).trim() : (String(slotOpt ?? "").trim() === "*" ? "*" : "");
     if (!slot) {
@@ -274,6 +295,7 @@ export async function regionWriteRole(uid, role, nameOrNull, slotOpt) {
     const nm = String(nameOrNull || "").trim().slice(0, 120);
     try { await needDb().ref(`stores/${storeId}/roleNames/${uid}`).set(nm || null); } catch (e) { console.warn("Không ghi được tên gợi nhớ:", e); }
   }
+  return isOff;
 }
 
 export async function regionGrantRoleFromUI() {
@@ -289,10 +311,10 @@ export async function regionGrantRoleFromUI() {
   if (!(await uiConfirm(`Cấp quyền ${role === "manager" ? "QUẢN LÝ" : "NHÂN VIÊN"} cửa hàng ${storeId} cho:\n${name || "(chưa ghi tên)"}\nUID: ${uid}`))) return;
   setRegionGrantBusy(true);
   try {
-    await regionWriteRole(uid, role, name);
+    const stillOff = await regionWriteRole(uid, role, name);
     const uInp = document.getElementById("rrUidInput"); if (uInp) uInp.value = "";
     const nInp = document.getElementById("rrNameInput"); if (nInp) nInp.value = "";
-    showQuickToast(`✅ Đã cấp quyền ${role === "manager" ? "Quản lý" : "Nhân viên"} cho ${name || uid}`);
+    showQuickToast(`✅ Đã cấp quyền ${role === "manager" ? "Quản lý" : "Nhân viên"} cho ${name || uid}${stillOff ? " (vẫn đang tạm khóa)" : ""}`);
     try { auditLog("Cấp quyền", `${name || uid} • ${role === "manager" ? "Quản lý" : "Nhân viên"}`); } catch (e) { swallow(e, "05b-admin-roles-ui:281"); }
   } catch (err) {
     uiAlert("✖ Firebase không cho cấp quyền: " + (err && err.message ? err.message : err) + "\n\n(Tài khoản đó đang là Admin, hoặc Rules mới nhất chưa được dán lên Firebase — Phân quyền → 📋 Copy Rules Firebase.)");
@@ -310,7 +332,7 @@ export async function regionChangeStaffSlot(uid, slotVal) {
   try {
     await needDb().ref(`stores/${storeId}/staffSlots/${uid}`).set(cleanVal);
     showQuickToast(cleanVal === "*" ? "✅ Đã đặt chế độ mọi cột (máy chung)" : `✅ Đã gắn tài khoản vào cột STT ${Number(cleanVal) + 1}`);
-    try { auditLog("Gắn cột nhân viên", `${uid} → ${cleanVal === "*" ? "Mọi cột" : ("STT " + (Number(cleanVal) + 1))}`); } catch (e) { swallow(e, "05b-admin-roles-ui:297"); }
+    try { auditLog("Gắn cột nhân viên", `${await accountLabel(uid)} → ${cleanVal === "*" ? "Mọi cột" : ("STT " + (Number(cleanVal) + 1))}`); } catch (e) { swallow(e, "05b-admin-roles-ui:297"); }
   } catch (err) {
     uiAlert("✖ Firebase không cho gắn cột nhân viên: " + (err && err.message ? err.message : err) + "\n\nKiểm tra đã dán Rules V10.0 mới nhất lên Firebase chưa.");
     loadRegionRolesList();
@@ -323,10 +345,12 @@ export async function regionChangeRole(uid, role) {
   if (!fbDb || !navigator.onLine) { uiAlert("Cần có mạng và đang kết nối Cloud để đổi quyền."); loadRegionRolesList(); return; }
   if (!uid || (cloudUser && uid === cloudUser.uid)) { uiAlert("Không tự đổi quyền của chính mình."); loadRegionRolesList(); return; }
   role = role === "staff" ? "staff" : "manager";
-  if (!(await uiConfirm(`Đổi quyền tài khoản ${uid} thành ${role === "manager" ? "QUẢN LÝ" : "NHÂN VIÊN"}?`))) { loadRegionRolesList(); return; }
+  const who = await accountLabel(uid);
+  if (!(await uiConfirm(`Đổi quyền tài khoản ${who} thành ${role === "manager" ? "QUẢN LÝ" : "NHÂN VIÊN"}?`))) { loadRegionRolesList(); return; }
   try {
-    await regionWriteRole(uid, role, null);
-    showQuickToast(role === "staff" ? "✅ Đã đổi quyền — TK đang ở chế độ 🌐 Mọi cột, hãy chọn cột nếu là TK cá nhân" : "✅ Đã đổi quyền"); try { auditLog("Đổi quyền", `${uid} → ${role === "manager" ? "Quản lý" : "Nhân viên"}`); } catch (e) { swallow(e, "05b-admin-roles-ui:312"); }
+    const stillOff = await regionWriteRole(uid, role, null);
+    if (stillOff) showQuickToast("✅ Đã đổi quyền, tài khoản vẫn đang tạm khóa");
+    else showQuickToast(role === "staff" ? "✅ Đã đổi quyền — TK đang ở chế độ 🌐 Mọi cột, hãy chọn cột nếu là TK cá nhân" : "✅ Đã đổi quyền"); try { auditLog("Đổi quyền", `${who} → ${role === "manager" ? "Quản lý" : "Nhân viên"}`); } catch (e) { swallow(e, "05b-admin-roles-ui:312"); }
   } catch (err) { uiAlert("✖ Firebase không cho đổi quyền: " + (err && err.message ? err.message : err)); }
   loadRegionRolesList();
 }
@@ -334,7 +358,8 @@ export async function regionChangeRole(uid, role) {
 /** @param {string} uid */
 export async function regionRevokeRole(uid) {
   if (blockIfNotRegion("Thu quyền tài khoản")) return;
-  if (!(await uiConfirm(`THU QUYỀN tài khoản ${uid}?\nNgười này sẽ không mở được số liệu cửa hàng nữa.`))) return;
+  const who = await accountLabel(uid);
+  if (!(await uiConfirm(`THU QUYỀN tài khoản ${who}?\nNgười này sẽ không mở được số liệu cửa hàng nữa.`))) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
     await needDb().ref(`stores/${storeId}/roles/${uid}`).remove();
@@ -342,7 +367,7 @@ export async function regionRevokeRole(uid) {
     try { await needDb().ref(`stores/${storeId}/staffSlots/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:324"); }
     try { await needDb().ref(`stores/${storeId}/lastLogin/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:325"); }
     showQuickToast("✅ Đã thu quyền");
-    try { auditLog("Thu quyền", uid); } catch (e) { swallow(e, "05b-admin-roles-ui:327"); }
+    try { auditLog("Thu quyền", who); } catch (e) { swallow(e, "05b-admin-roles-ui:327"); }
   } catch (err) { uiAlert("✖ Firebase không cho thu quyền: " + (err && err.message ? err.message : err)); }
   loadRegionRolesList();
 }

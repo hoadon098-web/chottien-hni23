@@ -5,6 +5,8 @@ import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
+import { callChunkFn } from "../core/chunk-loader.js";
+import { resetStaffRescueSession, staffRescueItemsFor } from "../core/staff-rescue.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { maybeAutoPruneOldMonthsOnBoot, refreshCloudMonthKeys, renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
@@ -149,7 +151,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
       detachCloudListeners();
       stopAccountWatchers();
       setCloudUser(null);
-      showCloudLoginGate(false, `⛔ Tài khoản chưa được Quản lý cấp quyền trên Firebase. Gửi mã UID này cho Quản lý: ${uidTxt}`);
+      showCloudLoginGate(false, `⛔ Tài khoản chưa được Admin cấp quyền. Gửi mã UID này cho Admin: ${uidTxt}`);
     } else {
       showCloudNoRoleWarning();
       updateCloudStatusUI();
@@ -205,6 +207,10 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
     // Đẩy những ô còn khác bản gốc Cloud bằng Transaction gộp 3 chiều (NV quầy chỉ đẩy đúng cột của mình)
     cloudPendingDirtyKeys.add("__ALL__");
     emitSignal("cloudPushSoon");
+  }
+  resetStaffRescueSession();
+  if (isRealStaffAccount() && staffRescueItemsFor(cloudUser.email).length) {
+    callChunkFn("admin", "offerStaffRescue")?.catch?.((/** @type {unknown} */ e) => swallow(e, "10-on-cloud-authenticated:rescue"));
   }
   return { ok: true };
 }

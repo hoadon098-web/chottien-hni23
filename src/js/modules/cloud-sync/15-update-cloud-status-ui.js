@@ -45,7 +45,7 @@ export function updateCloudStatusUI(modeText) {
   if (pwNote) {
     if (isStaffProtected()) {
       pwNote.style.color = "#166534";
-      setHtml(pwNote, "🔒 4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải bộ file đưa lên Web) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý). Xem thử NV &amp; Đăng xuất không cần mật khẩu.");
+      setHtml(pwNote, "🔒 4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải bộ file đưa lên Web) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý; riêng Admin mở thẳng). Xem thử NV &amp; Đăng xuất không cần mật khẩu.");
     } else {
       pwNote.style.color = "#b45309";
       setHtml(pwNote, "💡 Chưa đặt Mật khẩu Nhân sự — hãy vào <strong>🛠️ Tính năng → 👥 Nhân sự</strong> đặt mật khẩu để tự động khóa 4 nút Cloud bên dưới.");

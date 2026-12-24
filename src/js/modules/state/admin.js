@@ -208,6 +208,15 @@ export let lateSubmitSent = (() => {
  */
 export function setLateSubmitSent(v) { return (lateSubmitSent = v); }
 
+// Lúc Admin vừa bắt đăng xuất từng tài khoản (uid -> mốc giờ), để bảng không còn báo "Đang online".
+/** @type {Record<string, number>} */
+export let rrKickedAt = {};
+
+/**
+ * @param {typeof rrKickedAt} v
+ */
+export function setRrKickedAt(v) { return (rrKickedAt = v); }
+
 // Thông tin tài khoản (vai trò, tên) của bảng Tài khoản khu vực, theo uid (V18.4: thay window.__rrAccountMetaCache).
 /** @type {Record<string, { uid: string, role: string, displayName: string, uname: string }>} */
 export let rrAccountMetaCache = {};

@@ -15,7 +15,7 @@ import { vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot } from "../pure/report-text.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/session.js";
-import { addStaffPendingSlot } from "./06-staff-code-unlock.js";
+import { addStaffPendingSlot } from "../core/staff-pending.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { mustEl } from "../core/dom.js";
 

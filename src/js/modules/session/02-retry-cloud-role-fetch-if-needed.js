@@ -6,12 +6,13 @@ import { clearStoredCloudVerifiedUid, setStoredCloudVerifiedUid, shouldRequireCl
 import { readCloudStoreBranches } from "../cloud-sync/10-pull-auth.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
-import { isPinnedPersonalStaffAccount } from "../core/session-role.js";
+import { isPinnedPersonalStaffAccount, isRealStaffAccount } from "../core/session-role.js";
+import { stashUnsentStaffWork } from "../core/staff-rescue.js";
 import { emitSignal, onSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { fbAuth, fbDb, needDb } from "../state/cloud-sync.js";
-import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchKickRef, acctWatchRoleFailed, acctWatchRoleRef, cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudUser, retryRoleFetchInFlight, setAcctLoginTimeMs, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setRetryRoleFetchInFlight } from "../state/session.js";
+import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchRoleFailed, cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudStaffPinnedSlot, cloudStaffPinnedSlotKnown, cloudUser, retryRoleFetchInFlight, setAcctLoginTimeMs, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setAcctWatchSlotRef, setRetryRoleFetchInFlight } from "../state/session.js";
 import { stopAccountWatchers } from "./02-roles-login-session.js";
 import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
 import { closeStaffErpUnlockModal } from "../core/close-modals.js";
@@ -60,6 +61,18 @@ export async function startAccountWatchers(storeId) {
     const k = Number(snap.val()) || 0;
     if (k && acctLoginTimeMs && k > acctLoginTimeMs) signOutFirebaseCloud("⎋ Admin đã yêu cầu ĐĂNG XUẤT tài khoản này trên mọi máy.\nHãy đăng nhập lại.");
   }, () => {});
+  // V25.2: Admin đổi cột của tài khoản đang mở: tải lại ngay, trước đây NV nhập tiếp vào cột cũ mà số không vào bảng.
+  const acctWatchSlotNewRef = needDb().ref(`stores/${storeId}/staffSlots/${uid}`);
+  setAcctWatchSlotRef(acctWatchSlotNewRef);
+  acctWatchSlotNewRef.on("value", snap => {
+    const raw = String(snap.val() ?? "").trim();
+    const next = raw === "*" ? "*" : (/^[0-8]$/.test(raw) ? Number(raw) : null);
+    if (next === null || !isRealStaffAccount() || !cloudStaffPinnedSlotKnown || next === cloudStaffPinnedSlot) return;
+    acctWatchSlotNewRef.off();
+    stashUnsentStaffWork();
+    showQuickToast(`🔁 Admin vừa đổi cột của tài khoản này sang ${next === "*" ? "mọi cột" : "STT " + (Number(next) + 1)}, đang tải lại trang...`);
+    setTimeout(() => location.reload(), 1500);
+  }, () => {});
 }
 export async function retryCloudRoleFetchIfNeeded() {
   if (retryRoleFetchInFlight || !cloudRoleFetchFailed || !fbDb || !cloudUser || !navigator.onLine) return;
@@ -89,7 +102,7 @@ export async function retryCloudRoleFetchIfNeeded() {
         const uidTxt = (cloudUser && cloudUser.uid) ? cloudUser.uid : "";
         await signOutFirebaseCloud("⛔ Tài khoản của bạn chưa được cấp quyền hoặc vừa bị THU QUYỀN.\nĐã đăng xuất trên máy này.");
         if (shouldRequireCloudLoginGate()) {
-          showCloudLoginGate(false, `⛔ Tài khoản chưa được Quản lý cấp quyền trên Firebase. Gửi mã UID này cho Quản lý: ${uidTxt}`);
+          showCloudLoginGate(false, `⛔ Tài khoản chưa được Admin cấp quyền. Gửi mã UID này cho Admin: ${uidTxt}`);
         }
         return;
       }

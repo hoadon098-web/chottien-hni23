@@ -2,22 +2,19 @@ import { getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.
 import { getCloudAppCheckSiteKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { lsGet, lsRemove, lsSet, swallow } from "../core/diag.js";
 import { emitSignal } from "../core/signals.js";
-import { uiAlert } from "../core/ui-dialogs.js";
 import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
-import { fbAuth, fbDb, needAuth, needDb, needAuthUser } from "../state/cloud-sync.js";
-import { acctWatchKickRef, acctWatchRoleRef, cloudUser, needUser, sessionLoginPwForAlias, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/session.js";
+import { fbAuth, fbDb, needAuth } from "../state/cloud-sync.js";
+import { acctWatchKickRef, acctWatchRoleRef, acctWatchSlotRef, cloudUser, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setAcctWatchSlotRef, setSessionLoginPwForAlias } from "../state/session.js";
 import { PENDING_ALIAS_KEY_STORAGE, readPendingAliasKeyMap, showMgrSessionChip } from "./02-manager-emails.js";
-import { aliasLoginBaseName, cleanUsername, displayLoginName, loginAliasKey, normalizeLoginId } from "../pure/login-name.js";
+import { aliasLoginBaseName, cleanUsername, loginAliasKey, normalizeLoginId } from "../pure/login-name.js";
 import { stopActiveDevicesWatcher } from "../admin/03-device-presence.js";
 import { openV751Modal } from "../core/dyn-modal.js";
-import { auditLog } from "../core/audit-log.js";
 import { updateManagerSessionUI } from "./07-act-as-staff-p2.js";
 import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { stopNotifyQueueWatcher } from "../notify/09-gateway-notify-p2.js";
 import { getGatewayPublicConfig, normalizeGatewayUrl } from "../core/gateway-config.js";
 import { needSdk } from "../core/app-globals.js";
-import { mustEl } from "../core/dom.js";
 import { loginAliasHashKey, loginAliasPwKey } from "../core/login-alias.js";
 
 /** @param {string[]} emails @param {boolean} [skipSync] */
@@ -263,11 +260,12 @@ export async function signInWithLoginId(v, pw) {
 export function stopAccountWatchers(keepActiveDevices) {
   try { if (acctWatchRoleRef) acctWatchRoleRef.off(); } catch (e) { swallow(e, "02-roles-login-session:319"); }
   try { if (acctWatchKickRef) acctWatchKickRef.off(); } catch (e) { swallow(e, "02-roles-login-session:320"); }
+  try { if (acctWatchSlotRef) acctWatchSlotRef.off(); } catch (e) { swallow(e, "02-roles-login-session:slot"); }
   if (!keepActiveDevices) {
     try { if (typeof stopActiveDevicesWatcher === "function") stopActiveDevicesWatcher(); } catch (e) { swallow(e, "02-roles-login-session:322"); }
     try { if (typeof stopNotifyQueueWatcher === "function") stopNotifyQueueWatcher(); } catch (e) { swallow(e, "02-roles-login-session:323"); }
   }
-  setAcctWatchRoleRef(null); setAcctWatchKickRef(null);
+  setAcctWatchRoleRef(null); setAcctWatchKickRef(null); setAcctWatchSlotRef(null);
   setAcctWatchBaselineRole(null); setAcctWatchRoleFailed(false);
 }
 /** @param {string} storeId */
@@ -292,29 +290,6 @@ export function showForceChangePwModal() {
   if (closeBtn) closeBtn.remove();
   setTimeout(() => { const el = document.getElementById("fcpNew"); if (el) el.focus(); }, 60);
 }
-export async function submitForceChangePw() {
-  const a = document.getElementById("fcpNew")?.value || "";
-  const b = document.getElementById("fcpNew2")?.value || "";
-  const err = mustEl("fcpErr");
-  if (a.length < MIN_CLOUD_PW_LEN) { err.textContent = `Mật khẩu tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`; return; }
-  if (a !== b) { err.textContent = "Hai lần nhập không khớp."; return; }
-  err.textContent = "⏳ Đang lưu...";
-  try {
-    const oldPw = sessionLoginPwForAlias;
-    await needAuthUser().updatePassword(a);
-    await refreshOwnLoginAliasAfterPwChange(a, oldPw);
-    clearSessionLoginPwForAlias();
-    const storeId = getCloudStoreId(getSavedCloudConfig());
-    await needDb().ref(`stores/${storeId}/mustChangePw/${needUser().uid}`).remove();
-    try { auditLog("Đổi mật khẩu sau mã tạm", displayLoginName(needUser().email)); } catch (e) { swallow(e, "02-roles-login-session:404"); }
-    const m = document.getElementById("forceChangePwModal");
-    if (m) m.classList.remove("open");
-    uiAlert("✅ Đã đặt mật khẩu mới. Lần sau đăng nhập bằng mật khẩu này.");
-  } catch (e2) {
-    err.textContent = "✖ Không lưu được: " + (e2 && e2.message ? e2.message : e2);
-  }
-}
-
 // nút khóa phiên Quản lý trên chip đếm giờ.
 export function lockManagerSessionFromChip() {
   lockManagerSessionNow();

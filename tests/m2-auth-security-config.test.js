@@ -238,7 +238,7 @@ test("Iter2 C6: timeout sequence aborts stale auth, ungranted fail-closed, denie
   `);
   await sbGate.submitCloudGateLogin();
   const gateErr = sbGate.__els.get("gateCloudErr").textContent;
-  assert.ok(gateErr.includes("UID_XYZ_999") && gateErr.includes("chưa được Quản lý cấp quyền"), gateErr);
+  assert.ok(gateErr.includes("UID_XYZ_999") && gateErr.includes("chưa được Admin cấp quyền"), gateErr);
   sbErr.__clearTimers();
   sbBoot.__clearTimers();
   sbGate.__clearTimers();

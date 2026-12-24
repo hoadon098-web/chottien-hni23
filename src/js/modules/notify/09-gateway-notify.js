@@ -1,24 +1,15 @@
 import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
-import { isStaffCloudAccount } from "../core/session-role.js";
 import { HNI_GATEWAY_PUBLIC_KEY } from "../pure/app-keys.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { fbAuth, fbDb } from "../state/cloud-sync.js";
+import { fbAuth } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
 import { currentMonth, currentYear } from "../state/core.js";
-import { gwSecretsLoadedKey, setGwSecretsLoadedKey } from "../state/notify.js";
+import { callChunkFn, getChunkFnSync } from "../core/chunk-loader.js";
+import { isRegionManager } from "../core/manager-guard.js";
 import { getDefaultGatewayPublicConfig, sanitizeGatewayPublicConfig, getGatewayPublicConfig } from "../core/gateway-config.js";
 
 // ==================== CLOUD GATEWAY, ĐẶT LẠI MK TRỰC TIẾP & THÔNG BÁO TELEGRAM / ZALO ====================
-
-
-// Telegram ID (số dương) của Quản lý được tra cứu trong chat riêng với bot. Lưu ở notifySecrets (không công khai).
-/** @param {string} raw */
-export function sanitizeTgLookupIds(raw) {
-  return String(raw || "").split(/[\s,;]+/).map(s => s.trim()).filter(s => /^[1-9]\d{3,15}$/.test(s)).slice(0, 20).join(",");
-}
-
-
 
 
 /** @param {Partial<HniGatewayConfig>} cfg */
@@ -37,61 +28,12 @@ export function applyGatewayPublicConfigFromCloud(rawCfg) {
   return clean;
 }
 
-/** @param {string} id */
-export function isGatewayFieldFocused(id) {
-  try { return document.activeElement && document.activeElement.id === id; } catch { return false; }
-}
-
+/** Vẽ thẻ cài đặt thông báo (mã nằm ở khối admin: chỉ tải khi Admin đang mở cửa sổ Cloud). */
 export function renderGatewayAndNotifyConfigUI() {
-  const cfg = getGatewayPublicConfig();
-  /** @param {string} id @param {string} val */
-  const setInp = (id, val) => {
-    const el = document.getElementById(id);
-    if (el && !isGatewayFieldFocused(id)) el.value = val;
-  };
-  /** @param {string} id @param {boolean} checked */
-  const setChk = (id, checked) => {
-    const el = document.getElementById(id);
-    if (el) el.checked = !!checked;
-  };
-  setInp("inpGatewayUrl", cfg.gatewayUrl || "");
-  setChk("chkNotifyEnabled", cfg.notifyEnabled);
-  setChk("chkNotifyOnStaffClose", cfg.notifyOnStaffClose);
-  setChk("chkNotifyOnDayLock", cfg.notifyOnDayLock);
-  setInp("inpDiffAlertVnd", String(cfg.diffAlertVnd));
-  setChk("chkWeeklyReport", cfg.weeklyReport); setChk("chkErrorDigest", cfg.errorDigest);
-  setChk("chkAutoCronEod", cfg.autoCronEod);
-  setInp("inpNotifyEodHour", String(cfg.eodHourVN));
-  setInp("inpNotifyEodMinute", String(cfg.eodMinuteVN));
-  setChk("chkRemindPending", cfg.remindPending);
-  setInp("inpRemindHour", String(cfg.remindHourVN));
-  setInp("inpRemindMinute", String(cfg.remindMinuteVN));
-  setInp("inpTgChatId", cfg.tgChatId || "");
-  setInp("inpZaloChatId", cfg.zaloChatId || "");
-  setInp("inpZaloWebhookUrl", cfg.zaloWebhookUrl || "");
-  const selZ = document.getElementById("selZaloMode");
-  if (selZ && !isGatewayFieldFocused("selZaloMode")) selZ.value = cfg.zaloMode || "oa";
-
-  if (fbDb && cloudUser && !isStaffCloudAccount() && navigator.onLine) {
-    const storeId = getCloudStoreId(getSavedCloudConfig());
-    const loadKey = `${storeId}:${cloudUser.uid}`;
-    if (gwSecretsLoadedKey !== loadKey) {
-      setGwSecretsLoadedKey(loadKey);
-      fbDb.ref(`stores/${storeId}/notifySecrets`).once("value").then(snap => {
-        const sec = snap ? snap.val() : null;
-        if (!sec || typeof sec !== "object") return;
-        if (sec.tgBotToken) setInp("inpTgBotToken", String(sec.tgBotToken));
-        if (sec.tgChatId && !cfg.tgChatId) setInp("inpTgChatId", String(sec.tgChatId));
-        if (sec.tgLookupIds) setInp("inpTgLookupIds", String(sec.tgLookupIds));
-        { const chkPo = document.getElementById("chkTgLookupPrivateOnly"); if (chkPo) chkPo.checked = sec.tgLookupPrivateOnly === true; }
-        if (sec.zaloBotToken) setInp("inpZaloBotToken", String(sec.zaloBotToken));
-        if (sec.zaloChatId && !cfg.zaloChatId) setInp("inpZaloChatId", String(sec.zaloChatId));
-        if (sec.zaloWebhookUrl && !cfg.zaloWebhookUrl) setInp("inpZaloWebhookUrl", String(sec.zaloWebhookUrl));
-        if (sec.zaloWebhookSecret) setInp("inpZaloWebhookSecret", String(sec.zaloWebhookSecret));
-        if (sec.zaloMode && selZ && !isGatewayFieldFocused("selZaloMode")) selZ.value = sec.zaloMode === "bot" ? "bot" : "oa";
-      }).catch(() => {});
-    }
-  }
+  const draw = getChunkFnSync("admin", "renderGatewayForm");
+  if (draw) { draw(); return; }
+  if (!isRegionManager() || !document.getElementById("cloudSyncModal")?.classList.contains("open")) return;
+  Promise.resolve(callChunkFn("admin", "renderGatewayForm")).catch((/** @type {unknown} */ e) => swallow(e, "09-gateway-notify:form"));
 }
 
 /** @param {boolean} forceRefresh */

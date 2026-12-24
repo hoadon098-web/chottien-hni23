@@ -148,7 +148,7 @@ export async function cleanupStaffSlotsAfterLock(storeId, mk, dk, lockedDayObj, 
         return;
       });
     } catch (e) { swallow(e, "04-late-submits-audit-backup:174"); }
-    try { auditLog("Số NV gửi đúng lúc khóa sổ", `Ngày ${dk}/${mk} • STT ${s + 1}`); } catch (e) { swallow(e, "04-late-submits-audit-backup:175"); }
+    try { auditLog("Số NV gửi đúng lúc khóa sổ", `Ngày ${dk}/${String(mk).split("-").reverse().join("/")} • STT ${s + 1}`); } catch (e) { swallow(e, "04-late-submits-audit-backup:175"); }
   }));
   if (rescued) {
     try { showQuickToast(`📨 Ngày ${dk}: có ${rescued} ô NV gửi đúng lúc khóa sổ — đã chuyển vào "Số gửi sau khóa sổ" để bạn xem lại`); } catch (e) { swallow(e, "04-late-submits-audit-backup:178"); }
