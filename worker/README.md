@@ -94,6 +94,7 @@ Cách bật (1 lần):
 1. Cloudflare Dashboard → **R2 Object Storage** → bật R2 (gói miễn phí 10 GB; Cloudflare có thể yêu cầu thêm thẻ thanh toán dù không tính phí).
 2. API token dùng cho CI (`CLOUDFLARE_API_TOKEN`) cần thêm quyền **Workers R2 Storage: Edit**.
 3. Từ V23.4 sao lưu **bật sẵn**: mỗi lần deploy Gateway tự tạo bucket (biến `R2_BACKUP_BUCKET`, mặc định `hni23-backup`) và gắn binding `BACKUP_BUCKET`. Gắn không được thì Gateway vẫn deploy, CI hiện cảnh báo. Muốn tắt: GitHub → Settings → Secrets and variables → Actions → **Variables** → `R2_BACKUP` = `false`.
+4. Từ V24.5 Gateway đang chạy mà mất kết nối với bucket thì nhắn Telegram / Zalo lúc `07:00`, mỗi ngày 1 lần (biến `R2_BACKUP_EXPECTED` trong `wrangler.toml`; CI tự đổi thành `false` khi `R2_BACKUP` = `false`).
 
 **Cảnh báo dung lượng:** sau mỗi lần sao lưu, Worker cộng dung lượng cả bucket. Khi đạt **80%** và **100%** của 10 GB (gói miễn phí R2), Worker nhắn vào nhóm Telegram/Zalo của cửa hàng (cần bật thông báo trong app), mỗi mức 1 lần/tháng.
 

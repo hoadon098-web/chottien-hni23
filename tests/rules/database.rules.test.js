@@ -223,6 +223,22 @@ describe("Phân quyền (roles) & tài khoản", () => {
     await assertFails(kickedTemp.ref(`${S}/loginAlias/${P_KICK}`).set({ email: USERS.temp.email, at: Date.now() }));
     await assertFails(kickedTemp.ref(`${S}/loginAlias/${H_KICK}`).remove());
   });
+
+  it("V24.5: Admin đã bị đăng xuất mọi máy — phiên cũ không đọc/đổi được quyền, cột, tên, cờ đổi MK, kick của người khác; phiên mới vẫn dùng được", async () => {
+    const U = USERS.region, T = USERS.staff1.uid;
+    await seed(`${S}/kick/${U.uid}`, Date.now() - 1000);
+    const old = testEnv.authenticatedContext(U.uid, { email: U.email, auth_time: Math.floor(Date.now() / 1000) - 60 }).database();
+    for (const p of ["roles", "roleNames", "staffSlots", "loginAlias", `staffSlots/${T}`]) await assertFails(old.ref(`${S}/${p}`).once("value"));
+    /** @type {[string, unknown][]} */
+    const writes = [[`roles/${T}`, "manager"], [`roleNames/${T}`, "Ai đó"], [`staffSlots/${T}`, "*"], [`mustChangePw/${T}`, true], [`kick/${T}`, Date.now() - 500]];
+    for (const [p, v] of writes) await assertFails(old.ref(`${S}/${p}`).set(v));
+    // Vẫn đọc được quyền và mốc đăng xuất của chính mình (app cần để tự thoát phiên).
+    await assertSucceeds(old.ref(`${S}/roles/${U.uid}`).once("value"));
+    await assertSucceeds(old.ref(`${S}/kick/${U.uid}`).once("value"));
+    const fresh = db("region");
+    await assertSucceeds(fresh.ref(`${S}/roles`).once("value"));
+    for (const [p, v] of writes) await assertSucceeds(fresh.ref(`${S}/${p}`).set(v));
+  });
 });
 
 describe("Dữ liệu ngày (days / dayStaff / dayShared / dayPublic)", () => {

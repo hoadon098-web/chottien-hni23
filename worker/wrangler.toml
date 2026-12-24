@@ -23,6 +23,9 @@ EOD_CRON_MINUTE_VN = "30"
 # Đổi thành "true" (bắt buộc) khi mọi máy đã gửi mã App Check hợp lệ.
 FIREBASE_PROJECT_NUMBER = "243356878311"
 APP_CHECK_ENFORCE = "soft"
+# V24.5: cửa hàng có dùng sao lưu đêm lên R2. Gateway thiếu kho R2 mà biến này là "true" thì nhắn Telegram / Zalo lúc 07:00.
+# CI tự đổi thành "false" khi đặt R2_BACKUP = false.
+R2_BACKUP_EXPECTED = "true"
 
 [triggers]
 # Chạy định kỳ mỗi 15 phút để tự kiểm tra giờ chốt cuối ngày UTC+7 (Việt Nam)
