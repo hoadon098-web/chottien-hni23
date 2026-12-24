@@ -152,6 +152,9 @@ interface HniDay {
   [k: string]: any;
 }
 
+/** Bản nháp của ngày trước lần nạp báo cáo; `after` là chữ ký từng phần ngay sau khi nạp. */
+interface HniDayUndoSnapshot extends Partial<HniDay> { label?: string; savedAt?: number; after?: Record<string, string> }
+
 /** Một tháng (db["YYYY-MM"]). */
 interface HniMonth {
   staff: HniStaff[];

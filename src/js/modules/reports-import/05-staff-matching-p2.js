@@ -1,6 +1,7 @@
 // @chunk reports
 // Phần 2 của 05-staff-matching.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { ensureMonth } from "../core/02-month-day-calc.js";
+import { getDayUndoSigs } from "../pure/day-undo-scope.js";
 import { containsWholeWord, extractBccsUserInfo, isBccsPipeHeaderStr, isPlaceholderBccsToken, normalizeStr, parseNumberVN, stripAccentsVN } from "../pure/report-text.js";
 import { cleanPersonalNameSegWords, compareRankTuples, doesSlotContradictInput, extractExplicitErpCodes, extractMultiWordPersonalNames, isCustomerTaintedSegNoAcc, isNonPersonalTagToken, matchesPureLetterUsernameToken, NON_PERSONAL_PHRASE_RE, pickBestRankedIndex, splitNameSegments, suggestShortStaffName } from "../pure/report-staff-names.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
@@ -355,4 +356,9 @@ export function saveDayUndoSnapshot(dayNum, label) {
     hd098: d.hd098 ? JSON.parse(JSON.stringify(d.hd098)) : null,
     note: String(d.note || "")
   };
+}
+/** V25.1: gọi khi nạp xong, ghi lại trạng thái ngay sau lần nạp để lúc hoàn tác biết số nào được nhập thêm sau đó.
+ * @param {HniDay} d */
+export function markDayUndoAfter(d) {
+  if (d && d.undoSnapshot) d.undoSnapshot.after = getDayUndoSigs(d);
 }

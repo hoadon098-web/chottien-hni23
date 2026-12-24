@@ -19,11 +19,12 @@ import { currentMonth, currentYear } from "../state/core.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
-import { mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff } from "../approvals/08-manager-shortcuts-approvals.js";
+import { getMgrTodoItems, mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff } from "../approvals/08-manager-shortcuts-approvals.js";
 import { toggleDayLock } from "./04-data-mutations-p2.js";
 import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBody } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge } from "../core/merge-split.js";
 import { isAutoLockDisabledForTest } from "../core/app-globals.js";
+import { dropStaleMgrReceipt } from "../core/staff-day-status.js";
 
 /** @param {number} dayNum */
 export async function preLockQuickApproveCards(dayNum) {
@@ -121,9 +122,13 @@ export async function lockAllPastDays() {
     showQuickToast("✅ Tất cả các ngày trước hôm nay đều đã được khóa sổ!");
     return;
   }
+  const todoDays = toLock.map(dn => ({ dn, n: getMgrTodoItems(dn).length })).filter(x => x.n);
+  const todoTxt = todoDays.length
+    ? `\n\n⚠️ ${todoDays.length} ngày còn việc cần duyệt: ${todoDays.map(x => `Ngày ${x.dn} (${x.n} việc)`).join(", ")}. Nên xem các ngày này trước khi khóa.`
+    : "";
   if (!(await uiConfirm(`Khóa sổ hàng loạt ${toLock.length} ngày (từ Ngày ${toLock[0]} đến Ngày ${toLock[toLock.length - 1]}/${currentMonth})?
 
-Sau khi khóa, nhân viên không thể sửa nhầm các ngày cũ (muốn mở lại phải nhập Mật khẩu Quản lý).`))) return;
+Sau khi khóa, nhân viên không thể sửa nhầm các ngày cũ (muốn mở lại phải nhập Mật khẩu Quản lý).${todoTxt}`))) return;
   if (blockIfStaffCloudAccount("Khóa sổ hàng loạt các ngày trước hôm nay")) return;
   if (getMonthKey() !== targetMk) return;
   const mNow = ensureMonth();
@@ -135,6 +140,7 @@ Sau khi khóa, nhân viên không thể sửa nhầm các ngày cũ (muốn mở
   emitSignal("undoPoint", `Khóa hàng loạt ${finalLock.length} ngày cũ`);
   finalLock.forEach(dNum => {
     try { freezeAutoDebtMerge(mNow.days[dNum], calcDay(dNum)); } catch (e) { swallow(e, "04-data-mutations:578"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
+    dropStaleMgrReceipt(mNow.days[dNum], dNum);
     mNow.days[dNum].locked = true;
     addDayActivityLog(dNum, "🔒 Khóa sổ hàng loạt các ngày đã qua");
   });
@@ -184,6 +190,7 @@ export function autoLockDaysAfterCutoff() {
   due.forEach(dn => {
     const d = m.days[dn];
     try { freezeAutoDebtMerge(d, calcDay(dn)); } catch (e) { swallow(e, "04-data-mutations:627"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
+    dropStaleMgrReceipt(d, dn);
     d.locked = true;
     d.autoLocked = nowMs;
     addDayActivityLog(dn, `🔒 Tự khóa sổ sau ${AUTO_LOCK_HOUR_VN}h (Quản lý mở khóa được nếu cần sửa)`);
@@ -192,6 +199,7 @@ export function autoLockDaysAfterCutoff() {
   saveDB(due.map(dn => `${targetMk}/day/${dn}`));
   emitSignal("renderTabs");
   emitSignal("render");
-  showQuickToast(`🔒 Đã tự khóa sổ Ngày ${due.join(", ")} (quá ${AUTO_LOCK_HOUR_VN}h). Cần sửa thì bấm Mở khóa.`);
+  const left = due.filter(dn => getMgrTodoItems(dn).length);
+  showQuickToast(`🔒 Đã tự khóa sổ Ngày ${due.join(", ")} (quá ${AUTO_LOCK_HOUR_VN}h). ${left.length ? `Ngày ${left.join(", ")} còn việc cần duyệt.` : "Cần sửa thì bấm Mở khóa."}`);
   return due;
 }

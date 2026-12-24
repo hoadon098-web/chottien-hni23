@@ -15,6 +15,7 @@ import { managerPreviewStaffMode } from "../state/session.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { ensureV67ModalEl } from "../core/dyn-modal.js";
+import { getReceiptOpenIssues } from "../approvals/09-receipt-issues.js";
 import { confirmStaffCashClose } from "./03-confirm-receipt-fab.js";
 
 // ==================== NÚT NỔI THU GỌN HÌNH TRÒN — di chuột vào tự bung ngang ====================
@@ -207,9 +208,11 @@ export function renderMgrReceiptModal() {
   if (notCf.length) warn.push(`Còn ${notCf.length} NV chưa bấm xác nhận chốt tiền: ${notCf.map(x => escXml(x.name)).join(", ")}. Có thể bấm <b>✓ XN thay</b> nếu đã kiểm tiền trực tiếp với NV.`);
   if (changed.length) warn.push(`${changed.length} NV đã sửa số sau khi xác nhận.`);
   if (diffPend.length) warn.push(`${diffPend.length} NV đang lệch tiền chưa được duyệt.`);
+  const issues = locked ? [] : getReceiptOpenIssues(dayNum);
+  issues.forEach(x => warn.push(`<b>${escXml(x.title)}</b>: ${escXml(x.detail)}`));
   const head = locked
     ? `<div class="v67-warnbox u-mt-10px_b-ecfdf5_bc-a7f3-2a12">${rc ? `📥 Đã nhận tiền lúc <b>${escXml(rc.time)}</b>${rc.who ? " (" + escXml(rc.who) + ")" : ""} • ` : ""}🔒 Ngày đã khóa sổ. Muốn sửa hoặc nhận lại, bấm <b>🔓 Mở khóa ngày</b>.</div>`
-    : (warn.length ? `<div class="v67-warnbox u-mt-10px">⚠️ ${warn.join("<br>⚠️ ")}</div>` : `<div class="v67-warnbox u-mt-10px_b-ecfdf5_bc-a7f3-2a12">✓ Tất cả NV đã xác nhận, không còn lệch chưa duyệt. Có thể nhận tiền &amp; khóa sổ.</div>`);
+    : (warn.length ? `<div class="v67-warnbox u-mt-10px">⚠️ ${warn.join("<br>⚠️ ")}</div>` : `<div class="v67-warnbox u-mt-10px_b-ecfdf5_bc-a7f3-2a12">✓ Tất cả NV đã xác nhận, không còn lệch chưa duyệt, không còn việc sót. Có thể nhận tiền &amp; khóa sổ.</div>`);
   const bulk = locked ? "" : [
     notCf.length > 1 ? `<button type="button" class="btn-white" data-act-click="mgrTodoConfirmForStaff(${dayNum}, -1, true)">✓ XN thay tất cả (${notCf.length})</button>` : "",
     changed.length > 1 ? `<button type="button" class="btn-white" data-act-click="mgrTodoAcceptChanged(${dayNum}, -1, true)">✓ Nhận số mới tất cả (${changed.length})</button>` : "",
@@ -226,7 +229,8 @@ export function renderMgrReceiptModal() {
       <button type="button" class="btn-white" data-act-click="closeMgrReceiptModal()">Đóng</button>
       <button type="button" class="btn-white" data-act-click="closeMgrReceiptModal(); openHandoverModal(${dayNum})" id="btnRcHandover">🧾 Biên bản bàn giao</button>
       ${bulk}
+      ${issues.length ? `<button type="button" class="btn-white" data-act-click="closeMgrReceiptModal(); openMgrTodoModal(${dayNum})">🔔 Xem việc còn sót</button>` : ""}
       ${locked ? `<button type="button" class="btn-white" data-act-click="closeMgrReceiptModal(); toggleDayLock(${dayNum})">🔓 Mở khóa ngày</button>`
-        : `<button type="button" class="btn-blue" id="btnRcCommit" data-act-click="commitMgrReceiptFromModal(${dayNum})">📥 ${notCf.length || changed.length || diffPend.length ? "Vẫn nhận tiền" : "Nhận tiền"} &amp; khóa sổ</button>`}
+        : `<button type="button" class="btn-blue" id="btnRcCommit" data-act-click="commitMgrReceiptFromModal(${dayNum})">📥 ${notCf.length || changed.length || diffPend.length || issues.length ? "Vẫn nhận tiền" : "Nhận tiền"} &amp; khóa sổ</button>`}
     </div></div>`);
 }

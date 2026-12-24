@@ -12,6 +12,7 @@ import { setUploadContext } from "../state/core.js";
 import { cardPickCtx } from "../state/reports-import.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
+import { addMgrNoteToConfirm } from "../core/late-report.js";
 import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { ensureCardClaimsArr } from "./00-reports-core-helpers.js";
 import { getCardPickItems } from "../pure/card-claims.js";
@@ -40,6 +41,14 @@ export function reuploadCardFromModal() {
   }
   closeCardPickModal();
   openUploadModal(dayNum, "card");
+}
+
+// V25.1: NV đã chốt mà Quản lý gán / chuyển thẳng khoản thẻ thì NV thấy lời nhắn (giống khoản CK DV).
+/** @param {HniMonth} m @param {HniDay} d @param {number} dayNum @param {{ amt?: number, fromIdx?: number, targetSlot?: number }} res */
+function noteCardMove(m, d, dayNum, res) {
+  const to = Number(res.targetSlot), from = Number(res.fromIdx), amt = fmt(res.amt || 0);
+  if (from >= 0 && from <= 8) addMgrNoteToConfirm(d, from, `Quản lý chuyển khoản thẻ ${amt}đ của bạn sang ${getDayStaffName(m, dayNum, to)}`);
+  addMgrNoteToConfirm(d, to, `Quản lý gán cho bạn khoản thẻ ${amt}đ`);
 }
 
 /** @param {number} dayNum @param {string} id @param {HTMLElement} el */
@@ -98,6 +107,7 @@ export async function managerAssignCard(dayNum, id, el) {
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots || []);
+  noteCardMove(m, d, dayNum, res);
   addDayActivityLog(dayNum, fromLabel
     ? `💳 QL chuyển khoản thẻ ${fmt(res.amt)}đ: ${fromLabel} → ${toName}`
     : `💳 QL gán khoản thẻ ${fmt(res.amt)}đ → ${toName}`);
@@ -144,6 +154,7 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots || []);
+  noteCardMove(m, d, dayNum, res);
   addDayActivityLog(dayNum, `💳 QL nạp khoản thẻ ${fmt(res.amt)}đ → ${toName}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   emitSignal("render");
@@ -205,6 +216,7 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
   matched.forEach(x => {
     const res = applyCardAssignmentToDay(m, d, dayNum, x.id, x.slot);
     if (res.ok) {
+      noteCardMove(m, d, dayNum, res);
       appliedN++;
       appliedSum += res.amt || 0;
       (res.touchedSlots || []).forEach(s => allTouched.add(s));
@@ -280,6 +292,7 @@ export async function managerUnassignCardItem(dayNum, id) {
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));
+  addMgrNoteToConfirm(d, fromIdx, `Quản lý gỡ khoản thẻ ${fmt(amt)}đ khỏi bạn`);
   addDayActivityLog(dayNum, `💳 QL gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName} (chờ gán lại)`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   emitSignal("render");

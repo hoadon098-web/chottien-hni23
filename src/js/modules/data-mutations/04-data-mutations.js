@@ -12,7 +12,7 @@ import { getSplitDiffLevel } from "../pure/deposit-split.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { getMgrReceiptStatus, isStaffDiffApproved } from "../core/staff-day-status.js";
 import { countCkDvTxDuplicates, getCkClaimantsMap } from "../core/report-queries.js";
-import { getPendingCardClaimState } from "../pure/card-claims.js";
+import { getCardPickItems, getPendingCardClaimState } from "../pure/card-claims.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { preLockGuardState, setPreLockGuardState } from "../state/data-mutations.js";
 import { lateSubItems } from "../state/admin.js";
@@ -139,8 +139,14 @@ export function addPreLockReportItems(pl) {
   // 3. Thẻ & yêu cầu Lên hộ
   const pendCard = getPendingCardClaimState(pl.d);
   const pendCardList = pendCard.list || [];
-  if (!pendCardList.length) {
-    pl.items.push({ id: "card_claims", status: "ok", title: "3. Thanh toán Thẻ & Lên hộ", detail: "Không còn yêu cầu lên hộ thẻ chờ duyệt.", actions: [] });
+  const freeCards = getCardPickItems(pl.d).filter(x => x && x.poolOnly && !(pendCard.byId || {})[x.id]);
+  const freeSum = freeCards.reduce((/** @type {number} */ a, x) => a + (Math.round(Number(x.amount) || 0)), 0);
+  const freeTxt = freeCards.length ? `${freeCards.length} khoản thẻ chưa gán cho NV nào (${fmt(freeSum)}đ)` : "";
+  const freeAct = { lbl: "💳 Gán cho NV", cls: "btn-blue", fn: `closePreLockGuardModal(); openCardPickModal(${pl.dayN}, false, true)` };
+  if (!pendCardList.length && !freeCards.length) {
+    pl.items.push({ id: "card_claims", status: "ok", title: "3. Thanh toán Thẻ & Lên hộ", detail: "Không còn yêu cầu lên hộ thẻ chờ duyệt, không còn khoản thẻ chưa gán.", actions: [] });
+  } else if (!pendCardList.length) {
+    pl.items.push({ id: "card_claims", status: "warn", title: "3. Thanh toán Thẻ & Lên hộ", detail: `${freeTxt}.`, actions: [freeAct] });
   } else {
     const dupCardCnt = pendCardList.filter(x => x.dup).length;
     const nonDupCnt = pendCardList.filter(x => !x.dup).length;
@@ -151,11 +157,12 @@ export function addPreLockReportItems(pl) {
       else cardActs.push({ lbl: `✓ Duyệt (${nonDupCnt})`, cls: "btn-green", fn: `preLockQuickApproveCards(${pl.dayN})` });
     }
     cardActs.push({ lbl: "💳 Xem chi tiết Thẻ", cls: "btn-white", fn: `closePreLockGuardModal(); openCardPickModal(${pl.dayN}, true)` });
+    if (freeCards.length) cardActs.push(freeAct);
     pl.items.push({
       id: "card_claims",
       status: dupCardCnt > 0 ? "err" : "warn",
       title: "3. Thanh toán Thẻ & Lên hộ",
-      detail: `${Object.keys(pendCard.byId || {}).length} khoản chờ duyệt (${names})${dupCardCnt ? ` • ${dupCardCnt} khoản bị xin trùng` : ""}.`,
+      detail: `${Object.keys(pendCard.byId || {}).length} khoản chờ duyệt (${names})${dupCardCnt ? ` • ${dupCardCnt} khoản bị xin trùng` : ""}${freeTxt ? ` • ${freeTxt}` : ""}.`,
       actions: cardActs
     });
   }

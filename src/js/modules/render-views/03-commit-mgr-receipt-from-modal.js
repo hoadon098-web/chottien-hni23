@@ -7,6 +7,7 @@ import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { finishDayDeviceCheck } from "../admin/03-device-presence.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { getMgrReceiptStatus, isStaffDiffApproved } from "../core/staff-day-status.js";
+import { getReceiptOpenIssues } from "../approvals/09-receipt-issues.js";
 import { commitManagerReceiptSilent } from "../approvals/08-manager-shortcuts-approvals.js";
 import { renderApp } from "./02-render-app.js";
 import { renderTabs } from "./02-render-views.js";
@@ -26,6 +27,8 @@ export async function commitMgrReceiptFromModal(dayNum) {
   const warnParts = [];
   if (notCfCnt > 0) warnParts.push(`${notCfCnt} NV chưa XN`);
   if (diffPendCnt > 0) warnParts.push(`${diffPendCnt} lệch chưa duyệt`);
+  const issues = getReceiptOpenIssues(dayN);
+  if (issues.length) warnParts.push(`${issues.length} việc còn sót`);
   // bấm 2 lần khi còn NV chưa xác nhận hoặc lệch chưa duyệt (thay cho hộp confirm của trình duyệt)
   if (warnParts.length && btn && btn.dataset.armed !== "1") {
     btn.dataset.armed = "1";
@@ -53,7 +56,7 @@ export async function commitMgrReceiptFromModal(dayNum) {
     if (blockIfStaffCloudAccount("Xác nhận Quản lý đã nhận tiền")) return;
     if (getMonthKey() !== targetMk) { closeMgrReceiptModal(); return; }
     if (isDayLocked(dayN)) { showQuickToast("Ngày đã khóa sổ."); renderMgrReceiptModal(); return; }
-    const time = commitManagerReceiptSilent(dayN, "manual");
+    const time = commitManagerReceiptSilent(dayN, "manual", issues.length);
     if (!time) { showQuickToast("Ngày đã khóa sổ."); renderMgrReceiptModal(); return; }
     closeMgrReceiptModal();
     renderTabs();

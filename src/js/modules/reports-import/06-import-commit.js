@@ -6,7 +6,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
-import { uiAlert } from "../core/ui-dialogs.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { isStaffProtected } from "../core/staff-protect.js";
@@ -21,6 +21,11 @@ import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { mustEl } from "../core/dom.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
+import { sanitizeSharedReports } from "../pure/sync-core.js";
+import { planDayImportUndo, restoreDayUndoParts } from "../pure/day-undo-scope.js";
+import { managerPreviewStaffMode } from "../state/session.js";
+import { mergeCardPoolInto } from "./11-card-claims.js";
 
 /** @param {number} dayNum */
 export function undoDayImport(dayNum) {
@@ -30,52 +35,32 @@ export function undoDayImport(dayNum) {
     return;
   }
   const startMk = getMonthKey();
-  const doUndo = () => {
-    // kiểm tra lại sau khi nhập mật khẩu — trong lúc chờ có thể đã đổi tháng hoặc ngày vừa bị khóa sổ.
-    if (getMonthKey() !== startMk) return;
+  // kiểm tra lại sau khi nhập mật khẩu / bấm xác nhận — trong lúc chờ có thể đã đổi tháng hoặc ngày vừa bị khóa sổ.
+  const getUndoDay = () => {
+    if (getMonthKey() !== startMk) return null;
     if (isDayLocked(dayNum)) {
       uiAlert(`🔒 Ngày ${dayNum} vừa được khóa sổ — không thể hoàn tác lần nạp báo cáo!`);
-      return;
+      return null;
     }
-    const m = ensureMonth();
-    const d = m.days[dayNum];
-    if (!d || !d.undoSnapshot) return;
-    emitSignal("undoPoint", `Hoàn tác nạp báo cáo (Ngày ${dayNum})`, null, dayNum);
+    const cur = ensureMonth().days[dayNum];
+    return cur && cur.undoSnapshot ? cur : null;
+  };
+  const doUndo = async () => {
+    let d = getUndoDay();
+    if (!d) return;
     const snap = d.undoSnapshot;
-    d.vals = JSON.parse(JSON.stringify(snap.vals));
-    d.cardItems = JSON.parse(JSON.stringify(snap.cardItems || []));
-    if (snap.ckDvReport !== undefined) {
-      d.ckDvReport = snap.ckDvReport ? JSON.parse(JSON.stringify(snap.ckDvReport)) : null;
+    const edited = planDayImportUndo(snap, d).editedLabels;
+    // V25.1: chỉ hỏi khi phần sắp trả lại đã có người sửa sau lần nạp
+    if (edited.length) {
+      if (!(await uiConfirm(`Hoàn tác lần nạp ${snap.label || "báo cáo"} (Ngày ${dayNum})?\n\nPhần ${edited.join(", ")} đã được sửa sau lần nạp này. Các số sửa sau đó ở phần này sẽ MẤT.\nCác phần khác được giữ nguyên.`))) return;
+      d = getUndoDay();
+      if (!d || d.undoSnapshot !== snap) return;
     }
-    if (Array.isArray(snap.bccsCcqItems)) {
-      d.bccsCcqItems = JSON.parse(JSON.stringify(snap.bccsCcqItems));
-    }
-    if (snap.dayStaffOverrides && typeof snap.dayStaffOverrides === "object") {
-      d.dayStaffOverrides = JSON.parse(JSON.stringify(snap.dayStaffOverrides));
-    }
-    if (snap.calcLog && typeof snap.calcLog === "object") {
-      d.calcLog = JSON.parse(JSON.stringify(snap.calcLog));
-    }
-    if (snap.cardPool !== undefined) {
-      if (snap.cardPool) d.cardPool = JSON.parse(JSON.stringify(snap.cardPool));
-      else delete /** @type {Partial<HniDay>} */ (d).cardPool;
-    }
-    if (snap.cardClaims !== undefined) {
-      if (snap.cardClaims) d.cardClaims = JSON.parse(JSON.stringify(snap.cardClaims));
-      else delete /** @type {Partial<HniDay>} */ (d).cardClaims;
-    }
-    if (snap.ckClaims !== undefined) {
-      if (snap.ckClaims) d.ckClaims = JSON.parse(JSON.stringify(snap.ckClaims));
-      else delete /** @type {Partial<HniDay>} */ (d).ckClaims;
-    }
-    if (snap.hd098 !== undefined) {
-      d.hd098 = snap.hd098 ? JSON.parse(JSON.stringify(snap.hd098)) : null;
-    }
-    if (snap.note !== undefined) {
-      d.note = String(snap.note || "");
-    }
-    d.splitBM = snap.splitBM ? [...snap.splitBM] : null;
-    d.splitDV = snap.splitDV ? [...snap.splitDV] : null;
+    const plan = planDayImportUndo(snap, d);
+    emitSignal("undoPoint", `Hoàn tác nạp báo cáo (Ngày ${dayNum})`, null, dayNum);
+    restoreDayUndoParts(d, snap, plan.restore);
+    d.splitBM = plan.untouched && snap.splitBM ? [...snap.splitBM] : null;
+    d.splitDV = plan.untouched && snap.splitDV ? [...snap.splitDV] : null;
     d.undoSnapshot = null;
     const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();
@@ -84,13 +69,13 @@ export function undoDayImport(dayNum) {
     markDayForceOverwriteForCloud(mkNow, dayNum);
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
     emitSignal("render");
-    uiAlert(`Đã hoàn tác dữ liệu Ngày ${dayNum} về trạng thái trước lần nạp báo cáo!`);
+    uiAlert(`Đã hoàn tác lần nạp ${snap.label || "báo cáo"} của Ngày ${dayNum}!${plan.untouched ? "" : "\n\nSố nhập sau lần nạp ở các phần khác được giữ nguyên."}`);
   };
   if (isEffectiveReportRowsLocked() && isStaffProtected()) {
     requireStaffPwForCloud(`Hoàn tác lần nạp báo cáo (Ngày ${dayNum})`, doUndo);
-  } else {
-    doUndo();
+    return;
   }
+  return doUndo();
 }
 
 /** @param {HniCcqItem} x */
@@ -331,6 +316,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
     selectedExtras: selectedExtras || [],
     saveExtraToConfig: !!saveExtraToConfig,
     replaceDayOnlyNames: replaceDayOnlyNames !== false,
+    preview: !!managerPreviewStaffMode,
     rows
   });
 
@@ -428,13 +414,44 @@ export function toggleAllManagerReconcileDiffs(selectAll) {
   updateManagerReconcileBtnLabel();
 }
 
+// V25.1: đóng bảng đối soát mà còn cột lệch thì hỏi có giữ báo cáo này làm báo cáo mới nhất không.
+// Giữ lại thì "Cần duyệt" và nhân viên tiếp tục được nhắc số lệch; nạp nhầm file thì chọn bỏ.
+/** @param {{ payload: HniImportPayload, targetMk: string, rows: HniReconcileRow[], preview?: boolean }} st */
+async function offerKeepReconciledReport(st) {
+  const payload = st && st.payload;
+  const draft = payload && payload.sharedReportDraft;
+  const diffRows = ((st && st.rows) || []).filter((/** @type {HniReconcileRow} */ r) => r && r.status !== "ok");
+  if (!draft || !draft.text || !diffRows.length || st.preview) return;
+  /** @returns {HniDay | null} */
+  const dayNow = () => (getMonthKey() === st.targetMk && !isDayLocked(payload.day) ? ensureMonth().days[payload.day] || null : null);
+  if (!dayNow()) return;
+  const lines = diffRows.map((/** @type {HniReconcileRow} */ r) => `• ${r.dispName}: ${fmtSigned(r.diff)}đ`).join("\n");
+  const keep = await uiConfirm(`Báo cáo vừa nạp khác số trên bảng:\n\n${lines}\n\nSố trên bảng được giữ nguyên. Lưu báo cáo này làm báo cáo mới nhất để còn được nhắc đối soát?\n\nNếu nạp nhầm file, hãy bấm "Bỏ báo cáo này".`,
+    { okLabel: "Lưu và nhắc lại", cancelLabel: "Bỏ báo cáo này" });
+  const d = keep ? dayNow() : null;
+  if (!d) return;
+  if (!d.sharedReports || typeof d.sharedReports !== "object") d.sharedReports = {};
+  d.sharedReports[payload.type] = {
+    text: draft.text, fileName: draft.fileName, uploadedAt: getCloudNowMs(), by: draft.by, ...(draft.sums ? { sums: draft.sums } : {})
+  };
+  d.sharedReports = sanitizeSharedReports(d.sharedReports);
+  if (payload.type === "card" && Array.isArray(payload.cardPoolItems) && payload.cardPoolItems.length) mergeCardPoolInto(d, payload.cardPoolItems);
+  addDayActivityLog(payload.day, `📄 QL lưu báo cáo ${String(payload.type).toUpperCase()} mới, chưa áp dụng ${diffRows.length} cột lệch`);
+  saveDB(`${getMonthKey()}/day/${payload.day}`);
+  emitSignal("render");
+}
 /** @param {boolean} isAuditOnly */
-export function closeManagerReconcileModal(isAuditOnly) {
-  if (pendingManagerReconcileState) {
+export async function closeManagerReconcileModal(isAuditOnly) {
+  const st = pendingManagerReconcileState;
+  if (st) {
     setLastUploadCommitOutcome(isAuditOnly ? "reconciled_only" : "cancelled");
     if (isAuditOnly) showQuickToast("⚖️ Đã đối soát xong — giữ nguyên toàn bộ số liệu nhân viên!");
   }
   setPendingManagerReconcileState(null);
   mustEl("managerReconcileModal").classList.remove("open");
-  notifyManagerReconcileModalResolved();
+  try {
+    if (st) await offerKeepReconciledReport(st);
+  } finally {
+    notifyManagerReconcileModalResolved();
+  }
 }
