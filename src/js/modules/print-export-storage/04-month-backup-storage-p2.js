@@ -96,7 +96,10 @@ export function processJsonFileObject(file) {
       if (parsed.__hni23_cloud_profile || (parsed.firebaseConfig && parsed.firebaseConfig.apiKey) || (parsed.apiKey && parsed.databaseURL)) {
         closeImportJsonModal();
         openCloudSyncModal();
-        applyCloudProfileFromText(/** @type {string} */ (reader.result), file.name, "modal");
+        applyCloudProfileFromText(/** @type {string} */ (reader.result), file.name, "modal").catch((/** @type {unknown} */ err) => {
+          console.warn(err);
+          uiAlert("✖ Không nạp được file cấu hình. Vui lòng kiểm tra mạng rồi thử lại.");
+        });
         return;
       }
       const hasValidStructure = (parsed.__hni23_snapshot && parsed.db && typeof parsed.db === "object")

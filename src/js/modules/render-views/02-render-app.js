@@ -13,9 +13,23 @@ import { applySoftUiPolish } from "./02-render-views.js";
 import { layoutSec2Grid } from "../core/sec-collapse.js";
 import { closeMgrReceiptModal, renderMgrReceiptFab, renderMgrReceiptModal, renderStaffConfirmFab, updateFabBodyPadding } from "./03-confirm-receipt-fab-p2.js";
 import { renderDay } from "./04-day-view.js";
-import { renderAuditView, renderMergeView } from "./06-merge-audit-views.js";
-import { renderMonthSettingsContent, renderStaffPopupContent, scheduleMonthStaffReview } from "./07-summary-settings-views-p2.js";
-import { renderStaffSettingsView, renderSummaryPopupContent, renderSummaryView } from "./07-summary-settings-views.js";
+import { scheduleMonthStaffReview } from "./07-summary-settings-views-p2.js";
+import { renderSummaryPopupContent, renderSummaryView } from "./07-summary-settings-views.js";
+import { renderAuditView, renderMergeView } from "./06b-merge-audit-screens.js";
+import { renderMonthSettingsContent, renderStaffPopupContent, renderStaffSettingsView } from "./07b-staff-month-settings.js";
+
+// Màn hình nằm ở khối tải lười (V25.4): đã tải thì vẽ ngay, chưa tải thì hiện "Đang mở…" rồi vẽ lại khi tải xong.
+/** @param {HTMLElement | null} app @param {() => unknown} renderFn */
+function renderLazyScreen(app, renderFn) {
+  const out = renderFn();
+  if (typeof out === "string") { setHtml(app, out); return; }
+  const tab = currentTab;
+  setHtml(app, `<div class="card" role="status">Đang mở…</div>`);
+  Promise.resolve(out).then(() => { if (currentTab === tab) renderApp(); }).catch((/** @type {unknown} */ e) => {
+    swallow(e, "02-render-app:lazy");
+    if (currentTab === tab) setHtml(app, `<div class="card warn" role="alert">Không mở được màn hình này. Kiểm tra mạng rồi bấm lại trong 🛠️ Tính năng.</div>`);
+  });
+}
 
 export function renderApp() {
   const app = document.getElementById("app");
@@ -27,9 +41,9 @@ export function renderApp() {
   renderMgrReceiptFab();
   updateFabBodyPadding();
   if (currentTab === "summary") setHtml(app, renderSummaryView());
-  else if (currentTab === "staff") setHtml(app, renderStaffSettingsView());
-  else if (currentTab === "audit") setHtml(app, renderAuditView());
-  else if (currentTab === "merge") setHtml(app, renderMergeView());
+  else if (currentTab === "staff") renderLazyScreen(app, renderStaffSettingsView);
+  else if (currentTab === "audit") renderLazyScreen(app, renderAuditView);
+  else if (currentTab === "merge") renderLazyScreen(app, renderMergeView);
   else setHtml(app, renderDay(String(currentTab || "").replace("day-", "")));
   const sumBackdrop = document.getElementById("summaryPopupBackdrop");
   if (sumBackdrop && sumBackdrop.classList.contains("open")) {

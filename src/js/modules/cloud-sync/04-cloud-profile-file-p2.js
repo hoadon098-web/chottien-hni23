@@ -1,3 +1,4 @@
+// @chunk admin
 // Phần 2 của 04-cloud-profile-file.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { getSavedCloudConfig, saveCloudCfgToStorage } from "../core/cloud-config.js";
 import { lsRemove, swallow } from "../core/diag.js";

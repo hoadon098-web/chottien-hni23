@@ -2,18 +2,13 @@
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
-import { isStaffCloudAccount } from "../core/session-role.js";
-import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../core/staff-protect.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { DIFF_WARN_THRESHOLD } from "../pure/app-keys.js";
 import { autoSplit } from "../pure/deposit-split.js";
 import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
-import { staffConfigUnlocked } from "../state/app-lock.js";
 import { setSummaryRangeSel, summaryRangeSel } from "../state/render.js";
-import { hasFullManagerPrivilege, isManagerSessionActive } from "../core/manager-guard.js";
 
 // ==================== CẢNH BÁO CHÊNH LỆCH + BIỂU ĐỒ THÁNG ====================
 /** @param {HniDayCalc} c @param {boolean} dayHas */
@@ -284,62 +279,6 @@ export function renderSummaryViewCore(rangeOpt) {
               <td>${fmt(catSums[r.key])}</td>
             </tr>
           `).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-export function renderStaffSettingsView() {
-  const m = ensureMonth();
-  const locked = (isStaffProtected() || isStaffCloudAccount()) && !staffConfigUnlocked && !hasFullManagerPrivilege();
-  return `
-    <div class="card">
-      <div class="card-title">
-        <span>Nhân sự (đồng bộ 31 ngày &amp; nạp báo cáo tự động)</span>
-        <div class="u-d-flex_g-6px_fw-wrap">
-          ${(!isStaffCloudAccount() && isStaffProtected()) ? (
-            (staffConfigUnlocked || isManagerSessionActive())
-              ? `<button class="btn-dark btn-sm" data-act-click="lockStaffConfig()">🔒 Khóa sửa</button>`
-              : `<button class="btn-blue btn-sm" data-act-click="openStaffUnlockModal()">🔓 Mở khóa sửa</button>`
-          ) : ""}
-          <button class="btn-amber btn-sm admin-only-ui" data-act-click="openStaffPwModal()">${isStaffProtected() ? "🔑 Đổi MK nhân sự" : "🔒 Đặt MK nhân sự"}</button>
-        </div>
-      </div>
-      ${locked ? `
-        <div class="u-mb-10px_p-8px-12px_b-fef-4102">
-          ${isStaffCloudAccount()
-            ? "🛡️ Đang ở chế độ <strong>Nhân viên quầy</strong> (chỉ xem danh sách nhân sự). Đăng nhập bằng tài khoản Firebase Quản lý để chỉnh sửa."
-            : "🔒 Đang khóa chỉnh sửa danh sách nhân sự. Bấm <strong>[🔓 Mở khóa sửa]</strong> (hoặc nút <strong>🔑 Mở khóa QL 15p</strong>) để chỉnh sửa tên, mã NV ERP hoặc User BCCS2. Nút <strong>👥</strong> xem ai làm ngày nào trong tháng."}
-        </div>
-      ` : `
-        <div class="u-mb-10px_p-8px-12px_b-eff-9129">
-          💡 Danh sách nhân sự được <strong>lưu riêng độc lập theo từng tháng</strong> (đang chỉnh riêng cho <strong>Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}</strong> — đổi nhân sự tháng này hoàn toàn KHÔNG ảnh hưởng tên hay số liệu tra soát của các tháng trước; các tháng sau sẽ tự kế thừa danh sách mới nhất). Có người <strong>nghỉ / người mới vào thay giữa tháng</strong>: bấm nút <strong>👥</strong> ở STT đó.
-        </div>
-      `}
-      <table>
-        <thead>
-          <tr>
-            <th class="u-w-52px">STT</th>
-            <th class="u-w-155px">Tên trên bảng</th>
-            <th class="u-w-130px">Mã NV ERP (6 số)</th>
-            <th class="left">User / Tên BCCS2</th>
-            <th class="u-w-64px" title="Đổi người giữa tháng / xem ai làm ngày nào">Đổi người</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${m.staff.map((st, idx) => {
-            const cls = locked ? "staff-locked" : "yellow-input";
-            const dis = locked ? "disabled" : "";
-            return `
-            <tr>
-              <td class="center"><strong>${idx + 1}</strong></td>
-              <td><input type="text" class="${cls}" ${dis} value="${escXml(st.name)}" data-act-change="updStaffCfg(${idx},'name',this.value)" /></td>
-              <td><input type="text" class="${cls}" ${dis} value="${escXml(isStaffCloudAccount() ? ((st.erpCode || (Array.isArray(st.erpHashes) && st.erpHashes.length)) ? '••••••' : '') : st.erpCode)}" data-act-change="updStaffCfg(${idx},'erpCode',this.value)" /></td>
-              <td><input type="text" class="${cls}" ${dis} value="${escXml(st.bccs)}" data-act-change="updStaffCfg(${idx},'bccs',this.value)" /></td>
-              <td class="center">${isStaffCloudAccount() ? "" : `<button type="button" class="btn-white btn-sm staff-slot-btn" data-slot="${idx}" title="Đổi người / Lịch sử STT ${idx + 1}" data-act-click="openStaffSlotModal(${idx})">👥</button>`}</td>
-            </tr>`;
-          }).join("")}
         </tbody>
       </table>
     </div>

@@ -21,7 +21,6 @@ import { buildInheritedMetaBaselineForMonth, hasMonthCustomMeta } from "./01-has
 import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from "./02-firebase-sdk-session.js";
 import { pushCloudSecNode } from "./03-apply-cloud-security-payload-obj.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
-import { getCloudRoleTagHtml } from "./04-cloud-profile-file.js";
 import { scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
 import { syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
 import { finalizePendingPrunedMonths, planCloudPushBatch, pushBatchUpdatesToCloud, pushManagerMetaItemToCloud } from "./11b-push-batch.js";
@@ -30,6 +29,7 @@ import { applyQueuedRemoteNodesAfterPush } from "./13-push-staff.js";
 import { pushManagerDayItemToCloud } from "./14-push-manager-day-boot-p2.js";
 import { cloudChipHtml, updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 import { isCloudBlockedByStoreSwitch, isStoreSwitching } from "../core/app-globals.js";
+import { getCloudRoleTagHtml } from "./04-cloud-role-tag.js";
 
 export function scheduleCloudDirtySync() {
   if (managerPreviewStaffMode || cloudApplyingRemote || !fbDb || !cloudUser) return;

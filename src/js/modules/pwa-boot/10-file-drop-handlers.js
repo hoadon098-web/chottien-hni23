@@ -224,7 +224,7 @@ export function installJsonCloudGateDropHandlers() {
       cloudDragDepth = 0;
       cloudDzEl.classList.remove("is-dragover");
       const file = dropData(e).files?.[0];
-      if (file) processCloudProfileFileObject(file, "modal");
+      if (file) openDroppedCloudProfile(file, "modal");
     });
   }
 
@@ -248,7 +248,7 @@ export function installJsonCloudGateDropHandlers() {
       const file = dropData(e).files?.[0];
       if (!file) return;
       openCloudSyncModal();
-      processCloudProfileFileObject(file, "modal");
+      openDroppedCloudProfile(file, "modal");
     });
   }
 
@@ -291,9 +291,18 @@ export function installJsonCloudGateDropHandlers() {
       gateCardEl.classList.remove("is-dragover");
       if (gateDzEl) gateDzEl.classList.remove("is-dragover");
       const file = dropData(e).files?.[0];
-      if (file) processCloudProfileFileObject(file, "gate");
+      if (file) openDroppedCloudProfile(file, "gate");
     });
   }
+}
+
+// Phần nạp file cấu hình Cloud nằm ở khối tải lười (V25.4): không tải được thì báo, không im lặng.
+/** @param {File} file @param {string} mode */
+function openDroppedCloudProfile(file, mode) {
+  Promise.resolve(processCloudProfileFileObject(file, mode)).catch((/** @type {unknown} */ err) => {
+    console.warn(err);
+    uiAlert("✖ Không nạp được file cấu hình. Vui lòng kiểm tra mạng rồi thử lại.");
+  });
 }
 
 // Sự kiện kéo thả có mang file không (bỏ qua khi app đang khóa; màn hình đăng nhập Cloud chỉ nhận khi allowCloudGate).

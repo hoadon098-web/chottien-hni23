@@ -21,11 +21,11 @@ import { updateManagerSessionUI } from "../session/07-act-as-staff-p2.js";
 import { applyCloudRoleBodyClass } from "../session/07-act-as-staff.js";
 import { grantManagerSession, lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
 import { renderGatewayAndNotifyConfigUI } from "../notify/09-gateway-notify.js";
-import { getCloudRoleTagHtml } from "./04-cloud-profile-file.js";
 import { closeCloudActionPwModal } from "../core/cloud-action-pw.js";
 import { ensureConflictRecordsLoaded, pendingCloudCount, schedulePendingRecheck, trackPendingAge } from "./12-conflict-history.js";
 import { maskEmailForDisplay, refreshCloudGuideTabVisibility, renderCloudSetupLockState, renderCloudSetupSummary, shouldMaskCloudSecrets, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
 import { mustEl } from "../core/dom.js";
+import { getCloudRoleTagHtml } from "./04-cloud-role-tag.js";
 
 /**
  * @param {string} [modeText]

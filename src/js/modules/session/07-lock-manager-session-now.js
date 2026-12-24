@@ -7,13 +7,13 @@ import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { isStaffProtected } from "../core/staff-protect.js";
-import { openStaffPwModal } from "../app-lock/06-staff-password.js";
 import { MANAGER_SESSION_MS } from "../pure/app-keys.js";
-import { renderMonthSettingsContent, renderStaffPopupContent } from "../render-views/07-summary-settings-views-p2.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
 import { managerSessionTick, setManagerSessionTick, setManagerSessionUntil, setMonthSettingsUnlocked } from "../state/session.js";
 import { blockIfStaffCloudAccount, isAuthenticatedCloudManager, isManagerSessionActive } from "../core/manager-guard.js";
 import { updateManagerSessionUI } from "./07-act-as-staff-p2.js";
+import { renderMonthSettingsContent, renderStaffPopupContent } from "../render-views/07b-staff-month-settings.js";
+import { openStaffPwModal } from "../app-lock/08-staff-password-settings.js";
 
 export function grantManagerSession() {
   if (isRealStaffAccount()) return;
@@ -75,8 +75,7 @@ export function handleManagerSessionBtnClick() {
     return;
   }
   if (!isStaffProtected()) {
-    openStaffPwModal();
-    return;
+    return openStaffPwModal();
   }
   if (isManagerSessionActive()) {
     lockManagerSessionNow(false);

@@ -1,17 +1,16 @@
-import { getAppVersion, getMonthKey } from "../core/01-core-dialogs-state.js";
+// @chunk admin
+import { getAppVersion } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
-import { isManagerActingAsStaff, isStaffCloudAccount } from "../core/session-role.js";
-import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert, uiPrompt } from "../core/ui-dialogs.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { CLOUD_PIN_ITER } from "../pure/app-keys.js";
 import { sha256Hex } from "../pure/password-hash.js";
-import { db } from "../state/core.js";
 import { cloudUser } from "../state/session.js";
 import { getManagerEmailsList } from "../core/manager-emails.js";
-import { blockIfNotRegion, blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
+import { blockIfNotRegion, blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { parseFirebaseConfigInput } from "./02-firebase-sdk-session.js";
 import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
@@ -308,14 +307,4 @@ export async function exportCloudProfileFileVerified(cfg) {
   downloadBlobFile(JSON.stringify(profileObj, null, 2), fileName, "application/json;charset=utf-8");
   setCloudModalMsg(`✅ Đã xuất file cấu hình [${fileName}]! Lần sau chỉ cần kéo thả file này vào là tự động nhận diện & đăng nhập.`, false);
   showQuickToast(`💾 Đã tải ${fileName}!`);
-}
-
-
-
-// Ô trạng thái Cloud — chấm nhấp nháy theo trạng thái thật: XANH = online đã đồng bộ • VÀNG = đang chờ / đang gửi • ĐỎ = mất kết nối
-export function getCloudRoleTagHtml() {
-  const isStaffRole = isStaffCloudAccount();
-  const idx = isStaffRole ? getActiveStaffSelfEditIdx() : -1;
-  const nm = (idx >= 0 && db[getMonthKey()]?.staff?.[idx]?.name) ? db[getMonthKey()].staff[idx].name : "";
-  return isManagerActingAsStaff() ? `QL làm thay: ${escXml(nm || "NV")}` : (isStaffRole ? `NV: ${escXml(nm || "Quầy")}` : (isRegionManager() ? "Admin" : "Quản lý"));
 }

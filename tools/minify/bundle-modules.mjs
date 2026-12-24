@@ -723,7 +723,8 @@ async function buildChunksBundle(modsDir = MODS, opts = {}) {
       name: `chunk-dep-${cname}`,
       setup(b) {
         b.onResolve({ filter: /\.js$/ }, (args) => {
-          if (args.namespace !== "file" || !args.resolveDir) return;
+          // V25.4: khối này gọi sang khối khác qua chunk-loader.js của khối chính; gom riêng 1 bản thì bản đó không biết khối nào đã tải.
+          if ((args.namespace !== "file" && args.namespace !== "chunk-cross-shim") || !args.resolveDir) return;
           const abs = path.resolve(args.resolveDir, args.path);
           const rel = toRel(abs, modsDir);
           if (rel.startsWith("../")) return;
