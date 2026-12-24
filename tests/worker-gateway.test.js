@@ -1070,7 +1070,7 @@ describe("Worker Gateway — Cron tổng kết cuối ngày (nhánh bỏ qua & b
       const waited = [];
       const p = gw.default.scheduled({}, { FIREBASE_DB_URL: "https://x" }, { waitUntil: pr => waited.push(pr) });
       assert.equal(waited.length, 1);
-      assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }, { ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: true, skipped: "NO_BUCKET" }]);
+      assert.deepEqual(await p, [{ ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: false, skipped: "NO_BUCKET" }, { ok: false, skipped: "NO_SERVICE_ACCOUNT" }, { ok: true, skipped: "NO_BUCKET" }, { ok: false, skipped: "NO_SERVICE_ACCOUNT" }]);
     });
   });
 });
@@ -2644,7 +2644,8 @@ describe("M2 Feature #6: Wrangler config, CORS, Health & Structured Error Loggin
           const sp = gw.default.scheduled({ cron: "*/15 * * * *" }, makeEnv({ BACKUP_BUCKET: { put() {} } }), { waitUntil: p => waited.push(p) });
           assert.equal(waited.length, 1);
           const sRes = await sp;
-          assert.equal(sRes.length, 4);
+          assert.equal(sRes.length, 5);
+          assert.equal(sRes[4].skipped, "OUTSIDE_WINDOW"); // V25.3: dọn dữ liệu cũ chỉ chạy 04:00
           assert.equal(sRes[0].ok, false);
           assert.equal(sRes[1].ok, false);
           assert.equal(sRes[2].skipped, "OUTSIDE_WINDOW"); // V21.2: tóm tắt lỗi chỉ chạy 08:00–12:00 giờ VN
@@ -2778,7 +2779,7 @@ describe("M2 Feature #6: Wrangler config, CORS, Health & Structured Error Loggin
             makeEnv({ BACKUP_BUCKET: { put() {} } }),
             { waitUntil() {} }
           );
-          assert.equal(sErrRes.length, 4, label);
+          assert.equal(sErrRes.length, 5, label);
           assert.equal(sErrRes[0].ok, false, label);
           assert.equal(sErrRes[1].ok, false, label);
           assert.equal(sErrRes[2].skipped, "OUTSIDE_WINDOW", label);
