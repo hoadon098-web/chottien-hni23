@@ -5,10 +5,10 @@ import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { cloudConnected, cloudSetupManualHide, cloudSetupUnlocked } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
-import { getManagerEmailsList } from "../session/02-manager-emails.js";
+import { getManagerEmailsList } from "../core/manager-emails.js";
 import { isRegionManager } from "../core/manager-guard.js";
 
 /**

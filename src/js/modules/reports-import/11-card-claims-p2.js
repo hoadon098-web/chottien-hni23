@@ -10,7 +10,7 @@ import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { BM_ROWS } from "../pure/app-constants.js";
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
@@ -18,11 +18,11 @@ import { fmt } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { cardPickCtx, setCardPickCtx } from "../state/reports-import.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
-import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
+import { openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { ensureCardClaimsArr, fmtSharedTime } from "./00-reports-core-helpers.js";
 import { getCardPickItems, getPendingCardClaimState } from "../pure/card-claims.js";
 import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
@@ -187,7 +187,7 @@ export async function toggleMyCardClaim(dayNum, id, el) {
       ownerName = (Number(it.staffIdx) >= 0 ? getDayStaffName(m, dayNum, it.staffIdx) : "") || it.ownerName || "NV khác";
     }
   }
-  pushUndoState(`${mine ? "Bỏ" : "Xin nhận"} khoản thẻ ${fmt(amt)}đ (${name})`, null, dayNum);
+  emitSignal("undoPoint", `${mine ? "Bỏ" : "Xin nhận"} khoản thẻ ${fmt(amt)}đ (${name})`, null, dayNum);
   const nowTs = getCloudNowMs();
   if (mine) d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
   else d.cardClaims[slot].push({ id, from: Number(it.staffIdx), ts: nowTs });
@@ -240,7 +240,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
         ownerTxt = (pickIt.staffIdx >= 0 ? getDayStaffName(m, dayNum, pickIt.staffIdx) : "") || pickIt.ownerName || "NV khác";
         toName = getDayStaffName(m, dayNum, slot);
       }
-      pushUndoState(`Duyệt khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
+      emitSignal("undoPoint", `Duyệt khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
       if (!Array.isArray(d.vals[pickIt.key])) d.vals[pickIt.key] = Array(9).fill(0);
       d.vals[pickIt.key][slot] = (Number(d.vals[pickIt.key][slot]) || 0) + amt;
       if (!Array.isArray(d.cardItems)) d.cardItems = [];
@@ -258,7 +258,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
         if (!refreshAfterConfirm()) return;
         toName = getDayStaffName(m, dayNum, slot);
       }
-      pushUndoState(`Từ chối khoản thẻ ${fmt(amt)}đ của ${toName}`, null, dayNum);
+      emitSignal("undoPoint", `Từ chối khoản thẻ ${fmt(amt)}đ của ${toName}`, null, dayNum);
       d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
       clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]); // máy QL khác không gộp lại yêu cầu đã từ chối
       addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ`);
@@ -295,7 +295,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       fromName = getDayStaffName(m, dayNum, fromIdx);
       toName = getDayStaffName(m, dayNum, slot);
     }
-    pushUndoState(`Duyệt khoản thẻ ${fmt(amt)}đ ${fromName} → ${toName}`, null, dayNum);
+    emitSignal("undoPoint", `Duyệt khoản thẻ ${fmt(amt)}đ ${fromName} → ${toName}`, null, dayNum);
     const k = it.key;
     if (!Array.isArray(d.vals[k])) d.vals[k] = Array(9).fill(0);
     d.vals[k][fromIdx] = (Number(d.vals[k][fromIdx]) || 0) - amt;
@@ -315,7 +315,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       if (!refreshAfterConfirm()) return;
       toName = getDayStaffName(m, dayNum, slot);
     }
-    pushUndoState(`Từ chối khoản thẻ ${fmt(amt)}đ của ${toName}`, null, dayNum);
+    emitSignal("undoPoint", `Từ chối khoản thẻ ${fmt(amt)}đ của ${toName}`, null, dayNum);
     d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
     clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]); // V14.1
     addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ (giữ cho ${fromName})`);

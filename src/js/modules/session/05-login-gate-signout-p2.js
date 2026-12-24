@@ -10,7 +10,6 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
 import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CLOUD_VERIFIED_UID_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, HNI_GATEWAY_PUBLIC_KEY, LOCAL_STORAGE_META_KEY, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, REPORT_LOCK_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { cloudInFlightKeys, cloudPushInFlight, cloudPushNeedsRetry, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { cloudAuthAttemptSeq, cloudUser, managerActAsStaffSlot, managerPreviewStaffMode, previewSavedRealDbJson, previewSavedRedoStack, previewSavedUndoStack, setCloudAccountLocked, setCloudAuthAttemptSeq, setCloudReadDenied, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown, setCloudUser, setManagerActAsStaffSlot, setManagerPreviewStaffMode, setNoRoleWarned, setPreviewDeferredCloudPull, setPreviewSavedNav, setPreviewSavedRealDbJson, setPreviewSavedRedoStack, setPreviewSavedUndoStack } from "../state/session.js";
 import { cloudPendingDirtyKeys, setDb } from "../state/core.js";
@@ -25,13 +24,13 @@ import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 import { renderActAsBanner } from "./07-act-as-staff-mode.js";
 import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { clearPersistedCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
-import { clearStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "./05-login-gate-signout.js";
+import { showCloudLoginGate } from "./05-login-gate-signout.js";
+import { clearStoredCloudVerifiedUid, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
 import { clearCloudSyncMemory, dropCloudProjectionCaches, resetCloudConnectionFlags } from "../cloud-sync/05b-reset-on-signout.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
 import { resetConflictLoaderState } from "../cloud-sync/12-conflict-history.js";
 import { setCloudModalMsg } from "../cloud-sync/15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 
 export function clearWebBrowserCacheOnSignOut() {
   // Trên trang Web công khai (Netlify): xóa sạch toàn bộ cache dữ liệu, bảo mật & phân quyền khi đăng xuất
@@ -97,10 +96,10 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
       if (!forceMsg && !o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudInFlightKeys.size > 0)) {
         const nPend = cloudPendingDirtyKeys.has("__ALL__") ? 1 : Math.max(1, cloudPendingDirtyKeys.size);
         const goOut = await uiConfirm(`⚠️ Còn ${nPend} thay đổi CHƯA gửi lên Cloud (mạng chậm hoặc mất mạng).\n\nĐăng xuất bây giờ thì máy khác sẽ không thấy các số này, và số có thể mất khi xóa dữ liệu trình duyệt.\n\nVẫn ĐĂNG XUẤT?`, { okLabel: "Vẫn đăng xuất", cancelLabel: "Ở lại chờ gửi" });
-        if (!goOut) { try { updateCloudStatusUI(); } catch (e) { swallow(e, "05-login-gate-signout:435"); } return false; }
+        if (!goOut) { try { emitSignal("cloudStatus"); } catch (e) { swallow(e, "05-login-gate-signout:435"); } return false; }
       }
       if (o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudPushInFlight || cloudInFlightKeys.size > 0)) {
-        try { renderTabs(); emitSignal("render"); updateCloudStatusUI(); } catch (e) { swallow(e, "05-login-gate-signout:438"); }
+        try { emitSignal("renderTabs"); emitSignal("render"); emitSignal("cloudStatus"); } catch (e) { swallow(e, "05-login-gate-signout:438"); }
         showQuickToast("⚠️ Mạng đang gián đoạn — giữ phiên để tự gửi nốt số chốt lên Cloud!");
         try {
           uiAlert("⚠️ Đã in phiếu nhưng mạng Internet đang gián đoạn nên trạng thái chốt tiền chưa kịp đồng bộ lên Cloud.\n\nHệ thống tạm giữ đăng nhập để tự gửi nốt ngay khi có mạng lại.");
@@ -156,7 +155,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
     setCloudReadDenied(false);
     setNoRoleWarned(false);
     applyCloudRoleBodyClass();
-    updateCloudStatusUI();
+    emitSignal("cloudStatus");
     setCloudModalMsg("Đã đăng xuất khỏi Firebase Cloud.", false);
     if (shouldRequireCloudLoginGate()) {
       clearWebBrowserCacheOnSignOut();
@@ -167,7 +166,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
       }
       showQuickToast(o.toastMsg || "🔒 Đã đăng xuất & khóa màn hình!");
     } else {
-      try { renderTabs(); emitSignal("render"); } catch (e) { swallow(e, "05-login-gate-signout:510"); }
+      try { emitSignal("renderTabs"); emitSignal("render"); } catch (e) { swallow(e, "05-login-gate-signout:510"); }
       showQuickToast(o.toastMsg || "🔒 Đã đăng xuất khỏi Firebase Cloud!");
     }
     return true;

@@ -9,11 +9,10 @@ import { isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
-import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
+import { getHandoverActiveStaffIndices, getVisibleStaffIndices } from "../core/staff-day-status.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { activeHandoverDay, activeHandoverShiftMode } from "../state/print-export-storage.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { getHandoverActiveStaffIndices } from "./00-export-core-helpers.js";
 import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 import { mustEl } from "../core/dom.js";
 

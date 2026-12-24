@@ -3,7 +3,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
-import { emitSignal } from "../core/signals.js";
+import { emitSignal, onSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
@@ -22,7 +22,8 @@ import { applyRemoteMetaNode } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
 import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode, clearCloudProjWriteCache } from "./07-staff-projections.js";
 import { detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
-import { applyRemoteDayNode, syncActiveStaffSlotFromCloud } from "./08-staff-active-slot.js";
+import { syncActiveStaffSlotFromCloud } from "./08-staff-active-slot.js";
+import { applyRemoteDayNode } from "./08-apply-remote-day.js";
 import { hasRetryablePendingPruneMonths } from "./11b-push-batch.js";
 import { applyRemoteDayRemoval, handleRemoteMetaRemoved } from "./13-push-staff.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
@@ -477,3 +478,5 @@ export function attachManagerMonthListeners(storeId, mk) {
   monthDaySharedRef.on("child_changed", handleDaySharedSnap);
   monthDaySharedRef.on("child_removed", (snap) => handleCloudDaySharedRemoved(mk, snap));
 }
+
+onSignal("cloudListen", attachCloudRealtimeListeners);

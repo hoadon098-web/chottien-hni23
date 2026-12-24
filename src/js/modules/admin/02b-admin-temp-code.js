@@ -8,7 +8,7 @@ import { LEGACY_LOGIN_DOMAIN } from "../pure/app-keys.js";
 import { fbDb, needDb } from "../state/cloud-sync.js";
 import { regionIssueTempCodeBusy, setRegionIssueTempCodeBusy } from "../state/admin.js";
 import { cleanUsername, displayLoginName } from "../pure/login-name.js";
-import { loginAliasPwKey, regionFindLoginAliasesFor } from "../session/02-roles-login-session.js";
+import { loginAliasPwKey, regionFindLoginAliasesFor } from "../core/login-alias.js";
 import { auditLog } from "../core/audit-log.js";
 import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
 import { blockIfNotRegion } from "../core/manager-guard.js";

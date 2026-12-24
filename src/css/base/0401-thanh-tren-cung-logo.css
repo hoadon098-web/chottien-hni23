@@ -32,5 +32,6 @@
     /* ==================== BỐ CỤC HEADER TINH GỌN V2.0 (LOGO TRÊN CÙNG GIỮA + 1 HÀNG CÔNG CỤ) ==================== */
     .btn-summary-compact:hover {
       filter: brightness(1.04);
+      background: rgba(255, 255, 255, 0.25);
     }
 

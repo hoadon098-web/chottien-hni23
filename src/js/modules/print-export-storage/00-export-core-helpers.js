@@ -2,7 +2,6 @@
 // hoạt động mà không cần tải sớm chunk-export.js (~120KB).
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { saveDB } from "../core/01-save-db.js";
-import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { callChunkFn, ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
 import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { lsGet, swallow } from "../core/diag.js";
@@ -10,8 +9,7 @@ import { setHtml } from "../core/safe-html.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
-import { AUTO_PRUNE_PREF_KEY, CLOUD_BACKUP_WARN_BYTES, CLOUD_DAILY_BACKUP_LIMIT_BYTES, CLOUD_FREE_LIMIT_BYTES, CLOUD_USAGE_KEY, CLOUD_WARN_RATIO, MONTH_BACKUP_LOG_KEY, MONTH_BACKUP_SNOOZE_KEY, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
+import { AUTO_PRUNE_PREF_KEY, CLOUD_BACKUP_WARN_BYTES, CLOUD_DAILY_BACKUP_LIMIT_BYTES, CLOUD_FREE_LIMIT_BYTES, CLOUD_WARN_RATIO, MONTH_BACKUP_LOG_KEY, MONTH_BACKUP_SNOOZE_KEY, PRUNE_KEEP_RECENT_MONTHS } from "../pure/app-keys.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { fmtBytesVN, vnDateParts } from "../pure/format-vn.js";
 import { fbDb } from "../state/cloud-sync.js";
@@ -19,25 +17,9 @@ import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { db } from "../state/core.js";
 import { autoPruneBootDone, monthBackupBannerTarget, monthBackupCloudChecked, monthBackupMigrated, setAutoPruneBootDone, setMonthBackupBannerTarget } from "../state/print-export-storage.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
+import { readJsonLS, getCloudUsageInfo, saveCloudUsageInfo } from "../core/cloud-usage.js";
 
 
-/** @param {number} dayNum */
-export function getHandoverActiveStaffIndices(dayNum) {
-  const m = ensureMonth();
-  const d = m.days[dayNum];
-  const c = calcDay(dayNum);
-  const active = [];
-  for (let s = 0; s < 9; s++) {
-    const bm = Math.round(Number(c.bmCash[s]) || 0);
-    const dv = Math.round(Number(c.dvCash[s]) || 0);
-    const nop = Math.round(Number(c.staffNop[s]) || 0);
-    const hasAnyVal = [...BM_ROWS, ...DV_ROWS].some(r => Math.round(Number(d.vals[r.key]?.[s]) || 0) !== 0);
-    const hasDenom = (d.staffDenoms?.[s] || []).some(cnt => (Number(cnt) || 0) > 0);
-    if (bm === 0 && dv === 0 && nop === 0 && !hasAnyVal && !hasDenom) continue;
-    active.push(s);
-  }
-  return active;
-}
 
 export function isAutoPruneOldMonthsEnabled() {
   try { return lsGet(AUTO_PRUNE_PREF_KEY) !== "0"; } catch { return true; }
@@ -62,10 +44,6 @@ export function monthAgeInMonths(mk, refDate) {
   return (vn.year - y) * 12 + (vn.month - m);
 }
 
-/** @param {string} key @param {unknown} fallback */
-export function readJsonLS(key, fallback) {
-  try { const v = JSON.parse(lsGet(key) || "null"); return (v && typeof v === "object") ? v : fallback; } catch { return fallback; }
-}
 export function getMonthBackupLog() { return readJsonLS(MONTH_BACKUP_LOG_KEY, {}); }
 /** @param {string} mk @param {boolean} [localOnly] */
 export function markMonthBackedUp(mk, localOnly) {
@@ -114,27 +92,6 @@ export async function confirmMonthAlreadyBackedUp() {
     const fn = getChunkFnSync("export", "renderMonthBackupModalBody");
     if (fn) fn();
   }
-}
-export function getCloudUsageInfo() {
-  const u = readJsonLS(CLOUD_USAGE_KEY, {});
-  if (!u.months || typeof u.months !== "object") u.months = {};
-  if (!Array.isArray(u.monthKeys)) u.monthKeys = [];
-  return u;
-}
-/** @param {string} u */
-export function saveCloudUsageInfo(u) { safeStorageSet(CLOUD_USAGE_KEY, JSON.stringify(u)); }
-/** @param {unknown} monthVal @param {string | number} mk */
-export function recordCloudMonthSize(mk, monthVal) {
-  if (!isValidMonthKey(mk)) return;
-  const u = getCloudUsageInfo();
-  if (monthVal) {
-    u.months[mk] = JSON.stringify(monthVal).length;
-    if (!u.monthKeys.includes(mk)) u.monthKeys.push(mk);
-  } else {
-    delete u.months[mk];
-    u.monthKeys = u.monthKeys.filter((/** @type {string} */ k) => k !== mk);
-  }
-  saveCloudUsageInfo(u);
 }
 /** @param {number} date */
 export function prevMonthKeyOf(date) {

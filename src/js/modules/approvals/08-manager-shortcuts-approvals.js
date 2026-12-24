@@ -1,4 +1,4 @@
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -8,15 +8,15 @@ import { emitSignal } from "../core/signals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { renderPreLockGuardModalBody } from "../data-mutations/04-data-mutations.js";
-import { freezeAutoDebtMerge } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { freezeAutoDebtMerge } from "../core/merge-split.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt, fmtSigned, vnClockOf } from "../pure/format-vn.js";
 import { switchTab } from "../render-views/02-render-views.js";
-import { confirmManagerReceipt, getMgrReceiptSig, getMgrReceiptStatus, renderMgrReceiptModal } from "../render-views/03-confirm-receipt-fab-p2.js";
-import { getStaffConfirmSig } from "../render-views/03-confirm-receipt-fab.js";
-import { countCkDvTxDuplicates, getCkClaimantsMap } from "../reports-import/00-reports-core-helpers.js";
+import { confirmManagerReceipt, renderMgrReceiptModal } from "../render-views/03-confirm-receipt-fab-p2.js";
+import { getMgrReceiptSig, getMgrReceiptStatus, getStaffConfirmSig, isStaffDiffApproved } from "../core/staff-day-status.js";
+import { countCkDvTxDuplicates, getCkClaimantsMap } from "../core/report-queries.js";
 import { getCardPickItems, getPendingCardClaimState } from "../pure/card-claims.js";
 import { openUploadModal } from "../reports-import/01-upload-parse-files.js";
 import { triggerSmartMultiUpload } from "../reports-import/03-smart-import.js";
@@ -26,14 +26,13 @@ import { cloudServerTimeOffsetMs } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { mgrTodoDay, setMgrTodoDay } from "../state/approvals.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { closeMgrTodoModal, isStaffDiffApproved, mgrNowStamp, mgrTodoGuard, mgrTodoSeenKey, mgrTodoSig } from "./08-is-staff-diff-approved.js";
+import { mgrNowStamp, mgrTodoGuard, mgrTodoSeenKey, mgrTodoSig } from "./08-is-staff-diff-approved.js";
+import { closeMgrTodoModal } from "../core/close-modals.js";
 import { expandSecIfCollapsed, flashDayTarget } from "../core/focus-section.js";
 import { ensureV67ModalEl } from "../core/dyn-modal.js";
-import { maybeTriggerAutoEodOnLock } from "../notify/10-end-of-day-report.js";
 
 // QL2: bấm từng bước của thanh tiến độ -> đi thẳng tới việc cần làm
 /** @param {number} dayNum @param {number} step */
@@ -207,7 +206,7 @@ export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
   const c = calcDay(dayNum);
   const list = getMgrReceiptStatus(dayNum).list.filter(x => x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x) && (slot < 0 || x.s === slot));
   if (!list.length) return;
-  pushUndoState(`QL duyệt lệch tiền (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `QL duyệt lệch tiền (Ngày ${dayNum})`, null, dayNum);
   const { now, time, who } = mgrNowStamp();
   list.forEach(x => {
     const sig = getStaffConfirmSig(c, x.s);
@@ -235,7 +234,7 @@ export async function mgrTodoConfirmForStaff(dayNum, slot, noAsk) {
   const c = calcDay(dayNum);
   const list = getMgrReceiptStatus(dayNum).list.filter(x => !x.confirmed && (slot < 0 || x.s === slot));
   if (!list.length) return;
-  pushUndoState(`QL xác nhận thay NV (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `QL xác nhận thay NV (Ngày ${dayNum})`, null, dayNum);
   const { now, time, who } = mgrNowStamp();
   list.forEach(x => {
     d.staffConfirms[x.s] = { ts: now.getTime(), time, who, sig: getStaffConfirmSig(c, x.s), byMgr: true, ...(x.diff ? { diff: x.diff } : {}) };
@@ -258,7 +257,7 @@ export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
   const c = calcDay(dayNum);
   const list = getMgrReceiptStatus(dayNum).list.filter(x => x.changed && (slot < 0 || x.s === slot));
   if (!list.length) return;
-  pushUndoState(`QL chấp nhận số sửa sau XN (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `QL chấp nhận số sửa sau XN (Ngày ${dayNum})`, null, dayNum);
   const { time } = mgrNowStamp();
   list.forEach(x => {
     const cf = { ...x.cf, sig: getStaffConfirmSig(c, x.s) };
@@ -321,7 +320,7 @@ export function commitManagerReceiptSilent(dayNum, src) {
   const { d, list, okCount } = getMgrReceiptStatus(dayNum);
   if (!d || d.locked) return false;
   const totalNop = list.reduce((a, x) => a + x.nop, 0);
-  pushUndoState(`Quản lý nhận tiền (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `Quản lý nhận tiền (Ngày ${dayNum})`, null, dayNum);
   const now = new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
   const time = vnClockOf(now).hhmm;
   d.mgrReceipt = { ts: now.getTime(), time, who: (cloudUser && cloudUser.email) ? cloudUser.email : "", sig: getMgrReceiptSig(dayNum) };
@@ -330,7 +329,7 @@ export function commitManagerReceiptSilent(dayNum, src) {
   try { auditLog("Đã nhận tiền & khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:361"); } // V8.3.1
   addDayActivityLog(dayNum, `📥 Quản lý ${src === "manual" ? "xác nhận" : "hoàn tất ngày —"} đã nhận tiền lúc ${time} (${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ) • 🔒 Khóa sổ`);
   saveDB(`${getMonthKey()}/day/${dayNum}`);
-  try { maybeTriggerAutoEodOnLock(dayNum, { trigger: "mgr_receipt" }); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:365"); }
+  try { emitSignal("dayClosed", dayNum, { trigger: "mgr_receipt" }); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:365"); }
   return time;
 }
 

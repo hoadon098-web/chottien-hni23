@@ -5,7 +5,6 @@ import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnClockDay } from "../pure/format-vn.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
-import { mustEl } from "../core/dom.js";
 
 // ==================== XÓA DỮ LIỆU 1 NGÀY / 1 NHÂN VIÊN (CHỈ QUẢN LÝ) ====================
 
@@ -72,6 +71,3 @@ export function getDefaultDayNumForClearModal(optDay) {
   return Math.max(1, Math.min(maxD, vnClockDay(getCloudNowMs())));
 }
 
-export function closeClearDataModal() {
-  mustEl("clearDataModal").classList.remove("open");
-}

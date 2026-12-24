@@ -5,10 +5,18 @@
       backdrop-filter: blur(3px);
       -webkit-backdrop-filter: blur(3px);
     }
-    .modal-backdrop.open { display: flex; }
+    .modal-backdrop.open {
+      display: flex;
+      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      box-sizing: border-box;
+    }
     .modal {
-      background: #fff; width: 92%; max-width: 680px;
+      background: #fff;
+      width: 92%;
+      max-width: 680px;
       padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.32);
     }
     .modal h3 { margin: 0 0 8px; }
     .modal textarea {

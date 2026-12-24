@@ -12,7 +12,7 @@ const M = {}; let env;
 const NOW = Date.parse("2026-12-07T01:00:00Z"); // 08:00 giờ VN
 const jwt = (uid) => { const b = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"); return `${b({ alg: "RS256" })}.${b({ sub: uid, auth_time: NOW / 1000 - 60 })}.sig`; };
 test.before(async () => {
-  for (const [k, f] of Object.entries({ idx: "index.js", db: "02-google-auth-rtdb.js", auth: "03-caller-auth.js", ch: "04-notify-channels.js", nt: "06-notify-endpoint.js", eod: "07-cron-eod.js", wk: "08-cron-weekly-remind.js", tt: "09-telegram-texts.js", bot: "10-telegram-bot.js", bot2: "10-telegram-bot-p2.js", r2: "11-backup-r2.js", ac: "12-auth-appcheck.js", ac2: "12-auth-appcheck-p2.js", watch: "15-cron-backup-watch.js" })) M[k] = await load(f);
+  for (const [k, f] of Object.entries({ idx: "index.js", db: "02-google-auth-rtdb.js", auth: "03-caller-auth.js", ch: "04-notify-channels.js", nt: "06-notify-endpoint.js", eod: "07-cron-eod.js", wk: "08-cron-weekly-remind.js", tt: "09-telegram-texts.js", bot: "10-telegram-bot.js", bot2: "10-telegram-bot-p2.js", r2: "11-backup-r2.js", drill: "11b-backup-drill.js", ac: "12-auth-appcheck.js", ac2: "12-auth-appcheck-p2.js", watch: "15-cron-backup-watch.js" })) M[k] = await load(f);
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
   env = (o = {}) => ({ FIREBASE_PROJECT_ID: "t", FIREBASE_DB_URL: "https://db.test", FIREBASE_CLIENT_EMAIL: "a@t.iam", FIREBASE_PRIVATE_KEY: privateKey, DEFAULT_STORE_ID: "hni23", ALLOWED_ORIGINS: "*", ...o });
 });
@@ -89,11 +89,11 @@ test("Bot Telegram: tra cứu lỗi thì trả lời là lỗi, lệnh lạ thì
 
 test("Thử khôi phục bản sao lưu: file sai định dạng, thiếu tháng hoặc hỏng thì nêu rõ", async () => {
   const gz = (o) => zlib.gzipSync(Buffer.from(typeof o === "string" ? o : JSON.stringify(o))); const bucket = (files) => ({ get: async (k) => (files[k] ? { v: files[k] } : null), head: async (k) => (files[k] ? {} : null), put: async (k, v) => { files[k] = v; }, list: async () => ({ objects: Object.keys(files).map((key) => ({ key, size: 1 })) }), delete: async () => {} });
-  const K = "hni23-backups/hni23/2026-12-07/manifest.json.gz"; const check = async (files, o = {}) => (await M.r2.verifyBackupRestorable({ bucket: o.bucket === undefined ? bucket(files) : o.bucket, storeId: "hni23", key: K })).error;
+  const K = "hni23-backups/hni23/2026-12-07/manifest.json.gz"; const check = async (files, o = {}) => (await M.drill.verifyBackupRestorable({ bucket: o.bucket === undefined ? bucket(files) : o.bucket, storeId: "hni23", key: K })).error;
   assert.match(await check({}, { bucket: null }), /Không đọc được file/); assert.match(await check({ [K]: gz({ a: 1 }) }), /không đúng định dạng/); assert.match(await check({ [K]: "" }), /./);
   const mf = (months) => ({ __hni23_backup: true, storeId: "hni23", data: {}, months, monthFiles: months, split: true, manifest: true }); const mKey = K.replace("manifest.json.gz", "months/2026-12.json.gz");
   const all = [await check({ [K]: gz(mf([{ monthKey: "../x" }])) }), await check({ [K]: gz(mf(["2026-12"])), [mKey]: gz({ __hni23_backup_month: true, storeId: "khac", monthKey: "2026-12", data: {} }) }), await check({ [K]: gz(mf(["2026-12"])), [mKey]: gz([1]) })]; assert.ok(all.every(Boolean), all.join("|"));
-  assert.equal((await M.r2.verifyBackupRestorable({ bucket: { get: async () => ({}) }, storeId: "hni23", key: K })).ok, false);
+  assert.equal((await M.drill.verifyBackupRestorable({ bucket: { get: async () => ({}) }, storeId: "hni23", key: K })).ok, false);
 });
 
 test("Sao lưu đêm: cửa hàng trống thì bỏ qua, đếm dung lượng lỗi không làm hỏng; canh sao lưu tự báo lỗi", async () => {

@@ -5,7 +5,7 @@ import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { cardRecData, setCardRecData } from "../state/reports-import.js";

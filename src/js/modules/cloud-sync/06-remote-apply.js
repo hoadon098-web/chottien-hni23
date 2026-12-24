@@ -55,13 +55,6 @@ export function detachCloudListeners() {
   cloudMergeHolds.clear();
 }
 
-export function isUserCurrentlyTyping() {
-  const el = document.activeElement;
-  if (!el) return false;
-  if (el.tagName === "TEXTAREA") return true;
-  if (el.tagName === "INPUT" && !["button", "checkbox", "radio", "submit"].includes(el.type)) return true;
-  return false;
-}
 
 /**
  * @param {string | number} mk

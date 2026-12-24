@@ -15,7 +15,8 @@ import { startAccountWatchers } from "../session/02-retry-cloud-role-fetch-if-ne
 import { checkMustChangePassword, stopAccountWatchers } from "../session/02-roles-login-session.js";
 import { startActiveDevicesWatcher, startDeviceStatusReporter } from "../admin/03-device-presence.js";
 import { startLateSubmitWatcher } from "../admin/04-late-submits-audit-backup.js";
-import { fetchCloudServerRole, getCloudUidHelpText } from "../session/05-admin-accounts-roles.js";
+import { fetchCloudServerRole } from "../session/05-admin-accounts-roles.js";
+import { clearStoredCloudVerifiedUid, getCloudUidHelpText, getStoredCloudVerifiedEntry, isCloudOfflineUidVerified, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { startNotifyQueueWatcher } from "../notify/09-gateway-notify-p2.js";
 import { readPendingPruneMonths, readPendingResetMonths } from "../core/cloud-pending.js";
 import { hasAnyCustomMetaOrDirtyStaff } from "./01-has-month-custom-meta.js";
@@ -24,7 +25,7 @@ import { loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
 import { seedCloudFingerprintsFromLocal } from "./03-persist-cloud-base-map.js";
 import { signOutFirebaseCloud } from "../session/05-login-gate-signout-p2.js";
 import { publishCloudVersionIfNewer } from "./05-app-version-notice.js";
-import { clearStoredCloudVerifiedUid, getStoredCloudVerifiedEntry, isCloudOfflineUidVerified, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "../session/05-login-gate-signout.js";
+import { showCloudLoginGate } from "../session/05-login-gate-signout.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { backfillStaffProjectionsIfNeeded } from "./07-staff-projections.js";
 import { flushProjectionRetries } from "./07c-projection-retry.js";

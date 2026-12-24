@@ -1,6 +1,6 @@
 // V22.1: tách từ 05-file-password.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: lockAppNowAnimated, lockAppNow, submitUnlock, resetIdleTimer, savePasswordSettings, installIdleTimerListeners
-import { closeCloudActionPwModal } from "../cloud-sync/04-cloud-profile-file.js";
+import { closeCloudActionPwModal } from "../core/cloud-action-pw.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { closeFeatureMenu } from "../core/ui-toast.js";
 import { PW_MIN_LEN } from "../pure/app-keys.js";
@@ -9,7 +9,9 @@ import { idleTimer, isUnlockingAnim, lastIdleResetTs, setIdleTimer, setIsUnlocki
 import { lockStaffSelfEditNow } from "../session/06-staff-code-unlock.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
-import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, recordPwFail, resetPwFail } from "./05-file-password.js";
+import { generateSecureSalt, getAuthConfig, isDailyPwMode } from "./05-file-password.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
+import { closePwModal } from "../core/close-modals.js";
 import { saveAuthConfig, updateAuthButtons, verifyAppPassword } from "./05-update-auth-buttons.js";
 import { mustEl } from "../core/dom.js";
 

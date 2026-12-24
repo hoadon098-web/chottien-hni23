@@ -1,21 +1,13 @@
 // V22.1: tách từ 00-reports-core-helpers.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: clearMgrTouchedStaffOverlays, renderSharedPullButton
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { managerPreviewStaffMode } from "../state/session.js";
-import { fmtSharedTime, getSharedReportsForDay, getUnpulledSharedReports, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
+import { fmtSharedTime, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
+import { getSharedReportsForDay, getUnpulledSharedReports } from "../core/report-queries.js";
 import { isSharedReportFresh } from "../core/shared-report.js";
 
-/** @param {string} mk @param {number} dayNum @param {number[]} slots */
-export function clearMgrTouchedStaffOverlays(mk, dayNum, slots) {
-  if (isRealStaffAccount()) return;
-  if (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode) return;
-  const uniq = new Set((Array.isArray(slots) ? slots : [slots]).map(Number).filter(s => Number.isInteger(s) && s >= 0 && s <= 8));
-  uniq.forEach(s => clearCloudStaffSlotOverlay(mk, dayNum, s));
-}
 /** @param {number} dayNum @param {string} disAttr */
 export function renderSharedPullButton(dayNum, disAttr) {
   if (!isStaffCloudAccount()) return "";

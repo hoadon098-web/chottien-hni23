@@ -6,7 +6,7 @@
 //   1. "Cầu nối test": gắn mọi export của mọi module lên globalThis; biến trạng thái (export let x) thành thuộc
 //      tính đọc giá trị module, gán thì đi qua setX.
 //   2. "Điểm thay hàm": hàm nào test có gán lại (tên = ... / .tên = ...) thì mọi lời gọi tên(...) trong module
-//      được đổi thành globalThis.tên(...) để bản giả có tác dụng.
+//      được đổi thành globalThis.tên(...) để bản giả có tác dụng; hàm nghe tín hiệu (onSignal("...", tên)) cũng vậy.
 // Không chạy init() tự động: test gọi globalThis.__testableInit() khi cần.
 import fs from "node:fs";
 import path from "node:path";
@@ -48,7 +48,8 @@ const seamPlugin = {
   setup(build) {
     build.onLoad({ filter: /src[\\/]js[\\/]modules[\\/].*\.js$/ }, (args) => {
       let src = fs.readFileSync(args.path, "utf8");
-      if (seamRe) src = src.split("\n").map((l) => (/^\s*import /.test(l) ? l : l.replace(seamRe, "globalThis.$1("))).join("\n");
+      if (seamRe) src = src.split("\n").map((l) => (/^\s*import /.test(l) ? l : l.replace(seamRe, "globalThis.$1(")
+        .replace(/^(onSignal\("\w+", )(\w+)\);/, (all, head, fn) => (seams.includes(fn) ? `${head}(...a) => globalThis.${fn}(...a));` : all)))).join("\n");
       return { contents: src, loader: "js" };
     });
   }

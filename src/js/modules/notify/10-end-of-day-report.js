@@ -1,15 +1,17 @@
 // V24.3: tin tổng kết cuối ngày — soạn nội dung và tự gửi khi khóa sổ.
+import { onSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { dispatchHniNotification } from "./09-gateway-notify-p2.js";
-import { getGatewayPublicConfig, sanitizeNotifySafeKey } from "./09-gateway-notify.js";
+import { sanitizeNotifySafeKey } from "./09-gateway-notify.js";
+import { getGatewayPublicConfig } from "../core/gateway-config.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned, formatStaffNoteLine } from "../pure/format-vn.js";
-import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab-p2.js";
+import { getMgrReceiptStatus } from "../core/staff-day-status.js";
 import { currentMonth, currentYear } from "../state/core.js";
 
 /** @param {number} dayNum @param {HniDayLockOpts} opts */
@@ -90,3 +92,5 @@ export function buildEndOfDayReportNotificationText(dayNum, opts) {
 
   return lines.join("\n").slice(0, 4096);
 }
+
+onSignal("dayClosed", maybeTriggerAutoEodOnLock);

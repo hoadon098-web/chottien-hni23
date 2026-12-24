@@ -7,7 +7,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { onSignal } from "../core/signals.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { currentMonth, currentTab, currentYear, setCurrentTab } from "../state/core.js";
-import { closeMgrTodoModal } from "../approvals/08-is-staff-diff-approved.js";
+import { closeMgrTodoModal } from "../core/close-modals.js";
 import { renderMgrTodoModal } from "../approvals/08-manager-shortcuts-approvals.js";
 import { applySoftUiPolish } from "./02-render-views.js";
 import { layoutSec2Grid } from "../core/sec-collapse.js";

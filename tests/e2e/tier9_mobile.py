@@ -477,6 +477,9 @@ def t9_06(h: HNI23Harness) -> None:
     try:
         s.select_date(2026, 12, 6)
         p = s.page
+        # Bật chặn hộp chọn file ngay từ đầu: expect_file_chooser() bật nó không chờ xong,
+        # nên phím Enter bấm liền sau có lúc tới trước và sự kiện bị mất dù app đã mở hộp chọn file.
+        p.on("filechooser", lambda _fc: None)
         inside = "(sel) => document.querySelector(sel).contains(document.activeElement)"
         p.locator("button:has-text('Lịch')").first.focus()
         p.keyboard.press("Enter")

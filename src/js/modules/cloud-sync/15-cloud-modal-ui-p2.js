@@ -5,11 +5,11 @@ import { emitSignal } from "../core/signals.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { fallbackCopyText } from "../core/copy-text.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { setCloudSetupManualHide, setCloudSetupUnlocked } from "../state/cloud-sync.js";
 import { blockIfNotRegion, blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { syncCloudSharedMachineCheckboxes } from "./02-firebase-sdk-session.js";
-import { requireStaffPwForCloud } from "./04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { refreshCloudGuideTabVisibility, renderCloudSetupLockState, setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
 import { mustEl } from "../core/dom.js";
 

@@ -1,5 +1,6 @@
 // Ghi số nhập vào ngày: ô tiền, mệnh giá, ghi chú Nhân viên.
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { emitSignal } from "../core/signals.js";
+import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -11,18 +12,15 @@ import { REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
 import { clampDenomQty, clampMoneyInt, cleanTextCap, hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { findCkItemById } from "../reports-import/00-reports-core-helpers.js";
-import { pendingFocusFid, setPendingFocusFid } from "../state/data-mutations.js";
+import { findCkItemById } from "../core/report-queries.js";
+import { pendingFocusFid, setPendingFocusFid } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/session.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
-import { getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
-import { isEffectiveReportRowsLocked } from "../session/07-act-as-staff.js";
+import { getStaffEditBlockReason, isEffectiveReportRowsLocked } from "../core/edit-guards.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { focusByFid, safeRenderApp } from "./04-data-mutations-p2.js";
+import { focusByFid, safeRenderApp } from "../core/safe-render.js";
 import { resolveCalcInput } from "./05-money-calc-input.js";
-import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 
 /** @param {number} day @param {string} key @param {number} sIdx @param {number | string} val @param {HTMLInputElement} el */
 export async function updVal(day, key, sIdx, val, el) {
@@ -36,7 +34,7 @@ export async function updVal(day, key, sIdx, val, el) {
     if (blk) {
       setPendingFocusFid(null);
       showQuickToast(blk.msg);
-      renderApp();
+      emitSignal("render");
       return;
     }
   }
@@ -50,7 +48,7 @@ export async function updVal(day, key, sIdx, val, el) {
           ? "🛡️ Dòng CK DV: Hãy nạp file sao kê hoặc bấm [☑ Chọn CK của bạn] để tự cộng!"
           : "🛡️ Dòng này đang khóa trên giao diện Nhân viên — hãy nạp file báo cáo hoặc bấm [⬇ Lấy dữ liệu chốt của tôi]!")
       : "🛡️ Dòng số liệu Báo cáo đang khóa — bật công tắc [Dòng BC] sang Mở sửa để sửa tay!");
-    renderApp();
+    emitSignal("render");
     return;
   }
   const m = ensureMonth();
@@ -88,35 +86,35 @@ export async function updVal(day, key, sIdx, val, el) {
       const ok = (await uiConfirm(
         `${stName} đang xác nhận ${myIds.length} khoản CK DV, tổng ${fmt(claimSum)} đ.\n\n` +
         `Ô CK DV ${parsed.value ? "nhỏ hơn" : "bị xóa về 0"} nên các khoản đã xác nhận sẽ bị BỎ CHỌN HẾT — cần vào bảng CK DV chọn lại.\n\nTiếp tục?`));
-      if (!ok) { setPendingFocusFid(null); restoreElOnAbort(); renderApp(); return; }
-      if (getMonthKey() !== targetMk) { setPendingFocusFid(null); restoreElOnAbort(); renderApp(); return; }
+      if (!ok) { setPendingFocusFid(null); restoreElOnAbort(); emitSignal("render"); return; }
+      if (getMonthKey() !== targetMk) { setPendingFocusFid(null); restoreElOnAbort(); emitSignal("render"); return; }
       // sau await, Cloud có thể đã thay đổi vai trò / khóa sổ / thay object ngày → đọc lại & kiểm tra lại quyền rồi mới ghi
       staffNow = isStaffCloudAccount();
       if (staffNow && !STAFF_ALWAYS_OPEN_KEYS.has(key)) {
         setPendingFocusFid(null);
         restoreElOnAbort();
         blockIfStaffCloudAccount(key === "ck_dv" ? "Chỉnh sửa tay dòng CK DV" : ("Chỉnh sửa dòng " + (rowMeta ? rowMeta.label : key)));
-        renderApp();
+        emitSignal("render");
         return;
       }
       if (!staffNow && isEffectiveReportRowsLocked() && REPORT_AUTO_KEYS.has(key)) {
         setPendingFocusFid(null);
         restoreElOnAbort();
         showQuickToast("🛡️ Dòng số liệu Báo cáo đang khóa — bật công tắc [Dòng BC] sang Mở sửa để sửa tay!");
-        renderApp();
+        emitSignal("render");
         return;
       }
       const blkNow = isDayLocked(dayN) ? { msg: "🔒 Ngày này vừa được khóa sổ — không ghi thay đổi." } : (staffNow ? getStaffEditBlockReason(dayN, sN) : null);
-      if (blkNow) { setPendingFocusFid(null); restoreElOnAbort(); showQuickToast(blkNow.msg); renderApp(); return; }
+      if (blkNow) { setPendingFocusFid(null); restoreElOnAbort(); showQuickToast(blkNow.msg); emitSignal("render"); return; }
       const mAfter = ensureMonth();
       d = (mAfter && mAfter.days && hasOwn(mAfter.days, String(dayN))) ? mAfter.days[dayN] : null;
-      if (!d || !d.vals || !Array.isArray(d.vals[key])) { setPendingFocusFid(null); restoreElOnAbort(); renderApp(); return; }
+      if (!d || !d.vals || !Array.isArray(d.vals[key])) { setPendingFocusFid(null); restoreElOnAbort(); emitSignal("render"); return; }
       if (!Array.isArray(d.ckClaims) || d.ckClaims.length !== 9) d.ckClaims = Array.from({ length: 9 }, () => /** @type {string[]} */ ([]));
       ckClaimsReset = (Array.isArray(d.ckClaims[sN]) && d.ckClaims[sN].length) ? d.ckClaims[sN].length : 0;
     }
   }
   const mNow = ensureMonth();
-  pushUndoState(`Nhập ${rowMeta ? rowMeta.label : key} (${stName})`, `v-${dayN}-${key}-${sN}`);
+  emitSignal("undoPoint", `Nhập ${rowMeta ? rowMeta.label : key} (${stName})`, `v-${dayN}-${key}-${sN}`);
   d.vals[key][sN] = parsed.value;
   if (ckClaimsReset) {
     d.ckClaims[sN] = [];
@@ -203,7 +201,7 @@ export function updStaffDenom(day, sIdx, dIdx, val) {
     if (blk) {
       setPendingFocusFid(null);
       showQuickToast(blk.msg);
-      renderApp();
+      emitSignal("render");
       return;
     }
   }
@@ -225,7 +223,7 @@ export function updStaffDenom(day, sIdx, dIdx, val) {
     return;
   }
   const stName = getDayStaffName(m, dayN, sN);
-  pushUndoState(`Nhập tờ ${fmt(DENOMS[dN])}đ (${stName})`, `sd-${dayN}-${sN}-${dN}`);
+  emitSignal("undoPoint", `Nhập tờ ${fmt(DENOMS[dN])}đ (${stName})`, `sd-${dayN}-${sN}-${dN}`);
   dRec.staffDenoms[sN][dN] = newCnt;
   dRec.splitBM = null; dRec.splitDV = null;
   const mergeInv = invalidateMergeSplitIfInRange(m, dayN);
@@ -245,7 +243,7 @@ export function updStaffNote(day, sIdx, val) {
     if (blk) {
       setPendingFocusFid(null);
       showQuickToast(blk.msg);
-      renderApp();
+      emitSignal("render");
       return;
     }
   }
@@ -259,7 +257,7 @@ export function updStaffNote(day, sIdx, val) {
   const nextVal = cleanTextCap(rawStr, 1500);
   if (d.staffNotes[sN] === nextVal) return;
   const stName = getDayStaffName(m, dayN, sN);
-  pushUndoState(`Ghi chú riêng (${stName})`, `stnote-${dayN}-${sN}`, dayN);
+  emitSignal("undoPoint", `Ghi chú riêng (${stName})`, `stnote-${dayN}-${sN}`, dayN);
   d.staffNotes[sN] = nextVal;
   const snippet = nextVal.trim().replace(/\s+/g, " ").slice(0, 60);
   addDayActivityLog(dayN, snippet ? `📝 [Ghi chú NV] ${stName}: ${snippet}` : `📝 [Xóa ghi chú NV] ${stName}`);
@@ -293,10 +291,10 @@ export function appendStaffNotesToManagerNote(day) {
   }
   const nextNote = cleanTextCap(cur ? (cur + "\n" + block) : block, 4000);
   if (d.note === nextNote) return;
-  pushUndoState(`Gộp ghi chú NV vào Ghi chú ca (Ngày ${dayN})`, `meta-${dayN}-note`, dayN);
+  emitSignal("undoPoint", `Gộp ghi chú NV vào Ghi chú ca (Ngày ${dayN})`, `meta-${dayN}-note`, dayN);
   d.note = nextNote;
   saveDB(`${getMonthKey()}/day/${dayN}`);
-  renderApp();
+  emitSignal("render");
   showQuickToast("📋 Đã chép tổng hợp ghi chú nhân viên vào Ghi chú cuối ca!");
 }
 
@@ -328,7 +326,7 @@ export async function clearStaffDenoms(day, sIdx) {
   const d2 = (m2 && m2.days && hasOwn(m2.days, String(dayN))) ? m2.days[dayN] : null;
   if (!d2 || !Array.isArray(d2.staffDenoms)) return;
   const stName2 = getDayStaffName(m2, dayN, sN);
-  pushUndoState(`Xóa bảng kê mệnh giá (${stName2})`, null, dayN);
+  emitSignal("undoPoint", `Xóa bảng kê mệnh giá (${stName2})`, null, dayN);
   d2.staffDenoms[sN] = Array(9).fill(0);
   d2.splitBM = null;
   d2.splitDV = null;
@@ -337,7 +335,7 @@ export async function clearStaffDenoms(day, sIdx) {
     clearCloudStaffSlotOverlay(targetMk, dayN, sN);
   }
   saveDB(mergeInv ? [`${targetMk}/day/${dayN}`, `${targetMk}/meta`] : `${targetMk}/day/${dayN}`);
-  renderApp();
+  emitSignal("render");
   showQuickToast(`🗑️ Đã xóa trắng bảng kê mệnh giá của ${stName2}`);
 }
 

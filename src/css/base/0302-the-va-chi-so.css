@@ -1,24 +1,6 @@
     /* ==================== NÂNG CẤP GIAO DIỆN CHÍNH THỨC BẢN V1.0 ==================== */
-    .card {
-      border: 1px solid #dbe2ea;
-      padding: 14px 16px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-      transition: box-shadow 0.16s ease;
-    }
-    .card-title {
-      font-size: 13px;
-      letter-spacing: 0.15px;
-      color: #0f172a;
-      border-bottom: 1.5px solid #e2e8f0;
-      padding-bottom: 8px;
-      margin-bottom: 12px;
-    }
-    .day-kpi-box {
-      border-radius: 10px;
-      padding: 10px 14px;
-      border: 1px solid #dbe2ea;
-      border-left: 4px solid #1d4ed8;
-    }
+
+    
     .day-kpi-box:hover {
       transform: translateY(-1px);
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
@@ -31,15 +13,7 @@
       border-color: #fecaca;
       background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
     }
-    .day-kpi-box .k-lbl {
-      font-size: 11.5px;
-      letter-spacing: 0;
-    }
-    .day-kpi-box .k-val {
-      font-size: 15px;
-      font-weight: 800;
-      margin-top: 3px;
-    }
+
     .btn-clear-denom {
       background: #ffffff;
       color: #b91c1c;

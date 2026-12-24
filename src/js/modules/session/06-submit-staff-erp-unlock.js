@@ -1,8 +1,8 @@
 // V22.1: tách từ 06-staff-code-unlock-p2.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: submitStaffErpUnlock, installStaffSessionGuards
+import { emitSignal } from "../core/signals.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { syncActiveStaffSlotFromCloud } from "../cloud-sync/08-staff-active-slot.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -11,14 +11,13 @@ import { isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffAccountWithout
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { autoLockDaysAfterCutoff } from "../data-mutations/04b-day-lock-auto.js";
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "../app-lock/05-file-password.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
 import { STAFF_IDLE_END_MS, STAFF_SESSION_ERP_KEY } from "../pure/app-keys.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { doesStaffMatchErpToken } from "../pure/erp-hash.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { jumpToToday, renderTabs } from "../render-views/02-render-views.js";
-import { getSharedReportsForDay, getUnpulledSharedReports } from "../reports-import/00-reports-core-helpers.js";
+import { jumpToToday } from "../render-views/02-render-views.js";
+import { getSharedReportsForDay, getUnpulledSharedReports } from "../core/report-queries.js";
 import { isSharedReportFresh } from "../core/shared-report.js";
 import { pullMySharedReports } from "../reports-import/03-pull-my-shared-reports.js";
 import { cloudServerTimeOffsetMs } from "../state/cloud-sync.js";
@@ -26,7 +25,8 @@ import { cloudStaffPinnedSlot, cloudUser, managerPreviewStaffMode, staffSelfEdit
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
 import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
 import { endStaffSession } from "./06-end-staff-session.js";
-import { closeStaffErpUnlockModal, getStaffEditBlockReason } from "./06-get-staff-edit-block-reason.js";
+import { closeStaffErpUnlockModal } from "../core/close-modals.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { flushStaffPendingSyncNow, noteStaffActivity } from "./06-staff-code-unlock.js";
 import { STAFF_DAY_CUTOFF_HOUR_VN } from "../core/staff-day-window.js";
 import { hasFullManagerPrivilege } from "../core/manager-guard.js";
@@ -138,9 +138,9 @@ export function submitStaffErpUnlock() {
   }
 
   closeStaffErpUnlockModal(true);
-  renderTabs();
-  renderApp();
-  updateCloudStatusUI();
+  emitSignal("renderTabs");
+  emitSignal("render");
+  emitSignal("cloudStatus");
   try { pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:472"); }
   showQuickToast(`👤 Đã xác nhận nhân viên [${stName}]${jumpedToToday ? " • đã chuyển về hôm nay " + curDayNum + "/" + currentMonth : ""}`);
   // Đã có báo cáo chung chưa lấy -> TỰ lấy số của NV luôn (nếu cột hôm nay chưa khóa/soft-lock)
@@ -192,7 +192,7 @@ export function installStaffSessionGuards() {
       }
       const vn = new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0) + 7 * 3600000);
       const st = vn.toISOString().slice(0, 10) + "|" + (vn.getUTCHours() >= STAFF_DAY_CUTOFF_HOUR_VN ? 1 : 0);
-      if (lastCutoffState && st !== lastCutoffState && currentTab && currentTab.startsWith("day-")) renderApp();
+      if (lastCutoffState && st !== lastCutoffState && currentTab && currentTab.startsWith("day-")) emitSignal("render");
       lastCutoffState = st;
     } catch (e) { swallow(e, "06-staff-code-unlock:557"); }
   }, 20000);

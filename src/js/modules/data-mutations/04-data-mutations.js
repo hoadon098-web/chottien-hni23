@@ -2,23 +2,22 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
 import { escXml } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "./05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { getSplitDiffLevel } from "../pure/deposit-split.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { getMgrReceiptStatus } from "../render-views/03-confirm-receipt-fab-p2.js";
-import { countCkDvTxDuplicates, getCkClaimantsMap } from "../reports-import/00-reports-core-helpers.js";
+import { getMgrReceiptStatus, isStaffDiffApproved } from "../core/staff-day-status.js";
+import { countCkDvTxDuplicates, getCkClaimantsMap } from "../core/report-queries.js";
 import { getPendingCardClaimState } from "../pure/card-claims.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { preLockGuardState, setPreLockGuardState } from "../state/data-mutations.js";
 import { lateSubItems } from "../state/admin.js";
 import { openV751Modal } from "../core/dyn-modal.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { isStaffDiffApproved } from "../approvals/08-is-staff-diff-approved.js";
-import { getGatewayPublicConfig } from "../notify/09-gateway-notify.js";
+import { getGatewayPublicConfig } from "../core/gateway-config.js";
 
 // ==================== DATA MUTATIONS ====================
 

@@ -1,7 +1,7 @@
 // Xóa dữ liệu 1 ngày hoặc 1 Nhân viên (hộp thoại, xem trước, thực hiện).
-import { markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { emitSignal } from "../core/signals.js";
+import { clearCloudStaffSlotOverlay, markDayForceOverwriteForCloud } from "../core/cloud-marks.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth, getDayMeta, isDayLocked } from "../core/02-month-day-calc.js";
@@ -10,23 +10,22 @@ import { setHtml } from "../core/safe-html.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
-import { flushActiveInputBeforeAction } from "./05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
 import { createEmptyDay, hasOwn, safeDayForMeaningfulCheck } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
 import { normalizeStr } from "../pure/report-text.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { hasStaffDayData, renderTabs } from "../render-views/02-render-views.js";
+import { hasStaffDayData } from "../core/staff-day-status.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { activeClearDataTab, setActiveClearDataTab } from "../state/data-mutations.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { clearSingleStaffInDayObj, closeClearDataModal, getDefaultDayNumForClearModal } from "./07-close-clear-data-modal.js";
-import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
+import { clearSingleStaffInDayObj, getDefaultDayNumForClearModal } from "./07-close-clear-data-modal.js";
+import { closeClearDataModal } from "../core/close-modals.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { mustEl } from "../core/dom.js";
 
 /** @param {number} dayNum @param {number} sIdx */
@@ -318,7 +317,7 @@ export function executeClearDataAction() {
         const mNow = ensureMonth();
         const mkNow = startMk;
         if (isDayLocked(dayNum) || !mNow.days || !hasOwn(mNow.days, String(dayNum))) { uiAlert(`🔒 Ngày ${dayNum} đang khóa sổ — không thể xóa dữ liệu!`); return; }
-        pushUndoState(`Xóa dữ liệu [${stName}] (Ngày ${dayNum})`, null, dayNum);
+        emitSignal("undoPoint", `Xóa dữ liệu [${stName}] (Ngày ${dayNum})`, null, dayNum);
         clearSingleStaffInDayObj(mNow.days[dayNum], sIdx);
         const mergeInv = invalidateMergeSplitIfInRange(mNow, dayNum);
         clearCloudStaffSlotOverlay(mkNow, dayNum, sIdx);
@@ -327,8 +326,8 @@ export function executeClearDataAction() {
         // Không gọi markDayForceOverwriteForCloud để gộp 3 chiều theo từng ô — giữ nguyên dữ liệu NV khác đang nhập song song!
         saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
         closeClearDataModal();
-        renderTabs();
-        renderApp();
+        emitSignal("renderTabs");
+        emitSignal("render");
         showQuickToast(`🗑️ Đã xóa toàn bộ dữ liệu của [${stName}] trong Ngày ${dayNum} (bấm Ctrl+Z để hoàn tác)`);
       };
       requireStaffPwForCloud(`Xóa dữ liệu của [${stName}] trong Ngày ${dayNum}/${currentMonth}`, doClearOneStaffDay);
@@ -357,7 +356,7 @@ export function executeClearDataAction() {
       const mkNow = startMk;
       const finalDays = targetDays.filter(di => mNow.days && hasOwn(mNow.days, String(di)) && mNow.days[di] && !mNow.days[di].locked);
       if (!finalDays.length) { uiAlert("Các ngày cần xóa đều vừa được khóa sổ!"); return; }
-      pushUndoState(`Xóa dữ liệu [${stName}] cả Tháng ${mkNow}`);
+      emitSignal("undoPoint", `Xóa dữ liệu [${stName}] cả Tháng ${mkNow}`);
       try { auditLog("Xóa dữ liệu 1 nhân viên", `${stName} • ${finalDays.length} ngày (${finalDays.join(", ")}) • tháng ${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "07-clear-data:416"); }
       let mergeInv = false;
       finalDays.forEach(di => {
@@ -370,8 +369,8 @@ export function executeClearDataAction() {
       if (mergeInv) dirtyKeys.push(`${mkNow}/meta`);
       saveDB(dirtyKeys);
       closeClearDataModal();
-      renderTabs();
-      renderApp();
+      emitSignal("renderTabs");
+      emitSignal("render");
       showQuickToast(`🗑️ Đã xóa dữ liệu của [${stName}] trên ${finalDays.length} ngày trong tháng (bấm Ctrl+Z để hoàn tác)`);
     };
     requireStaffPwForCloud(`Xóa dữ liệu của [${stName}] trên ${targetDays.length} ngày trong Tháng ${currentMonth}/${currentYear}`, doClearOneStaffMonth);
@@ -401,7 +400,7 @@ Toàn bộ số liệu Bảng I, Mệnh giá 6 NV, Thẻ, CK DV, CCQ, Công nợ
     const mNow = ensureMonth();
     const mkNow = startMk;
     if (isDayLocked(dayNum) || !mNow.days || !hasOwn(mNow.days, String(dayNum))) { uiAlert(`🔒 Ngày ${dayNum} vừa được khóa sổ — không thể xóa dữ liệu!`); return; }
-    pushUndoState(`Xóa toàn bộ Ngày ${dayNum}/${currentMonth}`, null, dayNum);
+    emitSignal("undoPoint", `Xóa toàn bộ Ngày ${dayNum}/${currentMonth}`, null, dayNum);
     mNow.days[dayNum] = createEmptyDay();
     const mergeInv = invalidateMergeSplitIfInRange(mNow, dayNum);
     addDayActivityLog(dayNum, `🗑️ [Quản lý] Đã xóa trắng toàn bộ dữ liệu Ngày ${dayNum}`);
@@ -409,8 +408,8 @@ Toàn bộ số liệu Bảng I, Mệnh giá 6 NV, Thẻ, CK DV, CCQ, Công nợ
     markDayForceOverwriteForCloud(mkNow, dayNum);
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
     closeClearDataModal();
-    renderTabs();
-    renderApp();
+    emitSignal("renderTabs");
+    emitSignal("render");
     showQuickToast(`🗑️ Đã xóa trắng dữ liệu Ngày ${dayNum}/${currentMonth} (bấm Ctrl+Z để hoàn tác)`);
   };
   requireStaffPwForCloud(`Xóa toàn bộ dữ liệu Ngày ${dayNum}/${currentMonth}/${currentYear}`, doClearWholeDay);

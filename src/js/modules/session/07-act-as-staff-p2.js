@@ -1,6 +1,6 @@
 // Phần 2 của 07-act-as-staff.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { isStaffCloudAccount } from "../core/session-role.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { managerSessionUntil } from "../state/session.js";
 import { showMgrSessionChip } from "./02-manager-emails.js";
 import { isAuthenticatedCloudManager, isManagerSessionActive } from "../core/manager-guard.js";

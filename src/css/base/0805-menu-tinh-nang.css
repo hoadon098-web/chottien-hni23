@@ -1,7 +1,12 @@
     /* ==================== MENU TÍNH NĂNG GỌN 7 MỤC (NHÓM MỞ RỘNG) ==================== */
     /* nút Tải HĐ 098 nhấp nháy xanh */
     @keyframes hd098Blink { 0%,100% { background:#15803d; box-shadow:0 0 0 0 rgba(250,204,21,.9); } 50% { background:#166534; box-shadow:0 0 0 5px rgba(250,204,21,0); } }
-    .hd098-blink { animation: hd098Blink 1.3s ease-in-out infinite; color:#fff; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+    .hd098-blink {
+      animation: hd098Blink 1.3s ease-in-out infinite;
+      color:#fff;
+      text-shadow: 0 1px 1px rgba(0,0,0,.25);
+      background:#15803d;
+    }
     .hd098-blink:hover { animation-play-state: paused; background:#166534; color:#fff; }
     #featureDropdownMenu .dd-group-head { position: relative; }
     #featureDropdownMenu .dd-group-head .dd-caret { margin-left: auto; align-self: center; color: #64748b; font-size: 12px; transition: transform .15s ease; }

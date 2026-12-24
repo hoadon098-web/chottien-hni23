@@ -1,5 +1,6 @@
 // @chunk reports
 // Phần 2 của 17-import-commit-rows.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
+import { emitSignal } from "../core/signals.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -9,9 +10,9 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { dedupeDayDataSilent } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay, slotOf } from "../pure/day-staff.js";
@@ -19,17 +20,15 @@ import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { compareRankTuples } from "../pure/report-staff-names.js";
 import { clampImportMoneyInt, normalizeStr } from "../pure/report-text.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth } from "../state/core.js";
 import { staffConfigUnlocked } from "../state/app-lock.js";
 import { expandPaymentGroups, setShowZeroPaymentRows } from "../state/render.js";
 import { setActiveBccsCcqDay, setLastUploadCommitOutcome } from "../state/reports-import.js";
 import { managerPreviewStaffMode } from "../state/session.js";
 import { undoHistoryStack } from "../state/undo.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { markSharedReportPulled } from "./00-reports-core-helpers.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
@@ -67,7 +66,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   const willModifyMeta = canSaveConfig && (selectedExtras || []).some(ex => ex && ex.targetSlot >= 0 && ex.targetSlot <= 8);
   const undoTopBefore = undoHistoryStack[undoHistoryStack.length - 1];
   const prevDayUndoSnapshot = d.undoSnapshot || null;
-  pushUndoState(`Nạp ${typeNames[type] || type} (Ngày ${day})`, null, willModifyMeta ? null : day);
+  emitSignal("undoPoint", `Nạp ${typeNames[type] || type} (Ngày ${day})`, null, willModifyMeta ? null : day);
   const undoPushedEntry = (undoHistoryStack[undoHistoryStack.length - 1] !== undoTopBefore) ? undoHistoryStack[undoHistoryStack.length - 1] : null;
   saveDayUndoSnapshot(day, typeNames[type] || type);
   let totalImportedRows = payload.knownMatchedRows;
@@ -158,7 +157,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
   dedupeDayDataSilent(d);
   setLastUploadCommitOutcome("committed");
   saveDB((willModifyMeta || mergeInv) ? [`${getMonthKey()}/meta`, `${getMonthKey()}/day/${day}`] : `${getMonthKey()}/day/${day}`);
-  renderApp();
+  emitSignal("render");
 
   const testPrefix = managerPreviewStaffMode ? "[🔬 CHẾ ĐỘ TEST SANDBOX — CHỈ CHẠY THỬ, KHÔNG LƯU MÁY / KHÔNG ĐẨY CLOUD]\n\n" : "";
   const staffScopeNote = isStaffMode

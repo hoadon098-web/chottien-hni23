@@ -1,28 +1,23 @@
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { onSignal } from "../core/signals.js";
+import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { isManagerActingAsStaff } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { MAX_UNDO_STEPS, REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
 import { isUndoRedoApplying, setRedoHistoryStack, undoHistoryStack, undoStaffSlotArrivalAt } from "../state/undo.js";
-import { ensureStaffIdentityVerifiedOnView, isStaffSlotSoftLocked } from "../session/06-get-staff-edit-block-reason.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { isEffectiveReportRowsLocked, isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
-import { isEffectiveReportRowsLocked } from "../session/07-act-as-staff.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
-/** @param {string} mk @param {string | number} dk @param {number} slot */
-export function noteRemoteStaffSlotArrival(mk, dk, slot) {
-  const s = Number(slot);
-  if (!(s >= 0 && s <= 8)) return;
-  undoStaffSlotArrivalAt[`${mk}/${dk}/${s}`] = Date.now();
-}
 /**
  * @param {string} mk
  * @param {number} dk
@@ -341,3 +336,5 @@ export function applyUndoRedoDayScope(uctx) {
     uctx.dirtySaveHint = mergeInv ? [`${uctx.entry.mk}/day/${di}`, `${uctx.entry.mk}/meta`] : `${uctx.entry.mk}/day/${di}`;
   }
 }
+
+onSignal("undoPoint", pushUndoState);

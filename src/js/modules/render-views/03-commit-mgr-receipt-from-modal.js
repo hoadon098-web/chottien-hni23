@@ -6,11 +6,11 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { finishDayDeviceCheck } from "../admin/03-device-presence.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { isStaffDiffApproved } from "../approvals/08-is-staff-diff-approved.js";
+import { getMgrReceiptStatus, isStaffDiffApproved } from "../core/staff-day-status.js";
 import { commitManagerReceiptSilent } from "../approvals/08-manager-shortcuts-approvals.js";
 import { renderApp } from "./02-render-app.js";
 import { renderTabs } from "./02-render-views.js";
-import { closeMgrReceiptModal, getMgrReceiptStatus, renderMgrReceiptModal } from "./03-confirm-receipt-fab-p2.js";
+import { closeMgrReceiptModal, renderMgrReceiptModal } from "./03-confirm-receipt-fab-p2.js";
 
 /** @param {number} dayNum */
 export async function commitMgrReceiptFromModal(dayNum) {

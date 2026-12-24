@@ -9,7 +9,14 @@
     .btn-actas-switch { background: #fff7ed; color: #c2410c; border: 1.5px solid #fdba74; }
     .btn-actas-switch:hover { background: #ffedd5; }
     .btn-actas-back { background: #c2410c; color: #fff; border: 1.5px solid #fff; }
-    .actas-ico { display: inline-flex; align-items: center; justify-content: center; transition: transform .45s ease; }
+    .actas-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform .45s ease;
+      animation: actasSpinPause 2.8s cubic-bezier(.45, 0, .25, 1) infinite;
+      transform-origin: 50% 50%;
+    }
     .actas-svg { width: 16px; height: 16px; display: block; }
     .act-as-banner .btn-sm { display: inline-flex; align-items: center; gap: 5px; }
     .act-as-banner .btn-sm .actas-svg { width: 14px; height: 14px; }

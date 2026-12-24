@@ -43,6 +43,8 @@
     @media (hover: hover) and (pointer: fine) {
       .cal-cell:not(.active):not(.empty):hover {
         transform: translateY(-1px);
+        border-color: #2563eb;
+        background: #eff6ff;
       }
     }
     .cal-cell.empty {

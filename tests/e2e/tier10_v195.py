@@ -1421,7 +1421,6 @@ def t10_f35_t1_04(h: HNI23Harness) -> None:
     _seed_cloud_roles(ns, staff_slot="4")
     ns.require_app_check = True
     ns.valid_app_check_tokens = {"mock_appcheck_6LeMockSiteKey123"}
-    reqs: list[str] = []
     admin = h.open_session(
         mode="cloud_gate",
         ns=ns,
@@ -1431,9 +1430,12 @@ def t10_f35_t1_04(h: HNI23Harness) -> None:
         },
     )
     try:
-        admin.page.on("request", lambda req: reqs.append(req.url))
         admin.cloud_login("admin@hni23.vn", "Admin1234")
-        assert any("firebase-app-check-compat.js" in u for u in reqs), f"App Check SDK not loaded when appCheckSiteKey configured: {reqs}"
+        # Hỏi thẳng trang, không nghe yêu cầu mạng: app tải thư viện này ngay lúc mở, có lúc trước khi bài test kịp nghe.
+        admin.page.wait_for_function(
+            "() => !!document.querySelector('script[src*=\"firebase-app-check-compat.js\"]') && typeof window.firebase?.appCheck === 'function'",
+            timeout=5000,
+        )
         admin.page.locator("#btnCloudSync").click()
         admin.unlock_cloud_setup_tab()
         admin.page.wait_for_function("() => document.getElementById('regionRolesList')?.innerText.includes('nv.phuong')", timeout=5000)

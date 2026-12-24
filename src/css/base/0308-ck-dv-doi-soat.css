@@ -20,6 +20,11 @@
       line-height: 1.25;
       border: 1px solid #cbd5e1;
       transition: filter 0.12s ease, transform 0.1s ease;
+      white-space: normal;
+      text-align: left;
+      max-width: 100%;
+      flex-wrap: wrap;
+      overflow-wrap: anywhere;
     }
     .ckdv-ro-badge:hover {
       filter: brightness(0.95);

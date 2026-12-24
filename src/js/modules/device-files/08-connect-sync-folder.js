@@ -3,15 +3,14 @@
 import { noteRemoteAppVersion } from "../cloud-sync/05-app-version-notice.js";
 import { compareVersionStrings } from "../pure/version-compare.js";
 import { isPublicWebHost } from "../core/web-host.js";
-import { isUserCurrentlyTyping } from "../cloud-sync/06-remote-apply.js";
+import { flushActiveInputBeforeAction, isUserCurrentlyTyping } from "../core/active-input.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
-import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { flushPendingIdbWrites, getAppVersion } from "../core/01-core-dialogs-state.js";
 import { getCustomDepositors } from "../core/custom-depositors.js";
 import { lsGet, swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
-import { onSignal } from "../core/signals.js";
+import { emitSignal, onSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { SNAPSHOT_TS_KEY, SYNC_DATA_FILENAME } from "../pure/app-keys.js";
@@ -19,14 +18,13 @@ import { cloudRemoteVersionNotice, cloudVersionBannerDismissed, fbDb } from "../
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { db } from "../state/core.js";
 import { autoUpdateBlockedVer, autoUpdateBusy, autoUpdateTimer, folderSyncTimer, localServerActive, setAutoUpdateBlockedVer, setAutoUpdateBusy, setAutoUpdateTimer, setFolderSyncTimer, setLocalServerActive } from "../state/device-files.js";
-import { getManagerEmailsList } from "../session/02-manager-emails.js";
-import { isReportRowsLocked } from "../session/07-act-as-staff.js";
+import { getManagerEmailsList } from "../core/manager-emails.js";
+import { isReportRowsLocked } from "../core/edit-guards.js";
 import { toggleManagerStaffPreview } from "../session/07-act-as-staff-mode.js";
 import { getAuthConfig } from "../app-lock/05-file-password.js";
-import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
+import { getStaffAuthConfig } from "../core/staff-protect.js";
 import { applyFullSnapshot, buildFullSnapshot, syncWithDirHandle } from "./07-build-full-snapshot.js";
 import { saveStoredHandle } from "./07-folder-sync-portable.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { autoUpdateGuardAllows, fetchLatestAppVersion, isAutoUpdateBlockedByOpenDialog, updateFolderStatusBar, withTimeout } from "./08-auto-update.js";
 
@@ -86,7 +84,7 @@ export async function performAutoUpdate(newVer, opts) {
   } catch (e) { swallow(e, "08-auto-update:115"); }
   try {
     cancelScheduledCloudPush();
-    if (fbDb && cloudUser) await withTimeout(pushDirtyChangesToCloud(true), 4000);
+    if (fbDb && cloudUser) await withTimeout(emitSignal("cloudPushNow", true), 4000);
   } catch (e) { swallow(e, "08-auto-update:119"); }
   try {
     if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {

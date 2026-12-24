@@ -31,6 +31,3 @@ export function openDayLogModal(dayNum) {
   mustEl("dayLogModal").classList.add("open");
 }
 
-export function closeDayLogModal() {
-  mustEl("dayLogModal").classList.remove("open");
-}

@@ -15,6 +15,7 @@
       justify-content: space-between;
       align-items: center;
       border-bottom: 1.5px solid #e2e8f0;
+      flex-wrap: wrap;
     }
     .staff-id-left {
       display: flex;
@@ -45,6 +46,8 @@
       letter-spacing: 0.2px;
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .staff-sub-meta {
       color: #475569;
@@ -60,6 +63,8 @@
       align-items: flex-end;
       gap: 3px;
       flex-shrink: 0;
+      min-width: 0;
+      max-width: 100%;
     }
     .staff-total-pill {
       border-radius: 6px;
@@ -74,6 +79,8 @@
     }
     .staff-denom-card table {
       margin: 0;
+      table-layout: fixed;
+      width: 100%;
     }
     .staff-denom-card table tbody tr:last-child td {
       border-bottom: none;

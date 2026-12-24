@@ -23,16 +23,7 @@ export function isMgrTodoUnseen(dayNum, td) {
   const set = new Set(Array.isArray(seen) ? seen : []);
   return mgrTodoSig(td).split("|").some((/** @type {string} */ k) => k && !set.has(k));
 }
-export function closeMgrTodoModal() { const bd = document.getElementById("mgrTodoModal"); if (bd) bd.classList.remove("open"); }
 // ===== các nút DUYỆT trong hộp "Cần duyệt" =====
-/**
- * @param {{ s: number; name: string; cf: any; confirmed: boolean; changed: boolean; chot: number; nop: number; diff: number } | { cf: unknown; chot: number; nop: number }} x
- */
-export function isStaffDiffApproved(x) {
-  const cf = x && x.cf;
-  // Đã duyệt & số chốt/nộp không đổi sau khi duyệt (chữ ký = "chốt|nộp" giống getStaffConfirmSig)
-  return !!(cf && Number(cf.apTs) > 0 && cf.apSig && cf.apSig === `${x.chot}|${x.nop}`);
-}
 export function mgrNowStamp() {
   const now = new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
   return { now, time: vnClockOf(now).hhmm, who: (cloudUser && cloudUser.email) ? cloudUser.email : "Quản lý" };

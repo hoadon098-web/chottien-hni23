@@ -1,7 +1,7 @@
 // @chunk export
 // Xuất Excel (.xls) và Xuất sao lưu JSON (tách từ 03-export-excel-json.js vào chunk-export).
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
@@ -9,21 +9,21 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { getDebtMergeCarriedMap } from "../core/merge-split.js";
 import { BM_ROWS, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { SYNC_DATA_FILENAME } from "../pure/app-keys.js";
 import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { getSplitStatusBanner } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { getVisibleStaffIndices } from "../render-views/02-render-views.js";
-import { getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
+import { getVisibleStaffIndices } from "../core/staff-day-status.js";
+import { getPendingCardAdjByStaff } from "../core/report-queries.js";
 import { syncedDirHandle } from "../state/device-files.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./00-export-core-helpers.js";
 import { xmlCell } from "./03-export-excel-json.js";
 import { buildFullSnapshot } from "../device-files/07-build-full-snapshot.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { writeTextToSyncedFolder } from "../device-files/08-auto-update.js";
 

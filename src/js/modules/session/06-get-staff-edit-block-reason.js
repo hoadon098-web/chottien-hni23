@@ -1,57 +1,22 @@
 // V22.1: tách từ 06-staff-code-unlock.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: isStaffSlotSoftLocked, getStaffEditBlockReason, recordStaffPendingFromDirty, ensureStaffIdentityVerifiedOnView, openStaffErpUnlockModal, closeStaffErpUnlockModal
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
-import { isManagerActingAsStaff, isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { onSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { cloudLastSyncedMap } from "../state/cloud-sync.js";
-import { currentMonth, currentYear, db } from "../state/core.js";
+import { db } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/session.js";
 import { addStaffPendingSlot } from "./06-staff-code-unlock.js";
-import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { mustEl } from "../core/dom.js";
 
-/** @param {number} dayNum @param {number} slot */
-export function isStaffSlotSoftLocked(dayNum, slot) {
-  if (!isStaffCloudAccount() || isDayLocked(dayNum)) return false;
-  const s = Number(slot);
-  if (!Number.isInteger(s) || s < 0 || s > 8) return false;
-  const d = (typeof db === "object" && db) ? db[getMonthKey()]?.days?.[dayNum] : null;
-  const cf = (d && Array.isArray(d.staffConfirms)) ? d.staffConfirms[s] : null;
-  return !!(cf && cf.ts);
-}
 
-/** @param {number} dayNum @param {number} [optSlot] */
-export function getStaffEditBlockReason(dayNum, optSlot) {
-  if (!isStaffCloudAccount()) return null;
-  if (isDayLocked(dayNum)) {
-    return { code: "day_locked", msg: `🔒 Ngày ${dayNum} đã khóa sổ — chỉ xem.` };
-  }
-  const activeSlot = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);
-  if (activeSlot < 0) {
-    return { code: "unverified", msg: "🔑 Vui lòng xác nhận Mã nhân viên trước khi chỉnh sửa." };
-  }
-  if (optSlot !== undefined && optSlot !== null && Number(optSlot) !== activeSlot) {
-    return { code: "wrong_slot", msg: "🔒 Bạn chỉ được chỉnh sửa số liệu ở cột của chính mình!" };
-  }
-  if (!(isManagerActingAsStaff())) {
-    const dr = getStaffDayEditRestriction(currentYear, currentMonth, dayNum);
-    if (!dr.allowed) {
-      return { code: dr.code, msg: "🔒 " + dr.msg };
-    }
-  }
-  if (isStaffSlotSoftLocked(dayNum, activeSlot)) {
-    return { code: "confirmed_soft_lock", msg: "✅ Bạn đã xác nhận chốt tiền ngày này — bấm [✏️ Mở sửa lại] ở thanh trạng thái nếu cần chỉnh sửa." };
-  }
-  return null;
-}
 /** @param {{ mk?: string; dk?: string | number; slot?: number; [k: string]: unknown }} dirtyHint */
 export function recordStaffPendingFromDirty(dirtyHint) {
   if (!isRealStaffAccount()) return;
@@ -143,20 +108,6 @@ export function openStaffErpUnlockModal(isMandatory) {
   }, 60);
 }
 
-/** @param {boolean} [forceClose] */
-export function closeStaffErpUnlockModal(forceClose) {
-  if (!forceClose && isStaffCloudAccount() && getActiveStaffSelfEditIdx() < 0) {
-    const err = document.getElementById("staffErpModalErr");
-    if (err) err.textContent = "⚠️ Vui lòng nhập Mã nhân viên ERP của bạn để tiếp tục!";
-    const inp = document.getElementById("staffErpCodeInput");
-    if (inp) inp.focus();
-    return;
-  }
-  staffSelfEditCtx.mandatoryOpen = false;
-  const inp = document.getElementById("staffErpCodeInput");
-  if (inp) resetPwFieldAndEye(inp);
-  mustEl("staffErpUnlockModal").classList.remove("open");
-}
 
 // V22.1: tầng dưới phát tín hiệu thay vì gọi thẳng (core/signals.js)
 onSignal("staffDirty", recordStaffPendingFromDirty);

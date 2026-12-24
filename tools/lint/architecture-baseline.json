@@ -1,85 +1,46 @@
 {
   "_comment": "Hàm cũ dài hơn 200 dòng và file cũ dài hơn 400 dòng code, không tính import (số dòng tối đa cho phép). Chỉ được giảm, không được tăng.",
   "functions": {},
-  "files": {
-    "modules/pure/data-sanitize.js": 449,
-    "modules/pure/sync-conflicts.js": 441,
-    "modules/pure/report-text.js": 439,
-    "worker/src/11-backup-r2.js": 436,
-    "modules/pure/sync-merge.js": 434,
-    "modules/data-mutations/05-money-calc-input.js": 433,
-    "modules/admin/03-device-presence.js": 419,
-    "modules/reports-import/16-card-bccs-parsers.js": 410,
-    "modules/cloud-sync/08-staff-active-slot.js": 408
-  },
+  "files": {},
   "groups": {
     "admin": [
       "cloud-sync",
       "device-files",
-      "notify",
-      "session"
+      "notify"
     ],
     "app-lock": [
       "cloud-sync",
-      "render-views",
       "session"
     ],
     "approvals": [
-      "cloud-sync",
       "data-mutations",
-      "notify",
       "render-views",
-      "reports-import",
-      "undo"
+      "reports-import"
     ],
     "cloud-sync": [
       "admin",
       "app-lock",
-      "data-mutations",
-      "depositors",
       "device-files",
       "notify",
       "print-export-storage",
-      "render-views",
-      "reports-import",
-      "session",
-      "undo"
+      "session"
     ],
     "data-mutations": [
-      "app-lock",
-      "approvals",
-      "cloud-sync",
-      "notify",
-      "render-views",
-      "reports-import",
-      "session",
-      "undo"
-    ],
-    "depositors": [
-      "cloud-sync",
-      "undo"
+      "approvals"
     ],
     "device-files": [
-      "admin",
       "app-lock",
       "cloud-sync",
-      "data-mutations",
-      "print-export-storage",
-      "render-views",
       "session"
     ],
     "notify": [
-      "cloud-sync",
-      "render-views"
+      "cloud-sync"
     ],
     "print-export-storage": [
       "app-lock",
       "cloud-sync",
-      "data-mutations",
-      "depositors",
       "device-files",
       "render-views",
-      "reports-import",
       "session",
       "undo"
     ],
@@ -91,40 +52,26 @@
     ],
     "render-views": [
       "admin",
-      "app-lock",
       "approvals",
-      "cloud-sync",
-      "data-mutations",
       "depositors",
-      "notify",
-      "print-export-storage",
       "reports-import",
-      "session",
-      "undo"
+      "session"
     ],
     "reports-import": [
-      "app-lock",
-      "cloud-sync",
-      "data-mutations",
       "render-views",
-      "session",
-      "undo"
+      "session"
     ],
     "session": [
       "admin",
       "app-lock",
       "cloud-sync",
       "data-mutations",
-      "depositors",
       "notify",
       "print-export-storage",
       "render-views",
       "reports-import"
     ],
     "undo": [
-      "cloud-sync",
-      "data-mutations",
-      "render-views",
       "session"
     ]
   }

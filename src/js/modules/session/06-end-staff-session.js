@@ -1,22 +1,20 @@
 // V22.1: tách từ 06-staff-code-unlock.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: endStaffSession, handleStaffIdentityAltAction
 import { signOutFirebaseCloud } from "./05-login-gate-signout-p2.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
 import { isManagerActingAsStaff, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { hideCalcPreviewTip } from "../data-mutations/05-money-calc-input.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction, hideCalcPreviewTip } from "../core/active-input.js";
 import { getDayStaffName } from "../pure/day-staff.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { currentTab } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/session.js";
 import { setRedoHistoryStack, setUndoHistoryStack } from "../state/undo.js";
 import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
-import { closeStaffErpUnlockModal, openStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
+import { openStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
+import { closeStaffErpUnlockModal } from "../core/close-modals.js";
 import { flushStaffPendingSyncNow, lockStaffSelfEditNow } from "./06-staff-code-unlock.js";
 import { exitActAsStaff, toggleManagerStaffPreview } from "./07-act-as-staff-mode.js";
 
@@ -29,9 +27,9 @@ export function endStaffSession(reason, note) {
   setRedoHistoryStack([]);
   if (isPinnedPersonalStaffAccount()) {
     if (reason === "confirmed") {
-      renderTabs();
+      emitSignal("renderTabs");
       emitSignal("render");
-      updateCloudStatusUI();
+      emitSignal("cloudStatus");
       showQuickToast(note || "✅ Đã xác nhận chốt tiền — cột của bạn đã tạm khóa sửa.");
     } else if (reason === "manual") {
       signOutFirebaseCloud();
@@ -50,9 +48,9 @@ export function endStaffSession(reason, note) {
     ? `⏱️ Phiên của ${name || "nhân viên trước"} đã tự kết thúc sau 10 phút không thao tác.`
     : `🚪 ${name || "Nhân viên trước"} đã kết thúc phiên.`);
   try { window.scrollTo(0, 0); } catch (e) { swallow(e, "06-staff-code-unlock:197"); }
-  renderTabs();
+  emitSignal("renderTabs");
   emitSignal("render");
-  updateCloudStatusUI();
+  emitSignal("cloudStatus");
   try { pingDeviceStatusNow(); } catch (e) { swallow(e, "06-staff-code-unlock:201"); }
   openStaffErpUnlockModal(true);
 }

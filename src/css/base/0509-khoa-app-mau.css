@@ -2,8 +2,4 @@
     #lockScreen, #cloudLoginGate {
       background: radial-gradient(circle at top right, #1e4670 0%, #162a42 50%, #0f172a 100%);
     }
-    .lock-icon-wrap {
-      background: #eff6ff;
-      border-color: #bfdbfe;
-    }
 

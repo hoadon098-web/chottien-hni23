@@ -1,5 +1,6 @@
 // V22.1: tách từ 05-login-gate-signout.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: signInFirebaseCloud, submitCloudGateLogin
+import { emitSignal } from "../core/signals.js";
 import { getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
@@ -10,17 +11,17 @@ import { forgetDirectLoginIds, signInWithLoginId, stopAccountWatchers } from "./
 import { ensureStaffIdentityVerifiedOnView } from "./06-get-staff-edit-block-reason.js";
 import { lockStaffSelfEditNow } from "./06-staff-code-unlock.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
-import { applySafeFirebasePersistence, formatFirebaseAuthErrorVN, isAppCheckEnforced } from "../cloud-sync/02-firebase-sdk-session.js";
+import { applySafeFirebasePersistence, isAppCheckEnforced } from "../cloud-sync/02-firebase-sdk-session.js";
+import { formatFirebaseAuthErrorVN } from "../pure/firebase-auth-error.js";
 import { initFirebaseInstance } from "../cloud-sync/03-persist-cloud-base-map.js";
-import { clearStoredCloudVerifiedUid, unlockCloudLoginGateSmooth } from "./05-login-gate-signout.js";
+import { unlockCloudLoginGateSmooth } from "./05-login-gate-signout.js";
+import { clearStoredCloudVerifiedUid } from "../core/cloud-login-memo.js";
 import { loadCloudBaseMapOrEmpty, markCloudBootBranchesUnchecked } from "../cloud-sync/05b-reset-on-signout.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { onCloudAuthenticated } from "../cloud-sync/10-on-cloud-authenticated.js";
 import { attachCloudAuthStateListener } from "../cloud-sync/14-push-manager-day-boot-p2.js";
 import { closeCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { setCloudModalMsg, switchCloudModalTab } from "../cloud-sync/15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 
 export async function signInFirebaseCloud() {
   const cfg = getSavedCloudConfig();
@@ -140,8 +141,8 @@ export async function submitCloudGateLogin() {
         return;
       } else {
         syncWarn = "⚠️ Đăng nhập thành công — đang tiếp tục đồng bộ nền từ Cloud...";
-        attachCloudRealtimeListeners();
-        updateCloudStatusUI();
+        emitSignal("cloudListen");
+        emitSignal("cloudStatus");
       }
     }
     if (cloudReadDenied || (authRes && authRes.denied)) {

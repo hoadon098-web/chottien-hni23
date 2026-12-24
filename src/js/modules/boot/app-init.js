@@ -1,6 +1,7 @@
 // V22.1: tách từ boot.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: runLoadTimeSetup, init
-import { isCloudOfflineUidVerified, renderAuthorizedAppView, shouldRequireCloudLoginGate, showCloudLoginGate } from "../session/05-login-gate-signout.js";
+import { renderAuthorizedAppView, showCloudLoginGate } from "../session/05-login-gate-signout.js";
+import { isCloudOfflineUidVerified, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
 import { initCloudSyncOnBoot } from "../cloud-sync/14-push-manager-day-boot-p2.js";
 import { installDialogA11y } from "./dialog-a11y.js";
@@ -17,7 +18,7 @@ import { getAuthConfig } from "../app-lock/05-file-password.js";
 import { installIdleTimerListeners, lockAppNow } from "../app-lock/05-lock-app-now.js";
 import { loadEmbeddedSnapshotIfNewer } from "../device-files/07-build-full-snapshot.js";
 import { installLeaveAndStorageListeners, restoreRememberedHandles } from "../device-files/07-folder-sync-portable-p2.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { installAfterPrintListener } from "../device-files/08-auto-update.js";
 import { initLocalServerMode, startAutoUpdateWatcher } from "../device-files/08-connect-sync-folder.js";
 import { SEC_COLLAPSE_KEY } from "../pure/app-keys.js";

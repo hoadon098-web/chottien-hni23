@@ -1,8 +1,8 @@
 // @chunk admin
 // V24.3: người đang đăng nhập tự đổi mật khẩu Cloud (tách khỏi phần Admin quản lý tài khoản).
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "../app-lock/05-file-password.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
+import { isStaffProtected } from "../core/staff-protect.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { auditLog } from "../core/audit-log.js";
 import { firebaseSdk, needSdk } from "../core/app-globals.js";

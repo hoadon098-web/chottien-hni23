@@ -39,10 +39,7 @@
       padding: 2px 7px;
       font-size: 13px;
     }
-    .staff-denom-card table {
-      table-layout: fixed;
-      width: 100%;
-    }
+    
     .staff-denom-card table th,
     .staff-denom-card table td {
       border-left: none;

@@ -1,15 +1,15 @@
 // V22.1: tách từ 06-staff-password.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: lockStaffConfig, submitStaffUnlock, removeStaffPassword
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
+import { emitSignal } from "../core/signals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
 import { grantManagerSession, lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "./05-file-password.js";
-import { getStaffAuthConfig, saveStaffAuthConfig } from "./06-is-staff-protected.js";
-import { closeStaffPwModal, closeStaffUnlockModal, verifyStaffPasswordHash } from "./06-staff-password.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
+import { saveStaffAuthConfig } from "./06-is-staff-protected.js";
+import { getStaffAuthConfig } from "../core/staff-protect.js";
+import { verifyStaffPasswordHash } from "./06-staff-password.js";
+import { closeStaffPwModal, closeStaffUnlockModal } from "../core/close-modals.js";
 import { mustEl } from "../core/dom.js";
 
 export function lockStaffConfig() {
@@ -20,8 +20,8 @@ export function submitStaffUnlock() {
   if (!cfg || !cfg.hash) {
     setStaffConfigUnlocked(true);
     closeStaffUnlockModal();
-    renderTabs();
-    renderApp();
+    emitSignal("renderTabs");
+    emitSignal("render");
     return;
   }
   const waitSec = checkPwRateLimit("staff_pw");
@@ -67,9 +67,9 @@ export async function removeStaffPassword() {
     saveStaffAuthConfig(null);
     lockManagerSessionNow(true);
     closeStaffPwModal();
-    renderTabs();
-    renderApp();
-    updateCloudStatusUI();
+    emitSignal("renderTabs");
+    emitSignal("render");
+    emitSignal("cloudStatus");
     uiAlert("Đã tắt mật khẩu phần Nhân sự (đồng thời tắt khóa mật khẩu ở Quản lý Cloud).");
   }
 }

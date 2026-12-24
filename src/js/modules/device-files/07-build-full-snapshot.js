@@ -16,16 +16,16 @@ import { cloudPushInFlight, cloudPushNeedsRetry, fbDb } from "../state/cloud-syn
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db, setDb } from "../state/core.js";
 import { folderSyncTimer, localServerActive, setFolderSyncTimer, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/device-files.js";
-import { getManagerEmailsList } from "../session/02-manager-emails.js";
+import { getManagerEmailsList } from "../core/manager-emails.js";
 import { saveManagerEmailsList } from "../session/02-roles-login-session.js";
 import { isRegionManager } from "../core/manager-guard.js";
-import { isReportRowsLocked, setReportRowsLocked } from "../session/07-act-as-staff.js";
-import { autoSwitchToRestoredMonthIfNeeded } from "../print-export-storage/03-export-excel-json.js";
+import { isReportRowsLocked, setReportRowsLocked } from "../core/edit-guards.js";
+import { autoSwitchToRestoredMonthIfNeeded } from "../core/restored-month.js";
 import { getAuthConfig, invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
 import { lockAppNow } from "../app-lock/05-lock-app-now.js";
 import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
-import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { getStaffAuthConfig } from "../core/staff-protect.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { updateFolderStatusBar, writeTextToSyncedFolder } from "./08-auto-update.js";
 

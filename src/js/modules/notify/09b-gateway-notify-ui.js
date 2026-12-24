@@ -17,7 +17,8 @@ import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { buildEndOfDayReportNotificationText } from "./10-end-of-day-report.js";
 import { callHniCloudGateway, dispatchHniNotification } from "./09-gateway-notify-p2.js";
-import { getGatewayPublicConfig, normalizeGatewayUrl, sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
+import { sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
+import { getGatewayPublicConfig, normalizeGatewayUrl } from "../core/gateway-config.js";
 
 export async function testCloudGatewayFromUI() {
   const raw = document.getElementById("inpGatewayUrl")?.value || getGatewayPublicConfig().gatewayUrl || "";

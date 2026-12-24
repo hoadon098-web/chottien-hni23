@@ -1,5 +1,4 @@
-import { clearStoredCloudVerifiedUid } from "./05-login-gate-signout.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { clearStoredCloudVerifiedUid, getCloudUidHelpText } from "../core/cloud-login-memo.js";
 import { swallow } from "../core/diag.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
@@ -60,12 +59,6 @@ export async function fetchCloudServerRole(storeId) {
   return cloudServerRole;
 }
 
-export function getCloudUidHelpText() {
-  if (!cloudUser || !cloudUser.uid) return "";
-  const cfg = getSavedCloudConfig();
-  const storeId = getCloudStoreId(cfg);
-  return `UID tài khoản này: ${cloudUser.uid}\n\nĐể cấp quyền: Firebase Console → Realtime Database → Data → tạo nút\nstores / ${storeId} / roles / ${cloudUser.uid}\nvới giá trị "manager" (Quản lý) hoặc "staff" (NV quầy).`;
-}
 
 export function copyCloudUidToClipboard() {
   if (!cloudUser || !cloudUser.uid) { uiAlert("Hãy đăng nhập Firebase Cloud trước!"); return; }

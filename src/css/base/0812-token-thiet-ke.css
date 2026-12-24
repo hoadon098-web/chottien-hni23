@@ -1,5 +1,5 @@
     /* ==================== LỚP THIẾT KẾ (UI/UX) — màu chuẩn, số thẳng cột, tiêu điểm rõ, chạm dễ ==================== */
-    body { background: #eef2f7; color: var(--c-text); -webkit-font-smoothing: antialiased; }
+    
     /* Thẻ (card) mềm mại, đổ bóng nhẹ, tiêu đề rõ ràng */
     main#app .card { border-radius: var(--radius); border-color: var(--c-line); box-shadow: var(--shadow-card); padding: 14px 16px; }
     main#app .card-title { font-size: 14.5px; font-weight: 800; color: var(--c-text); padding-bottom: 10px; margin-bottom: 12px; }
@@ -13,11 +13,10 @@
     main#app input[type="number"], main#app input[type="text"], main#app select, main#app textarea { border-radius: 6px; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
     main#app input:focus, main#app select:focus, main#app textarea:focus, .modal input:focus, .modal textarea:focus, .modal select:focus { outline: none; border-color: #2563eb !important; box-shadow: var(--focus-ring); }
     /* Nút: bo góc đồng nhất, phản hồi khi rê/bấm, vòng tiêu điểm khi dùng bàn phím */
-    button { border-radius: 7px; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, filter .15s ease, transform .1s ease; }
+    
     button:active:not(:disabled) { filter: brightness(.94); }
     a:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-    /* Thanh tiến độ: viên thuốc tròn, dễ bấm */
-    .chk-pill { border-radius: 999px; padding: 4px 11px; font-weight: 700; }
+    
     /* Ô nút HĐ 098 ở cột TỔNG của dòng "Dịch vụ (DV 098)" */
     #sec1-table tr.row-sec-dv td.sec-hd098-cell { position: sticky; right: 0; z-index: 5; padding: 4px 5px; border-left: 0 !important; text-align: center; letter-spacing: 0; vertical-align: middle; }
     .sec-hd098-cell .hd098-btn-group { display: flex; width: 100%; }

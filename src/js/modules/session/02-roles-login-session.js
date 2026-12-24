@@ -1,10 +1,9 @@
-import { getCloudAppCheckSiteKey, getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
-import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
+import { getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
+import { getCloudAppCheckSiteKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { lsGet, lsRemove, lsSet, swallow } from "../core/diag.js";
 import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
-import { deriveStretchedHashV2, sha256Hex } from "../pure/password-hash.js";
 import { fbAuth, fbDb, needAuth, needDb, needAuthUser } from "../state/cloud-sync.js";
 import { acctWatchKickRef, acctWatchRoleRef, cloudUser, needUser, sessionLoginPwForAlias, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setSessionLoginPwForAlias } from "../state/session.js";
 import { PENDING_ALIAS_KEY_STORAGE, readPendingAliasKeyMap, showMgrSessionChip } from "./02-manager-emails.js";
@@ -16,9 +15,10 @@ import { updateManagerSessionUI } from "./07-act-as-staff-p2.js";
 import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
 import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { stopNotifyQueueWatcher } from "../notify/09-gateway-notify-p2.js";
-import { getGatewayPublicConfig, normalizeGatewayUrl } from "../notify/09-gateway-notify.js";
-import { firebaseSdk, needSdk } from "../core/app-globals.js";
+import { getGatewayPublicConfig, normalizeGatewayUrl } from "../core/gateway-config.js";
+import { needSdk } from "../core/app-globals.js";
 import { mustEl } from "../core/dom.js";
+import { loginAliasHashKey, loginAliasPwKey } from "../core/login-alias.js";
 
 /** @param {string[]} emails @param {boolean} [skipSync] */
 export function saveManagerEmailsList(emails, skipSync) {
@@ -31,23 +31,6 @@ export function saveManagerEmailsList(emails, skipSync) {
   applyCloudRoleBodyClass();
   if (!skipSync) emitSignal("localChanged");
   return clean;
-}
-/** @param {string} u @param {string} [storeIdOpt] */
-export function loginAliasHashKey(u, storeIdOpt) {
-  const cleanU = loginAliasKey(u);
-  if (!cleanU) return "";
-  const sid = String(storeIdOpt || (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function" ? getCloudStoreId(getSavedCloudConfig()) : "HNI23") || "HNI23").trim().toUpperCase() || "HNI23";
-  return "h_" + sha256Hex("hni23_alias_v1|" + sid + "|" + cleanU).slice(0, 32);
-}
-// V16.0 (L1): khóa tra cứu tên đăng nhập của TK "mã tạm" gắn với MẬT KHẨU (p_ = băm kéo giãn tên + mật khẩu + mã kho).
-// Người lạ chỉ biết tên đăng nhập thì KHÔNG tra được email nữa. Khóa cũ (h_ / tên thường) chỉ còn để chuyển tiếp:
-// đăng nhập thành công bằng khóa cũ thì app tự ghi khóa p_ mới và xóa khóa cũ.
-/** @param {string} u @param {string} pw @param {string} storeIdOpt */
-export function loginAliasPwKey(u, pw, storeIdOpt) {
-  const cleanU = loginAliasKey(u);
-  if (!cleanU || !pw) return "";
-  const sid = String(storeIdOpt || (typeof getCloudStoreId === "function" && typeof getSavedCloudConfig === "function" ? getCloudStoreId(getSavedCloudConfig()) : "HNI23") || "HNI23").trim().toUpperCase() || "HNI23";
-  return "p_" + deriveStretchedHashV2("hni23_alias_v2", cleanU + "|" + String(pw), sid).slice(3, 43);
 }
 /**
  * @param {string} gwBase
@@ -215,40 +198,6 @@ export async function refreshOwnLoginAliasAfterPwChange(newPw, oldPwOpt) {
     const ok = await writeOwnLoginAlias(base, newPw, removeKeys);
     if (ok) clearPendingAliasKeyForForceChange(storeId, cu && cu.uid);
   } catch (e) { console.warn("Không cập nhật được khóa tra cứu tên đăng nhập:", e); }
-}
-// Admin: tìm mọi khóa tra cứu đang trỏ về TK mã tạm của 1 tên đăng nhập (đọc cả nhánh — Rules chỉ cho Admin).
-/** @param {string} storeId @param {string} username */
-export async function regionFindLoginAliasesFor(storeId, username) {
-  const u = loginAliasKey(username);
-  /** @type {{ keys: string[], latestEmail: string, latestAt: number }} */
-  const out = { keys: [], latestEmail: "", latestAt: -1 };
-  if (!u || !fbDb) return out;
-  const hKey = loginAliasHashKey(u, storeId);
-  out.keys.push(u);
-  if (hKey) out.keys.push(hKey);
-  const all = (await fbDb.ref(`stores/${storeId}/loginAlias`).once("value")).val() || {};
-  const base = u.replace(/,/g, ".");
-  Object.keys(all).forEach(k => {
-    const em = all[k] && typeof all[k].email === "string" ? all[k].email.toLowerCase() : "";
-    if (aliasLoginBaseName(em) !== base) return;
-    if (!out.keys.includes(k)) out.keys.push(k);
-    const at = Number(all[k].at) || 0;
-    if (at > out.latestAt) { out.latestAt = at; out.latestEmail = em; }
-  });
-  return out;
-}
-// Admin vừa đặt lại MK qua Gateway cho TK mã tạm: thay mọi khóa cũ bằng 1 khóa p_ theo mật khẩu mới.
-/** @param {string} storeId @param {string} username @param {string} newPw */
-export async function regionRewriteLoginAliasForNewPw(storeId, username, newPw) {
-  const found = await regionFindLoginAliasesFor(storeId, username);
-  if (!found.latestEmail) return false;
-  /** @type {Record<string, unknown>} */
-  const up = {};
-  found.keys.forEach(k => { up[k] = null; });
-  const pKey = loginAliasPwKey(username, newPw, storeId);
-  up[pKey] = { email: found.latestEmail, at: needSdk().database.ServerValue.TIMESTAMP };
-  await needDb().ref(`stores/${storeId}/loginAlias`).update(up);
-  return true;
 }
 export function clearSessionLoginPwForAlias() {
   setSessionLoginPwForAlias("");

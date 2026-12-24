@@ -4,7 +4,7 @@ import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { DIFF_WARN_THRESHOLD } from "../pure/app-keys.js";

@@ -12,7 +12,7 @@ import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractStaffSl
 import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
-import { clearStaffPendingSlots } from "../session/06-staff-code-unlock.js";
+import { clearStaffPendingSlots } from "../core/staff-pending.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { noteStaffSlotCommitted } from "./12-conflict-history.js";

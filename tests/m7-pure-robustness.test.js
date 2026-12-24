@@ -17,13 +17,15 @@ const PURE_DIR = path.resolve(__dirname, "../src/js/modules/pure");
 const INTERNAL_HELPERS = new Set([
   "ckdv-merge-tokens.js#countTokensBy", "ckdv-merge-tokens.js#mergeCkDvActiveFullTokens", "ckdv-merge-tokens.js#mergeCkDvActiveLegacy",
   "ckdv-merge-tokens.js#sigKey", "ckdv-merge.js#alignCkDvManualExcl", "ckdv-merge.js#mergeCkDvManualThreeWay",
-  "data-sanitize.js#countCkDvByKey", "data-sanitize.js#detectWipedCkDvPrePruneDedupe", "data-sanitize.js#serializeCkDvPTx",
+  "ckdv-sanitize.js#countCkDvByKey", "ckdv-sanitize.js#detectWipedCkDvPrePruneDedupe", "ckdv-sanitize.js#serializeCkDvPTx",
   "deposit-split.js#greedySplit", "deposit-split.js#removeDepositedFromPool", "format-vn.js#formatStaffNoteLine",
   "report-staff-names.js#compareRankTuples", "report-staff-names.js#doesSlotContradictInput", "report-staff-names.js#pickBestRankedIndex",
-  "report-text.js#isCkDvTotalOrSummaryRow", "report-text.js#parseCkDvBankReport",
-  "sync-conflicts.js#mergeClaimSetThreeWay", "sync-conflicts.js#mergeDayCardItemsAndValsThreeWay", "sync-conflicts.js#packDayCells",
-  "sync-conflicts.js#reconcileCkClaimsAndValsThreeWay",
-  "sync-merge.js#mergeCardPoolThreeWay", "sync-merge.js#mergeDayAdminAndSplit", "sync-merge.js#mergeDayBccsCcqItems",
+  // Cố ý ném lời báo tiếng Việt khi file không phải báo cáo doanh thu (nơi nạp báo cáo bắt và hiện cho người dùng).
+  "hd098-lines.js#buildHd098FromLines", "hd098-lines.js#scanHd098ItemRows",
+  "report-bank-text.js#isCkDvTotalOrSummaryRow", "report-bank-text.js#parseCkDvBankReport",
+  "sync-merge-claims.js#mergeClaimSetThreeWay", "sync-merge-claims.js#mergeDayCardItemsAndValsThreeWay", "sync-conflicts.js#packDayCells",
+  "sync-merge-claims.js#reconcileCkClaimsAndValsThreeWay",
+  "sync-merge.js#mergeCardPoolThreeWay", "sync-merge.js#mergeDayAdminAndSplit", "sync-merge-ccq.js#mergeDayBccsCcqItems",
   "sync-merge.js#mergeDayCardsAndReports", "sync-merge.js#mergeDayDebtShiftCkConfirm", "sync-merge.js#mergeDayMoneyDenomsNotes",
   "sync-merge.js#mergeDayOverridesCalcLogDayLog"
 ]);

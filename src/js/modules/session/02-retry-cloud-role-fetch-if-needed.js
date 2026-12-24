@@ -1,23 +1,20 @@
 // V22.1: tách từ 02-roles-login-session.js, 05-admin-accounts-roles.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: startAccountWatchers, retryCloudRoleFetchIfNeeded, installRoleRetryAndStoreSwitchListeners
 import { signOutFirebaseCloud } from "./05-login-gate-signout-p2.js";
-import { clearStoredCloudVerifiedUid, getStoredCloudVerifiedRole, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate, showCloudLoginGate } from "./05-login-gate-signout.js";
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { getStoredCloudVerifiedRole, showCloudLoginGate } from "./05-login-gate-signout.js";
+import { clearStoredCloudVerifiedUid, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { readCloudStoreBranches } from "../cloud-sync/10-pull-auth.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { isPinnedPersonalStaffAccount } from "../core/session-role.js";
-import { onSignal } from "../core/signals.js";
+import { emitSignal, onSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { fbAuth, fbDb, needDb } from "../state/cloud-sync.js";
 import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchKickRef, acctWatchRoleFailed, acctWatchRoleRef, cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudUser, retryRoleFetchInFlight, setAcctLoginTimeMs, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setRetryRoleFetchInFlight } from "../state/session.js";
 import { stopAccountWatchers } from "./02-roles-login-session.js";
 import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
-import { closeStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
+import { closeStaffErpUnlockModal } from "../core/close-modals.js";
 import { getStoreSwitchError, getStoreSwitchResult } from "../core/app-globals.js";
 
 /** @param {string} storeId */
@@ -107,10 +104,10 @@ export async function retryCloudRoleFetchIfNeeded() {
       if ((role === "manager" || role === "region" || isPinnedPersonalStaffAccount())) {
         closeStaffErpUnlockModal(true);
       }
-      attachCloudRealtimeListeners();
-      updateCloudStatusUI();
-      renderTabs();
-      renderApp();
+      emitSignal("cloudListen");
+      emitSignal("cloudStatus");
+      emitSignal("renderTabs");
+      emitSignal("render");
       showQuickToast("✅ Đã xác nhận lại quyền tài khoản sau khi có mạng!");
     }
   } catch (e) { swallow(e, "05-admin-accounts-roles:115"); } finally {

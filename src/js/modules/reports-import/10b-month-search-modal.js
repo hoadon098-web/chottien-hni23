@@ -4,7 +4,7 @@ import { ensureMonth } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { fmt } from "../pure/format-vn.js";
 import { switchTab } from "../render-views/02-render-views.js";
 import { currentMonth, currentYear } from "../state/core.js";

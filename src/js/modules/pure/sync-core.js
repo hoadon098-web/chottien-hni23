@@ -9,7 +9,8 @@
 import { BM_ROWS, DAY_LOG_MAX, DEFAULT_STAFF, DV_ROWS, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TOTAL_CAP, SHARED_REPORT_TYPES, VALID_ALL_ROW_KEYS_SET, VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
 import { slotOf } from "./day-staff.js";
-import { ckDvItemToken, clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, dedupeCsvTokens, parseCkDvPTx, sanitizeBankDeps, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeCkDvReportObj, sanitizeHd098Obj, sanitizeMgrReceipt, sanitizeStaffConfirm, serializeCkDvPTx } from "./data-sanitize.js";
+import { clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, dedupeCsvTokens, sanitizeBankDeps, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeHd098Obj, sanitizeMgrReceipt, sanitizeStaffConfirm } from "./data-sanitize.js";
+import { ckDvItemToken, parseCkDvPTx, sanitizeCkDvReportObj, serializeCkDvPTx } from "./ckdv-sanitize.js";
 
 /** @param {any} raw @returns {Record<string, { text: string, fileName: string, uploadedAt: number, by: string }>} */
 export function sanitizeSharedReports(raw) {

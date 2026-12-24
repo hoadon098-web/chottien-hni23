@@ -1,5 +1,5 @@
 // Nợ chuyển ngày, chia tiền nộp MB/DV, gộp nhiều ngày, cài đặt tháng và ngày lễ.
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
@@ -10,24 +10,20 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal, hasSignalListener } from "../core/signals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, cleanTextCap, hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit, removeDepositedFromPool } from "../pure/deposit-split.js";
 import { fmt } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { cloudUser, monthSettingsUnlocked } from "../state/session.js";
-import { currentMonth, currentYear, db } from "../state/core.js";
-import { setPendingFocusFid } from "../state/data-mutations.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
+import { currentMonth, currentYear, db, setPendingFocusFid } from "../state/core.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { safeRenderApp } from "./04-data-mutations-p2.js";
+import { safeRenderApp } from "../core/safe-render.js";
 import { resolveCalcInput } from "./05-money-calc-input.js";
 import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput } from "./06-value-updates.js";
-import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
+import { freezeAutoDebtMerge } from "../core/merge-split.js";
 
 /** @param {number} day @param {string} field @param {string} val @param {HTMLInputElement} el */
 export function updDebtOverride(day, field, val, el) {
@@ -36,7 +32,7 @@ export function updDebtOverride(day, field, val, el) {
   if (field !== "n1_erp" && field !== "n1_dv" && field !== "n2_erp" && field !== "n2_dv") return;
   if (blockIfDayLockedUI(dayN)) return;
   if (el && el.readOnly) return;
-  if (blockIfStaffCloudAccount("Chỉnh sửa công nợ N-1 / N-2")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Chỉnh sửa công nợ N-1 / N-2")) { emitSignal("render"); return; }
   const m = ensureMonth();
   const d = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!d) return;
@@ -48,11 +44,11 @@ export function updDebtOverride(day, field, val, el) {
     d.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null };
   }
   const labels = { n1_erp: "N-1 ERP", n1_dv: "N-1 DV 098", n2_erp: "N-2 ERP", n2_dv: "N-2 DV 098" };
-  pushUndoState(`Sửa công nợ ${labels[field]} (Ngày ${dayN})`, `debt-${dayN}-${field}`);
+  emitSignal("undoPoint", `Sửa công nợ ${labels[field]} (Ngày ${dayN})`, `debt-${dayN}-${field}`);
   d.debtOverride[field] = parsed.value;
   addDayActivityLog(dayN, `✏️ Sửa tay công nợ ${labels[field]} → ${fmt(parsed.value)}đ`);
   saveDB(`${getMonthKey()}/day/${dayN}`);
-  renderTabs();
+  emitSignal("renderTabs");
   safeRenderApp();
 }
 
@@ -73,12 +69,12 @@ export function resetDebtOverride(day, field) {
     const d = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
     if (!d || !d.debtOverride || typeof d.debtOverride !== "object" || Array.isArray(d.debtOverride)) return;
     if (d.debtOverride[field] === null) return;
-    pushUndoState(`Trả về tự động ${labels[field]} (Ngày ${dayN})`, `debt-${dayN}-${field}`, dayN);
+    emitSignal("undoPoint", `Trả về tự động ${labels[field]} (Ngày ${dayN})`, `debt-${dayN}-${field}`, dayN);
     d.debtOverride[field] = null;
     addDayActivityLog(dayN, `↺ Trả công nợ ${labels[field]} về tự động`);
     saveDB(`${targetMk}/day/${dayN}`);
-    renderTabs();
-    renderApp();
+    emitSignal("renderTabs");
+    emitSignal("render");
     showQuickToast(`↺ Đã trả ${labels[field]} về dữ liệu tự động`);
   });
 }
@@ -103,12 +99,12 @@ export async function autoPullPrevMonthDebt() {
     return;
   }
   const m = ensureMonth();
-  pushUndoState(`Lấy tồn cuối Tháng ${String(prevM).padStart(2, "0")}/${prevY}`, null, "meta");
+  emitSignal("undoPoint", `Lấy tồn cuối Tháng ${String(prevM).padStart(2, "0")}/${prevY}`, null, "meta");
   m.prevERP = closing.erp;
   m.prevDV = closing.dv;
   saveDB(`${getMonthKey()}/meta`);
-  renderTabs();
-  renderApp();
+  emitSignal("renderTabs");
+  emitSignal("render");
   showQuickToast(`⚡ Đã lấy tồn ngày ${lastDay}/${prevM}: ERP ${fmt(m.prevERP)}đ • DV ${fmt(m.prevDV)}đ`);
 }
 
@@ -118,7 +114,7 @@ export function updDayMeta(day, field, val, el) {
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
   if (field !== "note" && field !== "satSubmit" && field !== "nopN1_ERP" && field !== "nopN1_DV" && field !== "nopDay_ERP" && field !== "nopDay_DV") return;
   if (blockIfDayLockedUI(dayN)) return;
-  if (isStaffCloudAccount()) { blockIfStaffCloudAccount("Chỉnh sửa Mục IV (Công nợ / Tiền nộp trong ngày / Ghi chú Quản lý)"); renderApp(); return; }
+  if (isStaffCloudAccount()) { blockIfStaffCloudAccount("Chỉnh sửa Mục IV (Công nợ / Tiền nộp trong ngày / Ghi chú Quản lý)"); emitSignal("render"); return; }
   const m = ensureMonth();
   const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!dRec) return;
@@ -130,30 +126,30 @@ export function updDayMeta(day, field, val, el) {
     try { rawStr = typeof val === "string" ? val : String(val ?? ""); } catch { rawStr = ""; }
     const nextNote = cleanTextCap(rawStr, 4000);
     if (dRec.note === nextNote) return;
-    pushUndoState(`Sửa ${fieldLabels.note} (Ngày ${dayN})`, `meta-${dayN}-note`);
+    emitSignal("undoPoint", `Sửa ${fieldLabels.note} (Ngày ${dayN})`, `meta-${dayN}-note`);
     dRec.note = nextNote;
   } else if (field === "satSubmit") {
     if (val !== "" && val !== "Có" && val !== "Không") return;
     if (dRec.satSubmit === val) return;
-    pushUndoState(`Sửa ${fieldLabels.satSubmit} (Ngày ${dayN})`, `meta-${dayN}-satSubmit`);
+    emitSignal("undoPoint", `Sửa ${fieldLabels.satSubmit} (Ngày ${dayN})`, `meta-${dayN}-satSubmit`);
     dRec.satSubmit = val;
   } else {
     const oldMetaVal = clampMoneyInt(dRec[field]);
     const parsed = el ? resolveCalcInput(el, val, oldMetaVal) : { changed: true, value: clampMoneyInt(val) };
     if (!parsed.changed) { setPendingFocusFid(null); return; }
     if (oldMetaVal === parsed.value) { consumePendingFocusIfNoRender(); return; }
-    pushUndoState(`Sửa ${fieldLabels[field] || field} (Ngày ${dayN})`, `meta-${dayN}-${field}`);
+    emitSignal("undoPoint", `Sửa ${fieldLabels[field] || field} (Ngày ${dayN})`, `meta-${dayN}-${field}`);
     if ((field === "nopDay_ERP" || field === "nopDay_DV") && parsed.value === 0) delete dRec[field];
     else dRec[field] = parsed.value;
   }
-  saveDB(`${getMonthKey()}/day/${dayN}`); if (field === "satSubmit") renderTabs(); safeRenderApp();
+  saveDB(`${getMonthKey()}/day/${dayN}`); if (field === "satSubmit") emitSignal("renderTabs"); safeRenderApp();
 }
 /** @param {number} day @param {string} side @param {number} idx @param {string | number} val */
 export function updSplit(day, side, idx, val) {
   const dayN = parseStrictIntIndex(day), idxN = parseStrictIntIndex(idx);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31 || (side !== "bm" && side !== "dv") || !Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
   if (blockIfDayLockedUI(dayN)) return;
-  if (blockIfStaffCloudAccount("Chỉnh sửa chia mệnh giá nộp MB")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Chỉnh sửa chia mệnh giá nộp MB")) { emitSignal("render"); return; }
   const m = ensureMonth();
   const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!dRec) return;
@@ -172,7 +168,7 @@ export function updSplit(day, side, idx, val) {
     }
     return;
   }
-  pushUndoState(`Chia mệnh giá ${fmt(DENOMS[idxN])}đ (${side === "bm" ? "BM" : "DV"})`, `sp-${dayN}-${side}-${idxN}`);
+  emitSignal("undoPoint", `Chia mệnh giá ${fmt(DENOMS[idxN])}đ (${side === "bm" ? "BM" : "DV"})`, `sp-${dayN}-${side}-${idxN}`);
   freezeAutoDebtMerge(dRec, c);
   const safeSrcBM = (Array.isArray(dRec.splitBM) && dRec.splitBM.length === 9) ? dRec.splitBM : c.splitBM;
   const safeSrcDV = (Array.isArray(dRec.splitDV) && dRec.splitDV.length === 9) ? dRec.splitDV : c.splitDV;
@@ -187,11 +183,11 @@ export function autoFillRemainingToDV(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
   if (blockIfDayLockedUI(dayN)) return;
-  if (blockIfStaffCloudAccount("Chỉnh sửa chia mệnh giá nộp MB")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Chỉnh sửa chia mệnh giá nộp MB")) { emitSignal("render"); return; }
   const m = ensureMonth();
   const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!dRec) return;
-  pushUndoState(`Bù phần còn lại → DV (Ngày ${dayN})`, null, dayN);
+  emitSignal("undoPoint", `Bù phần còn lại → DV (Ngày ${dayN})`, null, dayN);
   const c = calcDay(dayN);
   const bm = (Array.isArray(dRec.splitBM) && dRec.splitBM.length === 9)
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(dRec.splitBM?.[i]))
@@ -199,7 +195,7 @@ export function autoFillRemainingToDV(day) {
   freezeAutoDebtMerge(dRec, c);
   dRec.splitBM = bm;
   dRec.splitDV = Array.from({ length: 9 }, (_, i) => clampDenomQty((Number((c.splitPool || c.totalDenoms)[i]) || 0) - bm[i]));
-  saveDB(`${getMonthKey()}/day/${dayN}`); renderApp();
+  saveDB(`${getMonthKey()}/day/${dayN}`); emitSignal("render");
 }
 /** @param {number} day @param {string} mode */
 export function setDebtMergeMode(day, mode) {
@@ -207,15 +203,15 @@ export function setDebtMergeMode(day, mode) {
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
   if (mode !== "on" && mode !== "off") return;
   if (blockIfDayLockedUI(dayN)) return;
-  if (blockIfStaffCloudAccount("Gộp công nợ vào giấy nộp tiền")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Gộp công nợ vào giấy nộp tiền")) { emitSignal("render"); return; }
   const m = ensureMonth();
   const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!dRec) return;
-  pushUndoState(mode === "on" ? `Gộp công nợ N-1 vào giấy nộp (Ngày ${dayN})` : `Chỉ nộp tiền trong ngày (Ngày ${dayN})`, null, dayN);
+  emitSignal("undoPoint", mode === "on" ? `Gộp công nợ N-1 vào giấy nộp (Ngày ${dayN})` : `Chỉ nộp tiền trong ngày (Ngày ${dayN})`, null, dayN);
   dRec.debtMerge = mode;
   dRec.splitBM = null; dRec.splitDV = null; // đổi kho tờ tiền -> chia lại tự động
   try { addDayActivityLog(dayN, mode === "on" ? "🔗 Gộp công nợ N-1/N-2 vào chia mệnh giá & giấy nộp" : "✂️ Chỉ chia tiền trong ngày (không gộp công nợ)"); } catch (e) { swallow(e, "08-debt-split-month-cfg:251"); }
-  saveDB(`${getMonthKey()}/day/${dayN}`); renderApp();
+  saveDB(`${getMonthKey()}/day/${dayN}`); emitSignal("render");
   const c = calcDay(dayN);
   if (mode === "on" && c.debtMerged) showQuickToast(`🔗 Phiếu nộp Ngày ${dayN} = tiền ngày ${c.debtChainDays.join(", ")} • ERP ${fmt(c.splitTargetBM)}đ • DV ${fmt(c.splitTargetDV)}đ`);
 }
@@ -224,18 +220,18 @@ export function resetSplit(day) {
   const dayN = parseStrictIntIndex(day);
   if (!Number.isInteger(dayN) || dayN < 1 || dayN > 31) return;
   if (blockIfDayLockedUI(dayN)) return;
-  if (blockIfStaffCloudAccount("Đặt lại chia mệnh giá nộp MB")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Đặt lại chia mệnh giá nộp MB")) { emitSignal("render"); return; }
   const m = ensureMonth();
   const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!dRec) return;
-  pushUndoState(`Đặt lại chia tiền (Ngày ${dayN})`, null, dayN);
+  emitSignal("undoPoint", `Đặt lại chia tiền (Ngày ${dayN})`, null, dayN);
   dRec.splitBM = null; dRec.splitDV = null;
-  saveDB(`${getMonthKey()}/day/${dayN}`); renderApp();
+  saveDB(`${getMonthKey()}/day/${dayN}`); emitSignal("render");
 }
 /** @param {string} field @param {string | number} val */
 export function updMergeRange(field, val) {
   if (field !== "mergeFrom" && field !== "mergeTo") return;
-  if (blockIfStaffCloudAccount("Thay đổi khoảng ngày nộp gộp MB")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Thay đổi khoảng ngày nộp gộp MB")) { emitSignal("render"); return; }
   const m = ensureMonth();
   const maxDay = new Date(currentYear, currentMonth, 0).getDate();
   const syncMergeRangeDom = (/** @type {number} */ fVal, /** @type {number} */ tVal) => {
@@ -266,28 +262,28 @@ export function updMergeRange(field, val) {
     safeRenderApp();
     return;
   }
-  pushUndoState("Đổi khoảng ngày nộp gộp", "msp-bm-0", "meta");
+  emitSignal("undoPoint", "Đổi khoảng ngày nộp gộp", "msp-bm-0", "meta");
   m.mergeFrom = nextFrom;
   m.mergeTo = nextTo;
   m.mergeSplitBM = null; m.mergeSplitDV = null;
   saveDB(`${getMonthKey()}/meta`); safeRenderApp();
 }
 export function resetMergeSplit() {
-  if (blockIfStaffCloudAccount("Đặt lại chia tiền nộp gộp")) { renderApp(); return; }
-  pushUndoState(`Đặt lại chia tiền gộp`, null, "meta");
+  if (blockIfStaffCloudAccount("Đặt lại chia tiền nộp gộp")) { emitSignal("render"); return; }
+  emitSignal("undoPoint", `Đặt lại chia tiền gộp`, null, "meta");
   const m = ensureMonth();
   m.mergeSplitBM = null; m.mergeSplitDV = null;
-  saveDB(`${getMonthKey()}/meta`); renderApp();
+  saveDB(`${getMonthKey()}/meta`); emitSignal("render");
 }
 /** @param {number} f @param {number} t */
 export function autoFillMergeRemainingToDV(f, t) {
   const fN = parseStrictIntIndex(f), tN = parseStrictIntIndex(t);
   if (!Number.isInteger(fN) || !Number.isInteger(tN) || fN < 1 || tN < 1 || fN > 31 || tN > 31) return;
-  if (blockIfStaffCloudAccount("Chỉnh sửa chia tiền nộp gộp")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Chỉnh sửa chia tiền nộp gộp")) { emitSignal("render"); return; }
   const maxDay = new Date(currentYear, currentMonth, 0).getDate();
   const lo = Math.max(1, Math.min(maxDay, Math.min(fN, tN)));
   const hi = Math.max(lo, Math.min(maxDay, Math.max(fN, tN)));
-  pushUndoState(`Bù phần còn lại gộp → DV`, null, "meta");
+  emitSignal("undoPoint", `Bù phần còn lại gộp → DV`, null, "meta");
   const m = ensureMonth();
   let avail = Array(9).fill(0);
   let targetBM = 0, nopDaySum = 0;
@@ -304,13 +300,13 @@ export function autoFillMergeRemainingToDV(f, t) {
     : autoSplit(avail, targetBM);
   m.mergeSplitBM = bm;
   m.mergeSplitDV = avail.map((v, i) => clampDenomQty(v - bm[i]));
-  saveDB(`${getMonthKey()}/meta`); renderApp();
+  saveDB(`${getMonthKey()}/meta`); emitSignal("render");
 }
 /** @param {string} side @param {number} idx @param {string | number} val */
 export function updMergeSplit(side, idx, val) {
   const idxN = parseStrictIntIndex(idx);
   if ((side !== "bm" && side !== "dv") || !Number.isInteger(idxN) || idxN < 0 || idxN > 8) return;
-  if (blockIfStaffCloudAccount("Chỉnh sửa chia tiền nộp gộp")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Chỉnh sửa chia tiền nộp gộp")) { emitSignal("render"); return; }
   const m = ensureMonth();
   const maxDay = new Date(currentYear, currentMonth, 0).getDate();
   const f = Math.max(1, Math.min(maxDay, Number(m.mergeFrom) || 1));
@@ -341,7 +337,7 @@ export function updMergeSplit(side, idx, val) {
     }
     return;
   }
-  pushUndoState(`Chia tiền gộp ${fmt(DENOMS[idxN])}đ (${side === "bm" ? "BM" : "DV"})`, `msp-${side}-${idxN}`, "meta");
+  emitSignal("undoPoint", `Chia tiền gộp ${fmt(DENOMS[idxN])}đ (${side === "bm" ? "BM" : "DV"})`, `msp-${side}-${idxN}`, "meta");
   m.mergeSplitBM = bmArr;
   m.mergeSplitDV = dvArr;
   if (side === "bm") m.mergeSplitBM[idxN] = v;
@@ -350,20 +346,20 @@ export function updMergeSplit(side, idx, val) {
 }
 /** @param {string} field @param {string | number | number[]} val */
 export function updMonthCfg(field, val) {
-  if (blockIfStaffCloudAccount("Thay đổi Cài đặt đầu tháng")) { renderApp(); return; }
-  if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) { uiAlert("Cài đặt đầu tháng đang khóa!"); renderApp(); return; }
+  if (blockIfStaffCloudAccount("Thay đổi Cài đặt đầu tháng")) { emitSignal("render"); return; }
+  if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) { uiAlert("Cài đặt đầu tháng đang khóa!"); emitSignal("render"); return; }
   let nextVal;
   if (field === "defaultSatSubmit") {
-    if (val !== "Có" && val !== "Không") { renderApp(); return; }
+    if (val !== "Có" && val !== "Không") { emitSignal("render"); return; }
     nextVal = val;
   } else if (field === "depositorKey") {
-    if (typeof val !== "string" || !hasOwn(getAllDepositorsMap(), val)) { renderApp(); return; }
+    if (typeof val !== "string" || !hasOwn(getAllDepositorsMap(), val)) { emitSignal("render"); return; }
     nextVal = val;
   } else if (field === "prevERP" || field === "prevDV") {
-    if (typeof val !== "number" || !Number.isFinite(val)) { renderApp(); return; }
+    if (typeof val !== "number" || !Number.isFinite(val)) { emitSignal("render"); return; }
     nextVal = clampMoneyInt(val);
   } else if (field === "holidays") {
-    if (!Array.isArray(val)) { renderApp(); return; }
+    if (!Array.isArray(val)) { emitSignal("render"); return; }
     nextVal = Array.from(new Set(
       val.map(parseStrictIntIndex).filter(n => Number.isInteger(n) && n >= 1 && n <= 31)
     )).sort((a, b) => a - b);
@@ -372,17 +368,17 @@ export function updMonthCfg(field, val) {
   }
   const m = ensureMonth();
   if (field === "holidays" ? (JSON.stringify(m.holidays) === JSON.stringify(nextVal)) : (m[field] === nextVal)) return;
-  pushUndoState(`Sửa cài đặt đầu tháng`, null, "meta");
-  /** @type {Record<string, unknown>} */ (m)[field] = nextVal; saveDB(`${getMonthKey()}/meta`); renderTabs(); renderApp();
+  emitSignal("undoPoint", `Sửa cài đặt đầu tháng`, null, "meta");
+  /** @type {Record<string, unknown>} */ (m)[field] = nextVal; saveDB(`${getMonthKey()}/meta`); emitSignal("renderTabs"); emitSignal("render");
 }
 /** @param {string} field @param {string} val @param {HTMLInputElement} el */
 export function updMonthCfgMoney(field, val, el) {
   if (field !== "prevERP" && field !== "prevDV") return;
-  if (blockIfStaffCloudAccount("Thay đổi Tồn tháng trước ERP/DV")) { renderApp(); return; }
+  if (blockIfStaffCloudAccount("Thay đổi Tồn tháng trước ERP/DV")) { emitSignal("render"); return; }
   if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) {
     uiAlert("Cài đặt đầu tháng đang khóa — hãy bấm Mở khóa sửa trước!");
     if (el) el.value = fmt(Math.round(Number(ensureMonth()[field]) || 0));
-    renderApp();
+    emitSignal("render");
     return;
   }
   const m = ensureMonth();
@@ -403,20 +399,20 @@ export function markDayHoliday(day) {
 }
 /** @param {string | number | number[]} val */
 export function updHolidays(val) {
-  if (blockIfStaffCloudAccount("Thay đổi danh sách ngày nghỉ lễ")) { renderApp(); return; }
-  if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) { uiAlert("Cài đặt đầu tháng đang khóa!"); renderApp(); return; }
+  if (blockIfStaffCloudAccount("Thay đổi danh sách ngày nghỉ lễ")) { emitSignal("render"); return; }
+  if (isStaffProtected() && !monthSettingsUnlocked && !hasFullManagerPrivilege()) { uiAlert("Cài đặt đầu tháng đang khóa!"); emitSignal("render"); return; }
   let tokens;
   if (Array.isArray(val)) tokens = val;
   else if (typeof val === "string") tokens = val.split(/[,\s;/|]+/);
   else if (typeof val === "number") tokens = [val];
-  else { renderApp(); return; }
+  else { emitSignal("render"); return; }
   const m = ensureMonth();
   const nextHols = Array.from(new Set(
     tokens.map(parseStrictIntIndex).filter(n => Number.isInteger(n) && n >= 1 && n <= 31)
   )).sort((a, b) => a - b);
   const curHols = Array.isArray(m.holidays) ? m.holidays : [];
-  if (JSON.stringify(nextHols) === JSON.stringify(curHols)) { renderApp(); return; }
-  pushUndoState(`Sửa danh sách ngày nghỉ lễ`, null, "meta");
+  if (JSON.stringify(nextHols) === JSON.stringify(curHols)) { emitSignal("render"); return; }
+  emitSignal("undoPoint", `Sửa danh sách ngày nghỉ lễ`, null, "meta");
   m.holidays = nextHols;
-  saveDB(`${getMonthKey()}/meta`); renderTabs(); renderApp();
+  saveDB(`${getMonthKey()}/meta`); emitSignal("renderTabs"); emitSignal("render");
 }

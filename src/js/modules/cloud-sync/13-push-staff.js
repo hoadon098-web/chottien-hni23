@@ -7,7 +7,7 @@ import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { recordCloudMonthSize } from "../print-export-storage/00-export-core-helpers.js";
+import { recordCloudMonthSize } from "../core/cloud-usage.js";
 import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY, STAFF_PENDING_SLOTS_KEY } from "../pure/app-keys.js";
@@ -18,7 +18,8 @@ import { extractSharedDaySlice } from "../pure/sync-slot-projection.js";
 import { cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSelfDeletedDayNodes, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPushNeedsRetry, setCloudQueuedRemoteNodes, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
-import { clearPendingDirtyMetaMonth, clearPendingMonthPruneForCloud, isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
+import { clearPendingDirtyMetaMonth, isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
+import { clearPendingMonthPruneForCloud } from "../core/cloud-pending.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { addPendingDirtyMetaMonth, clearCloudDayCaches, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
 import { setMetaPseudoBase } from "../core/cloud-meta-base.js";
@@ -26,7 +27,7 @@ import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-persist-cloud
 import { applyRemoteMetaNode, ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
 import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode } from "./07-staff-projections.js";
-import { applyRemoteDayNode } from "./08-staff-active-slot.js";
+import { applyRemoteDayNode } from "./08-apply-remote-day.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
 // Áp dụng các thay đổi từ Cloud đã xếp hàng trong lúc lượt đẩy chạy (listener không áp ngay để tránh đè số đang gửi).

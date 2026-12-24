@@ -9,7 +9,7 @@ import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRecentlyResetMetaBases, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { clearStaffPendingSlots } from "../session/06-staff-code-unlock.js";
+import { clearStaffPendingSlots } from "../core/staff-pending.js";
 import { clearPendingDirtyMetaMonth, getRecentlyResetMetaBase, readRecentlyResetMetaBasesObj } from "./01-cloud-config-core.js";
 import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMetaBaselines, readPendingResetMonths } from "../core/cloud-pending.js";
 

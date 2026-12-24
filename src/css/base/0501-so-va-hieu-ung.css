@@ -6,13 +6,7 @@
       transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
     }
     /* bấm nút không co/dịch nút nữa (co/dịch làm nhả chuột lệch ra ngoài nút -> mất cú bấm, ô bị nảy). Chỉ tối màu nhẹ. */
-    .card {
-      border-radius: 11px;
-    }
-    .day-kpi-box {
-      position: relative;
-      overflow: hidden;
-    }
+
     @keyframes modalSpringPop {
       0%   { opacity: 0; transform: translateY(10px) scale(0.97); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -33,9 +27,5 @@
     }
     #staffPopupBackdrop.open .staff-popup-drawer {
       animation: drawerSlideRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    .tabs-bar .day-pill.active {
-      box-shadow: 0 4px 12px rgba(224, 0, 36, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
 

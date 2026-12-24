@@ -1,6 +1,6 @@
 // @chunk admin
 // Cửa sổ danh sách thiết bị đang đăng nhập Cloud (tách từ 03-device-presence.js vào chunk-admin).
-import { HNI_DEVICE_ID } from "../cloud-sync/01-cloud-config-core.js";
+import { HNI_DEVICE_ID } from "../core/this-device.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { setHtml } from "../core/safe-html.js";
 import { isRealStaffAccount } from "../core/session-role.js";
@@ -11,7 +11,8 @@ import { cloudUser } from "../state/session.js";
 import { activeDevicesMap, activeRoleNamesCache, setActiveDevicesMap, setActiveRoleNamesCache } from "../state/admin.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { regionKickSessions } from "./02b-admin-temp-code.js";
-import { formatDeviceTabLabel, formatRelativeSessionTime, getActiveSessionsSummary, refreshActiveSessionsUI } from "./03-device-presence.js";
+import { refreshActiveSessionsUI } from "./03-device-presence.js";
+import { formatDeviceTabLabel, formatRelativeSessionTime, getActiveSessionsSummary } from "./03-active-sessions-summary.js";
 import { openV751Modal } from "../core/dyn-modal.js";
 import { blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
 

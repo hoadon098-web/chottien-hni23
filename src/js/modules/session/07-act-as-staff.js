@@ -1,16 +1,13 @@
 import { switchCloudModalTab } from "../cloud-sync/15-cloud-modal-ui.js";
 import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
-import { safeStorageSet } from "../core/cloud-config.js";
-import { lsGet, lsRemove, swallow } from "../core/diag.js";
+import { swallow } from "../core/diag.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { REPORT_LOCK_STORAGE_KEY } from "../pure/app-keys.js";
-import { cloudUser, managerPreviewStaffMode, previewSavedRealDbJson, reportUnlockTagMem } from "../state/session.js";
-import { currentTab, setDb } from "../state/core.js";
+import { cloudUser, managerPreviewStaffMode, previewSavedRealDbJson } from "../state/session.js";
+import { setDb } from "../state/core.js";
 import { setRedoHistoryStack, setUndoHistoryStack } from "../state/undo.js";
 import { isRegionManager } from "../core/manager-guard.js";
 
@@ -32,11 +29,6 @@ export function resetManagerStaffPreviewSandbox() {
   showQuickToast("🔄 Đã xóa sạch dữ liệu & file test — đưa Sandbox về trạng thái sạch ban đầu!");
 }
 
-export function reportUnlockTag() { return `${getMonthKey()}|${currentTab}`; }
-export function isEffectiveReportRowsLocked() {
-  if (isStaffCloudAccount()) return true;
-  return reportUnlockTagMem !== reportUnlockTag();
-}
 export function applyCloudRoleBodyClass() {
   const isStaff = isStaffCloudAccount();
   document.body.classList.toggle("role-staff-account", isStaff);
@@ -68,16 +60,4 @@ export function fillCurrentEmailAsManager() {
   inp.value = existing.join(", ");
 }
 
-export function isReportRowsLocked() {
-  try { return lsGet(REPORT_LOCK_STORAGE_KEY) === "1"; }
-  catch { return false; }
-}
-/** @param {boolean} flag @param {boolean} skipSync */
-export function setReportRowsLocked(flag, skipSync) {
-  try {
-    if (flag) safeStorageSet(REPORT_LOCK_STORAGE_KEY, "1");
-    else lsRemove(REPORT_LOCK_STORAGE_KEY);
-  } catch (e) { swallow(e, "07-act-as-staff:349"); }
-  if (!skipSync) emitSignal("localChanged");
-}
 

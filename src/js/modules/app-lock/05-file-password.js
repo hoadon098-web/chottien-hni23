@@ -1,7 +1,7 @@
-import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
-import { AUTH_STORAGE_KEY, PW_MIN_LEN, PW_RATE_LIMIT_KEY } from "../pure/app-keys.js";
+import { lsGet, swallow } from "../core/diag.js";
+import { AUTH_STORAGE_KEY, PW_MIN_LEN } from "../pure/app-keys.js";
 import { sha256Hex } from "../pure/password-hash.js";
-import { cachedAuthConfig, pwRateLimitBuckets, setCachedAuthConfig } from "../state/app-lock.js";
+import { cachedAuthConfig, setCachedAuthConfig } from "../state/app-lock.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { mustEl } from "../core/dom.js";
 
@@ -26,39 +26,6 @@ export function generateSecureSalt() {
   return sha256Hex(Math.random() + "::" + Date.now() + "::" + Math.random()).slice(0, 32);
 }
 
-export function persistPwRateLimit() {
-  try {
-    const keys = Object.keys(pwRateLimitBuckets);
-    if (!keys.length) lsRemove(PW_RATE_LIMIT_KEY);
-    else lsSetStrict(PW_RATE_LIMIT_KEY, JSON.stringify(pwRateLimitBuckets));
-  } catch (e) { swallow(e, "05-file-password:39"); }
-}
-/** @param {string} bucket */
-export function checkPwRateLimit(bucket) {
-  const st = pwRateLimitBuckets[bucket];
-  if (!st) return 0;
-  const rem = st.lockUntil - Date.now();
-  return rem > 0 ? Math.ceil(rem / 1000) : 0;
-}
-/** @param {string} bucket */
-export function recordPwFail(bucket) {
-  if (!pwRateLimitBuckets[bucket]) pwRateLimitBuckets[bucket] = { fails: 0, lockUntil: 0 };
-  const st = pwRateLimitBuckets[bucket];
-  st.fails++;
-  if (st.fails >= 5) {
-    st.lockUntil = Date.now() + 30000;
-    st.fails = 0;
-    persistPwRateLimit();
-    return { locked: true, secLeft: 30, failsLeft: 0 };
-  }
-  persistPwRateLimit();
-  return { locked: false, secLeft: 0, failsLeft: 5 - st.fails };
-}
-/** @param {string} bucket */
-export function resetPwFail(bucket) {
-  delete pwRateLimitBuckets[bucket];
-  persistPwRateLimit();
-}
 
 // Mật khẩu mở file tự đổi theo ngày — ngày/tháng hiện tại theo giờ Việt Nam (DDMM), VD 30/11 -> "3011"
 /** @param {Date} [now] */
@@ -110,9 +77,3 @@ export function syncPwDailyUI() {
   if (lbl) lbl.textContent = on ? "Mật khẩu cố định dự phòng (tuỳ chọn, chỉ dùng khi tắt chế độ theo ngày):" : `Mật khẩu mới (tối thiểu ${PW_MIN_LEN} ký tự):`;
 }
 
-export function closePwModal() {
-  resetPwFieldAndEye("pwOldInput");
-  resetPwFieldAndEye("pwNewInput");
-  resetPwFieldAndEye("pwConfirmInput");
-  mustEl("pwModal").classList.remove("open");
-}

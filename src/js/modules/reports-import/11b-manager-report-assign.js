@@ -1,19 +1,18 @@
 // @chunk reports
+import { emitSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { setUploadContext } from "../state/core.js";
 import { cardPickCtx } from "../state/reports-import.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { ensureCardClaimsArr } from "./00-reports-core-helpers.js";
 import { getCardPickItems } from "../pure/card-claims.js";
 import { openUploadModal } from "./01-upload-parse-files.js";
@@ -91,7 +90,7 @@ export async function managerAssignCard(dayNum, id, el) {
   }
 
   const fromLabel = (!pickIt.poolOnly && Number(pickIt.staffIdx) >= 0) ? getDayStaffName(m, dayNum, Number(pickIt.staffIdx)) : "";
-  pushUndoState(`QL gán khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
+  emitSignal("undoPoint", `QL gán khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
   const res = applyCardAssignmentToDay(m, d, dayNum, id, slot);
   if (!res.ok) return;
   d.splitBM = null;
@@ -103,7 +102,7 @@ export async function managerAssignCard(dayNum, id, el) {
     ? `💳 QL chuyển khoản thẻ ${fmt(res.amt)}đ: ${fromLabel} → ${toName}`
     : `💳 QL gán khoản thẻ ${fmt(res.amt)}đ → ${toName}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCardPickModal();
   showQuickToast(fromLabel ? `✅ Đã chuyển khoản thẻ ${fmt(res.amt)}đ sang ${toName}` : `✅ Đã gán khoản thẻ ${fmt(res.amt)}đ cho ${toName}`);
 }
@@ -137,7 +136,7 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
     toName = getDayStaffName(m, dayNum, slot);
   }
 
-  pushUndoState(`QL gán khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
+  emitSignal("undoPoint", `QL gán khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
   const res = applyCardAssignmentToDay(m, d, dayNum, id, slot);
   if (!res.ok) return;
   d.splitBM = null;
@@ -147,7 +146,7 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots || []);
   addDayActivityLog(dayNum, `💳 QL nạp khoản thẻ ${fmt(res.amt)}đ → ${toName}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCardPickModal();
   showQuickToast(`✅ Đã gán ${fmt(res.amt)}đ vào ô thẻ của ${toName}`);
 }
@@ -199,7 +198,7 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
   matched = collectMatches(m, d);
   if (!matched.length) { renderCardPickModal(); return; }
 
-  pushUndoState(`QL nạp nhanh ${matched.length} khoản thẻ theo thu ngân (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `QL nạp nhanh ${matched.length} khoản thẻ theo thu ngân (Ngày ${dayNum})`, null, dayNum);
   const allTouched = new Set();
   let appliedN = 0;
   let appliedSum = 0;
@@ -219,7 +218,7 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
   clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(allTouched));
   addDayActivityLog(dayNum, `💳 QL nạp nhanh ${appliedN} khoản thẻ theo thu ngân (${fmt(appliedSum)}đ)`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCardPickModal();
   showQuickToast(`✅ Đã nạp ${appliedN} khoản thẻ (${fmt(appliedSum)}đ) vào bảng`);
 }
@@ -251,7 +250,7 @@ export async function managerUnassignCardItem(dayNum, id) {
   amt = Math.round(Number(it.amount) || 0);
   fromName = (fromIdx >= 0 && fromIdx <= 8) ? getDayStaffName(m, dayNum, fromIdx) : "nhân viên";
 
-  pushUndoState(`QL gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName}`, null, dayNum);
+  emitSignal("undoPoint", `QL gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName}`, null, dayNum);
   if (fromIdx >= 0 && fromIdx <= 8 && Array.isArray(d.vals[it.key])) {
     d.vals[it.key][fromIdx] = (Number(d.vals[it.key][fromIdx]) || 0) - amt;
   }
@@ -283,7 +282,7 @@ export async function managerUnassignCardItem(dayNum, id) {
   clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));
   addDayActivityLog(dayNum, `💳 QL gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName} (chờ gán lại)`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCardPickModal();
   showQuickToast(`✅ Đã gỡ khoản thẻ ${fmt(amt)}đ khỏi ${fromName}`);
 }

@@ -6,7 +6,7 @@ import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
 import { callHniCloudGateway } from "../notify/09-gateway-notify-p2.js";
-import { getGatewayPublicConfig } from "../notify/09-gateway-notify.js";
+import { getGatewayPublicConfig } from "../core/gateway-config.js";
 import { RR_ROLE_LABEL } from "../pure/app-keys.js";
 import { rrAccountMetaCache } from "../state/admin.js";
 import { fbDb } from "../state/cloud-sync.js";

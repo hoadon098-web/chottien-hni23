@@ -1,5 +1,6 @@
 // @chunk reports
 // Phần 2 của 12-ckdv-claims.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
+import { emitSignal } from "../core/signals.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -8,19 +9,18 @@ import { swallow } from "../core/diag.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { cloudUser } from "../state/session.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
-import { ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
+import { ensureCkClaimsArr } from "./00-reports-core-helpers.js";
+import { findCkItemById, getCkClaimantsMap } from "../core/report-queries.js";
 import { getCkDvActionTargetMk, renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
 /** @param {number} dayNum @param {number} slot @param {string} id */
@@ -44,7 +44,7 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   it = findCkItemById(d, id);
   amt = it ? Math.round(Number(it.amount) || 0) : 0;
   name = getDayStaffName(m, dayNum, slot);
-  pushUndoState(`QL bỏ khoản CK DV ${fmt(amt)}đ khỏi ${name}`, null, dayNum);
+  emitSignal("undoPoint", `QL bỏ khoản CK DV ${fmt(amt)}đ khỏi ${name}`, null, dayNum);
   d.ckClaims[slot] = d.ckClaims[slot].filter(x => x !== id);
   if (Array.isArray(d.vals.ck_dv)) d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) - amt);
   d.splitBM = null; d.splitDV = null;
@@ -53,7 +53,7 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [slot]);
   addDayActivityLog(dayNum, `🏦 QL bỏ khoản CK DV ${fmt(amt)}đ khỏi ${name}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCkDvDetailModal();
 }
 // Quản lý ghi chú & bỏ khoản không ai nhận khỏi Báo cáo CK DV (có thể sửa ghi chú / khôi phục lại)
@@ -205,7 +205,7 @@ export async function managerExcludeCkItem(dayNum, id) {
   }
   amt = Math.round(Number(it.amount) || 0);
   const byName = (typeof cloudUser !== "undefined" && cloudUser && cloudUser.email) ? displayLoginName(cloudUser.email) : "Quản lý";
-  pushUndoState(`QL bỏ khoản CK DV ${fmt(amt)}đ (${String(note).trim().slice(0, 40)})`, null, dayNum);
+  emitSignal("undoPoint", `QL bỏ khoản CK DV ${fmt(amt)}đ (${String(note).trim().slice(0, 40)})`, null, dayNum);
   const res = excludeCkDvItemFromDay(d, id, note, byName);
   if (!res.ok || !res.item || !d.ckDvReport) return;
   if (res.remappedSlots && res.remappedSlots.length && !isStaffCloudAccount()) {
@@ -214,7 +214,7 @@ export async function managerExcludeCkItem(dayNum, id) {
   addDayActivityLog(dayNum, `🚫 QL bỏ khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""}) — Ghi chú: ${res.item.reason} → BC ${fmt(d.ckDvReport.total)}đ`);
   try { auditLog("Loại trừ khoản CK DV", `Ngày ${dayNum}/${getMonthKey()} • ${fmt(amt)}đ • ${it.ref || it.date || ""} • Lý do: ${res.item.reason}`); } catch (e) { swallow(e, "12-ckdv-claims:365"); }
   saveDB(`${getMonthKey()}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã bỏ khoản ${fmt(amt)}đ khỏi danh sách — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
 }
@@ -245,7 +245,7 @@ export async function managerEditExcludedCkNote(dayNum, exclIdx) {
   if (!found) { renderCkDvDetailModal(); return; }
   it = found;
   if (cleanNextNote === String(it.reason || "").trim()) { showQuickToast("ℹ️ Ghi chú không thay đổi"); return; }
-  pushUndoState(`QL sửa ghi chú loại trừ CK DV (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `QL sửa ghi chú loại trừ CK DV (Ngày ${dayNum})`, null, dayNum);
   it.reason = cleanNextNote;
   rep.uploadedAt = getCloudNowMs();
   addDayActivityLog(dayNum, `✏️ QL sửa ghi chú khoản CK DV đã bỏ (${fmt(it.amount)}đ): ${it.reason}`);
@@ -276,13 +276,13 @@ export async function managerRestoreExcludedCkItem(dayNum, exclIdx) {
   const matchSig = (x) => !!x && x.manualExcluded && `${Math.round(Number(x.amount) || 0)}|${x.ref || ""}|${x.date || ""}|${x.desc || ""}` === origSig;
   const realIdx = matchSig(rep.excludedItems[exclIdx]) ? exclIdx : rep.excludedItems.findIndex(matchSig);
   if (realIdx < 0) { renderCkDvDetailModal(); return; }
-  pushUndoState(`QL khôi phục khoản CK DV ${fmt(rep.excludedItems[realIdx].amount)}đ (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `QL khôi phục khoản CK DV ${fmt(rep.excludedItems[realIdx].amount)}đ (Ngày ${dayNum})`, null, dayNum);
   const res = restoreExcludedCkDvItemToDay(d, realIdx);
   if (!res.ok || !res.item || !d.ckDvReport) return;
   addDayActivityLog(dayNum, `↩ QL đưa lại khoản CK DV ${fmt(res.item.amount)}đ (${res.item.ref || res.item.date || ""}) vào danh sách → BC ${fmt(d.ckDvReport.total)}đ`);
   try { auditLog("Khôi phục khoản CK DV", `Ngày ${dayNum}/${getMonthKey()} • ${fmt(res.item.amount)}đ • ${res.item.ref || res.item.date || ""}`); } catch (e) { swallow(e, "12-ckdv-claims:430"); }
   saveDB(`${getMonthKey()}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCkDvDetailModal();
   showQuickToast(`✅ Đã đưa lại khoản ${fmt(res.item.amount)}đ vào danh sách — BC CK DV: ${fmt(d.ckDvReport.total)} đ`);
 }
