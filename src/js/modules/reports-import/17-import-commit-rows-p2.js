@@ -32,7 +32,7 @@ import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { markSharedReportPulled } from "./00-reports-core-helpers.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
-import { saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
+import { markDayUndoAfter, saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
 import { mergeCardPoolInto } from "./11-card-claims.js";
 import { applySelectedExtraStaffToSums, commitBccsImportRows, handleDroppedDuplicateCardItems, remapCardClaimsToNewIds, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 
@@ -156,6 +156,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     : (allowedSlotSet ? ` • [Đối soát QL: cập nhật ${appliedSlotIndices.length} cột]` : "");
   addDayActivityLog(day, `⬆️ Nạp ${typeNames[type] || type} (${totalImportedRows} dòng)${tempTag}${scopeLogTag}`);
   dedupeDayDataSilent(d);
+  markDayUndoAfter(d);
   setLastUploadCommitOutcome("committed");
   saveDB((willModifyMeta || mergeInv) ? [`${getMonthKey()}/meta`, `${getMonthKey()}/day/${day}`] : `${getMonthKey()}/day/${day}`);
   emitSignal("render");

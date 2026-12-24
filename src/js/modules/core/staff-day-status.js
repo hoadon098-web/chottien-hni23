@@ -81,6 +81,14 @@ export function getMgrReceiptSig(dayNum) {
   const c = calcDay(dN);
   return getHandoverActiveStaffIndices(dN).map(s => `${s}:${getStaffConfirmSig(c, s)}`).join(",");
 }
+/** V25.1: khóa lại mà số đã khác lúc nhận tiền thì bỏ mốc "đã nhận tiền" cũ, để không báo nhầm là đã nhận đủ số mới.
+ * @param {HniDay} d @param {number} dayNum @returns {string} giờ nhận tiền cũ đã bỏ ("" nếu không đổi) */
+export function dropStaleMgrReceipt(d, dayNum) {
+  const rc = d && d.mgrReceipt;
+  if (!rc || !rc.ts || !rc.sig || rc.sig === getMgrReceiptSig(dayNum)) return "";
+  d.mgrReceipt = null;
+  return rc.time || "trước đó";
+}
 
 /** @param {number} dayNum */
 export function getMgrReceiptStatus(dayNum) {

@@ -18,6 +18,7 @@ import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
 import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, openPreLockGuardModal } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge } from "../core/merge-split.js";
+import { dropStaleMgrReceipt } from "../core/staff-day-status.js";
 
 /** @param {number} dayNum */
 export function confirmPreLockAndLockDay(dayNum) {
@@ -67,14 +68,16 @@ export function toggleDayLock(day, opts) {
     }
     emitSignal("undoPoint", (wasLocked ? "Mở khóa" : "Khóa") + ` Ngày ${dayN}`, `meta-${dayN}-locked`, dayN); // hoàn tác chỉ trả cờ khóa của đúng ngày, không đè số NV
     if (!wasLocked) { try { freezeAutoDebtMerge(dNow, calcDay(dayN)); } catch (e) { swallow(e, "04-data-mutations:506"); } }
+    const oldReceipt = wasLocked ? "" : dropStaleMgrReceipt(dNow, dayN);
     dNow.locked = !wasLocked;
     const warnNote = (!wasLocked && (o.preLockWarnCount || 0) > 0) ? ` (bỏ qua ${o.preLockWarnCount} cảnh báo kiểm tra sổ)` : "";
     addDayActivityLog(dayN, wasLocked ? "🔓 Mở khóa chỉnh sửa ngày đã chốt" : `🔒 Khóa sổ ngày${warnNote}`);
+    if (oldReceipt) addDayActivityLog(dayN, `📥 Bỏ mốc nhận tiền lúc ${oldReceipt} vì số đã đổi sau khi mở khóa`);
     if (!wasLocked) { try { auditLog("Khóa sổ ngày", `Ngày ${dayN}/${currentMonth}/${currentYear}${warnNote}`); } catch (e) { swallow(e, "04-data-mutations:510"); } } // V8.3.1 (mở khóa đã có nhật ký riêng)
     saveDB(`${targetMk}/day/${dayN}`);
     emitSignal("renderTabs");
     emitSignal("render");
-    showQuickToast(wasLocked ? `🔓 Đã mở khóa Ngày ${dayN}` : `🔒 Đã khóa sổ Ngày ${dayN}`);
+    showQuickToast(wasLocked ? `🔓 Đã mở khóa Ngày ${dayN}` : `🔒 Đã khóa sổ Ngày ${dayN}${oldReceipt ? " • Số đã đổi, chưa ghi nhận nhận tiền lại" : ""}`);
     if (wasLocked && o.reopenPreLockGuard) {
       try { openPreLockGuardModal(dayN, { inspectOnly: true }); } catch (e) { swallow(e, "04-data-mutations:516"); }
     }

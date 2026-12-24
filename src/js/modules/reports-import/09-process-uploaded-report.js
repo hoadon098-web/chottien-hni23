@@ -29,7 +29,7 @@ import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { ckUniqByRef, ensureCkClaimsArr, markSharedReportPulled } from "./00-reports-core-helpers.js";
 import { ckItemTxKey, ckUniqExclByRef, countCkDvTxDuplicates, dedupeCkDvReportItems, upsertCrmNote } from "../core/report-queries.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
-import { saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
+import { markDayUndoAfter, saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
 import { matchCcqPairs } from "./06-import-commit.js";
 import { openCardPickModal } from "./11-card-claims-p2.js";
 import { mergeCardPoolInto, openCkDvDetailModal } from "./11-card-claims.js";
@@ -222,6 +222,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
       if (!isStaffCloudAccount()) clearMgrTouchedStaffOverlays(targetMk, day, fixRes.changedSlots);
     }
     if (dedupeMutated || crmNoteUpdated) {
+      markDayUndoAfter(d);
       saveDB(mergeInv ? [`${targetMk}/day/${day}`, `${targetMk}/meta`] : `${targetMk}/day/${day}`);
       safeRenderApp();
     }
@@ -380,6 +381,7 @@ export async function commitCkDvBankReport(day, lines) {
   const canWriteCrmNote = !isStaffCloudAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode);
   const crmLine = canWriteCrmNote ? upsertCrmNote(d, crmItems) : "";
   if (crmLine) addDayActivityLog(day, `🏧 ${crmLine} (tự ghi vào Ghi chú cuối ca)`);
+  markDayUndoAfter(d);
   setLastUploadCommitOutcome("committed");
   saveDB(mergeInv ? [`${targetMk}/day/${day}`, `${targetMk}/meta`] : `${targetMk}/day/${day}`);
   emitSignal("render");

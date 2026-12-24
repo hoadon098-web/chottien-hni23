@@ -24,7 +24,8 @@ const TYPED_FILES = [
   "format-vn.js", "html-safety.js", "password-hash.js", "report-date.js", "report-staff-names.js", "report-text.js",
   "sync-conflicts.js", "sync-core.js", "sync-merge.js", "sync-merge-slices.js", "sync-slot-projection.js", "ckdv-merge-tokens.js",
   "day-note-summary.js", "day-has-data.js", "staff-full-name.js", "login-name.js", "version-compare.js", "card-claims.js",
-  "ckdv-sanitize.js", "report-bank-text.js", "sync-merge-ccq.js", "sync-merge-claims.js", "firebase-auth-error.js", "hd098-lines.js"
+  "ckdv-sanitize.js", "report-bank-text.js", "sync-merge-ccq.js", "sync-merge-claims.js", "firebase-auth-error.js", "hd098-lines.js",
+  "day-undo-scope.js"
 ];
 const tsc = path.join(HERE, "node_modules", ".bin", process.platform === "win32" ? "tsc.cmd" : "tsc");
 

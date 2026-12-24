@@ -84,7 +84,10 @@ export function getMgrTodoItems(dayNum) {
     const m = ensureMonth(); const d = m.days[dayNum];
     if (!d) return out;
     const locked = isDayLocked(dayNum);
-    const c = calcDay(dayNum);
+    // V25.1: ngày đã khóa vẫn nhắc việc còn sót, nút đổi thành mở khóa. Riêng việc NV chưa xác nhận / thiếu báo cáo
+    // chỉ nhắc khi máy tự khóa lúc 23h (Quản lý tự khóa thì đã thấy các việc này trong bảng kiểm tra).
+    const unlockAct = [{ lbl: "🔓 Mở khóa để xử lý", cls: "btn-amber", fn: `closeMgrTodoModal(); toggleDayLock(${dayNum})` }];
+    const showBasics = !locked || (Number(d.autoLocked) > 0 && !(d.mgrReceipt && d.mgrReceipt.ts));
     // 1. Khoản thẻ NV xin nhận
     const pend = getPendingCardClaimState(d);
     const pendList = pend.list || [];
@@ -98,13 +101,18 @@ export function getMgrTodoItems(dayNum) {
           { lbl: "Xem", cls: "btn-white", fn: `closeMgrTodoModal(); openCardPickModal(${dayNum}, true)` }
         ] });
     }
-    if (!locked) {
-      const unassignedPool = getCardPickItems(d).filter(x => x && x.poolOnly && !pend.byId[x.id]);
-      if (unassignedPool.length) {
-        out.push({ id: "cardpool", lv: "warn", ico: "💳", title: `${unassignedPool.length} khoản thẻ chưa gán vào bảng NV`,
-          sub: "Đã nạp từ báo cáo thẻ cuối ngày nhưng chưa gán cho nhân viên nào",
-          acts: [{ lbl: "Gán cho NV", cls: "btn-blue", fn: `closeMgrTodoModal(); openCardPickModal(${dayNum}, false, true)` }] });
-      }
+    const unassignedPool = getCardPickItems(d).filter(x => x && x.poolOnly && !pend.byId[x.id]);
+    if (unassignedPool.length) {
+      out.push({ id: "cardpool", lv: "warn", ico: "💳", title: `${unassignedPool.length} khoản thẻ chưa gán vào bảng NV`,
+        sub: "Đã nạp từ báo cáo thẻ cuối ngày nhưng chưa gán cho nhân viên nào",
+        acts: locked ? unlockAct : [{ lbl: "Gán cho NV", cls: "btn-blue", fn: `closeMgrTodoModal(); openCardPickModal(${dayNum}, false, true)` }] });
+    }
+    // 1b. V25.1: dòng chuyển chủ quyền không cấp SIM chưa gán
+    const ccq = (Array.isArray(d.bccsCcqItems) ? d.bccsCcqItems : []).filter(it => it && it.status === "pending");
+    if (ccq.length) {
+      out.push({ id: "ccq", lv: "warn", ico: "📡", title: `${ccq.length} dòng chuyển chủ quyền (CCQ) chưa gán NV`,
+        sub: `Tổng ${fmt(ccq.reduce((a, it) => a + (Math.round(Number(it.amount) || 0)), 0))}đ, chưa cộng vào DV 098 của ai`,
+        acts: locked ? unlockAct : [{ lbl: "Mở bảng CCQ", cls: "btn-blue", fn: `closeMgrTodoModal(); openBccsCcqModal(${dayNum})` }] });
     }
     // 2. CK DV: khoản 2 NV cùng chọn + dòng trùng mã giao dịch + lệch tổng
     const rep = d.ckDvReport && typeof d.ckDvReport === "object" ? d.ckDvReport : null;
@@ -126,21 +134,21 @@ export function getMgrTodoItems(dayNum) {
     // 3. NV chưa xác nhận / sửa số sau khi xác nhận
     const st = getMgrReceiptStatus(dayNum);
     const notCf = st.list.filter(x => !x.confirmed), changed = st.list.filter(x => x.changed);
-    if (!d.locked && notCf.length) out.push({ id: "nocf", lv: "warn", ico: "⏳", title: `${notCf.length}/${st.list.length} NV chưa xác nhận chốt tiền`, sub: notCf.map(x => x.name).join(", "),
-      acts: [{ lbl: `✓ QL xác nhận thay (${notCf.length})`, cls: "btn-green", fn: `mgrTodoConfirmForStaff(${dayNum})` }] });
-    if (!d.locked && changed.length) out.push({ id: "chg", lv: "warn", ico: "✏️", title: `${changed.length} NV sửa số sau khi xác nhận`, sub: changed.map(x => `${x.name} (XN ${x.cf?.time || ""})`).join(", "),
-      acts: [{ lbl: "✓ Chấp nhận số mới", cls: "btn-green", fn: `mgrTodoAcceptChanged(${dayNum})` }] });
+    if (showBasics && notCf.length) out.push({ id: "nocf", lv: "warn", ico: "⏳", title: `${notCf.length}/${st.list.length} NV chưa xác nhận chốt tiền`, sub: notCf.map(x => x.name).join(", "),
+      acts: locked ? unlockAct : [{ lbl: `✓ QL xác nhận thay (${notCf.length})`, cls: "btn-green", fn: `mgrTodoConfirmForStaff(${dayNum})` }] });
+    if (showBasics && changed.length) out.push({ id: "chg", lv: "warn", ico: "✏️", title: `${changed.length} NV sửa số sau khi xác nhận`, sub: changed.map(x => `${x.name} (XN ${x.cf?.time || ""})`).join(", "),
+      acts: locked ? unlockAct : [{ lbl: "✓ Chấp nhận số mới", cls: "btn-green", fn: `mgrTodoAcceptChanged(${dayNum})` }] });
     // 3b. V25.0: có đơn / khoản mới sau khi NV đã chốt
-    const late = locked ? [] : getLateSaleStaff(d, s => getDayStaffName(m, dayNum, s));
+    const late = getLateSaleStaff(d, s => getDayStaffName(m, dayNum, s));
     if (late.length) {
       const lbl = /** @type {Record<string, string>} */ ({ erp: "ERP", bccs: "BCCS2", card: "Thẻ" });
       out.push({ id: "latesale", lv: "err", ico: "🛒", title: `${late.length} NV có số mới sau khi đã chốt`, sub: late.map(x => `${x.name}: ${x.text}`).join(" • "),
-        acts: [...new Set(late.flatMap(x => x.types))].map(t => ({ lbl: `Đối soát BC ${lbl[t]} mới`, cls: "btn-blue", fn: `closeMgrTodoModal(); managerApplyLatestSharedReport(${dayNum},'${t}')` })) });
+        acts: locked ? unlockAct : [...new Set(late.flatMap(x => x.types))].map(t => ({ lbl: `Đối soát BC ${lbl[t]} mới`, cls: "btn-blue", fn: `closeMgrTodoModal(); managerApplyLatestSharedReport(${dayNum},'${t}')` })) });
     }
     // 4. NV lệch tiền mặt — V6.9: kèm lý do NV ghi + nút Duyệt lệch (đã duyệt thì không nhắc nữa)
     const diffs = st.list.filter(x => x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x));
     if (diffs.length) out.push({ id: "cash", lv: "err", ico: "💵", title: `${diffs.length} NV lệch tiền mặt chờ duyệt`,
-      sub: diffs.map(x => `${x.name}: ${fmtSigned(x.diff)}đ — ${x.cf && x.cf.reason ? "Lý do: " + x.cf.reason : (x.confirmed ? "chưa ghi lý do" : "chưa xác nhận")}`).join(" • "),
+      sub: diffs.map(x => `${x.name}: ${fmtSigned(x.diff)}đ — ${diffReasonText(x, x.confirmed ? "chưa ghi lý do" : "chưa xác nhận")}`).join(" • "),
       acts: [
         ...(!d.locked ? diffs.map(x => ({ lbl: `✓ Duyệt lệch ${x.name}`, cls: "btn-green", fn: `mgrTodoApproveDiff(${dayNum}, ${x.s})` })) : []),
         ...(!d.locked && diffs.length > 1 ? [{ lbl: `✓ Duyệt tất cả (${diffs.length})`, cls: "btn-green", fn: `mgrTodoApproveDiff(${dayNum}, -1)` }] : []),
@@ -149,10 +157,17 @@ export function getMgrTodoItems(dayNum) {
     // 5. Thiếu báo cáo
     const hasErp = (d.vals.erp || []).some(v => (Number(v) || 0) !== 0);
     const hasDv = (d.vals.dv098 || []).some(v => (Number(v) || 0) !== 0) || (d.vals.bank || []).some(v => (Number(v) || 0) !== 0);
-    if (!locked && st.list.length && (!hasErp || !hasDv)) out.push({ id: "rep", lv: "warn", ico: "📤", title: `Chưa nạp ${!hasErp && !hasDv ? "ERP & BCCS2" : (!hasErp ? "ERP" : "BCCS2")}`, sub: "Chọn nhiều file cùng lúc được",
-      acts: [{ lbl: "Chọn file", cls: "btn-blue", fn: `closeMgrTodoModal(); triggerSmartMultiUpload(${dayNum})` }] });
+    if (showBasics && st.list.length && (!hasErp || !hasDv)) out.push({ id: "rep", lv: "warn", ico: "📤", title: `Chưa nạp ${!hasErp && !hasDv ? "ERP & BCCS2" : (!hasErp ? "ERP" : "BCCS2")}`, sub: "Chọn nhiều file cùng lúc được",
+      acts: locked ? unlockAct : [{ lbl: "Chọn file", cls: "btn-blue", fn: `closeMgrTodoModal(); triggerSmartMultiUpload(${dayNum})` }] });
   } catch (e) { console.warn("V6.7 todo:", e); }
   return out;
+}
+/** Lý do lệch NV đã ghi. V25.1: số lệch đã khác lúc ghi lý do thì nói rõ là lý do cũ.
+ * @param {{ cf: HniStaffConfirm | null, diff: number }} x @param {string} none */
+function diffReasonText(x, none) {
+  if (!x.cf || !x.cf.reason) return none;
+  const old = Math.round(Number(x.cf.diff) || 0);
+  return old && old !== x.diff ? `Lý do cũ (lúc lệch ${fmtSigned(old)}đ): ${x.cf.reason}` : `Lý do: ${x.cf.reason}`;
 }
 /** @param {number} dayNum */
 export function markMgrTodoSeen(dayNum) {
@@ -206,7 +221,7 @@ export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
   const st = getMgrReceiptStatus(dayNum);
   const list0 = st.list.filter(x => x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x) && (slot < 0 || x.s === slot));
   if (!list0.length) return;
-  const lines = list0.map(x => `• ${x.name}: ${fmtSigned(x.diff)}đ — ${x.cf && x.cf.reason ? "Lý do: " + x.cf.reason : "(chưa ghi lý do)"}`).join("\n");
+  const lines = list0.map(x => `• ${x.name}: ${fmtSigned(x.diff)}đ — ${diffReasonText(x, "(chưa ghi lý do)")}`).join("\n");
   if (!noAsk && !(await uiConfirm(`DUYỆT CHÊNH LỆCH TIỀN MẶT — Ngày ${dayNum}/${currentMonth}\n\n${lines}\n\nQuản lý chấp nhận các khoản lệch này? (ghi vào nhật ký ngày)`))) return;
   if (getMonthKey() !== targetMk) return;
   const g2 = mgrTodoGuard(dayNum); if (!g2) return;
@@ -223,7 +238,7 @@ export async function mgrTodoApproveDiff(dayNum, slot, noAsk) {
     base.diff = x.diff; // luôn ghi số lệch ĐANG duyệt (trước đây giữ số lệch cũ nếu NV đã sửa số sau khi xác nhận)
     d.staffConfirms[x.s] = base;
     clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
-    addDayActivityLog(dayNum, `✓ QL duyệt lệch ${fmtSigned(x.diff)}đ của ${x.name} lúc ${time}${x.cf && x.cf.reason ? " (Lý do NV: " + x.cf.reason + ")" : ""}`);
+    addDayActivityLog(dayNum, `✓ QL duyệt lệch ${fmtSigned(x.diff)}đ của ${x.name} lúc ${time}${x.cf && x.cf.reason ? ` (NV ghi: ${diffReasonText(x, "")})` : ""}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã duyệt lệch tiền cho ${list.map(x => x.name).join(", ")}`);
 }
@@ -270,10 +285,11 @@ export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
   list.forEach(x => {
     const cf = { ...x.cf, sig: getStaffConfirmSig(c, x.s) };
     const nd = Math.round(Number(c.staffDiff[x.s]) || 0);
-    if (nd) {
-      cf.diff = nd;
-    } else {
-      delete cf.diff;
+    const oldReason = String(cf.reason || "");
+    const reasonStale = nd !== Math.round(Number(cf.diff) || 0);
+    if (nd) cf.diff = nd; else delete cf.diff;
+    // số lệch đã đổi thì lý do và lần duyệt cũ không còn đúng cho số mới
+    if (!nd || reasonStale) {
       delete cf.reason;
       delete cf.apTs;
       delete cf.apBy;
@@ -284,7 +300,7 @@ export async function mgrTodoAcceptChanged(dayNum, slot, noAsk) {
     }
     d.staffConfirms[x.s] = /** @type {HniStaffConfirm} */ (cf);
     clearCloudStaffSlotOverlay(targetMk, dayNum, x.s);
-    addDayActivityLog(dayNum, `✓ QL chấp nhận số mới của ${x.name} (sửa sau XN ${x.cf?.time || ""}) lúc ${time}`);
+    addDayActivityLog(dayNum, `✓ QL chấp nhận số mới của ${x.name} (sửa sau XN ${x.cf?.time || ""}) lúc ${time}${oldReason && !cf.reason ? ` • Bỏ lý do cũ: ${oldReason}` : ""}`);
   });
   mgrTodoAfter(dayNum, `✓ Đã chấp nhận số mới của ${list.length} NV`);
 }
@@ -323,8 +339,8 @@ export async function mgrTodoApproveAllCards(dayNum, noAsk) {
   mgrTodoAfter(dayNum, `✅ Đã duyệt ${doneCount} khoản thẻ`);
 }
 
-/** @param {number} dayNum @param {string} src */
-export function commitManagerReceiptSilent(dayNum, src) {
+/** @param {number} dayNum @param {string} src @param {number} [skipped] số việc còn sót Quản lý đã chọn bỏ qua */
+export function commitManagerReceiptSilent(dayNum, src, skipped = 0) {
   const { d, list, okCount } = getMgrReceiptStatus(dayNum);
   if (!d || d.locked) return false;
   const totalNop = list.reduce((a, x) => a + x.nop, 0);
@@ -335,7 +351,7 @@ export function commitManagerReceiptSilent(dayNum, src) {
   try { freezeAutoDebtMerge(d, calcDay(dayNum)); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:359"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
   d.locked = true;
   try { auditLog("Đã nhận tiền & khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:361"); } // V8.3.1
-  addDayActivityLog(dayNum, `📥 Quản lý ${src === "manual" ? "xác nhận" : "hoàn tất ngày —"} đã nhận tiền lúc ${time} (${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ) • 🔒 Khóa sổ`);
+  addDayActivityLog(dayNum, `📥 Quản lý ${src === "manual" ? "xác nhận" : "hoàn tất ngày —"} đã nhận tiền lúc ${time} (${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ) • 🔒 Khóa sổ${skipped ? ` (bỏ qua ${skipped} việc còn sót)` : ""}`);
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   try { emitSignal("dayClosed", dayNum, { trigger: "mgr_receipt" }); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:365"); }
   return time;

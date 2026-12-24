@@ -6,9 +6,9 @@ html body .mgr-rc-table tr.lv-ok td:nth-child(5) { color: #15803d; font-weight: 
 html body .mgr-rc-table td:last-child button { margin: 2px 0 2px 4px; }
 @media (max-width: 600px) {
   html body .mgr-rc-table thead { display: none; }
-  html body .mgr-rc-table, html body .mgr-rc-table tbody { display: block; }
-  html body .mgr-rc-table tr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px 8px; padding: 7px 4px; border-bottom: 1px solid #e2e8f0; }
-  html body .mgr-rc-table td { border: 0 !important; padding: 0 !important; text-align: left !important; font-size: 12.5px; }
+  html body .mgr-rc-table, html body .mgr-rc-table tbody { display: block; min-width: 0; }
+  html body .mgr-rc-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; padding: 7px 4px; border-bottom: 1px solid #e2e8f0; }
+  html body .mgr-rc-table td { border: 0 !important; padding: 0 !important; text-align: left !important; font-size: 12.5px; white-space: normal; }
   html body .mgr-rc-table td:first-child { grid-column: 1 / 3; }
   html body .mgr-rc-table td:nth-child(5) { grid-column: 3; grid-row: 1; text-align: right !important; font-size: 11.5px; white-space: normal; }
   html body .mgr-rc-table td:nth-child(2)::before { content: "Phải nộp "; color: #64748b; }

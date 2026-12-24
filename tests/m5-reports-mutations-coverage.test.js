@@ -546,7 +546,7 @@ test("M5-EDGE-REPORTS-FAB: 12-ckdv-claims error guards, 08-debt/split validation
     assert.equal(sb.$eval(`ensureMonth().days[${td}].staffConfirms[0]?.reason`), "Chênh lệch tiền lẻ");
     sb.closeStaffSlipModal();
 
-    // Manager FAB states: unlocked after receipt, locked after receipt, clean commit without 2-click arm
+    // Manager FAB states: unlocked after receipt, locked after receipt, 2-click arm khi còn việc sót
     sb.$eval(`{
       cloudUser = null; cloudServerRole = null; cloudStaffPinnedSlot = null;
       const d = ensureMonth().days[${td}];
@@ -564,6 +564,9 @@ test("M5-EDGE-REPORTS-FAB: 12-ckdv-claims error guards, 08-debt/split validation
     assert.ok(sb.document.getElementById("mgrReceiptFab").innerHTML.includes("Đã nhận tiền lúc"));
     sb.$eval(`ensureMonth().days[${td}].locked = false; ensureMonth().days[${td}].mgrReceipt = null;`);
     sb.openMgrReceiptModal(td);
+    // V25.1: còn thiếu báo cáo BCCS2 nên lần bấm đầu chỉ nhắc, lần thứ hai mới khóa
+    await sb.commitMgrReceiptFromModal(td);
+    assert.equal(sb.$eval(`ensureMonth().days[${td}].locked`), false);
     await sb.commitMgrReceiptFromModal(td);
     assert.equal(sb.$eval(`ensureMonth().days[${td}].locked`), true);
   });
