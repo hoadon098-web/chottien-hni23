@@ -286,11 +286,12 @@ def t5_06(h: HNI23Harness) -> None:
         staff.page.locator("#fcpNew").fill("Abc1234")
         staff.page.locator("#fcpNew2").fill("Abc1234")
         save_btn.click()
-        assert "tối thiểu 8" in staff.page.locator("#fcpErr").inner_text()
+        # V25.2: phần lưu mật khẩu nằm ở khối tải lười, lời báo lỗi có thể hiện sau vài mili giây
+        staff.page.locator("#fcpErr:has-text('tối thiểu 8')").wait_for(state="visible", timeout=3000)
         staff.page.locator("#fcpNew").fill("CaNhan2026")
         staff.page.locator("#fcpNew2").fill("CaNhan2027")
         save_btn.click()
-        assert "không khớp" in staff.page.locator("#fcpErr").inner_text()
+        staff.page.locator("#fcpErr:has-text('không khớp')").wait_for(state="visible", timeout=3000)
         assert ns.get_tree(f"stores/HNI23/mustChangePw/{staff_uid}") is True
         staff.page.locator("#fcpNew2").fill("CaNhan2026")
         save_btn.click()
