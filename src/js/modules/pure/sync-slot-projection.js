@@ -176,12 +176,12 @@ export function sanitizeCkTaken(raw) {
   for (let s = 0; s <= 8; s++) if (Array.isArray(src[s])) out[s] = sanitizeCkClaimList(src[s]);
   return Object.keys(out).length ? out : null;
 }
-/** @param {unknown} dayRaw @param {Iterable<number>} slots @returns {Record<string, string[]>} */
+/** @param {unknown} dayRaw @param {unknown} slots @returns {Record<string, string[]>} */
 export function pickCkTaken(dayRaw, slots) {
   const claims = /** @type {HniDay | null} */ (dayRaw)?.ckClaims;
   /** @type {Record<string, string[]>} */
   const out = {};
-  Array.from(slots).sort().forEach(s => { out[s] = sanitizeCkClaimList(claims?.[s]); });
+  Array.from(toSlotSet(slots)).sort().forEach(s => { out[s] = sanitizeCkClaimList(claims?.[s]); });
   return out;
 }
 // Phần dùng chung không kể "ckTaken", để so với lát cắt lấy từ ngày trên máy.
