@@ -107,6 +107,8 @@ export async function regionIssueTempCodeInner(uid) {
     up[`mustChangePw/${newUid}`] = true;
     up[`roles/${uid}`] = null;
     up[`roleNames/${uid}`] = null;
+    up[`lastLogin/${uid}`] = null;
+    up[`mustChangePw/${uid}`] = null;
     up[`kick/${uid}`] = TS;
     await base.update(up);
     createdUser = null;

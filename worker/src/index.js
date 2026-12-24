@@ -28,6 +28,7 @@ import { classifyAppCheckResult, loadAppCheckSummary, recordAppCheckOutcome } fr
 import { TG_WEBHOOK_PREFIX } from "./09-telegram-texts.js";
 import { handleTelegramWebhook, handleTelegramWebhookSetup } from "./10-telegram-bot-p2.js";
 import { runScheduledBackup } from "./11-backup-r2.js";
+import { runScheduledCleanup } from "./16-cron-cleanup.js";
 import { runScheduledBackupWatch } from "./15-cron-backup-watch.js";
 import { clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
 import { verifyAppCheckIfEnabled } from "./12-auth-appcheck-p2.js";
@@ -53,6 +54,7 @@ export { handleTelegramWebhook } from "./10-telegram-bot-p2.js";
 export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes } from "./11-backup-r2.js";
 export { buildBackupDrillText, verifyBackupRestorable } from "./11b-backup-drill.js";
 export { buildBackupMissedText, runScheduledBackupWatch } from "./15-cron-backup-watch.js";
+export { runScheduledCleanup } from "./16-cron-cleanup.js";
 export { ALIAS_KEY_RE, clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
 export { verifyAppCheckIfEnabled } from "./12-auth-appcheck-p2.js";
 
@@ -232,7 +234,8 @@ export default {
       runTask("eod", () => runScheduledEod(event, env)),
       runTask("backup", () => runScheduledBackup(event, env)),
       runTask("error_digest", () => runScheduledClientErrorDigest(event, env)),
-      runTask("backup_watch", () => runScheduledBackupWatch(event, env))
+      runTask("backup_watch", () => runScheduledBackupWatch(event, env)),
+      runTask("cleanup", () => runScheduledCleanup(event, env))
     ]);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(promise);
     return promise;

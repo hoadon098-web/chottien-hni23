@@ -362,10 +362,18 @@ export async function regionRevokeRole(uid) {
   if (!(await uiConfirm(`THU QUYỀN tài khoản ${who}?\nNgười này sẽ không mở được số liệu cửa hàng nữa.`))) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
-    await needDb().ref(`stores/${storeId}/roles/${uid}`).remove();
-    try { await needDb().ref(`stores/${storeId}/roleNames/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:323"); }
-    try { await needDb().ref(`stores/${storeId}/staffSlots/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:324"); }
-    try { await needDb().ref(`stores/${storeId}/lastLogin/${uid}`).remove(); } catch (e) { swallow(e, "05b-admin-roles-ui:325"); }
+    // V25.3: xóa một lượt mọi thông tin còn sót, kể cả tên tra cứu đăng nhập và cờ bắt đổi mật khẩu.
+    // Giữ lại dấu đăng xuất (kick) để phiên đăng nhập cũ không sống lại nếu sau này tài khoản được cấp quyền lại.
+    const base = needDb().ref(`stores/${storeId}`);
+    /** @type {Record<string, unknown>} */
+    const up = {};
+    ["roles", "roleNames", "staffSlots", "lastLogin", "mustChangePw"].forEach(b => { up[`${b}/${uid}`] = null; });
+    try {
+      const [last, aliases] = (await Promise.all([`lastLogin/${uid}/by`, "loginAlias"].map(p => base.child(p).once("value")))).map(sn => sn.val());
+      const email = String(last || "").toLowerCase();
+      if (email) Object.keys(aliases || {}).forEach(k => { if (String(aliases[k].email || "").toLowerCase() === email) up[`loginAlias/${k}`] = null; });
+    } catch (e) { swallow(e, "05b-admin-roles-ui:revoke"); } // không đọc được tên tra cứu thì vẫn phải thu quyền
+    await base.update(up);
     showQuickToast("✅ Đã thu quyền");
     try { auditLog("Thu quyền", who); } catch (e) { swallow(e, "05b-admin-roles-ui:327"); }
   } catch (err) { uiAlert("✖ Firebase không cho thu quyền: " + (err && err.message ? err.message : err)); }

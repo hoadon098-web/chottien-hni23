@@ -198,6 +198,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (Quản lý ph
    - Từ `V25.2`: máy của tài khoản đó còn số chưa gửi thì app nhắc trước khi tạm khóa / đăng xuất / cấp mã tạm. Số nhân viên nhập mà chưa gửi được giữ trên máy đó 14 ngày; đăng nhập lại đúng tài khoản thì app hỏi *Đưa lại vào bảng*. Đổi quyền không tự mở khóa tài khoản đang tạm khóa.
 4. **Giám sát, Khôi phục & Pipeline CI/CD:**
    - **`📜 Nhật ký thao tác`**, **`🗂 Sao lưu Cloud 7 ngày`**, **`Xóa dữ liệu tháng`**.
+   - Từ `V25.3`: nhật ký thao tác giữ 12 tháng, dòng cũ hơn tự xóa lúc 04:00 sáng. **`Thu quyền`** xóa luôn tên tra cứu đăng nhập; muốn dùng lại tài khoản thì cấp quyền lại theo UID, không đăng nhập được bằng tên cũ thì bấm **`🎲 Mã tạm`**.
    - **`Tải bộ file đưa lên Web (web + app)`** & **`📋 Copy Rules Firebase`** (bao gồm các nhánh mới `notifySecrets`, `notifyQueue`, `notifySent`).
    - **Tự động Build + Test + Deploy:** Kỹ thuật viên/Admin có thể chạy `python3 scripts/pipeline.py --e2e-smoke --package` tại local hoặc dùng GitHub Actions (`.github/workflows/ci-deploy.yml`) để tự kiểm tra Unit Test + Playwright E2E, đóng gói và deploy lên Cloudflare Workers Assets / Cloudflare Worker / Netlify.
 

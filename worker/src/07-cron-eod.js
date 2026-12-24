@@ -225,17 +225,16 @@ export async function loadCronDayData(env, accessToken, storeId, mk, day, deps) 
     if (!/\/notifySecrets$/.test(path)) dataReadErrors++;
     return null;
   });
-  const [rawDay, rawDayStaff, rawMeta, rawStaff, secCfg] = await Promise.all([
+  const [rawDay, rawDayStaff, rawMeta, secCfg] = await Promise.all([
     safeRead(`stores/${storeId}/months/${mk}/days/${day}`),
     safeRead(`stores/${storeId}/months/${mk}/dayStaff/${day}`),
     safeRead(`stores/${storeId}/months/${mk}/meta`),
-    safeRead(`stores/${storeId}/months/${mk}/staff`),
     safeRead(`stores/${storeId}/notifySecrets`)
   ]);
 
   const dayObj = mergeCronDay(rawDay, rawDayStaff);
   const metaObj = unwrapRtdbPayload(rawMeta) || {};
-  const monthStaff = Array.isArray(metaObj.staff) ? metaObj.staff : (Array.isArray(rawStaff) ? rawStaff : []);
+  const monthStaff = Array.isArray(metaObj.staff) ? metaObj.staff : [];
   return { dayObj, monthStaff, secCfg, readError: readErrors.length ? readErrors.join("; ") : "", dataReadError: dataReadErrors > 0 };
 }
 
