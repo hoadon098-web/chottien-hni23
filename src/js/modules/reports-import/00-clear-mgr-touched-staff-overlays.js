@@ -14,12 +14,12 @@ export function renderSharedPullButton(dayNum, disAttr) {
   if (!isStaffCloudAccount()) return "";
   const slot = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);
   if (slot < 0) return "";
-  // V25.0: ngày chỉ xem (đã khóa sổ / ngày cũ / quá 23h) thì không nhắc lấy hay nạp báo cáo nữa
-  if (["day_locked", "past_too_old", "future", "after_cutoff"].includes(getStaffEditBlockReason(dayNum)?.code || "")) return "";
   const any = getSharedReportsForDay(dayNum);
   if (!any.length) return "";
   const all = any.filter(x => isSharedReportFresh(x.rep));
   if (!all.length) {
+    // V25.0: ngày chỉ xem (đã khóa sổ / ngày cũ / quá 23h) thì không nhắc nạp báo cáo mới nữa
+    if (["day_locked", "past_too_old", "future", "after_cutoff"].includes(getStaffEditBlockReason(dayNum)?.code || "")) return "";
     return `<span class="shared-pull-stale" title="Báo cáo chung đã quá 15 phút — hãy nạp file báo cáo mới">⏱ Báo cáo chung đã cũ (${escXml(sharedReportsSummaryText(any))}) — nạp báo cáo mới</span>`;
   }
   const fresh = getUnpulledSharedReports(dayNum, slot);
