@@ -134,5 +134,6 @@ interface WorkerEnv {
   ZALO_WEBHOOK_URL?: string;
   ZALO_WEBHOOK_SECRET?: string;
   // R2 Binding
+  R2_BACKUP_EXPECTED?: string;
   BACKUP_BUCKET?: R2Bucket;
 }

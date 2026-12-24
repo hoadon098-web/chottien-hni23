@@ -1,3 +1,4 @@
+// @chunk admin
 // Xóa dữ liệu 1 ngày hoặc 1 Nhân viên (hộp thoại, xem trước, thực hiện).
 import { emitSignal } from "../core/signals.js";
 import { clearCloudStaffSlotOverlay, markDayForceOverwriteForCloud } from "../core/cloud-marks.js";

@@ -410,37 +410,36 @@ class MockRTDBNamespace:
         if not sub:
             return False, "PERMISSION_DENIED"
         branch = sub[0]
+        # V24.5: phiên đã bị "Đăng xuất mọi máy" chỉ còn đọc được nhánh của chính mình trong roles / staffSlots / mustChangePw / kick
+        is_kicked = bool(auth_user) and self._is_kicked(
+            sid, uid, auth_user.get("auth_time_ms"), bool(auth_user.get("malformed_auth", False))
+        )
         if branch == "loginAlias":
             # V23.1: chỉ Admin (region) đọc thẳng; đăng nhập tra khóa qua Gateway
-            if role == "region":
+            if role == "region" and not is_kicked:
                 return True, ""
             return False, "PERMISSION_DENIED"
         if not uid:
             return False, "PERMISSION_DENIED"
         if branch == "roles":
-            if role == "region":
+            if role == "region" and not is_kicked:
                 return True, ""
             if len(sub) >= 2 and sub[1] == uid:
                 return True, ""
             return False, "PERMISSION_DENIED"
         if branch == "roleNames":
-            return (role == "region", "PERMISSION_DENIED")
+            return (role == "region" and not is_kicked, "PERMISSION_DENIED")
         if branch == "staffSlots":
-            if role == "region":
+            if role == "region" and not is_kicked:
                 return True, ""
-            if len(sub) >= 2 and (sub[1] == uid or role == "manager"):
+            if len(sub) >= 2 and (sub[1] == uid or (role == "manager" and not is_kicked)):
                 return True, ""
             return False, "PERMISSION_DENIED"
         if branch in ("mustChangePw", "kick"):
             return (len(sub) >= 2 and sub[1] == uid, "PERMISSION_DENIED")
 
         # Tất cả nhánh dữ liệu cửa hàng bắt buộc chưa bị kick (auth_time * 1000 >= kick)
-        if self._is_kicked(
-            sid,
-            uid,
-            auth_user.get("auth_time_ms") if auth_user else None,
-            bool(auth_user.get("malformed_auth", False)) if auth_user else False,
-        ):
+        if is_kicked:
             return False, "PERMISSION_DENIED"
 
         if branch == "backups":
@@ -520,6 +519,10 @@ class MockRTDBNamespace:
         if not role:
             return False, "PERMISSION_DENIED"
 
+        # V24.5: chỉ còn việc tự xóa cờ đổi mật khẩu của chính mình là không xét kick
+        if is_kicked and not (branch == "mustChangePw" and len(sub) == 2 and sub[1] == uid and new_val is None):
+            return False, "PERMISSION_DENIED"
+
         if branch == "roles" and len(sub) == 2:
             target_uid = sub[1]
             cur_val = _get_at(self.tree, parts)
@@ -552,10 +555,6 @@ class MockRTDBNamespace:
             if new_val is not None and (not _is_num(new_val) or new_val > now_ms):
                 return False, "PERMISSION_DENIED"
             return True, ""
-
-        # Mọi nhánh bên dưới (kể cả loginAlias theo M3) đều bắt buộc chưa bị kick
-        if is_kicked:
-            return False, "PERMISSION_DENIED"
 
         if branch == "loginAlias" and len(sub) == 2:
             if role != "region":

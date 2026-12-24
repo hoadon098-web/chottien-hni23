@@ -1600,6 +1600,29 @@ describe("Worker Gateway — nhắc chốt tiền 21:30 & sao lưu R2 (V12.4)", 
     assert.equal(missedMsgs(mock).length, 2);
   });
 
+  it("V24.5 canh sao lưu đêm: Gateway mất kết nối kho R2 thì nhắn 1 lần/ngày; chủ động tắt sao lưu thì không", async () => {
+    const db = remindStore();
+    db.stores.hni23.securityPublic = { payload: JSON.stringify({ gatewayCfg: { notifySchedVer: 2, notifyEnabled: true, tgChatId: "-100555", storeName: "HNI23" } }) };
+    db.stores.hni23.notifySecrets = { tgBotToken: "bot_tg", tgChatId: "-100555" };
+    const mock = createMockBackend(db);
+    const msgs = () => mock.tgCalls.filter(c => c.url.endsWith("/sendMessage") && c.body.text.includes("SAO LƯU ĐÊM"));
+    const run = (flag, hhmm, date) => gw.runScheduledBackupWatch(null, { ...env(), R2_BACKUP_EXPECTED: flag }, { fetch: mock.mockFetch, now: () => vnMs(hhmm, date) });
+
+    assert.equal((await run("false", "07:00", "2026-12-08")).skipped, "NO_BUCKET");
+    assert.equal((await run("true", "06:45", "2026-12-08")).skipped, "OUTSIDE_WINDOW");
+    assert.equal(msgs().length, 0);
+
+    const r = await run("true", "07:00", "2026-12-08");
+    assert.equal(r.ok, false);
+    assert.equal(r.processed[0].alerted, true);
+    assert.equal(msgs().length, 1);
+    assert.ok(msgs()[0].body.text.includes("không còn nối với kho sao lưu R2") && !msgs()[0].body.text.includes("chạy bù"), msgs()[0].body.text);
+    await run("true", "07:15", "2026-12-08");
+    assert.equal(msgs().length, 1);
+    await run("true", "07:00", "2026-12-09");
+    assert.equal(msgs().length, 2);
+  });
+
   it("Lỗi sao lưu 1 cửa hàng không chặn cửa hàng khác; BACKUP_HOUR_VN đổi được giờ", async () => {
     const mock = createMockBackend({ stores: { hni23: { a: 1 }, hni24: { b: 2 } } });
     const bucket = makeBucket();

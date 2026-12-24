@@ -30,28 +30,28 @@
     "stores": {
       "$storeId": {
         "roles": {
-          ".read": "auth != null && {{isRegion}}",
+          ".read": "{{authRegion}}",
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
-            ".write": "auth != null && {{isRegion}} && $uid !== auth.uid && data.val() !== 'region' && (!newData.exists() || newData.val() === 'manager' || newData.val() === 'staff' || newData.val() === 'off:manager' || newData.val() === 'off:staff')"
+            ".write": "{{authRegion}} && $uid !== auth.uid && data.val() !== 'region' && (!newData.exists() || newData.val() === 'manager' || newData.val() === 'staff' || newData.val() === 'off:manager' || newData.val() === 'off:staff')"
           }
         },
         "roleNames": {
-          ".read": "auth != null && {{isRegion}}",
+          ".read": "{{authRegion}}",
           "$uid": {
-            ".write": "auth != null && {{isRegion}} && $uid !== auth.uid",
+            ".write": "{{authRegion}} && $uid !== auth.uid",
             ".validate": "newData.isString() && newData.val().length <= 120"
           }
         },
         "staffSlots": {
-          ".read": "auth != null && {{isRegion}}",
+          ".read": "{{authRegion}}",
           "$uid": {
-            ".read": "auth != null && (auth.uid === $uid || {{isManager}} || {{isRegion}})",
-            ".write": "auth != null && {{isRegion}} && (!newData.exists() || newData.val() === '*' || (newData.isString() && newData.val().matches(/^[0-8]$/)))"
+            ".read": "auth != null && (auth.uid === $uid || ({{notKicked}} && {{isMgrOrRegion}}))",
+            ".write": "{{authRegion}} && (!newData.exists() || newData.val() === '*' || (newData.isString() && newData.val().matches(/^[0-8]$/)))"
           }
         },
         "loginAlias": {
-          ".read": "auth != null && {{isRegion}}",
+          ".read": "{{authRegion}}",
           "$alias": {
             ".write": "{{authed}} && ({{isRegion}} || ($alias.matches(/^p_[0-9a-f]{40}$/) && newData.exists() && newData.child('email').val() === auth.token.email && (!data.exists() || data.child('email').val() === auth.token.email)) || (!newData.exists() && data.exists() && data.child('email').val() === auth.token.email))",
             ".validate": "$alias.matches(/^(p_[0-9a-f]{40}|h_[0-9a-f]{32}|[a-z0-9,_-]{3,30})$/) && newData.hasChildren(['email','at']) && newData.child('email').isString() && newData.child('email').val().length <= 80 && newData.child('email').val().matches(/^[a-z0-9._-]+@hni23[.]local$/) && newData.child('at').isNumber() && newData.child('at').val() <= now + 5000"
@@ -60,14 +60,14 @@
         "mustChangePw": {
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
-            ".write": "(auth != null && {{isRegion}}) || (auth != null && auth.uid === $uid && !newData.exists())",
+            ".write": "({{authRegion}}) || (auth != null && auth.uid === $uid && !newData.exists())",
             ".validate": "newData.val() === true"
           }
         },
         "kick": {
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
-            ".write": "auth != null && {{isRegion}} && $uid !== auth.uid",
+            ".write": "{{authRegion}} && $uid !== auth.uid",
             ".validate": "newData.isNumber() && newData.val() <= now"
           }
         },

@@ -234,6 +234,7 @@ jobs:
           fi
           # Sao lưu Firebase hằng đêm lên R2. V23.4: bật sẵn (trước phải đặt biến R2_BACKUP = true nên sao lưu chưa từng chạy);
           # muốn tắt thì đặt R2_BACKUP = false. Tài khoản chưa bật R2 / token thiếu quyền thì vẫn deploy Gateway, chỉ cảnh báo.
+          if [ "${{ vars.R2_BACKUP }}" = "false" ]; then sed -i 's/^R2_BACKUP_EXPECTED = .*/R2_BACKUP_EXPECTED = "false"/' wrangler.toml; fi
           cp wrangler.toml /tmp/wrangler.no-r2.toml
           if [ "${{ vars.R2_BACKUP }}" != "false" ]; then
             BUCKET="${{ vars.R2_BACKUP_BUCKET || 'hni23-backup' }}"

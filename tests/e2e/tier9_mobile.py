@@ -411,7 +411,18 @@ def _ux_check(s, label: str, touch: bool) -> list[str]:
     s.page.wait_for_timeout(300)
     _wait_ui_polish_settled(s, timeout_ms=12000)
     _raf_settle(s)
-    r = s.page.evaluate(UX_JS, touch)
+    # App vẽ lại trang rồi 09-ui-polish.js chỉnh chữ / biểu tượng ở khung hình kế tiếp (trước khi hiện ra màn hình). Phép đo
+    # có thể chen vào đúng giữa hai bước đó khi Cloud vừa đẩy số về, nên đo lại ở vài khung hình sau: lỗi thật thì khung nào cũng còn.
+    r = s.page.evaluate("""async (touch) => {
+      const measure = """ + UX_JS + """;
+      const bad = r => r.small.length || r.smallFont.length || r.tiny.length || r.emoji.length || r.noName.length || r.hscroll > 1;
+      let r = measure(touch);
+      for (let i = 0; i < 10 && bad(r); i++) {
+        await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        r = measure(touch);
+      }
+      return r;
+    }""", touch)
     errs = []
     names = {"small": "nút/ô nhập nhỏ hơn chuẩn (" + ("44px cảm ứng" if touch else "32px nút, 24px ô nhập") + ", ô chọn 24px)",
              "smallFont": "ô nhập chữ < 16px (iPhone tự phóng to)", "tiny": "chữ < 12px",

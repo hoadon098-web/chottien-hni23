@@ -1499,7 +1499,7 @@ def t10_f35_t1_05(h: HNI23Harness) -> None:
 
 
 def t10_f35_t2_01(h: HNI23Harness) -> None:
-    # Missing/malformed auth_time & future kick & roleNames vs backups kick exemptions
+    # Missing/malformed auth_time & future kick; V24.5: Admin đã bị đăng xuất cũng không còn đọc được roleNames
     ns = h.server.create_ns("t10_f35_t2_01")
     uids = _seed_cloud_roles(ns, staff_slot="4")
     staff_uid = uids["staff_uid"]
@@ -1545,7 +1545,7 @@ def t10_f35_t2_01(h: HNI23Harness) -> None:
     )
     assert code_fut == 403, f"Future kick must still deny: {code_fut}"
 
-    # Kicked admin: roleNames remains readable (exempt), backups MUST be denied (403)
+    # V24.5: Admin bị đăng xuất — roleNames và backups đều bị chặn (403), không sửa được quyền người khác
     ns.seed_tree(f"stores/HNI23/kick/{admin_uid}", now_ms + 60000)
     old_admin_jwt = _make_mock_jwt(admin_uid, "admin@hni23.vn", int(now_ms // 1000))
     c_rn, _ = _http_post_json(
@@ -1558,7 +1558,12 @@ def t10_f35_t2_01(h: HNI23Harness) -> None:
         {"path": "stores/HNI23/backups"},
         headers={"Authorization": f"Bearer {old_admin_jwt}", "X-Mock-Uid": admin_uid},
     )
-    assert c_rn == 200 and c_bk == 403, (c_rn, c_bk)
+    c_role, _ = _http_post_json(
+        f"{h.server.base_url}/__mock_rtdb__/{ns.ns}/db/set",
+        {"path": f"stores/HNI23/roles/{staff_uid}", "val": "manager"},
+        headers={"Authorization": f"Bearer {old_admin_jwt}", "X-Mock-Uid": admin_uid},
+    )
+    assert c_rn == 403 and c_bk == 403 and c_role == 403, (c_rn, c_bk, c_role)
     h.server.drop_ns(ns.ns)
 
 
@@ -2497,7 +2502,7 @@ def get_checks() -> list[CheckTuple]:
         ("T10-F35-T1-03", "F35+V195", "Optional App Check disabled skips firebase-app-check-compat.js & logs in cleanly", t10_f35_t1_03),
         ("T10-F35-T1-04", "F35+V195", "Optional App Check enabled loads SDK & attaches valid X-Firebase-AppCheck header", t10_f35_t1_04),
         ("T10-F35-T1-05", "F35+V195", "Worker POST /api/auth/resolve-alias proxy resolves temp-code login cleanly", t10_f35_t1_05),
-        ("T10-F35-T2-01", "F35+F24+V195", "Missing/malformed JWT auth_time, future kick, and roleNames vs backups kick exemptions", t10_f35_t2_01),
+        ("T10-F35-T2-01", "F35+F24+V195", "Missing/malformed JWT auth_time, future kick, and kicked admin denied on roleNames, backups & roles", t10_f35_t2_01),
         ("T10-F35-T2-02", "F35+F24+V195", "audit, kick, dayPublic, daySlots, dayStaff, loginAlias RTDB validation boundaries", t10_f35_t2_02),
         ("T10-F35-T2-03", "F35+F24+V195", "Mock Gateway /api/auth/resolve-alias rate-limit, invalid key & App Check boundaries", t10_f35_t2_03),
         ("T10-F35-T2-04", "F35+V195", "Temp-code login on file:// standalone reports missing Gateway; full email still works", t10_f35_t2_04),
