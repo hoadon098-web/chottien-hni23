@@ -19,11 +19,12 @@ import { firebaseSdk, needSdk } from "../core/app-globals.js";
  * @param {string | number} dk
  * @param {string} payloadStr
  * @param {string} reason
+ * @param {number[]} [slotsOpt] cột của số gửi kèm (mặc định: các cột tài khoản này đang được ghi)
  */
-export function sendLateSubmitToCloud(mk, dk, payloadStr, reason) {
+export function sendLateSubmitToCloud(mk, dk, payloadStr, reason, slotsOpt) {
   if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return;
   if (!isRealStaffAccount()) return;
-  const writerSlots = getStaffWriterSlots(mk, dk);
+  const writerSlots = slotsOpt || getStaffWriterSlots(mk, dk);
   if (!writerSlots.length) return;
   let sigBase = "";
   try {

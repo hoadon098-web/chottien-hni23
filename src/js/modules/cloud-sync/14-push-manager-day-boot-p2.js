@@ -14,6 +14,7 @@ import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { loginGatewayBase, stopAccountWatchers } from "../session/02-roles-login-session.js";
 import { clearStaffPendingSlots } from "../core/staff-pending.js";
+import { stashIfSessionDropped } from "../core/staff-rescue.js";
 import { clearAllowPayloadMatchSelfDeletes } from "./01-cloud-config-core.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getFirebaseAppCheckToken } from "./02-firebase-sdk-session.js";
@@ -340,6 +341,7 @@ export function attachCloudAuthStateListener(onFirstAuth) {
   }
   let bootDone = false;
   setFbAuthUnsubscribe(fbAuth.onAuthStateChanged(async (user) => {
+    if (!user) stashIfSessionDropped();
     setCloudUser(user || null);
     /** @param {boolean | null} ok */
     const notifyBoot = (ok) => {

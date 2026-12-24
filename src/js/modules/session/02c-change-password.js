@@ -16,8 +16,9 @@ import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { clearSessionLoginPwForAlias, refreshOwnLoginAliasAfterPwChange } from "./02-roles-login-session.js";
-import { fbAuth, fbDb, needAuthUser } from "../state/cloud-sync.js";
-import { acctLoginTimeMs, cloudUser, managerPreviewStaffMode, needUser, setAcctLoginTimeMs } from "../state/session.js";
+import { mustEl } from "../core/dom.js";
+import { fbAuth, fbDb, needAuthUser, needDb } from "../state/cloud-sync.js";
+import { acctLoginTimeMs, cloudUser, managerPreviewStaffMode, needUser, sessionLoginPwForAlias, setAcctLoginTimeMs } from "../state/session.js";
 
 export function openCloudChangePwModal() {
   if ((typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())
@@ -211,5 +212,37 @@ export async function submitCloudChangePw() {
     } else {
       err.textContent = "✖ Không đổi được mật khẩu: " + (e && e.message ? e.message : String(e));
     }
+  }
+}
+
+// Vừa đăng nhập thì so thẳng; đã F5 (không còn giữ mật khẩu trong bộ nhớ) thì hỏi Firebase xem mật khẩu gõ vào có phải mật khẩu hiện tại không.
+/** @param {string} pw @param {string} oldPw */
+async function isSameAsCurrentPw(pw, oldPw) {
+  if (oldPw) return pw === oldPw;
+  const u = needAuthUser(), prov = firebaseSdk()?.auth?.EmailAuthProvider;
+  if (!prov || typeof u.reauthenticateWithCredential !== "function") return false;
+  try { await u.reauthenticateWithCredential(prov.credential(u.email || "", pw)); return true; } catch { return false; }
+}
+export async function submitForceChangePw() {
+  const a = document.getElementById("fcpNew")?.value || "";
+  const b = document.getElementById("fcpNew2")?.value || "";
+  const err = mustEl("fcpErr");
+  if (a.length < MIN_CLOUD_PW_LEN) { err.textContent = `Mật khẩu tối thiểu ${MIN_CLOUD_PW_LEN} ký tự.`; return; }
+  if (a !== b) { err.textContent = "Hai lần nhập không khớp."; return; }
+  err.textContent = "⏳ Đang lưu...";
+  try {
+    const oldPw = sessionLoginPwForAlias;
+    if (await isSameAsCurrentPw(a, oldPw)) { err.textContent = "Mật khẩu mới phải KHÁC mật khẩu tạm vừa dùng để đăng nhập."; return; }
+    await needAuthUser().updatePassword(a);
+    await refreshOwnLoginAliasAfterPwChange(a, oldPw);
+    clearSessionLoginPwForAlias();
+    const storeId = getCloudStoreId(getSavedCloudConfig());
+    await needDb().ref(`stores/${storeId}/mustChangePw/${needUser().uid}`).remove();
+    try { auditLog("Đổi mật khẩu sau mã tạm", displayLoginName(needUser().email)); } catch (e) { swallow(e, "02-roles-login-session:404"); }
+    const m = document.getElementById("forceChangePwModal");
+    if (m) m.classList.remove("open");
+    uiAlert("✅ Đã đặt mật khẩu mới. Lần sau đăng nhập bằng mật khẩu này.");
+  } catch (e2) {
+    err.textContent = "✖ Không lưu được: " + (e2 && e2.message ? e2.message : e2);
   }
 }

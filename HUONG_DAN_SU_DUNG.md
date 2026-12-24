@@ -186,7 +186,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 
 ## IV. Hướng dẫn dành riêng cho ADMIN (`region`)
 
-Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu cầu xác thực Mật khẩu Nhân sự khi vào cấu hình):
+Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (Quản lý phải nhập Mật khẩu Nhân sự khi vào cấu hình, Admin mở thẳng):
 1. **Cài đặt `⚡ Cloud Gateway & Thông báo tự động` (`#gatewayNotifyCard`):**
    - Dán URL **Cloudflare Worker** đã deploy (`https://hni23-gateway.<subdomain>.workers.dev` — xem cách cài qua trình duyệt không cần dòng lệnh tại `worker/README.md`) rồi bấm **`🔍 Kiểm tra Gateway`** để xác nhận Service Account & các kênh đã sẵn sàng.
    - Bật/tắt các công tắc thông báo chốt ca NV, tổng kết khi khóa sổ, hoặc **Worker Cron cuối ngày theo giờ Việt Nam (`UTC+7`, mặc định `22:30`)** để tự tổng kết kể cả khi tắt hết máy tính.
@@ -195,6 +195,7 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (luôn yêu c�
    - Nhập **Tên đăng nhập** (ví dụ `nv.lan`), **Mật khẩu (≥ 8 ký tự)**, **Họ tên**, chọn quyền (`👤 Nhân viên` / `👑 Quản lý`), loại TK NV (`🌐 Máy chung` hoặc `📌 Cá nhân — STT 1..9`), tích/bỏ **`Bắt buộc đổi mật khẩu ở lần đăng nhập đầu`** rồi bấm **`🆕 Tạo & cấp quyền`**. Nếu đã gắn **Cloud Gateway**, hệ thống tạo tài khoản trực tiếp ngay cả khi Firebase Console đang tắt self sign-up (`Enable create (sign-up)` = OFF).
    - Khi nhân sự quên mật khẩu: ngay tại danh sách tài khoản (`#regionRolesList`), bấm **`🔑 Đặt lại MK`** để nhập hoặc bấm **`🎲 Tạo ngẫu nhiên`** đặt mật khẩu mới cho đúng UID đó (không làm mất quyền, tự đăng xuất phiên cũ và có tùy chọn bắt buộc đổi MK khi đăng nhập lại). Nếu chưa triển khai Worker Gateway, Admin vẫn có thể bấm **`🎲 Mã tạm`** cho tài khoản tên đăng nhập.
 3. **Quản lý quyền & theo dõi online:** Admin theo dõi nhãn **`🟢 Đang online`** và dòng **`🕒 Đăng nhập lần cuối`** (từ V20.1) dưới tên từng tài khoản, đổi cột gắn cố định, bấm **`⎋ Đăng xuất mọi máy`** (hoặc **`⎋ Đăng xuất từ xa`**; từ V15.3 Firebase cũng chặn ngay phiên cũ, kể cả khi app bị chỉnh sửa), hoặc bấm **`Thu quyền`** để chặn truy cập ngay lập tức.
+   - Từ `V25.2`: máy của tài khoản đó còn số chưa gửi thì app nhắc trước khi tạm khóa / đăng xuất / cấp mã tạm. Số nhân viên nhập mà chưa gửi được giữ trên máy đó 14 ngày; đăng nhập lại đúng tài khoản thì app hỏi *Đưa lại vào bảng*. Đổi quyền không tự mở khóa tài khoản đang tạm khóa.
 4. **Giám sát, Khôi phục & Pipeline CI/CD:**
    - **`📜 Nhật ký thao tác`**, **`🗂 Sao lưu Cloud 7 ngày`**, **`Xóa dữ liệu tháng`**.
    - **`Tải bộ file đưa lên Web (web + app)`** & **`📋 Copy Rules Firebase`** (bao gồm các nhánh mới `notifySecrets`, `notifyQueue`, `notifySent`).

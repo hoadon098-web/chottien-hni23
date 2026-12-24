@@ -10,6 +10,7 @@ import { cloudConnected, cloudSetupManualHide, cloudSetupUnlocked } from "../sta
 import { cloudUser } from "../state/session.js";
 import { getManagerEmailsList } from "../core/manager-emails.js";
 import { isRegionManager } from "../core/manager-guard.js";
+import { renderGatewayAndNotifyConfigUI } from "../notify/09-gateway-notify.js";
 
 /**
  * @param {string} text
@@ -143,14 +144,14 @@ export function renderCloudSetupLockState() {
         <div class="cls-icon">🔒</div>
         <div class="cls-title">Thông tin dự án Firebase đang được khóa bảo mật</div>
         <div class="cls-desc">
-          Toàn bộ <strong>firebaseConfig (apiKey, authDomain, appId)</strong>, <strong>Database URL</strong>, <strong>Mã kho</strong> và <strong>Phân quyền Email Quản lý</strong> luôn bị khóa ẩn — bắt buộc nhập <strong>Mật khẩu Nhân sự</strong> mỗi lần mở xem (kể cả khi đang đăng nhập tài khoản Quản lý).
+          Toàn bộ <strong>firebaseConfig (apiKey, authDomain, appId)</strong>, <strong>Database URL</strong>, <strong>Mã kho</strong> và <strong>Phân quyền Email Quản lý</strong> luôn bị khóa ẩn — bắt buộc nhập <strong>Mật khẩu Nhân sự</strong> mỗi lần mở xem (kể cả khi đang đăng nhập tài khoản Quản lý). Admin thì mở thẳng.
         </div>
         <div class="cls-meta-pills">
           <span class="cls-pill">🏪 Kho: ${escXml(storeId)}</span>
           <span class="cls-pill">🔑 apiKey: ••••••••••••</span>
           <span class="cls-pill">🌐 Database URL: ••••••••••••</span>
         </div>
-        <button type="button" class="btn-blue" data-act-click="unlockCloudSetupPanel()">🔓 Nhập Mật khẩu Nhân sự để mở khóa xem &amp; chỉnh sửa</button>
+        <button type="button" class="btn-blue" data-act-click="unlockCloudSetupPanel()">🔓 ${isRegionManager() ? "Mở khóa" : "Nhập Mật khẩu Nhân sự để mở khóa"} xem &amp; chỉnh sửa</button>
       `);
     } else {
       setHtml(shield, `
@@ -187,7 +188,7 @@ export function renderCloudSetupLockState() {
 export function switchCloudModalTab(tabKey) {
   if (tabKey === "setup" && isStaffCloudAccount()) tabKey = "conn";
   if (tabKey === "setup" && cloudUser && cloudUser.email && !isRegionManager()) tabKey = "conn"; // chỉ Admin
-  if (tabKey === "setup" && isRegionManager()) setTimeout(() => { Promise.resolve(callChunkFn("admin", "loadRegionRolesList")).catch(() => {}); }, 0);
+  if (tabKey === "setup" && isRegionManager()) setTimeout(() => { renderGatewayAndNotifyConfigUI(); Promise.resolve(callChunkFn("admin", "loadRegionRolesList")).catch(() => {}); }, 0);
   ["conn", "setup", "guide"].forEach(k => {
     const pane = document.getElementById("cloudTab" + k.charAt(0).toUpperCase() + k.slice(1));
     const btn = document.getElementById("btnCloudTab" + k.charAt(0).toUpperCase() + k.slice(1));

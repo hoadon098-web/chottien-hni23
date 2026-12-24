@@ -17,6 +17,7 @@ interface HniPreLockItem { id?: string; status: string; title?: string; desc?: s
 interface HniPreLockAction { cls: string; fn: string; lbl: string }
 
 /** Một dòng nhật ký thao tác trên Cloud. */
+interface HniStaffRescueItem { owner: string; mk: string; dk: string; slot: number; at: number; base: string; payload: string; }
 interface HniAuditRow { by?: string; at?: number; action?: string; detail?: string; [k: string]: any }
 
 /** Người có trong báo cáo nhưng chưa có trong 9 cột. */

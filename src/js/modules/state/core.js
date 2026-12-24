@@ -188,3 +188,10 @@ export let deferRenderForBtn = false;
  * @param {typeof deferRenderForBtn} v
  */
 export function setDeferRenderForBtn(v) { return (deferRenderForBtn = v); }
+
+// UID của phiên đã cất số chưa gửi (tránh cất 2 lần khi chính app gọi đăng xuất).
+export let staffRescueHandledUid = "";
+/**
+ * @param {typeof staffRescueHandledUid} v
+ */
+export function setStaffRescueHandledUid(v) { return (staffRescueHandledUid = v); }

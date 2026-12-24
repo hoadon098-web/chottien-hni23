@@ -23,7 +23,7 @@ import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { buildMonthClearUpdates, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { cloudConnected, cloudForceOverwriteKeys, fbAuth, fbDb, needAuthUser } from "../state/cloud-sync.js";
+import { cloudConnected, cloudForceOverwriteKeys, fbDb, needAuthUser } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys, currentMonth, currentYear, db } from "../state/core.js";
 import { resetMonthMode, setResetMonthMode } from "../state/print-export-storage.js";
@@ -41,7 +41,7 @@ import { verifyStaffPasswordHash } from "../app-lock/06-staff-password.js";
 import { applyFullSnapshot, buildFullSnapshot, syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
-import { firebaseSdk, needSdk } from "../core/app-globals.js";
+import { needSdk } from "../core/app-globals.js";
 import { mustEl } from "../core/dom.js";
 
 export function openImportJsonModal() {
@@ -114,8 +114,10 @@ export function processJsonFileObject(file) {
       const localOnlyMonths = isMonthOnly ? [] : Object.keys(db || {}).filter(k => /^\d{4}-\d{2}$/.test(k) && !fileMonths.includes(k) && hasMeaningfulData({ [k]: db[k] })).sort();
       const warnCloud = cloudUser ? "\n\n☁️ ĐANG BẬT CLOUD: các tháng trong file sẽ GHI ĐÈ lên Cloud cho TẤT CẢ các máy!" : "";
       const warnLost = localOnlyMonths.length ? `\n\n⚠️ Các tháng đang có trên máy nhưng KHÔNG có trong file sẽ bị xóa khỏi máy: ${localOnlyMonths.join(", ")}` : "";
+      const warnPw = isMonthOnly ? "" : (parsed.auth === undefined && parsed.staffAuth === undefined ? "\n• Mật khẩu mở app và Mật khẩu Nhân sự: giữ như hiện tại"
+        : "\n\n🔑 File có kèm mật khẩu: Mật khẩu mở app và Mật khẩu Nhân sự sẽ đổi theo lúc lưu file!");
       if (blockCloudRestoreIfNotAdmin()) return;
-      if (!(await uiConfirm(`KHÔI PHỤC TỪ FILE [${file.name}]\n• Lưu lúc: ${savedAtTxt}\n• Các tháng trong file: ${fileMonths.join(", ") || "(trống)"}${warnLost}${warnCloud}\n\nMáy sẽ TỰ TẢI 1 file sao lưu dữ liệu hiện tại trước khi khôi phục.\nBấm OK để khôi phục, Cancel để hủy.`))) {
+      if (!(await uiConfirm(`KHÔI PHỤC TỪ FILE [${file.name}]\n• Lưu lúc: ${savedAtTxt}\n• Các tháng trong file: ${fileMonths.join(", ") || "(trống)"}${warnPw}${warnLost}${warnCloud}\n\nMáy sẽ TỰ TẢI 1 file sao lưu dữ liệu hiện tại trước khi khôi phục.\nBấm OK để khôi phục, Cancel để hủy.`))) {
         return;
       }
       if (isStale()) return;

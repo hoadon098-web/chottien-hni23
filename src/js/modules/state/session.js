@@ -57,6 +57,13 @@ export let acctWatchKickRef = null;
  */
 export function setAcctWatchKickRef(v) { return (acctWatchKickRef = v); }
 
+/** @type {FbReference | null} */
+export let acctWatchSlotRef = null;
+/**
+ * @param {typeof acctWatchSlotRef} v
+ */
+export function setAcctWatchSlotRef(v) { return (acctWatchSlotRef = v); }
+
 export let acctLoginTimeMs = 0;
 /**
  * @param {typeof acctLoginTimeMs} v

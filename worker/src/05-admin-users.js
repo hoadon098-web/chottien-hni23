@@ -4,6 +4,15 @@ import { getNowMs, isValidEmail, jsonResponse, MIN_PASSWORD_LEN } from "./01-con
 import { extractRoleString, idkitRequest, rtdbRequest } from "./02-google-auth-rtdb.js";
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 
+const PUSH_CHARS = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
+
+/** Khóa kiểu push() của Firebase: cùng kiểu với dòng do app ghi nên nhật ký xếp đúng thứ tự thời gian. @param {number} ms */
+export function auditPushKey(ms) {
+  let t = Math.max(0, Math.floor(ms)), head = "";
+  for (let i = 0; i < 8; i++) { head = PUSH_CHARS[t % 64] + head; t = Math.floor(t / 64); }
+  return head + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => PUSH_CHARS[b % 64]).join("");
+}
+
 /**
  * @param {WorkerEnv} env
  * @param {string} accessToken
@@ -16,7 +25,7 @@ import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 export async function appendAuditLogServer(env, accessToken, storeId, action, detail, actorEmail, deps) {
   try {
     const nowMs = getNowMs(deps);
-    const id = `${nowMs}_${crypto.randomUUID().slice(0, 8)}`;
+    const id = auditPushKey(nowMs);
     await rtdbRequest(env, accessToken, `stores/${storeId}/audit/${id}`, {
       method: "PUT",
       body: {

@@ -535,6 +535,11 @@ test("M5-ADMIN-3: 02-roles-login-session.js, 02b-admin-temp-code.js & 05b-admin-
       // Force change pw modal & cloudChangePw modal
       await sb.checkMustChangePassword("HNI23");
       assert.ok(sb.document.getElementById("forceChangePwModal").classList.contains("open"));
+      // V25.2: gõ lại đúng mật khẩu tạm thì không cho (máy chủ nhận reauth = trùng mật khẩu đang dùng)
+      sb.document.getElementById("fcpNew").value = "MatKhauTam1"; sb.document.getElementById("fcpNew2").value = "MatKhauTam1";
+      await sb.submitForceChangePw();
+      assert.match(sb.document.getElementById("fcpErr").textContent, /KHÁC mật khẩu tạm/);
+      sb.$eval(`fbAuth.currentUser.reauthenticateWithCredential = async () => { throw new Error("auth/wrong-password"); };`);
       sb.document.getElementById("fcpNew").value = "ForcePw99";
       sb.document.getElementById("fcpNew2").value = "ForcePw99";
       await sb.submitForceChangePw();
@@ -542,6 +547,7 @@ test("M5-ADMIN-3: 02-roles-login-session.js, 02b-admin-temp-code.js & 05b-admin-
       assert.equal(updatedPw, "ForcePw99");
       assert.equal(roleDb.getAt("stores/HNI23/mustChangePw/u-reg"), null);
 
+      sb.$eval(`fbAuth.currentUser.reauthenticateWithCredential = async () => {};`);
       sb.openCloudChangePwModal();
       sb.toggleCloudChangePwVisibility(true);
       assert.equal(sb.document.getElementById("ccpNewPw").type, "text");
@@ -850,7 +856,7 @@ test("M5-BRANCH-ADMIN-CLOUD: 09b-gateway-ui, 04b-audit-modals, 05b-roles-ui & 02
       await sb.enableTelegramLookupFromUI();
       assert.ok(sb.document.getElementById("gwNotifyStatusMsg").textContent.includes("Chưa bật được"));
       await sb.sendTestNotificationFromUI();
-      assert.ok(sb.document.getElementById("gwNotifyStatusMsg").textContent.includes("Gửi tin thử thất bại"));
+      assert.ok(sb.document.getElementById("gwNotifyStatusMsg").textContent.includes("lỗi đồng bộ Cloud")); // V25.2: chưa lưu được thì không gửi thử
       alerts.length = 0;
       await sb.sendManualEndOfDayNotification(td);
       assert.ok(sb.document.getElementById("gwNotifyStatusMsg").textContent.includes("Gửi báo cáo lỗi"));

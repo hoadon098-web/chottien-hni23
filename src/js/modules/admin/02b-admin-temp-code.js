@@ -1,15 +1,17 @@
 // @chunk admin
 // Đổi mật khẩu Cloud, tạm khóa / kích đăng xuất / cấp mã tạm (tách từ 02-roles-login-session.js vào chunk-admin).
+import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { LEGACY_LOGIN_DOMAIN } from "../pure/app-keys.js";
 import { fbDb, needDb } from "../state/cloud-sync.js";
-import { regionIssueTempCodeBusy, setRegionIssueTempCodeBusy } from "../state/admin.js";
+import { regionIssueTempCodeBusy, rrKickedAt, setRegionIssueTempCodeBusy, setRrKickedAt } from "../state/admin.js";
 import { cleanUsername, displayLoginName } from "../pure/login-name.js";
 import { loginAliasPwKey, regionFindLoginAliasesFor } from "../core/login-alias.js";
 import { auditLog } from "../core/audit-log.js";
+import { accountLabel, unsentWorkNote } from "./02c-account-label.js";
 import { loadRegionRolesList } from "./05b-admin-roles-ui.js";
 import { blockIfNotRegion } from "../core/manager-guard.js";
 import { needSdk } from "../core/app-globals.js";
@@ -28,11 +30,12 @@ export async function regionToggleLock(uid, lockIt) {
     const cur = String((await ref.once("value")).val() || "");
     const base = cur.indexOf("off:") === 0 ? cur.slice(4) : cur;
     if (base !== "manager" && base !== "staff") { uiAlert("Không đổi được tài khoản này."); return; }
+    const who = await accountLabel(uid);
     if (!(await uiConfirm(lockIt
-      ? `⏸ TẠM KHÓA tài khoản ${uid}?\nNgười này bị đăng xuất ngay trên mọi máy và không xem / sửa được số liệu cho tới khi mở khóa.`
-      : `▶ MỞ KHÓA tài khoản ${uid}?`))) return;
+      ? `⏸ TẠM KHÓA tài khoản ${who}?\nNgười này bị đăng xuất ngay trên mọi máy và không xem / sửa được số liệu cho tới khi mở khóa.${await unsentWorkNote(uid)}`
+      : `▶ MỞ KHÓA tài khoản ${who}?`))) return;
     await ref.set(lockIt ? "off:" + base : base);
-    try { auditLog(lockIt ? "Tạm khóa tài khoản" : "Mở khóa tài khoản", uid); } catch (e) { swallow(e, "02b-admin-temp-code:223"); }
+    try { auditLog(lockIt ? "Tạm khóa tài khoản" : "Mở khóa tài khoản", who); } catch (e) { swallow(e, "02b-admin-temp-code:223"); }
     showQuickToast(lockIt ? "⏸ Đã tạm khóa tài khoản" : "▶ Đã mở khóa tài khoản");
   } catch (err) { uiAlert("✖ Firebase không cho đổi: " + (err && err.message ? err.message : err) + "\n\n(Kiểm tra đã dán Rules mới nhất chưa — Admin: Phân quyền → 📋 Copy Rules Firebase.)"); }
   loadRegionRolesList();
@@ -41,12 +44,15 @@ export async function regionToggleLock(uid, lockIt) {
 /** @param {string} uid */
 export async function regionKickSessions(uid) {
   if (blockIfNotRegion("Đăng xuất tài khoản trên mọi máy")) return;
-  if (!(await uiConfirm(`⎋ ĐĂNG XUẤT tài khoản ${uid} trên MỌI máy?\nNgười đó phải đăng nhập lại mới dùng tiếp được.`))) return;
+  const who = await accountLabel(uid);
+  if (!(await uiConfirm(`⎋ ĐĂNG XUẤT tài khoản ${who} trên MỌI máy?\nNgười đó phải đăng nhập lại mới dùng tiếp được.${await unsentWorkNote(uid)}`))) return;
   const storeId = getCloudStoreId(getSavedCloudConfig());
   try {
     await needDb().ref(`stores/${storeId}/kick/${uid}`).set(needSdk().database.ServerValue.TIMESTAMP);
-    try { auditLog("Đăng xuất từ xa", uid); } catch (e) { swallow(e, "02b-admin-temp-code:235"); }
+    try { auditLog("Đăng xuất từ xa", who); } catch (e) { swallow(e, "02b-admin-temp-code:235"); }
     showQuickToast("⎋ Đã yêu cầu đăng xuất trên mọi máy");
+    setRrKickedAt({ ...rrKickedAt, [uid]: getCloudNowMs() });
+    loadRegionRolesList();
   } catch (err) { uiAlert("✖ Firebase không cho ghi: " + (err && err.message ? err.message : err) + "\n\n(Kiểm tra đã dán Rules mới nhất chưa — Admin: Phân quyền → 📋 Copy Rules Firebase.)"); }
 }
 
@@ -79,7 +85,7 @@ export async function regionIssueTempCodeInner(uid) {
     const username = cleanUsername(displayLoginName(nameFull.split(" — ")[0].trim()));
     const role = (roleRaw.indexOf("off:") === 0 ? roleRaw.slice(4) : roleRaw);
     if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username) || (role !== "manager" && role !== "staff")) { uiAlert("Chỉ cấp mã tạm cho tài khoản tạo bằng tên đăng nhập (Quản lý / Nhân viên)."); return; }
-    if (!(await uiConfirm(`🔑 Cấp MÃ TẠM cho "${username}"?\n• Mật khẩu cũ hết dùng được, người đó bị đăng xuất trên mọi máy.\n• Đăng nhập bằng tên "${username}" + mã tạm, rồi phải đặt mật khẩu mới ngay.`))) return;
+    if (!(await uiConfirm(`🔑 Cấp MÃ TẠM cho "${username}"?\n• Mật khẩu cũ hết dùng được, người đó bị đăng xuất trên mọi máy.\n• Đăng nhập bằng tên "${username}" + mã tạm, rồi phải đặt mật khẩu mới ngay.${await unsentWorkNote(uid)}`))) return;
     const code = makeTempCode();
     const newEmail = `${username}.t${Date.now().toString(36)}@${LEGACY_LOGIN_DOMAIN}`;
     tmpApp = needSdk().initializeApp(getSavedCloudConfig(), "hni23_ma_tam_" + Date.now());

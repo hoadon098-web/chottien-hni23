@@ -10,6 +10,9 @@ export const CLIENT_ERR_LOCAL_KEY = "hni23_client_errors_v1";
 
 export const CLIENT_ERR_MAX_PER_SESSION = 15;
 
+// V25.2: số nhân viên nhập mà chưa gửi được lúc bị đăng xuất từ xa (core/staff-rescue.js). KHÔNG xóa khi đăng xuất.
+export const STAFF_RESCUE_KEY = "hni23_staff_rescue_v1";
+
 export const STORAGE_KEY = "hni23_v29_offline_full_v1";
 
 export const HNI_IDB_NAME = "hni23_local_idb_v1";

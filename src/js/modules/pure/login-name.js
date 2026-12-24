@@ -12,6 +12,8 @@ export function normalizeLoginId(v, domain) {
 /** @param {string | null | undefined} email */
 export function displayLoginName(email) {
   const e = String(email || "");
+  const tempBase = aliasLoginBaseName(e); // tài khoản mã tạm: "845010.tmxbv3vqs@hni23.local" -> "845010"
+  if (tempBase) return tempBase;
   const lo = e.toLowerCase();
   for (const d of [LOGIN_DOMAIN, LEGACY_LOGIN_DOMAIN]) {
     if (lo.endsWith("@" + d)) return e.slice(0, -(d.length + 1));

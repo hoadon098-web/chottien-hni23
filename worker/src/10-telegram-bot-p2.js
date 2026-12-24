@@ -181,7 +181,7 @@ export async function handleTelegramWebhookSetup(request, env, deps) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ commands: TG_COMMANDS })
   }).catch(() => null);
-  await appendAuditLogServer(env, auth.accessToken, auth.storeId, "telegram_webhook_set", hookUrl, auth.email, deps).catch(() => {});
+  await appendAuditLogServer(env, auth.accessToken, auth.storeId, "Bật lệnh tra cứu Telegram", "", auth.email, deps).catch(() => {});
 
   // V13.1: gửi bảng nút cố định vào (các) nhóm đã cài và kiểm tra bot có đọc được chữ của nút không
   // (bot là Quản trị viên của nhóm, hoặc đã tắt Privacy Mode).

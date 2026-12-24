@@ -17,7 +17,8 @@ import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { buildEndOfDayReportNotificationText } from "./10-end-of-day-report.js";
 import { callHniCloudGateway, dispatchHniNotification } from "./09-gateway-notify-p2.js";
-import { sanitizeTgLookupIds, saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
+import { clearGatewayFormEdits, loadGatewaySecretsIntoForm, sanitizeTgLookupIds } from "./09c-gateway-form.js";
+import { saveGatewayPublicConfigLocal } from "./09-gateway-notify.js";
 import { getGatewayPublicConfig, normalizeGatewayUrl } from "../core/gateway-config.js";
 
 export async function testCloudGatewayFromUI() {
@@ -66,20 +67,32 @@ export function describeAppCheckStats(data) {
 }
 
 export async function saveGatewayAndNotifyConfigFromUI() {
-  if (blockIfStaffCloudAccount("Lưu cấu hình Cloud Gateway & Thông báo")) return;
+  if (blockIfStaffCloudAccount("Lưu cấu hình Cloud Gateway & Thông báo")) return false;
   const msgEl = document.getElementById("gwNotifyStatusMsg");
   const rawGw = String(document.getElementById("inpGatewayUrl")?.value || "").trim();
   const normGw = normalizeGatewayUrl(rawGw);
   if (rawGw && !normGw) {
     uiAlert("⚠️ URL Cloud Gateway không hợp lệ. Phải bắt đầu bằng https://... (hoặc http://localhost...).");
-    return;
+    return false;
   }
   const rawZaloWh = String(document.getElementById("inpZaloWebhookUrl")?.value || "").trim();
   const normZaloWh = normalizeGatewayUrl(rawZaloWh) || (/^https:\/\/[^\s]+$/i.test(rawZaloWh) ? rawZaloWh : "");
   if (rawZaloWh && !normZaloWh) {
     uiAlert("⚠️ URL Webhook Zalo không hợp lệ. Phải bắt đầu bằng https://...");
-    return;
+    return false;
   }
+  // Mã Zalo không bao giờ là email: trình duyệt hay tự điền email đăng nhập vào ô này.
+  const rawZaloId = String(document.getElementById("inpZaloChatId")?.value || "").trim();
+  const zaloChatId = rawZaloId.includes("@") ? "" : rawZaloId;
+  // Chưa đọc được token đang lưu trên Cloud mà ghi đè thì mất token: phải đọc xong mới lưu.
+  const toCloud = !!(fbDb && cloudUser && navigator.onLine);
+  if (toCloud && !(await loadGatewaySecretsIntoForm({ retryNow: true }))) {
+    if (msgEl) { msgEl.style.color = "#b91c1c"; msgEl.textContent = "✖ CHƯA lưu: không đọc được token đang lưu trên Cloud."; }
+    uiAlert("✖ CHƯA lưu cài đặt: app không đọc được token Telegram / Zalo đang lưu trên Cloud, lưu lúc này sẽ xóa mất token.\n\nKiểm tra mạng rồi bấm Lưu lại. Các ô bạn vừa sửa vẫn được giữ.");
+    return false;
+  }
+  /** Ô số để trống thì dùng giá trị mặc định, không hiểu thành 0. @param {string} id */
+  const numIn = (id) => { const v = String(document.getElementById(id)?.value ?? "").trim(); return v === "" ? undefined : Number(v); };
 
   const storeId = getCloudStoreId(getSavedCloudConfig());
   const pubCfg = saveGatewayPublicConfigLocal({
@@ -91,20 +104,20 @@ export async function saveGatewayAndNotifyConfigFromUI() {
     weeklyReport: !!document.getElementById("chkWeeklyReport")?.checked,
     errorDigest: !!document.getElementById("chkErrorDigest")?.checked,
     autoCronEod: !!document.getElementById("chkAutoCronEod")?.checked,
-    eodHourVN: Number(document.getElementById("inpNotifyEodHour")?.value ?? 22),
-    eodMinuteVN: Number(document.getElementById("inpNotifyEodMinute")?.value ?? 30),
+    eodHourVN: numIn("inpNotifyEodHour"),
+    eodMinuteVN: numIn("inpNotifyEodMinute"),
     remindPending: !!document.getElementById("chkRemindPending")?.checked,
-    remindHourVN: Number(document.getElementById("inpRemindHour")?.value ?? 16),
+    remindHourVN: numIn("inpRemindHour"),
     notifySchedVer: 2,
-    remindMinuteVN: Number(document.getElementById("inpRemindMinute")?.value ?? 0),
+    remindMinuteVN: numIn("inpRemindMinute"),
     tgChatId: String(document.getElementById("inpTgChatId")?.value || "").trim(),
     zaloMode: document.getElementById("selZaloMode")?.value === "bot" ? "bot" : "oa",
-    zaloChatId: String(document.getElementById("inpZaloChatId")?.value || "").trim(),
+    zaloChatId,
     zaloWebhookUrl: normZaloWh,
     storeName: storeId || "HNI23"
   });
 
-  if (fbDb && cloudUser && navigator.onLine) {
+  if (toCloud && fbDb && cloudUser) {
     try {
       const secretsObj = {
         tgBotToken: String(document.getElementById("inpTgBotToken")?.value || "").trim(),
@@ -122,14 +135,18 @@ export async function saveGatewayAndNotifyConfigFromUI() {
       await fbDb.ref(`stores/${storeId}/notifySecrets`).set(secretsObj);
       await pushCloudSecNode(storeId, "securityPublic", buildCloudSecurityPublicPayloadObj(), Date.now(), cloudUser.email || "manager");
       if (msgEl) { msgEl.style.color = "#15803d"; msgEl.textContent = "✅ Đã lưu cấu hình Gateway & Thông báo lên Cloud."; }
+      clearGatewayFormEdits();
+      loadGatewaySecretsIntoForm({ retryNow: true });
     } catch (err) {
       if (msgEl) { msgEl.style.color = "#b45309"; msgEl.textContent = `⚠️ Đã lưu trên máy này, lỗi đồng bộ Cloud: ${err && err.message ? err.message : err}`; }
+      return false;
     }
   } else if (msgEl) {
     msgEl.style.color = "#15803d";
     msgEl.textContent = "✅ Đã lưu cấu hình Gateway & Thông báo trên máy này.";
   }
   showQuickToast("✅ Đã lưu cấu hình Gateway & Thông báo!");
+  return true;
 }
 
 export async function enableTelegramLookupFromUI() {
@@ -178,7 +195,7 @@ export async function sendTestNotificationFromUI() {
   if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Cloud trước."); return; }
   if (msgEl) { msgEl.style.color = "#475569"; msgEl.textContent = "⏳ Đang gửi tin thử..."; }
   try {
-    await saveGatewayAndNotifyConfigFromUI();
+    if (!(await saveGatewayAndNotifyConfigFromUI())) return;
     const storeId = getCloudStoreId(getSavedCloudConfig());
     const text = `🔔 TIN THỬ TỪ CHỐT TIỀN HNI23 (${getAppVersion()})\n🏪 Kho: ${storeId}\n👤 Người thử: ${cloudUser.email || cloudUser.uid}\n🕒 Lúc: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`;
     const res = await dispatchHniNotification({

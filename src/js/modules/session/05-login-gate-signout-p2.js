@@ -6,6 +6,8 @@ import { lsKeys, lsRemove, swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { isPinnedPersonalStaffAccount, isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
+import { stashUnsentStaffWork } from "../core/staff-rescue.js";
+import { countUnsyncedDaysThisMonth } from "../core/staff-pending.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
@@ -80,7 +82,8 @@ export function clearWebBrowserCacheOnSignOut() {
 export async function signOutFirebaseCloud(forceMsg, opts) {
   const o = (opts && typeof opts === "object") ? opts : {};
   const doSignOut = async () => {
-    if (!o.skipFlush) {
+    // Bị đăng xuất từ xa thì Cloud đã chặn ghi, gửi thêm chỉ bị từ chối: bỏ qua lượt gửi cuối (số chưa gửi đã được cất ở trên).
+    if (!o.skipFlush && !forceMsg) {
       cancelScheduledCloudPush();
       if (fbDb && cloudUser && !managerPreviewStaffMode) {
         // nếu đang có lượt gửi dở (transaction) → chờ tối đa ~8s cho xong rồi mới flush lượt cuối, tránh đăng xuất cắt ngang.
@@ -93,7 +96,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
         } catch (e) { swallow(e, "05-login-gate-signout:429"); }
       }
       // V18.3: người dùng tự bấm đăng xuất mà vẫn còn số chưa gửi được -> hỏi lại, mặc định là KHÔNG đăng xuất.
-      if (!forceMsg && !o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudInFlightKeys.size > 0)) {
+      if (!o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudInFlightKeys.size > 0)) {
         const nPend = cloudPendingDirtyKeys.has("__ALL__") ? 1 : Math.max(1, cloudPendingDirtyKeys.size);
         const goOut = await uiConfirm(`⚠️ Còn ${nPend} thay đổi CHƯA gửi lên Cloud (mạng chậm hoặc mất mạng).\n\nĐăng xuất bây giờ thì máy khác sẽ không thấy các số này, và số có thể mất khi xóa dữ liệu trình duyệt.\n\nVẫn ĐĂNG XUẤT?`, { okLabel: "Vẫn đăng xuất", cancelLabel: "Ở lại chờ gửi" });
         if (!goOut) { try { emitSignal("cloudStatus"); } catch (e) { swallow(e, "05-login-gate-signout:435"); } return false; }
@@ -107,6 +110,7 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
         return false;
       }
     }
+    if (!forceMsg) stashUnsentStaffWork({ skipDenied: true });
     setCloudAuthAttemptSeq(cloudAuthAttemptSeq + 1);
     clearSessionLoginPwForAlias();
     resetConflictLoaderState();
@@ -175,8 +179,12 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
     ? "Đăng xuất khỏi tài khoản Nhân viên quầy?"
     : "Đăng xuất khỏi tài khoản Firebase Cloud?";
   if (typeof forceMsg === "string" && forceMsg) {
+    const kept = isRealStaffAccount() ? stashUnsentStaffWork() : 0;
+    const lost = !kept && !isRealStaffAccount() && countUnsyncedDaysThisMonth().length > 0;
     const ok = await doSignOut();
-    try { uiAlert(forceMsg); } catch (e) { swallow(e, "05-login-gate-signout:520"); }
+    const tail = kept ? `\n\n💾 Có ${kept} ngày bạn nhập CHƯA gửi được. App đã giữ lại trên máy này: đăng nhập lại đúng tài khoản này, trên máy này, để đưa số trở lại bảng.`
+      : (lost ? "\n\n⚠️ Máy này còn thay đổi CHƯA gửi được lên Cloud. Đăng nhập lại rồi kiểm tra số vừa sửa." : "");
+    try { uiAlert(forceMsg + tail); } catch (e) { swallow(e, "05-login-gate-signout:520"); }
     return ok;
   }
   if (o.silent) return await doSignOut();

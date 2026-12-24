@@ -154,7 +154,7 @@ export async function submitCloudGateLogin() {
       stopAccountWatchers();
       setCloudUser(null);
       clearStoredCloudVerifiedUid();
-      if (errEl) { errEl.style.color = ""; errEl.textContent = `⛔ Tài khoản chưa được Quản lý cấp quyền trên Firebase. Gửi mã UID này cho Quản lý: ${uidTxt}`; }
+      if (errEl) { errEl.style.color = ""; errEl.textContent = `⛔ Tài khoản chưa được Admin cấp quyền. Gửi mã UID này cho Admin: ${uidTxt}`; }
       if (btn) { btn.disabled = false; btn.textContent = "🔑 Đăng nhập hệ thống"; }
       return;
     }

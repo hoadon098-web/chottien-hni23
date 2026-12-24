@@ -164,7 +164,7 @@ test("Đăng nhập ở màn hình khóa: từng kết quả của máy chủ ch
   const go = async (over) => { kit.set("cloudUser", null); ev("cloudReadDenied = false; cloudAccountLocked = false;"); $("gateCloudEmail").value = "nv@hni23.vn"; $("gateCloudPassword").value = "matkhau99"; await kit.stub(AUTH(over), () => sb.submitCloudGateLogin()); return gateErr(); };
   assert.match(await go({ signInWithLoginId: async () => { throw Object.assign(new Error("x"), { code: "auth/wrong-password" }); } }), /✖/);
   assert.match(await go({ onCloudAuthenticated: async () => { throw new Error("TIMEOUT_SYNC"); } }), /phản hồi chậm/);
-  assert.match(await go({ onCloudAuthenticated: async () => { throw new Error("PERMISSION_DENIED"); } }), /chưa được Quản lý cấp quyền.*u1/);
+  assert.match(await go({ onCloudAuthenticated: async () => { throw new Error("PERMISSION_DENIED"); } }), /chưa được Admin cấp quyền.*u1/);
   assert.match(await go({ onCloudAuthenticated: async () => ({ ok: false, locked: true }) }), /TẠM KHÓA/);
   assert.match(await go({ onCloudAuthenticated: async () => ({ ok: false }) }), /Không thể xác minh quyền/);
   assert.equal(AUTH.unlocked, 0, "các trường hợp trên đều không mở màn hình");

@@ -50,7 +50,7 @@
 
       <div id="cloudConnectedActionsBox" class="u-d-none u-b-rgb-240-253-244_b-1px-8413">
         <div class="u-fw-700_c-166534_mb-4px"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9z"></path></svg>Điều khiển đồng bộ trực tiếp (gộp 3 chiều theo từng ô — nhiều người cùng nhập 1 ngày không ghi đè nhau):</div>
-        <div id="cloudPwProtectNote" class="u-c-166534 fs-min12 u-fs-11_5px_mb-8px_fw-600"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải bộ file đưa lên Web) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý). Xem thử NV &amp; Đăng xuất không cần mật khẩu.</div>
+        <div id="cloudPwProtectNote" class="u-c-166534 fs-min12 u-fs-11_5px_mb-8px_fw-600"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>4 nút thao tác Cloud (Đẩy/Tải/Xuất cấu hình/Tải bộ file đưa lên Web) &amp; tab Cấu hình/Phân quyền <strong>luôn yêu cầu Mật khẩu Nhân sự</strong> (kể cả Quản lý; riêng Admin mở thẳng). Xem thử NV &amp; Đăng xuất không cần mật khẩu.</div>
         <div class="u-d-flex_g-7px_fw-wrap">
           <button type="button" class="btn-green btn-sm admin-only-ui region-strict-ui fs-min12" data-act-click="manualCloudPushAll()">⬆️ Đẩy toàn bộ dữ liệu máy này lên Cloud</button>
           <button type="button" class="btn-blue btn-sm fs-min12" data-act-click="manualCloudPullAll()">⬇️ Tải toàn bộ từ Cloud về máy này</button>
@@ -194,13 +194,13 @@
               <div class="pw-field-group u-mb-6px">
                 <label for="inpTgBotToken" class="fs-min12">Telegram Bot Token (tuỳ chọn nếu đã đặt Secret trên Worker):</label>
                 <div class="pw-eye-wrap">
-                  <input type="password" id="inpTgBotToken" placeholder="123456:ABC-..." autocomplete="off" value="">
+                  <input type="password" id="inpTgBotToken" placeholder="123456:ABC-..." autocomplete="new-password" data-lpignore="true" value="">
                   <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('inpTgBotToken', this)" title="Hiện / ẩn token" aria-label="Hiện / ẩn token"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
                 </div>
               </div>
               <div class="pw-field-group u-mb-0">
                 <label for="inpTgChatId" class="fs-min12">Telegram Chat ID nhận thông báo (ID nhóm, hoặc ID của riêng bạn nếu chỉ mình bạn nhận — nhắn riêng bot lệnh <code>/id</code> để lấy; nhiều ID cách nhau dấu phẩy):</label>
-                <input type="text" id="inpTgChatId" placeholder="VD: 123456789 (riêng bạn) hoặc -1001234567890 (nhóm)" value="">
+                <input type="text" id="inpTgChatId" name="inpTgChatId_khong_tu_dien" autocomplete="off" placeholder="VD: 123456789 (riêng bạn) hoặc -1001234567890 (nhóm)" value="">
               </div>
               <div class="pw-field-group u-m-6px-0-0">
                 <label for="inpTgLookupIds" class="fs-min12">Thêm Telegram ID chỉ để tra cứu (không nhận thông báo, có nút ☰ Menu; không bắt buộc):</label>
@@ -217,19 +217,19 @@
                   <option value="oa">Zalo OA</option>
                   <option value="bot">Zalo Bot</option>
                 </select>
-                <div class="pw-eye-wrap">
-                  <input type="password" id="inpZaloBotToken" placeholder="Zalo Access / Bot Token" autocomplete="off" value="">
+                <div class="pw-field-group u-mb-0 pw-eye-wrap">
+                  <input type="password" id="inpZaloBotToken" placeholder="Zalo Access / Bot Token" autocomplete="new-password" data-lpignore="true" value="">
                   <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('inpZaloBotToken', this)" title="Hiện / ẩn token" aria-label="Hiện / ẩn token"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
                 </div>
               </div>
               <div class="pw-field-group u-mb-6px">
-                <input type="text" id="inpZaloChatId" placeholder="Zalo User / Group ID" aria-label="Zalo Chat ID" value="">
+                <input type="text" id="inpZaloChatId" name="inpZaloChatId_khong_tu_dien" autocomplete="off" placeholder="Zalo User / Group ID" aria-label="Zalo Chat ID" value="">
               </div>
               <div class="pw-field-group u-mb-6px">
-                <input type="text" id="inpZaloWebhookUrl" placeholder="Webhook relay Zalo (n8n / Make / Apps Script https://...)" aria-label="Webhook URL Zalo" value="">
+                <input type="text" id="inpZaloWebhookUrl" name="inpZaloWebhookUrl_khong_tu_dien" autocomplete="off" placeholder="Webhook relay Zalo (n8n / Make / Apps Script https://...)" aria-label="Webhook URL Zalo" value="">
               </div>
-              <div class="pw-eye-wrap">
-                <input type="password" id="inpZaloWebhookSecret" placeholder="X-Webhook-Secret (tuỳ chọn)" autocomplete="off" value="">
+              <div class="pw-field-group u-mb-0 pw-eye-wrap">
+                <input type="password" id="inpZaloWebhookSecret" placeholder="X-Webhook-Secret (tuỳ chọn)" autocomplete="new-password" data-lpignore="true" value="">
                 <button type="button" class="pw-eye-btn" data-act-click="togglePwVisibility('inpZaloWebhookSecret', this)" title="Hiện / ẩn secret" aria-label="Hiện / ẩn secret"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico solo"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
               </div>
             </div>

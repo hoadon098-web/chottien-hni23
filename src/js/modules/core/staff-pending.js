@@ -11,6 +11,16 @@ import { extractSharedDaySlice, extractStaffSlotSlice, sharedPayloadBody } from 
 import { cloudDeniedKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 
+/** @param {string} mk @param {number | string} dk @param {number} slot */
+export function addStaffPendingSlot(mk, dk, slot) {
+  if (!(slot >= 0 && slot <= 8)) return;
+  const o = readStaffPendingSlots(); const k = `${mk}/${dk}`;
+  const arr = Array.isArray(o[k]) ? o[k] : [];
+  if (!arr.includes(slot)) arr.push(slot);
+  o[k] = arr;
+  try { lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "06-staff-code-unlock:214"); }
+}
+
 /** @param {string | number} dk @param {number[]} [slotsToRemoveOpt] @param {string | number} mk */
 export function clearStaffPendingSlots(mk, dk, slotsToRemoveOpt) {
   const o = readStaffPendingSlots(); const k = `${mk}/${dk}`;

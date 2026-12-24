@@ -100,6 +100,14 @@ body.has-fab #lateSubmitChip{right:18px;bottom:calc(86px + env(safe-area-inset-b
 .rr-off td { background:#f8fafc; color:#64748b; }
 .rr-off-badge { display:inline-block; font-size:12px; padding:1px 8px; border-radius:999px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
 .rr-acts { display:flex; flex-wrap:wrap; gap:4px; }
+/* V25.2: bảng tài khoản trong cửa sổ Cloud hẹp hơn 3 cột: mỗi tài khoản 1 khung, các nút nằm một hàng bên dưới (điện thoại giữ kiểu xếp dọc cũ). */
+@media (min-width: 641px) {
+  #regionRolesList .rr-table, #regionRolesList .rr-table tbody { display:block; border:0; }
+  #regionRolesList .rr-table thead { display:none; }
+  #regionRolesList .rr-table tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:6px; }
+  #regionRolesList .rr-table td { border:0; padding:0; background:transparent; }
+  #regionRolesList .rr-table td:nth-child(3) { grid-column:1 / -1; }
+}
 .rr-create { border:1px dashed #93c5fd; background:#f8fbff; border-radius:10px; padding:10px; margin-bottom:6px; }
 .touch-hint { display:none; }
 @media (hover: none) and (pointer: coarse) { .kbd-hint { display:none; } .touch-hint { display:inline; } }

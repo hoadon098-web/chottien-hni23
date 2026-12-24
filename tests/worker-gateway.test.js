@@ -2985,7 +2985,7 @@ describe("M2 Feature #7: verifyGatewayCaller song song, fail-closed kick, validS
 });
 
 describe("M2 Feature #8: Audit crypto ID, Notify CAS concurrency, mergeCronDay & timingSafeEqualStr", () => {
-  it("05-admin-users: ID nhật ký audit dùng crypto.randomUUID() (8 ký tự hex)", async () => {
+  it("05-admin-users: khóa nhật ký audit cùng kiểu push() của Firebase, tăng theo thời gian", async () => {
     const mock = createMockBackend(baseStore());
     const r = await gw.handleGatewayRequest(
       postJson("/api/admin/create-user", { storeId: "hni23", email: "audit.test@hni23.local", password: "Password1" }, TOK_REGION),
@@ -2996,7 +2996,11 @@ describe("M2 Feature #8: Audit crypto ID, Notify CAS concurrency, mergeCronDay &
     assert.equal(r.status, 200);
     const keys = Object.keys(mock.db.stores.hni23.audit);
     assert.equal(keys.length, 1);
-    assert.match(keys[0], /^1700000000000_[0-9a-f]{8}$/);
+    assert.match(keys[0], /^-[-0-9A-Z_a-z]{19}$/);
+    // Cùng 8 ký tự đầu với khóa push() của Firebase ở cùng mili giây, nên xếp chung đúng thứ tự.
+    const chars = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
+    const ms = keys[0].slice(0, 8).split("").reduce((n, c) => n * 64 + chars.indexOf(c), 0);
+    assert.equal(ms, 1700000000000);
   });
 
   it("06-notify-endpoint: ETag CAS ngăn vượt ngưỡng 30/giờ khi nhiều request đồng thời và chống gửi trùng dedupeKey song song", async () => {

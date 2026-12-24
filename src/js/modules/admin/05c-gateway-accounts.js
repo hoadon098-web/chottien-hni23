@@ -2,7 +2,7 @@
 // V24.3: Admin tạo tài khoản, đặt lại mật khẩu qua Gateway (tách khỏi phần tin báo).
 import { blockIfNotRegion } from "../core/manager-guard.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
-import { setHtml } from "../core/safe-html.js";
+import { appendHtml, setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
 import { callHniCloudGateway } from "../notify/09-gateway-notify-p2.js";
@@ -10,6 +10,7 @@ import { getGatewayPublicConfig } from "../core/gateway-config.js";
 import { RR_ROLE_LABEL } from "../pure/app-keys.js";
 import { rrAccountMetaCache } from "../state/admin.js";
 import { fbDb } from "../state/cloud-sync.js";
+import { unsentWorkNote } from "./02c-account-label.js";
 
 /** @param {string} storeId @param {{ email: string; password: string; displayName: string; mustChangePw: boolean }} payload */
 export async function createAccountViaCloudGateway(storeId, payload) {
@@ -54,6 +55,9 @@ export function openRegionDirectResetPwModal(uid) {
   if (infoEl) {
     setHtml(infoEl, `<strong>${escXml(meta.displayName || cleanUid)}</strong> <span class="cfg-muted">(${escXml(RR_ROLE_LABEL[meta.role] || meta.role || "Tài khoản")})</span><br><span class="fs-min12 cfg-muted">UID: <code>${escXml(cleanUid)}</code></span>`);
   }
+  unsentWorkNote(cleanUid).then(note => {
+    if (note && infoEl && document.getElementById("rrResetTargetUid")?.value === cleanUid) appendHtml(infoEl, `<div class="u-c-b91c1c u-ws-pre-wrap_fs-11px">${escXml(note.trim())}</div>`);
+  });
   resetPwFieldAndEye("rrResetNewPw");
   if (chkEl) chkEl.checked = true;
   if (errEl) errEl.textContent = "";
