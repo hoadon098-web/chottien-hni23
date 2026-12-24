@@ -1,5 +1,6 @@
 // @chunk export
 // Phần 2 của 02-handover.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
+import { prepareMbLogosForPrint } from "../core/mb-logo.js";
 import { autoSignOutPersonalStaffAfterPrint } from "../session/05-login-gate-signout-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
@@ -332,5 +333,7 @@ export function printSlips() {
   styleEl.textContent = "@media print { @page { size: 210mm 148mm; margin: 0; } }";
   const stamp = formatSlipPrintStamp(new Date());
   document.querySelectorAll("#print-zone .mbx-stamp").forEach(el => { el.textContent = stamp; });
+  const logosReady = prepareMbLogosForPrint();
+  if (logosReady) return logosReady.then(() => hniRequestPrint());
   hniRequestPrint();
 }

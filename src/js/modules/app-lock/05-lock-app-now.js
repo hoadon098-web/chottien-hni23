@@ -1,18 +1,14 @@
 // V22.1: tách từ 05-file-password.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
-// Gồm: lockAppNowAnimated, lockAppNow, submitUnlock, resetIdleTimer, savePasswordSettings, installIdleTimerListeners
+// Gồm: lockAppNowAnimated, lockAppNow, submitUnlock, resetIdleTimer, installIdleTimerListeners
 import { closeCloudActionPwModal } from "../core/cloud-action-pw.js";
-import { uiAlert } from "../core/ui-dialogs.js";
 import { closeFeatureMenu } from "../core/ui-toast.js";
-import { PW_MIN_LEN } from "../pure/app-keys.js";
-import { hashPassword } from "../pure/password-hash.js";
 import { idleTimer, isUnlockingAnim, lastIdleResetTs, setIdleTimer, setIsUnlockingAnim, setLastIdleResetTs } from "../state/app-lock.js";
 import { lockStaffSelfEditNow } from "../session/06-staff-code-unlock.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
-import { generateSecureSalt, getAuthConfig, isDailyPwMode } from "./05-file-password.js";
+import { getAuthConfig } from "./05-file-password.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
-import { closePwModal } from "../core/close-modals.js";
-import { saveAuthConfig, updateAuthButtons, verifyAppPassword } from "./05-update-auth-buttons.js";
+import { verifyAppPassword } from "./05-update-auth-buttons.js";
 import { mustEl } from "../core/dom.js";
 
 // ổ khóa động — đóng lại rồi mới khóa màn hình
@@ -118,90 +114,6 @@ export function resetIdleTimer(ev) {
   setIdleTimer(setTimeout(() => {
     lockAppNow();
   }, cfg.idleMinutes * 60 * 1000));
-}
-
-export function savePasswordSettings() {
-  const cfg = getAuthConfig();
-  const hasPw = !!(cfg && cfg.hash);
-  const msgEl = mustEl("pwModalMsg");
-  msgEl.style.color = "#b91c1c";
-
-  if (hasPw) {
-    const waitSec = checkPwRateLimit("app_pw");
-    if (waitSec > 0) {
-      msgEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
-      return;
-    }
-    const oldPw = mustEl("pwOldInput").value;
-    if (!verifyAppPassword(oldPw, cfg)) {
-      const failSt = recordPwFail("app_pw");
-      msgEl.textContent = failSt.locked
-        ? "🔒 Đã nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!"
-        : ((isDailyPwMode(cfg) ? "✖ Mật khẩu hiện tại không đúng! (đang dùng mật khẩu theo ngày: DDMM hôm nay)" : "✖ Mật khẩu hiện tại không đúng!") + ` (còn ${failSt.failsLeft} lần thử)`);
-      return;
-    }
-    resetPwFail("app_pw");
-  }
-
-  const newPw = mustEl("pwNewInput").value;
-  const confirmPw = mustEl("pwConfirmInput").value;
-  const hint = mustEl("pwHintInput").value.trim();
-  const idleMinutes = parseInt(mustEl("pwIdleSelect").value, 10) || 0;
-  const dailyEl = document.getElementById("pwDailyChk");
-  const dailyMode = dailyEl ? !!dailyEl.checked : true;
-
-  if (dailyMode && !newPw && !confirmPw) {
-    // bật mật khẩu theo ngày — không cần nhập mật khẩu mới. Giữ hash cũ (máy bản cũ vẫn dùng mật khẩu cố định).
-    const base = hasPw ? Object.assign({}, cfg) : (() => { const sl = generateSecureSalt(); return { salt: sl, hash: hashPassword(generateSecureSalt(), sl) }; })();
-    base.hint = hint;
-    base.idleMinutes = idleMinutes;
-    base.dailyMode = true;
-    saveAuthConfig(base);
-    updateAuthButtons();
-    resetIdleTimer();
-    uiAlert("Đã bật mật khẩu mở file tự đổi theo ngày.\nMật khẩu = ngày + tháng hôm nay (giờ Việt Nam), VD 30/11 → 3011, 01/12 → 0112.");
-    closePwModal();
-    return;
-  }
-
-  if (!newPw && hasPw) {
-    // Cho phép chỉ cập nhật gợi ý / thời gian tự khóa nếu để trống mật khẩu mới
-    if (!dailyMode && isDailyPwMode(cfg)) {
-      msgEl.textContent = "✖ Tắt chế độ theo ngày thì phải nhập mật khẩu cố định mới!";
-      return;
-    }
-    cfg.hint = hint;
-    cfg.idleMinutes = idleMinutes;
-    saveAuthConfig(cfg);
-    updateAuthButtons();
-    resetIdleTimer();
-    uiAlert("Đã cập nhật cài đặt bảo mật (giữ nguyên mật khẩu hiện tại).");
-    closePwModal();
-    return;
-  }
-
-  if (newPw.length < PW_MIN_LEN) {
-    msgEl.textContent = `✖ Mật khẩu mới phải có ít nhất ${PW_MIN_LEN} ký tự!`;
-    return;
-  }
-  if (newPw !== confirmPw) {
-    msgEl.textContent = "✖ Mật khẩu nhập lại không khớp!";
-    return;
-  }
-
-  const salt = generateSecureSalt();
-  saveAuthConfig({
-    salt,
-    hash: hashPassword(newPw, salt),
-    hint,
-    idleMinutes,
-    dailyMode
-  });
-  updateAuthButtons();
-  resetIdleTimer();
-  if (dailyMode) uiAlert("Đã lưu. Đang bật mật khẩu theo ngày (DDMM) nên mật khẩu cố định vừa nhập chỉ dùng khi tắt chế độ này.");
-  else uiAlert(hasPw ? "Đổi mật khẩu thành công!" : "Đã đặt mật khẩu bảo vệ file thành công! Từ lần mở sau sẽ yêu cầu nhập mật khẩu.");
-  closePwModal();
 }
 
 // Gắn bộ nghe hoạt động để đếm giờ rảnh (gọi từ modules/boot/boot.js).

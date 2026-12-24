@@ -1,6 +1,5 @@
 // Phần 2 của 07-summary-settings-views.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -9,113 +8,31 @@ import { setHtml } from "../core/safe-html.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { isStaffProtected } from "../core/staff-protect.js";
 import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { STAFF_REVIEW_SNOOZE_KEY } from "../pure/app-keys.js";
-import { fmt, vnDateParts } from "../pure/format-vn.js";
+import { vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
-import { cloudUser, managerPreviewStaffMode, monthSettingsUnlocked, setMonthSettingsUnlocked } from "../state/session.js";
-import { currentMonth, currentYear, db } from "../state/core.js";
+import { cloudUser, managerPreviewStaffMode, setMonthSettingsUnlocked } from "../state/session.js";
+import { db } from "../state/core.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
 import { setStaffReviewTimer, staffReviewTimer } from "../state/render.js";
-import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isManagerSessionActive } from "../core/manager-guard.js";
-import { renderStaffSettingsView, renderSummaryPopupContent } from "./07-summary-settings-views.js";
+import { blockIfStaffCloudAccount, isManagerSessionActive } from "../core/manager-guard.js";
+import { renderSummaryPopupContent } from "./07-summary-settings-views.js";
 import { mustEl } from "../core/dom.js";
+import { openStaffSettingsPopup } from "./07b-staff-month-settings.js";
 
-export function unlockMonthSettingsEdit() {
-  requireStaffPwForCloud(`Mở khóa chỉnh sửa Cài đặt đầu tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}`, () => {
-    setMonthSettingsUnlocked(true);
-    renderMonthSettingsContent();
-  });
-}
-export function renderMonthSettingsView() {
-  const m = ensureMonth();
-  const locked = (isStaffProtected() || isStaffCloudAccount()) && !monthSettingsUnlocked && !hasFullManagerPrivilege();
-  const cls = locked ? "staff-locked" : "yellow-input";
-  const dis = locked ? "disabled" : "";
-  return `
-    ${locked ? `
-      <div class="u-mb-10px_p-8px-10px_b-fef-0d75">
-        <span>🔒 Đang khóa để tránh sửa nhầm tồn đầu tháng &amp; ngày lễ làm lệch công nợ cả 31 ngày.</span>
-        <button type="button" class="btn-blue btn-sm" data-act-click="unlockMonthSettingsEdit()">🔓 Mở khóa sửa</button>
-      </div>
-    ` : ""}
-    <div class="u-d-grid_gtc-repeat-auto-f-aaef">
-      <div class="pw-field-group u-mb-0">
-        <label for="cfgSatSubmit">Mặc định sáng Thứ 7 có nộp tiền?</label>
-        <select id="cfgSatSubmit" class="${cls}" ${dis} data-act-change="updMonthCfg('defaultSatSubmit',this.value)">
-          <option value="Có" ${m.defaultSatSubmit==="Có"?"selected":""}>Có nộp</option>
-          <option value="Không" ${m.defaultSatSubmit==="Không"?"selected":""}>Không nộp (dồn công nợ sang CN)</option>
-        </select>
-      </div>
-      <div class="pw-field-group u-mb-0">
-        <label>Ngày nghỉ lễ trong tháng (cách nhau dấu phẩy):</label>
-        <input type="text" class="${cls}" ${dis} value="${escXml((m.holidays || []).join(', '))}" placeholder="VD: 1, 2, 30" data-act-change="updHolidays(this.value)" />
-      </div>
-      <div class="pw-field-group u-mb-0">
-        <label>Tồn tháng trước ERP:</label>
-        <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(m.prevERP)||0)}" draggable="false" class="${cls} calc-input" ${dis} placeholder="0" value="${fmt(m.prevERP)}" data-act-change="updMonthCfgMoney('prevERP',this.value,this)" />
-      </div>
-      <div class="pw-field-group u-mb-0">
-        <label>Tồn tháng trước DV 098:</label>
-        <input type="text" inputmode="decimal" data-calc="1" data-raw="${Math.round(Number(m.prevDV)||0)}" draggable="false" class="${cls} calc-input" ${dis} placeholder="0" value="${fmt(m.prevDV)}" data-act-change="updMonthCfgMoney('prevDV',this.value,this)" />
-      </div>
-    </div>
-    <div class="u-mt-10px_d-flex_ai-center-f193">
-      <button type="button" class="btn-amber btn-sm" ${dis} data-act-click="autoPullPrevMonthDebt()" title="Tự động đọc tổng công nợ ngày cuối cùng của tháng trước để điền vào Tồn tháng trước ERP &amp; DV 098">⚡ Tự lấy tồn cuối tháng trước</button>
-      <span class="u-fs-11_5px_c-muted">Áp dụng cho cả <strong>Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}</strong></span>
-    </div>
-  `;
-}
-export function renderMonthSettingsContent() {
-  const titleEl = document.getElementById("monthSettingsTitle");
-  const box = document.getElementById("monthSettingsContent");
-  if (!box) return;
-  if (titleEl) titleEl.textContent = `⚙️ CÀI ĐẶT ĐẦU THÁNG — ${String(currentMonth).padStart(2, "0")}/${currentYear}`;
-  setHtml(box, renderMonthSettingsView());
-}
-export function openMonthSettingsModal() {
-  if (blockIfStaffCloudAccount("Mở Cài đặt đầu tháng")) return;
-  flushActiveInputBeforeAction();
-  const sumEl = document.getElementById("summaryPopupBackdrop");
-  if (sumEl) sumEl.classList.remove("open");
-  const staffEl = document.getElementById("staffPopupBackdrop");
-  if (staffEl && staffEl.classList.contains("open")) {
-    if (!isManagerSessionActive()) setStaffConfigUnlocked(false);
-    staffEl.classList.remove("open");
-  }
-  renderMonthSettingsContent();
-  mustEl("monthSettingsModal").classList.add("open");
-  emitSignal("renderTabs");
-}
 export function closeMonthSettingsModal() {
   if (!isManagerSessionActive()) setMonthSettingsUnlocked(false);
   mustEl("monthSettingsModal").classList.remove("open");
   emitSignal("renderTabs");
 }
-export function openStaffSettingsPopup() {
-  if (blockIfStaffCloudAccount("Xem danh sách nhân sự")) return;
-  flushActiveInputBeforeAction();
-  const sumEl = document.getElementById("summaryPopupBackdrop");
-  if (sumEl) sumEl.classList.remove("open");
-  mustEl("staffPopupBackdrop").classList.add("open");
-  renderStaffPopupContent();
-  emitSignal("renderTabs");
-}
+
 export function closeStaffSettingsPopup() {
   if (!isManagerSessionActive()) setStaffConfigUnlocked(false);
   mustEl("staffPopupBackdrop").classList.remove("open");
   emitSignal("renderTabs");
 }
-export function renderStaffPopupContent() {
-  const titleEl = document.getElementById("staffPopupTitle");
-  const box = document.getElementById("staffPopupContent");
-  if (!box) return;
-  if (titleEl) {
-    titleEl.textContent = `👥 NHÂN SỰ — Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}`;
-  }
-  setHtml(box, renderStaffSettingsView());
-}
+
 export function openSummaryPopup() {
   if (blockIfStaffCloudAccount("Xem Tổng hợp cả tháng (số liệu của mọi nhân viên)")) return;
   flushActiveInputBeforeAction();
@@ -216,7 +133,7 @@ export function confirmMonthStaffSame() {
 }
 export function confirmMonthStaffEdit() {
   markMonthStaffReviewed();
-  openStaffSettingsPopup();
+  return openStaffSettingsPopup();
 }
 export function snoozeMonthStaffReview() {
   try { sessionStorage.setItem(STAFF_REVIEW_SNOOZE_KEY, getMonthKey()); } catch (e) { swallow(e, "07-summary-settings-views:553"); }

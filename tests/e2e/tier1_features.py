@@ -2035,6 +2035,7 @@ def t1_f22_05(h: HNI23Harness) -> None:
         s.enter_sec1_cell(1, "erp", 0, "5000000")
         s.page.locator("#btnFeatureMenu").click()
         s.page.locator("#ddItemAudit").click()
+        s.page.locator("#app .audit-table").wait_for(state="visible", timeout=5000)  # V25.4: màn hình ở khối tải lười
         assert "5.000.000" in s.page.locator("#app").inner_text()
         s.page.locator("#btnHeaderSummary").click()
         s.page.locator("#summaryPopupBackdrop.open").wait_for(state="visible", timeout=3000)

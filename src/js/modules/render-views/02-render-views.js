@@ -18,11 +18,11 @@ import { __lastSoftUiTab, expandPaymentGroups, fabTouchTimer, sec2LayoutTimer, s
 import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
 import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
 import { blockIfStaffCloudAccount, isManagerSessionActive } from "../core/manager-guard.js";
-import { renderMonthSettingsContent, renderStaffPopupContent } from "./07-summary-settings-views-p2.js";
 import { renderSummaryPopupContent } from "./07-summary-settings-views.js";
 import { mustEl } from "../core/dom.js";
 import { layoutSec2Grid } from "../core/sec-collapse.js";
 import { closeCalendarNavModal } from "../core/close-modals.js";
+import { renderMonthSettingsContent, renderStaffPopupContent } from "./07b-staff-month-settings.js";
 
 // ==================== RENDER TABS & VIEWS ====================
 export function renderTabs() {

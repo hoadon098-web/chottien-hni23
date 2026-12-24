@@ -1,3 +1,4 @@
+// @chunk reports
 // Nhận ngày của báo cáo từ nội dung (Từ ngày … đến ngày …, ngày in, dòng giao dịch) hoặc tên file. Module thuần (tách từ report-text.js, V18.4).
 
 // Tự động dò Ngày/Tháng/Năm từ nội dung hoặc tên file báo cáo để cảnh báo nếu nạp nhầm sang ngày khác hoặc file nhiều ngày

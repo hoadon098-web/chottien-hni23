@@ -1,21 +1,15 @@
 // V22.1: tách từ 05-file-password.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
-// Gồm: saveAuthConfig, scheduleHashUpgrade, verifyPasswordHash, verifyAppPassword, updateAuthButtons, openPwModal, removePassword
-import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
+// Gồm: saveAuthConfig, scheduleHashUpgrade, verifyPasswordHash, verifyAppPassword, updateAuthButtons
 import { safeStorageSet } from "../core/cloud-config.js";
 import { lsRemove, swallow } from "../core/diag.js";
 import { emitSignal } from "../core/signals.js";
-import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { AUTH_STORAGE_KEY } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, hashPassword, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { idleTimer, setCachedAuthConfig } from "../state/app-lock.js";
+import { setCachedAuthConfig } from "../state/app-lock.js";
 import { updateManagerSessionUI } from "../session/07-act-as-staff-p2.js";
-import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { generateSecureSalt, getAuthConfig, isDailyPwMode, openPwModalVerified, todayDDMM } from "./05-file-password.js";
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
-import { closePwModal } from "../core/close-modals.js";
+import { generateSecureSalt, getAuthConfig, isDailyPwMode, todayDDMM } from "./05-file-password.js";
 import { hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 import { getStaffAuthConfig } from "../core/staff-protect.js";
-import { mustEl } from "../core/dom.js";
 
 /** @param {{ salt: string; hash: string; hint: unknown; idleMinutes: number; dailyMode: boolean } | null} cfg */
 export function saveAuthConfig(cfg) {
@@ -73,40 +67,4 @@ export function updateAuthButtons() {
     if (btnLock) btnLock.style.display = "none";
   }
   updateManagerSessionUI();
-}
-
-
-export function openPwModal() {
-  if (blockIfStaffCloudAccount("Quản lý / Đổi mật khẩu mở file (Welcome)")) return;
-  requireStaffPwForCloud("Quản lý / Đổi mật khẩu mở file (Welcome)", () => {
-    openPwModalVerified();
-  });
-}
-
-export async function removePassword() {
-  const cfg = getAuthConfig();
-  if (!cfg || !cfg.hash) return;
-  const msgEl = mustEl("pwModalMsg");
-  msgEl.style.color = "#b91c1c";
-  const waitSec = checkPwRateLimit("app_pw");
-  if (waitSec > 0) {
-    msgEl.textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây rồi thử lại!`;
-    return;
-  }
-  const oldPw = mustEl("pwOldInput").value;
-  if (!verifyAppPassword(oldPw, cfg)) {
-    const failSt = recordPwFail("app_pw");
-    msgEl.textContent = failSt.locked
-      ? "🔒 Đã nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!"
-      : `✖ Phải nhập đúng mật khẩu hiện tại mới có thể tắt khóa! (còn ${failSt.failsLeft} lần thử)`;
-    return;
-  }
-  resetPwFail("app_pw");
-  if ((await uiConfirm("Tắt mật khẩu bảo vệ? Bất kỳ ai mở file này trên máy tính sẽ xem được dữ liệu ngay."))) {
-    saveAuthConfig(null);
-    if (idleTimer) clearTimeout(idleTimer);
-    updateAuthButtons();
-    closePwModal();
-    uiAlert("Đã tắt mật khẩu bảo vệ.");
-  }
 }

@@ -1,9 +1,7 @@
 import { lsGet, swallow } from "../core/diag.js";
-import { AUTH_STORAGE_KEY, PW_MIN_LEN } from "../pure/app-keys.js";
+import { AUTH_STORAGE_KEY } from "../pure/app-keys.js";
 import { sha256Hex } from "../pure/password-hash.js";
 import { cachedAuthConfig, setCachedAuthConfig } from "../state/app-lock.js";
-import { resetPwFieldAndEye } from "../core/pw-field.js";
-import { mustEl } from "../core/dom.js";
 
 // ==================== BẢO MẬT MẬT KHẨU MỞ FILE (100% OFFLINE) ====================
 
@@ -26,7 +24,6 @@ export function generateSecureSalt() {
   return sha256Hex(Math.random() + "::" + Date.now() + "::" + Math.random()).slice(0, 32);
 }
 
-
 // Mật khẩu mở file tự đổi theo ngày — ngày/tháng hiện tại theo giờ Việt Nam (DDMM), VD 30/11 -> "3011"
 /** @param {Date} [now] */
 export function todayDDMM(now) {
@@ -44,36 +41,3 @@ export function todayDDMM(now) {
 export function isDailyPwMode(cfg) {
   return !!(cfg && cfg.hash && cfg.dailyMode !== false);
 }
-
-export function openPwModalVerified() {
-  const cfg = getAuthConfig();
-  const hasPw = !!(cfg && cfg.hash);
-  mustEl("pwModalTitle").textContent = hasPw ? "🔑 Đổi mật khẩu mở file" : "🔒 Đặt mật khẩu mở file";
-  mustEl("pwModalDesc").textContent = hasPw
-    ? "Nhập mật khẩu hiện tại để đổi sang mật khẩu mới hoặc tắt khóa bảo vệ."
-    : "Đặt mật khẩu để yêu cầu xác thực mỗi khi mở file này trên trình duyệt.";
-  mustEl("pwOldGroup").style.display = hasPw ? "block" : "none";
-  mustEl("btnRemovePw").style.display = hasPw ? "inline-block" : "none";
-  resetPwFieldAndEye("pwOldInput");
-  resetPwFieldAndEye("pwNewInput");
-  resetPwFieldAndEye("pwConfirmInput");
-  mustEl("pwHintInput").value = hasPw ? (cfg.hint || "") : "";
-  mustEl("pwIdleSelect").value = hasPw ? String(cfg.idleMinutes || 0) : "0";
-  const dailyChk = document.getElementById("pwDailyChk");
-  if (dailyChk) dailyChk.checked = hasPw ? isDailyPwMode(cfg) : true;
-  mustEl("pwOldInput").placeholder = (hasPw && isDailyPwMode(cfg)) ? "Nhập mật khẩu hôm nay (DDMM)..." : "Nhập mật khẩu hiện tại...";
-  syncPwDailyUI();
-  mustEl("pwModalMsg").textContent = "";
-  mustEl("pwModal").classList.add("open");
-  setTimeout(() => mustEl(hasPw ? "pwOldInput" : "pwNewInput").focus(), 50);
-}
-
-export function syncPwDailyUI() {
-  const chk = document.getElementById("pwDailyChk");
-  const on = chk ? chk.checked : true;
-  const note = document.getElementById("pwDailyNote");
-  if (note) note.style.display = on ? "block" : "none";
-  const lbl = document.getElementById("pwNewLabel");
-  if (lbl) lbl.textContent = on ? "Mật khẩu cố định dự phòng (tuỳ chọn, chỉ dùng khi tắt chế độ theo ngày):" : `Mật khẩu mới (tối thiểu ${PW_MIN_LEN} ký tự):`;
-}
-

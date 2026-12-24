@@ -121,6 +121,9 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu. Từ V24.3 `core/` không import nhóm tính năng nào.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` ghi
   `// @chunk reports|export|admin` ở dòng đầu; file không ghi thuộc khối chính.
+  V25.4 chuyển thêm các phần ít dùng: `admin` nhận file cấu hình Cloud, bảng Nhân sự, đổi người, Cài đặt đầu tháng, người nộp tiền, Nộp gộp, Kiểm tra 31 ngày,
+  đặt / đổi mật khẩu, gỡ trùng lặp; `export` nhận "Tải bộ file đưa lên Web" và logo MB (`core/mb-logo.js` tự điền ảnh); `reports` nhận `report-date.js`, `report-staff-names.js`.
+  Hàm ở khối tải lười gọi từ khối chính trả về Promise ở lần đầu: đừng dùng ngay kết quả, xem `renderLazyScreen` trong `render-views/02-render-app.js`.
 - **ESLint** (V21.4): `no-empty` cấm khối rỗng kể cả `catch {}` (module app + `worker/src`); cấm gọi `localStorage` trực tiếp
   trong module (dùng `core/diag.js`).
 - **H.** (V18.4) Không gán `.innerHTML` / `.outerHTML`, không `insertAdjacentHTML` / `document.write` ngoài `core/safe-html.js`.

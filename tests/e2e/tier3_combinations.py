@@ -347,6 +347,7 @@ def t3_10(h: HNI23Harness) -> None:
         assert parse_money_vn(s.page.locator("input[data-fid='debt-6-n2_erp']").input_value()) == 0
         s.page.locator("#btnFeatureMenu").click()
         s.page.locator("#ddItemAudit").click()
+        s.page.locator("#app .audit-table").wait_for(state="visible", timeout=5000)  # V25.4: màn hình ở khối tải lười
         assert "10.000.000" in s.page.locator("#app").inner_text()
         s.assert_no_runtime_errors()
     finally:

@@ -1886,7 +1886,8 @@ def t10_f36_t2_01(h: HNI23Harness) -> None:
         s.page.locator("#ddItemBankReconcile").click()
         s.page.wait_for_timeout(120)
         assert len(chunk_reqs) == 1, f"Duplicate chunk fetch fired while in-flight: {chunk_reqs}"
-        assert s.page.locator("script[data-dynamic-chunk='1']").count() == 1, "Duplicate <script data-dynamic-chunk='1'> tag injected!"
+        # V25.4: phiếu nộp MB tải sẵn chunk-export.js (logo) từ lúc mở ngày, nên chỉ đếm thẻ của khối đang giữ lại
+        assert s.page.locator("script[data-dynamic-chunk='1'][src*='chunk-reports']").count() == 1, "Duplicate <script data-dynamic-chunk='1'> tag injected!"
 
         while held_routes:
             held_routes.pop(0).continue_()

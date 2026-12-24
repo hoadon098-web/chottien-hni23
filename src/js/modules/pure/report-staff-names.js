@@ -1,3 +1,4 @@
+// @chunk reports
 // Nhận tên / mã nhân viên trong báo cáo (bỏ chức danh, tên cửa hàng, so khớp không dấu) và gợi ý tên ngắn. Module thuần (tách từ report-text.js, V18.4).
 
 import { getEffectiveStaffForDay } from "./day-staff.js";
