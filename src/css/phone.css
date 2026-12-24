@@ -154,7 +154,6 @@ html body .hni-tone-warn .hni-dlg-okbtn { background: #b45309; border-color: #b4
   html body header.nav-header .nav-left-cluster #btnHdrBack { width: 44px; padding: 0; justify-content: center; font-size: 0; border-radius: 999px; }
   html body header.nav-header .nav-left-cluster #btnHdrBack svg.ui-ico { width: 20px; height: 20px; margin: 0; }
   html body #staffConfirmFab.is-locked { display: none; }
-  html:has(body.has-fab) { scroll-padding-bottom: 84px; }
   /* đang mở hộp (modal): thông báo xuống đáy để không che tiêu đề & nút Đóng */
   html body:has(.modal-backdrop.open) #hniToast.hni-toast { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateY(14px); }
   html body:has(.modal-backdrop.open) #hniToast.hni-toast.show { transform: translateY(0); }
