@@ -1,3 +1,4 @@
+// @chunk reports
 // V25.1: "Hoàn tác lần nạp trước" chỉ trả lại phần mà lần nạp đó đã đổi, giữ nguyên số nhập sau đó ở các phần khác.
 import { CARD_RULES } from "./app-constants.js";
 
