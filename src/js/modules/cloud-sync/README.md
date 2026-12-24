@@ -49,14 +49,68 @@ Hàm "cửa" mà phần còn lại của app dùng thay cho việc ghi biến:
 
 ## 3. Dữ liệu trên Firebase (`stores/$store/…`)
 
-| Nhánh | Ai ghi | Ai đọc |
-|---|---|---|
-| `months/$mk/meta` | Quản lý | Quản lý |
-| `months/$mk/days/$dk` | Quản lý (transaction + gộp 3 chiều) | Quản lý |
-| `months/$mk/dayStaff/$dk/$cột` | NV đúng cột, chỉ **hôm nay, trước 23h giờ VN** (Rules V19.0) | Quản lý, NV đúng cột |
-| `months/$mk/dayShared/$dk` | NV (hôm nay, trước 23h), Quản lý | Mọi người trong cửa hàng |
-| `months/$mk/metaStaff`, `dayPublic/$dk`, `daySlots/$cột/$dk` | Quản lý (bản chiếu) | NV |
-| `security`, `securityPublic`, `appVersion` | Quản lý / mọi máy | Theo Rules |
+Bảng này phải đủ mọi nhánh: `tests/m31-data-branches.test.js` so nó với Rules và với đường dẫn trong mã, thiếu hoặc thừa đều báo lỗi.
+"QL" là Quản lý và Admin. Gateway dùng tài khoản dịch vụ nên không qua Rules.
+
+**Số liệu tháng** (`months/$mk/…`)
+
+| Nhánh | Nội dung | Ai ghi | Ai đọc | Dọn |
+|---|---|---|---|---|
+| `months/meta` | Nhân sự, đầu tháng, cài đặt tháng | QL | QL | Theo tháng |
+| `months/days` | Sổ chính từng ngày (`$dk`) | QL (transaction + gộp 3 chiều) | QL | Theo tháng; tháng cũ được nén |
+| `months/dayStaff` | Ô NV tự nhập (`$dk/$cột`) | NV đúng cột, chỉ **hôm nay, trước 23h giờ VN** (Rules V19.0) | QL, NV đúng cột | Khi khóa sổ |
+| `months/dayShared` | Phần NV dùng chung trong ngày (`$dk`) | NV (hôm nay, trước 23h), QL | Mọi người | Khi khóa sổ |
+| `months/metaStaff` | Bản chiếu của `meta` cho NV | QL | Mọi người | Theo tháng |
+| `months/dayPublic` | Bản chiếu của `days` cho NV (`$dk`) | QL | Mọi người | Theo tháng |
+| `months/daySlots` | Bản chiếu từng cột (`$cột/$dk`, để NV đọc cả tháng của mình trong 1 lần) | QL | NV đúng cột | Theo tháng |
+
+**Tài khoản**
+
+| Nhánh | Nội dung | Ai ghi | Ai đọc | Dọn |
+|---|---|---|---|---|
+| `roles` | Quyền theo UID (`off:` là tạm khóa) | Admin | Admin, chính chủ | Khi thu quyền |
+| `roleNames` | Tên hiển thị | Admin | Admin | Khi thu quyền |
+| `staffSlots` | Cột gắn cho NV | Admin | Admin, QL, chính chủ | Khi thu quyền |
+| `loginAlias` | Tra tên đăng nhập ra email | Admin, chính chủ | Admin, Gateway | Khi thu quyền |
+| `mustChangePw` | Bắt đổi mật khẩu | Admin, Gateway | Chính chủ | Khi đổi xong, khi thu quyền |
+| `kick` | Mốc đăng xuất từ xa | Admin, Gateway | Chính chủ | Giữ mãi: xóa thì phiên cũ dùng lại được |
+| `lastLogin` | Lần đăng nhập cuối | Chính chủ | QL | Khi thu quyền |
+| `devices` | Máy đang mở app | Mọi máy | QL | App QL tự dọn máy cũ |
+
+**Cấu hình**
+
+| Nhánh | Nội dung | Ai ghi | Ai đọc | Dọn |
+|---|---|---|---|---|
+| `security` | Cấu hình bảo mật của QL | QL | QL | Không cần |
+| `securityPublic` | Phần cấu hình NV được thấy | QL | Mọi người | Không cần |
+| `appVersion` | Phiên bản mới nhất đã dùng | QL | Mọi người | Không cần |
+
+**Nhật ký, lịch sử, sao lưu**
+
+| Nhánh | Nội dung | Ai ghi | Ai đọc | Dọn |
+|---|---|---|---|---|
+| `audit` | Nhật ký thao tác | Mọi người (chỉ thêm), Gateway | QL | Gateway xóa dòng quá 12 tháng |
+| `history` | Lịch sử sửa số (`$mk/$dk`) | Mọi người (chỉ thêm) | QL | 6 tháng, 40 bản/ngày |
+| `conflicts` | Bản xung đột đồng bộ (`$mk`) | Mọi người (chỉ thêm) | QL | 6 tháng |
+| `lateSubmits` | Số NV gửi sau khóa sổ | Mọi người (chỉ thêm) | QL | Khi QL xử lý |
+| `lateSubmitsDone` | Dấu đã xử lý | QL | QL | 120 ngày |
+| `clientErrors` | Lỗi trên các máy | Mọi người (chỉ thêm) | QL, Gateway | QL bấm xóa |
+| `backups` | Sao lưu trong Firebase theo ngày | QL | Admin | Hơn 7 ngày |
+| `backupIndex` | Danh sách bản sao lưu | QL | QL | Cùng `backups` |
+
+**Thông báo và phần Gateway tự dùng**
+
+| Nhánh | Nội dung | Ai ghi | Ai đọc | Dọn |
+|---|---|---|---|---|
+| `notifySecrets` | Token Telegram / Zalo | QL | QL, Gateway | Không cần |
+| `notifyQueue` | Tin NV chờ máy QL gửi hộ | NV, QL | QL | Khi gửi xong |
+| `notifySent` | Dấu chống gửi trùng | QL, Gateway | QL, Gateway | Gateway, 120 ngày |
+| `notifyFailed` | Tổng kết gửi lỗi, chờ gửi bù | Gateway | Gateway | Khi gửi được; Gateway, 120 ngày |
+| `notifyRate` | Đếm lượt gửi của NV | Gateway | Gateway | Gateway, 1 ngày |
+| `aliasRate` | Đếm lượt tra cứu đăng nhập | Gateway | Gateway | Gateway, 1 ngày |
+| `notifyBotHook` | Mã bí mật webhook Telegram | Gateway | Gateway | Không cần |
+
+Ngoài `stores/` chỉ có `gatewayStats/appCheck` (Gateway đếm App Check, giữ 14 ngày).
 
 NV chưa được Admin gắn cột thì không đọc/ghi được ô NV (`dayStaff`, `daySlots`) — Rules V16.0.
 

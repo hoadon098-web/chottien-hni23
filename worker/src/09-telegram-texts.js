@@ -80,14 +80,13 @@ export function parseMonthArg(arg, vn) {
 export async function loadMonthData(env, accessToken, storeId, mk, deps) {
   const errs = [];
   const rd = (path) => rtdbRequest(env, accessToken, path, null, deps).catch(e => { errs.push(String((e && e.message) || e).slice(0, 80)); return null; });
-  const [rawDays, rawDayStaff, rawMeta, rawStaff] = await Promise.all([
+  const [rawDays, rawDayStaff, rawMeta] = await Promise.all([
     rd(`stores/${storeId}/months/${mk}/days`),
     rd(`stores/${storeId}/months/${mk}/dayStaff`),
-    rd(`stores/${storeId}/months/${mk}/meta`),
-    rd(`stores/${storeId}/months/${mk}/staff`)
+    rd(`stores/${storeId}/months/${mk}/meta`)
   ]);
   const metaObj = unwrapRtdbPayload(rawMeta) || {};
-  const monthStaff = Array.isArray(metaObj.staff) ? metaObj.staff : (Array.isArray(rawStaff) ? rawStaff : []);
+  const monthStaff = Array.isArray(metaObj.staff) ? metaObj.staff : [];
   const days = {};
   const keysOf = v => (Array.isArray(v) ? v.map((x, i) => (x ? String(i) : "")).filter(Boolean) : Object.keys(v || {}));
   const dayKeys = new Set([...keysOf(rawDays), ...keysOf(rawDayStaff)]);

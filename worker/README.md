@@ -31,6 +31,7 @@ Mã nguồn Worker chia theo chức năng trong `worker/src/` (điểm vào `ind
 | `09-telegram-texts.js`, `10-telegram-bot.js` | Lệnh tra cứu trong Telegram |
 | `11-backup-r2.js` | Sao lưu hằng đêm lên R2 |
 | `11b-backup-drill.js` | Diễn tập khôi phục bản sao lưu |
+| `16-cron-cleanup.js` | Dọn nhật ký thao tác và dấu cũ mỗi đêm |
 | `12-auth-appcheck.js` | Tra cứu bí danh đăng nhập (`POST /api/auth/resolve-alias`) & xác thực Firebase App Check tùy chọn |
 
 `hni23-gateway.js` là **file tự sinh** (`python3 build.py` gom `worker/src/` bằng esbuild), **không lưu trong repo** từ V21.2. `wrangler deploy` (CI và Cách 2) đọc thẳng `worker/src/index.js` (`main` trong `wrangler.toml`). Cần file 1 khối để dán vào Cloudflare ở Cách 1 thì chạy `python3 build.py`, hoặc lấy `CPY/worker/hni23-gateway.js` trong file `CPY_<phiên bản>.zip` của bản phát hành GitHub. Mã nguồn sửa ở `worker/src/`.
@@ -68,6 +69,7 @@ Cron Trigger chạy mỗi 15 phút (`*/15 * * * *`) và tự điều phối theo
 2. **Tổng kết cuối ngày (`22:30` VN) & gửi bù (`07:00` sáng hôm sau):** Gửi 1 lần/ngày từ `22:30` (biến `EOD_CRON_HOUR_VN` / `EOD_CRON_MINUTE_VN`, hoặc chỉnh trong app). Nếu đọc Firebase hoặc gửi tin lỗi kéo dài qua nửa đêm, Worker tự **gửi bù** (`⏪ GỬI BÙ`) từ `07:00` sáng hôm sau (tối đa 8 lần thử, gửi tiếp phần còn thiếu không trùng lặp).
 3. **Báo cáo tuần (Thứ Hai `08:00` VN — V14.2):** Khi bật trong mục Thông báo, sáng Thứ Hai từ `08:00` Worker gửi tổng phải nộp, tổng lệch và chi tiết từng NV của 7 ngày tuần trước.
 4. **Sao lưu Firebase hằng đêm lên R2 (`03:00–03:59` VN):** Khi có binding `BACKUP_BUCKET`, chạy trong khung `BACKUP_HOUR_VN` (mặc định `3`), xem chi tiết bên dưới.
+5. **Dọn dữ liệu cũ (`04:00` VN — V25.3):** xóa nhật ký thao tác quá 12 tháng (chỉ khi đêm đó đã có bản sao lưu R2), dấu gửi thông báo quá 120 ngày và bộ đếm giới hạn lượt quá 1 ngày.
 
 ## Lệnh tra cứu trong Telegram (V12.4)
 
