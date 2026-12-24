@@ -10,8 +10,9 @@
     #sec1-card { overflow-x: visible; }
     .sec1-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
     
-    /* Nút nổi (Nhận tiền / Xác nhận chốt) không đè lên cột TỔNG: chừa 1 làn bên phải trên máy tính */
-    @media (min-width: 900px) and (max-width: 1919px) { body.has-fab main#app { padding-right: 84px; } }
+    /* Nút nổi (Nhận tiền / Xác nhận chốt) không đè lên cột TỔNG: chừa 1 làn bên phải trên máy tính.
+       V25.0: chừa sẵn ở mọi màn hình ngày, không chờ nút hiện ra mới chừa (trước đây trang bị giật ngang 65px) */
+    @media (min-width: 900px) and (max-width: 1919px) { main#app:has(#dayUploadBar) { padding-right: 84px; } }
     /* Ẩn nút nổi khi đang mở cửa sổ / bảng popup (tránh đè lên nút trong cửa sổ) */
     body:has(.modal-backdrop.open) .staff-confirm-fab,
     body:has(.modal-backdrop.open) #mgrSessionChip,

@@ -21,6 +21,7 @@ import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { ensureCkClaimsArr } from "./00-reports-core-helpers.js";
 import { findCkItemById, getCkClaimantsMap } from "../core/report-queries.js";
+import { addMgrNoteToConfirm } from "../core/late-report.js";
 import { getCkDvActionTargetMk, renderCkDvDetailModal } from "./12-ckdv-claims.js";
 
 /** @param {number} dayNum @param {number} slot @param {string} id */
@@ -51,6 +52,7 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [slot]);
+  addMgrNoteToConfirm(d, slot, `Quản lý bỏ khoản CK DV ${fmt(amt)}đ khỏi bạn`);
   addDayActivityLog(dayNum, `🏦 QL bỏ khoản CK DV ${fmt(amt)}đ khỏi ${name}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   emitSignal("render");

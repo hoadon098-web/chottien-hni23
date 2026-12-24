@@ -92,9 +92,12 @@ export function renderCardDetailModal() {
         ? "🔒 Ngày này đang khóa chỉnh sửa (chỉ xem). Mở khóa ngày để chuyển khoản sang nhân viên khác."
         : "Chọn nhân viên đích rồi bấm [Gán] để chuyển từng khoản sang nhân viên khác. Tổng tiền sẽ tự động cập nhật ngay.");
 
+  // V25.0: NV chỉ xem nên không hiện cột gán (trước đây hiện ô chọn bị mờ)
+  const isViewer = isStaffCloudAccount();
+  mustEl("cardDetailAssignTh").hidden = isViewer;
   const tbody = document.getElementById("cardDetailTbody");
   if (items.length === 0) {
-    setHtml(tbody, `<tr><td colspan="4" class="center u-p-18px_c-muted">Không còn khoản chi tiết nào của ${escXml(staffName)} trong mục ${escXml(label)}.</td></tr>`);
+    setHtml(tbody, `<tr><td colspan="${isViewer ? 3 : 4}" class="center u-p-18px_c-muted">Không còn khoản chi tiết nào của ${escXml(staffName)} trong mục ${escXml(label)}.</td></tr>`);
   } else {
     setHtml(tbody, items.map((it, i) => {
       const options = m.staff.map((_, sIdx) => {
@@ -107,7 +110,7 @@ export function renderCardDetailModal() {
           <td class="center">${i + 1}</td>
           <td class="left u-ws-normal_wb-break-word-08a3">${escXml(it.detail || "(Không có mô tả)")}</td>
           <td><strong>${fmt(it.amount)}</strong></td>
-          <td>
+          <td${isViewer ? " hidden" : ""}>
             <div class="u-d-flex_g-4px_ai-center">
               <select id="sel-reassign-${escXml(cleanIdStr(it.id))}" class="yellow-input u-minw-120px" ${locked ? "disabled" : ""}>${options}</select>
               <button type="button" class="btn-blue btn-sm" ${locked ? "disabled" : ""} data-act-click="reassignCardItem('${escXml(cleanIdStr(it.id))}')">Gán</button>

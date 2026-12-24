@@ -197,7 +197,7 @@ export function installNumberKeyHandlers() {
         el.select();
         return;
       }
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^[0-9]$/.test(e.key)) {
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^[0-9+\-*xX.,]$/.test(e.key)) {
         e.preventDefault();
       }
       return;

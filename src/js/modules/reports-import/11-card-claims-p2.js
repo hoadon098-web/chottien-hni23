@@ -28,6 +28,7 @@ import { getCardPickItems, getPendingCardClaimState } from "../pure/card-claims.
 import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
 import { getCkAssignableSlots } from "./12-ckdv-claims.js";
 import { mustEl } from "../core/dom.js";
+import { addMgrNoteToConfirm } from "../core/late-report.js";
 
 /** @param {number} dayNum @param {boolean} [onlyPending] @param {boolean} [onlyUnassigned] */
 export function openCardPickModal(dayNum, onlyPending, onlyUnassigned) {
@@ -66,8 +67,8 @@ export function renderCardPickModal() {
   /** @param {string} k */
   const labelOf = k => (BM_ROWS.find(r => r.key === k) || {}).label || k;
 
-  const pendWrap = document.getElementById("cardPickPendWrap"); if (pendWrap) pendWrap.style.display = isStaff ? "none" : "flex";
-  const unassWrap = document.getElementById("cardPickUnassignedWrap"); if (unassWrap) unassWrap.style.display = isStaff ? "none" : "flex";
+  const pendWrap = document.getElementById("cardPickPendWrap"); if (pendWrap) { pendWrap.hidden = isStaff; pendWrap.style.display = isStaff ? "none" : "flex"; }
+  const unassWrap = document.getElementById("cardPickUnassignedWrap"); if (unassWrap) { unassWrap.hidden = isStaff; unassWrap.style.display = isStaff ? "none" : "flex"; }
   const actTh = document.getElementById("cardPickActTh"); if (actTh) actTh.textContent = isStaff ? "Nhận khoản / duyệt" : "Gán NV / duyệt";
   const btnUpCard = document.getElementById("btnReuploadCard");
   if (btnUpCard) { btnUpCard.style.display = isStaff ? "none" : ""; btnUpCard.disabled = locked; }
@@ -130,7 +131,7 @@ export function renderCardPickModal() {
   if (isStaff && mySlot >= 0) {
     const myClaims = st.list.filter(c => c.slot === mySlot);
     const sum = myClaims.filter(c => c.counted).reduce((a, c) => a + Math.round(Number(c.item.amount) || 0), 0);
-    setHtml(foot, `<span>Bạn đang xin nhận <strong>${myClaims.length}</strong> khoản: <strong class="u-c-1d4ed8">${fmt(sum)} đ</strong> (đã tính tạm vào chốt tiền của bạn)</span><span class="u-c-b45309">⏳ Chờ Quản lý duyệt</span>`);
+    setHtml(foot, !myClaims.length ? "<span>Bạn chưa xin nhận khoản nào.</span>" : `<span>Bạn đang xin nhận <strong>${myClaims.length}</strong> khoản: <strong class="u-c-1d4ed8">${fmt(sum)} đ</strong> (đã tính tạm vào chốt tiền của bạn)</span><span class="u-c-b45309">⏳ Chờ Quản lý duyệt</span>`);
   } else {
     const ids = Object.keys(st.byId);
     const dup = Object.values(st.byId).filter(a => a.length > 1).length;
@@ -261,6 +262,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       emitSignal("undoPoint", `Từ chối khoản thẻ ${fmt(amt)}đ của ${toName}`, null, dayNum);
       d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
       clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]); // máy QL khác không gộp lại yêu cầu đã từ chối
+      addMgrNoteToConfirm(d, slot, `Quản lý từ chối bạn nhận khoản thẻ ${fmt(amt)}đ`);
       addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ`);
     }
     d.splitBM = null; d.splitDV = null;
@@ -308,6 +310,8 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
     // khoản đã có chủ mới -> mọi yêu cầu khác về khoản này hết hiệu lực
     for (let s = 0; s < 9; s++) d.cardClaims[s] = d.cardClaims[s].filter(c => c.id !== id);
     clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [fromIdx, slot]);
+    addMgrNoteToConfirm(d, fromIdx, `Quản lý chuyển khoản thẻ ${fmt(amt)}đ của bạn sang ${toName}`);
+    addMgrNoteToConfirm(d, slot, `Quản lý duyệt cho bạn khoản thẻ ${fmt(amt)}đ`);
     addDayActivityLog(dayNum, `✅ QL duyệt khoản thẻ ${fmt(amt)}đ: ${fromName} → ${toName}`);
   } else {
     if (!noAsk) {
@@ -318,6 +322,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
     emitSignal("undoPoint", `Từ chối khoản thẻ ${fmt(amt)}đ của ${toName}`, null, dayNum);
     d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
     clearMgrTouchedStaffOverlays(getMonthKey(), dayNum, [slot]); // V14.1
+    addMgrNoteToConfirm(d, slot, `Quản lý từ chối bạn nhận khoản thẻ ${fmt(amt)}đ`);
     addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ (giữ cho ${fromName})`);
   }
   d.splitBM = null; d.splitDV = null;

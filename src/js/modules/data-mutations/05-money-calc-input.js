@@ -2,20 +2,27 @@
 import { setHtml } from "../core/safe-html.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { fmt, fmtSigned, getDiffClass, numberToVietnameseWords } from "../pure/format-vn.js";
-import { evalMoneyExpression } from "./05-calc-expression.js";
+import { evalDenomQtyFormula, evalMoneyExpression } from "./05-calc-expression.js";
 import { getCalcInputBaseValue, hasCalcOperator, hideCalcPreviewTip, parseCalcDisplayToRaw } from "../core/active-input.js";
+
+// Số tờ đang gõ (để cộng thử ngay trên màn hình): "12+" tính là 12, "12+5" là 17, gõ dở / sai dạng là 0.
+/** @param {unknown} text */
+function liveDenomQty(text) {
+  return Math.min(99999, evalDenomQtyFormula(String(text ?? "").replace(/[+\-*xX×.,]+$/, "")) ?? 0);
+}
 
 /** @param {HTMLInputElement} inp */
 export function previewDenomRow(inp) {
   if (!inp) return;
-  let cleaned = String(inp.value || "").replace(/[^\d]/g, "").replace(/^0+(?=\d)/, "");
-  if (cleaned.length > 5) {
+  // V25.0: giữ dấu + - x và dấu chấm khi đang gõ (12+5, 1.5), không dính các chữ số lại thành số tờ khác.
+  let cleaned = String(inp.value || "").replace(/[^\d+\-*xX×.,]/g, "").replace(/^0+(?=\d)/, "");
+  if (/^\d{6,}$/.test(cleaned)) {
     cleaned = cleaned.slice(0, 5);
     showQuickToast("⚠️ Số tờ tối đa 99.999 tờ/mệnh giá — tránh gõ nhầm số tiền hoặc SĐT vào ô số tờ!");
   }
   if (inp.value !== cleaned) inp.value = cleaned;
   const den = Number(inp.dataset.denom) || 0;
-  const cnt = Math.min(99999, Math.max(0, parseInt(cleaned, 10) || 0));
+  const cnt = liveDenomQty(cleaned);
   const tr = inp.closest("tr");
   if (!tr) return;
   const subCell = tr.querySelector(".denom-sub-cell");
@@ -31,7 +38,7 @@ export function previewDenomRow(inp) {
   if (slipSheet) {
     let liveSum = 0, liveQty = 0;
     slipSheet.querySelectorAll("input[data-denom]").forEach((el) => {
-      const q = Math.min(99999, Math.max(0, parseInt(String(el.value || "").replace(/[^\d]/g, ""), 10) || 0));
+      const q = liveDenomQty(el.value);
       liveQty += q; liveSum += q * (Number(el.dataset.denom) || 0);
     });
     /** @param {string} sel @param {string} t */
@@ -46,7 +53,7 @@ export function previewDenomRow(inp) {
     tr.classList.toggle("denom-has-val", cnt > 0);
     let liveTotal = 0;
     staffCard.querySelectorAll('input[data-denom]').forEach((el) => {
-      liveTotal += (Number(el.dataset.denom) || 0) * Math.min(99999, Math.max(0, parseInt(String(el.value || "").replace(/[^\d]/g, ""), 10) || 0));
+      liveTotal += (Number(el.dataset.denom) || 0) * liveDenomQty(el.value);
     });
     const chot = Number(staffCard.dataset.chot) || 0;
     const liveDiff = liveTotal - chot;

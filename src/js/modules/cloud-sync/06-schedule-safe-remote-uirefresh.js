@@ -326,6 +326,11 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     });
     day.cardPool = sanitizeCardPool(outPool);
   }
+  if (isSt && norm.ckTaken) {
+    // V25.0: khoản CK DV các NV khác đã nhận (NV ghi kèm khi không có máy Quản lý mở); cột của mình giữ theo máy này
+    const own = new Set((mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : []);
+    for (let s = 0; s <= 8; s++) if (norm.ckTaken[s] && !own.has(s)) day.ckClaims[s] = norm.ckTaken[s];
+  }
   let ccqAdjusted = false;
   let needsPushBack = false;
   if (Array.isArray(norm.bccsCcqItems) && norm.bccsCcqItems.length) {

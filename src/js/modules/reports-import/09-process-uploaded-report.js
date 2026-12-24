@@ -61,7 +61,8 @@ export function commitStaffUploadedReport(payload, m) {
       text: payload.sharedReportDraft.text,
       fileName: payload.sharedReportDraft.fileName,
       uploadedAt: upTs,
-      by: payload.sharedReportDraft.by
+      by: payload.sharedReportDraft.by,
+      sums: payload.sharedReportDraft.sums
     };
     dd.sharedReports = sanitizeSharedReports(dd.sharedReports);
     const storedRep = dd.sharedReports[type];

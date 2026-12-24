@@ -28,6 +28,8 @@ interface HniStaffConfirm {
   apBy?: string;
   apSig?: string;
   byMgr?: boolean;
+  /** V25.0: Quản lý đổi khoản của NV sau khi NV đã chốt, mỗi dòng một việc. */
+  mgrNote?: string;
 }
 
 /** Quản lý bấm "Đã nhận tiền" (day.mgrReceipt). */

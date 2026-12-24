@@ -12,9 +12,22 @@ import { slotOf } from "./day-staff.js";
 import { clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, dedupeCsvTokens, sanitizeBankDeps, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeHd098Obj, sanitizeMgrReceipt, sanitizeStaffConfirm } from "./data-sanitize.js";
 import { ckDvItemToken, parseCkDvPTx, sanitizeCkDvReportObj, serializeCkDvPTx } from "./ckdv-sanitize.js";
 
-/** @param {any} raw @returns {Record<string, { text: string, fileName: string, uploadedAt: number, by: string }>} */
+// V25.0: tổng từng NV trong file báo cáo (tính lúc nạp), để máy khác biết có đơn mới sau khi NV đã chốt mà không phải đọc lại file.
+/** @param {unknown} input @returns {Record<string, number[]> | null} */
+export function sanitizeReportSums(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const raw = /** @type {Record<string, unknown[]>} */ (input);
+  /** @type {Record<string, number[]>} */
+  const out = {};
+  ["erp", "dv098", "bank"].forEach(k => {
+    if (Array.isArray(raw[k])) out[k] = Array.from({ length: 9 }, (_, s) => clampMoneyInt(raw[k][s]));
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+/** @param {any} raw @returns {Record<string, { text: string, fileName: string, uploadedAt: number, by: string, sums?: Record<string, number[]> }>} */
 export function sanitizeSharedReports(raw) {
-  /** @type {Record<string, { text: string, fileName: string, uploadedAt: number, by: string }>} */
+  /** @type {Record<string, { text: string, fileName: string, uploadedAt: number, by: string, sums?: Record<string, number[]> }>} */
   const out = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   let total = 0;
@@ -32,6 +45,8 @@ export function sanitizeSharedReports(raw) {
         uploadedAt: (Number.isFinite(up) && up > 0) ? Math.floor(up) : 0,
         by: cleanTextCap(String(r.by || ""), 60)
       };
+      const sums = sanitizeReportSums(r.sums);
+      if (sums) out[t].sums = sums;
     });
   return out;
 }

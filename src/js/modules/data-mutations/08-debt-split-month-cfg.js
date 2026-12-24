@@ -22,7 +22,7 @@ import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manag
 import { addDayActivityLog } from "../core/activity-log.js";
 import { safeRenderApp } from "../core/safe-render.js";
 import { resolveCalcInput } from "./05-money-calc-input.js";
-import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput } from "./06-value-updates.js";
+import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput, restoreDenomQtyInput } from "./06-value-updates.js";
 import { freezeAutoDebtMerge } from "../core/merge-split.js";
 
 /** @param {number} day @param {string} field @param {string} val @param {HTMLInputElement} el */
@@ -157,6 +157,7 @@ export function updSplit(day, side, idx, val) {
   const parsed = parseDenomQtyInput(val);
   const v = clampDenomQty(parsed.qty);
   const curRaw = side === "bm" ? c.splitBM[idxN] : c.splitDV[idxN];
+  if (parsed.invalid) { restoreDenomQtyInput(`sp-${dayN}-${side}-${idxN}`, curRaw); return; }
   if (Number.isInteger(curRaw) && curRaw === v) {
     if (parsed.warned) safeRenderApp();
     else {
@@ -326,6 +327,7 @@ export function updMergeSplit(side, idx, val) {
   const parsed = parseDenomQtyInput(val);
   const v = clampDenomQty(parsed.qty);
   const curRaw = side === "bm" ? bmArr[idxN] : dvArr[idxN];
+  if (parsed.invalid) { restoreDenomQtyInput(`msp-${side}-${idxN}`, curRaw); return; }
   if (Number.isInteger(curRaw) && curRaw === v) {
     if (parsed.warned) safeRenderApp();
     else {

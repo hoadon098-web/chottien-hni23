@@ -229,6 +229,25 @@ export function cleanMoneyInputText(raw) {
   return t;
 }
 
+// V25.0: "50000 50000" (dán 2 số / quên dấu +) không được dính thành 5 tỷ. Chỉ nhận dấu cách khi đúng nhóm 3 số: 2 000 000.
+/** @param {string} text */
+export function hasSplitNumbers(text) {
+  return /\d\s+\d/.test(String(text || "").replace(/(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d)/g, "0"));
+}
+
+// V25.0: ô số tờ nhận phép tính (12+5, 20-3, 2x10). Trả số tờ nguyên >= 0, hoặc null khi phép tính chưa trọn / ra số âm / số lẻ.
+/** @param {unknown} raw @returns {number | null} */
+export function evalDenomQtyFormula(raw) {
+  let s = String(raw ?? "");
+  try { s = s.normalize("NFKC"); } catch (e) { swallow(e, "05-calc-expression:qty"); }
+  s = s.replace(/[−–—]/g, "-").replace(/[xX×]/g, "*").trim();
+  if (hasSplitNumbers(s)) return null;
+  s = s.replace(/\s+/g, "").replace(/(?<=\d)[.,](?=\d{3}(?!\d))/g, "");
+  if (!/^\+?\d+(?:[+\-*]\d+)*$/.test(s)) return null;
+  const v = evalSafeArithmetic(s);
+  return Number.isInteger(v) && v >= 0 ? v : null;
+}
+
 /** @param {string} raw @param {number} prevVal */
 export function evalMoneyExpression(raw, prevVal) {
   if (/[\t\r\n]/.test(String(raw ?? "").trim())) {
@@ -244,9 +263,15 @@ export function evalMoneyExpression(raw, prevVal) {
   if (!trimmed) {
     return { ok: true, value: 0, isFormula: false, exprLabel: "0", invalidReason: "" };
   }
+  if (hasSplitNumbers(trimmed)) {
+    return { ok: false, value: baseNum, isFormula: true, exprLabel: trimmed, invalidReason: "Có 2 số cách nhau, muốn cộng thì gõ dấu + (VD: 50000+50000)" };
+  }
   const norm = normalizeCalcExpr(trimmed, baseNum);
   if (norm.invalidReason) {
     return { ok: false, value: baseNum, isFormula: true, exprLabel: trimmed, invalidReason: norm.invalidReason };
+  }
+  if (/^[+-]?\d{0,3}\.\d+$/.test(norm.expr)) {
+    return { ok: false, value: baseNum, isFormula: true, exprLabel: trimmed, invalidReason: "Số tiền không có số lẻ. Muốn nhập triệu thì gõ 1.5tr, nghìn thì gõ 1.5k" };
   }
   if (/\/0+(?:\.0+)?(?![\d.])/.test(norm.expr)) {
     return { ok: false, value: baseNum, isFormula: true, exprLabel: trimmed, invalidReason: "Không thể chia cho 0" };

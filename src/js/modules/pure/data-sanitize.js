@@ -320,6 +320,7 @@ export function sanitizeStaffConfirm(v) {
   if (Number.isFinite(Number(v.diff)) && Number(v.diff) !== 0) out.diff = Math.round(Number(v.diff));
   if (Number(v.apTs) > 0) { out.apTs = Math.round(Number(v.apTs)); out.apBy = cleanTextCap(String(v.apBy || ""), 80); out.apSig = cleanTextCap(String(v.apSig || ""), 60); }
   if (v.byMgr) out.byMgr = true;
+  if (v.mgrNote) out.mgrNote = cleanTextCap(String(v.mgrNote), 400);
   return out;
 }
 

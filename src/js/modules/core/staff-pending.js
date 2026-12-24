@@ -7,7 +7,7 @@ import { getStaffWriterSlots } from "./staff-self-edit.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { extractSharedDaySlice, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
+import { extractSharedDaySlice, extractStaffSlotSlice, sharedPayloadBody } from "../pure/sync-slot-projection.js";
 import { cloudDeniedKeys, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 
@@ -57,8 +57,8 @@ export function countUnsyncedDaysThisMonth() {
         if (!staffDirty) {
           const shStr = JSON.stringify(extractSharedDaySlice(clean));
           const bShStr = JSON.stringify(extractSharedDaySlice(baseObj));
-          const shSynced = (typeof cloudLastSharedSyncedMap !== "undefined") ? cloudLastSharedSyncedMap[`${mk}/dayShared/${i}`] : undefined;
-          const shCached = (typeof cloudRemoteDaySharedCache !== "undefined") ? cloudRemoteDaySharedCache?.[mk]?.[String(i)]?.payload : undefined;
+          const shSynced = (typeof cloudLastSharedSyncedMap !== "undefined") ? sharedPayloadBody(cloudLastSharedSyncedMap[`${mk}/dayShared/${i}`]) : undefined;
+          const shCached = (typeof cloudRemoteDaySharedCache !== "undefined") ? sharedPayloadBody(cloudRemoteDaySharedCache?.[mk]?.[String(i)]?.payload) : undefined;
           if (shStr !== bShStr && shStr !== shSynced && shStr !== shCached) staffDirty = true;
         }
         if (staffDirty) out.push(i);

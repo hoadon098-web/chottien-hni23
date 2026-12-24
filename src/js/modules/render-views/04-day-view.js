@@ -1,4 +1,5 @@
 // Màn hình 1 ngày: khung chính, thanh nạp báo cáo, KPI tiến độ.
+import { renderStaffNoticesHtml } from "./04c-staff-notices.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { isPinnedPersonalStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
@@ -429,7 +430,7 @@ export function renderDayKpiProgressHtml(dv) {
             </div>
             <div class="staff-status-actions">${actionBtns.join("")}</div>
           </div>
-          ${subNotice}
+          ${subNotice}${!dv.isLocked && dv.staffDateRestr.allowed ? renderStaffNoticesHtml(dv.m, dv.dayNum, dv.staffViewSlot) : ""}
         </div>`;
     })() : ""}
 

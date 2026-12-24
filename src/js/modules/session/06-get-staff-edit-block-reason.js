@@ -1,7 +1,8 @@
 // V22.1: tách từ 06-staff-code-unlock.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: isStaffSlotSoftLocked, getStaffEditBlockReason, recordStaffPendingFromDirty, ensureStaffIdentityVerifiedOnView, openStaffErpUnlockModal, closeStaffErpUnlockModal
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { setHtml } from "../core/safe-html.js";
+import { getCloudNowMs } from "../core/cloud-clock.js";
+import { appendHtml, setHtml } from "../core/safe-html.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { onSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
@@ -10,7 +11,9 @@ import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { cloudLastSyncedMap } from "../state/cloud-sync.js";
-import { db } from "../state/core.js";
+import { vnDateParts } from "../pure/format-vn.js";
+import { isConfiguredSlot } from "../pure/report-text.js";
+import { currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/session.js";
 import { addStaffPendingSlot } from "./06-staff-code-unlock.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
@@ -57,6 +60,10 @@ export function ensureStaffIdentityVerifiedOnView() {
   openStaffErpUnlockModal(true);
 }
 
+function hasStaffListForMonth() {
+  const m = ensureMonth();
+  return !!m && Array.isArray(m.staff) && m.staff.some(st => isConfiguredSlot(st));
+}
 /** @param {boolean} isMandatory */
 export function openStaffErpUnlockModal(isMandatory) {
   if (!isStaffCloudAccount()) return;
@@ -80,7 +87,17 @@ export function openStaffErpUnlockModal(isMandatory) {
         ? `<strong>Chế độ xem thử Nhân viên quầy:</strong> Nhập <strong>Mã NV ERP (6 số)</strong> của bất kỳ nhân viên nào (VD: <code>123456</code>...) để xem đúng giao diện nhân viên đó thấy.`
         : `${staffSelfEditCtx.endNote ? `<div class="u-b-ecfdf5_b-1px-solid-86e-6edd">${escXml(staffSelfEditCtx.endNote)}</div>` : ""}Máy này dùng chung: mỗi người <strong>tự nhập Mã nhân viên ERP</strong> của mình để bắt đầu phiên. Bạn chỉ thấy số liệu của chính mình.`);
     }
-    if (cancelBtn) cancelBtn.style.display = "none";
+    // V25.0: đang xem tháng khác (có khi tháng đó chưa có danh sách NV) thì phải có đường quay về, không bị kẹt ở hộp này
+    const vn = vnDateParts(getCloudNowMs());
+    const isOtherMonth = vn.month !== currentMonth || vn.year !== currentYear;
+    if (isOtherMonth && desc) {
+      appendHtml(desc, `<div class="staff-other-month">📅 Bạn đang xem <strong>tháng ${currentMonth}/${currentYear}</strong>${hasStaffListForMonth() ? "" : ", tháng này <strong>chưa có danh sách nhân viên</strong> nên chưa nhập mã được"}. Bấm <strong>Về hôm nay</strong> để quay lại.</div>`);
+    }
+    if (cancelBtn) {
+      cancelBtn.style.display = isOtherMonth ? "inline-block" : "none";
+      cancelBtn.textContent = "📅 Về hôm nay";
+      cancelBtn.setAttribute("data-act-click", "closeStaffErpUnlockModal(true); jumpToToday()");
+    }
     if (altBtn) {
       altBtn.style.display = "inline-block";
       altBtn.textContent = managerPreviewStaffMode ? "↩ Thoát xem thử (Về QL)" : "🚪 Đăng xuất";
@@ -93,7 +110,11 @@ export function openStaffErpUnlockModal(isMandatory) {
     if (desc) {
       setHtml(desc, `Hiện đang làm việc với tài khoản <strong>${escXml(curName)}</strong>. Nhập <strong>Mã nhân viên ERP (6 số)</strong> của nhân viên kế tiếp để chuyển phiên làm việc:`);
     }
-    if (cancelBtn) cancelBtn.style.display = "inline-block";
+    if (cancelBtn) {
+      cancelBtn.style.display = "inline-block";
+      cancelBtn.textContent = "Hủy";
+      cancelBtn.setAttribute("data-act-click", "closeStaffErpUnlockModal(false)");
+    }
     if (altBtn) altBtn.style.display = "none";
     if (submitBtn) submitBtn.textContent = "✓ Xác nhận đổi nhân viên";
   }
