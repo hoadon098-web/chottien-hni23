@@ -1,6 +1,7 @@
 import { getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getCloudAppCheckSiteKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
 import { lsGet, lsRemove, lsSet, swallow } from "../core/diag.js";
+import { ensureChunkLoaded } from "../core/chunk-loader.js";
 import { emitSignal } from "../core/signals.js";
 import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
 import { fbAuth, fbDb, needAuth } from "../state/cloud-sync.js";
@@ -288,6 +289,7 @@ export function showForceChangePwModal() {
   bd.classList.add("v751-locked");
   const closeBtn = bd.querySelector(".modal > div > button.btn-white");
   if (closeBtn) closeBtn.remove();
+  ensureChunkLoaded("admin").catch((/** @type {unknown} */ e) => swallow(e, "02-roles-login-session:fcp")); // tải sẵn phần lưu mật khẩu để bấm Lưu là chạy ngay
   setTimeout(() => { const el = document.getElementById("fcpNew"); if (el) el.focus(); }, 60);
 }
 // nút khóa phiên Quản lý trên chip đếm giờ.
