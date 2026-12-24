@@ -135,13 +135,21 @@ html body .hni-tone-warn .hni-dlg-okbtn { background: #b45309; border-color: #b4
 /* ---------- Các màn phụ trên điện thoại ---------- */
 @media screen and (max-width: 640px) {
   /* V25.0: cột tích "Của tôi" luôn hiện ở mép phải, không phải vuốt ngang mới thấy */
-  html body #cardPickModal .card-pick-scroll table :is(th, td):last-child:not([colspan]),
-  html body #ckDvDetailModal .detail-scroll table :is(th, td):last-child:not([colspan]) {
+  html body.role-staff-account #cardPickModal .card-pick-scroll table :is(th, td):last-child:not([colspan]),
+  html body.role-staff-account #ckDvDetailModal .detail-scroll table :is(th, td):last-child:not([colspan]) {
     position: sticky; right: 0; width: 72px; min-width: 72px; padding-left: 4px; padding-right: 4px; white-space: normal; text-align: center; background: #fff; box-shadow: -6px 0 8px -6px rgba(15, 23, 42, .25);
   }
-  html body #cardPickModal .card-pick-scroll table th:last-child,
-  html body #ckDvDetailModal .detail-scroll table th:last-child { background: #f1f5f9; z-index: 3; }
-  html body #ckDvDetailModal .detail-scroll .ck-claim-check { flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; }
+  html body.role-staff-account #cardPickModal .card-pick-scroll table th:last-child,
+  html body.role-staff-account #ckDvDetailModal .detail-scroll table th:last-child { background: #f1f5f9; z-index: 3; }
+  /* bảng khoản thẻ: bỏ cột STT, chữ được xuống dòng để thấy luôn số tiền */
+  html body.role-staff-account #cardPickModal .card-pick-scroll table :is(th, td):first-child:not([colspan]) { display: none; }
+  html body.role-staff-account #cardPickModal .card-pick-scroll table :is(th, td) { white-space: normal; width: auto; min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 12px; }
+  html body.role-staff-account #cardPickModal .card-pick-scroll table :is(th, td):nth-child(3):not([colspan]) { min-width: 96px; }
+  html body.role-staff-account #cardPickModal .card-pick-scroll table :is(th, td):is(:nth-child(2), :nth-child(5)):not([colspan]) { min-width: 54px; }
+  html body.role-staff-account #cardPickModal .card-pick-scroll table :is(th, td):last-child:not([colspan]) { width: 76px; max-width: 76px; }
+  html body.role-staff-account #cardPickModal .card-pick-scroll table td:nth-child(4) { white-space: nowrap; font-size: 13px; }
+  html body.role-staff-account #cardPickModal .card-pick-scroll .ck-claim-check,
+  html body.role-staff-account #ckDvDetailModal .detail-scroll .ck-claim-check { flex-direction: column; justify-content: center; gap: 2px; font-size: 12px; }
   /* V25.0: nút nổi không che số liệu. Trở về thành nút tròn nhỏ; ngày đã khóa / chỉ xem thì ẩn nút chốt (thanh trạng thái đã ghi) */
   html body header.nav-header .nav-left-cluster #btnHdrBack { width: 44px; padding: 0; justify-content: center; font-size: 0; border-radius: 999px; }
   html body header.nav-header .nav-left-cluster #btnHdrBack svg.ui-ico { width: 20px; height: 20px; margin: 0; }
