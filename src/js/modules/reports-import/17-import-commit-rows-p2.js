@@ -136,7 +136,8 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
       text: payload.sharedReportDraft.text,
       fileName: payload.sharedReportDraft.fileName,
       uploadedAt: getCloudNowMs(),
-      by: payload.sharedReportDraft.by
+      by: payload.sharedReportDraft.by,
+      sums: payload.sharedReportDraft.sums
     };
     d.sharedReports = sanitizeSharedReports(d.sharedReports);
     if (payload.sharedReportDraft.bySlot >= 0) markSharedReportPulled(day, payload.sharedReportDraft.bySlot, type, d.sharedReports[type]);

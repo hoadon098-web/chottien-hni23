@@ -19,9 +19,15 @@ import { getStaffEditBlockReason, isEffectiveReportRowsLocked } from "../core/ed
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { focusByFid, safeRenderApp } from "../core/safe-render.js";
+import { evalDenomQtyFormula, hasSplitNumbers } from "./05-calc-expression.js";
 import { resolveCalcInput } from "./05-money-calc-input.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 
+// V25.0: số NV gõ mà âm (trước đó không âm) hoặc từ 1 tỷ thì hỏi lại trước khi ghi.
+/** @param {number} next @param {number} prev */
+export function isOddStaffMoney(next, prev) {
+  return (next < 0 && prev >= 0) || Math.abs(next) >= 1000000000;
+}
 /** @param {number} day @param {string} key @param {number} sIdx @param {number | string} val @param {HTMLInputElement} el */
 export async function updVal(day, key, sIdx, val, el) {
   const dayN = parseStrictIntIndex(day), sN = parseStrictIntIndex(sIdx);
@@ -79,6 +85,19 @@ export async function updVal(day, key, sIdx, val, el) {
   const stName = getDayStaffName(m, dayN, sN);
   // ô CK DV phải khớp các khoản CK đã xác nhận. Xóa / giảm dưới tổng khoản đã chọn -> bỏ hết khoản đã chọn để chọn lại
   let ckClaimsReset = null;
+  if (staffNow && isOddStaffMoney(parsed.value, oldVal)) {
+    const lbl = rowMeta ? rowMeta.label : key;
+    const ok = await uiConfirm(`Bạn vừa nhập ${fmt(parsed.value)} đ vào dòng ${lbl}.\n\n` +
+      `${parsed.value < 0 ? "Đây là số ÂM" : "Số này từ 1 TỶ trở lên"}, thường là do gõ nhầm.\n\nBạn có chắc số này đúng không?`,
+      { okLabel: "Đúng, ghi số này", cancelLabel: "Nhập lại" });
+    // sau khi chờ bấm, ngày có thể đã khóa / đổi ca / được Cloud thay mới -> kiểm tra lại rồi mới ghi
+    const dNow = ok && getMonthKey() === targetMk && isStaffCloudAccount() && !isDayLocked(dayN) && !getStaffEditBlockReason(dayN, sN)
+      ? ensureMonth()?.days?.[dayN] : null;
+    if (!dNow || !dNow.vals || !Array.isArray(dNow.vals[key]) || clampMoneyInt(dNow.vals[key][sN]) !== oldVal) {
+      setPendingFocusFid(null); restoreElOnAbort(); emitSignal("render"); return;
+    }
+    d = dNow;
+  }
   if (key === "ck_dv" && Array.isArray(d.ckClaims) && Array.isArray(d.ckClaims[sN]) && d.ckClaims[sN].length) {
     const myIds = d.ckClaims[sN];
     const claimSum = myIds.reduce((a, id) => { const it = findCkItemById(d, id); return a + (it ? Math.round(Number(it.amount) || 0) : 0); }, 0);
@@ -139,7 +158,14 @@ export async function updVal(day, key, sIdx, val, el) {
   }
   saveDB(mergeInv ? [`${targetMk}/day/${dayN}`, `${targetMk}/meta`] : `${targetMk}/day/${dayN}`); safeRenderApp();
 }
-/** @param {number | string} val */
+// V25.0: ô số tờ gõ sai dạng thì trả lại số cũ (hiện lại ngay cả khi màn hình không vẽ lại).
+/** @param {string} fid @param {number} oldQty */
+export function restoreDenomQtyInput(fid, oldQty) {
+  const inpEl = /** @type {HTMLInputElement | null} */ (document.querySelector(`[data-fid="${fid}"]`));
+  if (inpEl) inpEl.value = String(clampDenomQty(oldQty));
+  safeRenderApp();
+}
+/** @param {number | string} val @returns {{ qty: number, warned: boolean, invalid?: boolean }} */
 export function parseDenomQtyInput(val) {
   if (typeof val === "number") {
     if (!Number.isFinite(val)) {
@@ -177,7 +203,16 @@ export function parseDenomQtyInput(val) {
     return { qty: q === 0 ? 0 : q, warned: false };
   }
   let rawCnt = 0;
-  if (/^\+?\d{1,3}(?:[.,]\d{3})+$/.test(raw)) {
+  // V25.0: "12+5" = 17 tờ. Trước đây các chữ số bị dính thành 125.
+  if (/\d\s*[+\-*xX×]/.test(raw) || hasSplitNumbers(raw) || /^\d+[.,]\d+[.,]?\d*$/.test(raw)) {
+    const v = evalDenomQtyFormula(raw);
+    if (v === null) {
+      const whole = parseInt(raw, 10) || 0;
+      showQuickToast("⚠️ Số tờ phải là số nguyên (VD: 17 hoặc 12+5), đã giữ lại số cũ");
+      return { qty: Math.min(99999, whole), warned: false, invalid: true };
+    }
+    rawCnt = v;
+  } else if (/^\+?\d{1,3}(?:[.,]\d{3})+$/.test(raw)) {
     rawCnt = parseInt(raw.replace(/[^\d]/g, ""), 10) || 0;
   } else {
     const decMatch = raw.match(/^\+?(\d+)[.,]\d+$/);
@@ -211,6 +246,7 @@ export function updStaffDenom(day, sIdx, dIdx, val) {
   const parsed = parseDenomQtyInput(val);
   const newCnt = clampDenomQty(parsed.qty);
   const prevRaw = dRec.staffDenoms[sN][dN];
+  if (parsed.invalid) { restoreDenomQtyInput(`sd-${dayN}-${sN}-${dN}`, prevRaw); return; }
   if (Number.isInteger(prevRaw) && prevRaw === newCnt) {
     if (parsed.warned) safeRenderApp();
     else {

@@ -81,6 +81,7 @@ export async function processUploadedReportInner() {
   }
 
   // Chuẩn bị bản nháp BÁO CÁO CHUNG — chỉ lưu khi dữ liệu được commit thật sự
+  /** @type {HniSharedDraft | null} */
   const sharedReportDraft = (SHARED_REPORT_TYPES.includes(type) && !uploadContext.fromShared && raw.length <= SHARED_REPORT_TEXT_CAP)
     ? (() => {
         const meIdx = isStaffCloudAccount() ? getActiveStaffSelfEditIdx(getMonthKey(), day) : -1;
@@ -155,6 +156,11 @@ export async function processUploadedReportInner() {
     return;
   }
 
+  if (sharedReportDraft && type !== "card") {
+    // V25.0: file BCCS không có mục BankPlus thì không ghi tổng Bank (tránh so với số 0)
+    const ks = /** @type {Record<string, number[]>} */ (knownSums);
+    sharedReportDraft.sums = type === "erp" ? { erp: ks.erp } : { dv098: ks.dv098, ...(hasBankInFile ? { bank: ks.bank } : {}) };
+  }
   const unknownList = Object.values(unknownMap).filter(u => u.total > 0);
   const payload = {
     day,

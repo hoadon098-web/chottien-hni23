@@ -3,6 +3,7 @@
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { escXml } from "../core/ui-toast.js";
 import { fmtSharedTime, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
 import { getSharedReportsForDay, getUnpulledSharedReports } from "../core/report-queries.js";
@@ -17,6 +18,8 @@ export function renderSharedPullButton(dayNum, disAttr) {
   if (!any.length) return "";
   const all = any.filter(x => isSharedReportFresh(x.rep));
   if (!all.length) {
+    // V25.0: ngày chỉ xem (đã khóa sổ / ngày cũ / quá 23h) thì không nhắc nạp báo cáo mới nữa
+    if (["day_locked", "past_too_old", "future", "after_cutoff"].includes(getStaffEditBlockReason(dayNum)?.code || "")) return "";
     return `<span class="shared-pull-stale" title="Báo cáo chung đã quá 15 phút — hãy nạp file báo cáo mới">⏱ Báo cáo chung đã cũ (${escXml(sharedReportsSummaryText(any))}) — nạp báo cáo mới</span>`;
   }
   const fresh = getUnpulledSharedReports(dayNum, slot);

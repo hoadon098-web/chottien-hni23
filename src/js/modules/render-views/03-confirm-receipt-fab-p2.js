@@ -42,7 +42,8 @@ export function renderStaffConfirmFab() {
   const fab = document.getElementById("staffConfirmFab");
   compactFab(fab);
   // V18.2: điện thoại — nút luôn bung, ghi rõ chữ (bấm 1 lần là mở hộp xác nhận), kiêm thanh báo thừa/thiếu luôn hiện.
-  if (fab && fab.style.display !== "none" && window.matchMedia && window.matchMedia("(max-width: 640px)").matches) fab.classList.add("is-expanded");
+  // V25.0: đã chốt xong thì thu lại thành nút tròn cho khỏi che bảng (chữ "Đã xác nhận chốt" đã có ở thanh trạng thái).
+  if (fab && fab.style.display !== "none" && !fab.classList.contains("is-done") && window.matchMedia && window.matchMedia("(max-width: 640px)").matches) fab.classList.add("is-expanded");
 }
 export function renderMgrReceiptFab() { renderMgrReceiptFabInner(); compactFab(document.getElementById("mgrReceiptFab")); }
 export function renderStaffConfirmFabInner() {

@@ -26,6 +26,7 @@ import { ensureCkClaimsArr } from "./00-reports-core-helpers.js";
 import { countCkDvTxDuplicates, dedupeCkDvReportItems, findCkItemById, getCkClaimantsMap } from "../core/report-queries.js";
 import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { mustEl } from "../core/dom.js";
+import { addMgrNoteToConfirm } from "../core/late-report.js";
 
 // ==================== NV TÍCH CHỌN KHOẢN CK DV CỦA MÌNH ====================
 export function getCkDvActionTargetMk() {
@@ -126,6 +127,8 @@ export async function managerAssignCk(dayNum, id, el) {
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [...others, slot]);
+  others.forEach((/** @type {number} */ s) => addMgrNoteToConfirm(d, s, `Quản lý chuyển khoản CK DV ${fmt(amt)}đ của bạn sang ${name}`));
+  addMgrNoteToConfirm(d, slot, `Quản lý gán cho bạn khoản CK DV ${fmt(amt)}đ`);
   addDayActivityLog(dayNum, `🏦 QL gán khoản CK DV ${fmt(amt)}đ (${it.ref || it.date || ""})${others.length ? " từ " + others.map((/** @type {string} */ s) => getDayStaffName(m, dayNum, s)).join(", ") : ""} → ${name}`);
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
   emitSignal("render");
@@ -217,7 +220,7 @@ export function renderCkDvDetailModal() {
   const subEl = mustEl("ckDvDetailSub");
   const footEl = document.getElementById("ckDvDetailFooterInfo");
   const unclWrap = document.getElementById("ckDvUnclaimedWrap");
-  if (unclWrap) unclWrap.style.display = rep && !isStaffViewer ? "inline-flex" : "none";
+  if (unclWrap) { unclWrap.hidden = !rep || isStaffViewer; unclWrap.style.display = rep && !isStaffViewer ? "inline-flex" : "none"; }
   const unclCb = document.getElementById("ckDvOnlyUnclaimed");
   if (unclCb) unclCb.checked = !!ckDvOnlyUnclaimedFilter;
   const claimTh = document.getElementById("ckDvClaimTh");
@@ -238,7 +241,7 @@ export function renderCkDvDetailModal() {
     : null;
   const whoStr = lastCkLog && lastCkLog.who ? ` • Người đẩy: <strong>${escXml(lastCkLog.who)}</strong>` : "";
   setHtml(subEl, isStaffViewer
-    ? `☑ Tích <strong>«Của tôi»</strong> cho các khoản chuyển khoản của bạn — số tiền tự cộng vào ô CK DV ở Bảng I (vẫn sửa tay được).` + `<br/>File nguồn: <strong>${escXml(rep.fileName || "")}</strong>${timeStr ? ` • Nạp lúc: <strong>${escXml(timeStr)}</strong>` : ""}${whoStr}`
+    ? `☑ Tích <strong>«Của tôi»</strong> cho các khoản chuyển khoản của bạn — số tiền tự cộng vào ô CK DV ở Bảng I (ô này không gõ tay).` + `<br/>File nguồn: <strong>${escXml(rep.fileName || "")}</strong>${timeStr ? ` • Nạp lúc: <strong>${escXml(timeStr)}</strong>` : ""}${whoStr}`
     : `👤 <strong>Gán / Chuyển khoản cho NV:</strong> chọn tên ở ô <strong>«＋ Gán NV…»</strong> cuối mỗi dòng (ô CK DV của NV tự cộng); bấm ✕ trên tên NV để gỡ.` +
     `<br/>🔒 <strong>Chế độ chỉ đọc (không sửa tay):</strong> Tổng tiền được cộng trực tiếp từ từng dòng cột <strong>Ghi có</strong> (bỏ qua dòng Tổng cộng cuối file). Có giao dịch mới thì bấm <strong>[⬆ Nạp thêm file mới]</strong> — chỉ gộp thêm khoản mới, không mất khoản cũ.` +
     `<br/>File nguồn: <strong>${escXml(rep.fileName || "")}</strong>${timeStr ? ` • Nạp lúc: <strong>${escXml(timeStr)}</strong>` : ""}${whoStr}`);
@@ -346,7 +349,7 @@ export function renderCkDvDetailModal() {
       <span>Danh sách: <strong>${allItems.length} GD</strong></span>
       <span>Bạn đã chọn ${myIds.length} khoản: <strong class="u-fs-13px_c-15803d">${fmt(myClaimSum)} đ</strong></span>
       <span>Ô CK DV của bạn: <strong class="u-fs-13px">${fmt(mine)} đ</strong></span>
-      <span class="u-c-64748b">Tích "Của tôi" sẽ tự cộng vào ô CK DV; vẫn sửa tay được ở Bảng I.</span>`);
+      <span class="u-c-64748b">Tích "Của tôi" thì ô CK DV tự cộng, bỏ tích thì tự trừ.</span>`);
     return;
   }
   const manualSum = (d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);

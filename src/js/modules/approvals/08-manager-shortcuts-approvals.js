@@ -1,3 +1,4 @@
+import { getLateSaleStaff } from "../core/late-report.js";
 import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -129,6 +130,13 @@ export function getMgrTodoItems(dayNum) {
       acts: [{ lbl: `✓ QL xác nhận thay (${notCf.length})`, cls: "btn-green", fn: `mgrTodoConfirmForStaff(${dayNum})` }] });
     if (!d.locked && changed.length) out.push({ id: "chg", lv: "warn", ico: "✏️", title: `${changed.length} NV sửa số sau khi xác nhận`, sub: changed.map(x => `${x.name} (XN ${x.cf?.time || ""})`).join(", "),
       acts: [{ lbl: "✓ Chấp nhận số mới", cls: "btn-green", fn: `mgrTodoAcceptChanged(${dayNum})` }] });
+    // 3b. V25.0: có đơn / khoản mới sau khi NV đã chốt
+    const late = locked ? [] : getLateSaleStaff(d, s => getDayStaffName(m, dayNum, s));
+    if (late.length) {
+      const lbl = /** @type {Record<string, string>} */ ({ erp: "ERP", bccs: "BCCS2", card: "Thẻ" });
+      out.push({ id: "latesale", lv: "err", ico: "🛒", title: `${late.length} NV có số mới sau khi đã chốt`, sub: late.map(x => `${x.name}: ${x.text}`).join(" • "),
+        acts: [...new Set(late.flatMap(x => x.types))].map(t => ({ lbl: `Đối soát BC ${lbl[t]} mới`, cls: "btn-blue", fn: `closeMgrTodoModal(); managerApplyLatestSharedReport(${dayNum},'${t}')` })) });
+    }
     // 4. NV lệch tiền mặt — V6.9: kèm lý do NV ghi + nút Duyệt lệch (đã duyệt thì không nhắc nữa)
     const diffs = st.list.filter(x => x.diff !== 0 && (x.chot !== 0 || x.nop !== 0) && !isStaffDiffApproved(x));
     if (diffs.length) out.push({ id: "cash", lv: "err", ico: "💵", title: `${diffs.length} NV lệch tiền mặt chờ duyệt`,

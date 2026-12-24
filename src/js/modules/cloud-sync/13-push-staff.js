@@ -14,7 +14,7 @@ import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY, STAFF_PENDING_SLOTS_KEY } from "../pu
 import { clampMoneyInt, createEmptyDay, isValidDayKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { mergeSharedDaySliceThreeWay } from "../pure/sync-merge-slices.js";
-import { extractSharedDaySlice } from "../pure/sync-slot-projection.js";
+import { extractSharedDaySlice, pickCkTaken, sharedPayloadBody } from "../pure/sync-slot-projection.js";
 import { cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSelfDeletedDayNodes, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPushNeedsRetry, setCloudQueuedRemoteNodes, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
@@ -203,7 +203,11 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
   const baseShStr = JSON.stringify(baseSh);
   const shKey = `${item.mk}/dayShared/${item.dk}`;
   const cachedShPayload = cloudRemoteDaySharedCache?.[item.mk]?.[item.dk]?.payload;
-  if (localShStr !== baseShStr && localShStr !== cloudLastSharedSyncedMap[shKey] && localShStr !== cachedShPayload) {
+  const bodyChanged = localShStr !== baseShStr && localShStr !== sharedPayloadBody(cloudLastSharedSyncedMap[shKey]) && localShStr !== sharedPayloadBody(cachedShPayload);
+  const takenLocal = pickCkTaken(item.localObj, dayCtx.writerSet), takenBase = pickCkTaken(dayCtx.baseObj, dayCtx.writerSet);
+  if (bodyChanged || JSON.stringify(takenLocal) !== JSON.stringify(takenBase)) {
+    // chỉ đổi khoản CK đã nhận thì gốc = số trên máy, để không ghi lại các phần khác
+    const mineSh = { ...localSh, ckTaken: takenLocal }, fromSh = { ...(bodyChanged ? baseSh : localSh), ckTaken: takenBase };
     const shRef = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
     let finalShStr = localShStr;
     let shSkipped = false;
@@ -213,7 +217,7 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
     const shTx = await shRef.transaction((remoteShNode) => {
       shSkipped = false;
       if (!remoteShNode || typeof remoteShNode.payload !== "string") {
-        const initRes = mergeSharedDaySliceThreeWay({}, localSh, {}, true, dayCtx.writerSet);
+        const initRes = mergeSharedDaySliceThreeWay({}, bodyChanged ? mineSh : { ckTaken: takenLocal }, {}, true, dayCtx.writerSet);
         shMergeRes = initRes;
         if (!initRes.anyChanged) { shSkipped = true; return; }
         finalShStr = JSON.stringify(initRes.merged);
@@ -222,7 +226,7 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
       try {
         latestRemoteShNode = remoteShNode;
         const remoteSh = JSON.parse(remoteShNode.payload);
-        const res = mergeSharedDaySliceThreeWay(baseSh, localSh, remoteSh, true, dayCtx.writerSet);
+        const res = mergeSharedDaySliceThreeWay(fromSh, mineSh, remoteSh, true, dayCtx.writerSet);
         shMergeRes = res;
         if (!res.anyChanged) { shSkipped = true; return; }
         finalShStr = JSON.stringify(res.merged);
@@ -266,7 +270,7 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
       persistDbToLocalStorage();
       showQuickToast("⚠️ Khoản CCQ không cấp SIM đã có người khác nhận trước — đã tự trừ khỏi DV 098 để tránh cộng trùng!");
     }
-  } else if (localShStr === cachedShPayload) {
+  } else if (localShStr === sharedPayloadBody(cachedShPayload)) {
     cloudLastSharedSyncedMap[shKey] = localShStr;
   }
 }

@@ -1,3 +1,4 @@
+import { getLateSaleStaff } from "../core/late-report.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
@@ -195,7 +196,8 @@ export function addPreLockConfirmAndSplitItems(pl) {
   const st = getMgrReceiptStatus(pl.dayN);
   const notCf = st.list.filter(x => !x.confirmed);
   const changed = st.list.filter(x => x.changed);
-  if (!st.list.length || (!notCf.length && !changed.length)) {
+  const late = getLateSaleStaff(pl.d, s => getDayStaffName(ensureMonth(), pl.dayN, s));
+  if (!late.length && (!st.list.length || (!notCf.length && !changed.length))) {
     pl.items.push({
       id: "staff_confirm",
       status: "ok",
@@ -207,6 +209,7 @@ export function addPreLockConfirmAndSplitItems(pl) {
     const cfParts = [];
     if (notCf.length) cfParts.push(`${notCf.length} NV chưa xác nhận (${notCf.map(x => x.name).join(", ")})`);
     if (changed.length) cfParts.push(`${changed.length} NV sửa số sau XN (${changed.map(x => x.name).join(", ")})`);
+    if (late.length) cfParts.push(`${late.length} NV có số mới sau khi chốt (${late.map(x => `${x.name}: ${x.text}`).join("; ")})`);
     const cfActs = [];
     if (pl.d.locked) {
       cfActs.push({ lbl: "🔓 Mở khóa để xử lý", cls: "btn-amber", fn: `preLockUnlockToEdit(${pl.dayN})` });

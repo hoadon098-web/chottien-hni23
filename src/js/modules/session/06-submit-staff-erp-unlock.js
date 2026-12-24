@@ -25,6 +25,7 @@ import { cloudStaffPinnedSlot, cloudUser, managerPreviewStaffMode, staffSelfEdit
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
 import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
 import { endStaffSession } from "./06-end-staff-session.js";
+import { isUserCurrentlyTyping } from "../core/active-input.js";
 import { closeStaffErpUnlockModal } from "../core/close-modals.js";
 import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { flushStaffPendingSyncNow, noteStaffActivity } from "./06-staff-code-unlock.js";
@@ -167,6 +168,23 @@ export function submitStaffErpUnlock() {
     }
   }
 }
+// V25.0: trang mở từ hôm qua -> sang ngày mới tự về hôm nay, tránh nhập nhầm / tưởng máy hỏng vì ngày cũ đã khóa.
+// Đang gõ dở hoặc đang mở hộp thoại thì chờ lần kiểm tra sau. NV tự mở ngày cũ để xem thì không bị kéo đi.
+let staffClockDay = "";
+export function jumpStaffToNewDay() {
+  const vn = vnDateParts(getCloudNowMs());
+  const today = `${vn.year}-${vn.month}-${vn.day}`;
+  if (!staffClockDay) staffClockDay = today; // lần gọi đầu lúc mở trang: ghi nhớ ngày mở
+  if (today === staffClockDay || !isRealStaffAccount()) return false;
+  const viewing = String(currentTab || "").startsWith("day-") ? `${currentYear}-${currentMonth}-${currentTab.slice(4)}` : "";
+  if (viewing !== staffClockDay) { staffClockDay = today; return false; }
+  if (isUserCurrentlyTyping() && document.activeElement?.id !== "staffErpCodeInput") return false;
+  if (document.querySelector(".modal-backdrop.open:not(#staffErpUnlockModal), .hni-dlg-bd")) return false;
+  staffClockDay = today;
+  jumpToToday();
+  showQuickToast(`📅 Đã sang ngày mới, tự chuyển về hôm nay (${vn.day}/${vn.month})`);
+  return true;
+}
 // Dọn mã NV cũ, gắn bộ nghe hoạt động và hẹn giờ hết phiên NV (gọi từ modules/boot/boot.js).
 export function installStaffSessionGuards() {
   // ==================== XÁC NHẬN MÃ NHÂN VIÊN KHI ĐĂNG NHẬP TÀI KHOẢN NHÂN VIÊN QUẦY ====================
@@ -183,8 +201,9 @@ export function installStaffSessionGuards() {
   // V19.0: tới 23h (giờ VN) hoặc qua ngày mới thì vẽ lại để NV thấy ngay ngày đã tự khóa sửa.
   // V19.0: máy Quản lý tự khóa sổ ngày đã quá 23h (QL vẫn mở khóa được).
   let lastCutoffState = "";
-  setInterval(() => {
+  const checkStaffClock = () => {
     try {
+      jumpStaffToNewDay();
       if (!isStaffCloudAccount()) {
         lastCutoffState = "";
         if (hasFullManagerPrivilege()) autoLockDaysAfterCutoff();
@@ -195,5 +214,10 @@ export function installStaffSessionGuards() {
       if (lastCutoffState && st !== lastCutoffState && currentTab && currentTab.startsWith("day-")) emitSignal("render");
       lastCutoffState = st;
     } catch (e) { swallow(e, "06-staff-code-unlock:557"); }
-  }, 20000);
+  };
+  checkStaffClock();
+  setInterval(checkStaffClock, 20000);
+  // máy để qua đêm (tab ngủ) thì kiểm tra ngay khi mở lại, không chờ nhịp 20 giây
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkStaffClock(); });
+  window.addEventListener("focus", checkStaffClock);
 }

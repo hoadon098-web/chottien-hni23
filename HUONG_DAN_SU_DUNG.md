@@ -77,11 +77,13 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - **Tích `Chuyển chủ quyền không cấp SIM (CCQ)`:** Khi file `BCCS2` có dòng CCQ, mở bảng CCQ, tích **`Cộng?`** và chọn tên mình để cộng vào `DV 098`.
 
 ### Bước 4: Đếm tiền mặt & Ghi chú tại Mục II (`Bảng kê mệnh giá`)
-1. Cuộn xuống **Mục II** (trên điện thoại từ `V18.2` Mục II nằm ngay đầu trang, trên Bảng I), nhập **số tờ** tương ứng từng mệnh giá từ `500.000 đ` đến `1.000 đ`. Hệ thống tự nhân thành tiền và tính tổng tiền mặt đã đếm.
+1. Cuộn xuống **Mục II** (trên điện thoại từ `V18.2` Mục II nằm ngay đầu trang, trên Bảng I), nhập **số tờ** tương ứng từng mệnh giá từ `500.000 đ` đến `1.000 đ`. Hệ thống tự nhân thành tiền và tính tổng tiền mặt đã đếm. Từ `V25.0` ô số tờ nhận phép tính (VD `12+5`), gõ số lẻ như `1.5` thì báo và giữ số cũ.
 2. Quan sát nhãn trạng thái ở góc trên bảng I hoặc ngay thẻ Mục II:
    - **`Khớp`**: chênh lệch `0 đ` (đã khớp hoàn toàn).
    - **`Thừa`** / **`Thiếu`**: kiểm tra lại số tờ vừa đếm, khoản `CK DV`, `Thẻ`, hoặc `Bank` / `Cước`.
 3. Nếu còn chênh lệch thực tế, ghi lý do ở hộp thoại **✅ Xác nhận đã chốt tiền** (từ `V13.2` không còn ô ghi chú tự do dưới bảng mệnh giá; ghi chú cũ vẫn hiện để đọc). Lý do này tự gộp vào ghi chú trong ngày của Quản lý.
+
+> Từ `V25.0`: báo cáo nạp **sau khi nhân viên đã chốt** mà có số khác thì nhân viên thấy dòng cam *Có số mới sau khi bạn chốt*, Quản lý thấy trong **Cần duyệt** và ở mục 6 của bảng kiểm tra trước khi khóa sổ.
 
 ### Bước 5: Bấm `✅ Xác nhận đã chốt tiền`
 - Bấm nút nổi **`✅ Xác nhận đã chốt tiền`** ở dưới màn hình (trên điện thoại nút luôn ghi rõ chữ, chạm 1 lần là mở hộp xác nhận) (hoặc nút **`✅ Xác nhận chốt`** trên thanh trạng thái nhân viên).

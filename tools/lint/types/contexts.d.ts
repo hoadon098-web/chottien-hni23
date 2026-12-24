@@ -114,7 +114,7 @@ interface HniCalcLogEntry { time: string; expr: string; result: number }
 interface HniStaffSlotNode { payload?: string; updatedAt?: number; [k: string]: any }
 
 interface HniReconcileMeta { [k: string]: any }
-interface HniSharedDraft { text: string; fileName: string; by: string; bySlot: number }
+interface HniSharedDraft { text: string; fileName: string; by: string; bySlot: number; sums?: Record<string, number[]> }
 
 /** Một kết quả tìm kiếm cả tháng. */
 interface HniSearchRow { day: number; cat?: string; text?: string; amount?: number | null; [k: string]: any }
@@ -371,7 +371,7 @@ interface HniBccsInfo {
 }
 
 /** Báo cáo quản lý nạp chung cho NV tự lấy (day.sharedReports[loại]). */
-interface HniSharedReport { text?: string; fileName?: string; uploadedAt?: number; by?: string; bySlot?: number; pulledBy?: Record<string, number>; [k: string]: any }
+interface HniSharedReport { text?: string; fileName?: string; uploadedAt?: number; by?: string; sums?: Record<string, number[]>; bySlot?: number; pulledBy?: Record<string, number>; [k: string]: any }
 
 /** Giá trị của ô tại lúc bấm (các hành động chạy sau khi chờ). */
 interface HniActSnap { val?: string; checked?: boolean; files?: ArrayLike<File> | null; evProxy?: any; dataset?: Record<string, string>; [k: string]: any }

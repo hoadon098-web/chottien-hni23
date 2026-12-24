@@ -58,7 +58,7 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
  * @param {unknown} remoteSliceRaw
  * @param {boolean} isStaffMode
  * @param {unknown} allowedSlotsOpt
- * @returns {{ merged: { ckDvReport: unknown, sharedReports: Record<string, unknown>, cardPool: unknown[], bccsCcqItems: unknown[] }, anyChanged: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }}
+ * @returns {{ merged: { ckDvReport: unknown, sharedReports: Record<string, unknown>, cardPool: unknown[], bccsCcqItems: unknown[], ckTaken?: Record<string, string[]> }, anyChanged: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }}
  */
 export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, isStaffMode, allowedSlotsOpt) {
   const base = normalizeSharedDaySlice(baseSliceRaw || {});
@@ -70,6 +70,16 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   const rejectedCcqClaims = [];
   const allowedSet = (allowedSlotsOpt !== undefined && allowedSlotsOpt !== null) ? toSlotSet(allowedSlotsOpt) : null;
 
+  if (isStaffMode && local.ckTaken) {
+    const lt = local.ckTaken, bt = base.ckTaken || {}, rt = remote.ckTaken || {};
+    Object.keys(lt).forEach(s => {
+      if (allowedSet && !allowedSet.has(Number(s))) return;
+      const l = JSON.stringify(lt[s]);
+      if (l === JSON.stringify(bt[s] || []) || l === JSON.stringify(rt[s] || [])) return;
+      merged.ckTaken = { ...(merged.ckTaken || {}), [s]: lt[s] };
+      anyChanged = true;
+    });
+  }
   if (JSON.stringify(local.ckDvReport) !== JSON.stringify(base.ckDvReport)) {
     const lUp = Number(local.ckDvReport?.uploadedAt) || 0, rUp = Number(remote.ckDvReport?.uploadedAt) || 0;
     if (!isStaffMode || (local.ckDvReport && (!remote.ckDvReport || lUp > rUp))) {

@@ -165,7 +165,36 @@ export function extractSharedDaySlice(dayRaw) {
     bccsCcqItems: Array.isArray(d.bccsCcqItems) ? d.bccsCcqItems : []
   };
 }
-/** @param {any} raw @returns {{ ckDvReport: any, sharedReports: Record<string, any>, cardPool: any[], bccsCcqItems: any[] }} */
+// V25.0: "ckTaken" = khoản CK DV từng NV đã nhận, NV ghi kèm vào dayShared để máy NV khác thấy ngay cả khi chưa có máy
+// Quản lý nào mở (dayPublic chỉ do máy Quản lý ghi). Chỉ có trong bản NV ghi; ngày (HniDay) không có trường này.
+/** @param {unknown} raw @returns {Record<string, string[]> | null} */
+export function sanitizeCkTaken(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const src = /** @type {Record<string, unknown>} */ (raw);
+  /** @type {Record<string, string[]>} */
+  const out = {};
+  for (let s = 0; s <= 8; s++) if (Array.isArray(src[s])) out[s] = sanitizeCkClaimList(src[s]);
+  return Object.keys(out).length ? out : null;
+}
+/** @param {unknown} dayRaw @param {unknown} slots @returns {Record<string, string[]>} */
+export function pickCkTaken(dayRaw, slots) {
+  const claims = /** @type {HniDay | null} */ (dayRaw)?.ckClaims;
+  /** @type {Record<string, string[]>} */
+  const out = {};
+  Array.from(toSlotSet(slots)).sort().forEach(s => { out[s] = sanitizeCkClaimList(claims?.[s]); });
+  return out;
+}
+// Phần dùng chung không kể "ckTaken", để so với lát cắt lấy từ ngày trên máy.
+/** @param {string | undefined} payload @returns {string | undefined} */
+export function sharedPayloadBody(payload) {
+  if (typeof payload !== "string" || !payload.includes('"ckTaken"')) return payload;
+  try {
+    const o = JSON.parse(payload);
+    delete o.ckTaken;
+    return JSON.stringify(o);
+  } catch { return payload; }
+}
+/** @param {any} raw @returns {{ ckDvReport: any, sharedReports: Record<string, any>, cardPool: any[], bccsCcqItems: any[], ckTaken?: Record<string, string[]> }} */
 export function normalizeSharedDaySlice(raw) {
   const d = extractDayForCloud({
     ckDvReport: raw?.ckDvReport,
@@ -173,7 +202,8 @@ export function normalizeSharedDaySlice(raw) {
     cardPool: raw?.cardPool,
     bccsCcqItems: raw?.bccsCcqItems
   });
-  return extractSharedDaySlice(d);
+  const taken = sanitizeCkTaken(raw?.ckTaken);
+  return taken ? { ...extractSharedDaySlice(d), ckTaken: taken } : extractSharedDaySlice(d);
 }
 /** @param {unknown} dayObj @param {number | string} s @returns {boolean} */
 export function hasStaffSlotContent(dayObj, s) {

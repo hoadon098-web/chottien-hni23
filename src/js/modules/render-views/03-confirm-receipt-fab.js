@@ -26,6 +26,7 @@ import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { ensureV67ModalEl } from "../core/dyn-modal.js";
 import { renderTabs } from "./02-render-views.js";
+import { getStaffCloseWarnings } from "./04c-staff-notices.js";
 import { mustEl } from "../core/dom.js";
 import { getStaffConfirmSig } from "../core/staff-day-status.js";
 
@@ -85,6 +86,7 @@ export async function confirmStaffCashClose() {
     `• Tiền phải nộp (chốt BM + DV): ${fmt(chot)} đ\n• Tiền mặt đã kê mệnh giá: ${fmt(nop)} đ\n• Thừa / Thiếu: ${fmtSigned(diff)} đ`;
   if (chot === 0 && nop === 0) msg += "\n\n⚠️ Bạn chưa có số liệu nào trong ngày này!";
   if (prev && prev.time) msg += `\n\n(Bạn đã xác nhận lúc ${prev.time} — số liệu vừa thay đổi, bấm [Xác nhận] để xác nhận lại)`;
+  getStaffCloseWarnings(m, dayNum, slot).forEach(t => { msg += `\n\n⚠️ ${t}`; });
   msg += "\n\nSau khi xác nhận, cột của bạn sẽ tạm khóa chỉnh sửa để tránh sửa nhầm (bấm [✏️ Mở sửa lại] nếu cần).";
   if (!(await uiConfirm(msg, { okLabel: "✅ Xác nhận", cancelLabel: "Quay lại kiểm tra" }))) return;
   finalizeStaffCashClose(info, "");
@@ -165,7 +167,7 @@ export function openStaffDiffReasonModal(info) {
     <h3 id="staffDiffReasonTitle" class="u-m-0-0-6px ${isOver ? "u-c-1d4ed8" : "u-c-b91c1c"}">⚠️ Tiền mặt đang ${isOver ? "THỪA" : "THIẾU"} ${fmt(Math.abs(diff))} đ</h3>
     <div class="v67-warnbox u-mb-10px">
       <b>${escXml(name)}</b> • Ngày ${String(dayNum).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}<br>
-      Phải nộp: <b>${fmt(chot)} đ</b> • Đã kê mệnh giá: <b>${fmt(nop)} đ</b> • Chênh lệch: <b>${fmtSigned(diff)} đ</b>
+      Phải nộp: <b>${fmt(chot)} đ</b> • Đã kê mệnh giá: <b>${fmt(nop)} đ</b> • Chênh lệch: <b>${fmtSigned(diff)} đ</b>${getStaffCloseWarnings(ensureMonth(), dayNum, info.slot).map(t => `<br>⚠️ ${escXml(t)}`).join("")}
     </div>
     <div class="u-fw-700_fs-13px_mb-6px">Lý do chênh lệch <span class="u-c-dc2626">*</span> (chọn 1 — Quản lý sẽ xem và duyệt)</div>
     <div class="u-d-flex_fd-column_g-6px">
@@ -270,7 +272,7 @@ export function finalizeStaffCashClose(info, reason) {
     // Ghi luôn vào Ghi chú của NV (QL thấy ở "Tổng hợp ghi chú" & phiếu in)
     keepNotes.push(`📝 Lý do lệch ${fmtSigned(diff)}đ: ${reason}`);
   }
-  d.staffNotes[slot] = keepNotes.filter(Boolean).join("\n").slice(0, 500);
+  d.staffNotes[slot] = keepNotes.filter(Boolean).join("\n").slice(0, 1500);
   d.staffConfirms[slot] = cf;
   addDayActivityLog(dayNum, `✅ ${name} xác nhận đã chốt tiền lúc ${time} (Chốt ${fmt(chot)}đ • Nộp ${fmt(nop)}đ • ${diff === 0 ? "Khớp" : "Lệch " + fmtSigned(diff) + "đ"})${reason ? " • Lý do: " + reason : ""}`);
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
