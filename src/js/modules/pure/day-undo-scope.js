@@ -60,8 +60,11 @@ export function planDayImportUndo(snap, d) {
 
 /** Trả lại đúng các phần đã chọn từ bản nháp. @param {HniDay} d @param {HniDayUndoSnapshot} snap @param {string[]} partIds */
 export function restoreDayUndoParts(d, snap, partIds) {
+  if (!d || typeof d !== "object" || !snap || typeof snap !== "object" || !Array.isArray(partIds)) return;
+  if (!d.vals || typeof d.vals !== "object") d.vals = /** @type {HniDay["vals"]} */ ({});
   partIds.forEach(id => {
-    const p = UNDO_PARTS[id];
+    const p = Object.hasOwn(UNDO_PARTS, id) ? UNDO_PARTS[id] : null;
+    if (!p) return;
     p.keys.forEach(k => {
       const old = snap.vals?.[k];
       if (Array.isArray(old)) d.vals[k] = [...old];
