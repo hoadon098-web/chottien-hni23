@@ -1,6 +1,7 @@
 // @chunk reports
 // Nạp báo cáo (tách từ 06-import-commit.js, V18.4): ghi số đã nạp vào ngày (commitImportPayload), cộng NV
 // phát sinh, ghi dòng BCCS / thẻ, xử lý thẻ trùng bị bỏ và chuyển giải trình thẻ sang mã thẻ mới.
+import { emitSignal } from "../core/signals.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -10,7 +11,6 @@ import { dedupeCsvTokens } from "../pure/data-sanitize.js";
 import { buildStaffErpHashes } from "../pure/erp-hash.js";
 import { clampImportMoneyInt, isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { matchCcqPairs, matchCcqPairsDetailed } from "./06-import-commit.js";
@@ -38,7 +38,7 @@ export function saveUnmatchedCardPoolForManager(day, payload, d) {
   setLastUploadCommitOutcome("reconciled_only");
   if (added > 0 || wroteShared) saveDB(`${getMonthKey()}/day/${day}`);
   closeUploadModal();
-  renderApp();
+  emitSignal("render");
   showQuickToast(`💳 Đã lưu ${payload.cardPoolItems.length} khoản thẻ vào danh sách chung — chọn nhân viên để gán vào bảng`);
   if (!smartMultiImportRunning) openCardPickModal(day, false);
   return true;

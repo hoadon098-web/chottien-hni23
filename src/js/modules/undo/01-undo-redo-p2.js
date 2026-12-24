@@ -1,23 +1,22 @@
 // Phần 2 của 01-undo-redo.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { emitSignal } from "../core/signals.js";
+import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { isManagerActingAsStaff, isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { focusByFid } from "../data-mutations/04-data-mutations-p2.js";
+import { focusByFid } from "../core/safe-render.js";
 import { MAX_UNDO_STEPS } from "../pure/app-keys.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { cloudUser } from "../state/session.js";
 import { currentMonth, currentYear, db, setCurrentMonth, setCurrentTab, setCurrentYear } from "../state/core.js";
 import { redoHistoryStack, setIsUndoRedoApplying, undoHistoryStack } from "../state/undo.js";
 import { applyUndoRedoDayScope, captureUndoPayload, restoreStaffSlotInDay, staffSlotArrivedAfter } from "./01-undo-redo.js";
-import { ensureStaffIdentityVerifiedOnView, isStaffSlotSoftLocked } from "../session/06-get-staff-edit-block-reason.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 
 /** @param {boolean} isUndo @param {HniUndoEntry} entry */
@@ -80,9 +79,9 @@ export function applyUndoRedoEntry(entry, isUndo) {
     if (entry.tab) setCurrentTab(entry.tab);
 
     saveDB(dirtySaveHint);
-    if (monthChanged && cloudUser) attachCloudRealtimeListeners();
-    renderTabs();
-    renderApp();
+    if (monthChanged && cloudUser) emitSignal("cloudListen");
+    emitSignal("renderTabs");
+    emitSignal("render");
     const fid = entry.focusFid;
     if (fid) {
       requestAnimationFrame(() => focusByFid(fid));

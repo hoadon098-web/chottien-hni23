@@ -1,12 +1,11 @@
 // V22.1: tách từ 02-month-day-calc.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: runManualDataDedupeAndCleanup
-import { invalidateMergeSplitIfInRange } from "./08-invalidate-merge-split-if-in-range.js";
+import { emitSignal } from "../core/signals.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { dedupeMonthDataSilent } from "../pure/data-sanitize.js";
 import { fmt } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { renderTabs } from "../render-views/02-render-views.js";
-import { clearMgrTouchedStaffOverlays } from "../reports-import/00-clear-mgr-touched-staff-overlays.js";
-import { dedupeCkDvReportItems } from "../reports-import/00-reports-core-helpers.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
+import { dedupeCkDvReportItems } from "../core/report-queries.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
@@ -37,8 +36,8 @@ export function runManualDataDedupeAndCleanup() {
   }
   if (stats.totalFixed > 0) {
     saveDB("all");
-    renderTabs();
-    renderApp();
+    emitSignal("renderTabs");
+    emitSignal("render");
     showQuickToast(`✨ Đã gỡ ${stats.totalFixed} mục trùng lặp / dữ liệu thừa trong Tháng ${currentMonth}/${currentYear}!`);
   } else {
     showQuickToast(`✅ Dữ liệu Tháng ${currentMonth}/${currentYear} đã hoàn toàn sạch, không có mục trùng lặp!`);

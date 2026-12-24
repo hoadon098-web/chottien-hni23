@@ -1,23 +1,10 @@
 import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
-import { CLOUD_CLIENT_ID, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY } from "../pure/app-keys.js";
+import { PENDING_DIRTY_META_MONTHS_KEY, RECENTLY_RESET_META_BASE_KEY } from "../pure/app-keys.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudForceOverwriteKeys, cloudRecentlyResetMetaBases, cloudSelfDeletedDayNodes, cloudSoftForceKeys } from "../state/cloud-sync.js";
-import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
+import { cloudRecentlyResetMetaBases, cloudSelfDeletedDayNodes } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
-import { readPendingResetMonths, readPendingResetMetaBaselines, readPendingDirtyMetaMonths, readPendingPruneMonths } from "../core/cloud-pending.js";
+import { readPendingDirtyMetaMonths, readPendingPruneMonths } from "../core/cloud-pending.js";
 
-// mã MÁY cố định theo trình duyệt (chỉ dùng cho danh sách máy) — trước đây mỗi lần tải lại trang sinh 1 dòng máy mới, không bao giờ xóa.
-// CLOUD_CLIENT_ID vẫn đổi mỗi lần mở (dùng để bỏ qua bản ghi do chính tab này gửi) — KHÔNG dùng chung.
-export const HNI_DEVICE_ID = (() => {
-  const K = "hni23_device_id_v1";
-  try {
-    const old = lsGet(K);
-    if (old && /^cli_[a-z0-9_]{4,40}$/.test(old)) return old;
-    const id = "cli_d" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
-    lsSetStrict(K, id);
-    return id;
-  } catch { return CLOUD_CLIENT_ID; }
-})();
 
 export function readRecentlyResetMetaBasesObj() {
   try {
@@ -47,29 +34,6 @@ export function clearPendingDirtyMetaMonth(mk) {
     if (arr.length) lsSetStrict(PENDING_DIRTY_META_MONTHS_KEY, JSON.stringify(arr));
     else lsRemove(PENDING_DIRTY_META_MONTHS_KEY);
   } catch (e) { swallow(e, "01-cloud-config-core:122"); }
-}
-/**
- * @param {string} mk
- */
-export function clearPendingMonthResetForCloud(mk) {
-  const arr = readPendingResetMonths().filter(x => x !== mk);
-  try { if (arr.length) lsSetStrict(PENDING_MONTH_RESETS_KEY, JSON.stringify(arr)); else lsRemove(PENDING_MONTH_RESETS_KEY); } catch (e) { swallow(e, "01-cloud-config-core:203"); }
-  try {
-    const bases = readPendingResetMetaBaselines();
-    if (mk in bases) {
-      delete bases[mk];
-      if (Object.keys(bases).length) lsSetStrict(PENDING_RESET_META_BASE_KEY, JSON.stringify(bases));
-      else lsRemove(PENDING_RESET_META_BASE_KEY);
-    }
-  } catch (e) { swallow(e, "01-cloud-config-core:211"); }
-}
-/**
- * @param {string | number} mk
- */
-export function clearPendingMonthPruneForCloud(mk) {
-  if (!isValidMonthKey(mk)) return;
-  const arr = readPendingPruneMonths().filter(x => x !== mk);
-  try { if (arr.length) lsSetStrict(PENDING_MONTH_PRUNES_KEY, JSON.stringify(arr)); else lsRemove(PENDING_MONTH_PRUNES_KEY); } catch (e) { swallow(e, "01-cloud-config-core:224"); }
 }
 /**
  * @param {string} mk
@@ -164,29 +128,3 @@ export function isSelfDeletedDayEcho(dKey, val) {
   return false;
 }
 
-/**
- * @param {string} mk
- * @param {number} dk
- */
-export function markDayForceOverwriteForCloud(mk, dk) {
-  if (!cloudUser || (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) return;
-  const k = `${mk}/day/${dk}`;
-  // Ngày đã nằm trong lệnh ghi đè "cứng" (khôi phục từ file) thì giữ nguyên lệnh cứng.
-  if (!cloudForceOverwriteKeys.has(k)) cloudSoftForceKeys.add(k);
-  cloudForceOverwriteKeys.add(k);
-}
-// Ghi đè "cứng" cả tháng: chỉ dùng khi người dùng đã xác nhận KHÔI PHỤC từ file (được phép đè cả ngày đã khóa).
-/**
- * @param {string} mk
- */
-export function markMonthForceOverwriteForCloud(mk) {
-  if (!cloudUser || (typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) return;
-  cloudForceOverwriteKeys.add(`${mk}/meta`);
-  for (let i = 1; i <= 31; i++) {
-    cloudForceOverwriteKeys.add(`${mk}/day/${i}`);
-    cloudSoftForceKeys.delete(`${mk}/day/${i}`);
-  }
-}
-export function markAllMonthsForceOverwriteForCloud() {
-  Object.keys(db || {}).forEach(mk => markMonthForceOverwriteForCloud(mk));
-}

@@ -1,6 +1,6 @@
 // Phần 2 của 07-summary-settings-views.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -9,8 +9,8 @@ import { setHtml } from "../core/safe-html.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { isStaffProtected } from "../core/staff-protect.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { STAFF_REVIEW_SNOOZE_KEY } from "../pure/app-keys.js";
 import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr } from "../pure/report-text.js";
@@ -126,10 +126,6 @@ export function openSummaryPopup() {
   }
   mustEl("summaryPopupBackdrop").classList.add("open");
   renderSummaryPopupContent();
-  emitSignal("renderTabs");
-}
-export function closeSummaryPopup() {
-  mustEl("summaryPopupBackdrop").classList.remove("open");
   emitSignal("renderTabs");
 }
 // ==================== SANG THÁNG MỚI — HỎI QUẢN LÝ NHÂN SỰ CÓ THAY ĐỔI KHÔNG ====================

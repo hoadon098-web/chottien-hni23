@@ -1,7 +1,6 @@
 // Nút nổi xác nhận đã chốt tiền (Nhân viên) và đã nhận tiền (Quản lý), kèm bảng Nhận tiền.
 import { autoSignOutPersonalStaffAfterPrint } from "../session/05-login-gate-signout-p2.js";
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
+import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -13,7 +12,7 @@ import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned, vnClockOf } from "../pure/format-vn.js";
@@ -21,21 +20,16 @@ import { cloudServerTimeOffsetMs } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { activeStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose } from "../state/print-export-storage.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { endStaffSession } from "../session/06-end-staff-session.js";
 import { ensureStaffIdentityVerifiedOnView, openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { ensureV67ModalEl } from "../core/dyn-modal.js";
-import { maybeTriggerStaffCloseNotification } from "../notify/09-gateway-notify-p2.js";
 import { renderTabs } from "./02-render-views.js";
 import { mustEl } from "../core/dom.js";
+import { getStaffConfirmSig } from "../core/staff-day-status.js";
 
 // ==================== NÚT NỔI [✅ XÁC NHẬN ĐÃ CHỐT TIỀN] CHO NHÂN VIÊN QUẦY ====================
-/** @param {HniDayCalc} c @param {number} slot */
-export function getStaffConfirmSig(c, slot) {
-  return `${Math.round(Number(c.staffChot[slot]) || 0)}|${Math.round(Number(c.staffNop[slot]) || 0)}`;
-}
 
 /** @param {Date} dt */
 export function guessShiftByTime(dt) {
@@ -144,7 +138,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
   const mNow = ensureMonth();
   const dNow = (mNow && mNow.days && hasOwn(mNow.days, String(dNum))) ? mNow.days[dNum] : null;
   if (!dNow || !Array.isArray(dNow.staffConfirms) || !dNow.staffConfirms[slot]) { emitSignal("render"); return; }
-  pushUndoState(`Mở sửa lại sau khi chốt ${name} (Ngày ${dNum})`, null, dNum);
+  emitSignal("undoPoint", `Mở sửa lại sau khi chốt ${name} (Ngày ${dNum})`, null, dNum);
   dNow.staffConfirms[slot] = null;
   addDayActivityLog(dNum, `✏️ ${name} mở sửa lại sau khi đã xác nhận chốt lúc ${cf.time}`);
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
@@ -258,7 +252,7 @@ export function finalizeStaffCashClose(info, reason) {
     setTimeout(() => { try { confirmStaffCashClose(); } catch (e) { swallow(e, "03-confirm-receipt-fab:339"); } }, 300);
     return;
   }
-  pushUndoState(`Xác nhận chốt tiền ${name} (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `Xác nhận chốt tiền ${name} (Ngày ${dayNum})`, null, dayNum);
   if (!Array.isArray(d.staffConfirms) || d.staffConfirms.length !== 9) d.staffConfirms = Array(9).fill(null);
   const now = new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0));
   const time = vnClockOf(now).hhmm;
@@ -292,7 +286,7 @@ export function finalizeStaffCashClose(info, reason) {
     const closeNop = Math.round(Number(cfInfo?.nop ?? cInfo.staffNop?.[slot] ?? nop) || 0);
     const closeDiff = Math.round(Number(cfInfo?.diff ?? cInfo.staffDiff?.[slot] ?? diff) || (closeNop - closeChot));
     const staffNote = (dInfo && Array.isArray(dInfo.staffNotes)) ? String(dInfo.staffNotes[slot] || "").trim() : "";
-    maybeTriggerStaffCloseNotification({
+    emitSignal("staffClosed", {
       dayNum,
       slot,
       staffName: name,
@@ -362,7 +356,7 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
       }
       renderTabs();
       emitSignal("render");
-      updateCloudStatusUI();
+      emitSignal("cloudStatus");
       showQuickToast("✅ Đã xác nhận chốt tiền — bấm [🖨 In phiếu] khi cần in (in xong sẽ tự đăng xuất).");
       return;
     }

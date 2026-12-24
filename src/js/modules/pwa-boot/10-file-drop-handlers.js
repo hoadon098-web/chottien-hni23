@@ -5,7 +5,8 @@ import { isDayLocked } from "../core/02-month-day-calc.js";
 import { callChunkFn } from "../core/chunk-loader.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert } from "../core/ui-dialogs.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { dropData, evEl } from "../core/dom.js";
 
 // Khởi động (5–5b): kéo thả file báo cáo vào cửa sổ nạp, thanh Dữ liệu ngày và 4 nút nạp báo cáo.

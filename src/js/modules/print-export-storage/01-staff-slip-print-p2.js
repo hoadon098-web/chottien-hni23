@@ -1,6 +1,7 @@
 // @chunk export
 // Phần 2 của 01-staff-slip-print.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { clearCloudStaffSlotOverlay } from "../cloud-sync/06-remote-apply-p2.js";
+import { emitSignal } from "../core/signals.js";
+import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -10,7 +11,7 @@ import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js
 import { isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
-import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
+import { safeRenderApp } from "../core/safe-render.js";
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { stripAccentsVN } from "../pure/report-text.js";
@@ -18,14 +19,13 @@ import { currentMonth, currentYear } from "../state/core.js";
 import { activeStaffSlipCtx, setActiveStaffSlipCtx, setStaffSlipAfterPrint, setStaffSlipOnClose, staffSlipOnClose } from "../state/print-export-storage.js";
 import { syncedDirHandle } from "../state/device-files.js";
 import { managerPreviewStaffMode } from "../state/session.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
-import { isStaffSlotSoftLocked } from "../session/06-get-staff-edit-block-reason.js";
+import { isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 import { buildStaffSlipData, getSelectedStaffSlipManager, renderStaffSlipPreview } from "./01-staff-slip-print.js";
 import { xmlCell } from "./03-export-excel-json.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { writeTextToSyncedFolder } from "../device-files/08-auto-update.js";
 import { mustEl } from "../core/dom.js";
@@ -69,7 +69,7 @@ export function onStaffSlipNoteChange() {
   const nextVal = cleanTextCap(String(noteEl ? noteEl.value : ""), 1500);
   if (d.staffNotes[staffIdx] === nextVal) return;
   const stName = getDayStaffName(m, dayNum, staffIdx);
-  pushUndoState(`Ghi chú phiếu (${stName})`, `stnote-${dayNum}-${staffIdx}`, dayNum);
+  emitSignal("undoPoint", `Ghi chú phiếu (${stName})`, `stnote-${dayNum}-${staffIdx}`, dayNum);
   d.staffNotes[staffIdx] = nextVal;
   if (noteEl) noteEl.dataset.prevVal = nextVal;
   const snippet = nextVal.trim().replace(/\s+/g, " ").slice(0, 60);

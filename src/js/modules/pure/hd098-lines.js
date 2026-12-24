@@ -1,13 +1,20 @@
-// Phần 2 của 00-reports-core-helpers.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { isBccsPipeHeaderStr, isReportSummaryRow, parseNumberVN, splitReportLine, stripAccentsVN } from "../pure/report-text.js";
-import { HD098_QTY1_NAMES, stripXmlControlChars } from "./00-reports-core-helpers.js";
+import { isBccsPipeHeaderStr, isReportSummaryRow, parseNumberVN, splitReportLine, stripAccentsVN } from "./report-text.js";
+// V24.4: đọc báo cáo doanh thu theo loại hàng thành hóa đơn dịch vụ 098. Module thuần: chỉ nhận chữ và trả kết quả.
+
+export const HD098_QTY1_NAMES = ["phi phuc vu", "nap tien"];
+
+/** @param {string} [s] */
+export const stripXmlControlChars = (s) => String(s ?? "")
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
 
 /** @param {string[]} lines */
 export function buildHd098FromLines(lines) {
   /** @param {string} [s] */
   const norm = s => stripAccentsVN(stripXmlControlChars(s)).replace(/\s+/g, " ").trim();
   const rowsArr = (lines || []).map(l => splitReportLine(l));
-  let hIdx = -1, col = null;
+  let hIdx = -1;
+  /** @type {HniHd098ScanCtx["col"] | null} */
+  let col = null;
   for (let i = 0; i < Math.min(rowsArr.length, 80); i++) {
     const n = rowsArr[i].map(norm);
     const iCode = n.indexOf("ma hang"), iName = n.indexOf("mat hang"), iAmt = n.indexOf("tien co vat");
@@ -190,6 +197,7 @@ export function buildHd098FromLines(lines) {
   if (hasDvParent) totalReport = (dvHasSubtotal && dvAllHaveSubtotal) ? Math.round(dvTotal) : null;
   return { rows, period, totalReport };
 }
+
 // Duyệt các dòng sau tiêu đề: nhận nhóm hàng / mặt hàng, cộng số lượng tiền theo nhóm, theo dõi khối dịch vụ và dòng tổng.
 /** @param {HniHd098ScanCtx} hx */
 export function scanHd098ItemRows(hx) {
@@ -232,6 +240,7 @@ export function scanHd098ItemRows(hx) {
         continue;
       }
       if (hx.parent === "dv") {
+        /** @type {string[] | null} */
         let nextR = null;
         for (let j = i + 1; j < hx.rowsArr.length; j++) {
           if (hx.rowsArr[j].some((x) => stripXmlControlChars(x).trim())) { nextR = hx.rowsArr[j]; break; }

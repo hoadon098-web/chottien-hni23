@@ -10,10 +10,13 @@ import { auditLog } from "../core/audit-log.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { updateManagerSessionUI } from "../session/07-act-as-staff-p2.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { checkPwRateLimit, generateSecureSalt, recordPwFail, resetPwFail } from "./05-file-password.js";
+import { generateSecureSalt } from "./05-file-password.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
 import { scheduleHashUpgrade } from "./05-update-auth-buttons.js";
-import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
+import { hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
+import { getStaffAuthConfig } from "../core/staff-protect.js";
 import { mustEl } from "../core/dom.js";
+import { closeStaffPwModal } from "../core/close-modals.js";
 
 /** @param {string} pw @param {string} salt @param {string} storedHash */
 export function verifyStaffPasswordHash(pw, salt, storedHash) {
@@ -41,10 +44,6 @@ export function openStaffUnlockModal() {
   mustEl("staffUnlockModal").classList.add("open");
   setTimeout(() => mustEl("staffUnlockInput").focus(), 50);
 }
-export function closeStaffUnlockModal() {
-  resetPwFieldAndEye("staffUnlockInput");
-  mustEl("staffUnlockModal").classList.remove("open");
-}
 
 export function openStaffPwModal() {
   if (blockIfStaffCloudAccount("Đặt / Đổi mật khẩu Nhân sự")) return;
@@ -63,12 +62,6 @@ export function openStaffPwModal() {
   mustEl("staffPwModalMsg").textContent = "";
   mustEl("staffPwModal").classList.add("open");
   setTimeout(() => mustEl(hasPw ? "staffPwOldInput" : "staffPwNewInput").focus(), 50);
-}
-export function closeStaffPwModal() {
-  resetPwFieldAndEye("staffPwOldInput");
-  resetPwFieldAndEye("staffPwNewInput");
-  resetPwFieldAndEye("staffPwConfirmInput");
-  mustEl("staffPwModal").classList.remove("open");
 }
 export function saveStaffPassword() {
   const cfg = getStaffAuthConfig();

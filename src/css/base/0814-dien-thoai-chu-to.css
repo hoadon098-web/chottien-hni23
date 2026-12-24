@@ -34,7 +34,10 @@
       .tabs-bar .day-pill .dp-dow { font-size: 12px; }
     }
     @media (max-width: 640px) {
-      .tabs-bar .day-pill { height: 46px; }
+      .tabs-bar .day-pill {
+        border-radius: 6px;
+        height: 46px;
+      }
       .tabs-bar .day-pill .dp-num { font-size: 15px; }
     }
     @media (max-width: 860px) and (max-height: 500px) { .tabs-bar .day-pill { height: 42px; } }
@@ -45,11 +48,14 @@
     }
     /* Mục 5: số 0 vẫn dịu nhưng đọc được (V18.4: #64748b, ≥4.5:1 theo WCAG AA); nút vàng đậm hơn để chữ trắng rõ (≥4.5:1) */
     #app input.calc-input[value="0"]:not(:focus), #app input.qty-input[value="0"]:not(:focus), #app input.qty-input[value=""]:not(:focus) { color: #64748b !important; }
-    #app td.is-zero { color: #64748b !important; }
+    #app td.is-zero {
+      font-weight: 500;
+      color: #64748b !important;
+    }
     #app input.calc-input[value="0"]:disabled, #app input.qty-input[value="0"]:disabled { -webkit-text-fill-color: #cbd5e1; color: #64748b; -webkit-text-fill-color: #64748b; }
     #app input.calc-input::placeholder, #app input.qty-input::placeholder { color: #64748b; opacity: 1; }
     .btn-amber { color: #fff; }
-    .btn-other-rows span { color: #64748b; }
+    
     .btn-amber:hover:not(:disabled) { background: #92400e; }
     /* Mục 7: biểu tượng SVG đồng bộ (thay emoji) */
     .ui-ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.2em; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-right: .28em; }

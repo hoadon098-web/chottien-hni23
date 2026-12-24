@@ -209,10 +209,6 @@
       "important": 0,
       "duplicates": 0
     },
-    "base/0602-thanh-nguoi-nop.css": {
-      "important": 0,
-      "duplicates": 0
-    },
     "base/0603-banner-sao-luu-phien-ban.css": {
       "important": 0,
       "duplicates": 0
@@ -366,6 +362,6 @@
       "duplicates": 0
     }
   },
-  "crossFile": 40,
+  "crossFile": 0,
   "inlineStyles": 9
 }

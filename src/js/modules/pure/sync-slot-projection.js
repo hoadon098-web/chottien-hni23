@@ -1,7 +1,8 @@
 // Tách từ sync-core.js (V21.2): phần riêng từng ca NV (slot) khi đồng bộ — cắt / ghép / lọc số NV theo slot. Module thuần.
 import { BM_ROWS, DAY_LOG_MAX, DV_ROWS, VALID_ALL_ROW_KEYS_SET, VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
-import { clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeCkDvReportObj, sanitizeStaffConfirm } from "./data-sanitize.js";
+import { clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeStaffConfirm } from "./data-sanitize.js";
+import { sanitizeCkDvReportObj } from "./ckdv-sanitize.js";
 import { reconcileOverlaySlotCkClaims } from "./ckdv-merge.js";
 import { extractDayForCloud, extractDayPublicForCloud, sanitizeSharedReports } from "./sync-core.js";
 

@@ -36,19 +36,6 @@ export function addStaffPendingSlot(mk, dk, slot) {
   o[k] = arr;
   try { lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "06-staff-code-unlock:214"); }
 }
-/** @param {string | number} dk @param {number[]} [slotsToRemoveOpt] @param {string | number} mk */
-export function clearStaffPendingSlots(mk, dk, slotsToRemoveOpt) {
-  const o = readStaffPendingSlots(); const k = `${mk}/${dk}`;
-  if (!(k in o)) return;
-  if (slotsToRemoveOpt !== undefined && slotsToRemoveOpt !== null) {
-    const rem = new Set((slotsToRemoveOpt instanceof Set ? Array.from(slotsToRemoveOpt) : (Array.isArray(slotsToRemoveOpt) ? slotsToRemoveOpt : [slotsToRemoveOpt])).map(Number));
-    const kept = (Array.isArray(o[k]) ? o[k] : []).filter(s => !rem.has(Number(s)));
-    if (kept.length) o[k] = kept; else delete o[k];
-  } else {
-    delete o[k];
-  }
-  try { lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(o)); } catch (e) { swallow(e, "06-staff-code-unlock:226"); }
-}
 export function flushStaffPendingSyncNow() {
   if (managerPreviewStaffMode || !fbDb || !cloudUser || !hasSignalListener("cloudPushNow")) return;
   const hasPending = (typeof cloudSyncTimer !== "undefined" && cloudSyncTimer)

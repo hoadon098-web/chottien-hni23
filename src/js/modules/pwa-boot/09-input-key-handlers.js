@@ -1,10 +1,10 @@
 // Phím tắt và ô nhập số: số 0 thông minh, phím số / mũi tên / Enter, giữ tiêu điểm khi vẽ lại (tách từ 08-pwa-boot.js, V18.4).
-import { isUserCurrentlyTyping } from "../cloud-sync/06-remote-apply.js";
+import { getCalcInputBaseValue, hasCalcOperator, hideCalcPreviewTip, isCalcInputDirty, isNumericOrCalcInput, isUserCurrentlyTyping, parseCalcDisplayToRaw } from "../core/active-input.js";
 import { scheduleSafeRemoteUIRefresh } from "../cloud-sync/06-schedule-safe-remote-uirefresh.js";
-import { getCalcInputBaseValue, hasCalcOperator, hideCalcPreviewTip, isCalcInputDirty, isNumericOrCalcInput, parseCalcDisplayToRaw, previewDenomRow, updateCalcPreviewTip } from "../data-mutations/05-money-calc-input.js";
+import { previewDenomRow, updateCalcPreviewTip } from "../data-mutations/05-money-calc-input.js";
 import { fmt } from "../pure/format-vn.js";
 import { cloudPendingRemoteRender } from "../state/cloud-sync.js";
-import { pendingFocusFid, setDeferRenderForBtn, setPendingFocusFid } from "../state/data-mutations.js";
+import { pendingFocusFid, setDeferRenderForBtn, setPendingFocusFid } from "../state/core.js";
 import { evEl } from "../core/dom.js";
 
 // Khởi động (1): ô số thông minh — bấm vào ô 0 thì xóa rỗng để gõ, ô khác 0 thì bôi đen; rời ô trống trả lại 0; chặn kéo thả số giữa các ô.

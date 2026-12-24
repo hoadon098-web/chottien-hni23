@@ -1,17 +1,18 @@
 import { getCustomDepositors } from "../core/custom-depositors.js";
-import { getSavedCloudConfig } from "../core/cloud-config.js";
-import { lsGet, lsRemove, lsSetStrict, swallow } from "../core/diag.js";
+import { getCloudAppCheckSiteKey, getSavedCloudConfig } from "../core/cloud-config.js";
+import { lsRemove, lsSetStrict, swallow } from "../core/diag.js";
 import { isPinnedPersonalStaffAccount } from "../core/session-role.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { getAuthConfig } from "../app-lock/05-file-password.js";
-import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
+import { getStaffAuthConfig } from "../core/staff-protect.js";
 import { CLOUD_SHARED_MACHINE_KEY, FIREBASE_SDK_VER } from "../pure/app-keys.js";
 import { cloudAppCheckActivatedKey, cloudAuthPersistenceMode, fbApp, fbAuth, fbSdkPromise, runtimeLoadedScripts, setCloudAppCheckActivatedKey, setCloudAuthPersistenceMode, setFbSdkPromise } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
-import { getManagerEmailsList } from "../session/02-manager-emails.js";
-import { isReportRowsLocked } from "../session/07-act-as-staff.js";
-import { getGatewayPublicConfig } from "../notify/09-gateway-notify.js";
+import { getManagerEmailsList } from "../core/manager-emails.js";
+import { isReportRowsLocked } from "../core/edit-guards.js";
+import { getGatewayPublicConfig } from "../core/gateway-config.js";
 import { firebaseSdk, needSdk } from "../core/app-globals.js";
+import { isCloudSharedMachinePref } from "../core/this-device.js";
 
 /**
  * @param {string} rawText
@@ -84,13 +85,6 @@ export function loadScriptOnce(url) {
   }));
 }
 
-/**
- * @param {CloudConfig} [cfgOpt]
- */
-export function getCloudAppCheckSiteKey(cfgOpt) {
-  const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
-  return String((cfg && cfg.appCheckSiteKey) || "").trim();
-}
 
 /**
  * V22.5: Firebase đã bắt buộc (Enforce) App Check chưa. Chưa thì kết nối dữ liệu trước, xin mã App Check ở nền:
@@ -204,9 +198,6 @@ export async function getFirebaseAppCheckToken(forceRefresh) {
   return "";
 }
 
-export function isCloudSharedMachinePref() {
-  try { return lsGet(CLOUD_SHARED_MACHINE_KEY) === "1"; } catch { return false; }
-}
 export function syncCloudSharedMachineCheckboxes() {
   const on = isCloudSharedMachinePref();
   ["gateSharedMachineChk", "cloudSharedMachineChk"].forEach(id => {
@@ -258,35 +249,6 @@ export async function enforcePersonalStaffSessionPersistence() {
   }
 }
 
-/**
- * @param {FbError | null | undefined} err
- */
-export function formatFirebaseAuthErrorVN(err) {
-  const code = err && err.code ? String(err.code) : "";
-  const rawMsg = err && err.message ? String(err.message) : String(err || "");
-  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-login-credentials") {
-    return "Sai Tên đăng nhập / Email hoặc Mật khẩu! (Lưu ý: đây là tài khoản tạo trong Firebase Authentication → Users, khác với mật khẩu mở file Welcome — bấm biểu tượng 👁️ để kiểm tra gõ dấu tiếng Việt/Caps Lock).";
-  }
-  if (code === "auth/invalid-email") {
-    return "Định dạng Email chưa hợp lệ (ví dụ: ten@gmail.com).";
-  }
-  if (code === "auth/user-disabled") {
-    return "Tài khoản này đang bị tạm khóa trên Firebase Authentication.";
-  }
-  if (code === "auth/too-many-requests") {
-    return "Bạn đã nhập sai quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.";
-  }
-  if (code === "auth/network-request-failed") {
-    return "Lỗi kết nối mạng tới máy chủ Firebase. Kiểm tra Internet rồi thử lại.";
-  }
-  if (code === "auth/operation-not-allowed") {
-    return "Chưa bật phương thức đăng nhập Email/Password trên Firebase Console → Authentication → Sign-in method.";
-  }
-  if (code === "auth/api-key-not-valid.-please-pass-a-valid-api-key." || code === "auth/invalid-api-key") {
-    return "Mã apiKey trong cấu hình Firebase chưa đúng. Hãy kiểm tra lại firebaseConfig.";
-  }
-  return code ? `${rawMsg} (${code})` : rawMsg;
-}
 
 // Tách 2 nút bảo mật trên Cloud:
 //  • security       (CHỈ Quản lý đọc/ghi): mã băm mật khẩu mở file, mật khẩu Nhân sự, danh sách Email Quản lý cũ

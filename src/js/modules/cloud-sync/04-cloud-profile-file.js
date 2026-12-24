@@ -1,25 +1,20 @@
 import { getAppVersion, getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
-import { setHtml } from "../core/safe-html.js";
 import { isManagerActingAsStaff, isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiPrompt } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { CLOUD_PIN_ITER } from "../pure/app-keys.js";
 import { sha256Hex } from "../pure/password-hash.js";
-import { setPendingCloudPwAllowSession, setPendingCloudPwCallback } from "../state/cloud-sync.js";
-import { cloudUser } from "../state/session.js";
 import { db } from "../state/core.js";
-import { getManagerEmailsList } from "../session/02-manager-emails.js";
-import { chkPrefGet } from "../core/check-pref.js";
-import { blockIfNotRegion, blockIfStaffCloudAccount, hasFullManagerPrivilege, isRegionManager } from "../core/manager-guard.js";
-import { resetPwFieldAndEye } from "../core/pw-field.js";
+import { cloudUser } from "../state/session.js";
+import { getManagerEmailsList } from "../core/manager-emails.js";
+import { blockIfNotRegion, blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
 import { parseFirebaseConfigInput } from "./02-firebase-sdk-session.js";
 import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
-import { mustEl } from "../core/dom.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 
 // ==================== FILE CẤU HÌNH ĐĂNG NHẬP NHANH FIREBASE CLOUD ====================
 /**
@@ -315,55 +310,7 @@ export async function exportCloudProfileFileVerified(cfg) {
   showQuickToast(`💾 Đã tải ${fileName}!`);
 }
 
-/**
- * @param {string} actionLabel
- * @param {() => void} onVerified
- * @param {{ allowStaffSignOut?: boolean, allowStaffWithPw?: boolean, alwaysPrompt?: boolean, managerAccountOnly?: boolean }} [opts]
- */
-export function requireStaffPwForCloud(actionLabel, onVerified, opts) {
-  // Admin đã xác thực bằng tài khoản Firebase -> không cần Mật khẩu Nhân sự (QL đổi mật khẩu cũng không khóa được Admin)
-  if (isRegionManager()) { onVerified(); return; }
-  const staffCfg = getStaffAuthConfig();
-  if (opts && opts.managerAccountOnly && isStaffCloudAccount()) {
-    blockIfStaffCloudAccount(actionLabel);
-    return;
-  }
-  if (!staffCfg || !staffCfg.hash) {
-    if (isStaffCloudAccount() && !(opts && (opts.allowStaffSignOut || opts.allowStaffWithPw))) {
-      blockIfStaffCloudAccount(actionLabel);
-      return;
-    }
-    onVerified();
-    return;
-  }
-  const alwaysPrompt = !!(opts && opts.alwaysPrompt);
-  if (!alwaysPrompt && hasFullManagerPrivilege()) {
-    onVerified();
-    return;
-  }
-  setPendingCloudPwCallback(onVerified);
-  setPendingCloudPwAllowSession(!alwaysPrompt && !isStaffCloudAccount());
-  mustEl("cloudActionPwTitle").textContent = "🔒 Xác nhận Mật khẩu Nhân sự";
-  setHtml(document.getElementById("cloudActionPwDesc"), alwaysPrompt
-    ? `Thao tác <strong>${escXml(actionLabel)}</strong> <strong>luôn yêu cầu xác nhận bằng Mật khẩu Nhân sự</strong> (kể cả khi đang đăng nhập tài khoản Quản lý).`
-    : `Thao tác <strong>${escXml(actionLabel)}</strong> được bảo vệ bằng <strong>Mật khẩu Nhân sự</strong> để tránh nhân viên bấm nhầm hoặc sửa sai số liệu.`);
-  const inp = document.getElementById("cloudActionPwInput");
-  if (inp) { inp.value = ""; inp.type = "password"; }
-  const sessWrap = document.getElementById("cloudActionSessionWrap");
-  if (sessWrap) sessWrap.style.display = alwaysPrompt ? "none" : "block";
-  const sessChk = document.getElementById("chkRememberManagerSession");
-  if (sessChk) sessChk.checked = !alwaysPrompt && chkPrefGet("chkRememberManagerSession", false); // mặc định TẮT
-  mustEl("cloudActionPwErr").textContent = "";
-  mustEl("cloudActionPwHint").textContent = staffCfg.hint ? ("Gợi ý: " + staffCfg.hint) : "";
-  mustEl("cloudActionPwModal").classList.add("open");
-  setTimeout(() => document.getElementById("cloudActionPwInput")?.focus(), 50);
-}
 
-export function closeCloudActionPwModal() {
-  setPendingCloudPwCallback(null);
-  resetPwFieldAndEye("cloudActionPwInput");
-  mustEl("cloudActionPwModal").classList.remove("open");
-}
 
 // Ô trạng thái Cloud — chấm nhấp nháy theo trạng thái thật: XANH = online đã đồng bộ • VÀNG = đang chờ / đang gửi • ĐỎ = mất kết nối
 export function getCloudRoleTagHtml() {

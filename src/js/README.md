@@ -66,10 +66,38 @@ Các thư mục module:
 | `sync-slot-projection.js` | (V21.2) Tách/ghép lát NV, phần dùng chung, bản chiếu cho NV |
 | `sync-merge-slices.js` | (V21.2) Gộp 3 chiều tháng, lát dùng chung, lát NV |
 | `ckdv-merge-tokens.js` | (V21.2) Gộp khoản CK DV đang hoạt động theo mã (token) |
+| `ckdv-sanitize.js` | (V24.4) Làm sạch báo cáo CK DV, mã rút gọn của từng bút toán |
+| `report-bank-text.js` | (V24.4) Đọc báo cáo chuyển khoản ngân hàng, nhận bút toán nộp quầy / CRM |
+| `sync-merge-claims.js` | (V24.4) Gộp 3 chiều khoản thẻ và khoản CK DV nhân viên nhận |
+| `sync-merge-ccq.js` | (V24.4) Gộp 3 chiều danh sách khoản CCQ |
 | `sync-merge.js` | (V18.4) Gộp 3 chiều, so sánh khác biệt |
+| `hd098-lines.js` | (V24.4) Đọc báo cáo doanh thu theo loại hàng thành hóa đơn dịch vụ 098 |
+| `firebase-auth-error.js` | (V24.4) Lời báo lỗi đăng nhập Firebase bằng tiếng Việt |
 | `day-has-data.js` | (V24.0) Ngày / tháng đã có số liệu thật hay chưa |
 | `staff-full-name.js` | (V24.0) Tên đầy đủ của nhân viên trên bảng, phiếu in, báo cáo |
 | `html-safety.js` | (V18.4) Luật lọc chuỗi HTML (thẻ / thuộc tính nguy hiểm) cho `core/safe-html.js` |
+
+| Lõi dùng chung (V24.4) | Nội dung |
+|---|---|
+| `core/active-input.js` | Ô tiền đang gõ dở: nhận biết có thay đổi chưa ghi và ghi nhận trước khi chạy thao tác khác |
+| `core/close-modals.js` | Đóng hộp thoại của mọi nhóm — khóa app, đăng xuất, phím Esc đều gọi, nên đặt ở lõi (chỉ gỡ lớp hiển thị và xóa ô nhập) |
+| `core/cloud-action-pw.js` | Hỏi mật khẩu trước thao tác quan trọng (xóa, khôi phục, đổi cấu hình) — mọi nhóm đều dùng |
+| `core/cloud-login-memo.js` | Máy này đã xác nhận tài khoản nào với Cloud, khi nào phải hiện cổng đăng nhập |
+| `core/cloud-marks.js` | Đánh dấu phần số cần gửi đè lên Cloud / bỏ bản của nhân viên khi Quản lý vừa sửa (chỉ ghi dấu, việc gửi do cloud-sync/) |
+| `core/cloud-usage.js` | Dung lượng từng tháng trên Cloud, ghi nhớ trên máy này |
+| `core/edit-guards.js` | Ô nào đang khóa, vì sao nhân viên chưa sửa được (chỉ đọc trạng thái) |
+| `core/gateway-config.js` | Cấu hình Gateway (địa chỉ, bật tin báo) lưu trên máy này |
+| `core/login-alias.js` | Tên đăng nhập ngắn trên Cloud: tìm và ghi lại khi đổi mật khẩu |
+| `core/manager-emails.js` | Danh sách email Quản lý lưu trên máy này |
+| `core/merge-split.js` | Chia tiền nộp gộp và công nợ gộp nhiều ngày: hủy bản chia cũ khi số thay đổi, đọc phần nợ đã chuyển |
+| `core/pw-rate-limit.js` | Nhập sai mật khẩu nhiều lần thì bắt chờ (lưu trên máy này) |
+| `core/report-queries.js` | Đọc báo cáo đã nạp trong ngày: khoản CK Dịch vụ, thẻ, hóa đơn 098, báo cáo dùng chung (chỉ đọc, không vẽ giao diện) |
+| `core/restored-month.js` | Sau khi khôi phục dữ liệu, chuyển sang tháng có số liệu nếu tháng đang xem trống |
+| `core/safe-render.js` | Vẽ lại màn hình mà không làm mất ô đang gõ hoặc nút đang bấm |
+| `core/staff-day-status.js` | Nhân viên nào có số trong ngày, đã xác nhận chốt / nhận tiền chưa (chỉ đọc) |
+| `core/staff-pending.js` | Ô nhân viên sửa mà chưa gửi: gỡ khỏi danh sách chờ, đếm ngày chưa gửi trong tháng |
+| `core/staff-protect.js` | Cửa hàng có đặt mật khẩu riêng cho Nhân sự không |
+| `core/this-device.js` | Mã của máy này và máy có dùng chung nhiều người không |
 
 Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint/architecture.mjs` (chạy trong CI):
 
@@ -88,7 +116,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   (`emitSignal("render")`…); module tầng trên đăng ký `onSignal("render", renderApp)` ở cuối file của mình. Tên tín hiệu phải
   nằm trong `SignalName`, tín hiệu phát ra phải có nơi nghe. Hàm dùng ở nhiều nơi đặt ở tầng lõi (`core/diag.js`,
   `core/ui-toast.js`, `core/session-role.js`, `core/manager-guard.js` (chặn khi không đủ quyền), `core/cloud-clock.js` (giờ máy chủ),
-  `core/audit-log.js`, `core/activity-log.js`, `core/dyn-modal.js`, `core/staff-self-edit.js`, `core/cloud-config.js`).
+  `core/audit-log.js`, `core/activity-log.js`, `core/dyn-modal.js`, `core/staff-self-edit.js`, `core/cloud-config.js`; V24.4 thêm các file ở bảng "Lõi dùng chung").
 - **L.** (V24.0) Nhóm nào được import nhóm nào ghi ở `architecture-baseline.json` (mục `groups`). Thêm hướng phụ thuộc mới là CI
   báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu. Từ V24.3 `core/` không import nhóm tính năng nào.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` ghi
@@ -100,7 +128,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   có chủ đích: Firebase SDK, `window.HNI`, cờ đổi cửa hàng của `00-store-switch-guard.js`). ESLint `no-alert` chặn `alert()`.
 
 Kiểm tra kiểu (`tools/lint/typecheck.mjs`, V18.4 / V19.5): TypeScript đọc JSDoc trong code JS (không có file `.ts`, không đổi cách
-build) — toàn app, module thuần + kho trạng thái `state/` + `core/diag.js`, `core/ui-toast.js` thêm `strictNullChecks` (V21.4), `cloud-sync/` + `state/` thêm `noImplicitAny` (`tsconfig.sync.json`, V22.0), cả 15 module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
+build) — toàn app, module thuần + kho trạng thái `state/` + `core/diag.js`, `core/ui-toast.js` thêm `strictNullChecks` (V21.4), `cloud-sync/` + `state/` thêm `noImplicitAny` (`tsconfig.sync.json`, V22.0), mọi module thuần trong `TYPED_FILES` thêm `noImplicitAny`, và `tsconfig.worker.json` cho toàn bộ `worker/src/`.
 Kiểu dữ liệu chung (ngày, tháng, NV, ô đồng bộ...) khai báo ở `tools/lint/types/data.d.ts` và `tools/lint/types/worker.d.ts`. Kiểu Firebase compat ở `tools/lint/types/firebase-compat.d.ts`, kiểu luồng đồng bộ Cloud (`CloudPushCtx`, `CloudDirtyDayItem`, `CloudConflictRecord`…) ở `tools/lint/types/cloud-sync.d.ts`. Số `any` trong `cloud-sync/` + `state/` bị khóa bởi `tools/lint/any-baseline.json` (chỉ được giảm).
 Độ phủ unit test (`tools/lint/coverage.mjs`, V18.4 / V19.5): CI đo bằng c8 cho cả code app và `worker/src/`, mức tối thiểu ở `tools/lint/coverage-baseline.json`.
 
@@ -110,19 +138,19 @@ Tổng cộng 240 biến (gồm cả các Set/Map đệm dùng chung), nằm tro
 
 | Nhóm (kho) | Số biến | Nội dung |
 |---|---|---|
-| `modules/core` (`state/core.js`) | 23 | Dữ liệu app (`db`), tháng/ngày đang xem, hộp thoại chung |
+| `modules/core` (`state/core.js`) | 27 | Dữ liệu app (`db`), tháng/ngày đang xem, hộp thoại chung |
 | `modules/render-views` (`state/render.js`) | 11 | Trạng thái hiển thị (ẩn/hiện cột, nhóm dòng) |
 | `modules/session` (`state/session.js`) | 33 | Tài khoản đang đăng nhập (`cloudUser`), vai trò, phiên NV / Quản lý, xem thử / làm thay NV |
 | `modules/undo` (`state/undo.js`) | 4 | Hoàn tác, làm lại |
 | `modules/admin` (`state/admin.js`) | 27 | Máy đang dùng, số gửi sau khóa sổ, nhật ký, sao lưu Cloud |
 | `modules/approvals` (`state/approvals.js`) | 1 | Việc cần duyệt |
 | `modules/notify` (`state/notify.js`) | 4 | Hàng chờ tin báo |
-| `modules/data-mutations` (`state/data-mutations.js`) | 4 | Ô đang nhập, hoãn vẽ lại |
+| `modules/data-mutations` (`state/data-mutations.js`) | 2 | Ô đang nhập |
 | `modules/reports-import` (`state/reports-import.js`) | 30 | Nạp báo cáo, đối chiếu, tìm kiếm tháng |
 | `modules/print-export-storage` (`state/print-export-storage.js`) | 10 | In, xuất file, sao lưu tháng |
 | `modules/app-lock` (`state/app-lock.js`) | 6 | Mật khẩu mở app, khóa nhân sự |
 | `modules/device-files` (`state/device-files.js`) | 11 | Đồng bộ thư mục, tự cập nhật |
-| `modules/cloud-sync` (`state/cloud-sync.js`) | 73 | Đồng bộ Firebase (xem `modules/cloud-sync/README.md`) |
+| `modules/cloud-sync` (`state/cloud-sync.js`) | 71 | Đồng bộ Firebase (xem `modules/cloud-sync/README.md`) |
 | `modules/pwa-boot` (`state/pwa-boot.js`) | 3 | Khởi động app |
 
 Danh sách đầy đủ: các dòng `export let` trong từng file kho. CI báo lỗi `[C]` khi nhóm khác gọi `setX` không phải cửa công khai.

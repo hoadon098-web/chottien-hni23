@@ -1,5 +1,6 @@
 // @chunk reports
 // Phần 2 của 13-bank-deposit-reconcile.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
+import { emitSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -8,14 +9,13 @@ import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { safeRenderApp } from "../core/safe-render.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { BANK_DEP_MAX_ITEMS } from "../pure/app-constants.js";
 import { sanitizeBankDeps } from "../pure/data-sanitize.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { bankRecPendingFiles, setBankRecPendingFiles } from "../state/reports-import.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { BANK_REC_STATUS, bankAccLabel, bankDepDateLabel, bankRecFilter, closeBankReconcileModal, computeBankReconcileForCurrentMonth, ensureBankReconcileModalEl, mergeBankDepsForMonth, parseBankDepositStatement } from "./13-bank-deposit-reconcile.js";
@@ -215,7 +215,7 @@ export function saveBankRecPendingFiles() {
   if (!bankRecPendingFiles.length) return;
   const m = ensureMonth();
   const res = mergeBankDepsForMonth(m.bankDeps, bankRecPendingFiles, currentYear, currentMonth);
-  pushUndoState("Nạp sao kê đối chiếu nộp ngân hàng", null, "meta");
+  emitSignal("undoPoint", "Nạp sao kê đối chiếu nộp ngân hàng", null, "meta");
   m.bankDeps = res.bankDeps;
   setBankRecPendingFiles([]);
   saveDB(`${getMonthKey()}/meta`);
@@ -232,7 +232,7 @@ export async function clearBankDepsForMonth() {
   if (getMonthKey() !== mk) return; // đã đổi tháng trong lúc hỏi
   const m = ensureMonth();
   if (!m.bankDeps) return;
-  pushUndoState("Xóa sao kê đối chiếu nộp ngân hàng", null, "meta");
+  emitSignal("undoPoint", "Xóa sao kê đối chiếu nộp ngân hàng", null, "meta");
   m.bankDeps = null;
   saveDB(`${getMonthKey()}/meta`);
   renderBankReconcileBody();

@@ -2,17 +2,15 @@
 // Gồm: openActAsStaffPicker, enterActAsStaff, exitActAsStaff, renderActAsBanner, toggleManagerStaffPreview, saveManagerEmailsFromUI, toggleReportRowsLock
 import { readPendingResetMonths } from "../core/cloud-pending.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { pullAllCloudToLocal } from "../cloud-sync/10-pull-auth-p2.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
 import { setCloudModalMsg } from "../cloud-sync/15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
-import { closeDepositorManagerModal } from "../depositors/03-depositors-mb-slip.js";
+import { closeClearDataModal, closeDepositorManagerModal, closePwModal, closeStaffErpUnlockModal, closeStaffPwModal } from "../core/close-modals.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
@@ -20,14 +18,10 @@ import { isManagerActingAsStaff, isRealStaffAccount, isStaffCloudAccount } from 
 import { emitSignal, hasSignalListener } from "../core/signals.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { closeFeatureMenu, escXml, showQuickToast } from "../core/ui-toast.js";
-import { closeClearDataModal } from "../data-mutations/07-close-clear-data-modal.js";
-import { closePwModal } from "../app-lock/05-file-password.js";
-import { closeStaffPwModal } from "../app-lock/06-staff-password.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot } from "../pure/report-text.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { closeMonthSettingsModal } from "../render-views/07-summary-settings-views-p2.js";
 import { cloudForceOverwriteKeys, cloudPushNeedsRetry, fbDb } from "../state/cloud-sync.js";
 import { cloudUser, managerActAsStaffSlot, managerPreviewStaffMode, previewDeferredCloudPull, previewSavedNav, previewSavedRealDbJson, previewSavedRedoStack, previewSavedUndoStack, setManagerActAsStaffSlot, setManagerPreviewStaffMode, setPreviewDeferredCloudPull, setPreviewSavedNav, setPreviewSavedRealDbJson, setPreviewSavedRedoStack, setPreviewSavedUndoStack, setReportUnlockTagMem, staffSelfEditCtx } from "../state/session.js";
@@ -36,10 +30,11 @@ import { folderSyncTimer, setFolderSyncTimer } from "../state/device-files.js";
 import { redoHistoryStack, setRedoHistoryStack, setUndoHistoryStack, undoHistoryStack } from "../state/undo.js";
 import { saveManagerEmailsList } from "./02-roles-login-session.js";
 import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
-import { closeStaffErpUnlockModal, openStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
+import { openStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
 import { blockIfNotRegion, blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { lockStaffSelfEditNow } from "./06-staff-code-unlock.js";
-import { applyCloudRoleBodyClass, isEffectiveReportRowsLocked, reportUnlockTag } from "./07-act-as-staff.js";
+import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
+import { isEffectiveReportRowsLocked, reportUnlockTag } from "../core/edit-guards.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 
 export function openActAsStaffPicker() {
@@ -87,7 +82,7 @@ export function enterActAsStaff(slot) {
   }
   renderActAsBanner();
   applyCloudRoleBodyClass();
-  renderTabs(); emitSignal("render"); updateCloudStatusUI();
+  emitSignal("renderTabs"); emitSignal("render"); emitSignal("cloudStatus");
   try { pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:80"); }
   showQuickToast(`👤 Đang làm việc thay NV ${name} — số liệu được lưu & đồng bộ thật`);
 }
@@ -99,7 +94,7 @@ export function exitActAsStaff(silent) {
   setUndoHistoryStack([]); setRedoHistoryStack([]);
   renderActAsBanner();
   applyCloudRoleBodyClass();
-  renderTabs(); emitSignal("render"); updateCloudStatusUI();
+  emitSignal("renderTabs"); emitSignal("render"); emitSignal("cloudStatus");
   try { pingDeviceStatusNow(); } catch (e) { swallow(e, "07-act-as-staff:91"); }
   if (!silent) showQuickToast("👑 Đã về giao diện Quản lý");
 }
@@ -209,9 +204,9 @@ export function toggleManagerStaffPreview(enable) {
   const pBar = document.getElementById("previewStaffBanner");
   if (pBar) pBar.style.display = next ? "flex" : "none";
   applyCloudRoleBodyClass();
-  renderTabs();
+  emitSignal("renderTabs");
   emitSignal("render");
-  updateCloudStatusUI();
+  emitSignal("cloudStatus");
 
   if (next) {
     openStaffErpUnlockModal(true);
@@ -225,13 +220,13 @@ export function toggleManagerStaffPreview(enable) {
         ? emitSignal("cloudPushNow", true).catch(() => {})
         : Promise.resolve();
       flushFirst.then(() => pullAllCloudToLocal(true)).then(() => {
-        attachCloudRealtimeListeners();
+        emitSignal("cloudListen");
         if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0) {
           emitSignal("cloudPushSoon");
         }
       }).catch(() => {});
     } else if (cloudUser && fbDb) {
-      attachCloudRealtimeListeners();
+      emitSignal("cloudListen");
       if (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudForceOverwriteKeys.size > 0) {
         emitSignal("cloudPushSoon");
       }
@@ -260,7 +255,7 @@ export async function saveManagerEmailsFromUI() {
   requireStaffPwForCloud("Lưu phân quyền 2 tài khoản Firebase (Quản lý vs. Nhân viên quầy)", () => {
     const saved = saveManagerEmailsList(parsed);
     if (inp) inp.value = saved.join(", ");
-    updateCloudStatusUI();
+    emitSignal("cloudStatus");
     emitSignal("render");
     if (saved.length > 0) {
       setCloudModalMsg(`✅ Đã bật phân quyền 2 tài khoản! Email Quản lý: ${saved.join(", ")}. Mọi email khác sẽ tự động vào chế độ Nhân viên quầy.`, false);

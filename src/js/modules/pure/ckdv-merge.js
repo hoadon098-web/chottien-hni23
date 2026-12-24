@@ -1,9 +1,10 @@
 // Gộp 3 chiều bất biến thứ tự (order-independent) cho Báo cáo CK DV (ckDvReport) & đối chiếu mã giao dịch / chữ ký / mã vị trí #k.
 // Module thuần: không chạm DOM / Firebase / localStorage / trạng thái toàn cục.
-import { ckDvItemToken, ckDvSigEx, ckDvTxKey, clampMoneyInt, cleanIdStr, countCkDvByKey, parseCkDvPTx, sanitizeCkClaimList, sanitizeCkDvReportObj, serializeCkDvPTx } from "./data-sanitize.js";
+import { clampMoneyInt, cleanIdStr, sanitizeCkClaimList } from "./data-sanitize.js";
+import { ckDvItemToken, ckDvSigEx, ckDvTxKey, countCkDvByKey, parseCkDvPTx, sanitizeCkDvReportObj, serializeCkDvPTx } from "./ckdv-sanitize.js";
 import { activeTokensOf, arrOf, autOf, ckDvAppendSuffix, cmpStr, countTokensBy, hasFullActiveTokens, manOf, mergeCkDvActiveFullTokens, mergeCkDvActiveLegacy, sigKey } from "./ckdv-merge-tokens.js";
 
-/** @typedef {import("./data-sanitize.js").CkDvPTxToken} CkDvPTxToken */
+/** @typedef {import("./ckdv-sanitize.js").CkDvPTxToken} CkDvPTxToken */
 /** @typedef {{ isPTx: boolean, tok: CkDvPTxToken, item: HniBankTxn | null }} CkActiveEntry */
 
 /** @param {any} it @returns {string} */

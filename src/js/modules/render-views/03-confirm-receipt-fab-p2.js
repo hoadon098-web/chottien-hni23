@@ -6,19 +6,16 @@ import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { getHandoverActiveStaffIndices } from "../print-export-storage/00-export-core-helpers.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
-import { hasOwn } from "../pure/data-sanitize.js";
-import { getDayStaffName, parseStrictIntIndex } from "../pure/day-staff.js";
+import { getMgrReceiptSig, getMgrReceiptStatus, getStaffConfirmSig, isStaffDiffApproved } from "../core/staff-day-status.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { mgrReceiptDay, setMgrReceiptDay } from "../state/render.js";
 import { managerPreviewStaffMode } from "../state/session.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { isStaffDiffApproved } from "../approvals/08-is-staff-diff-approved.js";
 import { ensureV67ModalEl } from "../core/dyn-modal.js";
-import { confirmStaffCashClose, getStaffConfirmSig } from "./03-confirm-receipt-fab.js";
+import { confirmStaffCashClose } from "./03-confirm-receipt-fab.js";
 
 // ==================== NÚT NỔI THU GỌN HÌNH TRÒN — di chuột vào tự bung ngang ====================
 // Điện thoại (không có chuột): chạm lần 1 để bung xem chữ, chạm lần 2 mới thực hiện (tránh bấm nhầm).
@@ -112,32 +109,6 @@ export function renderStaffConfirmFabInner() {
   setHtml(fab, `✅ Xác nhận đã chốt tiền<small>${nopF ? `Đã đếm ${fmt(nopF)}đ • ` : ""}Tiền mặt khớp 0đ</small>`);
 }
 // ==================== NÚT NỔI [📥 ĐÃ NHẬN TIỀN] CHO QUẢN LÝ ====================
-/** @param {number} dayNum */
-export function getMgrReceiptSig(dayNum) {
-  const dN = parseStrictIntIndex(dayNum);
-  if (!Number.isInteger(dN) || dN < 1 || dN > 31) return "";
-  const c = calcDay(dN);
-  return getHandoverActiveStaffIndices(dN).map(s => `${s}:${getStaffConfirmSig(c, s)}`).join(",");
-}
-/** @param {number} dayNum */
-export function getMgrReceiptStatus(dayNum) {
-  const dN = parseStrictIntIndex(dayNum);
-  const m = ensureMonth();
-  if (!Number.isInteger(dN) || dN < 1 || dN > 31) {
-    return { d: null, c: calcDay(dN), list: [], okCount: 0 };
-  }
-  const d = (m && m.days && hasOwn(m.days, String(dN))) ? m.days[dN] : null;
-  const c = calcDay(dN);
-  const active = getHandoverActiveStaffIndices(dN);
-  const list = active.map(s => {
-    const cf = (d && Array.isArray(d.staffConfirms)) ? d.staffConfirms[s] : null;
-    const confirmed = !!(cf && cf.ts);
-    const changed = confirmed && cf.sig && cf.sig !== getStaffConfirmSig(c, s);
-    return { s, name: getDayStaffName(m, dN, s), cf, confirmed, changed,
-      chot: Math.round(Number(c.staffChot[s]) || 0), nop: Math.round(Number(c.staffNop[s]) || 0), diff: Math.round(Number(c.staffDiff[s]) || 0) };
-  });
-  return { d, c, list, okCount: list.filter(x => x.confirmed && !x.changed).length };
-}
 export function updateFabBodyPadding() {
   const vis = ["staffConfirmFab", "mgrReceiptFab"].some(id => { const el = document.getElementById(id); return el && el.style.display !== "none"; });
   document.body.classList.toggle("has-fab", vis);

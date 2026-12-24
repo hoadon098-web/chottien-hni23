@@ -50,7 +50,8 @@ export { classifyAppCheckResult, recordAppCheckOutcome, summarizeAppCheckStats, 
 export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayText, findStaffSlots, listHd098Days, parseDayArg, parseMonthArg, parseTelegramCommand } from "./09-telegram-texts.js";
 export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
 export { handleTelegramWebhook } from "./10-telegram-bot-p2.js";
-export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildBackupDrillText, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes, verifyBackupRestorable } from "./11-backup-r2.js";
+export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes } from "./11-backup-r2.js";
+export { buildBackupDrillText, verifyBackupRestorable } from "./11b-backup-drill.js";
 export { buildBackupMissedText, runScheduledBackupWatch } from "./15-cron-backup-watch.js";
 export { ALIAS_KEY_RE, clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
 export { verifyAppCheckIfEnabled } from "./12-auth-appcheck-p2.js";

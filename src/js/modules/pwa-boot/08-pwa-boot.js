@@ -1,5 +1,5 @@
 import { buildWebServiceWorkerJs } from "../boot/boot.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { isHniRunningAsApp, isPublicWebHost } from "../core/web-host.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";

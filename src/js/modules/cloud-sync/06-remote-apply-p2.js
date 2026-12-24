@@ -1,13 +1,8 @@
 // Phần 2 của 06-remote-apply.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
-import { swallow } from "../core/diag.js";
-import { isRealStaffAccount } from "../core/session-role.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
-import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractSharedDaySlice } from "../pure/sync-slot-projection.js";
-import { cloudLastSlotSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb } from "../state/cloud-sync.js";
-import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
-import { db } from "../state/core.js";
+import { cloudRemoteDaySharedCache, cloudRemoteDayStaffCache } from "../state/cloud-sync.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 
 /**
@@ -64,32 +59,5 @@ export function stampManagerMergedTimestamps(obj, baseObj, nowTs, forceAll, mkOp
   }
   if (JSON.stringify(extractSharedDaySlice(obj)) !== JSON.stringify(extractSharedDaySlice(base))) {
     obj.sharedMergedAt = Math.max(Number(obj.sharedMergedAt) || 0, ts, remoteSharedTs);
-  }
-}
-/**
- * @param {string} mk
- * @param {string | number} dk
- * @param {number} slot
- */
-export function clearCloudStaffSlotOverlay(mk, dk, slot) {
-  const s = Number(slot);
-  if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !Number.isInteger(s) || s < 0 || s > 8) return;
-  const ks = String(s);
-  const dKeyStr = String(dk);
-  const rTs = Math.round(Number(cloudRemoteDayStaffCache?.[mk]?.[dKeyStr]?.[ks]?.updatedAt) || 0);
-  if (cloudRemoteDayStaffCache?.[mk]?.[dKeyStr]) {
-    delete cloudRemoteDayStaffCache[mk][dKeyStr][ks];
-  }
-  delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dKeyStr}/${ks}`];
-  const dayObj = db?.[mk]?.days?.[dk];
-  if (dayObj && typeof dayObj === "object") {
-    if (!dayObj.slotMergedAt || typeof dayObj.slotMergedAt !== "object" || Array.isArray(dayObj.slotMergedAt)) dayObj.slotMergedAt = {};
-    dayObj.slotMergedAt[ks] = Math.max(Number(dayObj.slotMergedAt[ks]) || 0, getCloudNowMs(), rTs);
-  }
-  if (fbDb && cloudUser && !isRealStaffAccount() && !managerPreviewStaffMode) {
-    try {
-      const storeId = getCloudStoreId(getSavedCloudConfig());
-      fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dKeyStr}/${ks}`).remove().catch(() => {});
-    } catch (e) { swallow(e, "06-remote-apply:422"); }
   }
 }

@@ -52,7 +52,15 @@
     .upload-bar.is-staff-big { gap: 10px; padding: 12px 14px; }
     .upload-bar.is-staff-big > .btn-blue.btn-sm,
     .upload-bar.is-staff-big .day-action-dd-wrap > .btn-white.btn-sm { font-size: 15px; padding: 12px 20px; min-height: 48px; border-radius: 10px; }
-    .upload-bar.is-staff-big .day-inline-dropzone { min-height: 56px; justify-content: center; border-width: 2px; border-radius: 10px; }
+    .upload-bar.is-staff-big .day-inline-dropzone {
+      min-height: 56px;
+      justify-content: center;
+      border-width: 2px;
+      border-radius: 10px;
+      flex: 1 1 390px;
+      min-width: 0;
+      font-size: 15px;
+    }
     .upload-bar.is-staff-big .day-inline-dropzone span:first-child { font-size: 22px; }
     .upload-bar.is-staff-big .day-toolbar-date { font-size: 14px; }
     .staff-side-row > .card { margin-top: 0; min-width: 0; width: auto; max-width: none; margin-left: 0; margin-right: 0; }
@@ -68,7 +76,10 @@
     #sec1-table.staff-single input.calc-input { width: 100%; font-size: 15px; padding: 6px 8px; }
     #sec1-table tr.row-other-toggle td { padding: 3px 8px; background: #fff; text-align: left; }
     .btn-other-rows { background: none; border: 1px dashed #cbd5e1; color: #475569; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-    .btn-other-rows span { font-weight: 500; }
+    .btn-other-rows span {
+      font-weight: 500;
+      color: #64748b;
+    }
     .btn-other-rows:hover { background: #f8fafc; color: #1d4ed8; }
     .sec1-colbar { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
     @media (max-width: 600px) {

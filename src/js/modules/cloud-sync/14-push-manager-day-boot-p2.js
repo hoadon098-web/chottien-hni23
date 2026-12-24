@@ -1,6 +1,6 @@
 // Phần 2 của 14-push-manager-day-boot.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
-import { getSavedCloudConfig } from "../core/cloud-config.js";
+import { getCloudAppCheckSiteKey, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
@@ -13,14 +13,15 @@ import { cloudAccountLocked, cloudAuthAttemptSeq, cloudManualSignInInProgress, c
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { loginGatewayBase, stopAccountWatchers } from "../session/02-roles-login-session.js";
-import { clearStaffPendingSlots } from "../session/06-staff-code-unlock.js";
+import { clearStaffPendingSlots } from "../core/staff-pending.js";
 import { clearAllowPayloadMatchSelfDeletes } from "./01-cloud-config-core.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { getCloudAppCheckSiteKey, getFirebaseAppCheckToken } from "./02-firebase-sdk-session.js";
+import { getFirebaseAppCheckToken } from "./02-firebase-sdk-session.js";
 import { buildCloudDayNode, loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
 import { initFirebaseInstance, saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { clearWebBrowserCacheOnSignOut } from "../session/05-login-gate-signout-p2.js";
-import { clearStoredCloudVerifiedUid, isCloudOfflineUidVerified, shouldRequireCloudLoginGate, showCloudLoginGate, unlockCloudLoginGateSmooth } from "../session/05-login-gate-signout.js";
+import { showCloudLoginGate, unlockCloudLoginGateSmooth } from "../session/05-login-gate-signout.js";
+import { clearStoredCloudVerifiedUid, isCloudOfflineUidVerified, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { onCloudAuthenticated } from "./10-on-cloud-authenticated.js";

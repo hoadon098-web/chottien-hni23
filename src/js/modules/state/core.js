@@ -158,3 +158,33 @@ export let sec2LastW = -1;
  * @param {typeof sec2LastW} v
  */
 export function setSec2LastW(v) { return (sec2LastW = v); }
+
+/** @type {(() => unknown) | null} */
+export let pendingCloudPwCallback = null;
+
+/**
+ * @param {typeof pendingCloudPwCallback} v
+ */
+export function setPendingCloudPwCallback(v) { return (pendingCloudPwCallback = v); }
+
+export let pendingCloudPwAllowSession = true;
+
+/**
+ * @param {typeof pendingCloudPwAllowSession} v
+ */
+export function setPendingCloudPwAllowSession(v) { return (pendingCloudPwAllowSession = v); }
+
+/** @type {string | null} */
+export let pendingFocusFid = null;
+
+/**
+ * @param {typeof pendingFocusFid} v
+ */
+export function setPendingFocusFid(v) { return (pendingFocusFid = v); }
+
+export let deferRenderForBtn = false;
+
+/**
+ * @param {typeof deferRenderForBtn} v
+ */
+export function setDeferRenderForBtn(v) { return (deferRenderForBtn = v); }

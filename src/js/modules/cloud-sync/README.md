@@ -37,6 +37,7 @@ Hàm "cửa" mà phần còn lại của app dùng thay cho việc ghi biến:
 | `06-remote-apply.js` | Áp 1 nhánh Cloud vào `db` của máy (meta, ngày, ô NV, phần dùng chung) và hẹn vẽ lại giao diện an toàn. |
 | `07-staff-projections.js` | Bản chiếu cho NV (`metaStaff`, `dayPublic`, `daySlots/$cột`) — Quản lý ghi, NV đọc. |
 | `08-staff-active-slot.js` | NV mở khóa cột: tải đầy đủ cột đó từ Cloud (`hydrateStaffSlotFromCloud`) rồi nghe thay đổi. |
+| `08-apply-remote-day.js` | Áp một ngày / một tháng nhận từ Cloud vào số liệu trên máy. |
 | `09-realtime-listeners.js` | Gắn bộ nghe realtime: (A) cả phiên, (B) đổi tháng, (C) theo vai trò NV / Quản lý. |
 | `10-pull-auth.js` | Kéo/đẩy toàn bộ bằng tay, việc cần làm ngay sau khi đăng nhập. |
 | `11-push-dirty.js` | Đẩy thay đổi của máy lên Cloud (xem mục 4): hẹn lượt đẩy, gom việc. |

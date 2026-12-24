@@ -5,6 +5,12 @@
       align-items: center;
       margin-bottom: 10px;
       font-size: 13px;
+      padding: 7px 12px;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid #dbe4f0;
+      border-radius: 8px;
+      justify-content: flex-start;
     }
     .depositor-bar label {
       font-weight: 700;
@@ -14,8 +20,12 @@
     .depositor-bar select {
       width: auto;
       font-weight: 700;
+      min-width: 205px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      padding: 4px 8px;
+      color: #0f172a;
     }
-
 
     /* ==================== Ô CCCD ở mục V + bản in giấy nộp tiền MB y hệt mẫu ==================== */
     .dep-id-sum { font-size:12px; margin-left:4px; }

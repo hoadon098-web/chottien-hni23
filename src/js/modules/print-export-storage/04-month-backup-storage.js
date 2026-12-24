@@ -1,15 +1,15 @@
 // @chunk export
-import { clearPendingMonthPruneForCloud } from "../cloud-sync/01-cloud-config-core.js";
+import { emitSignal } from "../core/signals.js";
+import { clearPendingMonthPruneForCloud } from "../core/cloud-pending.js";
 import { getCloudNowMs, getCloudServerTimestamp } from "../core/cloud-clock.js";
 import { markMonthPrunePendingForCloud } from "../cloud-sync/01-has-month-custom-meta.js";
 import { buildCloudDayNode, loadPersistedCloudBaseMap } from "../cloud-sync/03-conflict-backup.js";
 import { materializeCloudBaseForDirty, persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { stampManagerMergedTimestamps } from "../cloud-sync/06-remote-apply-p2.js";
 import { withCloudApplyingRemote } from "../cloud-sync/06-remote-apply.js";
 import { syncStaffProjectionsForMonthDays } from "../cloud-sync/07-staff-projections.js";
-import { applyRemoteMonthObject } from "../cloud-sync/08-staff-active-slot.js";
-import { scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
+import { applyRemoteMonthObject } from "../cloud-sync/08-apply-remote-day.js";
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { buildCompactDbForStorage, getAppVersion } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
@@ -27,9 +27,10 @@ import { cloudUser, managerPreviewStaffMode, needUser } from "../state/session.j
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfNotRegion, blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, recordCloudMonthSize, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
+import { getCloudUsageEstimate, getMonthBackupLog, isAutoPruneOldMonthsEnabled, isMonthBackedUp, markMonthBackedUp, monthAgeInMonths, monthHasLocalData, refreshCloudMonthKeys, renderMonthBackupBanner } from "./00-export-core-helpers.js";
+import { recordCloudMonthSize } from "../core/cloud-usage.js";
 import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 
@@ -83,7 +84,7 @@ export async function downloadMonthBackupDirect(mk) {
           } else {
             cloudPendingDirtyKeys.add("__ALL__");
           }
-          scheduleCloudDirtySync();
+          emitSignal("cloudPushSoon");
         }
         fromCloud = true;
       }
@@ -275,7 +276,7 @@ export async function pruneOldMonthData(mk, opts) {
         persistDbToLocalStorage();
         try { persistCloudBaseMap(); } catch (e) { swallow(e, "04-month-backup-storage:266"); }
         if (!silent) showQuickToast("⚠️ Nén gọn trên Cloud chưa xong (lỗi mạng) — máy sẽ tự gửi lại khi có mạng, không ghi đè số máy khác.");
-        scheduleCloudDirtySync();
+        emitSignal("cloudPushSoon");
       }
     }
   }

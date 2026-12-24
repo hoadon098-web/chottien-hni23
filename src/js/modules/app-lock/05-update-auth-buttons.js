@@ -1,6 +1,6 @@
 // V22.1: tách từ 05-file-password.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: saveAuthConfig, scheduleHashUpgrade, verifyPasswordHash, verifyAppPassword, updateAuthButtons, openPwModal, removePassword
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { safeStorageSet } from "../core/cloud-config.js";
 import { lsRemove, swallow } from "../core/diag.js";
 import { emitSignal } from "../core/signals.js";
@@ -10,8 +10,11 @@ import { deriveStretchedHashV2, deriveStretchedHashV3, hashPassword, sha256Hex, 
 import { idleTimer, setCachedAuthConfig } from "../state/app-lock.js";
 import { updateManagerSessionUI } from "../session/07-act-as-staff-p2.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
-import { checkPwRateLimit, closePwModal, generateSecureSalt, getAuthConfig, isDailyPwMode, openPwModalVerified, recordPwFail, resetPwFail, todayDDMM } from "./05-file-password.js";
-import { getStaffAuthConfig, hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
+import { generateSecureSalt, getAuthConfig, isDailyPwMode, openPwModalVerified, todayDDMM } from "./05-file-password.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
+import { closePwModal } from "../core/close-modals.js";
+import { hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
+import { getStaffAuthConfig } from "../core/staff-protect.js";
 import { mustEl } from "../core/dom.js";
 
 /** @param {{ salt: string; hash: string; hint: unknown; idleMinutes: number; dailyMode: boolean } | null} cfg */

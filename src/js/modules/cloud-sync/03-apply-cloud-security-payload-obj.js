@@ -1,6 +1,6 @@
 // V22.1: tách từ 03-conflict-backup.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: pushCloudSecNode, applyCloudSecurityPayloadObj
-import { closeDepositorManagerModal } from "../depositors/03-depositors-mb-slip.js";
+import { closeClearDataModal, closeDepositorManagerModal, closePwModal, closeStaffPwModal } from "../core/close-modals.js";
 import { getCustomDepositors, saveCustomDepositors } from "../core/custom-depositors.js";
 import { closeChunkModal } from "../core/chunk-loader.js";
 import { safeStorageSet } from "../core/cloud-config.js";
@@ -8,16 +8,15 @@ import { lsRemove, swallow } from "../core/diag.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { toroiApi } from "../core/toroi-bridge.js";
-import { closeClearDataModal } from "../data-mutations/07-close-clear-data-modal.js";
-import { closePwModal, invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
-import { closeStaffPwModal } from "../app-lock/06-staff-password.js";
+import { invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
 import { AUTH_STORAGE_KEY, CLOUD_CLIENT_ID, STAFF_AUTH_STORAGE_KEY, TOROI_PRESETS_STORAGE_KEY } from "../pure/app-keys.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { cloudLastSyncedMap, fbDb, setCloudApplyingRemote, needDb } from "../state/cloud-sync.js";
 import { appRenderedOnce, cloudUser } from "../state/session.js";
 import { saveManagerEmailsList } from "../session/02-roles-login-session.js";
 import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
-import { applyCloudRoleBodyClass, setReportRowsLocked } from "../session/07-act-as-staff.js";
+import { applyCloudRoleBodyClass } from "../session/07-act-as-staff.js";
+import { setReportRowsLocked } from "../core/edit-guards.js";
 import { lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
 import { applyGatewayPublicConfigFromCloud } from "../notify/09-gateway-notify.js";
 import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from "./02-firebase-sdk-session.js";

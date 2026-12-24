@@ -488,7 +488,7 @@ test("extractUnknownStaffInfo extracts 6-digit erpCode without \\x08 regex corru
   const reportFiles = fs.readdirSync(path.join(ROOT, "src/js/modules/reports-import"))
     .filter((f) => f.endsWith(".js"))
     .map((f) => "modules/reports-import/" + f)
-    .concat(["modules/pure/report-text.js"]);
+    .concat(["modules/pure/report-text.js", "modules/pure/report-bank-text.js"]);
   assert.ok(reportFiles.length > 10, "src/js/modules/reports-import must hold the report import modules");
   for (const f of reportFiles) {
     const reportsSrc = fs.readFileSync(path.join(ROOT, "src/js", f));

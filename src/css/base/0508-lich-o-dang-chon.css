@@ -1,10 +1,4 @@
     /* Thanh 31 ngày: các quy tắc màu/viền nằm ở theme.css phía dưới */
-    @media (hover: hover) and (pointer: fine) {
-      .cal-cell:not(.active):not(.empty):hover {
-        border-color: #2563eb;
-        background: #eff6ff;
-      }
-    }
     .cal-cell.active,
     .cal-cell.active:hover,
     .cal-cell.active:focus,

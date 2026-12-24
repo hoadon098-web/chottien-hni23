@@ -1,17 +1,13 @@
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
-import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal, onSignal } from "../core/signals.js";
-import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
-import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
-import { hasOwn, normalizeAppYear } from "../pure/data-sanitize.js";
+import { isStaffProtected } from "../core/staff-protect.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
+import { normalizeAppYear } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { isConfiguredSlot } from "../pure/report-text.js";
@@ -26,6 +22,7 @@ import { renderMonthSettingsContent, renderStaffPopupContent } from "./07-summar
 import { renderSummaryPopupContent } from "./07-summary-settings-views.js";
 import { mustEl } from "../core/dom.js";
 import { layoutSec2Grid } from "../core/sec-collapse.js";
+import { closeCalendarNavModal } from "../core/close-modals.js";
 
 // ==================== RENDER TABS & VIEWS ====================
 export function renderTabs() {
@@ -135,9 +132,6 @@ export function openCalendarNavModal() {
   mustEl("calendarNavModal").classList.add("open");
 }
 
-export function closeCalendarNavModal() {
-  mustEl("calendarNavModal").classList.remove("open");
-}
 
 export function clampCurrentTabToMonth() {
   const daysInM = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
@@ -167,7 +161,7 @@ export function onCalMonthYearChange() {
   mustEl("calInpYear").value = currentYear;
   ensureMonth();
   clampCurrentTabToMonth();
-  if (cloudUser) attachCloudRealtimeListeners();
+  if (cloudUser) emitSignal("cloudListen");
   renderTabs();
   emitSignal("render");
   ensureStaffIdentityVerifiedOnView();
@@ -189,7 +183,7 @@ export function shiftCalMonth(delta) {
   mustEl("calInpYear").value = currentYear;
   ensureMonth();
   clampCurrentTabToMonth();
-  if (cloudUser) attachCloudRealtimeListeners();
+  if (cloudUser) emitSignal("cloudListen");
   renderTabs();
   emitSignal("render");
   ensureStaffIdentityVerifiedOnView();
@@ -204,7 +198,7 @@ export function jumpToToday() {
   mustEl("selMonth").value = String(currentMonth);
   mustEl("inpYear").value = currentYear;
   ensureMonth();
-  if (cloudUser) attachCloudRealtimeListeners();
+  if (cloudUser) emitSignal("cloudListen");
   selectCalendarDay(vn.day);
 }
 
@@ -302,48 +296,7 @@ export function toggleZeroPaymentRows() {
   emitSignal("render");
 }
 
-/** @param {number} dayNum @param {number} sIdx */
-export function hasStaffDayData(dayNum, sIdx) {
-  const dN = parseStrictIntIndex(dayNum), sN = parseStrictIntIndex(sIdx);
-  if (!Number.isInteger(dN) || dN < 1 || dN > 31 || !Number.isInteger(sN) || sN < 0 || sN > 8) return false;
-  const m = ensureMonth();
-  const d = (m && m.days && hasOwn(m.days, String(dN))) ? m.days[dN] : null;
-  if (!d || typeof d !== "object") return false;
-  for (const r of [...BM_ROWS, ...DV_ROWS]) {
-    if (Math.round(Number(d.vals?.[r.key]?.[sN]) || 0) !== 0) return true;
-  }
-  const denoms = Array.isArray(d.staffDenoms?.[sN]) ? d.staffDenoms[sN] : [];
-  for (let k = 0; k < denoms.length; k++) {
-    if ((Number(denoms[k]) || 0) !== 0) return true;
-  }
-  if (Array.isArray(d.cardItems) && d.cardItems.some(it => it && it.staffIdx === sN)) {
-    return true;
-  }
-  if (Array.isArray(d.staffNotes) && String(d.staffNotes[sN] || "").trim() !== "") {
-    return true;
-  }
-  if (d.dayStaffOverrides && hasOwn(d.dayStaffOverrides, String(sN)) && d.dayStaffOverrides[String(sN)] && d.dayStaffOverrides[String(sN)].name) {
-    return true;
-  }
-  return false;
-}
 
-/** @param {number} dayNum */
-export function getVisibleStaffIndices(dayNum) {
-  const m = ensureMonth();
-  // Tài khoản NV quầy CHỈ thấy cột của chính mình (sau khi nhập đúng Mã NV); chưa xác nhận Mã NV -> không thấy cột nào
-  if (isStaffCloudAccount()) {
-    const me = getActiveStaffSelfEditIdx(getMonthKey(), dayNum);
-    return me >= 0 ? [me] : [];
-  }
-  const indices = [0, 1, 2, 3, 4, 5];
-  for (let s = 6; s < 9; s++) {
-    if (hasStaffDayData(dayNum, s) || isConfiguredSlot(m.staff[s])) {
-      indices.push(s);
-    }
-  }
-  return indices;
-}
 
 /** @param {"bm" | "dv"} groupKey */
 export function togglePaymentGroup(groupKey) {

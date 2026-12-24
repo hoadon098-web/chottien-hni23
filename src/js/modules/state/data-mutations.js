@@ -9,18 +9,7 @@ export let preLockGuardState = { dayNum: 0, inspectOnly: false };
  */
 export function setPreLockGuardState(v) { return (preLockGuardState = v); }
 
-/** @type {string | null} */
-export let pendingFocusFid = null;
-/**
- * @param {typeof pendingFocusFid} v
- */
-export function setPendingFocusFid(v) { return (pendingFocusFid = v); }
 
-export let deferRenderForBtn = false;
-/**
- * @param {typeof deferRenderForBtn} v
- */
-export function setDeferRenderForBtn(v) { return (deferRenderForBtn = v); }
 
 export let activeClearDataTab = "staff";
 /**

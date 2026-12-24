@@ -9,9 +9,6 @@ import { getCustomDepositors } from "../core/custom-depositors.js";
 
 
 
-export function closeDepositorManagerModal() {
-  mustEl("depositorManagerModal").classList.remove("open");
-}
 
 export function resetDepositorForm() {
   /** @param {string} id @param {string} v */

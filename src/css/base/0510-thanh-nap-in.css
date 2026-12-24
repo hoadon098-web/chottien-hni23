@@ -1,13 +1,5 @@
     /* Thanh tác vụ ngày gọn gàng: gộp Upload & In ấn thành 2 nút thả xuống tinh tế */
-    .upload-bar {
-      background: #ffffff;
-      border: 1px solid #d5dfec;
-      border-left: 4px solid #2563eb;
-      border-radius: 10px;
-      padding: 9px 13px;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-      gap: 8px;
-    }
+    
     .day-action-dd-wrap {
       position: relative;
       display: inline-block;
@@ -66,12 +58,7 @@
       color: #1e3a5f;
       margin-right: 4px;
     }
-    .day-checklist-bar {
-      padding: 6px 10px;
-      background: #f8fafc;
-      border-color: #dbe4f0;
-      margin-bottom: 10px;
-    }
+    
     .dd-item-highlight {
       background: #f0fdf4;
       border-color: #86efac;

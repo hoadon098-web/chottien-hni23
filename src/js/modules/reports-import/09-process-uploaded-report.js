@@ -1,4 +1,5 @@
 // @chunk reports
+import { emitSignal } from "../core/signals.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -7,25 +8,26 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { safeRenderApp } from "../data-mutations/04-data-mutations-p2.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { safeRenderApp } from "../core/safe-render.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
-import { ckDvHash12, ckDvSigEx, cleanIdStr, cleanTextCap, parseCkDvPTx } from "../pure/data-sanitize.js";
+import { cleanIdStr, cleanTextCap } from "../pure/data-sanitize.js";
+import { ckDvHash12, ckDvSigEx, parseCkDvPTx } from "../pure/ckdv-sanitize.js";
 import { getDayStaffName, slotOf } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { clampImportMoneyInt, isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-text.js";
+import { clampImportMoneyInt } from "../pure/report-text.js";
+import { isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-bank-text.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { uploadContext } from "../state/core.js";
 import { setLastUploadCommitOutcome, smartMultiImportRunning } from "../state/reports-import.js";
 import { managerPreviewStaffMode } from "../state/session.js";
 import { undoHistoryStack } from "../state/undo.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
-import { ckItemTxKey, ckUniqByRef, ckUniqExclByRef, countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, markSharedReportPulled, upsertCrmNote } from "./00-reports-core-helpers.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
+import { ckUniqByRef, ensureCkClaimsArr, markSharedReportPulled } from "./00-reports-core-helpers.js";
+import { ckItemTxKey, ckUniqExclByRef, countCkDvTxDuplicates, dedupeCkDvReportItems, upsertCrmNote } from "../core/report-queries.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
 import { matchCcqPairs } from "./06-import-commit.js";
@@ -79,7 +81,7 @@ export function commitStaffUploadedReport(payload, m) {
       saveDB(`${getMonthKey()}/day/${day}`);
     }
     closeUploadModal && closeUploadModal();
-    renderApp();
+    emitSignal("render");
     uiAlert(`ℹ️ File không có khoản thẻ nào đứng tên [${myName}].\n\nĐã lưu danh sách ${cardPoolItems.length} khoản thẻ của cửa hàng — mở [🔎 Khoản thẻ NV khác lên hộ] để tích khoản người khác lên hộ cho bạn.`);
     if (!uploadContext.fromShared && !smartMultiImportRunning) openCardPickModal(day);
     return;
@@ -106,7 +108,7 @@ export function commitStaffUploadedReport(payload, m) {
           setLastUploadCommitOutcome("reconciled_only");
           saveDB(`${getMonthKey()}/day/${day}`);
           closeUploadModal && closeUploadModal();
-          renderApp();
+          emitSignal("render");
         }
       }
     }
@@ -138,7 +140,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
   let dedupeMutated = false;
   if (countCkDvTxDuplicates(oldRep.items) || (Array.isArray(oldRep.excludedItems) && ckUniqExclByRef(oldRep.excludedItems).length !== oldRep.excludedItems.length)) {
     const undoTopBefore = undoHistoryStack[undoHistoryStack.length - 1];
-    pushUndoState(`Nạp Báo cáo CK DV (Ngày ${day})`, null, day);
+    emitSignal("undoPoint", `Nạp Báo cáo CK DV (Ngày ${day})`, null, day);
     if (undoHistoryStack[undoHistoryStack.length - 1] !== undoTopBefore) {
       mergePreUndoEntry = undoHistoryStack[undoHistoryStack.length - 1];
     }
@@ -203,7 +205,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
       upsertCrmNote(tmp, crmOld);
       if (String(tmp.note || "") !== before) {
         if (!mergePreUndoEntry) {
-          pushUndoState(`Ghi chú CRM CK DV (Ngày ${day})`, null, day);
+          emitSignal("undoPoint", `Ghi chú CRM CK DV (Ngày ${day})`, null, day);
           saveDayUndoSnapshot(day, "Báo cáo CK DV (Ghi có)");
           mergePreUndoEntry = undoHistoryStack[undoHistoryStack.length - 1];
         }
@@ -332,7 +334,7 @@ export async function commitCkDvBankReport(day, lines) {
     ckChangedSlots = Array.isArray(res.changedSlots) ? res.changedSlots : [];
   }
   if (!mergePreUndoEntry) {
-    pushUndoState(`Nạp Báo cáo CK DV (Ngày ${day})`, null, day);
+    emitSignal("undoPoint", `Nạp Báo cáo CK DV (Ngày ${day})`, null, day);
     saveDayUndoSnapshot(day, "Báo cáo CK DV (Ghi có)");
   }
   if (!mergeMode) ckChangedSlots = reconcileCkClaimsOnReplace(d, latestOldRep, mergedItems);
@@ -379,7 +381,7 @@ export async function commitCkDvBankReport(day, lines) {
   if (crmLine) addDayActivityLog(day, `🏧 ${crmLine} (tự ghi vào Ghi chú cuối ca)`);
   setLastUploadCommitOutcome("committed");
   saveDB(mergeInv ? [`${targetMk}/day/${day}`, `${targetMk}/meta`] : `${targetMk}/day/${day}`);
-  renderApp();
+  emitSignal("render");
   closeUploadModal();
 
   const manualSum = (d.vals.ck_dv || []).reduce((a, b) => a + (Number(b) || 0), 0);

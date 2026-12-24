@@ -1,13 +1,12 @@
 // V22.1: tách từ 03-depositors-mb-slip.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: getSelectedDepositor, updDepositor, openDepositorManagerModal, renderDepositorManagerList, deleteCustomDepositor, saveCustomDepositorFromForm, renderDepositorSelectorBar, renderMbSlipPrintPage
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { MB_SLIP_DETAIL, MB_SLIP_LOGO_SRC } from "../pure/app-keys.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
 import { DEFAULT_HNI23_FULL_ADDR, DEPOSITOR_PRESETS, isExactSafeDepositorId, MAX_CUSTOM_DEPOSITORS } from "../pure/deposit-split.js";
 import { formatDateHeadingVN, normalizeIssuedDateVN, numberToVietnameseWords, toTitleCaseVN } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -36,7 +35,7 @@ export function updDepositor(val) {
   const all = getAllDepositorsMap();
   const nextKey = (typeof val === "string" && hasOwn(all, val)) ? val : "toan";
   if (m.depositorKey === nextKey) return;
-  pushUndoState(`Đổi người nộp tiền MB`, null, "meta");
+  emitSignal("undoPoint", `Đổi người nộp tiền MB`, null, "meta");
   m.depositorKey = nextKey;
   saveDB(`${getMonthKey()}/meta`);
   emitSignal("render");

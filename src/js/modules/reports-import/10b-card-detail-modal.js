@@ -1,5 +1,6 @@
 // @chunk reports
 // Popup chi tiết các khoản thẻ & gán sang nhân viên khác (tách từ 10-month-search-card-detail.js để tuân thủ luật E <= 900 dòng).
+import { emitSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -8,19 +9,17 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { BM_ROWS } from "../pure/app-constants.js";
 import { cleanIdStr, cleanTextCap } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth } from "../state/core.js";
 import { activeCardDetailCtx, cardDetailDebounceTimer, cardPickDebounceTimer, ckDvDetailDebounceTimer, setActiveCardDetailCtx, setCardDetailDebounceTimer, setCardPickDebounceTimer, setCkDvDetailDebounceTimer } from "../state/reports-import.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { renderCardPickModal } from "./11-card-claims-p2.js";
 import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
@@ -152,7 +151,7 @@ export function reassignCardItem(itemId) {
   const targetIdx = Number(sel.value);
   if (isNaN(targetIdx) || targetIdx < 0 || targetIdx > 8 || targetIdx === staffIdx) return;
 
-  pushUndoState(`Gán khoản thẻ sang ${getDayStaffName(m, dayNum, targetIdx)}`, null, dayNum);
+  emitSignal("undoPoint", `Gán khoản thẻ sang ${getDayStaffName(m, dayNum, targetIdx)}`, null, dayNum);
   const amt = Number(item.amount) || 0;
   item.staffIdx = targetIdx;
   if (!Array.isArray(d.vals[key])) d.vals[key] = Array(9).fill(0);
@@ -180,6 +179,6 @@ export function reassignCardItem(itemId) {
   addDayActivityLog(dayNum, `⇄ Gán khoản thẻ ${fmt(amt)}đ từ ${getDayStaffName(m, dayNum, staffIdx)} → ${getDayStaffName(m, dayNum, targetIdx)}`);
 
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-  renderApp();
+  emitSignal("render");
   renderCardDetailModal();
 }

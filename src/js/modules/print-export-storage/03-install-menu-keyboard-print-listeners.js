@@ -1,31 +1,25 @@
 // V22.1: tách từ 03-export-excel-json.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: installMenuKeyboardPrintListeners
-import { closeCloudActionPwModal } from "../cloud-sync/04-cloud-profile-file.js";
-import { pushDirtyChangesToCloud } from "../cloud-sync/11-push-dirty.js";
+import { emitSignal } from "../core/signals.js";
+import { closeCloudActionPwModal } from "../core/cloud-action-pw.js";
 import { closeCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
-import { closeDepositorManagerModal } from "../depositors/03-depositors-mb-slip.js";
+import { closeCalendarNavModal, closeClearDataModal, closeDayLogModal, closeDepositorManagerModal, closePwModal, closeStaffErpUnlockModal, closeStaffPwModal, closeStaffUnlockModal, closeSummaryPopup } from "../core/close-modals.js";
 import { callChunkFn, closeChunkModal } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { closeFeatureMenu, showQuickToast } from "../core/ui-toast.js";
-import { hasCalcOperator, isCalcInputDirty } from "../data-mutations/05-money-calc-input.js";
-import { closeClearDataModal } from "../data-mutations/07-close-clear-data-modal.js";
-import { closeCalendarNavModal, jumpToToday, switchTab } from "../render-views/02-render-views.js";
-import { closeMonthSettingsModal, closeStaffSettingsPopup, closeSummaryPopup, snoozeMonthStaffReview } from "../render-views/07-summary-settings-views-p2.js";
-import { canStoreHd098 } from "../reports-import/00-reports-core-helpers.js";
+import { flushActiveInputBeforeAction, hasCalcOperator, isCalcInputDirty } from "../core/active-input.js";
+import { jumpToToday, switchTab } from "../render-views/02-render-views.js";
+import { closeMonthSettingsModal, closeStaffSettingsPopup, snoozeMonthStaffReview } from "../render-views/07-summary-settings-views-p2.js";
+import { canStoreHd098 } from "../core/report-queries.js";
 import { fbDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { isActiveInputDirtyForNativeUndo, performAppRedo, performAppUndo } from "../undo/01-undo-redo-p2.js";
-import { closeStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
-import { closeDayLogModal } from "../render-views/08-day-log-modal.js";
 import { closeDayActionMenus } from "./03-export-excel-json.js";
-import { closePwModal } from "../app-lock/05-file-password.js";
-import { closeStaffPwModal, closeStaffUnlockModal } from "../app-lock/06-staff-password.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
 import { evEl } from "../core/dom.js";
 
 // Gắn bộ nghe click/phím/beforeprint (trước V17.3 chạy ngay khi nạp file; nay gọi từ modules/boot/boot.js, đúng thứ tự cũ).
@@ -122,7 +116,7 @@ export function installMenuKeyboardPrintListeners() {
           showQuickToast("🔬 Đang ở chế độ Xem thử (Sandbox) — dữ liệu test chỉ hiển thị tạm, không lưu máy hay đẩy Cloud!");
         } else if (isStaffCloudAccount()) {
           saveDB(`${getMonthKey()}/day/${currentTab.startsWith("day-") ? Number(currentTab.replace("day-", "")) || 1 : 1}`);
-          if (fbDb && cloudUser) pushDirtyChangesToCloud(true);
+          if (fbDb && cloudUser) emitSignal("cloudPushNow", true);
           showQuickToast("☁️ Đã lưu & đồng bộ dữ liệu lên Cloud (Ctrl + S)");
         } else {
           Promise.resolve(callChunkFn("export", "exportJSON", true)).catch(err => console.warn(err));

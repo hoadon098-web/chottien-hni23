@@ -8,7 +8,8 @@ import { containsWholeWord, normalizeStr, scanDelimitedQuotes, splitReportLine, 
 import { currentMonth, currentYear } from "../state/core.js";
 import { setSmartUploadTargetDay } from "../state/reports-import.js";
 import { openV751Modal } from "../core/dyn-modal.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { parseSpreadsheetMLToTSV, parseXlsxToTSV } from "./01-upload-parse-files-p2.js";
 
 // ==================== NẠP TỰ ĐỘNG ĐA FILE 1 CHẠM (TỰ NHẬN DIỆN 4 LOẠI BÁO CÁO) ====================

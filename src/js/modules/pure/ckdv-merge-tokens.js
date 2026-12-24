@@ -1,7 +1,8 @@
 // Tách từ ckdv-merge.js (V21.2): gộp danh sách khoản CK DV đang hoạt động theo mã (token) — bản đầy đủ và bản cũ (legacy) — cùng các hàm phụ. Module thuần.
-import { ckDvItemToken, ckDvSigEx, clampMoneyInt, countCkDvByKey, detectWipedCkDvPrePruneDedupe, parseCkDvPTx, PTX_MAX_TOKENS } from "./data-sanitize.js";
+import { clampMoneyInt } from "./data-sanitize.js";
+import { ckDvItemToken, ckDvSigEx, countCkDvByKey, detectWipedCkDvPrePruneDedupe, parseCkDvPTx, PTX_MAX_TOKENS } from "./ckdv-sanitize.js";
 
-/** @typedef {import("./data-sanitize.js").CkDvPTxToken} CkDvPTxToken */
+/** @typedef {import("./ckdv-sanitize.js").CkDvPTxToken} CkDvPTxToken */
 /** @typedef {{ isPTx: boolean, tok: CkDvPTxToken, item: HniBankTxn | null }} CkActiveEntry */
 
 /** @param {CkDvPTxToken[]} arr @param {(t: CkDvPTxToken) => string} keyFn @returns {Map<string, number>} */

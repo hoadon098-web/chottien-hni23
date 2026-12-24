@@ -4,11 +4,12 @@ import { getInheritedTemplateForNewMonth } from "../core/01-core-dialogs-state-p
 import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { getDebtMergeCarriedMap } from "../core/merge-split.js";
 import { BANK_FIXED_HOLIDAYS } from "../pure/app-constants.js";
 import { hasOwn, sanitizeBankDeps } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { isCrmDepositAcc, parseCkDvBankReport, stripAccentsVN } from "../pure/report-text.js";
+import { stripAccentsVN } from "../pure/report-text.js";
+import { isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-bank-text.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
 import { setBankRecPendingFiles } from "../state/reports-import.js";
 

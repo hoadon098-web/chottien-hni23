@@ -1,26 +1,24 @@
 // @chunk reports
-import { markDayForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { emitSignal } from "../core/signals.js";
+import { clearMgrTouchedStaffOverlays, markDayForceOverwriteForCloud } from "../core/cloud-marks.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { setHtml } from "../core/safe-html.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { clampImportMoneyInt, isConfiguredSlot, stripAccentsVN } from "../pure/report-text.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { managerReconcileResolveFn, pendingManagerReconcileState, setLastUploadCommitOutcome, setManagerReconcileResolveFn, setPendingManagerReconcileState } from "../state/reports-import.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
-import { isEffectiveReportRowsLocked } from "../session/07-act-as-staff.js";
+import { isEffectiveReportRowsLocked } from "../core/edit-guards.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { mustEl } from "../core/dom.js";
 
@@ -42,7 +40,7 @@ export function undoDayImport(dayNum) {
     const m = ensureMonth();
     const d = m.days[dayNum];
     if (!d || !d.undoSnapshot) return;
-    pushUndoState(`Hoàn tác nạp báo cáo (Ngày ${dayNum})`, null, dayNum);
+    emitSignal("undoPoint", `Hoàn tác nạp báo cáo (Ngày ${dayNum})`, null, dayNum);
     const snap = d.undoSnapshot;
     d.vals = JSON.parse(JSON.stringify(snap.vals));
     d.cardItems = JSON.parse(JSON.stringify(snap.cardItems || []));
@@ -85,7 +83,7 @@ export function undoDayImport(dayNum) {
     addDayActivityLog(dayNum, `↩ Hoàn tác nạp báo cáo (${snap.label || ""})`);
     markDayForceOverwriteForCloud(mkNow, dayNum);
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-    renderApp();
+    emitSignal("render");
     uiAlert(`Đã hoàn tác dữ liệu Ngày ${dayNum} về trạng thái trước lần nạp báo cáo!`);
   };
   if (isEffectiveReportRowsLocked() && isStaffProtected()) {

@@ -1,19 +1,21 @@
 // @chunk reports
 // V22.1: tách từ 03-smart-import.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: pullMySharedReports, processSmartMultiFiles, handleSmartMultiFileInput, handleReportFile
+import { emitSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { isDayLocked } from "../core/02-month-day-calc.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { getAlertSink, setAlertSink, uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { flushActiveInputBeforeAction } from "../data-mutations/05b-flush-active-input.js";
+import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { parseErpProductSummary } from "../pure/report-text.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth, currentTab, setUploadContext } from "../state/core.js";
 import { activeBccsCcqDay, lastUploadCommitOutcome, pendingImportState, pendingManagerReconcileState, setLastUploadCommitOutcome, setSharedPullRunning, setSmartMultiImportRunning, sharedPullRunning, smartMultiImportRunning, smartUploadTargetDay } from "../state/reports-import.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
-import { fmtSharedTime, getSharedReportsForDay, markSharedReportPulled, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
+import { fmtSharedTime, markSharedReportPulled, SHARED_TYPE_LABEL, sharedReportsSummaryText } from "./00-reports-core-helpers.js";
+import { getSharedReportsForDay } from "../core/report-queries.js";
 import { isSharedReportFresh } from "../core/shared-report.js";
 import { autoDetectReportType, readReportFileToText, showImportBatchSummary } from "./03-smart-import.js";
 import { waitForManagerReconcileModalResolution } from "./06-import-commit.js";
@@ -44,7 +46,7 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
   list = list.filter(x => isSharedReportFresh(x.rep));
   if (!list.length) {
     uiAlert(`⏱ Báo cáo chung đã quá 15 phút (${sharedReportsSummaryText(stale)}).\n\nĐể số liệu chính xác, hãy xuất và NẠP BÁO CÁO MỚI. Báo cáo bạn nạp sẽ thành báo cáo chung mới cho các bạn khác.`);
-    renderApp();
+    emitSignal("render");
     return;
   }
   setSharedPullRunning(true);
@@ -98,7 +100,7 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
     const ta = document.getElementById("reportPasteArea"); if (ta) ta.value = "";
   }
   stale.forEach(x => results.push(`⏱ ${SHARED_TYPE_LABEL[x.type]} (nạp lúc ${fmtSharedTime(x.rep.uploadedAt)}): quá 15 phút, không lấy — hãy nạp báo cáo mới`));
-  renderApp();
+  emitSignal("render");
   if (autoMode) {
     // tự lấy khi vừa nhập mã -> chỉ hiện dòng báo nhỏ, không bắt bấm OK
     const okN = results.filter(r => r.startsWith("✅")).length;

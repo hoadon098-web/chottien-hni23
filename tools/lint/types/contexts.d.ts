@@ -227,33 +227,6 @@ interface HniMonthSearchCtx {
   rowLabelMap: Record<string, string>;
 }
 
-/** Trạng thái khi quét các dòng Hóa đơn 098. */
-interface HniHd098ScanCtx {
-  catOrder: string[];
-  cleanHdrNorm: (s: string) => string;
-  col: { code: number; name: number; qty: number; price: number; amt: number; };
-  evalTargetReturn: (hdrIdx: number, nextIsSubCat: boolean, targetAmt: number) => boolean;
-  groups: Map<string, HniHd098Row>;
-  hIdx: number;
-  hasDvParent: boolean;
-  isKnownSiblingLevel2: (tClean: string) => boolean;
-  isStaffBlockBoundaryRow: (r: string[], first: string, tClean: string) => boolean;
-  norm: (s: string) => string;
-  resetDvBlock: () => void;
-  rowsArr: string[][];
-  curCat: string;
-  dvAllHaveSubtotal: boolean;
-  dvHasSubtotal: boolean;
-  dvSeenAmt: number;
-  dvSeenItems: number;
-  dvSubcatHasNumAmt: boolean | null;
-  dvTargetAmt: number | null;
-  dvTotal: number;
-  parent: string;
-  staffTargetAmt: number | null;
-  totalReport: number | null;
-}
-
 /** Ghép chữ chi tiết của một khoản thẻ. */
 interface HniCardDetailCtx {
   amtCol: number;

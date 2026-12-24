@@ -1,6 +1,6 @@
 import { ensureMonth } from "../core/02-month-day-calc.js";
-import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
-import { lsGet, lsRemove, swallow } from "../core/diag.js";
+import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
+import { swallow } from "../core/diag.js";
 import { emitSignal } from "../core/signals.js";
 import { toroiApi } from "../core/toroi-bridge.js";
 import { closeFeatureMenu } from "../core/ui-toast.js";
@@ -8,69 +8,23 @@ import { renderMonthBackupBanner } from "../print-export-storage/00-export-core-
 import { getAuthConfig } from "../app-lock/05-file-password.js";
 import { lockAppNow, resetIdleTimer } from "../app-lock/05-lock-app-now.js";
 import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
-import { CLOUD_VERIFIED_UID_KEY } from "../pure/app-keys.js";
 import { cloudGateUnlockTimer, cloudUser, setAppRenderedOnce, setCloudGateUnlockTimer, setIsCloudGateUnlocking } from "../state/session.js";
 import { currentMonth, currentTab, currentYear, setCurrentTab } from "../state/core.js";
 import { ensureStaffIdentityVerifiedOnView } from "./06-get-staff-edit-block-reason.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { syncCloudSharedMachineCheckboxes } from "../cloud-sync/02-firebase-sdk-session.js";
-import { closeCloudActionPwModal } from "../cloud-sync/04-cloud-profile-file.js";
+import { closeCloudActionPwModal } from "../core/cloud-action-pw.js";
 import { closeCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
-import { isPublicWebHost } from "../core/web-host.js";
+import { getStoredCloudVerifiedEntry } from "../core/cloud-login-memo.js";
 
 
-export function shouldRequireCloudLoginGate() {
-  const cfg = getSavedCloudConfig();
-  if (!cfg) return false;
-  return !!(cfg.requireCloudLogin || isPublicWebHost());
-}
 
-/**
- * @param {unknown} storeIdOpt
- */
-export function getStoredCloudVerifiedEntry(storeIdOpt) {
-  try {
-    const raw = lsGet(CLOUD_VERIFIED_UID_KEY);
-    if (!raw) return null;
-    const sid = String(storeIdOpt || getCloudStoreId(getSavedCloudConfig()) || "").trim().toUpperCase();
-    if (raw.startsWith("{")) {
-      const o = JSON.parse(raw);
-      if (o && o.uid && (!o.storeId || !sid || o.storeId === sid)) {
-        return { uid: String(o.uid), storeId: String(o.storeId || ""), role: String(o.role || "") };
-      }
-      return null;
-    }
-    return { uid: String(raw), storeId: "", role: "" };
-  } catch { return null; }
-}
 /**
  * @param {string} storeIdOpt
  */
 export function getStoredCloudVerifiedRole(storeIdOpt) {
   const e = getStoredCloudVerifiedEntry(storeIdOpt);
   return (e && cloudUser && e.uid === cloudUser.uid) ? String(e.role || "") : "";
-}
-/**
- * @param {string} uid
- * @param {string} storeIdOpt
- * @param {string} roleOpt
- */
-export function setStoredCloudVerifiedUid(uid, storeIdOpt, roleOpt) {
-  if (!uid) return;
-  const sid = String(storeIdOpt || getCloudStoreId(getSavedCloudConfig()) || "").trim().toUpperCase();
-  const r = String(roleOpt || "");
-  safeStorageSet(CLOUD_VERIFIED_UID_KEY, JSON.stringify({ uid: String(uid), storeId: sid, role: r, at: Date.now() }));
-}
-export function clearStoredCloudVerifiedUid() {
-  try { lsRemove(CLOUD_VERIFIED_UID_KEY); } catch (e) { swallow(e, "05-login-gate-signout:128"); }
-}
-/**
- * @param {string} [storeIdOpt]
- */
-export function isCloudOfflineUidVerified(storeIdOpt) {
-  if (!cloudUser || !cloudUser.uid) return false;
-  const e = getStoredCloudVerifiedEntry(storeIdOpt);
-  return !!(e && e.uid === cloudUser.uid);
 }
 
 /**

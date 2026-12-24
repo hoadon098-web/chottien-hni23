@@ -24,8 +24,18 @@ html body .mgr-rc-table td:last-child button { margin: 2px 0 2px 4px; }
 @media screen { .mb-form1111-sheet .f11-screen-hint, .mb-form1111-sheet .f11-amount-box { display:none; } }
 
 /* nút Mở rộng / Thu nhỏ dễ thấy */
-.card-title .sec-collapse-btn[data-sec] { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 14px; border-radius:999px;
-  font-weight:800; font-size:13.5px; cursor:pointer; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .12s ease; }
+.card-title .sec-collapse-btn[data-sec] {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:36px;
+  padding:6px 14px;
+  border-radius:999px;
+  font-weight:800;
+  font-size:13.5px;
+  cursor:pointer;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease, transform .12s ease;
+}
 .card-title .sec-collapse-btn[data-sec][aria-expanded="false"] { background:#2563eb; color:#fff !important; border-color:#2563eb; animation: secPulse 2.2s ease-in-out infinite; }
 .card-title .sec-collapse-btn[data-sec][aria-expanded="true"] { background:#eff6ff !important; color:#1d4ed8 !important; border-color:#93c5fd; }
 .card-title .sec-collapse-btn[data-sec]:hover { box-shadow:0 0 0 4px rgba(37,99,235,.18); }
@@ -193,7 +203,7 @@ body.has-fab #lateSubmitChip{right:18px;bottom:calc(86px + env(safe-area-inset-b
 /* tương phản chữ trắng trên nền cam/xanh lá đạt chuẩn đọc (WCAG ≥ 4.5) */
 .btn-amber, .staff-confirm-fab.is-warn { background:#b45309; }
 @keyframes hd098Blink { 0%,100% { background:#15803d; box-shadow:0 0 0 0 rgba(250,204,21,.9); } 50% { background:#166534; box-shadow:0 0 0 5px rgba(250,204,21,0); } }
-.hd098-blink { background:#15803d; }
+
 /* vùng chạm tối thiểu trên màn hình cảm ứng */
 @media (pointer: coarse) {
   .pw-eye-btn { display:inline-flex; align-items:center; justify-content:center; right:2px; }

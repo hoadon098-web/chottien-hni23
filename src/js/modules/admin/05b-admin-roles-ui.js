@@ -11,11 +11,11 @@ import { cloudConnected, cloudServerTimeOffsetMs, fbDb, needDb } from "../state/
 import { cloudUser, needUser } from "../state/session.js";
 import { regionCreateAccountBusy, regionGrantBusy, rrAccountMetaCache, setRegionCreateAccountBusy, setRegionGrantBusy } from "../state/admin.js";
 import { aliasLoginBaseName, cleanUsername, displayLoginName, normalizeLoginId } from "../pure/login-name.js";
-import { regionFindLoginAliasesFor, regionRewriteLoginAliasForNewPw } from "../session/02-roles-login-session.js";
-import { isDeviceRecordOnline } from "./03-device-presence.js";
+import { regionFindLoginAliasesFor, regionRewriteLoginAliasForNewPw } from "../core/login-alias.js";
+import { isDeviceRecordOnline } from "./03-active-sessions-summary.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfNotRegion, isRegionManager } from "../core/manager-guard.js";
-import { getGatewayPublicConfig } from "../notify/09-gateway-notify.js";
+import { getGatewayPublicConfig } from "../core/gateway-config.js";
 import { closeRegionDirectResetPwModal, createAccountViaCloudGateway, resetPasswordViaCloudGateway } from "./05c-gateway-accounts.js";
 import { firebaseSdk, needSdk } from "../core/app-globals.js";
 

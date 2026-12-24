@@ -45,6 +45,33 @@ interface HniBankTxn {
 /** Dòng Hóa đơn 098. */
 interface HniHd098Row { code: string; name: string; price: number; qty: number; amt: number; cat: string; qtyGoc?: number }
 
+/** Trạng thái khi quét các dòng Hóa đơn 098. */
+interface HniHd098ScanCtx {
+  catOrder: string[];
+  cleanHdrNorm: (s: string) => string;
+  col: { code: number; name: number; qty: number; price: number; amt: number; };
+  evalTargetReturn: (hdrIdx: number, nextIsSubCat: boolean, targetAmt: number) => boolean;
+  groups: Map<string, HniHd098Row>;
+  hIdx: number;
+  hasDvParent: boolean;
+  isKnownSiblingLevel2: (tClean: string) => boolean;
+  isStaffBlockBoundaryRow: (r: string[], first: string, tClean: string) => boolean;
+  norm: (s: string) => string;
+  resetDvBlock: () => void;
+  rowsArr: string[][];
+  curCat: string;
+  dvAllHaveSubtotal: boolean;
+  dvHasSubtotal: boolean;
+  dvSeenAmt: number;
+  dvSeenItems: number;
+  dvSubcatHasNumAmt: boolean | null;
+  dvTargetAmt: number | null;
+  dvTotal: number;
+  parent: string;
+  staffTargetAmt: number | null;
+  totalReport: number | null;
+}
+
 /** Khoản thẻ / khoản thu của một NV (day.cardItems). `key` là dòng của Bảng I (the, bs_the...). */
 interface HniCardItem {
   id: string; key: string; staffIdx: number; amount: number; detail?: string;

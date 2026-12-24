@@ -9,7 +9,7 @@ import { VIETTEL_LOGO_DATA_URI } from "../pure/app-keys.js";
 import { getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { fmt, numberToVietnameseWords } from "../pure/format-vn.js";
 import { extractBccsUserInfo, isBccsPipeHeaderStr, isReportSummaryRow, normalizeStr, parseNumberVN } from "../pure/report-text.js";
-import { findCkItemById, getPendingCardAdjByStaff } from "../reports-import/00-reports-core-helpers.js";
+import { findCkItemById, getPendingCardAdjByStaff } from "../core/report-queries.js";
 import { activeStaffSlipCtx } from "../state/print-export-storage.js";
 import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 

@@ -8,20 +8,22 @@ import { emitSignal } from "../core/signals.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { isConfiguredSlot, isCrmDepositAcc, stripAccentsVN } from "../pure/report-text.js";
-import { hasStaffDayData } from "../render-views/02-render-views.js";
+import { isConfiguredSlot, stripAccentsVN } from "../pure/report-text.js";
+import { isCrmDepositAcc } from "../pure/report-bank-text.js";
+import { hasStaffDayData } from "../core/staff-day-status.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { activeCkDvDetailDay, ckDvOnlyUnclaimedFilter, setCkDvOnlyUnclaimedFilter } from "../state/reports-import.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
-import { getStaffEditBlockReason, openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
+import { openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
-import { countCkDvTxDuplicates, dedupeCkDvReportItems, ensureCkClaimsArr, findCkItemById, getCkClaimantsMap } from "./00-reports-core-helpers.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
+import { ensureCkClaimsArr } from "./00-reports-core-helpers.js";
+import { countCkDvTxDuplicates, dedupeCkDvReportItems, findCkItemById, getCkClaimantsMap } from "../core/report-queries.js";
 import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { mustEl } from "../core/dom.js";
 
@@ -51,7 +53,7 @@ export async function managerDedupeCkDv(dayNum) {
   if (isDayLocked(dayNum)) { uiAlert("Ngày đã khóa sổ — mở khóa trước khi sửa."); return; }
   const nNow = countCkDvTxDuplicates(d.ckDvReport.items);
   if (!nNow) { renderCkDvDetailModal(); showQuickToast("✅ Báo cáo CK DV không có khoản trùng mã giao dịch"); return; }
-  pushUndoState(`Gỡ ${nNow} khoản CK DV trùng mã (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `Gỡ ${nNow} khoản CK DV trùng mã (Ngày ${dayNum})`, null, dayNum);
   const r = dedupeCkDvReportItems(d);
   d.splitBM = null; d.splitDV = null;
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
@@ -112,7 +114,7 @@ export async function managerAssignCk(dayNum, id, el) {
     if (d.ckClaims[slot].includes(id)) { renderCkDvDetailModal(); showQuickToast(`ℹ️ Khoản ${fmt(amt)}đ đã là của ${name}`); return; }
     others = (getCkClaimantsMap(d)[id] || []).filter((/** @type {number} */ s) => s !== slot);
   }
-  pushUndoState(`QL gán khoản CK DV ${fmt(amt)}đ cho ${name}`, null, dayNum);
+  emitSignal("undoPoint", `QL gán khoản CK DV ${fmt(amt)}đ cho ${name}`, null, dayNum);
   if (!Array.isArray(d.vals.ck_dv)) d.vals.ck_dv = Array(9).fill(0);
   others.forEach((/** @type {number} */ s) => {
     d.ckClaims[s] = d.ckClaims[s].filter(x => x !== id);
@@ -176,7 +178,7 @@ export async function toggleMyCkClaim(dayNum, id, el) {
       name = getDayStaffName(m, dayNum, slot);
     }
   }
-  pushUndoState(`${mine ? "Bỏ" : "Chọn"} khoản CK DV ${fmt(amt)}đ (${name})`, null, dayNum);
+  emitSignal("undoPoint", `${mine ? "Bỏ" : "Chọn"} khoản CK DV ${fmt(amt)}đ (${name})`, null, dayNum);
   if (mine) d.ckClaims[slot] = d.ckClaims[slot].filter(x => x !== id);
   else d.ckClaims[slot].push(id);
   if (!Array.isArray(d.vals.ck_dv)) d.vals.ck_dv = Array(9).fill(0);

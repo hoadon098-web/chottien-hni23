@@ -165,3 +165,11 @@ export function safeStorageSet(key, val) {
     return false;
   }
 }
+
+/**
+ * @param {CloudConfig} [cfgOpt]
+ */
+export function getCloudAppCheckSiteKey(cfgOpt) {
+  const cfg = (cfgOpt && typeof cfgOpt === "object") ? cfgOpt : getSavedCloudConfig();
+  return String((cfg && cfg.appCheckSiteKey) || "").trim();
+}

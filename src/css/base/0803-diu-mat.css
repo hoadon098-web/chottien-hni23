@@ -12,8 +12,7 @@
       border-left: 4px solid #059669 !important; text-shadow: none;
       letter-spacing: 0.3px; font-size: 13px;
     }
-    /* 2. Số 0 mờ đi để số thật nổi bật */
-    #app td.is-zero { font-weight: 500; }
+    
     /* 3. Dòng đang nhập được tô nhẹ để dễ dò ngang 9 cột */
     #sec1-table tbody tr:hover td { background-color: #f8fafc; }
     #sec1-table tbody tr:focus-within td { background-color: #fffbeb !important; }
@@ -30,8 +29,7 @@
     /* 5. Nút: phản hồi nhẹ khi rê/bấm */
     button:not(:disabled):active { filter: brightness(.94); }
     button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-    /* 6. Thẻ KPI: bóng mềm, gọn */
-    .day-kpi-box { box-shadow: 0 1px 2px rgba(15,23,42,.05); transition: box-shadow .15s ease; }
+    
     /* 7. Bỏ hiệu ứng nhấp nháy liên tục (gây rối mắt) */
     /* 8. Chuyển ngày: hiện mượt 160ms, chỉ khi đổi trang */
     @keyframes appSoftIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

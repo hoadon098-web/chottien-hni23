@@ -1,12 +1,12 @@
 // V22.1: tách từ 07-act-as-staff-p2.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: grantManagerSession, lockManagerSessionNow, handleManagerSessionBtnClick
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { lockCloudSetupPanel } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { renderCloudSetupLockState } from "../cloud-sync/15-cloud-modal-ui.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { isStaffProtected } from "../app-lock/06-is-staff-protected.js";
+import { isStaffProtected } from "../core/staff-protect.js";
 import { openStaffPwModal } from "../app-lock/06-staff-password.js";
 import { MANAGER_SESSION_MS } from "../pure/app-keys.js";
 import { renderMonthSettingsContent, renderStaffPopupContent } from "../render-views/07-summary-settings-views-p2.js";

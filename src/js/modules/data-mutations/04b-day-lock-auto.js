@@ -1,4 +1,5 @@
 // // Sửa nhanh trong hộp kiểm tra trước khi khóa ngày + khóa ngày tự động sau giờ chốt (tách từ 04-data-mutations.js, V21.4).
+import { emitSignal } from "../core/signals.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
@@ -12,19 +13,16 @@ import { hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { cloudBaseMapLoadedOnce, cloudConnected } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
 import { currentMonth, currentYear } from "../state/core.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff } from "../approvals/08-manager-shortcuts-approvals.js";
 import { toggleDayLock } from "./04-data-mutations-p2.js";
 import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBody } from "./04-data-mutations.js";
-import { freezeAutoDebtMerge } from "./08-invalidate-merge-split-if-in-range.js";
+import { freezeAutoDebtMerge } from "../core/merge-split.js";
 import { isAutoLockDisabledForTest } from "../core/app-globals.js";
 
 /** @param {number} dayNum */
@@ -88,12 +86,12 @@ export function preLockQuickFixMbSplit(dayNum) {
   const pool = c.splitPool || c.totalDenoms;
   const bm = autoSplit(pool, (typeof c.splitTargetBM === "number") ? c.splitTargetBM : c.tongBM);
   const dv = pool.map((t, i) => Math.max(0, t - bm[i]));
-  pushUndoState(`Chia tối ưu MB Ngày ${dayN}`, null, dayN);
+  emitSignal("undoPoint", `Chia tối ưu MB Ngày ${dayN}`, null, dayN);
   freezeAutoDebtMerge(d, c);
   d.splitBM = bm;
   d.splitDV = dv;
   saveDB(`${getMonthKey()}/day/${dayN}`);
-  renderApp();
+  emitSignal("render");
   renderPreLockGuardModalBody();
   showQuickToast(`⚡ Đã chia lại mệnh giá nộp MB tối ưu cho Ngày ${dayN}`);
 }
@@ -134,7 +132,7 @@ Sau khi khóa, nhân viên không thể sửa nhầm các ngày cũ (muốn mở
     showQuickToast("✅ Các ngày này đều đã được khóa sổ!");
     return;
   }
-  pushUndoState(`Khóa hàng loạt ${finalLock.length} ngày cũ`);
+  emitSignal("undoPoint", `Khóa hàng loạt ${finalLock.length} ngày cũ`);
   finalLock.forEach(dNum => {
     try { freezeAutoDebtMerge(mNow.days[dNum], calcDay(dNum)); } catch (e) { swallow(e, "04-data-mutations:578"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
     mNow.days[dNum].locked = true;
@@ -142,8 +140,8 @@ Sau khi khóa, nhân viên không thể sửa nhầm các ngày cũ (muốn mở
   });
   try { auditLog("Khóa sổ hàng loạt", `${finalLock.length} ngày (${finalLock.join(", ")}) • tháng ${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "04-data-mutations:582"); } // V8.3.1
   saveDB(finalLock.map(dNum => `${targetMk}/day/${dNum}`));
-  renderTabs();
-  renderApp();
+  emitSignal("renderTabs");
+  emitSignal("render");
   showQuickToast(`🔒 Đã khóa sổ ${finalLock.length} ngày trước hôm nay!`);
 }
 // V19.0: giờ (VN) tự khóa sổ — trùng mốc Rules chặn Nhân viên (06-staff-code-unlock.js: STAFF_DAY_CUTOFF_HOUR_VN).
@@ -192,8 +190,8 @@ export function autoLockDaysAfterCutoff() {
   });
   try { auditLog("Tự khóa sổ sau 23h", `Ngày ${due.join(", ")}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "04-data-mutations:632"); }
   saveDB(due.map(dn => `${targetMk}/day/${dn}`));
-  renderTabs();
-  renderApp();
+  emitSignal("renderTabs");
+  emitSignal("render");
   showQuickToast(`🔒 Đã tự khóa sổ Ngày ${due.join(", ")} (quá ${AUTO_LOCK_HOUR_VN}h). Cần sửa thì bấm Mở khóa.`);
   return due;
 }

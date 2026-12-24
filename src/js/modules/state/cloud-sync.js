@@ -347,18 +347,7 @@ export let cloudBaseMapLoadedOnce = false;
  */
 export function setCloudBaseMapLoadedOnce(v) { return (cloudBaseMapLoadedOnce = v); }
 
-/** @type {(() => unknown) | null} */
-export let pendingCloudPwCallback = null;
-/**
- * @param {typeof pendingCloudPwCallback} v
- */
-export function setPendingCloudPwCallback(v) { return (pendingCloudPwCallback = v); }
 
-export let pendingCloudPwAllowSession = true;
-/**
- * @param {typeof pendingCloudPwAllowSession} v
- */
-export function setPendingCloudPwAllowSession(v) { return (pendingCloudPwAllowSession = v); }
 
 
 

@@ -10,6 +10,7 @@
       font-weight: 800;
       cursor: pointer;
       box-shadow: 0 8px 22px rgba(22, 101, 52, 0.35);
+      margin-bottom: env(safe-area-inset-bottom); /* tránh thanh home của iPhone */
     }
     .staff-confirm-fab:hover { filter: brightness(1.06); }
     .staff-confirm-fab.is-done { background: #0f766e; }

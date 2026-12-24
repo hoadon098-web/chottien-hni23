@@ -2,18 +2,16 @@
     html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     img, svg, canvas, video { max-width: 100%; }
     /* Hộp thoại: không bao giờ vượt khung nhìn — màn thấp (điện thoại xoay ngang, zoom 150–200%) thì cuộn bên trong */
-    .modal-backdrop.open { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); box-sizing: border-box; }
+    
     .modal-backdrop.open > .modal { box-sizing: border-box; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
     .modal-backdrop.open > .modal .modal-footer { flex-wrap: wrap; }
     /* Thẻ bảng kê NV: tên không bị cắt "An N..." — thiếu chỗ thì phần số tiền xuống dòng */
-    .staff-card-banner { flex-wrap: wrap; }
+    
     .staff-card-banner .staff-id-left { flex: 1 1 140px; }
     .staff-card-banner .staff-amt-right { margin-left: auto; }
-    .staff-main-name { white-space: normal; overflow-wrap: anywhere; }
-    /* Thanh nạp file: không tràn ở màn 320px */
-    .day-inline-dropzone { max-width: 100%; white-space: normal; text-align: center; }
-    /* Nút nổi tránh tai thỏ / thanh home của iPhone */
-    .staff-confirm-fab { margin-bottom: env(safe-area-inset-bottom); }
+    
+    
+    
     @media (max-width: 640px) {
       /* Bảng I trên điện thoại: cột tên mục gọn lại, cột NV đủ rộng để thấy hết số (vuốt ngang để xem NV khác) */
       #sec1-table th:first-child, #sec1-table td:first-child { font-size: 12.5px; }
@@ -27,7 +25,7 @@
     @media (max-width: 640px) {
       /* Thanh ngày dính trên đầu: thấp hơn để chừa chỗ cho bảng */
       .tabs-bar { padding: 5px 6px; gap: 3px; }
-      .tabs-bar .day-pill { border-radius: 6px; }
+      
     }
     /* Màn thấp: điện thoại xoay ngang hoặc zoom lớn */
     @media (max-height: 500px) {

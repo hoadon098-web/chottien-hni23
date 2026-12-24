@@ -12,20 +12,21 @@ import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
 import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey, sanitizeCardPool, sanitizeHd098Obj } from "../pure/data-sanitize.js";
-import { isCrmDepositAcc } from "../pure/report-text.js";
+import { isCrmDepositAcc } from "../pure/report-bank-text.js";
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, sanitizeSharedReports, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { applyStaffSlotOverlayToDay, extractStaffSlotSlice, hasStaffSlotContent, normalizeSharedDaySlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { buildHd098FromLines } from "../reports-import/00-reports-core-helpers-p2.js";
-import { upsertCrmNote } from "../reports-import/00-reports-core-helpers.js";
+import { buildHd098FromLines } from "../pure/hd098-lines.js";
+import { upsertCrmNote } from "../core/report-queries.js";
 import { cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPendingRemoteRender, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, setCloudPendingRemoteRender } from "../state/cloud-sync.js";
 import { managerPreviewStaffMode } from "../state/session.js";
-import { noteRemoteStaffSlotArrival } from "../undo/01-undo-redo.js";
+import { noteRemoteStaffSlotArrival } from "../core/cloud-marks.js";
 import { isAuthenticatedCloudManager } from "../core/manager-guard.js";
 import { isMonthPendingPruneOrPruned } from "./01-cloud-config-core.js";
 import { readPendingPruneMonths } from "../core/cloud-pending.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { ensureRemoteMonthContainer, isUserCurrentlyTyping } from "./06-remote-apply.js";
+import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
+import { isUserCurrentlyTyping } from "../core/active-input.js";
 import { slotOf } from "../pure/day-staff.js";
 
 /**

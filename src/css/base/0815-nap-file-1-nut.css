@@ -4,7 +4,7 @@
     .upload-bar .day-inline-dropzone > span { white-space: nowrap; }
     .upload-bar .day-inline-dropzone:hover:not(:disabled) { background: #dbeafe; border-style: solid; }
     .upload-bar .day-inline-dropzone .dz-sub { font-size: 12px; font-weight: 600; color: #475569; padding-left: 8px; border-left: 1px solid #bfdbfe; white-space: nowrap; }
-    .upload-bar.is-staff-big .day-inline-dropzone { flex: 1 1 390px; min-width: 0; font-size: 15px; }
+    
     @media (max-width: 860px) { .upload-bar .day-inline-dropzone .dz-sub { border-left: none; padding-left: 0; } }
     @media (max-width: 1320px) { .upload-bar.is-staff-big .day-inline-dropzone .dz-sub { border-left: none; padding-left: 0; } }
     @media (max-width: 640px) {
@@ -13,7 +13,6 @@
       .upload-bar .day-inline-dropzone .dz-sub { display: none; }
     }
     @media (max-width: 340px) { .upload-bar .day-inline-dropzone > span { white-space: normal; } }
-
 
     /* màn rất hẹp (≤374px, điện thoại nhỏ / zoom lớn) — thanh trên không tràn ngang */
     @media (max-width: 374px) {

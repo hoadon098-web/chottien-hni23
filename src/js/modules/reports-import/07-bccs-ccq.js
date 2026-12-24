@@ -1,4 +1,5 @@
 // @chunk reports
+import { emitSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -6,17 +7,16 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { invalidateMergeSplitIfInRange } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { getDayStaffName, slotOf } from "../pure/day-staff.js";
 import { fmt } from "../pure/format-vn.js";
 import { clampImportMoneyInt } from "../pure/report-text.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { activeBccsCcqDay, setActiveBccsCcqDay } from "../state/reports-import.js";
 import { undoHistoryStack } from "../state/undo.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
-import { ensureStaffIdentityVerifiedOnView, getStaffEditBlockReason } from "../session/06-get-staff-edit-block-reason.js";
+import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
+import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { addDayActivityLog } from "../core/activity-log.js";
-import { clearMgrTouchedStaffOverlays } from "./00-clear-mgr-touched-staff-overlays.js";
+import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { notifyBccsCcqModalResolved } from "./06b-extra-staff-modal.js";
 
 /** @param {number} idx @param {boolean} checked */
@@ -95,7 +95,7 @@ export function applyBccsCcqSelection() {
   }
 
   const undoTopBefore = undoHistoryStack[undoHistoryStack.length - 1];
-  pushUndoState(`Cập nhật Chuyển chủ quyền không cấp SIM → DV 098 (Ngày ${dayNum})`, null, dayNum);
+  emitSignal("undoPoint", `Cập nhật Chuyển chủ quyền không cấp SIM → DV 098 (Ngày ${dayNum})`, null, dayNum);
   let anyChanged = false;
   const touchedSlots = new Set();
   /** @type {string[]} */
@@ -150,7 +150,7 @@ export function applyBccsCcqSelection() {
     const mkNow = getMonthKey();
     if (!isStaffCcq && touchedSlots.size) clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);
-    renderApp();
+    emitSignal("render");
   } else if (undoHistoryStack.length && undoHistoryStack[undoHistoryStack.length - 1] !== undoTopBefore) {
     undoHistoryStack.pop();
   }

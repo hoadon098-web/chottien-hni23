@@ -1,16 +1,15 @@
 // @chunk export
 // Phần 2 của 04-month-backup-storage.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { clearPendingMonthResetForCloud, markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud } from "../cloud-sync/01-cloud-config-core.js";
-import { readPendingResetMonths } from "../core/cloud-pending.js";
+import { emitSignal } from "../core/signals.js";
+import { clearPendingMonthResetForCloud, readPendingResetMonths } from "../core/cloud-pending.js";
+import { markAllMonthsForceOverwriteForCloud, markMonthForceOverwriteForCloud } from "../core/cloud-marks.js";
 import { setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { markMonthRecentlyReset, markMonthResetPendingForCloud } from "../cloud-sync/01-has-month-custom-meta.js";
 import { persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
 import { applyCloudProfileFromText } from "../cloud-sync/04-cloud-profile-file-p2.js";
-import { requireStaffPwForCloud } from "../cloud-sync/04-cloud-profile-file.js";
-import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
-import { scheduleCloudDirtySync } from "../cloud-sync/11-push-dirty.js";
 import { clearCloudMonthStateLocal } from "../cloud-sync/13-push-staff.js";
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
@@ -24,24 +23,22 @@ import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { buildMonthClearUpdates, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { renderApp } from "../render-views/02-render-app.js";
-import { renderTabs } from "../render-views/02-render-views.js";
 import { cloudConnected, cloudForceOverwriteKeys, fbAuth, fbDb, needAuthUser } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys, currentMonth, currentYear, db } from "../state/core.js";
 import { resetMonthMode, setResetMonthMode } from "../state/print-export-storage.js";
-import { pushUndoState } from "../undo/01-undo-redo.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfNotRegion, blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
-import { autoSwitchToRestoredMonthIfNeeded } from "./03-export-excel-json.js";
+import { autoSwitchToRestoredMonthIfNeeded } from "../core/restored-month.js";
 import { blockCloudRestoreIfNotAdmin } from "./04-month-backup-storage.js";
-import { checkPwRateLimit, getAuthConfig, recordPwFail, resetPwFail } from "../app-lock/05-file-password.js";
+import { getAuthConfig } from "../app-lock/05-file-password.js";
+import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
 import { lockAppNow } from "../app-lock/05-lock-app-now.js";
 import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
-import { getStaffAuthConfig } from "../app-lock/06-is-staff-protected.js";
+import { getStaffAuthConfig } from "../core/staff-protect.js";
 import { verifyStaffPasswordHash } from "../app-lock/06-staff-password.js";
-import { applyFullSnapshot, buildFullSnapshot, markLocalUpdatedAndSync, syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
+import { applyFullSnapshot, buildFullSnapshot, syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { firebaseSdk, needSdk } from "../core/app-globals.js";
@@ -135,11 +132,11 @@ export function processJsonFileObject(file) {
         fileMonths.forEach(k => { if (clean[k]) db[k] = clean[k]; });
         persistDbToLocalStorage();
         autoSwitchToRestoredMonthIfNeeded();
-        ensureMonth(); renderTabs(); renderApp();
+        ensureMonth(); emitSignal("renderTabs"); emitSignal("render");
         fileMonths.forEach(k => markMonthForceOverwriteForCloud(k));
         try { auditLog("Khôi phục tháng từ file", `${fileMonths.join(", ")} • ${file.name || ""}`); } catch (e) { swallow(e, "04-month-backup-storage:495"); }
-        markLocalUpdatedAndSync();
-        if (cloudUser) attachCloudRealtimeListeners();
+        emitSignal("localChanged");
+        if (cloudUser) emitSignal("cloudListen");
         closeImportJsonModal();
         uiAlert(`Khôi phục thành công tháng: ${fileMonths.join(", ")} (các tháng khác giữ nguyên).`);
         return;
@@ -150,11 +147,11 @@ export function processJsonFileObject(file) {
       autoSwitchToRestoredMonthIfNeeded();
       ensureMonth();
       updateAuthButtons();
-      renderTabs();
-      renderApp();
+      emitSignal("renderTabs");
+      emitSignal("render");
       markAllMonthsForceOverwriteForCloud();
-      markLocalUpdatedAndSync();
-      if (cloudUser) attachCloudRealtimeListeners();
+      emitSignal("localChanged");
+      if (cloudUser) emitSignal("cloudListen");
       closeImportJsonModal();
       const restoredMonths = Object.keys(db || {}).filter(k => /^\d{4}-\d{2}$/.test(k)).sort();
       const newAuth = getAuthConfig();
@@ -241,7 +238,7 @@ export async function finishResetMonth(mk) {
     const stamp = `${vp.isoDate}-${String(vp.h).padStart(2, "0")}-${String(vp.m).padStart(2, "0")}-${String(vp.s).padStart(2, "0")}`;
     downloadBlobFile(JSON.stringify(one, null, 2), `Truoc_Khi_Xoa_Thang_${mk}_${stamp}.json`, "application/json;charset=utf-8");
   } catch (e) { swallow(e, "04-month-backup-storage:600"); }
-  pushUndoState(`Xóa dữ liệu Tháng ${mk}`);
+  emitSignal("undoPoint", `Xóa dữ liệu Tháng ${mk}`);
   cancelScheduledCloudPush();
   clearCloudMonthStateLocal(mk);
   delete db[mk];
@@ -274,10 +271,10 @@ export async function finishResetMonth(mk) {
     }
   }
   if ((cloudPendingDirtyKeys.size > 0 || cloudForceOverwriteKeys.size > 0 || (readPendingResetMonths().length > 0))) {
-    scheduleCloudDirtySync();
+    emitSignal("cloudPushSoon");
   }
-  renderTabs();
-  renderApp();
+  emitSignal("renderTabs");
+  emitSignal("render");
   try { auditLog("Xóa toàn bộ dữ liệu tháng", mk); } catch (e) { swallow(e, "04-month-backup-storage:640"); }
   uiAlert(`Đã xóa toàn bộ dữ liệu tháng ${mk}. File sao lưu trước khi xóa đã được tải về máy.`);
 }

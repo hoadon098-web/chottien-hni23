@@ -1,7 +1,8 @@
 // Phần 2 của 09-gateway-notify.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { getCloudAppCheckSiteKey, getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
+import { onSignal } from "../core/signals.js";
+import { getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
+import { getCloudAppCheckSiteKey, getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsGet, lsSetStrict, swallow } from "../core/diag.js";
 import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { NOTIFY_QUEUE_MAX_PER_HOUR, NOTIFY_QUEUE_RATE_KEY } from "../pure/app-keys.js";
@@ -9,7 +10,8 @@ import { fmt } from "../pure/format-vn.js";
 import { fbDb, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { gwNotifyQueueRef, gwNotifyQueueStoreId, gwProcessedQueueKeys, setGwNotifyQueueRef, setGwNotifyQueueStoreId } from "../state/notify.js";
-import { buildStaffCloseNotificationText, getCloudCurrentIdToken, getGatewayPublicConfig, normalizeGatewayUrl, sanitizeNotifySafeKey, sendDirectBrowserNotification } from "./09-gateway-notify.js";
+import { buildStaffCloseNotificationText, getCloudCurrentIdToken, sanitizeNotifySafeKey, sendDirectBrowserNotification } from "./09-gateway-notify.js";
+import { getGatewayPublicConfig, normalizeGatewayUrl } from "../core/gateway-config.js";
 
 /** @param {string} storeId @param {HniNotifyOpts} opts */
 export async function dispatchDirectFromManagerBrowser(storeId, opts) {
@@ -264,3 +266,5 @@ export async function callHniCloudGateway(endpointPath, method, bodyObj, overrid
   }
   return data;
 }
+
+onSignal("staffClosed", maybeTriggerStaffCloseNotification);

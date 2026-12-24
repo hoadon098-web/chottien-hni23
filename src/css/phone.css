@@ -42,7 +42,11 @@
   html body header.nav-header .nav-date-pill input[type="number"],
   html body header.nav-header .nav-date-pill .btn-sm { height: 44px; border-radius: 10px; }
   html body header.nav-header .nav-date-pill #selMonth {
-    -webkit-appearance: none; appearance: none; text-align: center; text-align-last: center; padding: 0 16px 0 6px;
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: center;
+    text-align-last: center;
+    padding: 0 16px 0 6px;
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center;
   }
   html body header.nav-header .nav-date-pill #inpYear { -moz-appearance: textfield; }
@@ -59,7 +63,7 @@
   html body main#app .btn-sm, html body main#app .btn-toggle-group, html body main#app .ckdv-ro-badge { min-height: 44px !important; }
   html body main#app .btn-toggle-group, html body main#app .ckdv-ro-badge { padding: 6px 10px; display: inline-flex; align-items: center; }
   html body main#app .chk-pill, html body main#app .chk-todo-btn { min-height: 44px; }
-  html body main#app #sec1-table input.calc-input { height: 44px; }
+  
   html body main#app input.qty-input { height: 44px; font-size: 17px; }
   html body main#app input.debt-edit-input { height: 44px; }
   html body main#app .rep-switch { min-height: 44px; }
@@ -81,7 +85,7 @@
   html body main#app .day-kpi-strip:not(.staff-kpi-under) .day-kpi-box { padding: 5px 9px; }
   html body main#app .day-kpi-strip:not(.staff-kpi-under) .day-kpi-box .k-val.k-empty { line-height: 1.2; }
   /* V19.1: tiến độ chốt ngày lưới 3 cột, thấy hết các bước, không phải vuốt ngang */
-  html body main#app .day-checklist-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  
   html body main#app .day-checklist-bar > strong { display: none; }
   html body main#app .day-checklist-bar > .chk-pill, html body main#app .day-checklist-bar .chk-bar-actions { min-width: 0; white-space: normal; }
   html body main#app .day-checklist-bar .chk-bar-actions { display: flex; width: auto; margin-left: 0; }

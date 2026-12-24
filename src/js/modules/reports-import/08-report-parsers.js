@@ -1,4 +1,5 @@
 // @chunk reports
+import { emitSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
@@ -8,7 +9,6 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { parseErpProductSummary } from "../pure/report-text.js";
-import { renderApp } from "../render-views/02-render-app.js";
 import { currentMonth } from "../state/core.js";
 import { setLastUploadCommitOutcome } from "../state/reports-import.js";
 import { addDayActivityLog } from "../core/activity-log.js";
@@ -37,7 +37,7 @@ export async function handleErpProductSummaryReport(day, lines, fileName) {
   const diffErp = summary.totalRev - erpEnteredSum;
   addDayActivityLog(day, `📊 Đối chiếu BC Tổng hợp bán hàng: Doanh thu SP ${fmt(summary.totalRev)}đ (${summary.itemCount} SP) | Đã nhập ERP ${fmt(erpEnteredSum)}đ (${diffErp === 0 ? "khớp 100%" : "lệch " + fmtSigned(diffErp) + "đ"})`);
   saveDB(`${getMonthKey()}/day/${day}`);
-  renderApp();
+  emitSignal("render");
   showQuickToast(`📊 Đối chiếu Tổng hợp SP: ${fmt(summary.totalRev)} đ (${summary.itemCount} mặt hàng)`);
   uiAlert(
     `📊 ĐỐI CHIẾU BÁO CÁO TỔNG HỢP BÁN HÀNG — Ngày ${day}/${currentMonth}\n` +

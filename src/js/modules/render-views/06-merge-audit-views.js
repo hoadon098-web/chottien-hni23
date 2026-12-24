@@ -6,7 +6,7 @@ import { renderDepositorSelectorBar } from "../depositors/03-render-depositor-se
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { escXml } from "../core/ui-toast.js";
-import { getDebtMergeCarriedMap } from "../data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { getDebtMergeCarriedMap } from "../core/merge-split.js";
 import { DENOMS } from "../pure/app-constants.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
 import { buildDayNoteSummary } from "../pure/day-note-summary.js";
