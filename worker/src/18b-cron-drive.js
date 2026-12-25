@@ -25,6 +25,7 @@ export const DRIVE_EVENING_FROM_MIN_VN = 23 * 60 + 15;
 export const DRIVE_MORNING_FROM_HOUR_VN = 5;
 export const DRIVE_MORNING_UNTIL_HOUR_VN = 12;
 export const DRIVE_ALERT_FROM_HOUR_VN = 8;
+const MAX_REPORT_SIGS = 370;
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 /** Token Telegram / Zalo của cửa hàng: không đưa lên Drive. */
 const SECRET_KEYS = ["notifySecrets", "notifyBotHook"];
@@ -57,14 +58,26 @@ async function saveToDrive(ctx, dateKey, name, mimeType, data) {
   await putDriveFile(token, { name, mimeType, parentId, data }, ctx.deps);
 }
 
-/** @param {DriveCtx} ctx @param {VnParts} vn ngày của báo cáo */
-export async function saveDayReport(ctx, vn) {
-  const { env, accessToken, storeId, state, nowMs, deps } = ctx;
+/** Số của 1 ngày kèm dấu để biết file trên Drive còn khớp không. @param {DriveCtx} ctx @param {VnParts} vn */
+async function loadReportDay({ env, accessToken, storeId, deps }, vn) {
   const dateKey = backupDateKeyFor(vn);
   const { dayObj, monthStaff, dataReadError, readError } = await loadCronDayData(env, accessToken, storeId, dateKey.slice(0, 7), vn.day, deps);
   if (dataReadError) throw driveError("RTDB_READ_FAILED", `Chưa đọc được số liệu ngày ${dateKey} (${readError}).`);
   // "thang/ngay": đổi cách chia thư mục thì dấu cũ hết hiệu lực, file được ghi lại vào đúng chỗ mới.
   const sig = textFingerprint(JSON.stringify(["thang/ngay", dayObj, monthStaff]));
+  return { dateKey, dayObj, monthStaff, sig };
+}
+
+/** V26.3: ngày đã có báo cáo trên Drive mà số nay đã khác. Ngày chưa từng lưu thì trả về false. @param {DriveCtx} ctx @param {VnParts} vn */
+export async function isDayReportStale(ctx, vn) {
+  const old = (ctx.state.reportSig || {})[backupDateKeyFor(vn)];
+  return Boolean(old) && old !== (await loadReportDay(ctx, vn)).sig;
+}
+
+/** @param {DriveCtx} ctx @param {VnParts} vn ngày của báo cáo */
+export async function saveDayReport(ctx, vn) {
+  const { env, accessToken, storeId, state, nowMs, deps } = ctx;
+  const { dateKey, dayObj, monthStaff, sig } = await loadReportDay(ctx, vn);
   if (state.reportSig && state.reportSig[dateKey] === sig) return { job: "report", skipped: "UNCHANGED" };
   const now = getVietnamDateParts(nowMs);
   const data = await buildDayReportXlsx({
@@ -74,9 +87,12 @@ export async function saveDayReport(ctx, vn) {
   });
   if (!data) return { job: "report", skipped: "EMPTY_DAY" };
   await saveToDrive(ctx, dateKey, `${storeId}_BaoCao_${dateKey}.xlsx`, XLSX_MIME, data);
-  // Chỉ nhớ dấu của ngày này: mỗi buổi chỉ xét đúng 1 ngày.
-  state.reportSig = { [dateKey]: sig };
-  await patchDriveState(env, accessToken, storeId, { reportSig: state.reportSig, lastReport: dateKey, lastReportAt: nowMs }, deps);
+  // Nhớ dấu của từng ngày đã lưu (khoảng 1 năm) để app biết ngày cũ nào đã sửa sau khi lưu.
+  state.reportSig = { ...state.reportSig, [dateKey]: sig };
+  /** @type {Record<string, unknown>} */
+  const patch = { [`reportSig/${dateKey}`]: sig, lastReport: [dateKey, state.lastReport || ""].sort()[1], lastReportAt: nowMs };
+  for (const k of Object.keys(state.reportSig).sort().slice(0, -MAX_REPORT_SIGS)) patch[`reportSig/${k}`] = null;
+  await patchDriveState(env, accessToken, storeId, patch, deps);
   return { job: "report", ok: true, dateKey, bytes: data.length };
 }
 

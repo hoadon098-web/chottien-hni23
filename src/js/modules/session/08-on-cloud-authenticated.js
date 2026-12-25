@@ -21,6 +21,7 @@ import { startActiveDevicesWatcher, startDeviceStatusReporter } from "../admin/0
 import { startLateSubmitWatcher } from "../admin/04-late-submits-audit-backup.js";
 import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
 import { clearStoredCloudVerifiedUid, getCloudUidHelpText, getStoredCloudVerifiedEntry, isCloudOfflineUidVerified, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
+import { scheduleDriveDayCheck } from "../notify/09e-drive-day-update.js";
 import { startNotifyQueueWatcher } from "../notify/09-gateway-notify-p2.js";
 import { readPendingPruneMonths, readPendingResetMonths } from "../core/cloud-pending.js";
 import { hasAnyCustomMetaOrDirtyStaff } from "../cloud-sync/01-has-month-custom-meta.js";
@@ -198,7 +199,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   attachCloudRealtimeListeners();
   publishCloudVersionIfNewer();
   updateCloudStatusUI();
-  setTimeout(() => { refreshCloudMonthKeys(); renderMonthBackupBanner(); }, 3000);
+  setTimeout(() => { refreshCloudMonthKeys(); renderMonthBackupBanner(); scheduleDriveDayCheck(); }, 3000);
   if (!isRealStaffAccount() && !managerPreviewStaffMode) {
     setTimeout(() => { backfillStaffProjectionsIfNeeded(storeId).then(() => flushProjectionRetries(storeId)).catch(e => swallow(e, "10-on-cloud-authenticated:proj")); }, 1800);
   }

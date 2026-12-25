@@ -46,3 +46,27 @@ export let gwProcessedQueueKeys = new Set();
  * @param {typeof gwProcessedQueueKeys} v
  */
 export function setGwProcessedQueueKeys(v) { return (gwProcessedQueueKeys = v); }
+
+// V26.3: các ngày cũ có số khác file trên Google Drive (đang hiện ở dải nhắc), hẹn giờ kiểm và cờ đang ghi (notify/09e-drive-day-update.js).
+/** @type {string[]} */
+export let driveDayStale = [];
+
+/**
+ * @param {typeof driveDayStale} v
+ */
+export function setDriveDayStale(v) { return (driveDayStale = v); }
+
+/** @type {ReturnType<typeof setTimeout> | null} */
+export let driveDayTimer = null;
+
+/**
+ * @param {typeof driveDayTimer} v
+ */
+export function setDriveDayTimer(v) { return (driveDayTimer = v); }
+
+export let driveDayBusy = false;
+
+/**
+ * @param {typeof driveDayBusy} v
+ */
+export function setDriveDayBusy(v) { return (driveDayBusy = v); }

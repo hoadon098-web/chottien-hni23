@@ -214,7 +214,7 @@ export function resetPortableCloneVisibility(px) {
     .forEach(s => { const el = px.q(s); if (el) el.checked = true; });
 
   [
-    "#monthBackupBanner", "#monthBackupPruneBtn", "#folderStatusBar", "#calcPreviewTip", "#previewStaffBanner", "#cloudVersionBanner",
+    "#monthBackupBanner", "#driveDayBanner", "#monthBackupPruneBtn", "#folderStatusBar", "#calcPreviewTip", "#previewStaffBanner", "#cloudVersionBanner",
     "#ddItemInstallApp", "#btnDdCloudChangePw", "#cloudConnectedActionsBox", "#cloudLiveSessionsInline", "#cloudStatusBar", "#btnDepCancelEdit",
     "#uploadStaffFileOnlyNote", "#extraStaffLockNote", "#managerReconcileFileCheck", "#pwOldGroup", "#btnRemovePw",
     "#staffPwOldGroup", "#btnRemoveStaffPw", "#btnStaffIdentityAlt", "#hd098Preview", "#ckDvExcludedBox", "#ssManagerCustom",

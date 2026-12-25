@@ -1,5 +1,6 @@
 // V26.0: các lệnh Google Drive từ app (chỉ Admin) và trang Google gọi về sau khi chủ cửa hàng đồng ý.
 //   POST /api/admin/drive        { storeId, action: "status" | "connect" | "run" | "disconnect" }
+//        V26.3, cả Quản lý:   { storeId, action: "checkDay" | "saveDay", dateKey: "2026-12-20" }
 //   GET  /api/drive/callback     Google chuyển trình duyệt về đây kèm code + state (state dùng 1 lần, hết hạn sau 15 phút)
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { getNowMs, jsonResponse, sanitizeStoreId } from "./01-config-http.js";
@@ -7,8 +8,9 @@ import { getGoogleAccessToken, rtdbCasUpdate, rtdbRequest } from "./02-google-au
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 import { appendAuditLogServer } from "./05-admin-users.js";
 import { getVietnamDateParts } from "./07-cron-eod.js";
+import { backupDateKeyFor } from "./11-backup-r2.js";
 import { buildDriveAuthUrl, driveClient, drivePath, ensureRootFolder, exchangeDriveCode, getDriveEmail, loadDriveState, patchDriveState, revokeDriveToken } from "./18-google-drive.js";
-import { DRIVE_MORNING_FROM_HOUR_VN, driveErrorText, driveRootName, runDriveJobs, saveDayReport, saveNightBackup } from "./18b-cron-drive.js";
+import { DRIVE_MORNING_FROM_HOUR_VN, driveErrorText, driveRootName, isDayReportStale, runDriveJobs, saveDayReport, saveNightBackup } from "./18b-cron-drive.js";
 
 export const DRIVE_CALLBACK_PATH = "/api/drive/callback";
 const STATE_TTL_MS = 15 * 60 * 1000;
@@ -24,17 +26,44 @@ function publicStatus(env, st) {
   };
 }
 
+/** Ngày hợp lệ và không ở tương lai. @param {unknown} raw @param {number} nowMs */
+function parseReportDay(raw, nowMs) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw || ""));
+  if (!m) return null;
+  const vn = getVietnamDateParts(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return backupDateKeyFor(vn) === m[0] && m[0] <= backupDateKeyFor(getVietnamDateParts(nowMs)) ? vn : null;
+}
+
+/** V26.3: sửa số của ngày cũ thì app hỏi file trên Drive còn khớp không (checkDay) và ghi lại file ngày đó (saveDay). @param {import("./18b-cron-drive.js").DriveCtx} ctx @param {{ action?: string, dateKey?: unknown }} body */
+async function runDriveDay(ctx, body) {
+  const vn = parseReportDay(body.dateKey, ctx.nowMs);
+  if (!vn) return { status: 400, body: { ok: false, error: "BAD_DATE", message: "Ngày không hợp lệ." } };
+  const ready = Boolean(driveClient(ctx.env) && ctx.state.refreshToken);
+  try {
+    if (body.action === "checkDay") return { status: 200, body: { ok: true, stale: ready && await isDayReportStale(ctx, vn) } };
+    if (!ready) return { status: 409, body: { ok: false, error: "DRIVE_NOT_CONNECTED", message: "Chưa kết nối Google Drive." } };
+    return { status: 200, body: { ok: true, ...(await saveDayReport(ctx, vn)) } };
+  } catch (e) {
+    return { status: 502, body: { ok: false, error: (e && e.code) || "DRIVE_FAILED", message: driveErrorText(e) } };
+  }
+}
+
 /** @param {Request} request @param {WorkerEnv} env @param {WorkerDeps} [deps] */
 export async function handleDriveAdmin(request, env, deps) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return jsonResponse({ ok: false, error: "INVALID_JSON", message: "Body JSON không hợp lệ." }, 400, request, env);
-  const auth = await verifyGatewayCaller(request, env, body.storeId, ADMIN_ROLES, deps);
+  const isDayAction = body.action === "checkDay" || body.action === "saveDay";
+  const auth = await verifyGatewayCaller(request, env, body.storeId, isDayAction ? [...ADMIN_ROLES, "manager"] : ADMIN_ROLES, deps);
   if (!auth.ok) return jsonResponse(auth, auth.status, request, env);
   const { accessToken, storeId } = auth;
   const nowMs = getNowMs(deps);
   const redirectUri = new URL(request.url).origin + DRIVE_CALLBACK_PATH;
   const state = await loadDriveState(env, accessToken, storeId, deps);
 
+  if (isDayAction) {
+    const res = await runDriveDay({ env, accessToken, storeId, state, nowMs, deps }, body);
+    return jsonResponse(res.body, res.status, request, env);
+  }
   if (body.action === "status") return jsonResponse({ ...publicStatus(env, state), redirectUri }, 200, request, env);
   if (body.action === "disconnect") {
     if (state.refreshToken) await revokeDriveToken(state.refreshToken, deps);
@@ -101,7 +130,9 @@ export async function handleDriveCallback(request, env, deps) {
     const email = await getDriveEmail(driveToken, deps);
     // Đổi sang tài khoản Google khác thì tạo thư mục mới ở tài khoản đó.
     const folderId = await ensureRootFolder(driveToken, old.email === email ? String(old.folderId || "") : "", driveRootName(storeId), deps);
-    await rtdbRequest(env, accessToken, drivePath(storeId), { method: "PUT", body: { refreshToken, email, folderId, connectedAt: nowMs, connectedBy: by } }, deps);
+    // Vẫn thư mục cũ thì giữ dấu các báo cáo đã lưu, để sửa ngày cũ vẫn được hỏi cập nhật.
+    const keep = old.reportSig && old.folderId === folderId ? { reportSig: old.reportSig } : {};
+    await rtdbRequest(env, accessToken, drivePath(storeId), { method: "PUT", body: { refreshToken, email, folderId, connectedAt: nowMs, connectedBy: by, ...keep } }, deps);
     await appendAuditLogServer(env, accessToken, storeId, "Kết nối Google Drive", `Tự lưu báo cáo và sao lưu vào Drive của ${email}`, by, deps);
     return callbackPage(true, `Báo cáo cuối ngày và bản sao lưu sẽ tự lưu vào thư mục "${driveRootName(storeId)}" trong Drive của ${email}.`);
   } catch (e) {
