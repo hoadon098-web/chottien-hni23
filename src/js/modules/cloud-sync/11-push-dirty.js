@@ -7,10 +7,10 @@ import { getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { hasMeaningfulData, hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
-import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
-import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
+import { applyStaffSlotOverlayToDay, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
+import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudQueuedRemoteNodes, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { otherTabActive } from "../state/pwa-boot.js";
@@ -48,6 +48,32 @@ export function scheduleCloudDirtySync() {
     setCloudSyncTimer(null);
     pushDirtyChangesToCloud(true);
   }, 250));
+}
+
+// V25.5: báo cáo NV vừa nạp, đang xếp hàng chờ gộp -> chưa ghi đè dayShared, lượt đẩy sau (đã gộp) mới ghi.
+/** @param {string} mk @param {string[]} dks */
+function daysWithQueuedStaffShared(mk, dks) {
+  return dks.filter(dk => {
+    const q = cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`];
+    return !!(q && q.val && !q.val.byManager);
+  });
+}
+
+// V25.5: bản ngày trước khi QL sửa; bản NV tới trong lúc đang đẩy được gộp với bản này để không mất số của bên nào.
+// Số NV mà máy này đã gộp (chưa kịp đẩy lại) cũng tính vào bản gốc, nếu không nó bị coi là QL tự sửa và đè lên số NV gửi sau.
+/** @param {CloudDirtyDayItem[]} dirtyDays @returns {Map<string, string>} */
+function snapshotPrePushBases(dirtyDays) {
+  if (isRealStaffAccount()) return new Map();
+  return new Map(dirtyDays.map(it => {
+    let base = extractDayForCloud(it.baseStr ? JSON.parse(it.baseStr) : createEmptyDay());
+    for (const [ks, node] of Object.entries(cloudRemoteDayStaffCache?.[it.mk]?.[it.dk] || {})) {
+      const ts = Math.round(Number(node?.updatedAt) || 0);
+      if (!ts || ts !== Number(it.localObj.slotMergedAt?.[ks])) continue; // máy này chưa gộp bản đó
+      if (base.slotMergedAt) delete base.slotMergedAt[ks];
+      base = applyStaffSlotOverlayToDay(base, Number(ks), node).day;
+    }
+    return [it.key, JSON.stringify(base)];
+  }));
 }
 
 // Gom danh sách việc cần đẩy: tháng (meta) / ngày đã đổi so với bản Cloud đã biết, và các tháng chờ "xóa dữ liệu tháng".
@@ -264,6 +290,7 @@ export async function pushDirtyChangesToCloud(silent) {
   /** @type {Map<string, Set<string>>} */
   const committedStaffPaths = new Map();
   const cleanedDayKeys = new Map();
+  const prePushBases = snapshotPrePushBases(dirtyDays);
   const uncommittedPruneMonths = new Set();
   /** @param {string} dKey @param {string} pth */
   const addCommittedStaffPath = (dKey, pth) => {
@@ -347,7 +374,7 @@ export async function pushDirtyChangesToCloud(silent) {
     if (!staffOnlyWrite) {
       const projMonths = Array.from(new Set([...Object.keys(syncedProjMetas), ...Object.keys(syncedProjDays), ...Object.keys(deletedProjDays)]));
       for (const pmk of projMonths) {
-        await syncStaffProjectionsForMonthDays(storeId, pmk, syncedProjMetas[pmk] || null, syncedProjDays[pmk] || null, deletedProjDays[pmk] || null, who);
+        await syncStaffProjectionsForMonthDays(storeId, pmk, syncedProjMetas[pmk] || null, syncedProjDays[pmk] || null, deletedProjDays[pmk] || null, who, daysWithQueuedStaffShared(pmk, Object.keys(syncedProjDays[pmk] || {})));
       }
     }
     if (deferredPostProjCleanups.length) {
@@ -401,7 +428,7 @@ export async function pushDirtyChangesToCloud(silent) {
     pushRunActive = false;
     cloudInFlightKeys.clear();
     setCloudPushInFlight(false);
-    if (applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths, cleanedDayKeys)) nonHydratingRetryNeeded = true;
+    if (applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths, cleanedDayKeys, prePushBases)) nonHydratingRetryNeeded = true;
     const waitOnActiveHydration = staffAnySkippedHydrating && !nonHydratingRetryNeeded && cloudHydratingStaffSlots.size > 0;
     if ((cloudPushNeedsRetry || (cloudPendingDirtyKeys.size > 0 && !cloudSyncTimer && !cloudPermissionBlocked)) && !waitOnActiveHydration && !pushDeferredToBackoff) {
       setCloudPushNeedsRetry(false);

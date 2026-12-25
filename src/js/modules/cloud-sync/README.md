@@ -31,21 +31,23 @@ Hàm "cửa" mà phần còn lại của app dùng thay cho việc ghi biến:
 | `01-cloud-config-core.js` | Cấu hình Firebase lưu trên máy (mã hóa), giờ máy chủ, danh sách tháng chờ làm lại / meta chờ đẩy. |
 | `02-firebase-sdk-session.js` | Nạp SDK Firebase, cách lưu phiên đăng nhập (máy dùng chung / cá nhân), dựng gói cấu hình bảo mật. |
 | `03-conflict-backup.js` | Bản "base" của gộp 3 chiều (lưu lại bản Cloud lần cuối máy đã thấy), sao lưu khi xung đột, nạp cấu hình bảo mật từ Cloud. |
-| `04-cloud-profile-file.js` | Xuất/nhập file cấu hình Cloud (mã hóa bằng PIN). |
+| `04-cloud-profile-file.js` | Xuất / đọc file cấu hình Cloud (mã hóa bằng PIN). Nạp file rồi đăng nhập: `modules/session/08-cloud-profile-login.js` (V25.5). |
+| `04-cloud-role-class.js` | (V25.5, chuyển từ `session/`) Lớp CSS theo vai trò trên `body`, lưu danh sách email Quản lý. |
 | `05b-reset-on-signout.js` | Đồng bộ tự dọn khi đăng xuất / đăng nhập lại (màn hình đăng nhập nằm ở `modules/session/`, V24.3). |
+| `05c-session-doors.js` | (V25.5) Hàm cửa để `modules/session/` báo trạng thái đăng nhập / kết nối cho đồng bộ. |
 | `05-app-version-notice.js`, `05-dismiss-cloud-version-banner.js` | Báo số phiên bản, banner "có bản mới". |
 | `06-remote-apply.js` | Áp 1 nhánh Cloud vào `db` của máy (meta, ngày, ô NV, phần dùng chung) và hẹn vẽ lại giao diện an toàn. |
 | `07-staff-projections.js` | Bản chiếu cho NV (`metaStaff`, `dayPublic`, `daySlots/$cột`) — Quản lý ghi, NV đọc. |
 | `08-staff-active-slot.js` | NV mở khóa cột: tải đầy đủ cột đó từ Cloud (`hydrateStaffSlotFromCloud`) rồi nghe thay đổi. |
 | `08-apply-remote-day.js` | Áp một ngày / một tháng nhận từ Cloud vào số liệu trên máy. |
 | `09-realtime-listeners.js` | Gắn bộ nghe realtime: (A) cả phiên, (B) đổi tháng, (C) theo vai trò NV / Quản lý. |
-| `10-pull-auth.js` | Kéo/đẩy toàn bộ bằng tay, việc cần làm ngay sau khi đăng nhập. |
+| `10-pull-auth.js` | Kéo/đẩy toàn bộ bằng tay, đọc các nhánh lúc mở app. Trình tự sau khi đăng nhập: `modules/session/08-on-cloud-authenticated.js` (V25.5). |
 | `11-push-dirty.js` | Đẩy thay đổi của máy lên Cloud (xem mục 4): hẹn lượt đẩy, gom việc. |
 | `11b-push-batch.js` | (V21.2, tách từ `11-push-dirty.js`) Chia lô và gửi lô lên Cloud, đẩy thông tin tháng của Quản lý, hoàn tất nén tháng cũ. |
 | `12-conflict-history.js` | Xung đột đồng bộ và lịch sử sửa (V18.3). |
 | `13-push-staff.js` | (V18.4, tách từ `11`) Áp nhánh Cloud đến trong lúc đang gửi; đẩy phần của NV (ngày, lát dùng chung, lát ô NV). |
-| `14-push-manager-day-boot.js` | (V18.4, tách từ `11`) Đẩy 1 ngày của Quản lý, dọn sau khi gửi; theo dõi đăng nhập, khởi động đồng bộ lúc mở app. |
-| `15-cloud-modal-ui.js` | (V18.4, tách từ `03`) Hộp Đồng bộ Cloud: thanh trạng thái, khóa/mở phần cài đặt, mật khẩu thao tác Cloud. |
+| `14-push-manager-day-boot.js` | (V18.4, tách từ `11`) Đẩy 1 ngày của Quản lý, dọn sau khi gửi. Theo dõi đăng nhập, khởi động lúc mở app: `modules/session/08-cloud-auth-boot.js` (V25.5). |
+| `15-cloud-modal-ui.js` | (V18.4, tách từ `03`) Hộp Đồng bộ Cloud: thanh trạng thái, khóa/mở phần cài đặt. Hỏi mật khẩu thao tác Cloud: `modules/session/07b-cloud-action-pw.js` (V25.5). |
 
 ## 3. Dữ liệu trên Firebase (`stores/$store/…`)
 

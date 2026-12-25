@@ -923,6 +923,8 @@ test("Iter4 P2B-Variant-B3: stale dayStaff/6/0 alongside newer daySlots/0/6 pres
     cloudLastSyncedMap["2026-12/day/6"] = JSON.stringify(extractDayForCloud(m.days[6]));
     m.days[6].vals.bank[0] = 500000;
     fbDb = window.__mgrDb;
+    // V25.5: máy QL đã nghe thấy bản NV cũ (chỉ bản đã thấy mới được dọn; bản chưa thấy phải giữ lại để gộp)
+    cloudRemoteDayStaffCache["2026-12"] = { "6": window.__mgrDb.getAt("stores/HNI23/months/2026-12/dayStaff/6") };
     cloudPendingDirtyKeys.add("2026-12/day/6");
   `);
   await sbMgr.pushDirtyChangesToCloud(true);
@@ -1567,6 +1569,8 @@ test("Iter5 P2B-Variant-B3-d2: Manager txDays atomic .transaction() cleanup pres
     cloudLastSyncedMap["2026-12/day/6"] = JSON.stringify(extractDayForCloud(m.days[6]));
     m.days[6].vals.bank[0] = 500000;
     m.days[6].vals.bank[1] = 600000;
+    // V25.5: máy QL đã nghe thấy bản NV cũ (chỉ bản đã thấy mới được dọn; bản chưa thấy phải giữ lại để gộp)
+    cloudRemoteDayStaffCache["2026-12"] = { "6": window.__mgrDb.getAt("stores/HNI23/months/2026-12/dayStaff/6") };
     cloudPendingDirtyKeys.add("2026-12/day/6");
   `);
   await sbMgr.pushDirtyChangesToCloud(true);

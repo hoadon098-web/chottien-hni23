@@ -17,7 +17,7 @@ import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db, setDb } from "../state/core.js";
 import { folderSyncTimer, localServerActive, setFolderSyncTimer, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/device-files.js";
 import { getManagerEmailsList } from "../core/manager-emails.js";
-import { saveManagerEmailsList } from "../session/02-roles-login-session.js";
+import { saveManagerEmailsList } from "../cloud-sync/04-cloud-role-class.js";
 import { isRegionManager } from "../core/manager-guard.js";
 import { isReportRowsLocked, setReportRowsLocked } from "../core/edit-guards.js";
 import { autoSwitchToRestoredMonthIfNeeded } from "../core/restored-month.js";

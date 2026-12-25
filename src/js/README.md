@@ -32,7 +32,9 @@ Các thư mục module:
   `showQuickToast`, `escXml`, `closeFeatureMenu`).
 - `modules/pwa-boot/` — **PWA / cài app / tải bộ file web** (`08`), phím tắt ô nhập số (`09`), kéo thả file (`10`).
 - `modules/session/` — **đăng nhập & quyền** (V24.3): cổng đăng nhập, đăng xuất, vai trò, đổi mật khẩu của mình, phiên nhân viên / Quản lý,
-  xem thử / làm thay NV. Cần đồng bộ dọn dữ liệu thì gọi hàm trong `cloud-sync/05b-reset-on-signout.js`, không đổi biến của đồng bộ.
+  xem thử / làm thay NV. Cần đồng bộ dọn dữ liệu / ghi trạng thái thì gọi hàm trong `cloud-sync/05b-reset-on-signout.js`,
+  `cloud-sync/05c-session-doors.js`, không đổi biến của đồng bộ. V25.5: chỉ còn 1 chiều `session/` → `cloud-sync/`; đồng bộ không gọi ngược
+  sang đăng nhập (luật L chặn), cần báo thì phát tín hiệu `staffAccountSeen`.
 - `modules/depositors/` — **người nộp tiền, phiếu nộp MB** (V24.3, tách từ lõi).
 - `modules/undo/` — **hoàn tác / làm lại** (V24.3).
 - `modules/admin/` — **quản trị** (V24.3): tài khoản, máy đang dùng, số gửi sau khóa sổ, nhật ký, sao lưu Cloud.

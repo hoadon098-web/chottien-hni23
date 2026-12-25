@@ -1,35 +1,22 @@
 import { getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
-import { getCloudAppCheckSiteKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
+import { getCloudAppCheckSiteKey, getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsGet, lsRemove, lsSet, swallow } from "../core/diag.js";
 import { ensureChunkLoaded } from "../core/chunk-loader.js";
-import { emitSignal } from "../core/signals.js";
-import { CLOUD_ROLES_STORAGE_KEY, DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
+import { DIRECT_LOGIN_IDS_KEY, LEGACY_LOGIN_DOMAIN, LOGIN_DOMAIN, MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
 import { fbAuth, fbDb, needAuth } from "../state/cloud-sync.js";
 import { acctWatchKickRef, acctWatchRoleRef, acctWatchSlotRef, cloudUser, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setAcctWatchSlotRef, setSessionLoginPwForAlias } from "../state/session.js";
-import { PENDING_ALIAS_KEY_STORAGE, readPendingAliasKeyMap, showMgrSessionChip } from "./02-manager-emails.js";
+import { PENDING_ALIAS_KEY_STORAGE, readPendingAliasKeyMap } from "./02-manager-emails.js";
+import { showMgrSessionChip } from "../core/manager-session-ui.js";
 import { aliasLoginBaseName, cleanUsername, loginAliasKey, normalizeLoginId } from "../pure/login-name.js";
 import { stopActiveDevicesWatcher } from "../admin/03-device-presence.js";
 import { openV751Modal } from "../core/dyn-modal.js";
-import { updateManagerSessionUI } from "./07-act-as-staff-p2.js";
-import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
+import { updateManagerSessionUI } from "../core/manager-session-ui.js";
 import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { stopNotifyQueueWatcher } from "../notify/09-gateway-notify-p2.js";
 import { getGatewayPublicConfig, normalizeGatewayUrl } from "../core/gateway-config.js";
 import { needSdk } from "../core/app-globals.js";
 import { loginAliasHashKey, loginAliasPwKey } from "../core/login-alias.js";
 
-/** @param {string[]} emails @param {boolean} [skipSync] */
-export function saveManagerEmailsList(emails, skipSync) {
-  const clean = Array.from(new Set(
-    (Array.isArray(emails) ? emails : []).map(e => String(e || "").trim().toLowerCase()).filter(e => e.includes("@"))
-  ));
-  try {
-    safeStorageSet(CLOUD_ROLES_STORAGE_KEY, JSON.stringify({ managerEmails: clean }));
-  } catch (e) { swallow(e, "02-roles-login-session:38"); }
-  applyCloudRoleBodyClass();
-  if (!skipSync) emitSignal("localChanged");
-  return clean;
-}
 /**
  * @param {string} gwBase
  * @param {string} storeId

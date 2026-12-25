@@ -1,30 +1,24 @@
-// V22.1: tách từ 15-cloud-modal-ui-p2.js, 15-cloud-modal-ui.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
-// Gồm: updateCloudStatusUI, lockCloudSetupPanelNow, submitCloudActionPw, cloudChipHtml
+// Chip và dải trạng thái Cloud. V25.5: hỏi mật khẩu thao tác Cloud và khóa phần cấu hình chuyển sang session/07b-cloud-action-pw.js.
+// Gồm: updateCloudStatusUI, cloudChipHtml
 import { refreshStorageEngineBadge } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { onSignal } from "../core/signals.js";
-import { escXml, showQuickToast } from "../core/ui-toast.js";
-import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
-import { getStaffAuthConfig, isStaffProtected } from "../core/staff-protect.js";
-import { verifyStaffPasswordHash } from "../app-lock/06-staff-password.js";
-import { cloudConnected, cloudInFlightKeys, cloudLastSyncTimeStr, cloudPushInFlight, cloudPushNeedsRetry, setCloudSetupManualHide, setCloudSetupUnlocked } from "../state/cloud-sync.js";
-import { pendingCloudPwAllowSession, pendingCloudPwCallback } from "../state/core.js";
+import { escXml } from "../core/ui-toast.js";
+import { isStaffProtected } from "../core/staff-protect.js";
+import { cloudConnected, cloudInFlightKeys, cloudLastSyncTimeStr, cloudPushInFlight, cloudPushNeedsRetry } from "../state/cloud-sync.js";
 import { cloudServerRole, cloudServerRoleChecked, cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { getManagerEmailsList } from "../core/manager-emails.js";
 import { refreshActiveSessionsUI } from "../admin/03-device-presence.js";
 import { getActiveSessionsSummary } from "../admin/03-active-sessions-summary.js";
-import { isAuthenticatedCloudManager, isManagerSessionActive, isRegionManager } from "../core/manager-guard.js";
-import { updateManagerSessionUI } from "../session/07-act-as-staff-p2.js";
-import { applyCloudRoleBodyClass } from "../session/07-act-as-staff.js";
-import { grantManagerSession, lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
+import { isRegionManager } from "../core/manager-guard.js";
+import { updateManagerSessionUI } from "../core/manager-session-ui.js";
+import { applyCloudRoleBodyClass } from "./04-cloud-role-class.js";
 import { renderGatewayAndNotifyConfigUI } from "../notify/09-gateway-notify.js";
-import { closeCloudActionPwModal } from "../core/cloud-action-pw.js";
 import { ensureConflictRecordsLoaded, pendingCloudCount, schedulePendingRecheck, trackPendingAge } from "./12-conflict-history.js";
-import { maskEmailForDisplay, refreshCloudGuideTabVisibility, renderCloudSetupLockState, renderCloudSetupSummary, shouldMaskCloudSecrets, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
-import { mustEl } from "../core/dom.js";
+import { maskEmailForDisplay, refreshCloudGuideTabVisibility, renderCloudSetupSummary, shouldMaskCloudSecrets } from "./15-cloud-modal-ui.js";
 import { getCloudRoleTagHtml } from "./04-cloud-role-tag.js";
 
 /**
@@ -170,53 +164,8 @@ export function updateCloudStatusUI(modeText) {
     try { refreshActiveSessionsUI({ skipChipUpdate: true }); } catch (e) { swallow(e, "15-cloud-modal-ui:285"); }
   }
 }
-export function lockCloudSetupPanelNow() {
-  setCloudSetupUnlocked(false);
-  setCloudSetupManualHide(true);
-  wipeCloudSetupInputsDOM();
-  if (!isAuthenticatedCloudManager() && isManagerSessionActive()) {
-    lockManagerSessionNow(true);
-  }
-  renderCloudSetupLockState();
-  updateCloudStatusUI();
-  showQuickToast("🔒 Đã ẩn thông tin cấu hình dự án Firebase!");
-}
-
 // V22.1: tầng dưới phát tín hiệu thay vì gọi thẳng (core/signals.js)
 onSignal("cloudStatus", updateCloudStatusUI);
-
-export function submitCloudActionPw() {
-  const staffCfg = getStaffAuthConfig();
-  if (!staffCfg || !staffCfg.hash) {
-    const cb = pendingCloudPwCallback;
-    closeCloudActionPwModal();
-    if (typeof cb === "function") cb();
-    return;
-  }
-  const waitSec = checkPwRateLimit("staff_pw");
-  if (waitSec > 0) {
-    mustEl("cloudActionPwErr").textContent = `⏳ Nhập sai quá nhiều lần — vui lòng đợi ${waitSec} giây!`;
-    return;
-  }
-  const inp = document.getElementById("cloudActionPwInput");
-  const entered = inp ? inp.value : "";
-  if (!verifyStaffPasswordHash(entered, staffCfg.salt, staffCfg.hash)) {
-    const f = recordPwFail("staff_pw");
-    mustEl("cloudActionPwErr").textContent = f.locked
-      ? "🔒 Nhập sai 5 lần liên tiếp — tạm khóa trong 30 giây!"
-      : `✖ Mật khẩu Quản lý / Nhân sự không đúng (còn ${f.failsLeft} lần thử)!`;
-    if (inp) inp.select();
-    return;
-  }
-  resetPwFail("staff_pw");
-  const keepSession = pendingCloudPwAllowSession && !!(document.getElementById("chkRememberManagerSession")?.checked);
-  if (keepSession) {
-    grantManagerSession();
-  }
-  const cb = pendingCloudPwCallback;
-  closeCloudActionPwModal();
-  if (typeof cb === "function") cb();
-}
 
 /**
  * @param {string} st

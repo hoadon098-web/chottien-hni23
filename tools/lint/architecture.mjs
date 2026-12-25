@@ -54,8 +54,8 @@ const PUBLIC_STATE_SETTERS = new Set([
   "setManagerPreviewStaffMode", "setPreviewSavedRealDbJson", "setPreviewSavedUndoStack", "setPreviewSavedRedoStack",
   "setPreviewSavedNav", "setPreviewDeferredCloudPull", "setManagerActAsStaffSlot", "setMonthSettingsUnlocked",
   "setPendingFocusFid", "setDeferRenderForBtn", "setMonthSearchCorpusCache", "setStaffConfigUnlocked", "setFolderSyncTimer",
-  // V24.3: cloud-sync/ báo kết quả đăng nhập của Firebase về cho session/
-  "setCloudUser", "setCloudReadDenied", "setCloudAuthAttemptSeq", "setNoRoleWarned"
+  // V24.3: cloud-sync/ báo Cloud từ chối đọc về cho session/ (V25.5: phần đăng nhập đã nằm hẳn trong session/)
+  "setCloudReadDenied"
 ]);
 const MAX_FN_LINES = 200;
 const MUTATING_METHODS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"]);

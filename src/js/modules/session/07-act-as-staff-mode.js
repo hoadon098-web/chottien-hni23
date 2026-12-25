@@ -28,12 +28,12 @@ import { cloudUser, managerActAsStaffSlot, managerPreviewStaffMode, previewDefer
 import { cloudPendingDirtyKeys, currentMonth, currentTab, currentYear, db, setCurrentMonth, setCurrentTab, setCurrentYear, setDb } from "../state/core.js";
 import { folderSyncTimer, setFolderSyncTimer } from "../state/device-files.js";
 import { redoHistoryStack, setRedoHistoryStack, setUndoHistoryStack, undoHistoryStack } from "../state/undo.js";
-import { saveManagerEmailsList } from "./02-roles-login-session.js";
+import { saveManagerEmailsList } from "../cloud-sync/04-cloud-role-class.js";
 import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
 import { openStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
 import { blockIfNotRegion, blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { lockStaffSelfEditNow } from "./06-staff-code-unlock.js";
-import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
+import { applyCloudRoleBodyClass } from "../cloud-sync/04-cloud-role-class.js";
 import { isEffectiveReportRowsLocked, reportUnlockTag } from "../core/edit-guards.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 

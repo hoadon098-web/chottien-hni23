@@ -18,8 +18,8 @@ import { unlockCloudLoginGateSmooth } from "./05-login-gate-signout.js";
 import { clearStoredCloudVerifiedUid } from "../core/cloud-login-memo.js";
 import { loadCloudBaseMapOrEmpty, markCloudBootBranchesUnchecked } from "../cloud-sync/05b-reset-on-signout.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
-import { onCloudAuthenticated } from "../cloud-sync/10-on-cloud-authenticated.js";
-import { attachCloudAuthStateListener } from "../cloud-sync/14-push-manager-day-boot-p2.js";
+import { onCloudAuthenticated } from "./08-on-cloud-authenticated.js";
+import { attachCloudAuthStateListener } from "./08-cloud-auth-boot.js";
 import { closeCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { setCloudModalMsg, switchCloudModalTab } from "../cloud-sync/15-cloud-modal-ui.js";
 

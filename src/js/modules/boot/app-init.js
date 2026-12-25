@@ -3,7 +3,7 @@
 import { renderAuthorizedAppView, showCloudLoginGate } from "../session/05-login-gate-signout.js";
 import { isCloudOfflineUidVerified, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
-import { initCloudSyncOnBoot } from "../cloud-sync/14-push-manager-day-boot-p2.js";
+import { initCloudSyncOnBoot } from "../session/08-cloud-auth-boot.js";
 import { installDialogA11y } from "./dialog-a11y.js";
 import { hydrateDbFromIndexedDB, installClientErrorListeners, loadDB } from "../core/01-core-dialogs-state-p2.js";
 import { applyViettelLogos, sanitizeAndValidateDb } from "../core/01-core-dialogs-state.js";

@@ -13,14 +13,12 @@ import { openStaffPwModal, saveStaffPassword } from "./app-lock/08-staff-passwor
 import { goChecklistStep, mgrTodoAcceptChanged, mgrTodoApproveAllCards, mgrTodoApproveDiff, mgrTodoConfirmForStaff, mgrTodoOpenReceipt, openMgrTodoModal } from "./approvals/08-manager-shortcuts-approvals.js";
 import { setCloudSharedMachinePref, togglePwVisibility } from "./cloud-sync/02-firebase-sdk-session.js";
 import { exportCloudConflictBackups } from "./cloud-sync/03-persist-cloud-base-map.js";
-import { clearFirebaseConfig, handleCloudProfileFileInput, saveFirebaseConfigFromUI } from "./cloud-sync/04-cloud-profile-file-p2.js";
 import { downloadCloudProfileTemplate, exportCloudProfileFile } from "./cloud-sync/04-cloud-profile-file.js";
 import { dismissCloudVersionBanner } from "./cloud-sync/05-dismiss-cloud-version-banner.js";
 import { manualCloudPullAll, manualCloudPushAll } from "./cloud-sync/10-pull-auth-p2.js";
 import { applyConflictCell, closeConflictCenter, dismissConflictRecord, openConflictCenter, switchConflictCenterTab, undoHistoryEntry } from "./cloud-sync/12b-conflict-history-ui.js";
 import { closeCloudSyncModal, copyFirebaseRules, openCloudSyncModal, unlockCloudSetupPanel } from "./cloud-sync/15-cloud-modal-ui-p2.js";
 import { switchCloudModalTab } from "./cloud-sync/15-cloud-modal-ui.js";
-import { lockCloudSetupPanelNow, submitCloudActionPw } from "./cloud-sync/15-update-cloud-status-ui.js";
 import { closeCalendarNavModal, closeClearDataModal, closeDayLogModal, closeDepositorManagerModal, closeMgrTodoModal, closePwModal, closeStaffErpUnlockModal, closeStaffPwModal, closeStaffUnlockModal, closeSummaryPopup } from "./core/close-modals.js";
 import { closeCloudActionPwModal } from "./core/cloud-action-pw.js";
 import { toggleSecCollapse } from "./core/sec-collapse.js";
@@ -91,6 +89,8 @@ import { submitStaffErpUnlock } from "./session/06-submit-staff-erp-unlock.js";
 import { enterActAsStaff, exitActAsStaff, openActAsStaffPicker, saveManagerEmailsFromUI, toggleManagerStaffPreview, toggleReportRowsLock } from "./session/07-act-as-staff-mode.js";
 import { fillCurrentEmailAsManager, resetManagerStaffPreviewSandbox } from "./session/07-act-as-staff.js";
 import { handleManagerSessionBtnClick } from "./session/07-lock-manager-session-now.js";
+import { lockCloudSetupPanelNow, submitCloudActionPw } from "./session/07b-cloud-action-pw.js";
+import { clearFirebaseConfig, handleCloudProfileFileInput, saveFirebaseConfigFromUI } from "./session/08-cloud-profile-login.js";
 
 export const ACTIONS = Object.freeze({
   appendStaffNotesToManagerNote,

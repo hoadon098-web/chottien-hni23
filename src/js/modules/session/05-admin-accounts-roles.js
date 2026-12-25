@@ -5,7 +5,7 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { fallbackCopyText } from "../core/copy-text.js";
 import { fbDb } from "../state/cloud-sync.js";
 import { cloudAccountLocked, cloudAuthAttemptSeq, cloudServerRole, cloudStaffPinnedSlot, cloudUser, setCloudAccountLocked, setCloudRoleFetchFailed, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown } from "../state/session.js";
-import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
+import { applyCloudRoleBodyClass } from "../cloud-sync/04-cloud-role-class.js";
 
 // ==================== QUYỀN TÀI KHOẢN & ĐỒNG BỘ VAI TRÒ ====================
 

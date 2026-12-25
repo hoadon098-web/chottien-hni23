@@ -9,19 +9,20 @@ import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-lim
 import { isStaffProtected } from "../core/staff-protect.js";
 import { CLOUD_CFG_STORAGE_KEY } from "../pure/app-keys.js";
 import { sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { cloudSetupUnlocked, fbAuth, setCloudConnected, setCloudSetupUnlocked } from "../state/cloud-sync.js";
+import { cloudSetupUnlocked, fbAuth } from "../state/cloud-sync.js";
+import { noteCloudDisconnected, relockCloudSetup } from "../cloud-sync/05c-session-doors.js";
 import { cloudUser, setCloudUser } from "../state/session.js";
 import { getManagerEmailsList } from "../core/manager-emails.js";
-import { saveManagerEmailsList } from "../session/02-roles-login-session.js";
+import { saveManagerEmailsList } from "../cloud-sync/04-cloud-role-class.js";
 import { blockIfNotRegion, blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
-import { parseFirebaseConfigInput } from "./02-firebase-sdk-session.js";
-import { decryptCloudSecretWithPinV2, parseCloudProfileText, unxorCloudSecretWithPin } from "./04-cloud-profile-file.js";
+import { parseFirebaseConfigInput } from "../cloud-sync/02-firebase-sdk-session.js";
+import { decryptCloudSecretWithPinV2, parseCloudProfileText, unxorCloudSecretWithPin } from "../cloud-sync/04-cloud-profile-file.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
-import { signInFirebaseCloud, submitCloudGateLogin } from "../session/05-submit-cloud-gate-login.js";
-import { detachCloudListeners } from "./06-remote-apply.js";
-import { initCloudSyncOnBoot } from "./14-push-manager-day-boot-p2.js";
-import { setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "./15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { signInFirebaseCloud, submitCloudGateLogin } from "./05-submit-cloud-gate-login.js";
+import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
+import { initCloudSyncOnBoot } from "./08-cloud-auth-boot.js";
+import { setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "../cloud-sync/15-cloud-modal-ui.js";
+import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 
 /**
  * @param {string} rawText
@@ -135,7 +136,7 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
       if (existingCfg && existingCfg.gatewayUrl && !cfgToSave.gatewayUrl) cfgToSave.gatewayUrl = existingCfg.gatewayUrl;
       saveCloudCfgToStorage(cfgToSave);
       if (sourceMode !== "gate") {
-        setCloudSetupUnlocked(false);
+        relockCloudSetup();
         wipeCloudSetupInputsDOM();
       }
     }
@@ -177,7 +178,7 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
     detachCloudListeners();
     try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "04-cloud-profile-file:427"); }
     setCloudUser(null);
-    setCloudConnected(false);
+    noteCloudDisconnected();
   }
 
   switchCloudModalTab("conn");
@@ -252,9 +253,9 @@ export function saveFirebaseConfigFromUI() {
     saveCloudCfgToStorage(cfg);
     detachCloudListeners();
     setCloudUser(null);
-    setCloudConnected(false);
+    noteCloudDisconnected();
     updateCloudStatusUI();
-    setCloudSetupUnlocked(false);
+    relockCloudSetup();
     wipeCloudSetupInputsDOM();
     switchCloudModalTab("conn");
     setCloudModalMsg("✅ Đã lưu & khóa bảo mật cấu hình Firebase! Giờ hãy nhập Email & Mật khẩu bên dưới để đăng nhập.", false);
@@ -272,7 +273,7 @@ export function clearFirebaseConfig() {
     }
     lsRemove(CLOUD_CFG_STORAGE_KEY);
     setCloudUser(null);
-    setCloudConnected(false);
+    noteCloudDisconnected();
     updateCloudStatusUI();
     setCloudModalMsg("Đã xóa cấu hình Cloud trên thiết bị này.", false);
   }, { alwaysPrompt: true });

@@ -35,8 +35,9 @@ import { slotOf } from "../pure/day-staff.js";
  * @param {Record<string, HniStaffSlotNode>} slotMap
  * @param {boolean} [isPartial]
  * @param {boolean} [forceSelfClientOpt]
+ * @param {string} [mgrBaseStrOpt] V25.5: bản ngày TRƯỚC khi Quản lý sửa (bản NV tới trong lúc đang đẩy), để gộp 3 chiều thay vì lấy cả cột NV
  */
-export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfClientOpt) {
+export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfClientOpt, mgrBaseStrOpt) {
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !slotMap || typeof slotMap !== "object") {
     return { changed: false, needsPushBack: false };
   }
@@ -56,7 +57,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   const localCleanStr = JSON.stringify(localClean);
   const isSt = isRealStaffAccount();
   const pendSet = new Set((isSt ? (readStaffPendingSlots()[`${mk}/${dk}`] || []) : []).map(Number));
-  const baseStr = cloudLastSyncedMap[`${mk}/day/${dk}`];
+  const baseStr = (!isSt && mgrBaseStrOpt) || cloudLastSyncedMap[`${mk}/day/${dk}`];
   let baseDayParsed = null;
   if (baseStr) { try { baseDayParsed = JSON.parse(baseStr); } catch (e) { swallow(e, "06-remote-apply:209"); } }
   const baseDayObj = baseDayParsed ? extractDayForCloud(baseDayParsed) : extractDayForCloud(createEmptyDay());

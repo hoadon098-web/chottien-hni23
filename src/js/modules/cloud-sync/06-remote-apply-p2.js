@@ -54,10 +54,15 @@ export function stampManagerMergedTimestamps(obj, baseObj, nowTs, forceAll, mkOp
       // V20.1: đã có bản NV trên Cloud mà máy này đã đọc -> chỉ đánh dấu "đã gộp tới" đúng mốc bản NV đó.
       // Trước đây lấy giờ hiện tại của máy QL: bản NV MỚI HƠN ghi lên trong lúc QL đang gộp (chưa kịp đọc)
       // có mốc nhỏ hơn giờ QL nên bị coi là đã gộp và bị xóa -> mất lần sửa thứ 2 của NV.
-      obj.slotMergedAt[ks] = Math.max(Number(obj.slotMergedAt[ks]) || 0, rTs > 0 ? rTs : ts);
+      // V25.5: chưa đọc được bản NV nào thì chỉ nhích mốc cũ lên 1, không lấy giờ hiện tại: máy QL mất mạng (hoặc mạng trễ)
+      // lấy giờ hiện tại là đánh dấu "đã gộp" cả bản NV gửi trong lúc đó mà máy này chưa hề thấy -> xóa mất số của NV.
+      const prevTs = Number(obj.slotMergedAt[ks]) || 0;
+      obj.slotMergedAt[ks] = Math.max(prevTs, rTs > 0 ? rTs : prevTs + 1);
     }
   }
   if (JSON.stringify(extractSharedDaySlice(obj)) !== JSON.stringify(extractSharedDaySlice(base))) {
-    obj.sharedMergedAt = Math.max(Number(obj.sharedMergedAt) || 0, ts, remoteSharedTs);
+    // V25.5: như ô NV ở trên — chỉ đánh dấu tới bản dùng chung đã đọc, để báo cáo NV vừa nạp không bị coi là đã gộp.
+    const prevShTs = Number(obj.sharedMergedAt) || 0;
+    obj.sharedMergedAt = Math.max(prevShTs, remoteSharedTs > 0 ? remoteSharedTs : prevShTs + 1);
   }
 }
