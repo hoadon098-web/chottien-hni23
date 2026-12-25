@@ -116,17 +116,18 @@ Khôi phục: tải file từ R2, giải nén (`gunzip`), lấy phần `data` r�
 Admin kết nối 1 lần trong app (**Cloud → Cấu hình & Phân quyền → Tự lưu lên Google Drive**), sau đó Worker tự ghi vào Drive của tài khoản đó:
 
 ```
-Chot tien <storeId>/2026-12/Bao cao cuoi ngay/<storeId>_BaoCao_2026-12-25.xlsx
-Chot tien <storeId>/2026-12/Sao luu du lieu/<storeId>_SaoLuu_2026-12-26.zip
-Chot tien <storeId>/2026-12/Sao luu du lieu/<storeId>_DuLieuChotTien_2026-12-26.json
+Chot tien <storeId>/2026-12/2026-12-25/<storeId>_BaoCao_2026-12-25.xlsx
+Chot tien <storeId>/2026-12/2026-12-25/<storeId>_SaoLuu_2026-12-25.zip
+Chot tien <storeId>/2026-12/2026-12-25/<storeId>_DuLieuChotTien_2026-12-25.json
 ```
 
+- **Mỗi ngày 1 thư mục.** Bản sao lưu chạy lúc `05:00` sáng hôm sau nhưng mang ngày của số liệu, nên nằm cùng thư mục với báo cáo của ngày đó.
 - **File `DuLieuChotTien`** chứa số cả tháng tới hết hôm trước, đúng dạng "Sao lưu theo tháng" của app: Admin nạp lại bằng **Khôi phục dữ liệu (.json)** (ghi đè đúng tháng đó). File `.zip` là toàn bộ cửa hàng, dùng khi phải khôi phục cả Firebase.
 
 - **Vì sao phải đăng nhập Google:** Service Account không có dung lượng Drive riêng, nên file phải thuộc tài khoản Google thật.
 - **Quyền xin:** chỉ `drive.file`: Worker chỉ thấy file / thư mục do chính nó tạo. Vì vậy Worker tự tạo thư mục; đổi tên hoặc chuyển chỗ thư mục gốc vẫn chạy, xóa thì lần sau tạo lại.
 - **Mã quyền** lưu ở `gatewayDrive/<storeId>` trên RTDB, ngoài `stores/` nên Rules chặn mọi máy và không nằm trong bản sao lưu. File `.zip` cũng bỏ `notifySecrets`, `notifyBotHook`.
-- **Lỗi** thì lượt sau thử lại; từ `08:00` vẫn lỗi thì nhắn Telegram / Zalo, mỗi ngày 1 lần. Worker không tự xóa file nào trên Drive.
+- **Lỗi** thì lượt sau thử lại; từ `08:00` vẫn lỗi thì nhắn Telegram / Zalo, mỗi ngày 1 lần. Buổi sáng (`05:00–12:00`) không chép được bản sao lưu thì `23:15` thử lại. Worker không tự xóa file nào trên Drive.
 
 Cài 1 lần (dùng luôn dự án Google của Firebase):
 1. Google Cloud Console → bật **Google Drive API**.
