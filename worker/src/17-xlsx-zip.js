@@ -1,6 +1,7 @@
 // V26.0: đóng gói file .zip và .xlsx cho phần lưu lên Google Drive (17b, 18, 18b). Không dùng thư viện ngoài.
 // Dữ liệu nén bằng gzip có sẵn của Worker; bỏ phần đầu / cuối gzip là ra đúng khối nén mà .zip cần, kèm sẵn mã CRC32.
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
+import { CELL_STYLES, buildStylesXml, styleId, total } from "./17a-xlsx-style.js";
 
 /** @typedef {{ name: string, data: Uint8Array, crc: number, rawSize: number }} ZipEntry */
 
@@ -95,45 +96,49 @@ function colName(i) {
   return s;
 }
 
-/**
- * Kiểu ô: 0 thường, 1 tiêu đề lớn, 2 đầu cột, 3 số tiền, 4 dòng tổng (số), 5 dòng tổng (chữ), 6 chữ tự xuống dòng.
- * @typedef {{ v: string | number, s?: number }} XlsxCell
- * @typedef {{ name: string, widths: number[], freezeRow?: number, rows: Array<Array<XlsxCell | null>> }} XlsxSheet
- */
-const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7"><xf/><xf fontId="1" applyFont="1"/><xf fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="3" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="3" fontId="3" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf fontId="3" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>`;
+/** @typedef {import("./17a-xlsx-style.js").XlsxCell} XlsxCell */
+/** @typedef {import("./17a-xlsx-style.js").XlsxSheet} XlsxSheet */
 
-// Ô theo kiểu, dùng chung cho các trang báo cáo.
-/** @param {string[]} names @returns {XlsxCell[]} */
-export const headRow = names => names.map(v => ({ v, s: 2 }));
-/** @param {number} v @returns {XlsxCell} */
-export const money = v => ({ v: Math.round(v), s: 3 });
-/** @param {number} v @returns {XlsxCell} */
-export const sumMoney = v => ({ v: Math.round(v), s: 4 });
-/** @param {string | number} v @returns {XlsxCell} */
-export const text = v => ({ v, s: 6 });
-/** @param {string} v @returns {XlsxCell} */
-export const sumText = v => ({ v, s: 5 });
-/** @param {number[]} a */
-export const total = a => a.reduce((x, y) => x + y, 0);
+/** Chiều cao dòng: đủ chỗ cho chữ tự xuống dòng (ước lượng theo độ rộng cột) và thoáng hơn mặc định. @param {Array<{ c: XlsxCell, width: number }>} cells */
+function rowHeight(cells) {
+  let h = 20;
+  for (const { c, width } of cells) {
+    const st = CELL_STYLES[c.s || "plain"] || {};
+    const lines = st.wrap ? total(String(c.v).split("\n").map(l => Math.max(1, Math.ceil((l.length * (st.bold ? 1.1 : 1)) / Math.max(4, width - 2))))) : 1;
+    h = Math.max(h, st.height || 0, lines * 16 + 4);
+  }
+  return Math.min(h, 400);
+}
 
 /** @param {XlsxSheet} sheet */
 function sheetXml(sheet) {
   const cols = sheet.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
+  /** @type {string[]} */
+  const merges = [];
   const rows = sheet.rows.map((cells, r) => {
-    const body = cells.map((c, i) => {
-      if (!c) return "";
-      const at = `r="${colName(i)}${r + 1}" s="${c.s || 0}"`;
-      if (typeof c.v === "number") return `<c ${at}><v>${Number.isFinite(c.v) ? c.v : 0}</v></c>`;
-      return `<c ${at} t="inlineStr"><is><t xml:space="preserve">${xmlText(c.v)}</t></is></c>`;
-    }).join("");
-    return `<row r="${r + 1}">${body}</row>`;
+    let at = 0, body = "";
+    /** @type {Array<{ c: XlsxCell, width: number }>} */
+    const placed = [];
+    for (const c of cells) {
+      const span = c && c.span !== undefined ? c.span || sheet.widths.length - at : 1;
+      if (c) {
+        const s = styleId(c.s);
+        body += typeof c.v === "number" ? `<c r="${colName(at)}${r + 1}" s="${s}"><v>${Number.isFinite(c.v) ? c.v : 0}</v></c>`
+          : c.v === "" ? `<c r="${colName(at)}${r + 1}" s="${s}"/>`
+          : `<c r="${colName(at)}${r + 1}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xmlText(c.v)}</t></is></c>`;
+        for (let i = 1; i < span; i++) body += `<c r="${colName(at + i)}${r + 1}" s="${s}"/>`;
+        if (span > 1) merges.push(`<mergeCell ref="${colName(at)}${r + 1}:${colName(at + span - 1)}${r + 1}"/>`);
+        placed.push({ c, width: total(sheet.widths.slice(at, at + span)) });
+      }
+      at += span;
+    }
+    return placed.length ? `<row r="${r + 1}" ht="${rowHeight(placed)}" customHeight="1">${body}</row>` : `<row r="${r + 1}" ht="12" customHeight="1"/>`;
   }).join("");
   const pane = sheet.freezeRow
     ? `<pane ySplit="${sheet.freezeRow}" topLeftCell="A${sheet.freezeRow + 1}" activePane="bottomLeft" state="frozen"/>`
     : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0">${pane}</sheetView></sheetViews><cols>${cols}</cols><sheetData>${rows}</sheetData><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0">${pane}</sheetView></sheetViews><cols>${cols}</cols><sheetData>${rows}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.join("")}</mergeCells>` : ""}<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
 }
 
 /** @param {XlsxSheet[]} sheets */
@@ -141,12 +146,14 @@ export async function buildXlsx(sheets) {
   const relNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const mainType = "application/vnd.openxmlformats-officedocument.spreadsheetml";
   const head = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`;
+  // Trang dài in ra nhiều tờ thì tờ nào cũng có tên trang và đầu cột.
+  const titles = sheets.map((s, i) => (s.freezeRow ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${xmlText(s.name)}'!$1:$${s.freezeRow}</definedName>` : "")).join("");
   const parts = [
     ["[Content_Types].xml", `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${mainType}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${mainType}.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${mainType}.worksheet+xml"/>`).join("")}</Types>`],
     ["_rels/.rels", `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${relNs}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ["xl/workbook.xml", `${head}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${relNs}"><sheets>${sheets.map((s, i) => `<sheet name="${xmlText(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+    ["xl/workbook.xml", `${head}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${relNs}"><sheets>${sheets.map((s, i) => `<sheet name="${xmlText(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>${titles ? `<definedNames>${titles}</definedNames>` : ""}</workbook>`],
     ["xl/_rels/workbook.xml.rels", `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${relNs}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="${relNs}/styles" Target="styles.xml"/></Relationships>`],
-    ["xl/styles.xml", STYLES_XML],
+    ["xl/styles.xml", buildStylesXml()],
     ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)])
   ];
   const entries = [];

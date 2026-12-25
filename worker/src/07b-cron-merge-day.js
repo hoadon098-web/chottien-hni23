@@ -46,6 +46,9 @@ function mergeShared(dayObj, rawDayShared) {
   // V26.0: báo cáo CK DV mới hơn cũng lấy, cùng quy tắc với app (06-schedule-safe-remote-uirefresh.js), cho báo cáo Excel.
   const ck = isNewer && shared ? shared.ckDvReport : null;
   if (ck && (!dayObj.ckDvReport || (Number(ck.uploadedAt) || 0) >= (Number(dayObj.ckDvReport.uploadedAt) || 0))) dayObj.ckDvReport = ck;
+  const card = isNewer && shared && shared.sharedReports ? shared.sharedReports.card : null;
+  const own = dayObj.sharedReports && dayObj.sharedReports.card;
+  if (card && (!own || (Number(card.uploadedAt) || 0) >= (Number(own.uploadedAt) || 0))) dayObj.sharedReports = { ...(dayObj.sharedReports || {}), card };
   if (shared && Array.isArray(shared.cardPool) && isNewer) {
     const pool = Array.isArray(dayObj.cardPool) ? dayObj.cardPool : [];
     const ids = new Set(pool.map(p => p && p.id));

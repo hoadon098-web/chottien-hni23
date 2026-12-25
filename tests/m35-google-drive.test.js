@@ -114,7 +114,7 @@ test("23:15 lưu báo cáo Excel vào thư mục tháng; số không đổi thì
   assert.match(s1, /BÁO CÁO CUỐI NGÀY 25\/12\/2026/);
   assert.match(s1, /Khách &lt;A&gt; &amp; B/);
   // An: 5.000.000 − 1.000.000 + 300.000 = 4.300.000 phải nộp, đếm 8×500k + 200k + 100k = 4.300.000 -> khớp.
-  const row = /<row r="5">(.*?)<\/row>/.exec(s1)[1];
+  const row = /<row r="4"[^>]*>(.*?)<\/row>/.exec(s1)[1];
   assert.deepEqual([...row.matchAll(/<v>(-?\d+)<\/v>/g)].map(m => Number(m[1])), [1, 4000000, 300000, 4300000, 4300000, 0]);
   assert.match(s1, /TỔNG CỘNG.*<v>6300000<\/v>.*<v>6300000<\/v>.*<v>0<\/v>/);
   assert.equal((await w.cron("23:30")).processed[0].jobs[0].skipped, "UNCHANGED");
@@ -135,6 +135,10 @@ test("Ngày trống không tạo file; đọc Firebase lỗi thì không ghi bá
   assert.match(bad.db.gatewayDrive.HNI23.lastError, /Chưa đọc được số liệu/);
   const sheets = gw.buildDayReportSheets({ storeName: "HNI23", dateStr: "", stamp: "", monthStaff: [], dayObj: { note: "Ghi chú", hd098: { rows: [{ code: "A", name: "Phí", qty: 1, amt: 1000 }] } } });
   assert.deepEqual(sheets.map(s => s.name), ["Tổng kết", "Hóa đơn 098"]);
+  // Số lấy từ ảnh màn hình thật của app: 16 lượt, 160.000 đ có VAT -> đơn giá 9.091, chưa VAT 145.455, thuế 14.545.
+  const hd = gw.buildDayReportSheets({ dateStr: "24/12/2026", dayObj: { hd098: { rows: [{ name: "Khách hàng yêu cầu do mất, hỏng sim", qty: 16, amt: 160000 }] } } }).find(s => s.name === "Hóa đơn 098").rows.map(r => r.map(c => c.v));
+  assert.deepEqual(hd[3], [1, "Khách hàng yêu cầu do mất, hỏng sim", "Cái", 16, 9091, 145455, 10, 14545, 160000]);
+  assert.deepEqual(hd[4], ["TỔNG CỘNG", 145455, "", 14545, 160000]);
 });
 
 test("Trang CK dịch vụ và Doanh thu & thẻ: ghi rõ khoản nào của ai, khoản chưa nhận, phần nhập tay không có chi tiết", async () => {
@@ -144,30 +148,41 @@ test("Trang CK dịch vụ và Doanh thu & thẻ: ghi rõ khoản nào của ai,
   const dayObj = {
     vals: { erp: [5000000, 2000000], payoo: [700000, 0], onepay: [0, 150000], ck_dv: [300000, 250000] },
     ckDvReport: { items, excludedItems: [{ ref: "FT009", amount: 5000, reason: "Nộp CRM" }] }, ckClaims: [[id(0)], [id(1)]],
-    cardItems: [{ id: "c1", key: "payoo", staffIdx: 0, amount: 700000, detail: "Phiếu 01" }], cardPool: [{ id: "c2", key: "vnpay", owner: 1, ownerName: "Bình", amount: 40000, detail: "Phiếu 02" }]
+    cardItems: [{ id: "c1", key: "payoo", staffIdx: 0, amount: 700000, detail: "Phiếu 01" }], sharedReports: { card: { fileName: "the.xlsx", uploadedAt: Date.UTC(2026, 11, 25, 14, 51), by: "Quản lý" } }, cardPool: [{ id: "c2", key: "vnpay", owner: 1, ownerName: "Bình", amount: 40000, detail: "Phiếu 02" }]
   };
   const sheets = gw.buildDayReportSheets({ storeName: "HNI23", dateStr: "", stamp: "", monthStaff: [{ name: "An" }, { name: "Bình" }], dayObj });
-  assert.deepEqual(sheets.map(s => s.name), ["Tổng kết", "Chi tiết", "CK dịch vụ", "Doanh thu & thẻ", "Tiền mặt"]);
+  assert.deepEqual(sheets.map(s => s.name), ["Tổng kết", "Chi tiết", "CK dịch vụ", "Thanh toán thẻ", "Doanh thu & thẻ", "Tiền mặt"]);
   const grid = (n) => sheets.find(s => s.name === n).rows.map(r => r.map(c => c && c.v));
   const ck = grid("CK dịch vụ");
   const has = (g, ...cells) => assert.ok(g.some(r => cells.every(c => r.includes(c))), cells.join(" | "));
-  has(ck, "An", 1, 300000, 0);
-  has(ck, "Bình", 1, 200000, 250000, 50000);
+  // Bảng trên cùng giống cửa sổ của app, giữ thứ tự của file ngân hàng; tổng theo NV nằm bên dưới.
+  assert.deepEqual(ck[2], ["STT", "Ngày GD", "TK đối ứng", "Bút toán", "Mô tả giao dịch", "Ghi có (VNĐ)", "NV nhận"]);
+  assert.deepEqual(ck[3], [1, "25/12/2026 10:00", "111", "FT001", "KH A tra cuoc", 300000, "An"]);
+  has(ck, 2, "FT002", "Bình");
+  has(ck, 3, "FT003", "Chưa có người nhận");
+  has(ck, "Tổng Ghi có (3 GD)", 590000);
+  has(ck, "Tổng NV nhập trong bảng chốt", 550000, "Lệch -40.000 đ");
+  has(ck, "Nộp CRM", "FT009", 5000);
+  has(ck, "An", 1, 300000, "Khớp");
+  has(ck, "Bình", 1, 200000, "Bảng chốt ghi 250.000 đ, lệch +50.000 đ");
   has(ck, "Chưa có người nhận", 1, 90000);
-  has(ck, "An", "FT001", "KH A tra cuoc", 300000);
-  has(ck, "Bình", "FT002");
-  has(ck, "Chưa có người nhận", "FT003");
-  has(ck, "Nộp CRM", "FT009");
   const card = grid("Doanh thu & thẻ");
   assert.deepEqual(card.find(r => r[0] === "Doanh thu bán máy (ERP)"), ["Doanh thu bán máy (ERP)", 5000000, 2000000, 7000000]);
   assert.deepEqual(card.find(r => r[0] === "Tổng thanh toán thẻ"), ["Tổng thanh toán thẻ", 700000, 150000, 850000]);
   assert.deepEqual(card.find(r => r[0] === "Thẻ không có khoản chi tiết"), ["Thẻ không có khoản chi tiết", 0, 150000, 150000]);
-  has(card, "An", "Payoo", 700000, "Phiếu 01");
-  has(card, "Chưa có người nhận (báo cáo ghi: Bình)", "VNPay", 40000);
+  // Trang Thanh toán thẻ trình bày như cửa sổ của app: khoản chưa vào bảng lên trước, có dòng tổng.
+  const cards = grid("Thanh toán thẻ");
+  assert.equal(cards[1][0], "Ngày . File Thẻ mới nhất: the.xlsx, nạp lúc 21:51 bởi Quản lý");
+  assert.deepEqual(cards.slice(2, 6), [
+    ["STT", "Hình thức", "Nội dung / chi tiết giao dịch", "Số tiền", "NV đang giữ", "Ghi chú"],
+    [1, "VNPay", "Phiếu 02", 40000, "Chưa có người nhận (báo cáo ghi: Bình)", "Chưa vào bảng"],
+    [2, "Payoo", "Phiếu 01", 700000, "An", ""],
+    ["Tổng 2 khoản thẻ trong ngày", 740000, "", ""]
+  ]);
   // NV xin nhận khoản thẻ còn chờ duyệt: tính cho người xin nhận, có ghi chú.
   dayObj.cardPool[0].owner = -1;
   dayObj.cardClaims = [[], [{ id: "c2", ts: 1 }]];
-  const again = gw.buildDayReportSheets({ monthStaff: [{ name: "An" }, { name: "Bình" }], dayObj }).find(s => s.name === "Doanh thu & thẻ").rows.map(r => r.map(c => c && c.v));
+  const again = gw.buildDayReportSheets({ monthStaff: [{ name: "An" }, { name: "Bình" }], dayObj }).find(s => s.name === "Thanh toán thẻ").rows.map(r => r.map(c => c && c.v));
   has(again, "Bình", "VNPay", 40000, "Chờ duyệt");
 });
 

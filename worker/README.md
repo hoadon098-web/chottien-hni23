@@ -32,7 +32,7 @@ Mã nguồn Worker chia theo chức năng trong `worker/src/` (điểm vào `ind
 | `11-backup-r2.js` | Sao lưu hằng đêm lên R2 |
 | `11b-backup-drill.js` | Diễn tập khôi phục bản sao lưu |
 | `16-cron-cleanup.js` | Dọn nhật ký thao tác và dấu cũ mỗi đêm |
-| `17-xlsx-zip.js`, `17b-day-report-xlsx.js`, `17c-day-report-payments.js`, `17d-month-file.js` | Tạo file `.zip` / `.xlsx`, soạn báo cáo Excel cuối ngày |
+| `17-xlsx-zip.js`, `17a-xlsx-style.js`, `17b-day-report-xlsx.js`, `17c-day-report-payments.js`, `17d-month-file.js` | Tạo file `.zip` / `.xlsx`, soạn báo cáo Excel cuối ngày |
 | `18-google-drive.js`, `18b-cron-drive.js`, `18c-drive-endpoints.js` | Nối Google Drive, Cron tự lưu, lệnh kết nối / kiểm tra / ngắt |
 | `12-auth-appcheck.js` | Tra cứu bí danh đăng nhập (`POST /api/auth/resolve-alias`) & xác thực Firebase App Check tùy chọn |
 

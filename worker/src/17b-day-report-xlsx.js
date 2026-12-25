@@ -2,10 +2,11 @@
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { BM_ROWS, DENOMS, DV_ROWS } from "../../src/js/modules/pure/app-constants.js";
 import { slotDueAmount } from "./09-telegram-texts.js";
-import { buildXlsx, headRow, money, sumMoney, sumText, text, total } from "./17-xlsx-zip.js";
-import { cardSheet, ckDvSheet } from "./17c-day-report-payments.js";
+import { buildXlsx } from "./17-xlsx-zip.js";
+import { diff, group, head, info, mid, num, section, strong, sumDiff, sumMid, sumNum, sumText, text, titleRows, total } from "./17a-xlsx-style.js";
+import { cardListSheet, cardSheet, ckDvSheet, hd098Sheet } from "./17c-day-report-payments.js";
 
-/** @typedef {import("./17-xlsx-zip.js").XlsxSheet} XlsxSheet */
+/** @typedef {import("./17a-xlsx-style.js").XlsxSheet} XlsxSheet */
 /** @typedef {{ slot: number, name: string, bm: number, dv: number, due: number, cash: number, den: number[], cf: HniStaffConfirm | null, note: string }} ReportStaff */
 
 const SLOTS = 9;
@@ -39,62 +40,54 @@ export function listReportStaff(dayObj, monthStaff) {
   return out;
 }
 
-/** @param {HniDay} dayObj @param {ReportStaff[]} staff @param {string} title @param {string} stamp @returns {XlsxSheet} */
-function summarySheet(dayObj, staff, title, stamp) {
-  /** @type {XlsxSheet["rows"]} */
-  const rows = [
-    [{ v: title, s: 1 }],
-    [{ v: `${dayObj.locked ? "Đã khóa sổ" : "Chưa khóa sổ"} • Lập lúc ${stamp}` }],
-    [],
-    headRow(["STT", "Nhân viên", "Giờ chốt", "Bán máy", "Dịch vụ", "Tổng phải nộp", "Tiền mặt đã đếm", "Chênh lệch", "Ghi chú"])
-  ];
-  staff.forEach((p, k) => rows.push([
-    text(k + 1), text(p.name), text(p.cf ? String(p.cf.time || "Đã chốt") : "Chưa chốt"),
-    money(p.bm), money(p.dv), money(p.due), money(p.cash), money(p.cash - p.due), text(p.note)
-  ]));
+/** @param {HniDay} dayObj @param {ReportStaff[]} staff @param {string} title @param {string} storeName @param {string} stamp @returns {XlsxSheet} */
+function summarySheet(dayObj, staff, title, storeName, stamp) {
   const sum = (/** @type {"bm" | "dv" | "due" | "cash"} */ k) => total(staff.map(p => p[k]));
-  rows.push([sumText(""), sumText("TỔNG CỘNG"), sumText(""), sumMoney(sum("bm")), sumMoney(sum("dv")), sumMoney(sum("due")), sumMoney(sum("cash")), sumMoney(sum("cash") - sum("due")), sumText("")]);
+  const gap = Math.round(sum("cash") - sum("due")), done = staff.filter(p => p.cf).length;
+  const erp = dayObj.vals && Array.isArray(dayObj.vals.erp) ? total(dayObj.vals.erp.map(v => Number(v) || 0)) : 0;
+  /** @type {XlsxSheet["rows"]} */
+  const rows = [...titleRows(title, `${storeName ? `Cửa hàng ${storeName}, ` : ""}${dayObj.locked ? "đã khóa sổ" : "chưa khóa sổ"}, lập lúc ${stamp}. Đơn vị tính: đồng`)];
+  if (staff.length) {
+    rows.push(head(["STT", "Nhân viên", "Giờ chốt", "Bán máy", "Dịch vụ", "Tổng phải nộp", "Tiền mặt đã đếm", "Chênh lệch", "Ghi chú"]));
+    staff.forEach((p, k) => rows.push([
+      mid(k + 1), text(p.name), p.cf ? mid(String(p.cf.time || "Đã chốt")) : { v: "Chưa chốt", s: "badMid" },
+      num(p.bm), num(p.dv), strong(p.due), strong(p.cash), diff(p.cash - p.due), text(p.note)
+    ]));
+    rows.push([sumMid("TỔNG CỘNG", 3), sumNum(sum("bm")), sumNum(sum("dv")), sumNum(sum("due")), sumNum(sum("cash")), sumDiff(gap), sumText("")]);
+    rows.push([], [{ v: "Doanh thu bán máy (ERP):", s: "info", span: 3 }, { v: erp, s: "infoNum" }],
+      [{ v: "Số nhân viên đã chốt:", s: "info", span: 3 }, { v: `${done}/${staff.length}`, s: done === staff.length ? "infoNum" : "infoBad" }]);
+  }
   const note = String(dayObj.note || "").trim();
-  if (note) rows.push([], [{ v: "Ghi chú cửa hàng:" }], ...note.split("\n").map(l => [{ v: l }]));
-  return { name: "Tổng kết", widths: [6, 24, 12, 16, 16, 16, 17, 14, 48], freezeRow: 4, rows };
+  if (note) rows.push([], section("Ghi chú cửa hàng"), ...note.split("\n").map(info));
+  return { name: "Tổng kết", widths: [6, 22, 13, 17, 17, 17, 18, 16, 42], rows };
 }
 
-/** @param {HniDay} dayObj @param {ReportStaff[]} staff @returns {XlsxSheet} */
-function detailSheet(dayObj, staff) {
+/** @param {HniDay} dayObj @param {ReportStaff[]} staff @param {string} dateStr @returns {XlsxSheet} */
+function detailSheet(dayObj, staff, dateStr) {
   const vals = dayObj.vals || {};
   /** @type {XlsxSheet["rows"]} */
-  const rows = [headRow(["Khoản mục", "Cộng / trừ", ...staff.map(p => p.name), "Tổng"])];
-  for (const [label, list, key] of /** @type {const} */ ([["TỔNG BÁN MÁY", BM_ROWS, "bm"], ["TỔNG DỊCH VỤ", DV_ROWS, "dv"]])) {
-    for (const r of list) {
-      const nums = staff.map(p => Number(vals[r.key] && vals[r.key][p.slot]) || 0);
-      if (nums.some(Boolean)) rows.push([text(r.label), text(r.sign > 0 ? "+" : "−"), ...nums.map(money), sumMoney(total(nums))]);
-    }
-    rows.push([sumText(label), sumText(""), ...staff.map(p => sumMoney(p[key])), sumMoney(total(staff.map(p => p[key])))]);
+  const rows = [...titleRows("CHI TIẾT THEO NHÂN VIÊN", `Ngày ${dateStr}. Đơn vị tính: đồng`), head(["Khoản mục", ...staff.map(p => p.name), "Tổng"])];
+  for (const [title, label, list, key] of /** @type {const} */ ([["I. BÁN MÁY", "Tổng bán máy", BM_ROWS, "bm"], ["II. DỊCH VỤ", "Tổng dịch vụ", DV_ROWS, "dv"]])) {
+    const used = list.map(r => ({ r, nums: staff.map(p => Number(vals[r.key] && vals[r.key][p.slot]) || 0) })).filter(x => x.nums.some(Boolean));
+    rows.push(group(title));
+    used.forEach(({ r, nums }) => rows.push([text(r.label), ...nums.map(num), strong(total(nums))]));
+    rows.push([sumText(label), ...staff.map(p => sumNum(p[key])), sumNum(total(staff.map(p => p[key])))]);
   }
-  rows.push([sumText("TỔNG PHẢI NỘP"), sumText(""), ...staff.map(p => sumMoney(p.due)), sumMoney(total(staff.map(p => p.due)))]);
-  return { name: "Chi tiết", widths: [30, 11, ...staff.map(() => 17), 17], freezeRow: 1, rows };
+  rows.push([sumText("TỔNG PHẢI NỘP"), ...staff.map(p => sumNum(p.due)), sumNum(total(staff.map(p => p.due)))]);
+  return { name: "Chi tiết", widths: [34, ...staff.map(() => 18), 19], freezeRow: 3, rows };
 }
 
-/** @param {ReportStaff[]} staff @returns {XlsxSheet} */
-function cashSheet(staff) {
+/** @param {ReportStaff[]} staff @param {string} dateStr @returns {XlsxSheet} */
+function cashSheet(staff, dateStr) {
+  const all = total(staff.map(p => p.cash));
   /** @type {XlsxSheet["rows"]} */
-  const rows = [headRow(["Mệnh giá", ...staff.map(p => p.name), "Tổng số tờ", "Thành tiền"])];
+  const rows = [...titleRows("KIỂM KÊ TIỀN MẶT", `Ngày ${dateStr}. Cột nhân viên ghi số tờ đã đếm`), head(["Mệnh giá", ...staff.map(p => p.name), "Tổng số tờ", "Thành tiền"])];
   DENOMS.forEach((d, k) => {
     const n = total(staff.map(p => p.den[k]));
-    rows.push([money(d), ...staff.map(p => money(p.den[k])), sumMoney(n), sumMoney(n * d)]);
+    rows.push([strong(d), ...staff.map(p => num(p.den[k])), strong(n), strong(n * d)]);
   });
-  const all = total(staff.map(p => p.cash));
-  rows.push([sumText("TỔNG TIỀN"), ...staff.map(p => sumMoney(p.cash)), sumText(""), sumMoney(all)]);
-  return { name: "Tiền mặt", widths: [14, ...staff.map(() => 17), 13, 18], freezeRow: 1, rows };
-}
-
-/** @param {HniHd098Row[]} list @returns {XlsxSheet} */
-function hd098Sheet(list) {
-  /** @type {XlsxSheet["rows"]} */
-  const rows = [headRow(["STT", "Mã hàng", "Mặt hàng", "Số lượng", "Tiền có VAT"])];
-  list.forEach((r, k) => rows.push([text(k + 1), text(String(r.code || "")), text(String(r.name || "")), money(Number(r.qty) || 0), money(Number(r.amt) || 0)]));
-  rows.push([sumText(""), sumText(""), sumText("TỔNG CỘNG"), sumText(""), sumMoney(total(list.map(r => Math.round(Number(r.amt) || 0))))]);
-  return { name: "Hóa đơn 098", widths: [6, 20, 48, 12, 18], freezeRow: 1, rows };
+  rows.push([sumText("TỔNG TIỀN"), ...staff.map(p => sumNum(p.cash)), sumText(""), sumNum(all)]);
+  return { name: "Tiền mặt", widths: [16, ...staff.map(() => 18), 14, 20], freezeRow: 3, rows };
 }
 
 /**
@@ -113,14 +106,14 @@ export function buildDayReportSheets(opts) {
     ...(Array.isArray(dayObj.cardClaims) ? dayObj.cardClaims : []).map((ids, slot) => (Array.isArray(ids) && ids.length ? slot : -1))];
   const names = Array.from({ length: SLOTS }, (_, slot) => ({ slot, name: slotName(dayObj, monthStaff, slot) }))
     .filter(n => staff.some(p => p.slot === n.slot) || hasItems.includes(n.slot));
-  const payments = [ckDvSheet(dayObj, names), cardSheet(dayObj, names)].filter(s => s !== null);
-  const hd = dayObj.hd098 && Array.isArray(dayObj.hd098.rows) ? dayObj.hd098.rows.filter((/** @type {unknown} */ r) => r && typeof r === "object") : [];
-  if (!staff.length && !hd.length && !payments.length && !String(dayObj.note || "").trim()) return null;
-  const sheets = [summarySheet(dayObj, staff, `BÁO CÁO CUỐI NGÀY ${dateStr} — ${storeName}`, stamp)];
-  if (staff.length) sheets.push(detailSheet(dayObj, staff));
+  const payments = [ckDvSheet(dayObj, names, dateStr), cardListSheet(dayObj, names, dateStr), cardSheet(dayObj, names, dateStr)].filter(s => s !== null);
+  const hd = dayObj.hd098 && Array.isArray(dayObj.hd098.rows) ? hd098Sheet(dayObj.hd098, dateStr) : null;
+  if (!staff.length && !hd && !payments.length && !String(dayObj.note || "").trim()) return null;
+  const sheets = [summarySheet(dayObj, staff, `BÁO CÁO CUỐI NGÀY ${dateStr}`, storeName, stamp)];
+  if (staff.length) sheets.push(detailSheet(dayObj, staff, dateStr));
   sheets.push(...payments);
-  if (staff.length) sheets.push(cashSheet(staff));
-  if (hd.length) sheets.push(hd098Sheet(hd));
+  if (staff.length) sheets.push(cashSheet(staff, dateStr));
+  if (hd) sheets.push(hd);
   return sheets;
 }
 
