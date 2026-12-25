@@ -109,9 +109,9 @@ export async function getDriveEmail(driveToken, deps) {
   return String((data && data.user && data.user.emailAddress) || "");
 }
 
-/** @param {string} driveToken @param {string} name @param {string} parentId @param {WorkerDeps} [deps] @returns {Promise<string>} */
+/** Không có parentId thì tìm thư mục theo tên trên cả Drive (quyền drive.file chỉ thấy thư mục do Gateway tạo). @param {string} driveToken @param {string} name @param {string} parentId @param {WorkerDeps} [deps] @returns {Promise<string>} */
 async function findChild(driveToken, name, parentId, deps) {
-  const q = `name = '${name.replace(/[\\']/g, "\\$&")}' and '${parentId}' in parents and trashed = false`;
+  const q = `name = '${name.replace(/[\\']/g, "\\$&")}' and ${parentId ? `'${parentId}' in parents` : `mimeType = '${FOLDER_MIME}'`} and trashed = false`;
   const res = await driveFetch(driveToken, `${API}/files?${new URLSearchParams({ q, fields: "files(id)", pageSize: "1", orderBy: "createdTime" })}`, undefined, deps);
   const data = await res.json();
   return String((data.files && data.files[0] && data.files[0].id) || "");
@@ -128,6 +128,7 @@ async function createFolder(driveToken, name, parentId, deps) {
 
 /**
  * Thư mục gốc nhớ theo ID nên chủ cửa hàng đổi tên hay chuyển chỗ trên Drive vẫn dùng tiếp; đã xóa thì tạo lại.
+ * Chưa nhớ ID (vừa ngắt rồi kết nối lại) thì tìm thư mục cùng tên đã tạo trước đó để không có 2 thư mục gốc.
  * @param {string} driveToken @param {string} folderId @param {string} name @param {WorkerDeps} [deps] @returns {Promise<string>}
  */
 export async function ensureRootFolder(driveToken, folderId, name, deps) {
@@ -139,7 +140,7 @@ export async function ensureRootFolder(driveToken, folderId, name, deps) {
       if (!e || e.status !== 404) throw e;
     }
   }
-  return createFolder(driveToken, name, undefined, deps);
+  return (await findChild(driveToken, name, "", deps)) || createFolder(driveToken, name, undefined, deps);
 }
 
 /** @param {string} driveToken @param {string} name @param {string} parentId @param {WorkerDeps} [deps] */

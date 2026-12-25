@@ -8,7 +8,7 @@ import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 import { appendAuditLogServer } from "./05-admin-users.js";
 import { getVietnamDateParts } from "./07-cron-eod.js";
 import { buildDriveAuthUrl, driveClient, drivePath, ensureRootFolder, exchangeDriveCode, getDriveEmail, loadDriveState, patchDriveState, revokeDriveToken } from "./18-google-drive.js";
-import { driveErrorText, driveRootName, runDriveJobs, saveDayReport, saveNightBackup } from "./18b-cron-drive.js";
+import { DRIVE_MORNING_FROM_HOUR_VN, driveErrorText, driveRootName, runDriveJobs, saveDayReport, saveNightBackup } from "./18b-cron-drive.js";
 
 export const DRIVE_CALLBACK_PATH = "/api/drive/callback";
 const STATE_TTL_MS = 15 * 60 * 1000;
@@ -55,7 +55,9 @@ export async function handleDriveAdmin(request, env, deps) {
     const vn = getVietnamDateParts(nowMs);
     state.reportSig = undefined; // bấm tay thì luôn ghi lại file, kể cả khi số chưa đổi
     state.lastBackup = "";
-    const res = await runDriveJobs(ctx, [() => saveDayReport(ctx, vn), () => saveNightBackup(ctx, vn)]);
+    // Trước 05:00 bản sao lưu đêm nay có thể chưa có: lấy bản đêm trước, bản mới sẽ tự chép lúc 05:00.
+    const backupVn = vn.hour < DRIVE_MORNING_FROM_HOUR_VN ? getVietnamDateParts(nowMs - 86400000) : vn;
+    const res = await runDriveJobs(ctx, [() => saveDayReport(ctx, vn), () => saveNightBackup(ctx, backupVn)]);
     const fresh = await loadDriveState(env, accessToken, storeId, deps);
     return jsonResponse({ ...publicStatus(env, fresh), jobs: res.jobs, redirectUri }, 200, request, env);
   }

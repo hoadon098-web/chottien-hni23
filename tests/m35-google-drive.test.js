@@ -86,15 +86,17 @@ function makeWorld(store = {}, drive = {}) {
     if (u.pathname.startsWith("/upload/")) { const key = `?s=${w.n}`; w.sessions.set(key, { id: id || `f${w.n}`, meta: JSON.parse(body) }); w.n++; return J({}, 200, { Location: `https://www.googleapis.com/session${key}` }); }
     if (id) return w.files.has(id) ? J({ id, trashed: !!w.files.get(id).trashed }) : J({}, 404);
     if (m === "POST") { const f = `d${w.n++}`; w.files.set(f, { parents: [], ...JSON.parse(body) }); return J({ id: f }); }
-    const [, name, parent] = /^name = '(.*)' and '(.*)' in parents and trashed = false$/.exec(u.searchParams.get("q"));
-    return J({ files: [...w.files].filter(([, f]) => f.name === name && f.parents.includes(parent) && !f.trashed).map(([k]) => ({ id: k })) });
+    const [, name, parent] = /^name = '(.*)' and (?:'(.*)' in parents|mimeType = '.*folder') and trashed = false$/.exec(u.searchParams.get("q"));
+    // w.lag: Drive thật có lúc chưa tìm thấy ngay file / thư mục vừa tạo trong cùng lượt chạy.
+    const hidden = (k) => w.lag && Number(k.replace(/\D/g, "")) >= w.seen;
+    return J({ files: [...w.files].filter(([k, f]) => f.name === name && (parent ? f.parents.includes(parent) : f.mimeType === FOLDER) && !f.trashed && !hidden(k)).map(([k]) => ({ id: k })) });
   };
   w.bucket = { objs: new Map(), async head(k) { return this.objs.has(k) ? { key: k } : null; }, async get(k) { const v = this.objs.get(k); return v ? { arrayBuffer: async () => v.slice().buffer } : null; }, async put(k, v) { this.objs.set(k, v); }, async list() { return { objects: [...this.objs.keys()].map(key => ({ key, size: 1 })) }; }, async delete() {} };
   w.env = { FIREBASE_PROJECT_ID: "t", FIREBASE_DB_URL: "https://t.firebaseio.com", FIREBASE_CLIENT_EMAIL: "a@b.c", FIREBASE_PRIVATE_KEY: pem, CRON_EOD_STORE_IDS: "HNI23", GOOGLE_DRIVE_CLIENT_ID: "CID", GOOGLE_DRIVE_CLIENT_SECRET: "CSEC", BACKUP_BUCKET: w.bucket };
   const deps = { fetch: w.fetch, now: () => w.now };
-  w.cron = (hm, date) => { w.now = vnMs(hm, date); return gw.runScheduledDrive(null, w.env, deps); };
+  w.cron = (hm, date) => { w.now = vnMs(hm, date); w.seen = w.n; return gw.runScheduledDrive(null, w.env, deps); };
   w.backup = (date) => { w.now = vnMs("03:00", date); return gw.runScheduledBackup(null, w.env, deps); };
-  w.api = async (action, uid = "ad") => { const r = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/drive", { method: "POST", headers: { Authorization: `Bearer ${jwt(uid)}` }, body: JSON.stringify({ storeId: "HNI23", action }) }), w.env, null, deps); return { status: r.status, body: await r.json() }; };
+  w.api = async (action, uid = "ad") => { w.seen = w.n; const r = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/drive", { method: "POST", headers: { Authorization: `Bearer ${jwt(uid)}` }, body: JSON.stringify({ storeId: "HNI23", action }) }), w.env, null, deps); return { status: r.status, body: await r.json() }; };
   w.callback = async (q) => { const r = await gw.handleGatewayRequest(new Request(`${CB}?${new URLSearchParams(q)}`), w.env, null, deps); return { status: r.status, text: await r.text() }; };
   w.paths = () => [...w.files.values()].filter(f => f.data).map(f => { let s = f.name, p = f.parents[0]; while (p) { s = `${w.files.get(p).name}/${s}`; p = w.files.get(p).parents[0]; } return s; });
   w.file = (re) => [...w.files.values()].find(f => f.data && re.test(f.name)).data;
@@ -102,12 +104,12 @@ function makeWorld(store = {}, drive = {}) {
 }
 test.beforeEach(() => gw.clearTokenCacheForTest());
 
-test("23:15 lưu báo cáo Excel vào thư mục tháng; số không đổi thì không ghi lại; sáng sau số đổi thì thay đúng file cũ", async () => {
+test("23:15 lưu báo cáo Excel vào thư mục Tháng/Ngày; số không đổi thì không ghi lại; sáng sau số đổi thì thay đúng file cũ", async () => {
   const w = makeWorld();
   assert.equal((await w.cron("23:00")).skipped, "OUTSIDE_WINDOW");
   const r = await w.cron("23:15");
   assert.equal(r.ok, true);
-  assert.deepEqual(w.paths(), ["Chot tien HNI23/2026-12/Bao cao cuoi ngay/HNI23_BaoCao_2026-12-25.xlsx"]);
+  assert.deepEqual(w.paths(), ["Chot tien HNI23/2026-12/2026-12-25/HNI23_BaoCao_2026-12-25.xlsx"]);
   const x = unzip(w.file(/xlsx$/));
   assert.match(x["xl/workbook.xml"], /Tổng kết.*Chi tiết.*Doanh thu &amp; thẻ.*Tiền mặt/);
   const s1 = x["xl/worksheets/sheet1.xml"];
@@ -198,16 +200,24 @@ test("05:00 chép bản sao lưu đêm thành .zip: đủ số từng tháng, b�
   await w.backup("2026-12-26");
   const r = await w.cron("05:00", "2026-12-26");
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.ok(w.paths().includes("Chot tien HNI23/2026-12/Sao luu du lieu/HNI23_SaoLuu_2026-12-26.zip"));
+  assert.ok(w.paths().includes("Chot tien HNI23/2026-12/2026-12-25/HNI23_SaoLuu_2026-12-25.zip"));
   const z = unzip(w.file(/zip$/));
   assert.deepEqual(JSON.parse(z["months/2026-12.json"]).data, w.db.stores.HNI23.months["2026-12"]);
   assert.equal(JSON.parse(z["manifest.json"]).data.roles.ad, "region");
   assert.ok(!JSON.stringify(z).includes("BOT-BI-MAT"));
   assert.ok(!JSON.stringify(z).includes("refreshToken"));
-  assert.ok(w.paths().includes("Chot tien HNI23/2026-12/Sao luu du lieu/HNI23_DuLieuChotTien_2026-12-26.json"));
-  assert.equal(w.paths().filter(p => /Sao luu/.test(p)).length, 2);
+  assert.ok(w.paths().includes("Chot tien HNI23/2026-12/2026-12-25/HNI23_DuLieuChotTien_2026-12-25.json"));
+  assert.equal(w.paths().filter(p => p.startsWith("Chot tien HNI23/2026-12/2026-12-25/")).length, 3);
   assert.equal((await w.cron("06:00", "2026-12-26")).processed[0].jobs[1].skipped, "ALREADY_SAVED");
   assert.equal((await w.cron("06:15", "2026-12-26")).skipped, "OUTSIDE_WINDOW");
+});
+
+test("Sao lưu sáng mùng 1 nằm trong thư mục ngày cuối của tháng trước, năm trước", async () => {
+  const w = makeWorld();
+  await w.backup("2027-01-01");
+  assert.equal((await w.cron("05:00", "2027-01-01")).ok, true);
+  assert.ok(w.paths().includes("Chot tien HNI23/2026-12/2026-12-31/HNI23_SaoLuu_2026-12-31.zip"), w.paths().join());
+  assert.ok(w.paths().every(p => p.includes("/2026-12/2026-12-31/")));
 });
 
 test("File dữ liệu chốt tiền: nạp lại bằng nút Khôi phục của app ra đúng số, khoản thẻ chờ duyệt không bị cộng 2 lần", async () => {
@@ -265,6 +275,49 @@ test("Thư mục gốc bị xóa trên Drive thì tạo lại; đổi tên thì 
   await w.cron("23:30");
   assert.notEqual(w.db.gatewayDrive.HNI23.folderId, "root0");
   assert.match(w.paths()[1], /^Chot tien HNI23\//);
+});
+
+test("Drive tìm chậm, chưa thấy thư mục vừa tạo: vẫn chỉ có 1 thư mục tháng và 1 thư mục ngày", async () => {
+  const w = makeWorld();
+  w.lag = true;
+  await w.backup("2026-12-26");
+  assert.equal((await w.cron("05:00", "2026-12-26")).ok, true);
+  const names = [...w.files.values()].filter(f => f.mimeType === FOLDER).map(f => f.name);
+  assert.deepEqual(names, ["Chot tien HNI23", "2026-12", "2026-12-25"]);
+  assert.equal(w.paths().length, 3);
+});
+
+test("Bấm Lưu ngay lúc nửa đêm khi chưa có bản sao lưu của đêm nay: lấy bản đêm trước, không báo lỗi oan; 05:00 vẫn chép bản mới", async () => {
+  const w = makeWorld();
+  await w.backup("2026-12-25");
+  w.now = vnMs("00:30", "2026-12-26");
+  const r = await w.api("run");
+  assert.equal(r.body.lastError, "");
+  assert.ok(w.paths().includes("Chot tien HNI23/2026-12/2026-12-24/HNI23_SaoLuu_2026-12-24.zip"), w.paths().join());
+  await w.backup("2026-12-26");
+  await w.cron("05:00", "2026-12-26");
+  assert.ok(w.paths().includes("Chot tien HNI23/2026-12/2026-12-25/HNI23_SaoLuu_2026-12-25.zip"));
+});
+
+test("Cả sáng không chép được bản sao lưu: tối thử lại, chưa được thì lỗi vẫn hiện trong app", async () => {
+  const w = makeWorld();
+  await w.backup("2026-12-25");
+  w.fail = "storageQuotaExceeded";
+  await w.cron("11:00", "2026-12-25");
+  await w.cron("23:15", "2026-12-25");
+  assert.match(w.db.gatewayDrive.HNI23.lastError, /hết dung lượng/);
+  w.fail = null;
+  assert.equal((await w.cron("23:30", "2026-12-25")).ok, true);
+  assert.equal(w.db.gatewayDrive.HNI23.lastBackup, "2026-12-25");
+  assert.equal(w.db.gatewayDrive.HNI23.lastError, undefined);
+});
+
+test("Ngắt kết nối rồi kết nối lại: dùng tiếp thư mục cũ, không tạo thư mục gốc thứ hai", async () => {
+  const w = makeWorld();
+  await w.api("disconnect");
+  const state = new URL((await w.api("connect")).body.authUrl).searchParams.get("state");
+  assert.equal((await w.callback({ code: "c", state })).status, 200);
+  assert.equal(w.db.gatewayDrive.HNI23.folderId, "root0");
 });
 
 test("Kết nối: chỉ Admin, link dùng 1 lần, không lộ mã quyền cho app", async () => {
