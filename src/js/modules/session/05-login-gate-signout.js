@@ -1,3 +1,4 @@
+import { renderDriveDayBanner } from "../notify/09e-drive-day-update.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { swallow } from "../core/diag.js";
@@ -90,7 +91,7 @@ export function renderAuthorizedAppView() {
   emitSignal("cloudStatus");
   setAppRenderedOnce(true);
   ensureStaffIdentityVerifiedOnView();
-  try { renderMonthBackupBanner(); } catch (e) { swallow(e, "05-login-gate-signout:195"); }
+  try { renderMonthBackupBanner(); renderDriveDayBanner(); } catch (e) { swallow(e, "05-login-gate-signout:195"); }
 }
 
 /**

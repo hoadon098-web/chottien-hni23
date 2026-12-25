@@ -96,7 +96,7 @@ function makeWorld(store = {}, drive = {}) {
   const deps = { fetch: w.fetch, now: () => w.now };
   w.cron = (hm, date) => { w.now = vnMs(hm, date); w.seen = w.n; return gw.runScheduledDrive(null, w.env, deps); };
   w.backup = (date) => { w.now = vnMs("03:00", date); return gw.runScheduledBackup(null, w.env, deps); };
-  w.api = async (action, uid = "ad") => { w.seen = w.n; const r = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/drive", { method: "POST", headers: { Authorization: `Bearer ${jwt(uid)}` }, body: JSON.stringify({ storeId: "HNI23", action }) }), w.env, null, deps); return { status: r.status, body: await r.json() }; };
+  w.api = async (action, uid = "ad", extra = {}) => { w.seen = w.n; const r = await gw.handleGatewayRequest(new Request("https://gw.example/api/admin/drive", { method: "POST", headers: { Authorization: `Bearer ${jwt(uid)}` }, body: JSON.stringify({ storeId: "HNI23", action, ...extra }) }), w.env, null, deps); return { status: r.status, body: await r.json() }; };
   w.callback = async (q) => { const r = await gw.handleGatewayRequest(new Request(`${CB}?${new URLSearchParams(q)}`), w.env, null, deps); return { status: r.status, text: await r.text() }; };
   w.paths = () => [...w.files.values()].filter(f => f.data).map(f => { let s = f.name, p = f.parents[0]; while (p) { s = `${w.files.get(p).name}/${s}`; p = w.files.get(p).parents[0]; } return s; });
   w.file = (re) => [...w.files.values()].find(f => f.data && re.test(f.name)).data;
@@ -368,6 +368,91 @@ test("Chưa cài mã ứng dụng Google hoặc chưa kết nối thì Cron bỏ
   delete w.env.GOOGLE_DRIVE_CLIENT_ID;
   assert.equal((await w.cron("23:15")).skipped, "DRIVE_NOT_CONFIGURED");
   assert.equal((await w.api("connect")).body.error, "DRIVE_NOT_CONFIGURED");
+});
+
+test("Sửa ngày cũ: Gateway báo đúng ngày nào khác file trên Drive và ghi lại đúng file đó", async () => {
+  const w = makeWorld();
+  await w.cron("23:15");
+  w.db.stores.HNI23.months["2026-12"].days[26] = day({ note: "26" });
+  await w.cron("23:15", "2026-12-26");
+  w.now = vnMs("14:00", "2026-12-28");
+  const ask = async (dateKey, action = "checkDay", uid = "ql") => (await w.api(action, uid, { dateKey })).body;
+  assert.equal((await ask("2026-12-25")).stale, false, "chưa sửa thì không hỏi");
+  w.db.stores.HNI23.months["2026-12"].days[25] = day({ vals: { erp: [7000000] } });
+  assert.equal((await ask("2026-12-25")).stale, true);
+  assert.equal((await ask("2026-12-26")).stale, false);
+  assert.equal((await ask("2026-12-20")).stale, false, "ngày chưa từng lưu lên Drive");
+  assert.equal((await ask("2026-12-25", "saveDay")).ok, true);
+  assert.equal((await ask("2026-12-25")).stale, false);
+  assert.deepEqual(w.paths(), ["Chot tien HNI23/2026-12/2026-12-25/HNI23_BaoCao_2026-12-25.xlsx", "Chot tien HNI23/2026-12/2026-12-26/HNI23_BaoCao_2026-12-26.xlsx"]);
+  assert.match(unzip(w.file(/25\.xlsx$/))["xl/worksheets/sheet1.xml"], /<v>7000000<\/v>/);
+  assert.equal(w.db.gatewayDrive.HNI23.lastReport, "2026-12-26", "ngày mới nhất không bị lùi lại");
+  for (const bad of ["2026-02-30", "2026-12-29", "../x", ""]) assert.equal((await ask(bad)).error, "BAD_DATE");
+  w.fail = "storageQuotaExceeded";
+  w.db.stores.HNI23.months["2026-12"].days[25] = day({ note: "lại sửa" });
+  assert.match((await ask("2026-12-25", "saveDay")).message, /hết dung lượng/);
+  assert.equal((await ask("2026-12-25")).stale, true, "ghi lỗi thì vẫn còn báo khác");
+  w.fail = null;
+  // Kết nối lại cùng tài khoản: vẫn nhớ các báo cáo đã lưu. Quản lý không dùng được các lệnh khác; nhân viên không dùng được lệnh nào.
+  await w.callback({ code: "c", state: new URL((await w.api("connect")).body.authUrl).searchParams.get("state") });
+  assert.equal((await ask("2026-12-25")).stale, true);
+  assert.equal((await w.api("run", "ql")).status, 403);
+  w.db.stores.HNI23.roles.nv = "staff";
+  assert.equal((await w.api("saveDay", "nv", { dateKey: "2026-12-25" })).status, 403);
+});
+
+test("Dải nhắc cập nhật Drive: sửa xong ngày cũ mới hỏi 1 lần, chỉ khi số khác file; Để sau thì ẩn", async () => {
+  const { sb, ev, set, wait } = kit;
+  kit.login("manager");
+  ev('saveGatewayPublicConfigLocal({ gatewayUrl: "https://gw.example" })');
+  const at = (hm, date) => ev(`oldDaysFromHint(["2026-12/day/9", "2026-12/day/11", "2026-12/day/12", "2026-12/meta", "all"], ${vnMs(hm, date)}).join()`);
+  assert.equal(at("14:00", "2026-12-12"), "2026-12-09,2026-12-11");
+  assert.equal(at("08:00", "2026-12-12"), "2026-12-09", "hôm qua còn được tự cập nhật buổi sáng");
+  const bar = kit.$("driveDayBanner"), pending = () => JSON.parse(sb.localStorage.getItem("hni23_drive_day_pending_v1") || "[]");
+  let stale = true, calls = [], fail = null;
+  const gw2 = async (p, m, b) => { calls.push(`${b.action} ${b.dateKey}`); if (fail) throw fail; return b.action === "checkDay" ? { ok: true, stale } : { ok: true }; };
+  const edit = async (d) => { sb.saveDB(d); await wait(5); ev("cloudPendingDirtyKeys.clear(); clearTimeout(driveDayTimer); setDriveDayTimer(null)"); };
+  await kit.stub({ callHniCloudGateway: gw2 }, async () => {
+    const td = ev("vnDateParts(Date.now())");
+    await edit(`${td.mk}/day/${td.day}`);
+    assert.deepEqual(pending(), [], "sửa hôm nay thì không hỏi");
+    await edit("2026-11/day/5");
+    await edit("2026-11/day/5");
+    assert.deepEqual(pending(), ["2026-11-05"]);
+    assert.equal(calls.length, 0, "chưa sửa xong thì chưa hỏi");
+    await sb.checkDriveDays();
+    assert.equal(bar.style.display, "flex");
+    assert.match(kit.text("driveDayBannerText"), /05\/11\/2026.*đã đổi/);
+    sb.snoozeDriveDayBanner();
+    assert.equal(bar.style.display, "none");
+    assert.deepEqual(pending(), ["2026-11-05"], "Để sau: lần mở app sau hỏi lại");
+    await sb.checkDriveDays();
+    fail = new Error("mạng lỗi");
+    await sb.updateDriveDaysFromBanner();
+    assert.ok(kit.said("mạng lỗi", "toast"));
+    assert.equal(bar.style.display, "flex", "lỗi thì vẫn còn nút để bấm lại");
+    fail = null;
+    await sb.updateDriveDaysFromBanner();
+    assert.ok(kit.said("Đã cập nhật báo cáo ngày 05/11/2026", "toast"));
+    assert.equal(bar.style.display, "none");
+    assert.deepEqual(pending(), []);
+    stale = false;
+    await edit("2026-11/day/6");
+    await sb.checkDriveDays();
+    assert.equal(bar.style.display, "none", "số vẫn khớp file thì không hỏi");
+    assert.deepEqual(pending(), []);
+    // Số chưa lên Cloud thì chưa kiểm vội.
+    calls = [];
+    await edit("2026-11/day/7");
+    ev('cloudPendingDirtyKeys.add("2026-11/day/7")');
+    await sb.checkDriveDays();
+    assert.equal(calls.length, 0);
+    ev("cloudPendingDirtyKeys.clear(); clearTimeout(driveDayTimer); setDriveDayTimer(null)");
+    kit.login("staff");
+    await edit("2026-11/day/8");
+    assert.deepEqual(pending(), ["2026-11-07"], "máy nhân viên không hỏi");
+  });
+  set("cloudUser", null);
 });
 
 test("Thẻ Google Drive trong app: mỗi nút hiện đúng trạng thái, Quản lý không dùng được", async () => {

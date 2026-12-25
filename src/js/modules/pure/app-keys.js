@@ -111,6 +111,8 @@ export const MONTH_BACKUP_LOG_KEY = "hni23_month_backup_log_v1";      // { "2026
 
 export const MONTH_BACKUP_SNOOZE_KEY = "hni23_month_backup_snooze_v1"; // "YYYY-MM-DD" đã bấm "Để mai nhắc"
 
+export const DRIVE_DAY_PENDING_KEY = "hni23_drive_day_pending_v1";      // ["2026-12-20"] ngày cũ vừa sửa, chờ so với file trên Drive
+
 export const CLOUD_USAGE_KEY = "hni23_cloud_usage_v1";                 // { months: { mk: bytes }, monthKeys: [...], keysTs }
 
 export const AUTO_PRUNE_PREF_KEY = "hni23_auto_prune_old_months_v1";   // "1" = tự động nén báo cáo thô tháng >3 tháng đã sao lưu
