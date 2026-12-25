@@ -1,5 +1,5 @@
 // Phần 2 của 04-data-mutations.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { emitSignal } from "../core/signals.js";
+import { emitSignal, onSignal } from "../core/signals.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
@@ -11,14 +11,20 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { cloudUser } from "../state/session.js";
+import { isDayLockPending, isDaySyncedForLock, readPendingDayLocks, setPendingDayLock } from "../core/pending-day-locks.js";
+import { isStaffCloudAccount } from "../core/session-role.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
-import { blockIfStaffCloudAccount, isRegionManager } from "../core/manager-guard.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isRegionManager } from "../core/manager-guard.js";
 import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, openPreLockGuardModal } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge } from "../core/merge-split.js";
+import { queueDayLock } from "../core/queue-day-lock.js";
 import { dropStaleMgrReceipt } from "../core/staff-day-status.js";
+
+/** @type {{ id: ReturnType<typeof setTimeout> | 0 }} */
+const lockWatch = { id: 0 };
 
 /** @param {number} dayNum */
 export function confirmPreLockAndLockDay(dayNum) {
@@ -48,6 +54,12 @@ export function toggleDayLock(day, opts) {
   /** @type {HniDayLockOpts} */
   const o = (opts && typeof opts === "object") ? opts : {};
 
+  if (!wasLocked && !opts && isDayLockPending(targetMk, dayN)) {
+    setPendingDayLock(targetMk, dayN, null);
+    emitSignal("render");
+    showQuickToast(`Đã bỏ chờ khóa Ngày ${dayN}`);
+    return;
+  }
   if (!wasLocked && !o.skipPreLockGuard) {
     const pre = buildPreLockChecklist(dayN);
     if (!pre.allClear) {
@@ -97,9 +109,35 @@ export function toggleDayLock(day, opts) {
       }
     }
     requireStaffPwForCloud(`Mở khóa chỉnh sửa Ngày ${dayN}/${currentMonth} đã chốt sổ`, () => { if (doToggle()) { try { auditLog("Mở khóa ngày đã chốt sổ", `Ngày ${dayN}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "04-data-mutations:533"); } } });
+  } else if (!isDaySyncedForLock(targetMk, dayN)) {
+    queueDayLock(dayN, o);
+    emitSignal("render");
   } else {
+    setPendingDayLock(targetMk, dayN, null);
     doToggle();
   }
+}
+
+// V27.0: thử khóa các ngày đang chờ (chỉ tháng đang mở): Cloud đã nhận hết số và máy đã có đủ bản Cloud thì khóa thật.
+export function runPendingDayLocks() {
+  if (managerPreviewStaffMode || isStaffCloudAccount() || !hasFullManagerPrivilege()) return;
+  const mk = getMonthKey();
+  for (const [key, it] of Object.entries(readPendingDayLocks())) {
+    const dayN = Number(key.split("/")[1]);
+    if (!key.startsWith(`${mk}/`) || !isDaySyncedForLock(mk, dayN)) continue;
+    setPendingDayLock(mk, dayN, null);
+    if (!ensureMonth()?.days?.[dayN]?.locked) toggleDayLock(dayN, { ...it.opts, skipPreLockGuard: true });
+  }
+}
+onSignal("dayLockQueued", () => watchPendingDayLocks(40));
+/** @param {number} left số lần thử còn lại (mỗi lần cách 0,5 giây); hết thì nhịp 20 giây của app thử tiếp */
+function watchPendingDayLocks(left) {
+  if (lockWatch.id) clearTimeout(lockWatch.id);
+  lockWatch.id = left > 0 ? setTimeout(() => {
+    lockWatch.id = 0;
+    runPendingDayLocks();
+    if (Object.keys(readPendingDayLocks()).length) watchPendingDayLocks(left - 1);
+  }, 500) : 0;
 }
 // nút kiểm tra trước khóa sổ trên thanh ngày (inspectOnly = ngày đã khóa, chỉ xem).
 /** @param {number} dayNum @param {boolean} inspectOnly */

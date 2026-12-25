@@ -11,7 +11,7 @@ import { countUnsyncedDaysThisMonth } from "../core/staff-pending.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
-import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CLOUD_VERIFIED_UID_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, HNI_GATEWAY_PUBLIC_KEY, LOCAL_STORAGE_META_KEY, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, REPORT_LOCK_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
+import { AUTH_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY, CLOUD_VERIFIED_UID_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, HNI_GATEWAY_PUBLIC_KEY, LOCAL_STORAGE_META_KEY, PENDING_DAY_LOCKS_KEY, PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, REPORT_LOCK_STORAGE_KEY, SNAPSHOT_TS_KEY, STAFF_AUTH_STORAGE_KEY, STORAGE_KEY } from "../pure/app-keys.js";
 import { cloudInFlightKeys, cloudPushInFlight, cloudPushNeedsRetry, fbAuth, fbDb } from "../state/cloud-sync.js";
 import { cloudAuthAttemptSeq, cloudUser, managerActAsStaffSlot, managerPreviewStaffMode, previewSavedRealDbJson, previewSavedRedoStack, previewSavedUndoStack, setCloudAccountLocked, setCloudAuthAttemptSeq, setCloudReadDenied, setCloudServerRole, setCloudServerRoleChecked, setCloudStaffPinnedSlot, setCloudStaffPinnedSlotKnown, setCloudUser, setManagerActAsStaffSlot, setManagerPreviewStaffMode, setNoRoleWarned, setPreviewDeferredCloudPull, setPreviewSavedNav, setPreviewSavedRealDbJson, setPreviewSavedRedoStack, setPreviewSavedUndoStack } from "../state/session.js";
 import { cloudPendingDirtyKeys, setDb } from "../state/core.js";
@@ -55,7 +55,7 @@ export function clearWebBrowserCacheOnSignOut() {
       STORAGE_KEY, SNAPSHOT_TS_KEY, AUTH_STORAGE_KEY, STAFF_AUTH_STORAGE_KEY,
       REPORT_LOCK_STORAGE_KEY, CUSTOM_DEPOSITORS_STORAGE_KEY, CLOUD_ROLES_STORAGE_KEY,
       "hni23_cloud_conflict_backups_v1", "hni23_meta_pseudo_base_v1", "hni23_staff_pending_slots_v1",
-      "hni23_toroi_presets_v1", "hni23_cloud_usage_v1", "hni23_mgr_self_replock_v1",
+      "hni23_toroi_presets_v1", "hni23_cloud_usage_v1", "hni23_mgr_self_replock_v1", PENDING_DAY_LOCKS_KEY,
       PENDING_MONTH_RESETS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY, PENDING_DIRTY_META_MONTHS_KEY, CLOUD_VERIFIED_UID_KEY
     ].forEach(k => lsRemove(k));
     lsKeys().forEach(k => {

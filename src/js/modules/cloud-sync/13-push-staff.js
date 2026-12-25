@@ -12,6 +12,7 @@ import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY, STAFF_PENDING_SLOTS_KEY } from "../pure/app-keys.js";
 import { clampMoneyInt, createEmptyDay, isValidDayKey } from "../pure/data-sanitize.js";
+import { hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { mergeSharedDaySliceThreeWay } from "../pure/sync-merge-slices.js";
 import { extractSharedDaySlice, pickCkTaken, sharedPayloadBody } from "../pure/sync-slot-projection.js";
@@ -401,8 +402,8 @@ export function applyRemoteDayRemoval(mk, dk, skipPersist) {
   const baseBefore = cloudLastSyncedMap[dKey];
   if (localHas) {
     try {
-      const curStr = JSON.stringify(extractDayForCloud(m.days[dk]));
-      if (!baseBefore || curStr !== baseBefore) saveCloudConflictBackup(mk, dk, m.days[dk], "Ngày đã bị XÓA trên Cloud bởi máy khác trong khi máy này còn số liệu chưa đồng bộ");
+      // Ngày chỉ có dấu khóa / nhật ký tự khóa thì không có số nào để mất.
+      if (hasManagerBusinessDayDiff(m.days[dk], baseBefore ? JSON.parse(baseBefore) : createEmptyDay(), false)) saveCloudConflictBackup(mk, dk, m.days[dk], "Ngày đã bị XÓA trên Cloud bởi máy khác trong khi máy này còn số liệu chưa đồng bộ");
     } catch (e) { swallow(e, "01-cloud-config-core:353"); }
   }
   clearCloudDayCaches(mk, dk);

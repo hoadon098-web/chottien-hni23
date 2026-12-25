@@ -418,11 +418,12 @@ test("M5-FAB-1: 03-confirm-receipt-fab.js covers staffConfirmFab, diff reason mo
     // First click arms button (because Toán is unconfirmed), second click commits & locks day
     await sb.commitMgrReceiptFromModal(td);
     assert.equal(sb.document.getElementById("btnRcCommit").dataset.armed, "1");
+    sb.$eval(`cloudConnected = true; cloudPendingDirtyKeys.clear();`); // V27.0: số đã gửi hết thì nhận tiền là khóa ngay
     await sb.commitMgrReceiptFromModal(td);
     assert.equal(sb.$eval(`ensureMonth().days[${td}].locked`), true);
     assert.ok(sb.$eval(`ensureMonth().days[${td}].mgrReceipt?.ts > 0`));
 
-    sb.$eval(`cloudUser = null; cloudServerRole = null;`);
+    sb.$eval(`cloudConnected = false; cloudUser = null; cloudServerRole = null;`);
   });
 });
 

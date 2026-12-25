@@ -10,6 +10,7 @@ import { swallow } from "../core/diag.js";
 import { isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffAccountWithoutSlot, isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { showQuickToast } from "../core/ui-toast.js";
+import { runPendingDayLocks } from "../data-mutations/04-data-mutations-p2.js";
 import { autoLockDaysAfterCutoff } from "../data-mutations/04b-day-lock-auto.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
 import { STAFF_IDLE_END_MS, STAFF_SESSION_ERP_KEY } from "../pure/app-keys.js";
@@ -206,7 +207,7 @@ export function installStaffSessionGuards() {
       jumpStaffToNewDay();
       if (!isStaffCloudAccount()) {
         lastCutoffState = "";
-        if (hasFullManagerPrivilege()) autoLockDaysAfterCutoff();
+        if (hasFullManagerPrivilege()) { runPendingDayLocks(); autoLockDaysAfterCutoff(); }
         return;
       }
       const vn = new Date(Date.now() + (cloudUser ? (Number(cloudServerTimeOffsetMs) || 0) : 0) + 7 * 3600000);

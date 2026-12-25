@@ -43,7 +43,7 @@ TZ=Asia/Ho_Chi_Minh node --test tests/*.test.js
 # 2. Kiểm tra công cụ phát hành Python (đọc ghi chú từ README.md / CHANGELOG.md, kiểm tra đồng bộ phiên bản)
 python3 -m unittest discover -s tests/scripts -v
 python3 scripts/release_tools.py check-version
-python3 scripts/release_tools.py release-notes --version V26.5
+python3 scripts/release_tools.py release-notes --version V27.0
 
 # 3. Kiểm tra tĩnh, kiến trúc (luật A–K), CSS guard, kiểu dữ liệu (TypeScript/JSDoc) & độ phủ unit test
 (cd tools/lint && node lint.mjs && node architecture.mjs && node css-guard.mjs && node typecheck.mjs && node coverage.mjs)
@@ -58,14 +58,14 @@ python3 scripts/pipeline.py --minify --e2e-smoke --package --out-dir dist
 
 `build.py` (cả khi có và không có `--minify`) dùng `esbuild` trong `tools/minify/` để gom module ES (`src/js/modules/`) và Worker (`worker/src/`); riêng `--minify` thu gọn thêm JS nội tuyến (chỉ bỏ khoảng trắng & chú thích, giữ nguyên tên hàm/biến, giảm ~10% dung lượng) dùng cho bản phát hành CI. Khi cần gỡ lỗi theo số dòng, build không có `--minify`.
 
-Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (ví dụ `web_V26.5/`), gồm đúng **14 file PWA** (kèm 3 trang công khai `gioi-thieu.html`, `quyen-rieng-tu.html`, `dieu-khoan.html` từ `src/html/pages/`, Google bắt buộc có khi xin quyền Google Drive):
+Kết quả build mặc định nằm trong thư mục `web_<APP_VERSION>/` (ví dụ `web_V27.0/`), gồm đúng **14 file PWA** (kèm 3 trang công khai `gioi-thieu.html`, `quyen-rieng-tu.html`, `dieu-khoan.html` từ `src/html/pages/`, Google bắt buộc có khi xin quyền Google Drive):
 `index.html`, `app-core.js`, `sw.js`, `hni-fonts.css`, `toroi.b64`, `html2canvas.min.js`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`.
 
 Có thể mở trực tiếp `web_<APP_VERSION>/index.html` trên máy (qua `file://`) hoặc đưa cả thư mục lên Cloudflare Workers Assets / Cloudflare Pages / Netlify Drop / hosting HTTPS.
 
 ## Thứ tự triển khai bản mới không gián đoạn
 
-1. Đưa thư mục `web_<APP_VERSION>/` (VD `web_V26.5/`) lên web/hosting (hoặc chạy pipeline tự động `.github/workflows/ci-deploy.yml`).
+1. Đưa thư mục `web_<APP_VERSION>/` (VD `web_V27.0/`) lên web/hosting (hoặc chạy pipeline tự động `.github/workflows/ci-deploy.yml`).
 2. Rules Firebase được **deploy tự động** bởi job `deploy-firebase` trong `.github/workflows/ci-deploy.yml` mỗi khi push lên `master` có thay đổi `src/firebase.rules.json` / `firebase.json` (cần secret `FIREBASE_SERVICE_ACCOUNT`, xem mục *Tự động deploy Firebase* bên dưới). Cách thủ công: vào **Firebase Console → Realtime Database → Rules**, bấm nút **📋 Copy Rules Firebase** trong app (hoặc copy từ `firebase.rules.json`) rồi dán đè & **Publish** (bổ sung nhánh `notifySecrets`, `notifyQueue`, `notifySent` và `mustChangePw`).
 3. *(Tùy chọn khuyến nghị)* Deploy Gateway (`worker/`, `wrangler deploy` đọc thẳng `worker/src/index.js`) lên Cloudflare Workers theo hướng dẫn `worker/README.md`, sau đó dán URL Worker vào **Cấu hình & Phân quyền → ⚡ Cloud Gateway & Thông báo tự động** để bật tạo/đặt lại MK không cần Console và Cron báo cáo cuối ngày UTC+7.
 

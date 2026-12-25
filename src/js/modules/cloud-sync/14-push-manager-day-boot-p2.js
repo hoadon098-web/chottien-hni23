@@ -4,8 +4,9 @@ import { swallow } from "../core/diag.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
-import { findDayCellConflicts, hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
+import { findDayCellConflicts } from "../pure/sync-conflicts.js";
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
+import { wouldLoseLocalDayEdits } from "../pure/sync-lost-edits.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudSoftForceKeys, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
@@ -157,11 +158,10 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     const lockedRemoteHasPostPrune = !isExplicitPendingPrune && hasPostPruneReportDetails(lockedRemoteObj, prunedAtMs);
     const effectivePruneLocked = isExplicitPendingPrune || (isStalePrunedLocal && !lockedRemoteHasPostPrune);
     let baseObjForDiff = null;
-    if (effectivePruneLocked && item.baseStr) {
+    if (item.baseStr) {
       try { baseObjForDiff = JSON.parse(item.baseStr); } catch (e) { swallow(e, "14-push-manager-day-boot:161"); }
     }
-    const localChangedBizVsBase = !effectivePruneLocked || !baseObjForDiff || hasManagerBusinessDayDiff(item.localObj, baseObjForDiff, true);
-    if (localChangedBizVsBase && hasManagerBusinessDayDiff(item.localObj, lockedRemoteObj, effectivePruneLocked)) {
+    if (wouldLoseLocalDayEdits(baseObjForDiff, item.localObj, lockedRemoteObj, effectivePruneLocked)) {
       saveCloudConflictBackup(item.mk, item.dk, item.localObj, "Ngày đã bị máy khác KHÓA SỔ trước khi số liệu trên máy này kịp đồng bộ");
     }
     const remoteLockedClean = extractDayForCloud(lockedRemoteObj);
