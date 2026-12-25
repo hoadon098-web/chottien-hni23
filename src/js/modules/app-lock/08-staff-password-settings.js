@@ -17,7 +17,7 @@ import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
 import { swallow } from "../core/diag.js";
 import { uiAlert } from "../core/ui-dialogs.js";
-import { updateManagerSessionUI } from "../session/07-act-as-staff-p2.js";
+import { updateManagerSessionUI } from "../core/manager-session-ui.js";
 import { verifyStaffPasswordHash } from "./06-staff-password.js";
 
 export function openStaffPwModal() {

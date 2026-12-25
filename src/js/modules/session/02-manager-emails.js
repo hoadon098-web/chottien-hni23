@@ -1,5 +1,4 @@
-// V24.3: danh sách email Quản lý cũ, khóa tên đăng nhập đang chờ đổi mật khẩu và nút "Khóa ngay" của phiên Quản lý.
-import { setHtml } from "../core/safe-html.js";
+// V24.3: khóa tên đăng nhập đang chờ đổi mật khẩu.
 
 
 // ==================== KHÓA TẠM / ĐĂNG XUẤT TỪ XA / MÃ TẠM ====================
@@ -11,19 +10,3 @@ export function readPendingAliasKeyMap() {
     return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
   } catch { return {}; }
 }
-
-// ---------- Nút "Khóa ngay" khi đang mở khóa Quản lý (chế độ không Cloud) ----------
-/** @param {number} minsLeft */
-export function showMgrSessionChip(minsLeft) {
-  let el = document.getElementById("mgrSessionChip");
-  if (!minsLeft) { if (el) el.remove(); return; }
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "mgrSessionChip";
-    el.className = "no-print";
-    setHtml(el, `<span class="msc-txt"></span><button type="button" data-act-click="lockManagerSessionFromChip()">🔒 Khóa ngay</button>`);
-    document.body.appendChild(el);
-  }
-  /** @type {HTMLElement} */ (el.querySelector(".msc-txt")).textContent = `🔓 Đang mở khóa Quản lý (${minsLeft} phút)`;
-}
-

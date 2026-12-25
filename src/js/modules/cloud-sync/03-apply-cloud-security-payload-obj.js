@@ -13,11 +13,9 @@ import { AUTH_STORAGE_KEY, CLOUD_CLIENT_ID, STAFF_AUTH_STORAGE_KEY, TOROI_PRESET
 import { hasOwn } from "../pure/data-sanitize.js";
 import { cloudLastSyncedMap, fbDb, setCloudApplyingRemote, needDb } from "../state/cloud-sync.js";
 import { appRenderedOnce, cloudUser } from "../state/session.js";
-import { saveManagerEmailsList } from "../session/02-roles-login-session.js";
-import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
-import { applyCloudRoleBodyClass } from "../session/07-act-as-staff.js";
+import { saveManagerEmailsList } from "./04-cloud-role-class.js";
+import { applyCloudRoleBodyClass } from "./04-cloud-role-class.js";
 import { setReportRowsLocked } from "../core/edit-guards.js";
-import { lockManagerSessionNow } from "../session/07-lock-manager-session-now.js";
 import { applyGatewayPublicConfigFromCloud } from "../notify/09-gateway-notify.js";
 import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from "./02-firebase-sdk-session.js";
 
@@ -106,12 +104,11 @@ export function applyCloudSecurityPayloadObj(sec, secKey) {
   if (Array.isArray(sec.managerEmails)) saveManagerEmailsList(sec.managerEmails, true);
   applyCloudRoleBodyClass();
   if (isStaffCloudAccount()) {
-    lockManagerSessionNow(true);
     closePwModal();
     closeStaffPwModal();
     closeDepositorManagerModal();
     closeClearDataModal();
     closeChunkModal("export", "closeImportJsonModal", "importJsonModal");
-    if (appRenderedOnce) ensureStaffIdentityVerifiedOnView();
+    emitSignal("staffAccountSeen", appRenderedOnce); // phần đăng nhập khóa quyền Quản lý và hỏi mã NV
   }
 }

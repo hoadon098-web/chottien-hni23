@@ -4,15 +4,16 @@ import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { lockCloudSetupPanel } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { renderCloudSetupLockState } from "../cloud-sync/15-cloud-modal-ui.js";
 import { isRealStaffAccount } from "../core/session-role.js";
-import { emitSignal } from "../core/signals.js";
+import { emitSignal, onSignal } from "../core/signals.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { isStaffProtected } from "../core/staff-protect.js";
 import { MANAGER_SESSION_MS } from "../pure/app-keys.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
 import { managerSessionTick, setManagerSessionTick, setManagerSessionUntil, setMonthSettingsUnlocked } from "../state/session.js";
 import { blockIfStaffCloudAccount, isAuthenticatedCloudManager, isManagerSessionActive } from "../core/manager-guard.js";
-import { updateManagerSessionUI } from "./07-act-as-staff-p2.js";
+import { updateManagerSessionUI } from "../core/manager-session-ui.js";
 import { renderMonthSettingsContent, renderStaffPopupContent } from "../render-views/07b-staff-month-settings.js";
+import { ensureStaffIdentityVerifiedOnView } from "./06-get-staff-edit-block-reason.js";
 import { openStaffPwModal } from "../app-lock/08-staff-password-settings.js";
 
 export function grantManagerSession() {
@@ -86,3 +87,9 @@ export function handleManagerSessionBtnClick() {
     showQuickToast("🔓 Đã mở khóa TẤT CẢ các phần Quản lý trong 15 phút!");
   });
 }
+
+// V25.5: đồng bộ Cloud thấy tài khoản này là Nhân viên -> khóa phiên Quản lý, rồi hỏi mã NV nếu app đã vẽ xong.
+onSignal("staffAccountSeen", (/** @type {boolean} */ rendered) => {
+  lockManagerSessionNow(true);
+  if (rendered) ensureStaffIdentityVerifiedOnView();
+});

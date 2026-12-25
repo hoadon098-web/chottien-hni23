@@ -7,7 +7,7 @@ import { setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { markMonthRecentlyReset, markMonthResetPendingForCloud } from "../cloud-sync/01-has-month-custom-meta.js";
 import { persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
-import { applyCloudProfileFromText } from "../cloud-sync/04-cloud-profile-file-p2.js";
+import { applyCloudProfileFromText } from "../session/08-cloud-profile-login.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
 import { clearCloudMonthStateLocal } from "../cloud-sync/13-push-staff.js";

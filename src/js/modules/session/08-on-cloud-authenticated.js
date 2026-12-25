@@ -10,32 +10,34 @@ import { resetStaffRescueSession, staffRescueItemsFor } from "../core/staff-resc
 import { uiAlert } from "../core/ui-dialogs.js";
 import { maybeAutoPruneOldMonthsOnBoot, refreshCloudMonthKeys, renderMonthBackupBanner } from "../print-export-storage/00-export-core-helpers.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
-import { cloudBootBranchesChecked, cloudLastSyncedMap, cloudMergeHolds, fbAuth, fbDb, setCloudBootBranchesChecked, setCloudServerTimeOffsetMs, setCloudStaffSlotNeedsHydration } from "../state/cloud-sync.js";
+import { cloudBootBranchesChecked, cloudLastSyncedMap, cloudMergeHolds, fbAuth, fbDb } from "../state/cloud-sync.js";
+import { markCloudBootBranchesUnchecked } from "../cloud-sync/05b-reset-on-signout.js";
+import { noteCloudBootFailed, noteCloudBootLoaded, noteServerTimeOffset } from "../cloud-sync/05c-session-doors.js";
 import { cloudAccountLocked, cloudAuthAttemptSeq, cloudManualSignInInProgress, cloudRoleFetchFailed, cloudServerRole, cloudUser, isCloudGateUnlocking, managerPreviewStaffMode, noRoleWarned, setCloudReadDenied, setCloudUser, setNoRoleWarned, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { startAccountWatchers } from "../session/02-retry-cloud-role-fetch-if-needed.js";
-import { checkMustChangePassword, stopAccountWatchers } from "../session/02-roles-login-session.js";
+import { startAccountWatchers } from "./02-retry-cloud-role-fetch-if-needed.js";
+import { checkMustChangePassword, stopAccountWatchers } from "./02-roles-login-session.js";
 import { startActiveDevicesWatcher, startDeviceStatusReporter } from "../admin/03-device-presence.js";
 import { startLateSubmitWatcher } from "../admin/04-late-submits-audit-backup.js";
-import { fetchCloudServerRole } from "../session/05-admin-accounts-roles.js";
+import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
 import { clearStoredCloudVerifiedUid, getCloudUidHelpText, getStoredCloudVerifiedEntry, isCloudOfflineUidVerified, setStoredCloudVerifiedUid, shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { startNotifyQueueWatcher } from "../notify/09-gateway-notify-p2.js";
 import { readPendingPruneMonths, readPendingResetMonths } from "../core/cloud-pending.js";
-import { hasAnyCustomMetaOrDirtyStaff } from "./01-has-month-custom-meta.js";
-import { activateAppCheckOnInstance, enforcePersonalStaffSessionPersistence, isAppCheckEnforced } from "./02-firebase-sdk-session.js";
-import { loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
-import { seedCloudFingerprintsFromLocal } from "./03-persist-cloud-base-map.js";
-import { signOutFirebaseCloud } from "../session/05-login-gate-signout-p2.js";
-import { publishCloudVersionIfNewer } from "./05-app-version-notice.js";
-import { showCloudLoginGate } from "../session/05-login-gate-signout.js";
-import { detachCloudListeners } from "./06-remote-apply.js";
-import { backfillStaffProjectionsIfNeeded } from "./07-staff-projections.js";
-import { flushProjectionRetries } from "./07c-projection-retry.js";
-import { attachCloudConnectionWatchers, attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
-import { applyCloudBranchesToLocal, showCloudNoRoleWarning } from "./10-pull-auth-p2.js";
-import { readCloudBootBranches } from "./10-pull-auth.js";
-import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
-import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { hasAnyCustomMetaOrDirtyStaff } from "../cloud-sync/01-has-month-custom-meta.js";
+import { activateAppCheckOnInstance, enforcePersonalStaffSessionPersistence, isAppCheckEnforced } from "../cloud-sync/02-firebase-sdk-session.js";
+import { loadPersistedCloudBaseMap } from "../cloud-sync/03-conflict-backup.js";
+import { seedCloudFingerprintsFromLocal } from "../cloud-sync/03-persist-cloud-base-map.js";
+import { signOutFirebaseCloud } from "./05-login-gate-signout-p2.js";
+import { publishCloudVersionIfNewer } from "../cloud-sync/05-app-version-notice.js";
+import { showCloudLoginGate } from "./05-login-gate-signout.js";
+import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
+import { backfillStaffProjectionsIfNeeded } from "../cloud-sync/07-staff-projections.js";
+import { flushProjectionRetries } from "../cloud-sync/07c-projection-retry.js";
+import { attachCloudConnectionWatchers, attachCloudRealtimeListeners } from "../cloud-sync/09-realtime-listeners.js";
+import { applyCloudBranchesToLocal, showCloudNoRoleWarning } from "../cloud-sync/10-pull-auth-p2.js";
+import { readCloudBootBranches } from "../cloud-sync/10-pull-auth.js";
+import { setCloudModalMsg } from "../cloud-sync/15-cloud-modal-ui.js";
+import { updateCloudStatusUI } from "../cloud-sync/15-update-cloud-status-ui.js";
 
 // V22.5: máy này còn số tháng hiện tại của ĐÚNG tài khoản + ĐÚNG vai trò vừa được máy chủ xác nhận -> mở app được ngay.
 /**
@@ -83,7 +85,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   const mySeq = cloudAuthAttemptSeq;
   const isStaleAuth = () => (mySeq !== cloudAuthAttemptSeq || !fbDb || !cloudUser);
   setCloudReadDenied(false);
-  setCloudBootBranchesChecked(false);
+  markCloudBootBranchesUnchecked();
   const cfg = getSavedCloudConfig();
   const storeId = getCloudStoreId(cfg);
   if (isAppCheckEnforced(cfg)) {
@@ -94,7 +96,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   }
   const offsetReady = (async () => {
     await Promise.race([
-      fbDb.ref(".info/serverTimeOffset").once("value").then((sn) => { setCloudServerTimeOffsetMs(Number(sn.val()) || 0); }),
+      fbDb.ref(".info/serverTimeOffset").once("value").then((sn) => { noteServerTimeOffset(sn.val()); }),
       new Promise(r => setTimeout(r, 1200))
     ]);
   })().catch(e => { swallow(e, "10-pull-auth:453"); });
@@ -127,19 +129,17 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   try {
     branches = await readCloudBootBranches(storeId);
     if (isStaleAuth()) return { ok: false, aborted: true };
-    setCloudBootBranchesChecked(true);
-    setCloudStaffSlotNeedsHydration(false);
+    noteCloudBootLoaded();
     branchesDenied = !!branches.monthsDenied;
   } catch (bErr) {
     if (isStaleAuth()) return { ok: false, aborted: true };
-    setCloudBootBranchesChecked(false);
     if (/permission_denied/i.test(String(bErr && bErr.message ? bErr.message : bErr || ""))) {
       setCloudReadDenied(true);
-      setCloudBootBranchesChecked(true);
+      noteCloudBootFailed(true);
       branchesDenied = true;
     } else {
       console.warn("readCloudStoreBranches offline/error:", bErr);
-      setCloudStaffSlotNeedsHydration(true);
+      noteCloudBootFailed(false);
       branchesError = bErr;
     }
   }

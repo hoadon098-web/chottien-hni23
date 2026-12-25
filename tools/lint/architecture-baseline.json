@@ -21,9 +21,7 @@
       "admin",
       "app-lock",
       "device-files",
-      "notify",
-      "print-export-storage",
-      "session"
+      "notify"
     ],
     "data-mutations": [
       "approvals"

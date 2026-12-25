@@ -1,9 +1,25 @@
-// Phần 2 của 07-act-as-staff.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { isStaffCloudAccount } from "../core/session-role.js";
-import { isStaffProtected } from "../core/staff-protect.js";
+// V25.5: nút và chip phiên mở khóa Quản lý (tách từ session/, chỉ vẽ giao diện nên để ở tầng nền).
+// Gồm: showMgrSessionChip, updateManagerSessionUI
+import { setHtml } from "./safe-html.js";
+import { isStaffCloudAccount } from "./session-role.js";
+import { isStaffProtected } from "./staff-protect.js";
 import { managerSessionUntil } from "../state/session.js";
-import { showMgrSessionChip } from "./02-manager-emails.js";
-import { isAuthenticatedCloudManager, isManagerSessionActive } from "../core/manager-guard.js";
+import { isAuthenticatedCloudManager, isManagerSessionActive } from "./manager-guard.js";
+
+// ---------- Nút "Khóa ngay" khi đang mở khóa Quản lý (chế độ không Cloud) ----------
+/** @param {number} minsLeft */
+export function showMgrSessionChip(minsLeft) {
+  let el = document.getElementById("mgrSessionChip");
+  if (!minsLeft) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "mgrSessionChip";
+    el.className = "no-print";
+    setHtml(el, `<span class="msc-txt"></span><button type="button" data-act-click="lockManagerSessionFromChip()">🔒 Khóa ngay</button>`);
+    document.body.appendChild(el);
+  }
+  /** @type {HTMLElement} */ (el.querySelector(".msc-txt")).textContent = `🔓 Đang mở khóa Quản lý (${minsLeft} phút)`;
+}
 
 export function updateManagerSessionUI() {
   showMgrSessionChip(0);

@@ -1,5 +1,5 @@
 // Kéo thả file vào trang: báo cáo (màn chính) và file cấu hình / JSON (màn đăng nhập Cloud) — tách từ 08-pwa-boot.js, V18.4.
-import { processCloudProfileFileObject } from "../cloud-sync/04-cloud-profile-file-p2.js";
+import { processCloudProfileFileObject } from "../session/08-cloud-profile-login.js";
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { isDayLocked } from "../core/02-month-day-calc.js";
 import { callChunkFn } from "../core/chunk-loader.js";

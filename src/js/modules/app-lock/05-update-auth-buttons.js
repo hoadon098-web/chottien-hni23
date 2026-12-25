@@ -6,7 +6,7 @@ import { emitSignal } from "../core/signals.js";
 import { AUTH_STORAGE_KEY } from "../pure/app-keys.js";
 import { deriveStretchedHashV2, deriveStretchedHashV3, hashPassword, sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
 import { setCachedAuthConfig } from "../state/app-lock.js";
-import { updateManagerSessionUI } from "../session/07-act-as-staff-p2.js";
+import { updateManagerSessionUI } from "../core/manager-session-ui.js";
 import { generateSecureSalt, getAuthConfig, isDailyPwMode, todayDDMM } from "./05-file-password.js";
 import { hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 import { getStaffAuthConfig } from "../core/staff-protect.js";

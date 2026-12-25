@@ -22,7 +22,7 @@ import { clearSessionLoginPwForAlias, stopAccountWatchers } from "./02-roles-log
 import { stopActiveDevicesWatcher, stopDeviceStatusReporter } from "../admin/03-device-presence.js";
 import { stopLateSubmitWatcher } from "../admin/04-late-submits-audit-backup.js";
 import { lockStaffSelfEditNow } from "./06-staff-code-unlock.js";
-import { applyCloudRoleBodyClass } from "./07-act-as-staff.js";
+import { applyCloudRoleBodyClass } from "../cloud-sync/04-cloud-role-class.js";
 import { renderActAsBanner } from "./07-act-as-staff-mode.js";
 import { lockManagerSessionNow } from "./07-lock-manager-session-now.js";
 import { clearPersistedCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";

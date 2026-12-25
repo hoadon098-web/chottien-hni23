@@ -17,7 +17,7 @@ import { cloudUser, managerPreviewStaffMode, setPreviewSavedRealDbJson } from ".
 import { setDb } from "../state/core.js";
 import { pendingDirHandle, pendingFileHandle, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle } from "../state/device-files.js";
 import { countUnsyncedDaysThisMonth } from "../core/staff-pending.js";
-import { applyCloudRoleBodyClass } from "../session/07-act-as-staff.js";
+import { applyCloudRoleBodyClass } from "../cloud-sync/04-cloud-role-class.js";
 import { autoSwitchToRestoredMonthIfNeeded } from "../core/restored-month.js";
 import { getAuthConfig, invalidateAuthConfigCache } from "../app-lock/05-file-password.js";
 import { lockAppNow } from "../app-lock/05-lock-app-now.js";
