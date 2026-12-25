@@ -3,9 +3,17 @@
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { GATEWAY_VERSION } from "./00-version.js";
 import { unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
+import { hasSingleDayMeaningfulData } from "../../src/js/modules/pure/day-has-data.js";
 import { mergeDayForRestore } from "./07b-cron-merge-day.js";
 
 /** @typedef {Record<string, CloudNodeRaw>} DayNodes */
+
+/** Tháng có số liệu thật hay chỉ là các ngày trống do app tạo sẵn khi mở xem. @param {{ days?: DayNodes, dayStaff?: Record<string, DayNodes>, dayShared?: DayNodes } | null} month */
+export function monthHasData(month) {
+  if (!month) return false;
+  if (Object.values(month.days || {}).some(d => hasSingleDayMeaningfulData(/** @type {HniDay} */ (unwrapRtdbPayload(d))))) return true;
+  return [month.dayStaff, month.dayShared].some(v => Object.values(v || {}).some(Boolean));
+}
 
 /** null = tháng không có ngày nào. @param {string} mk @param {{ meta?: CloudNodeRaw, days?: DayNodes, dayStaff?: Record<string, DayNodes>, dayShared?: DayNodes } | null} month @param {number} savedAt */
 export function buildMonthRestoreJson(mk, month, savedAt) {

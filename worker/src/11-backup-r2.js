@@ -150,6 +150,12 @@ async function checkBackupQuota({ env, bucket, accessToken, storeIds, vn, nowMs,
   return out;
 }
 
+/** @param {string} text */
+export async function sha256Hex(text) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function gzipText(text) {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -226,14 +232,9 @@ export async function runScheduledBackup(event, env, deps) {
           const monthVal = await rtdbRequest(env, accessToken, `stores/${storeId}/months/${encodeURIComponent(mk)}`, null, deps);
           if (monthVal === null || monthVal === undefined) continue;
           const mKey = backupMonthKeyFor(storeId, vn, mk);
-          const mJson = JSON.stringify({
-            __hni23_backup_month: true,
-            storeId,
-            path: `stores/${storeId}/months/${mk}`,
-            monthKey: mk,
-            createdAt: nowIso,
-            data: monthVal
-          });
+          const dataJson = JSON.stringify(monthVal);
+          const head = JSON.stringify({ __hni23_backup_month: true, storeId, path: `stores/${storeId}/months/${mk}`, monthKey: mk, createdAt: nowIso });
+          const mJson = `${head.slice(0, -1)},"data":${dataJson}}`;
           const mGz = await gzipText(mJson);
           await bucket.put(mKey, mGz, {
             httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
@@ -241,7 +242,8 @@ export async function runScheduledBackup(event, env, deps) {
           });
           totalRawBytes += mJson.length;
           totalGzBytes += mGz.length;
-          monthEntries.push({ monthKey: mk, key: mKey, rawBytes: mJson.length, gzBytes: mGz.length });
+          // sig: dấu nội dung tháng, để phần lưu Google Drive (18b) biết tháng nào đã đổi mà không phải mở từng file.
+          monthEntries.push({ monthKey: mk, key: mKey, rawBytes: mJson.length, gzBytes: mGz.length, sig: await sha256Hex(dataJson) });
         }
       }
 

@@ -217,7 +217,84 @@ test("Sao lưu sáng mùng 1 nằm trong thư mục ngày cuối của tháng tr
   await w.backup("2027-01-01");
   assert.equal((await w.cron("05:00", "2027-01-01")).ok, true);
   assert.ok(w.paths().includes("Chot tien HNI23/2026-12/2026-12-31/HNI23_SaoLuu_2026-12-31.zip"), w.paths().join());
-  assert.ok(w.paths().every(p => p.includes("/2026-12/2026-12-31/")));
+  assert.ok(w.paths().every(p => /\/2026-12\/(2026-12-31|Sao luu thang)\//.test(p)));
+});
+
+const JSON_NOV = "Chot tien HNI23/2026-11/Sao luu thang/HNI23_DuLieuChotTien_2026-11.json", JSON_DEC = JSON_NOV.replaceAll("2026-11", "2026-12");
+const monthFiles = (w) => w.paths().filter(p => p.includes("Sao luu thang")).sort();
+const readMonth = (w, mk) => JSON.parse(w.file(new RegExp(`^HNI23_DuLieuChotTien_${mk}\\.json$`)).toString());
+
+test("23:00 ngày cuối tháng lưu file sao lưu JSON của cả tháng; số gửi sau 23:00 vẫn được cập nhật vào file", async () => {
+  const w = makeWorld();
+  const days = w.db.stores.HNI23.months["2026-12"].days;
+  assert.equal((await w.cron("23:00", "2026-12-30")).skipped, "OUTSIDE_WINDOW");
+  assert.equal((await w.cron("22:45", "2026-12-31")).skipped, "OUTSIDE_WINDOW");
+  assert.equal((await w.cron("23:00", "2026-12-31")).ok, true);
+  assert.deepEqual(w.paths(), [JSON_DEC]);
+  assert.equal(readMonth(w, "2026-12").__hni23_month_backup, "2026-12");
+  const last = async (hm, date) => (await w.cron(hm, date)).processed[0].jobs.find(j => /^month/.test(j.job));
+  assert.equal((await last("23:15", "2026-12-31")).skipped, "UNCHANGED");
+  days[31] = day({ note: "gửi 23:20" });
+  assert.equal((await last("23:30", "2026-12-31")).ok, true);
+  assert.equal(readMonth(w, "2026-12").db["2026-12"].days[31].note, "gửi 23:20");
+  // Không đổi gì qua đêm: 05:00 không ghi lại. Có đổi thì ghi lại.
+  await w.backup("2027-01-01");
+  assert.equal((await last("05:00", "2027-01-01")).skipped, "UNCHANGED");
+  days[31] = day({ note: "sửa sáng mùng 1" });
+  await w.backup("2027-01-02");
+  assert.equal((await last("05:00", "2027-01-02")).ok, true);
+  assert.equal(readMonth(w, "2026-12").db["2026-12"].days[31].note, "sửa sáng mùng 1");
+  assert.deepEqual(monthFiles(w), [JSON_DEC]);
+});
+
+test("23:00 ngày cuối tháng Drive lỗi: báo lỗi và lượt sau thử lại", async () => {
+  const w = makeWorld();
+  w.fail = "storageQuotaExceeded";
+  assert.equal((await w.cron("23:00", "2026-12-31")).ok, false);
+  assert.match(w.db.gatewayDrive.HNI23.lastError, /hết dung lượng/);
+  w.fail = null;
+  await w.backup("2026-12-31");
+  await w.cron("23:15", "2026-12-31");
+  assert.deepEqual(monthFiles(w), [JSON_DEC]);
+  assert.equal(w.db.gatewayDrive.HNI23.lastError, undefined);
+});
+
+test("Tháng cũ còn trên Cloud: có 1 file JSON trong thư mục riêng; tháng trống và tháng đang chạy thì chưa lưu; không đè bản đầy đủ bằng bản đã dọn", async () => {
+  const w = makeWorld();
+  const months = w.db.stores.HNI23.months, meta = months["2026-12"].meta;
+  months["2026-11"] = { meta, days: { 27: day({ note: "tháng 11" }) } };
+  months["2026-02"] = { meta, days: { 1: { payload: JSON.stringify({ vals: { erp: [0, 0] }, staffDenoms: [[0]], staffNotes: [""] }) } } };
+  await w.backup("2026-12-26");
+  assert.equal((await w.cron("05:00", "2026-12-26")).ok, true);
+  assert.deepEqual(monthFiles(w), [JSON_NOV]);
+  assert.equal(readMonth(w, "2026-11").db["2026-11"].days[27].note, "tháng 11");
+  assert.equal(w.paths().some(p => /2026-11-\d\d/.test(p)), false, "không tạo báo cáo từng ngày cho ngày cũ");
+  assert.equal((await w.cron("06:00", "2026-12-26")).processed[0].jobs[2].skipped, "UNCHANGED");
+  months["2026-11"].meta = { payload: JSON.stringify({ staff: [], prunedAt: 5 }) };
+  await w.backup("2026-12-27");
+  await w.cron("05:00", "2026-12-27");
+  assert.deepEqual(monthFiles(w), [JSON_NOV, JSON_NOV.replace(".json", "_SauKhiDon.json")]);
+  delete months["2026-11"];
+  await w.backup("2026-12-28");
+  await w.cron("05:00", "2026-12-28");
+  assert.equal(monthFiles(w).length, 2, "xóa tháng khỏi Cloud thì file trên Drive còn nguyên");
+});
+
+test("Nhiều tháng cũ: mỗi lượt ghi tối đa 4 tháng, lượt sau ghi tiếp; bấm Lưu ngay hoặc xóa thư mục gốc thì ghi lại đủ", async () => {
+  const w = makeWorld();
+  for (const m of ["07", "08", "09", "10", "11"]) w.db.stores.HNI23.months[`2026-${m}`] = { days: { 1: day() } };
+  await w.backup("2026-12-26");
+  await w.cron("05:00", "2026-12-26");
+  assert.equal(monthFiles(w).length, 4);
+  await w.cron("06:00", "2026-12-26");
+  assert.equal(monthFiles(w).length, 5);
+  await w.callback({ code: "c", state: new URL((await w.api("connect")).body.authUrl).searchParams.get("state") });
+  assert.equal(Object.keys(w.db.gatewayDrive.HNI23.monthFile).length, 5, "kết nối lại cùng thư mục thì vẫn nhớ");
+  w.files.get("root0").trashed = true;
+  w.now = vnMs("10:30", "2026-12-26");
+  await w.api("run");
+  await w.cron("11:00", "2026-12-26");
+  assert.equal(monthFiles(w).length, 10);
 });
 
 test("File dữ liệu chốt tiền: nạp lại bằng nút Khôi phục của app ra đúng số, khoản thẻ chờ duyệt không bị cộng 2 lần", async () => {
