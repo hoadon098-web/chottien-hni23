@@ -45,7 +45,7 @@ export function saveCloudConflictBackup(mk, dk, dayObj, reason) {
       time: new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
       mk, dk: String(dk), reason: String(reason || ""),
       who: (cloudUser && cloudUser.email) ? cloudUser.email : "",
-      sig, day: dayCopy
+      sig, day: dayCopy, chk: true
     };
     list.push(rec);
     while (list.length > CONFLICT_LOCAL_KEEP) list.shift();

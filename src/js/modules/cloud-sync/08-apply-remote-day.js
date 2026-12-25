@@ -12,9 +12,10 @@ import { isRealStaffAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
-import { hasManagerBusinessDayDiff, hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
+import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetails, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
+import { wouldLoseLocalDayEdits } from "../pure/sync-lost-edits.js";
 import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
@@ -65,8 +66,6 @@ export function applyRemoteDayNode(mk, dk, node) {
         if (!staffFlag) needsPushBack = true;
       }
     } else {
-      // V25.6: so NỘI DUNG với mốc đồng bộ, không so chuỗi: mốc do bản app cũ lưu thiếu trường mới nên chuỗi khác dù máy này không sửa gì.
-      const localChangedBizVsBase = !baseDayStr || hasManagerBusinessDayDiff(localClean, effBaseObj, pendingPruneMonth);
       if (remoteClean.locked && localCleanStr !== remoteCleanStr && localCleanStr !== (baseDayStr || "") && hasSingleDayMeaningfulData(localClean)
           && (localHasOfflineUnbased || (baseDayStr && localCleanStr !== baseDayStr))) {
         if (isRealStaffAccount()) {
@@ -77,7 +76,7 @@ export function applyRemoteDayNode(mk, dk, node) {
             saveCloudConflictBackup(mk, dk, localClean, "Ngày đã được KHÓA SỔ trên Cloud — số liệu nhập trên máy này chưa kịp đồng bộ");
             try { sendLateSubmitToCloud(mk, dk, JSON.stringify(localClean), "Ngày đã khóa sổ trên Cloud trước khi máy này gửi kịp"); } catch (e) { swallow(e, "08-staff-active-slot:347"); } // V8.0 mục 26
           }
-        } else if (localChangedBizVsBase && hasManagerBusinessDayDiff(localClean, remoteClean, pendingPruneMonth)) {
+        } else if (wouldLoseLocalDayEdits(effBaseObj, localClean, remoteClean, pendingPruneMonth)) {
           saveCloudConflictBackup(mk, dk, localClean, "Ngày đã được KHÓA SỔ trên Cloud — số liệu nhập trên máy này chưa kịp đồng bộ");
         }
       }

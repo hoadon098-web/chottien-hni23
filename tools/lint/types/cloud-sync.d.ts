@@ -74,6 +74,10 @@ interface CloudConflictRecord {
   day?: HniDay | null;
   src?: "local" | "cloud";
   onCloud?: boolean;
+  /** V26.4: đã lưu lên Cloud (sau này Cloud không còn = máy khác đã bấm "Xong, ẩn"). */
+  up?: boolean;
+  /** V26.4: bản cất đã qua bộ lọc báo nhầm mới; bản không có dấu này là của app cũ. */
+  chk?: boolean;
 }
 
 /** Ngữ cảnh của 1 NGÀY đang đẩy (NV): dùng chung giữa phần chung dayShared và từng cột dayStaff. */

@@ -29,6 +29,8 @@ import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { mgrTodoDay, setMgrTodoDay } from "../state/approvals.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
+import { isDaySyncedForLock, setPendingDayLock } from "../core/pending-day-locks.js";
+import { queueDayLock } from "../core/queue-day-lock.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { mgrNowStamp, mgrTodoGuard, mgrTodoSeenKey, mgrTodoSig } from "./08-is-staff-diff-approved.js";
 import { closeMgrTodoModal } from "../core/close-modals.js";
@@ -349,10 +351,14 @@ export function commitManagerReceiptSilent(dayNum, src, skipped = 0) {
   const time = vnClockOf(now).hhmm;
   d.mgrReceipt = { ts: now.getTime(), time, who: (cloudUser && cloudUser.email) ? cloudUser.email : "", sig: getMgrReceiptSig(dayNum) };
   try { freezeAutoDebtMerge(d, calcDay(dayNum)); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:359"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
-  d.locked = true;
-  try { auditLog("Đã nhận tiền & khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:361"); } // V8.3.1
-  addDayActivityLog(dayNum, `📥 Quản lý ${src === "manual" ? "xác nhận" : "hoàn tất ngày —"} đã nhận tiền lúc ${time} (${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ) • 🔒 Khóa sổ${skipped ? ` (bỏ qua ${skipped} việc còn sót)` : ""}`);
+  // V26.4: còn số chưa gửi lên Cloud thì ghi nhận tiền trước, gửi xong mới khóa.
+  const lockNow = isDaySyncedForLock(getMonthKey(), dayNum);
+  if (lockNow) d.locked = true;
+  try { auditLog(lockNow ? "Đã nhận tiền & khóa sổ" : "Đã nhận tiền, chờ khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:361"); } // V8.3.1
+  addDayActivityLog(dayNum, `📥 Quản lý ${src === "manual" ? "xác nhận" : "hoàn tất ngày —"} đã nhận tiền lúc ${time} (${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ) • ${lockNow ? "🔒 Khóa sổ" : "⏳ Chờ gửi hết số rồi khóa sổ"}${skipped ? ` (bỏ qua ${skipped} việc còn sót)` : ""}`);
   saveDB(`${getMonthKey()}/day/${dayNum}`);
+  if (!lockNow) { queueDayLock(dayNum, { trigger: "mgr_receipt" }); return time; }
+  setPendingDayLock(getMonthKey(), dayNum, null);
   try { emitSignal("dayClosed", dayNum, { trigger: "mgr_receipt" }); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:365"); }
   return time;
 }

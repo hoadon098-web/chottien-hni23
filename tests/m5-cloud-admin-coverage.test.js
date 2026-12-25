@@ -1597,6 +1597,7 @@ test("Tier-5 Loop-3: T5-07 child_removed trễ sau Push #3 / transaction chậm 
       sb.cancelScheduledCloudPush();
       await sb.pushDirtyChangesToCloud(true);
       // Lúc này cleanupTimeoutMs (1500ms) đã hết hạn; người dùng khóa lại ngay trước khi tx kết thúc
+      sb.$eval(`cloudConnected = true; cloudPendingDirtyKeys.clear();`); // V26.4: mất mạng / còn số chờ gửi thì chưa khóa (xem m36)
       sb.toggleDayLock(5);
       assert.equal(sb.$eval(`db["2026-12"].days[5].locked`), true);
       await new Promise(res => setTimeout(res, 250));
@@ -1748,6 +1749,7 @@ test("Tier-5 Loop-4: REPRO-2 transaction tự xóa hết hạn cleanupTimeoutMs 
           cloudServerRole = "region";
           cloudServerRoleChecked = true;
           cloudConnected = true;
+          cloudPendingDirtyKeys.clear(); cloudInFlightKeys.clear(); cloudForceOverwriteKeys.clear();
           localStorage.removeItem("hni23_cloud_conflict_backups_v1");
           attachCloudRealtimeListeners();
         `);

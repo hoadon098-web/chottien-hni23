@@ -270,7 +270,7 @@ test("Sau 23h: app tự khóa sổ các ngày đã qua có số liệu, NV thì 
   const y = sb.vnDateParts(Date.now() - 24 * 3600000), past = y.day; // hôm qua: lúc nào chạy test cũng đã quá 23h
   kit.reset({ year: y.year, month: y.month, day: past });
   ev(`ensureMonth().days[${past}].vals.erp[0] = 100000; ensureMonth().days[${past}].staffDenoms[0] = [0,0,1,0,0,0,0,0,0];`);
-  sb.__hni23NoAutoLock = false; kit.login("region"); ev("cloudBaseMapLoadedOnce = true");
+  sb.__hni23NoAutoLock = false; kit.login("region"); ev("cloudBaseMapLoadedOnce = true; cloudLoadedMonths.add(getMonthKey()); cloudPendingDirtyKeys.clear()");
   const due = sb.autoLockDaysAfterCutoff();
   assert.ok([...due].includes(past), `đã khóa ${JSON.stringify(due)}`);
   assert.equal(ev(`ensureMonth().days[${past}].locked`), true);

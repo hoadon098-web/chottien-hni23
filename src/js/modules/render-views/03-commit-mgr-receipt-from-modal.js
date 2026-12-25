@@ -61,7 +61,7 @@ export async function commitMgrReceiptFromModal(dayNum) {
     closeMgrReceiptModal();
     renderTabs();
     renderApp();
-    showQuickToast(`📥 Đã nhận tiền lúc ${time} • Ngày ${dayN} đã khóa sổ`);
+    showQuickToast(`📥 Đã nhận tiền lúc ${time} • Ngày ${dayN} ${isDayLocked(dayN) ? "đã khóa sổ" : "sẽ khóa sổ khi gửi xong số lên Cloud"}`);
   } finally {
     if (btn && btn.isConnected) btn.disabled = false;
   }

@@ -1,11 +1,11 @@
 // TÍN HIỆU GIỮA CÁC TẦNG (V22.1) — module lá, không import gì.
 // Tầng dưới (dữ liệu, đồng bộ Cloud, phiên đăng nhập...) không gọi thẳng hàm của tầng trên (vẽ giao diện, đẩy Cloud)
 // mà phát tín hiệu; tầng trên tự đăng ký nghe ngay trong module của mình (onSignal ở cuối file).
-// Thay cho cổng gọi ngược core/ports.js (V21.5, 121 cổng): giờ chỉ còn 19 tín hiệu (V22.5 thêm cloudMonthNeeded, V23.4 thêm staffProjRetry, V24.3 thêm beforeSaveDb, cloudBaseRestored, V24.4 thêm undoPoint, cloudListen, dayClosed, staffClosed, V25.5 thêm staffAccountSeen) dưới đây.
+// Thay cho cổng gọi ngược core/ports.js (V21.5, 121 cổng): giờ chỉ còn 20 tín hiệu (V22.5 thêm cloudMonthNeeded, V23.4 thêm staffProjRetry, V24.3 thêm beforeSaveDb, cloudBaseRestored, V24.4 thêm undoPoint, cloudListen, dayClosed, staffClosed, V25.5 thêm staffAccountSeen, V26.4 thêm dayLockQueued) dưới đây.
 // Luật J (tools/lint/architecture.mjs) cấm mọi vòng import và cấm thêm tên tín hiệu ngoài danh sách này.
 
 /**
- * @typedef {"render" | "renderTabs" | "cloudStatus" | "cloudPushNow" | "cloudPushSoon" | "localChanged" | "staffDirty" | "cloudVersion" | "cloudReconnected" | "storageFull" | "cloudMonthNeeded" | "staffProjRetry" | "beforeSaveDb" | "cloudBaseRestored" | "undoPoint" | "cloudListen" | "dayClosed" | "staffClosed" | "staffAccountSeen"} SignalName
+ * @typedef {"render" | "renderTabs" | "cloudStatus" | "cloudPushNow" | "cloudPushSoon" | "localChanged" | "staffDirty" | "cloudVersion" | "cloudReconnected" | "storageFull" | "cloudMonthNeeded" | "staffProjRetry" | "beforeSaveDb" | "cloudBaseRestored" | "undoPoint" | "cloudListen" | "dayClosed" | "dayLockQueued" | "staffClosed" | "staffAccountSeen"} SignalName
  * render        — dữ liệu đổi, cần vẽ lại màn hình chính (renderApp)
  * renderTabs    — cần vẽ lại thanh ngày / tab (renderTabs)
  * cloudStatus   — trạng thái Cloud / phiên đổi, cần vẽ lại chip Cloud (updateCloudStatusUI)
@@ -22,6 +22,7 @@
  * undoPoint     — sắp đổi số liệu, cần chụp lại để hoàn tác được (pushUndoState)
  * cloudListen   — đổi tháng / tài khoản, cần nghe lại dữ liệu Cloud (attachCloudRealtimeListeners)
  * dayClosed     — Quản lý vừa khóa sổ / nhận tiền xong 1 ngày, cần gửi báo cáo cuối ngày (maybeTriggerAutoEodOnLock)
+ * dayLockQueued — Quản lý bấm khóa khi còn số chưa gửi, cần canh lúc Cloud nhận đủ để khóa thật (runPendingDayLocks)
  * staffClosed   — Nhân viên vừa xác nhận chốt, cần gửi tin báo (maybeTriggerStaffCloseNotification)
  * staffAccountSeen — đồng bộ thấy tài khoản là Nhân viên, phần đăng nhập cần khóa quyền Quản lý / hỏi mã NV (đối số: app đã vẽ chưa)
  * storageFull   — bộ nhớ trình duyệt đầy khi ghi khóa `key`, Cloud cần dọn / chuyển bản mốc (persistCloudBaseMap)

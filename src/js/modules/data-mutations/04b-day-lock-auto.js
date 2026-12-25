@@ -13,7 +13,9 @@ import { hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { cloudBaseMapLoadedOnce, cloudConnected } from "../state/cloud-sync.js";
+import { isDaySyncedForLock, setPendingDayLock } from "../core/pending-day-locks.js";
+import { queueDayLock } from "../core/queue-day-lock.js";
+import { cloudBaseMapLoadedOnce, cloudConnected, cloudLoadedMonths, cloudMergeHolds } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { addDayActivityLog } from "../core/activity-log.js";
@@ -132,7 +134,10 @@ Sau khi khóa, nhân viên không thể sửa nhầm các ngày cũ (muốn mở
   if (blockIfStaffCloudAccount("Khóa sổ hàng loạt các ngày trước hôm nay")) return;
   if (getMonthKey() !== targetMk) return;
   const mNow = ensureMonth();
-  const finalLock = toLock.filter(dNum => mNow && mNow.days && hasOwn(mNow.days, String(dNum)) && mNow.days[dNum] && !mNow.days[dNum].locked);
+  const stillOpen = toLock.filter(dNum => mNow && mNow.days && hasOwn(mNow.days, String(dNum)) && mNow.days[dNum] && !mNow.days[dNum].locked);
+  const finalLock = stillOpen.filter(dNum => isDaySyncedForLock(targetMk, dNum));
+  stillOpen.filter(dNum => !finalLock.includes(dNum)).forEach(dNum => queueDayLock(dNum, { sendEodOverride: false })); // khóa hàng loạt không gửi báo cáo cuối ngày
+  if (!finalLock.length && stillOpen.length) { emitSignal("render"); return; }
   if (!finalLock.length) {
     showQuickToast("✅ Các ngày này đều đã được khóa sổ!");
     return;
@@ -185,7 +190,11 @@ export function autoLockDaysAfterCutoff() {
   const targetMk = getMonthKey();
   const m = ensureMonth();
   const nowMs = getCloudNowMs();
-  const due = listDaysDueForAutoLock(m, targetMk, nowMs);
+  // V26.4: vừa mở app / vừa lên bản mới thì số trên máy còn cũ hoặc trống. Khóa lúc này từng sinh cảnh báo xung đột nhầm,
+  // nên chỉ khóa ngày đã đọc xong từ Cloud và không còn số chờ gửi (nhịp 20 giây sau sẽ thử lại).
+  const waiting = listDaysDueForAutoLock(m, targetMk, nowMs);
+  const due = waiting.filter(dn => isDaySyncedForLock(targetMk, dn, true));
+  if (waiting.length && cloudUser && !cloudMergeHolds.size && !cloudLoadedMonths.has(targetMk)) emitSignal("cloudMonthNeeded", targetMk);
   if (!due.length) return [];
   due.forEach(dn => {
     const d = m.days[dn];
@@ -193,6 +202,7 @@ export function autoLockDaysAfterCutoff() {
     dropStaleMgrReceipt(d, dn);
     d.locked = true;
     d.autoLocked = nowMs;
+    setPendingDayLock(targetMk, dn, null);
     addDayActivityLog(dn, `🔒 Tự khóa sổ sau ${AUTO_LOCK_HOUR_VN}h (Quản lý mở khóa được nếu cần sửa)`);
   });
   try { auditLog("Tự khóa sổ sau 23h", `Ngày ${due.join(", ")}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "04-data-mutations:632"); }

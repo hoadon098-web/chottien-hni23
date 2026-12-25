@@ -1,6 +1,7 @@
 // Màn hình 1 ngày: khung chính, thanh nạp báo cáo, KPI tiến độ.
 import { renderStaffNoticesHtml } from "./04c-staff-notices.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { isDayLockPending } from "../core/pending-day-locks.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { isPinnedPersonalStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
@@ -264,7 +265,7 @@ export function renderDayUploadBarHtml(dv) {
           ✈ Gửi báo cáo
         </button>
         <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white btn-lock-day'} btn-sm admin-only-ui" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
-          ${dv.isLocked ? '🔒 Đã khóa ngày' : '🔓 Khóa ngày'}
+          ${dv.isLocked ? '🔒 Đã khóa ngày' : (isDayLockPending(getMonthKey(), dv.dayNum) ? '⏳ Chờ khóa' : '🔓 Khóa ngày')}
         </button>
       </div>
     </div>

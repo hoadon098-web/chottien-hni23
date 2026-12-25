@@ -13,13 +13,12 @@ import { CLOUD_CONFLICT_SEEN_KEY } from "../pure/app-keys.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { describeDayCell, diffDayCells, formatDayCellValue, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudConflictRemoteList, fbDb, setCloudConflictRemoteList, needDb } from "../state/cloud-sync.js";
+import { fbDb, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentTab, db } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { auditLog } from "../core/audit-log.js";
-import { getCloudConflictBackups } from "./03-conflict-backup.js";
-import { getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge, writeLocalConflictList } from "./12-conflict-history.js";
+import { dropConflictRecord, getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge } from "./12-conflict-history.js";
 
 const MODAL_ID = "conflictCenterModal";
 /** @type {{ mk: string, dk: string, rows: any[], loading: boolean, err: string }} */
@@ -255,14 +254,9 @@ export function applyConflictCell(idx, rowIdx, side) {
 export async function dismissConflictRecord(idx) {
   const rec = getAllConflictRecords()[Number(idx)];
   if (!rec) return;
-  const local = getCloudConflictBackups().filter(r => (r.id || `${r.mk}_${r.dk}_${r.ts}`) !== (rec.id || `${rec.mk}_${rec.dk}_${rec.ts}`));
-  writeLocalConflictList(local);
-  if (rec.onCloud && canUseCloud() && rec.id) {
-    try { await needDb().ref(`stores/${storeIdNow()}/conflicts/${rec.mk}/${rec.id}`).remove(); } catch (err) { console.warn(err); }
-  }
-  setCloudConflictRemoteList((cloudConflictRemoteList || []).filter(r => r.id !== rec.id));
-  updateConflictBadge();
+  const done = dropConflictRecord(rec);
   renderConflictCenter();
+  await done;
 }
 
 /**

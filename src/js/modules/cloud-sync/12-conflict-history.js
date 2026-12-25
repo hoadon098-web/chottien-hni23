@@ -10,18 +10,19 @@ import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cl
 import { lsGet, swallow } from "../core/diag.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { CLOUD_CLIENT_ID, CLOUD_CONFLICT_SEEN_KEY, CLOUD_CONFLICT_STORAGE_KEY } from "../pure/app-keys.js";
+import { CLOUD_CLIENT_ID, CLOUD_CONFLICT_DISMISSED_KEY, CLOUD_CONFLICT_SEEN_KEY, CLOUD_CONFLICT_STORAGE_KEY } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs, needDb } from "../state/cloud-sync.js";
+import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudLoadedMonths, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs, needDb } from "../state/cloud-sync.js";
 import { cloudServerRole, cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
-import { cloudPendingDirtyKeys } from "../state/core.js";
+import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { readPendingResetMonths } from "../core/cloud-pending.js";
 import { getCloudNowMs, getCloudServerTimestamp } from "../core/cloud-clock.js";
 import { getCloudConflictBackups } from "./03-conflict-backup.js";
+import { isEmptyFalseBackup } from "../pure/sync-lost-edits.js";
 
 export const CONFLICT_LOCAL_KEEP = 30;
 export const HISTORY_KEEP_PER_DAY = 40;
@@ -62,11 +63,52 @@ export function uploadConflictRecordToCloud(rec) {
     reason: String(rec.reason || "").slice(0, 300), kind: rec.kind === "conflict" ? "conflict" : "backup", clientId: CLOUD_CLIENT_ID
   };
   if (Array.isArray(rec.cells) && rec.cells.length) node.cells = packDayCells(rec.cells);
+  if (rec.chk) node.chk = true;
   if (rec.day) {
     const dayStr = JSON.stringify(rec.day);
     if (dayStr.length <= 490000) node.day = dayStr;
   }
-  return needDb().ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).set(node).catch((err) => console.warn("Không gửi được bản xung đột lên Cloud:", err));
+  return needDb().ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).set(node).then(() => markConflictUploaded(rec.id)).catch((err) => console.warn("Không gửi được bản xung đột lên Cloud:", err));
+}
+
+/** @param {string} id */
+function markConflictUploaded(id) {
+  const list = getCloudConflictBackups();
+  const r = list.find(x => x && x.id === id);
+  if (r) { r.up = true; writeLocalConflictList(list); }
+}
+
+// ---------- Bản ghi đã bấm "Xong, ẩn" ----------
+/** @returns {string[]} */
+function readDismissedIds() {
+  try { const a = JSON.parse(lsGet(CLOUD_CONFLICT_DISMISSED_KEY) || "[]"); return Array.isArray(a) ? a.map(String) : []; } catch { return []; }
+}
+/** @param {CloudConflictRecord} r */
+const conflictKeyOf = (r) => r.id || `${r.mk}_${r.dk}_${r.ts}`;
+
+// V26.4: ẩn hẳn 1 bản ghi: nhớ mã đã ẩn, bỏ khỏi máy và xóa trên Cloud. Trước đây bấm ẩn khi danh sách Cloud chưa tải xong
+// (hoặc đang mất mạng) thì bản trên Cloud còn nguyên, mở lại app là hiện lại.
+/** @param {CloudConflictRecord} rec */
+export async function dropConflictRecord(rec) {
+  const key = conflictKeyOf(rec);
+  safeStorageSet(CLOUD_CONFLICT_DISMISSED_KEY, JSON.stringify([...readDismissedIds().filter(x => x !== key), key].slice(-300)));
+  writeLocalConflictList(getCloudConflictBackups().filter(r => conflictKeyOf(r) !== key));
+  setCloudConflictRemoteList((cloudConflictRemoteList || []).filter(r => r.id !== rec.id));
+  updateConflictBadge();
+  await removeConflictFromCloud(rec);
+}
+/** @param {{ id: string, mk: string }} rec */
+async function removeConflictFromCloud(rec) {
+  const sid = storeIdNow();
+  if (!canUseCloud() || !isManagerLike() || !sid || !isValidMonthKey(rec.mk) || !/^[a-z0-9_]{1,40}$/.test(String(rec.id || ""))) return;
+  try { await needDb().ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).remove(); } catch (e) { swallow(e, "12-conflict-history:drop"); }
+}
+
+// V26.4: bản cất do app cũ báo nhầm (toàn 0đ, hoặc đã giống số đang dùng) thì tự dọn. Bản có số khác thật thì giữ để Quản lý xem.
+/** @param {CloudConflictRecord} r */
+function isOldFalseBackup(r) {
+  if (r.kind === "conflict" || r.chk || !r.day || !cloudLoadedMonths.has(r.mk)) return false;
+  return isEmptyFalseBackup(r.day, db?.[r.mk]?.days?.[r.dk]);
 }
 
 // Gọi ngay sau khi 1 bản ghi được lưu trên máy (saveCloudConflictBackup / recordDayCellConflicts).
@@ -167,21 +209,31 @@ export async function loadCloudConflictRecords() {
   const [y, m] = mk.split("-").map(Number);
   const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
   const out = [];
+  const dismissed = new Set(readDismissedIds());
+  /** @type {Map<string, Set<string>>} tháng đã đọc đủ -> mã còn trên Cloud */
+  const complete = new Map();
   for (const k of [mk, prev]) {
     try {
       const snap = await needDb().ref(`stores/${sid}/conflicts/${k}`).limitToLast(40).once("value");
       const val = snap.val() || {};
+      if (Object.keys(val).length < 40) complete.set(k, new Set(Object.keys(val)));
       for (const [id, n] of Object.entries(val)) {
         if (!n || typeof n !== "object") continue;
+        if (dismissed.has(id)) { removeConflictFromCloud({ id, mk: k }); continue; } // lần ẩn trước chưa xóa được trên Cloud
         let day = null;
         try { day = n.day ? JSON.parse(n.day) : null; } catch (e) { swallow(e, "12-conflict-history:148"); }
-        out.push({ id, mk: k, dk: String(n.dk || ""), ts: Number(n.at) || 0, time: vnTime(n.at), reason: String(n.reason || ""), who: String(n.by || ""), kind: n.kind === "conflict" ? "conflict" : "backup", cells: unpackDayCells(n.cells), day });
+        out.push({ id, mk: k, dk: String(n.dk || ""), ts: Number(n.at) || 0, time: vnTime(n.at), reason: String(n.reason || ""), who: String(n.by || ""), kind: n.kind === "conflict" ? "conflict" : "backup", cells: unpackDayCells(n.cells), day, chk: n.chk === true });
       }
     } catch (err) { console.warn("Không đọc được bản xung đột trên Cloud:", err); }
   }
   setCloudConflictRemoteList(out);
+  // Máy khác đã bấm "Xong, ẩn" (Cloud không còn bản này) -> máy này cũng thôi báo.
+  const local = getCloudConflictBackups();
+  const kept = local.filter(r => !(r && r.up && complete.has(r.mk) && !complete.get(r.mk)?.has(r.id)));
+  if (kept.length !== local.length) writeLocalConflictList(kept);
+  for (const r of getAllConflictRecords().filter(isOldFalseBackup)) await dropConflictRecord(r);
   updateConflictBadge();
-  return out;
+  return cloudConflictRemoteList;
 }
 
 // ---------- Lịch sử sửa từng ngày ----------
