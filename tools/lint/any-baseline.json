@@ -1,5 +1,5 @@
 {
-  "total": 201,
+  "total": 200,
   "files": {
     "src/js/00-store-switch-guard.js": 1,
     "src/js/modules/admin/03-active-sessions-summary.js": 1,
@@ -65,7 +65,7 @@
     "worker/src/02-google-auth-rtdb.js": 2,
     "worker/src/04-notify-channels.js": 2,
     "worker/src/06-notify-endpoint.js": 1,
-    "worker/src/07-cron-eod.js": 5,
+    "worker/src/07-cron-eod.js": 4,
     "worker/src/08-cron-weekly-remind.js": 3,
     "worker/src/11-backup-r2.js": 1,
     "worker/src/11b-backup-drill.js": 3,
