@@ -10,7 +10,7 @@ import { appendAuditLogServer } from "./05-admin-users.js";
 import { getVietnamDateParts } from "./07-cron-eod.js";
 import { backupDateKeyFor } from "./11-backup-r2.js";
 import { buildDriveAuthUrl, driveClient, drivePath, ensureRootFolder, exchangeDriveCode, getDriveEmail, loadDriveState, patchDriveState, revokeDriveToken } from "./18-google-drive.js";
-import { DRIVE_MORNING_FROM_HOUR_VN, driveErrorText, driveRootName, isDayReportStale, runDriveJobs, saveDayReport, saveNightBackup } from "./18b-cron-drive.js";
+import { DRIVE_MORNING_FROM_HOUR_VN, driveErrorText, driveRootName, isDayReportStale, runDriveJobs, saveDayReport, saveMonthBackups, saveNightBackup } from "./18b-cron-drive.js";
 
 export const DRIVE_CALLBACK_PATH = "/api/drive/callback";
 const STATE_TTL_MS = 15 * 60 * 1000;
@@ -84,9 +84,11 @@ export async function handleDriveAdmin(request, env, deps) {
     const vn = getVietnamDateParts(nowMs);
     state.reportSig = undefined; // bấm tay thì luôn ghi lại file, kể cả khi số chưa đổi
     state.lastBackup = "";
+    if (state.monthFile) await patchDriveState(env, accessToken, storeId, { monthFile: null }, deps);
+    state.monthFile = undefined;
     // Trước 05:00 bản sao lưu đêm nay có thể chưa có: lấy bản đêm trước, bản mới sẽ tự chép lúc 05:00.
     const backupVn = vn.hour < DRIVE_MORNING_FROM_HOUR_VN ? getVietnamDateParts(nowMs - 86400000) : vn;
-    const res = await runDriveJobs(ctx, [() => saveDayReport(ctx, vn), () => saveNightBackup(ctx, backupVn)]);
+    const res = await runDriveJobs(ctx, [() => saveDayReport(ctx, vn), () => saveNightBackup(ctx, backupVn), () => saveMonthBackups(ctx, backupVn)]);
     const fresh = await loadDriveState(env, accessToken, storeId, deps);
     return jsonResponse({ ...publicStatus(env, fresh), jobs: res.jobs, redirectUri }, 200, request, env);
   }
@@ -131,7 +133,7 @@ export async function handleDriveCallback(request, env, deps) {
     // Đổi sang tài khoản Google khác thì tạo thư mục mới ở tài khoản đó.
     const folderId = await ensureRootFolder(driveToken, old.email === email ? String(old.folderId || "") : "", driveRootName(storeId), deps);
     // Vẫn thư mục cũ thì giữ dấu các báo cáo đã lưu, để sửa ngày cũ vẫn được hỏi cập nhật.
-    const keep = old.reportSig && old.folderId === folderId ? { reportSig: old.reportSig } : {};
+    const keep = old.folderId === folderId ? { reportSig: old.reportSig, monthFile: old.monthFile } : {};
     await rtdbRequest(env, accessToken, drivePath(storeId), { method: "PUT", body: { refreshToken, email, folderId, connectedAt: nowMs, connectedBy: by, ...keep } }, deps);
     await appendAuditLogServer(env, accessToken, storeId, "Kết nối Google Drive", `Tự lưu báo cáo và sao lưu vào Drive của ${email}`, by, deps);
     return callbackPage(true, `Báo cáo cuối ngày và bản sao lưu sẽ tự lưu vào thư mục "${driveRootName(storeId)}" trong Drive của ${email}.`);

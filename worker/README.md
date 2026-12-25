@@ -72,7 +72,7 @@ Cron Trigger chạy mỗi 15 phút (`*/15 * * * *`) và tự điều phối theo
 3. **Báo cáo tuần (Thứ Hai `08:00` VN — V14.2):** Khi bật trong mục Thông báo, sáng Thứ Hai từ `08:00` Worker gửi tổng phải nộp, tổng lệch và chi tiết từng NV của 7 ngày tuần trước.
 4. **Sao lưu Firebase hằng đêm lên R2 (`03:00–03:59` VN):** Khi có binding `BACKUP_BUCKET`, chạy trong khung `BACKUP_HOUR_VN` (mặc định `3`), xem chi tiết bên dưới.
 5. **Dọn dữ liệu cũ (`04:00` VN — V25.3):** xóa nhật ký thao tác quá 12 tháng (chỉ khi đêm đó đã có bản sao lưu R2), dấu gửi thông báo quá 120 ngày và bộ đếm giới hạn lượt quá 1 ngày.
-6. **Lưu lên Google Drive (V26.0, khi Admin đã kết nối):** báo cáo Excel của ngày từ `23:15`; từ `05:00` tới `11:00` mỗi giờ 1 lượt: cập nhật lại báo cáo hôm qua nếu số đổi và chép bản sao lưu đêm.
+6. **Lưu lên Google Drive (V26.0, khi Admin đã kết nối):** báo cáo Excel của ngày từ `23:15`; từ `05:00` tới `11:00` mỗi giờ 1 lượt: cập nhật lại báo cáo hôm qua nếu số đổi và chép bản sao lưu đêm, kèm file sao lưu các tháng cũ còn thiếu hoặc đã đổi số. `23:00` ngày cuối tháng: file sao lưu cả tháng.
 
 ## Lệnh tra cứu trong Telegram (V12.4)
 
@@ -119,10 +119,12 @@ Admin kết nối 1 lần trong app (**Cloud → Cấu hình & Phân quyền →
 Chot tien <storeId>/2026-12/2026-12-25/<storeId>_BaoCao_2026-12-25.xlsx
 Chot tien <storeId>/2026-12/2026-12-25/<storeId>_SaoLuu_2026-12-25.zip
 Chot tien <storeId>/2026-12/2026-12-25/<storeId>_DuLieuChotTien_2026-12-25.json
+Chot tien <storeId>/2026-12/Sao luu thang/<storeId>_DuLieuChotTien_2026-12.json
 ```
 
 - **Mỗi ngày 1 thư mục.** Bản sao lưu chạy lúc `05:00` sáng hôm sau nhưng mang ngày của số liệu, nên nằm cùng thư mục với báo cáo của ngày đó.
 - **File `DuLieuChotTien`** chứa số cả tháng tới hết hôm trước, đúng dạng "Sao lưu theo tháng" của app: Admin nạp lại bằng **Khôi phục dữ liệu (.json)** (ghi đè đúng tháng đó). File `.zip` là toàn bộ cửa hàng, dùng khi phải khôi phục cả Firebase.
+- **Thư mục `Sao luu thang` (V27.1):** mỗi tháng có 1 file JSON của cả tháng, cùng dạng với file trên. Tháng đang chạy được lưu từ `23:00` ngày cuối tháng, đọc thẳng từ Firebase. Từ `05:00` sáng, các tháng đã hết mà chưa có file hoặc số còn đổi (kể cả số gửi sau 23:00) được ghi từ bản sao lưu đêm trên R2 (`monthFile/<tháng>` giữ dấu nội dung), mỗi lượt tối đa 4 tháng. Tháng bị xóa khỏi Cloud thì file trên Drive giữ nguyên; tháng đã "dọn cho nhẹ" được ghi thành file `..._SauKhiDon.json`, không đè bản đầy đủ.
 
 - **Vì sao phải đăng nhập Google:** Service Account không có dung lượng Drive riêng, nên file phải thuộc tài khoản Google thật.
 - **Quyền xin:** chỉ `drive.file`: Worker chỉ thấy file / thư mục do chính nó tạo. Vì vậy Worker tự tạo thư mục; đổi tên hoặc chuyển chỗ thư mục gốc vẫn chạy, xóa thì lần sau tạo lại.

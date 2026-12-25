@@ -2,18 +2,20 @@
 //   <thư mục cửa hàng>/2026-12/2026-12-25/HNI23_BaoCao_2026-12-25.xlsx        — từ 23:15 (sau giờ khóa sổ 23:00), sáng hôm sau số đổi thì cập nhật lại.
 //   <thư mục cửa hàng>/2026-12/2026-12-25/HNI23_SaoLuu_2026-12-25.zip         — từ 05:00 sáng 26, chép từ bản sao lưu đêm 03:00 trên R2.
 //   <thư mục cửa hàng>/2026-12/2026-12-25/HNI23_DuLieuChotTien_2026-12-25.json — cùng lúc, số cả tháng tới hết ngày 25, nạp lại được trong app.
+//   <thư mục cửa hàng>/2026-12/Sao luu thang/HNI23_DuLieuChotTien_2026-12.json — V27.1: sao lưu cả tháng, từ 23:00 ngày cuối tháng;
+//        05:00 sáng thì ghi thêm tháng cũ chưa có file và ghi lại tháng đã hết mà số còn đổi.
 // Bản sao lưu chạy sáng sớm nên mang ngày của số liệu (hôm trước), không phải ngày chạy.
 // Lỗi thì lượt sau thử lại; tới 08:00 vẫn lỗi thì nhắn Telegram / Zalo, mỗi ngày 1 lần.
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { getNowMs, getProjectId } from "./01-config-http.js";
-import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest } from "./02-google-auth-rtdb.js";
+import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels } from "./04-notify-channels.js";
 import { discoverCronStoreIds, getVietnamDateParts, hhmm, loadCronDayData, textFingerprint } from "./07-cron-eod.js";
 import { loadStoreNotifyCfg } from "./10-telegram-bot.js";
-import { backupDateKeyFor, backupManifestKeyFor } from "./11-backup-r2.js";
+import { backupDateKeyFor, backupManifestKeyFor, sha256Hex } from "./11-backup-r2.js";
 import { buildZip, gunzipUtf8, zipEntryFromGzip, zipEntryFromText } from "./17-xlsx-zip.js";
 import { buildDayReportXlsx } from "./17b-day-report-xlsx.js";
-import { buildMonthRestoreJson } from "./17d-month-file.js";
+import { buildMonthRestoreJson, monthHasData } from "./17d-month-file.js";
 import { driveClient, driveError, ensureFolder, ensureRootFolder, getDriveAccessToken, loadDriveState, patchDriveState, putDriveFile } from "./18-google-drive.js";
 
 /** @typedef {{ year: number, month: number, day: number, hour: number, minute: number }} VnParts */
@@ -22,10 +24,14 @@ import { driveClient, driveError, ensureFolder, ensureRootFolder, getDriveAccess
 /** @typedef {{ job?: string, ok?: boolean, skipped?: string, dateKey?: string, bytes?: number, error?: string, code?: string }} DriveJobResult */
 
 export const DRIVE_EVENING_FROM_MIN_VN = 23 * 60 + 15;
+export const MONTH_END_HOUR_VN = 23;
 export const DRIVE_MORNING_FROM_HOUR_VN = 5;
 export const DRIVE_MORNING_UNTIL_HOUR_VN = 12;
 export const DRIVE_ALERT_FROM_HOUR_VN = 8;
 const MAX_REPORT_SIGS = 370;
+export const MONTH_FOLDER = "Sao luu thang";
+/** Mỗi lượt chỉ ghi chừng này tháng để không vượt số lần gọi mạng của Worker; còn lại thì lượt sau ghi tiếp. */
+const MAX_MONTHS_PER_RUN = 4;
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 /** Token Telegram / Zalo của cửa hàng: không đưa lên Drive. */
 const SECRET_KEYS = ["notifySecrets", "notifyBotHook"];
@@ -40,7 +46,9 @@ async function openDrive(ctx) {
     const token = await getDriveAccessToken(env, String(state.refreshToken), deps);
     const rootId = await ensureRootFolder(token, String(state.folderId || ""), driveRootName(storeId), deps);
     if (rootId !== state.folderId) {
-      await patchDriveState(env, accessToken, storeId, { folderId: rootId }, deps);
+      // Thư mục gốc cũ đã bị xóa: quên các tháng đã lưu để đưa lại đủ vào thư mục mới.
+      await patchDriveState(env, accessToken, storeId, { folderId: rootId, monthFile: null }, deps);
+      state.monthFile = undefined;
       state.folderId = rootId;
     }
     ctx.drive = { token, rootId, folders: {} };
@@ -48,13 +56,12 @@ async function openDrive(ctx) {
   return ctx.drive;
 }
 
-/** @param {DriveCtx} ctx @param {string} dateKey ngày của số liệu @param {string} name @param {string} mimeType @param {Uint8Array} data */
-async function saveToDrive(ctx, dateKey, name, mimeType, data) {
+/** @param {DriveCtx} ctx @param {string} mk thư mục tháng @param {string} sub thư mục con: ngày của số liệu hoặc MONTH_FOLDER @param {string} name @param {string} mimeType @param {Uint8Array} data */
+async function saveToDrive(ctx, mk, sub, name, mimeType, data) {
   const { token, rootId, folders } = await openDrive(ctx);
   // Nhớ thư mục trong cả lượt chạy: Drive có lúc chưa tìm thấy ngay thư mục vừa tạo, tìm lại sẽ tạo trùng.
-  const mk = dateKey.slice(0, 7);
   folders[mk] ||= await ensureFolder(token, mk, rootId, ctx.deps);
-  const parentId = folders[dateKey] ||= await ensureFolder(token, dateKey, folders[mk], ctx.deps);
+  const parentId = folders[`${mk}/${sub}`] ||= await ensureFolder(token, sub, folders[mk], ctx.deps);
   await putDriveFile(token, { name, mimeType, parentId, data }, ctx.deps);
 }
 
@@ -86,7 +93,7 @@ export async function saveDayReport(ctx, vn) {
     stamp: `${hhmm(now.hour, now.minute)} ${backupDateKeyFor(now).split("-").reverse().join("/")}`
   });
   if (!data) return { job: "report", skipped: "EMPTY_DAY" };
-  await saveToDrive(ctx, dateKey, `${storeId}_BaoCao_${dateKey}.xlsx`, XLSX_MIME, data);
+  await saveToDrive(ctx, dateKey.slice(0, 7), dateKey, `${storeId}_BaoCao_${dateKey}.xlsx`, XLSX_MIME, data);
   // Nhớ dấu của từng ngày đã lưu (khoảng 1 năm) để app biết ngày cũ nào đã sửa sau khi lưu.
   state.reportSig = { ...state.reportSig, [dateKey]: sig };
   /** @type {Record<string, unknown>} */
@@ -107,20 +114,26 @@ const restoreGuide = storeId => [
   "Import sẽ GHI ĐÈ nhánh đó: tải (Export JSON) bản đang có về trước khi làm."
 ].join("\r\n");
 
-/** @param {DriveCtx} ctx @param {VnParts} vn ngày chạy sao lưu đêm (số liệu tới hết hôm trước) */
-export async function saveNightBackup(ctx, vn) {
-  const { env, accessToken, storeId, state, nowMs, deps } = ctx;
-  const dateKey = backupDateKeyFor(vn);
-  if (state.lastBackup === dateKey) return { job: "backup", skipped: "ALREADY_SAVED" };
+/** Mở bản sao lưu đêm trên R2. @param {DriveCtx} ctx @param {VnParts} vn */
+async function openNightBackup({ env, storeId }, vn) {
   const bucket = env.BACKUP_BUCKET;
   if (!bucket) throw driveError("NO_BUCKET", "Gateway không nối với kho sao lưu đêm R2 nên không có bản để chép.");
   /** @param {string} key */
   const read = async key => {
     const obj = await bucket.get(key);
-    if (!obj) throw driveError("NO_NIGHT_BACKUP", `Chưa có bản sao lưu đêm ${dateKey} trên R2.`);
+    if (!obj) throw driveError("NO_NIGHT_BACKUP", `Chưa có bản sao lưu đêm ${backupDateKeyFor(vn)} trên R2.`);
     return new Uint8Array(await obj.arrayBuffer());
   };
   const manifest = JSON.parse(await gunzipUtf8(await read(backupManifestKeyFor(storeId, vn))));
+  return { read, manifest };
+}
+
+/** @param {DriveCtx} ctx @param {VnParts} vn ngày chạy sao lưu đêm (số liệu tới hết hôm trước) */
+export async function saveNightBackup(ctx, vn) {
+  const { env, accessToken, storeId, state, nowMs, deps } = ctx;
+  const dateKey = backupDateKeyFor(vn);
+  if (state.lastBackup === dateKey) return { job: "backup", skipped: "ALREADY_SAVED" };
+  const { read, manifest } = await openNightBackup(ctx, vn);
   for (const k of SECRET_KEYS) if (manifest.data) delete manifest.data[k];
   const entries = [
     await zipEntryFromText("HUONG_DAN_KHOI_PHUC.txt", restoreGuide(storeId)),
@@ -132,13 +145,59 @@ export async function saveNightBackup(ctx, vn) {
     entries.push(zipEntryFromGzip(`months/${m.monthKey}.json`, gz));
     if (m.monthKey !== mk) continue;
     const json = buildMonthRestoreJson(mk, JSON.parse(await gunzipUtf8(gz)).data, Date.parse(manifest.createdAt) || nowMs);
-    if (json) await saveToDrive(ctx, dataKey, `${storeId}_DuLieuChotTien_${dataKey}.json`, "application/json", new TextEncoder().encode(json));
+    if (json) await saveToDrive(ctx, mk, dataKey, `${storeId}_DuLieuChotTien_${dataKey}.json`, "application/json", new TextEncoder().encode(json));
   }
   const data = buildZip(entries);
-  await saveToDrive(ctx, dataKey, `${storeId}_SaoLuu_${dataKey}.zip`, "application/zip", data);
+  await saveToDrive(ctx, mk, dataKey, `${storeId}_SaoLuu_${dataKey}.zip`, "application/zip", data);
   state.lastBackup = dateKey;
   await patchDriveState(env, accessToken, storeId, { lastBackup: dateKey, lastBackupAt: nowMs }, deps);
   return { job: "backup", ok: true, dateKey, bytes: data.length };
+}
+
+/** Ghi file sao lưu của 1 tháng (dạng "Khôi phục dữ liệu" của app) và nhớ dấu nội dung. Tháng trống thì chỉ nhớ dấu. @param {DriveCtx} ctx @param {string} mk @param {string} sig @param {Parameters<typeof buildMonthRestoreJson>[1]} data @param {number} savedAt */
+async function saveMonthFile(ctx, mk, sig, data, savedAt) {
+  const { env, accessToken, storeId, state, deps } = ctx;
+  let bytes = 0;
+  if (data && monthHasData(data)) {
+    // Tháng đã "dọn cho nhẹ" trong app bị bỏ các báo cáo thô: ghi file riêng, không đè lên bản đầy đủ đã lưu trước đó.
+    const pruned = Number((unwrapRtdbPayload(data.meta) || {}).prunedAt) > 0 ? "_SauKhiDon" : "";
+    const file = new TextEncoder().encode(buildMonthRestoreJson(mk, data, savedAt) || "");
+    await saveToDrive(ctx, mk, MONTH_FOLDER, `${storeId}_DuLieuChotTien_${mk}${pruned}.json`, "application/json", file);
+    bytes = file.length;
+  }
+  state.monthFile = { ...state.monthFile, [mk]: sig };
+  await patchDriveState(env, accessToken, storeId, { [`monthFile/${mk}`]: sig }, deps);
+  return bytes;
+}
+
+/** V27.1: từ 23:00 ngày cuối tháng, lưu file sao lưu của tháng vừa hết, đọc thẳng từ Firebase. Tới hết đêm số còn đổi thì lượt sau ghi lại. @param {DriveCtx} ctx @param {VnParts} vn */
+export async function saveMonthEnd(ctx, vn) {
+  const { env, accessToken, storeId, state, nowMs, deps } = ctx;
+  const mk = backupDateKeyFor(vn).slice(0, 7);
+  const data = await rtdbRequest(env, accessToken, `stores/${storeId}/months/${mk}`, null, deps);
+  const sig = await sha256Hex(JSON.stringify(data));
+  if (!data || (state.monthFile || {})[mk] === sig) return { job: "monthEnd", skipped: "UNCHANGED" };
+  return { job: "monthEnd", ok: true, bytes: await saveMonthFile(ctx, mk, sig, data, nowMs) };
+}
+
+/**
+ * V27.1: các tháng đã hết còn trên Cloud, lấy từ bản sao lưu đêm: tháng cũ chưa có file, hoặc số đổi sau lần lưu trước
+ * (kể cả số gửi sau 23:00 ngày cuối tháng). Tháng bị xóa khỏi Cloud thì file trên Drive giữ nguyên.
+ * @param {DriveCtx} ctx @param {VnParts} vn ngày chạy sao lưu đêm
+ */
+export async function saveMonthBackups(ctx, vn) {
+  const { state, nowMs } = ctx;
+  const { read, manifest } = await openNightBackup(ctx, vn);
+  const thisMonth = backupDateKeyFor(vn).slice(0, 7);
+  /** @type {Array<{ monthKey: string, key: string, rawBytes?: number, sig?: string }>} */
+  const months = manifest.months || [];
+  // Bản sao lưu đêm trước V27.1 chưa có sig thì tạm dùng độ dài.
+  const todo = months.map(m => ({ mk: m.monthKey, key: m.key, sig: m.sig || `len${m.rawBytes || 0}` }))
+    .filter(m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m.mk) && m.mk < thisMonth && (state.monthFile || {})[m.mk] !== m.sig)
+    .sort((a, b) => (a.mk < b.mk ? 1 : -1)).slice(0, MAX_MONTHS_PER_RUN);
+  let bytes = 0;
+  for (const { mk, key, sig } of todo) bytes += await saveMonthFile(ctx, mk, sig, JSON.parse(await gunzipUtf8(await read(key))).data, Date.parse(manifest.createdAt) || nowMs);
+  return todo.length ? { job: "months", ok: true, bytes } : { job: "months", skipped: "UNCHANGED" };
 }
 
 /** @param {unknown} e */
@@ -200,7 +259,9 @@ export async function runScheduledDrive(event, env, deps) {
   const evening = vn.hour * 60 + vn.minute >= DRIVE_EVENING_FROM_MIN_VN;
   // Buổi sáng mỗi giờ 1 lượt là đủ (số chỉ đổi khi Quản lý sửa ngày hôm qua).
   const morning = vn.hour >= DRIVE_MORNING_FROM_HOUR_VN && vn.hour < DRIVE_MORNING_UNTIL_HOUR_VN && vn.minute < 15;
-  if (!evening && !morning) return { ok: true, skipped: "OUTSIDE_WINDOW" };
+  // 23:00 ngày cuối tháng: lưu file sao lưu cả tháng, rồi mỗi lượt tới hết đêm kiểm tra lại.
+  const monthEnd = vn.hour === MONTH_END_HOUR_VN && getVietnamDateParts(nowMs + 86400000).day === 1;
+  if (!evening && !morning && !monthEnd) return { ok: true, skipped: "OUTSIDE_WINDOW" };
 
   const accessToken = await getGoogleAccessToken(env, deps);
   const processed = [];
@@ -209,10 +270,11 @@ export async function runScheduledDrive(event, env, deps) {
       const state = await loadDriveState(env, accessToken, storeId, deps);
       if (!state.refreshToken) { processed.push({ storeId, skipped: "NOT_CONNECTED" }); continue; }
       const ctx = { env, accessToken, storeId, state, nowMs, deps };
-      const res = await runDriveJobs(ctx, evening
+      const monthEndJobs = monthEnd ? [() => saveMonthEnd(ctx, vn)] : [];
+      const res = await runDriveJobs(ctx, !evening && !morning ? monthEndJobs : evening
         // Cả sáng lỗi, chưa chép được bản sao lưu thì tối thử lại (và lỗi không bị xóa oan khi chỉ báo cáo lưu được).
-        ? [() => saveDayReport(ctx, vn), ...(state.lastError && state.lastBackup !== backupDateKeyFor(vn) ? [() => saveNightBackup(ctx, vn)] : [])]
-        : [() => saveDayReport(ctx, getVietnamDateParts(nowMs - 86400000)), () => saveNightBackup(ctx, vn)]);
+        ? [() => saveDayReport(ctx, vn), ...monthEndJobs, ...(state.lastError ? [() => saveNightBackup(ctx, vn), () => saveMonthBackups(ctx, vn)] : [])]
+        : [() => saveDayReport(ctx, getVietnamDateParts(nowMs - 86400000)), () => saveNightBackup(ctx, vn), () => saveMonthBackups(ctx, vn)]);
       processed.push(res);
       if (res.error && morning && vn.hour >= DRIVE_ALERT_FROM_HOUR_VN) await alertDriveFailed(ctx, vn, res.error);
     } catch (e) {
