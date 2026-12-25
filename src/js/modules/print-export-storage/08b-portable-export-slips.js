@@ -163,7 +163,7 @@ export function resetPortableCloneVisibility(px) {
     "#calSelMonth", "#extraStaffDesc", "#managerReconcileDesc", "#cloudActionPwDesc", "#resetMonthPwDesc",
     "#bccsCcqModalDesc", "#hd098Preview", "#cloudStatusText", "#cloudStatusActions", "#cloudPwProtectNote",
     "#hoShiftSummaryCount", "#hoEmptyShiftWarn", "#cardDetailFooterInfo", "#ckDvDetailFooterInfo", "#toRoiFrameHost",
-    "#calcPreviewTip", "#cloudLiveSessionsInline", "#gwHealthStatus", "#gwNotifyStatusMsg",
+    "#calcPreviewTip", "#cloudLiveSessionsInline", "#gwHealthStatus", "#gwNotifyStatusMsg", "#gwDriveStatus",
     "#rrCreateErr", "#rrResetTargetInfo", "#rrResetPwErr",
     "#bankReconcileBody", "#cardReconcileBody", "#conflictCenterBody"
   ].forEach(s => { const el = px.q(s); if (el) setHtml(el, ""); });

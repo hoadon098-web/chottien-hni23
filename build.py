@@ -53,6 +53,9 @@ ASSET_FILES = [
     "toroi.b64",
     "html2canvas.min.js",  # V19.1: in PDF trên điện thoại, chỉ tải khi cần (src/js/modules/print-export-storage/10-print-pdf.js)
 ]
+# V26.0: trang công khai (giới thiệu, quyền riêng tư, điều khoản) mà Google bắt buộc có khi xin quyền Google Drive.
+# Trang tĩnh đứng riêng, không nằm trong kho offline của app. Cloudflare mở được cả khi bỏ đuôi .html.
+PUBLIC_PAGES = ("gioi-thieu.html", "quyen-rieng-tu.html", "dieu-khoan.html")
 EXTRAS_FILES = ("toroi.b64", "html2canvas.min.js")
 # V23.2: phần lõi của app nằm ở file riêng (trước đây nhúng trong index.html) -> trang đăng nhập hiện ngay, không chờ tải hết mã app.
 CORE_FILE = "app-core.js"
@@ -709,6 +712,8 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
 
     for asset in ASSET_FILES:
         shutil.copy2(os.path.join(SRC, "assets", asset), os.path.join(out_dir, asset))
+    for page in PUBLIC_PAGES:
+        shutil.copy2(os.path.join(SRC, "html", "pages", page), os.path.join(out_dir, page))
     with open(os.path.join(out_dir, FONTS_CSS_OUT), "w", encoding="utf-8", newline="\n") as f:
         f.write(compact_css_for_bundle(read_css(FONTS_CSS_SRC)) + "\n")
 
@@ -717,7 +722,7 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
             f.write(rules_formatted + "\n")
 
     print(f"✅ Build thanh cong {app_version} -> {out_dir}")
-    print(f"   14 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG, {CORE_FILE} + 3 chunk JS ({', '.join(CHUNK_FILES)})")
+    print(f"   14 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG, {CORE_FILE} + 3 chunk JS ({', '.join(CHUNK_FILES)}); kem {len(PUBLIC_PAGES)} trang cong khai")
     if run_verify:
         print("🔍 Dang kiem tra tu dong...")
         run_checks(out_dir, html_out, app_version, chunks_out)

@@ -32,6 +32,8 @@ Mã nguồn Worker chia theo chức năng trong `worker/src/` (điểm vào `ind
 | `11-backup-r2.js` | Sao lưu hằng đêm lên R2 |
 | `11b-backup-drill.js` | Diễn tập khôi phục bản sao lưu |
 | `16-cron-cleanup.js` | Dọn nhật ký thao tác và dấu cũ mỗi đêm |
+| `17-xlsx-zip.js`, `17b-day-report-xlsx.js`, `17c-day-report-payments.js`, `17d-month-file.js` | Tạo file `.zip` / `.xlsx`, soạn báo cáo Excel cuối ngày |
+| `18-google-drive.js`, `18b-cron-drive.js`, `18c-drive-endpoints.js` | Nối Google Drive, Cron tự lưu, lệnh kết nối / kiểm tra / ngắt |
 | `12-auth-appcheck.js` | Tra cứu bí danh đăng nhập (`POST /api/auth/resolve-alias`) & xác thực Firebase App Check tùy chọn |
 
 `hni23-gateway.js` là **file tự sinh** (`python3 build.py` gom `worker/src/` bằng esbuild), **không lưu trong repo** từ V21.2. `wrangler deploy` (CI và Cách 2) đọc thẳng `worker/src/index.js` (`main` trong `wrangler.toml`). Cần file 1 khối để dán vào Cloudflare ở Cách 1 thì chạy `python3 build.py`, hoặc lấy `CPY/worker/hni23-gateway.js` trong file `CPY_<phiên bản>.zip` của bản phát hành GitHub. Mã nguồn sửa ở `worker/src/`.
@@ -70,6 +72,7 @@ Cron Trigger chạy mỗi 15 phút (`*/15 * * * *`) và tự điều phối theo
 3. **Báo cáo tuần (Thứ Hai `08:00` VN — V14.2):** Khi bật trong mục Thông báo, sáng Thứ Hai từ `08:00` Worker gửi tổng phải nộp, tổng lệch và chi tiết từng NV của 7 ngày tuần trước.
 4. **Sao lưu Firebase hằng đêm lên R2 (`03:00–03:59` VN):** Khi có binding `BACKUP_BUCKET`, chạy trong khung `BACKUP_HOUR_VN` (mặc định `3`), xem chi tiết bên dưới.
 5. **Dọn dữ liệu cũ (`04:00` VN — V25.3):** xóa nhật ký thao tác quá 12 tháng (chỉ khi đêm đó đã có bản sao lưu R2), dấu gửi thông báo quá 120 ngày và bộ đếm giới hạn lượt quá 1 ngày.
+6. **Lưu lên Google Drive (V26.0, khi Admin đã kết nối):** báo cáo Excel của ngày từ `23:15`; từ `05:00` tới `11:00` mỗi giờ 1 lượt: cập nhật lại báo cáo hôm qua nếu số đổi và chép bản sao lưu đêm.
 
 ## Lệnh tra cứu trong Telegram (V12.4)
 
@@ -107,6 +110,29 @@ Tùy chỉnh bằng biến Worker: `BACKUP_HOUR_VN` (giờ sao lưu), `BACKUP_KE
 **Báo cáo tuần (V14.2):** sáng thứ Hai từ 08:00 giờ VN, Worker gửi tổng phải nộp và tổng lệch theo từng NV của tuần trước (bật/tắt ở mục Thông báo trong app).
 
 Khôi phục: tải file từ R2, giải nén (`gunzip`), lấy phần `data` rồi **Firebase Console → Realtime Database → stores/<id> → ⋮ → Import JSON** (ghi đè nhánh đó, nên tải bản sao lưu hiện tại trước khi import).
+
+## Tự lưu lên Google Drive (V26.0)
+
+Admin kết nối 1 lần trong app (**Cloud → Cấu hình & Phân quyền → Tự lưu lên Google Drive**), sau đó Worker tự ghi vào Drive của tài khoản đó:
+
+```
+Chot tien <storeId>/2026-12/Bao cao cuoi ngay/<storeId>_BaoCao_2026-12-25.xlsx
+Chot tien <storeId>/2026-12/Sao luu du lieu/<storeId>_SaoLuu_2026-12-26.zip
+Chot tien <storeId>/2026-12/Sao luu du lieu/<storeId>_DuLieuChotTien_2026-12-26.json
+```
+
+- **File `DuLieuChotTien`** chứa số cả tháng tới hết hôm trước, đúng dạng "Sao lưu theo tháng" của app: Admin nạp lại bằng **Khôi phục dữ liệu (.json)** (ghi đè đúng tháng đó). File `.zip` là toàn bộ cửa hàng, dùng khi phải khôi phục cả Firebase.
+
+- **Vì sao phải đăng nhập Google:** Service Account không có dung lượng Drive riêng, nên file phải thuộc tài khoản Google thật.
+- **Quyền xin:** chỉ `drive.file`: Worker chỉ thấy file / thư mục do chính nó tạo. Vì vậy Worker tự tạo thư mục; đổi tên hoặc chuyển chỗ thư mục gốc vẫn chạy, xóa thì lần sau tạo lại.
+- **Mã quyền** lưu ở `gatewayDrive/<storeId>` trên RTDB, ngoài `stores/` nên Rules chặn mọi máy và không nằm trong bản sao lưu. File `.zip` cũng bỏ `notifySecrets`, `notifyBotHook`.
+- **Lỗi** thì lượt sau thử lại; từ `08:00` vẫn lỗi thì nhắn Telegram / Zalo, mỗi ngày 1 lần. Worker không tự xóa file nào trên Drive.
+
+Cài 1 lần (dùng luôn dự án Google của Firebase):
+1. Google Cloud Console → bật **Google Drive API**.
+2. **Google Auth Platform**: điền Branding, chọn Audience **External** rồi bấm **Publish app** (để ở Testing thì quyền hết hạn sau 7 ngày).
+3. **Clients → Create client → Web application**, Authorized redirect URI: `https://<địa chỉ Gateway>/api/drive/callback`.
+4. Cloudflare → Worker `hni23-gateway` → **Settings → Variables and Secrets**: thêm 2 Secret `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`.
 
 ## Bảo mật, Giám sát & Tối ưu triển khai
 

@@ -40,3 +40,6 @@ crons = ["*/15 * * * *"]
 #   wrangler secret put ZALO_CHAT_ID
 #   wrangler secret put ZALO_WEBHOOK_URL
 #   wrangler secret put ZALO_WEBHOOK_SECRET
+# Tự lưu báo cáo lên Google Drive (V26.0, xem worker/README.md, mục Google Drive):
+#   wrangler secret put GOOGLE_DRIVE_CLIENT_ID
+#   wrangler secret put GOOGLE_DRIVE_CLIENT_SECRET
