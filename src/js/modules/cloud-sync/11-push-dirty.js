@@ -9,7 +9,7 @@ import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { hasMeaningfulData, hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
+import { applyStaffSlotOverlayToDay, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudQueuedRemoteNodes, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
@@ -60,10 +60,20 @@ function daysWithQueuedStaffShared(mk, dks) {
 }
 
 // V25.5: bản ngày trước khi QL sửa; bản NV tới trong lúc đang đẩy được gộp với bản này để không mất số của bên nào.
+// Số NV mà máy này đã gộp (chưa kịp đẩy lại) cũng tính vào bản gốc, nếu không nó bị coi là QL tự sửa và đè lên số NV gửi sau.
 /** @param {CloudDirtyDayItem[]} dirtyDays @returns {Map<string, string>} */
 function snapshotPrePushBases(dirtyDays) {
   if (isRealStaffAccount()) return new Map();
-  return new Map(dirtyDays.map(it => [it.key, it.baseStr || JSON.stringify(extractDayForCloud(createEmptyDay()))]));
+  return new Map(dirtyDays.map(it => {
+    let base = extractDayForCloud(it.baseStr ? JSON.parse(it.baseStr) : createEmptyDay());
+    for (const [ks, node] of Object.entries(cloudRemoteDayStaffCache?.[it.mk]?.[it.dk] || {})) {
+      const ts = Math.round(Number(node?.updatedAt) || 0);
+      if (!ts || ts !== Number(it.localObj.slotMergedAt?.[ks])) continue; // máy này chưa gộp bản đó
+      if (base.slotMergedAt) delete base.slotMergedAt[ks];
+      base = applyStaffSlotOverlayToDay(base, Number(ks), node).day;
+    }
+    return [it.key, JSON.stringify(base)];
+  }));
 }
 
 // Gom danh sách việc cần đẩy: tháng (meta) / ngày đã đổi so với bản Cloud đã biết, và các tháng chờ "xóa dữ liệu tháng".

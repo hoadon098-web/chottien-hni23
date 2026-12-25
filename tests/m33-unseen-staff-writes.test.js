@@ -77,3 +77,22 @@ test("NV nạp báo cáo (chỉ có phần dùng chung) trong lúc máy đang g�
     assert.equal(JSON.parse(db.getAt(`${BASE}/dayShared/12`).payload).cardPool.length, 1);
   });
 });
+
+test("NV sửa 2 lần liền nhau: số lần 1 QL vừa gộp không bị coi là QL tự sửa, số lần 2 phải thắng; ô QL sửa thật vẫn giữ", async () => {
+  const base = makeDay();
+  const nodeOf = (cuoc, ts, msg) => ({ payload: JSON.stringify(sb.extractStaffSlotSlice(makeDay((d) => { d.vals.cuoc[4] = cuoc; d.dayLog = [{ ts, time: "10:00", who: "NV", msg }]; }), 4)), updatedAt: ts, clientId: "MAY-NV" });
+  const t0 = ev("Date.now()") - 60000, v1 = nodeOf(1000000, t0, "lan 1"), v2 = nodeOf(2000000, t0 + 500, "lan 2");
+  let done = false;
+  const db = kit.login("manager", { dbOpts: { onWrite: (_t, p) => {
+    if (done || p !== `${BASE}/days/12`) return;
+    done = true; live().vals.erp[4] = 7000; db.setAt(`${BASE}/dayStaff/12/4`, v2); queue("dayStaff", { 4: v2 });
+  } } }).mock;
+  seed(base, makeDay((d) => { d.dayLog = [{ ts: t0 - 9000, time: "09:59", who: "QL", msg: "mở ngày" }]; }));
+  sb.__v = { 4: v1 }; ev(`applyRemoteDayStaffGroup("${MK}", "12", window.__v, true)`);
+  assert.equal(live().vals.cuoc[4], 1000000);
+  await sb.pushDirtyChangesToCloud(true);
+  assert.equal(done, true);
+  assert.deepEqual([live().vals.cuoc[4], live().vals.erp[4]], [2000000, 7000]);
+  await sb.pushDirtyChangesToCloud(true);
+  assert.deepEqual([cloudDay(db).vals.cuoc[4], cloudDay(db).vals.erp[4]], [2000000, 7000]);
+});
