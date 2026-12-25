@@ -33,9 +33,15 @@ export function maybeTriggerAutoEodOnLock(dayNum, opts) {
     force: o.sendEodOverride === true
   }).then(res => {
     if (res && res.ok && !res.deduped) showQuickToast("✈ Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
-  }).catch(e => {
-    console.warn("Báo cáo cuối ngày chưa gửi được:", e && e.message ? e.message : e);
-  });
+    else if (res && !res.ok && res.skipped !== "NO_CLOUD") warnEodNotSent(dayNum, res.message || res.error);
+  }).catch(e => warnEodNotSent(dayNum, e && e.message));
+}
+
+// V27.2: trước đây lỗi chỉ nằm trong nhật ký trình duyệt nên Quản lý tưởng tin đã gửi.
+/** @param {number} dayNum @param {string | undefined} why */
+function warnEodNotSent(dayNum, why) {
+  console.warn("Báo cáo cuối ngày chưa gửi được:", why);
+  showQuickToast(`⚠️ Ngày ${dayNum} đã khóa sổ nhưng báo cáo CHƯA gửi được qua Telegram / Zalo${why ? `: ${why}` : ""}`);
 }
 
 /** @param {number} dayNum @param {{ includeEmptyNoteLine: boolean }} opts */

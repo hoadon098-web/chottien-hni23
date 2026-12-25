@@ -131,6 +131,7 @@ Chot tien <storeId>/2026-12/Sao luu thang/<storeId>_DuLieuChotTien_2026-12.json
 - **Mã quyền** lưu ở `gatewayDrive/<storeId>` trên RTDB, ngoài `stores/` nên Rules chặn mọi máy và không nằm trong bản sao lưu. File `.zip` cũng bỏ `notifySecrets`, `notifyBotHook`.
 - **Sửa ngày cũ (V26.3):** `reportSig/<ngày>` giữ dấu số liệu của từng báo cáo đã lưu. App (Admin, Quản lý) gọi `checkDay` để biết ngày vừa sửa có khác file không, và `saveDay` để ghi lại file ngày đó.
 - **Lỗi** thì lượt sau thử lại; từ `08:00` vẫn lỗi thì nhắn Telegram / Zalo, mỗi ngày 1 lần. Buổi sáng (`05:00–12:00`) không chép được bản sao lưu thì `23:15` thử lại. Worker không tự xóa file nào trên Drive.
+- **Giới hạn 50 lần gọi mạng mỗi lượt (V27.2):** gói miễn phí của Cloudflare cắt ngang lượt chạy ở lần gọi thứ 51. Cả lượt Cron dùng chung 1 bộ đếm (`withCallCount`), Drive chạy sau cùng; quá 34 lần thì việc còn lại để lượt sau (15 phút) làm tiếp.
 
 Cài 1 lần (dùng luôn dự án Google của Firebase):
 1. Google Cloud Console → bật **Google Drive API**.

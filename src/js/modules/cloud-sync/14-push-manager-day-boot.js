@@ -9,6 +9,7 @@ import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cleanupStaffSlotsAfterLock } from "../admin/04-late-submits-audit-backup.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 
@@ -28,6 +29,30 @@ export function collectSeenSlotMergedAt(localObj, priorRemoteObj) {
     seen[ks] = Math.max(Number(localObj?.slotMergedAt?.[ks]) || 0, Number(priorRemoteObj?.slotMergedAt?.[ks]) || 0);
   }
   return seen;
+}
+
+/** Báo cáo trong dayShared mới hơn bản đã vào ngày? @param {Pick<HniDay, "ckDvReport" | "sharedReports"> | null} shared @param {HniDay} day */
+function hasUnmergedReport(shared, day) {
+  /** @param {{ uploadedAt?: number } | null | undefined} a @param {{ uploadedAt?: number } | null | undefined} b */
+  const newer = (a, b) => Boolean(a) && (Number(a?.uploadedAt) || 0) > (Number(b?.uploadedAt) || 0);
+  if (!shared) return false;
+  return newer(shared.ckDvReport, day.ckDvReport)
+    || Object.entries(shared.sharedReports || {}).some(([k, r]) => newer(r, (day.sharedReports || {})[k]));
+}
+
+/**
+ * V27.2: dọn phần chung của ngày sau khi khóa. Báo cáo NV nạp đúng lúc khóa (chưa vào ngày) thì báo Quản lý, không xóa trong im lặng.
+ * @param {string} storeId @param {string} mk @param {string} dk @param {HniDay} lockedDay
+ */
+async function removeSharedAfterLock(storeId, mk, dk, lockedDay) {
+  const ref = needDb().ref(`stores/${storeId}/months/${mk}/dayShared/${dk}`);
+  const node = (await ref.once("value")).val();
+  if (!node) return;
+  let shared = null;
+  try { shared = JSON.parse(node.payload); } catch (e) { swallow(e, "14-push-manager-day-boot:shared"); }
+  const missed = !node.byManager && hasUnmergedReport(shared, lockedDay);
+  await ref.remove();
+  if (missed) showQuickToast(`⚠️ Ngày ${dk}/${mk.slice(5)}: nhân viên nạp báo cáo đúng lúc khóa sổ nên báo cáo đó chưa vào ngày này. Cần dùng thì mở khóa rồi nạp lại file.`);
 }
 
 // Sau khi Quản lý ghi xong nhánh days/$dk: ghi nhận ngày cho bản chiếu NV và xếp lịch dọn nhánh NV / dayShared
@@ -117,7 +142,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
       if (pushCtx.cleanedDayKeys) pushCtx.cleanedDayKeys.set(item.key, { hardWipe: false, locked: true, seenSlotMergedAt });
       pushCtx.deferredPostProjCleanups.push(() => Promise.all([
         cleanupStaffSlotsAfterLock(pushCtx.storeId, lockMk, lockDk, mergedObjCheck, seenSlotMergedAt).catch(() => {}),
-        needDb().ref(`stores/${pushCtx.storeId}/months/${lockMk}/dayShared/${lockDk}`).remove().catch(() => {})
+        removeSharedAfterLock(pushCtx.storeId, lockMk, lockDk, mergedObjCheck).catch(() => {})
       ]));
     } else if (mergedObjCheck) {
       for (let s = 0; s <= 8; s++) {

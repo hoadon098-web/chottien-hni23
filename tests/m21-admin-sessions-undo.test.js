@@ -109,6 +109,16 @@ test("Hộp thoại quản trị: bấm nền hoặc nút Đóng thì đóng, c�
   const b2 = sb.openV751Modal("hopThu2", "Thử", "x"); press(b2); assert.ok(!b2.classList.contains("open")); b2.classList.add("open"); close(b2);
 });
 
+test("Sao lưu Cloud hằng ngày: không tải đủ tháng cũ thì chưa lưu, lượt sau tải được mới lưu", async () => {
+  await kit.stub({ firebaseSdk: () => TS, pullAllCloudToLocal: async () => { throw new Error("mất mạng"); } }, async () => {
+    const { mock } = kit.login("region"); ev(`cloudBackupRunning = false; cloudBackupDoneDay = ""; cloudPushInFlight = false; cloudLastSyncedMap = { "${MK}/meta": "{}" }`);
+    const saved = () => mock.getAt(`${ROOT}/backupIndex/${sb.localDateKey()}`);
+    assert.equal(await sb.maybeRunDailyCloudBackup(false), false); assert.ok(!saved());
+    assert.equal(await sb.maybeRunDailyCloudBackup(true), false); assert.ok(kit.said("chưa sao lưu"));
+    await kit.stub({ pullAllCloudToLocal: async () => true }, () => sb.maybeRunDailyCloudBackup(false)); assert.ok(saved());
+  });
+});
+
 test("Sao lưu Cloud hằng ngày: không ghi trùng, không chạy khi còn số chờ gửi, quá lớn thì báo", async () => {
   let snap = { months: { a: 1 } }; const run = (f) => sb.maybeRunDailyCloudBackup(f); const today = sb.localDateKey();
   const S = { firebaseSdk: () => TS, pullAllCloudToLocal: async () => true, buildFullSnapshot: () => snap };

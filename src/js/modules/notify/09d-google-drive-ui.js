@@ -8,7 +8,7 @@ import { cloudUser } from "../state/session.js";
 import { callHniCloudGateway } from "./09-gateway-notify-p2.js";
 
 /** @typedef {{ ok?: boolean, error?: string, skipped?: string, job?: string }} DriveJob */
-/** @typedef {{ configured?: boolean, connected?: boolean, email?: string, folderUrl?: string, lastReport?: string, lastBackup?: string, lastError?: string, redirectUri?: string, authUrl?: string, jobs?: DriveJob[] }} DriveStatus */
+/** @typedef {{ configured?: boolean, connected?: boolean, email?: string, folderUrl?: string, lastReport?: string, lastBackup?: string, lastError?: string, redirectUri?: string, authUrl?: string, jobs?: DriveJob[], more?: boolean }} DriveStatus */
 
 /** @param {string} color @param {string} text @param {{ href: string, label: string }} [link] */
 function setDriveMsg(color, text, link) {
@@ -69,7 +69,7 @@ export async function connectGoogleDriveFromUI() {
 export async function saveToGoogleDriveNowFromUI() {
   await runDriveAction("run", "⏳ Đang lưu báo cáo hôm nay và bản sao lưu lên Drive...", (st) => {
     const empty = (st.jobs || []).some(j => j.skipped === "EMPTY_DAY");
-    showDriveStatus(st, empty ? "Hôm nay chưa có số liệu nên chưa tạo báo cáo." : "");
+    showDriveStatus(st, [empty ? "Hôm nay chưa có số liệu nên chưa tạo báo cáo." : "", st.more ? "Còn file của tháng cũ, app tự lưu tiếp từ 05:00 sáng." : ""].filter(Boolean).join(" "));
   });
 }
 

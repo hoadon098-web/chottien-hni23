@@ -7,14 +7,14 @@
 // Bản sao lưu chạy sáng sớm nên mang ngày của số liệu (hôm trước), không phải ngày chạy.
 // Lỗi thì lượt sau thử lại; tới 08:00 vẫn lỗi thì nhắn Telegram / Zalo, mỗi ngày 1 lần.
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
-import { getNowMs, getProjectId } from "./01-config-http.js";
+import { getNowMs, getProjectId, withCallCount } from "./01-config-http.js";
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels } from "./04-notify-channels.js";
 import { discoverCronStoreIds, getVietnamDateParts, hhmm, loadCronDayData, textFingerprint } from "./07-cron-eod.js";
 import { loadStoreNotifyCfg } from "./10-telegram-bot.js";
 import { backupDateKeyFor, backupManifestKeyFor, sha256Hex } from "./11-backup-r2.js";
-import { buildZip, gunzipUtf8, zipEntryFromGzip, zipEntryFromText } from "./17-xlsx-zip.js";
-import { buildDayReportXlsx } from "./17b-day-report-xlsx.js";
+import { buildXlsx, buildZip, gunzipUtf8, zipEntryFromGzip, zipEntryFromText } from "./17-xlsx-zip.js";
+import { buildDayReportSheets } from "./17b-day-report-xlsx.js";
 import { buildMonthRestoreJson, monthHasData } from "./17d-month-file.js";
 import { driveClient, driveError, ensureFolder, ensureRootFolder, getDriveAccessToken, loadDriveState, patchDriveState, putDriveFile } from "./18-google-drive.js";
 
@@ -32,6 +32,10 @@ const MAX_REPORT_SIGS = 370;
 export const MONTH_FOLDER = "Sao luu thang";
 /** Mỗi lượt chỉ ghi chừng này tháng để không vượt số lần gọi mạng của Worker; còn lại thì lượt sau ghi tiếp. */
 const MAX_MONTHS_PER_RUN = 4;
+/** V27.2: Cloudflare gói miễn phí cắt ngang lượt chạy ở lần gọi mạng thứ 51. 1 việc tốn tối đa 14 lần, nên quá mốc này thì để lượt sau làm. */
+const CALLS_BEFORE_NEW_JOB = 34;
+/** @param {DriveCtx} ctx */
+const noRoomLeft = ctx => Boolean(ctx.deps && ctx.deps.calls && ctx.deps.calls.n > CALLS_BEFORE_NEW_JOB);
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 /** Token Telegram / Zalo của cửa hàng: không đưa lên Drive. */
 const SECRET_KEYS = ["notifySecrets", "notifyBotHook"];
@@ -46,9 +50,11 @@ async function openDrive(ctx) {
     const token = await getDriveAccessToken(env, String(state.refreshToken), deps);
     const rootId = await ensureRootFolder(token, String(state.folderId || ""), driveRootName(storeId), deps);
     if (rootId !== state.folderId) {
-      // Thư mục gốc cũ đã bị xóa: quên các tháng đã lưu để đưa lại đủ vào thư mục mới.
-      await patchDriveState(env, accessToken, storeId, { folderId: rootId, monthFile: null }, deps);
+      // Thư mục gốc cũ đã bị xóa: quên các file đã lưu để đưa lại vào thư mục mới.
+      await patchDriveState(env, accessToken, storeId, { folderId: rootId, monthFile: null, reportSig: null, lastBackup: null }, deps);
       state.monthFile = undefined;
+      state.reportSig = undefined;
+      state.lastBackup = undefined;
       state.folderId = rootId;
     }
     ctx.drive = { token, rootId, folders: {} };
@@ -70,29 +76,35 @@ async function loadReportDay({ env, accessToken, storeId, deps }, vn) {
   const dateKey = backupDateKeyFor(vn);
   const { dayObj, monthStaff, dataReadError, readError } = await loadCronDayData(env, accessToken, storeId, dateKey.slice(0, 7), vn.day, deps);
   if (dataReadError) throw driveError("RTDB_READ_FAILED", `Chưa đọc được số liệu ngày ${dateKey} (${readError}).`);
-  // "thang/ngay": đổi cách chia thư mục thì dấu cũ hết hiệu lực, file được ghi lại vào đúng chỗ mới.
-  const sig = textFingerprint(JSON.stringify(["thang/ngay", dayObj, monthStaff]));
-  return { dateKey, dayObj, monthStaff, sig };
+  // V27.2: dấu lấy từ đúng nội dung file Excel, nên sửa thứ không có trong báo cáo (nhật ký, phiếu in...) không bị coi là file đã cũ.
+  const opts = { storeName: storeId, dayObj, monthStaff, dateStr: dateKey.split("-").reverse().join("/"), stamp: "", keepEmpty: true };
+  const sig = `s2:${textFingerprint(JSON.stringify(buildDayReportSheets(opts)))}`;
+  // Dấu của file do bản trước V27.2 ghi: theo toàn bộ dữ liệu của ngày.
+  const oldSig = textFingerprint(JSON.stringify(["thang/ngay", dayObj, monthStaff]));
+  return { dateKey, opts, sig, oldSig };
 }
 
 /** V26.3: ngày đã có báo cáo trên Drive mà số nay đã khác. Ngày chưa từng lưu thì trả về false. @param {DriveCtx} ctx @param {VnParts} vn */
 export async function isDayReportStale(ctx, vn) {
   const old = (ctx.state.reportSig || {})[backupDateKeyFor(vn)];
-  return Boolean(old) && old !== (await loadReportDay(ctx, vn)).sig;
+  if (!old) return false;
+  const { sig, oldSig } = await loadReportDay(ctx, vn);
+  return old !== (old.startsWith("s2:") ? sig : oldSig);
 }
 
 /** @param {DriveCtx} ctx @param {VnParts} vn ngày của báo cáo */
 export async function saveDayReport(ctx, vn) {
   const { env, accessToken, storeId, state, nowMs, deps } = ctx;
-  const { dateKey, dayObj, monthStaff, sig } = await loadReportDay(ctx, vn);
+  const { dateKey, opts, sig } = await loadReportDay(ctx, vn);
   if (state.reportSig && state.reportSig[dateKey] === sig) return { job: "report", skipped: "UNCHANGED" };
   const now = getVietnamDateParts(nowMs);
-  const data = await buildDayReportXlsx({
-    storeName: storeId, dayObj, monthStaff,
-    dateStr: dateKey.split("-").reverse().join("/"),
-    stamp: `${hhmm(now.hour, now.minute)} ${backupDateKeyFor(now).split("-").reverse().join("/")}`
+  const sheets = buildDayReportSheets({
+    ...opts,
+    stamp: `${hhmm(now.hour, now.minute)} ${backupDateKeyFor(now).split("-").reverse().join("/")}`,
+    keepEmpty: Boolean(state.reportSig && state.reportSig[dateKey])
   });
-  if (!data) return { job: "report", skipped: "EMPTY_DAY" };
+  if (!sheets) return { job: "report", skipped: "EMPTY_DAY" };
+  const data = await buildXlsx(sheets);
   await saveToDrive(ctx, dateKey.slice(0, 7), dateKey, `${storeId}_BaoCao_${dateKey}.xlsx`, XLSX_MIME, data);
   // Nhớ dấu của từng ngày đã lưu (khoảng 1 năm) để app biết ngày cũ nào đã sửa sau khi lưu.
   state.reportSig = { ...state.reportSig, [dateKey]: sig };
@@ -195,8 +207,13 @@ export async function saveMonthBackups(ctx, vn) {
   const todo = months.map(m => ({ mk: m.monthKey, key: m.key, sig: m.sig || `len${m.rawBytes || 0}` }))
     .filter(m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m.mk) && m.mk < thisMonth && (state.monthFile || {})[m.mk] !== m.sig)
     .sort((a, b) => (a.mk < b.mk ? 1 : -1)).slice(0, MAX_MONTHS_PER_RUN);
-  let bytes = 0;
-  for (const { mk, key, sig } of todo) bytes += await saveMonthFile(ctx, mk, sig, JSON.parse(await gunzipUtf8(await read(key))).data, Date.parse(manifest.createdAt) || nowMs);
+  let bytes = 0, left = todo.length;
+  for (const { mk, key, sig } of todo) {
+    if (noRoomLeft(ctx)) break;
+    left--;
+    bytes += await saveMonthFile(ctx, mk, sig, JSON.parse(await gunzipUtf8(await read(key))).data, Date.parse(manifest.createdAt) || nowMs);
+  }
+  if (left) return { job: "months", ok: true, bytes, skipped: "NEXT_RUN" };
   return todo.length ? { job: "months", ok: true, bytes } : { job: "months", skipped: "UNCHANGED" };
 }
 
@@ -233,6 +250,7 @@ export async function runDriveJobs(ctx, jobs) {
   const done = [];
   let error = "";
   for (const job of jobs) {
+    if (noRoomLeft(ctx)) { done.push({ ok: true, skipped: "NEXT_RUN" }); continue; }
     try {
       done.push(await job());
     } catch (e) {
@@ -240,20 +258,23 @@ export async function runDriveJobs(ctx, jobs) {
       done.push({ ok: false, error, code: (e && e.code) || "" });
     }
   }
-  if (error || state.lastError) {
+  // Còn việc để lượt sau thì giữ lỗi cũ: tối nhìn vào lỗi này để biết còn phải làm bù.
+  const more = done.some(j => j.skipped === "NEXT_RUN");
+  if (error || (state.lastError && !more)) {
     await patchDriveState(env, accessToken, storeId, { lastError: error || null, lastErrorAt: error ? nowMs : null }, deps)
       .catch(e => { console.warn("ghi trạng thái Drive lỗi", e && e.message); });
   }
-  return { storeId, ok: !error, ...(error ? { error } : {}), jobs: done };
+  return { storeId, ok: !error, ...(error ? { error } : {}), ...(more ? { more } : {}), jobs: done };
 }
 
 /**
  * Chạy trong scheduled() (Cron 15 phút/lần).
- * @param {ScheduledEvent | null} event @param {WorkerEnv} [env] @param {WorkerDeps} [deps]
+ * @param {ScheduledEvent | null} event @param {WorkerEnv} [env] @param {WorkerDeps} [runDeps]
  */
-export async function runScheduledDrive(event, env, deps) {
+export async function runScheduledDrive(event, env, runDeps) {
   if (!env || !driveClient(env)) return { ok: true, skipped: "DRIVE_NOT_CONFIGURED" };
   if (!(getProjectId(env) && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY && getDbBaseUrl(env))) return { ok: false, skipped: "NO_SERVICE_ACCOUNT" };
+  const deps = withCallCount(runDeps);
   const nowMs = getNowMs(deps);
   const vn = getVietnamDateParts(nowMs);
   const evening = vn.hour * 60 + vn.minute >= DRIVE_EVENING_FROM_MIN_VN;
@@ -270,11 +291,14 @@ export async function runScheduledDrive(event, env, deps) {
       const state = await loadDriveState(env, accessToken, storeId, deps);
       if (!state.refreshToken) { processed.push({ storeId, skipped: "NOT_CONNECTED" }); continue; }
       const ctx = { env, accessToken, storeId, state, nowMs, deps };
-      const monthEndJobs = monthEnd ? [() => saveMonthEnd(ctx, vn)] : [];
-      const res = await runDriveJobs(ctx, !evening && !morning ? monthEndJobs : evening
-        // Cả sáng lỗi, chưa chép được bản sao lưu thì tối thử lại (và lỗi không bị xóa oan khi chỉ báo cáo lưu được).
-        ? [() => saveDayReport(ctx, vn), ...monthEndJobs, ...(state.lastError ? [() => saveNightBackup(ctx, vn), () => saveMonthBackups(ctx, vn)] : [])]
-        : [() => saveDayReport(ctx, getVietnamDateParts(nowMs - 86400000)), () => saveNightBackup(ctx, vn), () => saveMonthBackups(ctx, vn)]);
+      // Việc của buổi sáng: báo cáo hôm qua, bản sao lưu đêm, các tháng cũ.
+      const morningJobs = [() => saveDayReport(ctx, getVietnamDateParts(nowMs - 86400000)), () => saveNightBackup(ctx, vn), () => saveMonthBackups(ctx, vn)];
+      const res = await runDriveJobs(ctx, morning ? morningJobs : [
+        ...(evening ? [() => saveDayReport(ctx, vn)] : []),
+        ...(monthEnd ? [() => saveMonthEnd(ctx, vn)] : []),
+        // Buổi sáng lỗi thì tối làm bù cả 3 việc (và lỗi không bị xóa oan khi chỉ báo cáo hôm nay lưu được).
+        ...(state.lastError ? morningJobs : [])
+      ]);
       processed.push(res);
       if (res.error && morning && vn.hour >= DRIVE_ALERT_FROM_HOUR_VN) await alertDriveFailed(ctx, vn, res.error);
     } catch (e) {
