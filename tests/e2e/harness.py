@@ -2376,6 +2376,15 @@ class PageSession:
         self.page.wait_for_timeout(40)
         return msg
 
+    def finish_staff_slip(self, timeout_ms: int = 15000) -> None:
+        """V26.5: phiếu mở sau khi chốt không có nút đóng: chọn đủ ca + quản lý nhận rồi bấm Hoàn tất, không in."""
+        slip = self.page.locator("#staffSlipModal.open")
+        slip.wait_for(state="visible", timeout=timeout_ms)
+        self.page.locator("#ssShiftSel").select_option("ca1")
+        self.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
+        self.page.locator("#staffSlipModal .ss-finish-btn").click(timeout=timeout_ms)
+        slip.wait_for(state="hidden", timeout=5000)
+
     def drain_dialogs(self, max_count: int = 10, timeout_ms: int = 8000) -> list[str]:
         msgs: list[str] = []
         for _ in range(max_count):

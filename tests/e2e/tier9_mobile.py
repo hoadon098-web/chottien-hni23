@@ -80,8 +80,7 @@ def t9_01(h: HNI23Harness) -> None:
         assert "2.000.000" in fab.inner_text(), "Nút đáy phải hiện số đã đếm"
         fab.tap()
         nv.accept_dialog("XÁC NHẬN ĐÃ CHỐT TIỀN", timeout_ms=15000)
-        nv.page.locator("#askPrintSlipModal.open").wait_for(state="visible", timeout=15000)
-        nv.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click(timeout=15000)
+        nv.finish_staff_slip()
         nv.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.wait_for_function(

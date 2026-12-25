@@ -255,7 +255,7 @@ test("Xuất phiếu / biên bản bàn giao khi đang gắn thư mục: ghi và
 
 test("NV đã chốt in phiếu xong: tự đăng xuất tài khoản cá nhân; trình duyệt không báo in xong vẫn chạy", async () => {
   kit.login("staff", { slot: 0 });
-  ev(`{ const d = ensureMonth().days[12]; d.vals.erp[0] = 500000; d.staffDenoms[0] = [1,0,0,0,0,0,0,0,0]; }`);
+  ev(`{ const d = ensureMonth().days[12]; d.vals.erp[0] = 500000; d.staffDenoms[0] = [1,0,0,0,0,0,0,0,0]; d.staffConfirms[0] = { ts: 5, time: "20:00" }; }`);
   const out = [];
   let media = true;
   await kit.stub({ print: () => {}, isPinnedPersonalStaffAccount: () => true, isStaffSlotSoftLocked: () => true, blockStaffSlipIfMissing: () => false, autoSignOutPersonalStaffAfterPrint: (n) => out.push(n),

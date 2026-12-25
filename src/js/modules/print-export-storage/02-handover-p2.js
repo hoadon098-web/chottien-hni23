@@ -19,7 +19,7 @@ import { chkPrefGet } from "../core/check-pref.js";
 import { isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { getHandoverActiveStaffIndices } from "../core/staff-day-status.js";
-import { blockStaffSlipIfMissing, closeStaffSlipModal } from "./01-staff-slip-print-p2.js";
+import { blockStaffSlipIfMissing, blockStaffSlipIfNotConfirmed, closeStaffSlipModal } from "./01-staff-slip-print-p2.js";
 import { renderStaffSlipPreview } from "./01-staff-slip-print.js";
 import { buildHandoverRowsData, renderHandoverPreview, renderHandoverStaffShiftPicker, updateHandoverModeButtons } from "./02-handover.js";
 import { closeDayActionMenus, xmlCell } from "./03-export-excel-json.js";
@@ -234,6 +234,7 @@ export function exportHandoverExcel() {
 }
 export function printStaffSlipSheet() {
   if (!activeStaffSlipCtx) return;
+  if (blockStaffSlipIfNotConfirmed()) return false;
   if (blockStaffSlipIfMissing()) return false; // V8.2.2
   const snapDay = activeStaffSlipCtx.dayNum;
   const snapSlot = activeStaffSlipCtx.staffIdx;

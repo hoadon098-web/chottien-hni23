@@ -1010,8 +1010,8 @@ test("V11.0 Manager note deletion persists across 3-way merge, slot overlay clea
     assert.equal(cacheAfter, null);
 
     // 4. finalizeStaffCashClose under Manager act-as-staff with diff===0 strips old auto diff-reason line while keeping manual lines
-    const origAskPrint = sb.askPrintHandoverSlipThenEnd;
-    sb.askPrintHandoverSlipThenEnd = () => {};
+    const origAskPrint = sb.openHandoverSlipThenEnd;
+    sb.openHandoverSlipThenEnd = () => {};
     try {
       m.days[6].staffNotes[0] = "Ghi chú giữ\n📝 Lý do lệch -50.000đ: Thiếu tiền lẻ";
       m.days[6].staffConfirms[0] = { ts: 1000, time: "15:00", who: "nv@hni23.vn", sig: "old", diff: -50000, reason: "Thiếu tiền lẻ" };
@@ -1019,7 +1019,7 @@ test("V11.0 Manager note deletion persists across 3-way merge, slot overlay clea
       sb.finalizeStaffCashClose({ dayNum: 6, slot: 0, name: "NV1", chot: 200000, nop: 200000, diff: 0 }, "");
       assert.equal(m.days[6].staffNotes[0], "Ghi chú giữ");
     } finally {
-      sb.askPrintHandoverSlipThenEnd = origAskPrint;
+      sb.openHandoverSlipThenEnd = origAskPrint;
     }
 
     // 5. mgrTodoAcceptChanged when diff becomes 0 strips old reason & auto diff-reason line

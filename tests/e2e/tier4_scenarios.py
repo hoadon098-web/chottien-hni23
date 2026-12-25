@@ -146,9 +146,7 @@ def t4_02(h: HNI23Harness) -> None:
         kiosk.wait_cloud_synced(timeout_ms=15000)
         kiosk.page.locator("#staffConfirmFab").click()
         kiosk.accept_dialog("XÁC NHẬN ĐÃ CHỐT TIỀN", timeout_ms=15000)
-        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="visible", timeout=15000)
-        kiosk.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click(timeout=15000)
-        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="hidden", timeout=5000)
+        kiosk.finish_staff_slip()
         kiosk.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.wait_for_function(
@@ -157,7 +155,7 @@ def t4_02(h: HNI23Harness) -> None:
         )
         mgr.page.wait_for_timeout(1500)
 
-        # #btnAskPrintNo ends Staff A's session automatically and reopens #staffErpUnlockModal for Trang (700101)
+        # Hoàn tất phiếu ends Staff A's session automatically and reopens #staffErpUnlockModal for Trang (700101)
         kiosk.staff_unlock("700101")
         kiosk.select_date(2026, 12, 6)
         kiosk.pull_shared_if_needed()
@@ -166,9 +164,7 @@ def t4_02(h: HNI23Harness) -> None:
         kiosk.wait_cloud_synced(timeout_ms=15000)
         kiosk.page.locator("#staffConfirmFab").click()
         kiosk.accept_dialog("XÁC NHẬN ĐÃ CHỐT TIỀN", timeout_ms=15000)
-        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="visible", timeout=15000)
-        kiosk.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click(timeout=15000)
-        kiosk.page.locator("#askPrintSlipModal.open").wait_for(state="hidden", timeout=5000)
+        kiosk.finish_staff_slip()
         kiosk.wait_cloud_synced(timeout_ms=15000)
 
         mgr.page.wait_for_function(
@@ -218,7 +214,6 @@ def t4_03(h: HNI23Harness) -> None:
         assert "15.960.000" in s.page.locator(".staff-denom-card").first.inner_text()
         s.page.locator("#staffConfirmFab").click()
         s.accept_dialog()
-        s.page.locator("#askPrintSlipModal.open #btnAskPrintYes").click()
         s.page.locator("#ssShiftSel").select_option("ca1")
         s.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
         s.page.locator("#staffSlipModal button:has-text('In Phiếu Chốt Tiền')").click()

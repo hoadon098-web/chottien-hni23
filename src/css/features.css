@@ -18,6 +18,7 @@ html body .mgr-rc-table td:last-child button { margin: 2px 0 2px 4px; }
   html body .mgr-rc-table td:last-child:empty { display: none; }
 }
 #staffSlipModal select.ss-required-miss, #staffSlipModal input.ss-required-miss { outline:3px solid #dc2626; outline-offset:1px; animation: ssShake .4s ease-in-out 2; }
+#staffSlipModal:not(.ss-must-pick) .ss-finish-btn, #staffSlipModal.ss-must-pick .ss-close-btn { display:none; }
 @keyframes ssShake { 0%,100% { transform:none; } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
 
 /* chỉ ẩn trên màn hình; bản in giữ nguyên */

@@ -42,7 +42,7 @@ import { enableTelegramLookupFromUI, saveGatewayAndNotifyConfigFromUI, sendManua
 import { checkGoogleDriveFromUI, connectGoogleDriveFromUI, disconnectGoogleDriveFromUI, saveToGoogleDriveNowFromUI } from "./notify/09d-google-drive-ui.js";
 import { snoozeDriveDayBanner, updateDriveDaysFromBanner } from "./notify/09e-drive-day-update.js";
 import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
-import { closeStaffSlipModal, exportStaffSlipExcel, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal } from "./print-export-storage/01-staff-slip-print-p2.js";
+import { exportStaffSlipExcel, finishStaffSlipWithoutPrint, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal, requestCloseStaffSlipModal } from "./print-export-storage/01-staff-slip-print-p2.js";
 import { onStaffSlipManagerChange, renderStaffSlipPreview } from "./print-export-storage/01-staff-slip-print.js";
 import { closeHandoverModal, exportHandoverExcel, openHandoverModal, printHandoverSheet, printSlips, printStaffSlipSheet, setHandoverShiftMode } from "./print-export-storage/02-handover-p2.js";
 import { onHandoverManagerChange, onHandoverTimeInput, renderHandoverPreview, setAllHandoverStaffShift, setHandoverStaffShift } from "./print-export-storage/02-handover.js";
@@ -145,7 +145,6 @@ export const ACTIONS = Object.freeze({
   closeStaffErpUnlockModal,
   closeStaffPwModal,
   closeStaffSettingsPopup,
-  closeStaffSlipModal,
   closeStaffUnlockModal,
   closeSummaryPopup,
   closeUploadModal,
@@ -190,6 +189,7 @@ export const ACTIONS = Object.freeze({
   exportWebNetlifyHTML,
   fillCurrentEmailAsManager,
   fillRandomResetPw,
+  finishStaffSlipWithoutPrint,
   forgetRememberedHandle,
   goBackTab,
   goChecklistStep,
@@ -321,6 +321,7 @@ export const ACTIONS = Object.freeze({
   renderMonthSearchResults,
   renderPreLockGuardModalBody,
   renderStaffSlipPreview,
+  requestCloseStaffSlipModal,
   requestEditAutoDebt,
   resetAuditLogFilters,
   resetCurrentMonth,

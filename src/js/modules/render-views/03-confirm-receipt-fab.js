@@ -152,7 +152,7 @@ export async function unlockMyStaffConfirmToEdit(dayNum) {
 }
 
 // Hộp nhập LÝ DO CHÊNH LỆCH (bắt buộc khi thừa / thiếu)
-/** @param {{ mk: string; dayNum: number; slot: number; name: string; chot: number; nop: number; diff: number; prev: HniStaffConfirm | null; autoPrint?: boolean }} info */
+/** @param {{ mk: string; dayNum: number; slot: number; name: string; chot: number; nop: number; diff: number; prev: HniStaffConfirm | null }} info */
 export function openStaffDiffReasonModal(info) {
   const bd = ensureV67ModalEl("staffDiffReasonModal", "staffDiffReasonTitle");
   const { dayNum, name, chot, nop, diff, prev } = info;
@@ -209,12 +209,12 @@ export function openStaffDiffReasonModal(info) {
       reason = "Khác: " + t;
     }
     bd.classList.remove("open");
-    finalizeStaffCashClose({ ...info, autoPrint: true }, reason);
+    finalizeStaffCashClose(info, reason);
   };
 }
 
 /**
- * @param {{ mk: string; dayNum: number; slot: number; name: string; chot: number; nop: number; diff: number; prev: HniStaffConfirm | null; autoPrint?: boolean }} info
+ * @param {{ mk: string; dayNum: number; slot: number; name: string; chot: number; nop: number; diff: number; prev: HniStaffConfirm | null }} info
  * @param {string} reason
  */
 export function finalizeStaffCashClose(info, reason) {
@@ -302,51 +302,20 @@ export function finalizeStaffCashClose(info, reason) {
     });
   } catch (e) { swallow(e, "03-confirm-receipt-fab:388"); }
   showQuickToast(`✅ ${name} đã xác nhận chốt tiền lúc ${time}`);
-  // hỏi in phiếu bàn giao tiền — Có: in rồi kết thúc phiên • Không: kết thúc phiên luôn
-  // chốt kèm giải trình chênh lệch -> mở phiếu in luôn (nút đã ghi "& in phiếu").
-  askPrintHandoverSlipThenEnd(dayNum, slot, `✅ ${name} đã xác nhận chốt tiền lúc ${time}. Phiên đã kết thúc, số liệu đã được lưu.`, !!info.autoPrint);
+  openHandoverSlipThenEnd(dayNum, slot, `✅ ${name} đã xác nhận chốt tiền lúc ${time}. Phiên đã kết thúc, số liệu đã được lưu.`);
 }
 
-/**
+/** V26.5: chốt xong mở thẳng phiếu, bắt buộc chọn ca + quản lý nhận. In xong hoặc bấm Hoàn tất thì kết thúc phiên.
  * @param {number} dayNum
  * @param {number} slot
  * @param {string} endNote
- * @param {boolean} printNow
  */
-export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
+export async function openHandoverSlipThenEnd(dayNum, slot, endNote) {
   const isPinned = isPinnedPersonalStaffAccount();
-  let bd = document.getElementById("askPrintSlipModal");
-  if (!bd) {
-    bd = document.createElement("div");
-    bd.id = "askPrintSlipModal";
-    bd.className = "modal-backdrop no-print";
-    bd.setAttribute("role", "dialog");
-    bd.setAttribute("aria-modal", "true");
-    bd.setAttribute("aria-labelledby", "askPrintSlipTitle");
-    setHtml(bd, `<div class="modal ask-print-modal">
-      <h3 id="askPrintSlipTitle">🖨 In phiếu bàn giao tiền?</h3>
-      <p id="askPrintSlipDesc"></p>
-      <div class="modal-footer ask-print-actions">
-        <button type="button" class="btn-white" id="btnAskPrintNo">Không, kết thúc phiên</button>
-        <button type="button" class="btn-blue" id="btnAskPrintYes">🖨 Có, in phiếu</button>
-      </div>
-    </div>`);
-    document.body.appendChild(bd);
-  }
-  const desc = bd.querySelector("#askPrintSlipDesc");
-  const noBtn = bd.querySelector("#btnAskPrintNo");
-  if (desc) {
-    desc.textContent = isPinned
-      ? "Bạn đã xác nhận chốt tiền. Bấm «🖨 Có, in phiếu» để mở phiếu bàn giao ca — sau khi in xong, hệ thống sẽ tự động đăng xuất tài khoản Cloud cá nhân của bạn."
-      : "Bạn đã xác nhận chốt tiền. Bạn có muốn in phiếu bàn giao tiền không?";
-  }
-  if (noBtn) noBtn.textContent = isPinned ? "Chưa in (giữ màn hình)" : "Không, kết thúc phiên";
   let done = false;
   /** @param {boolean} didPrint */
   const finish = (didPrint) => {
     if (done) return; done = true;
-    bd.classList.remove("open");
-    document.removeEventListener("keydown", onKey, true);
     setStaffSlipAfterPrint(null);
     setStaffSlipOnClose(null);
     try { if (activeStaffSlipCtx) closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal"); } catch (e) { swallow(e, "03-confirm-receipt-fab:431"); }
@@ -364,29 +333,16 @@ export function askPrintHandoverSlipThenEnd(dayNum, slot, endNote, printNow) {
     }
     endStaffSession("confirmed", endNote);
   };
-  /** @param {KeyboardEvent} e */
-  const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); finish(false); } };
-  mustEl("btnAskPrintNo").onclick = () => finish(false);
-  const printConfirmed = async () => {
-    bd.classList.remove("open");
-    // hộp hỏi đã đóng -> gỡ phím Esc của hộp này (trước đây Esc khi đang ở phiếu / cảnh báo làm kết thúc phiên luôn)
-    document.removeEventListener("keydown", onKey, true);
-    try {
-      await callChunkFn("export", "openStaffSlipModal", dayNum, slot);
-      if (activeStaffSlipCtx) {
-        setStaffSlipAfterPrint(() => finish(true));
-        setStaffSlipOnClose(() => finish(false));
-        // KHÔNG gọi in ngay (ca + quản lý đang trống -> luôn báo lỗi). NV chọn ca + quản lý rồi bấm In.
-        showQuickToast("👉 Chọn Ca làm việc và Quản lý nhận tiền rồi bấm 🖨 In Phiếu Chốt Tiền");
-        setTimeout(() => { const s = document.getElementById("ssShiftSel"); if (s) { s.classList.add("ss-required-miss"); setTimeout(() => s.classList.remove("ss-required-miss"), 2500); try { s.focus(); } catch (e) { swallow(e, "03-confirm-receipt-fab:459"); } } }, 120);
-        return;
-      }
-    } catch (e) { console.error(e); }
-    finish(false);
-  };
-  mustEl("btnAskPrintYes").onclick = printConfirmed;
-  document.addEventListener("keydown", onKey, true);
-  if (printNow) { printConfirmed(); return; }
-  bd.classList.add("open");
-  setTimeout(() => { const y = bd.querySelector("#btnAskPrintYes"); if (y) y.focus(); }, 50);
+  try {
+    await callChunkFn("export", "openStaffSlipModal", dayNum, slot, true);
+    if (activeStaffSlipCtx) {
+      setStaffSlipAfterPrint(() => finish(true));
+      setStaffSlipOnClose(() => finish(false));
+      // KHÔNG gọi in ngay (ca + quản lý đang trống -> luôn báo lỗi). NV chọn ca + quản lý rồi bấm In.
+      showQuickToast("👉 Chọn Ca làm việc và Quản lý nhận tiền rồi bấm 🖨 In Phiếu Chốt Tiền hoặc Hoàn tất, không in");
+      setTimeout(() => { const s = document.getElementById("ssShiftSel"); if (s) { s.classList.add("ss-required-miss"); setTimeout(() => s.classList.remove("ss-required-miss"), 2500); try { s.focus(); } catch (e) { swallow(e, "03-confirm-receipt-fab:459"); } } }, 120);
+      return;
+    }
+  } catch (e) { console.error(e); }
+  finish(false);
 }

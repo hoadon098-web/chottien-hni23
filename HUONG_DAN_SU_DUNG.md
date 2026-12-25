@@ -34,7 +34,7 @@ flowchart LR
 
 - **Lưu trữ cục bộ dung lượng lớn bằng IndexedDB:** Từ `V12.3`, toàn bộ số liệu tháng/ngày và bản gốc đồng bộ Cloud được lưu ưu tiên trong **`IndexedDB`** (`hni23_local_idb_v1`, thay cho giới hạn ~5MB của `localStorage`). Máy cũ nâng cấp từ `V12.2` trở về trước tự động chuyển toàn bộ dữ liệu sang `IndexedDB` ở lần mở đầu tiên; khi đăng xuất Cloud, cache cục bộ & IndexedDB được dọn sạch an toàn (kiểm tra trạng thái qua dòng **`💾 Bộ nhớ cục bộ: IndexedDB`** trong cửa sổ `☁️ Cloud`).
 - **Máy dùng chung ở quầy:** Tích chọn ô **`🖥️ Máy dùng chung — tự đăng xuất khi đóng trình duyệt`** tại màn hình đăng nhập để trình duyệt không giữ phiên qua ngày hôm sau. Sau khi đăng nhập tài khoản Nhân viên máy chung, app yêu cầu nhập **Mã nhân viên ERP (6 số)**.
-- **Chuyển ca an toàn trên máy chung:** Phiên tự kết thúc khi bấm **`🚪 Đổi NV`**, khi xác nhận chốt tiền mà chọn **`Không, kết thúc phiên`**, hoặc **tự khóa sau 10 phút không thao tác**. Số liệu chưa kịp đồng bộ của người trước vẫn được hệ thống giữ lại để đẩy lên đúng cột, không bị mất khi người sau nhập mã.
+- **Chuyển ca an toàn trên máy chung:** Phiên tự kết thúc khi bấm **`🚪 Đổi NV`**, khi xác nhận chốt tiền rồi in phiếu hoặc bấm **`Hoàn tất, không in`**, hoặc **tự khóa sau 10 phút không thao tác**. Số liệu chưa kịp đồng bộ của người trước vẫn được hệ thống giữ lại để đẩy lên đúng cột, không bị mất khi người sau nhập mã.
 - **Tài khoản cá nhân gắn cột (`📌 Cá nhân — STT 1..9`):** Sau khi bấm xác nhận chốt tiền và in xong **`🖨 In Phiếu Chốt Tiền`**, hệ thống sẽ **tự động đăng xuất tài khoản Cloud cá nhân** để tránh người khác dùng nhầm máy.
 - **Quy tắc mật khẩu:** Mật khẩu Cloud đặt mới tối thiểu **8 ký tự**, mật khẩu mở file / mật khẩu nhân sự tối thiểu **6 ký tự** (hoặc bật chế độ tự đổi theo ngày `DDMM` theo giờ Việt Nam lúc 0h đối với mật khẩu mở file offline). Nhập sai liên tiếp **5 lần** sẽ bị tạm khóa **30 giây** (giữ nguyên bộ đếm ngay cả khi tải lại trang `F5`).
 
@@ -101,7 +101,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
    - Có thể kiểm tra/bổ sung **Ghi chú trên phiếu**.
 3. Bấm **`🖨 In Phiếu Chốt Tiền`** (hoặc **`Xuất Excel Phiếu NV (.xls)`** nếu cần gửi file).
 4. **Kết thúc ca:**
-   - Trên **máy chung**: nếu chưa cần in phiếu hoặc đã xong việc, bấm **`Không, kết thúc phiên`** (hoặc **`🚪 Đổi NV`**) để nhường máy cho đồng nghiệp kế tiếp.
+   - Trên **máy chung**: sau khi chốt phải chọn ca và quản lý nhận, rồi in phiếu hoặc bấm **`Hoàn tất, không in`** (hoặc **`🚪 Đổi NV`**) để nhường máy cho đồng nghiệp kế tiếp.
    - Trên **tài khoản cá nhân**: in xong phiếu là hệ thống **tự động đăng xuất Cloud**.
 
 ---

@@ -37,9 +37,7 @@ def _staff_confirm_with_diff(h, ns, staff, mgr, before_confirm=None):
     staff.page.locator("input[name='staffDiffReasonKind'][value='khac']").check()
     staff.page.locator("#staffDiffReasonInput").fill("Chênh lệch tiền lẻ 5k")
     staff.page.locator("#btnStaffDiffReasonOk").click()
-    staff.page.locator("#staffSlipModal.open").wait_for(state="visible", timeout=8000)
-    staff.page.locator("#staffSlipModal button:has-text('Đóng')").first.click()
-    staff.page.locator("#staffSlipModal.open").wait_for(state="hidden", timeout=5000)
+    staff.finish_staff_slip()
     staff.wait_cloud_synced(timeout_ms=15000)
 
 
