@@ -145,7 +145,7 @@ export function resetPortableCloneVisibility(px) {
     const el = px.q(s);
     if (el) el.classList.remove("is-dragover", "has-file");
   });
-  ["#mgrReceiptFab", "#staffConfirmFab", "#staffEndSessionBtn", "#askPrintSlipModal", "#actAsStaffModal", "#actAsStaffBanner",
+  ["#mgrReceiptFab", "#staffConfirmFab", "#staffEndSessionBtn", "#actAsStaffModal", "#actAsStaffBanner",
    "#cardPickModal", "#dlgBlockedBar", "#dynamic-print-page-style", "#lateSubmitChip", "#mgrSessionChip", "#monthBackupModal",
    "#monthStaffReviewModal", "#bankReconcileModal", "#cardReconcileModal", "#conflictCenterModal", "#otherTabOverlay",
    ".staff-confirm-fab", ".staff-end-session-btn", ".hni-dlg-bd", ".v751-modal", ".v67-dyn-modal",

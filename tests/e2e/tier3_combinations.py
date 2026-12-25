@@ -382,9 +382,7 @@ def t3_11(h: HNI23Harness) -> None:
         staff.page.locator("input[name='staffDiffReasonKind'][value='khac']").check()
         staff.page.locator("#staffDiffReasonInput").fill("Chênh lệch tiền lẻ 5k")
         staff.page.locator("#btnStaffDiffReasonOk").click()
-        # V13.2: nút "Xác nhận chốt tiền & in phiếu" mở thẳng phiếu in; đóng phiếu = kết thúc phiên không in.
-        staff.page.locator("#staffSlipModal.open").wait_for(state="visible", timeout=3000)
-        staff.page.locator("#staffSlipModal button:has-text('Đóng')").first.click()
+        staff.finish_staff_slip()
         staff.page.wait_for_timeout(700)
 
         mgr.page.wait_for_function("() => document.body.innerText.includes('Chênh lệch tiền lẻ 5k')", timeout=6000)
@@ -445,7 +443,7 @@ def t3_12(h: HNI23Harness) -> None:
 
 
 def t3_13(h: HNI23Harness) -> None:
-    # Pinned personal Staff confirms close -> Có, in phiếu -> Ca 1 + Manager -> afterprint auto-signs-out
+    # Pinned personal Staff confirms close -> phiếu -> Ca 1 + Manager -> afterprint auto-signs-out
     ns = h.server.create_ns("t3_13")
     _seed_cloud_roles(ns, staff_slot="4")  # Pinned slot 4 (Phương)
     s = h.open_session(mode="cloud_gate", ns=ns)
@@ -457,7 +455,6 @@ def t3_13(h: HNI23Harness) -> None:
         s.enter_denom(6, 4, 0, 2)
         s.page.locator("#staffConfirmFab").click()
         s.accept_dialog()
-        s.page.locator("#askPrintSlipModal.open #btnAskPrintYes").click()
         s.page.locator("#staffSlipModal.open").wait_for(state="visible", timeout=8000)
         s.page.locator("#ssShiftSel").select_option("ca1")
         s.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
@@ -794,7 +791,7 @@ def t3_21(h: HNI23Harness) -> None:
                 mgr.enter_denom(6, 4, k, qty)
         mgr.page.locator("#staffConfirmFab").click()
         mgr.accept_dialog()
-        mgr.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click()
+        mgr.finish_staff_slip()
         # endStaffSession() automatically exits Act-As-Staff back to Manager view
         mgr.page.locator("#btnHeaderBackMgr").wait_for(state="hidden", timeout=4000)
         mgr.wait_cloud_synced(timeout_ms=15000)

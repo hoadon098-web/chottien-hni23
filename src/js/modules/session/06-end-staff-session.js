@@ -2,6 +2,7 @@
 // Gồm: endStaffSession, handleStaffIdentityAltAction
 import { signOutFirebaseCloud } from "./05-login-gate-signout-p2.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
+import { closeChunkModal } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
 import { isManagerActingAsStaff, isPinnedPersonalStaffAccount, isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
@@ -11,6 +12,7 @@ import { flushActiveInputBeforeAction, hideCalcPreviewTip } from "../core/active
 import { getDayStaffName } from "../pure/day-staff.js";
 import { currentTab } from "../state/core.js";
 import { managerPreviewStaffMode, staffSelfEditCtx } from "../state/session.js";
+import { activeStaffSlipCtx, setStaffSlipOnClose } from "../state/print-export-storage.js";
 import { setRedoHistoryStack, setUndoHistoryStack } from "../state/undo.js";
 import { pingDeviceStatusNow } from "../admin/03-device-presence.js";
 import { openStaffErpUnlockModal } from "./06-get-staff-edit-block-reason.js";
@@ -36,6 +38,8 @@ export function endStaffSession(reason, note) {
     }
     return;
   }
+  // V26.5: phiếu mở sau khi chốt không có nút đóng -> hết phiên (để yên 10 phút) phải tự đóng, không để lại cho người sau
+  if (activeStaffSlipCtx) { setStaffSlipOnClose(null); closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal"); }
   flushActiveInputBeforeAction();
   flushStaffPendingSyncNow();
   const m = ensureMonth();

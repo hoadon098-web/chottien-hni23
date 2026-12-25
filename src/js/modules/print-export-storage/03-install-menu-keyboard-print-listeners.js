@@ -66,7 +66,7 @@ export function installMenuKeyboardPrintListeners() {
         ["uploadModal", () => closeChunkModal("reports", "closeUploadModal", "uploadModal")],
         ["importJsonModal", () => closeChunkModal("export", "closeImportJsonModal", "importJsonModal")],
         ["hd098Modal", () => closeChunkModal("reports", "closeHd098Modal", "hd098Modal")],
-        ["staffSlipModal", () => closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal")],
+        ["staffSlipModal", () => closeChunkModal("export", "requestCloseStaffSlipModal", "staffSlipModal")],
         ["handoverModal", () => closeChunkModal("export", "closeHandoverModal", "handoverModal")],
         ["monthSettingsModal", closeMonthSettingsModal],
         ["calendarNavModal", closeCalendarNavModal],

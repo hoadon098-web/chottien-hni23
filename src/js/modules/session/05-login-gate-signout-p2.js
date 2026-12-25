@@ -197,10 +197,6 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
 export async function autoSignOutPersonalStaffAfterPrint(staffName) {
   if (!isPinnedPersonalStaffAccount()) return false;
   try {
-    const askBd = document.getElementById("askPrintSlipModal");
-    if (askBd) askBd.classList.remove("open");
-  } catch (e) { swallow(e, "05-login-gate-signout:533"); }
-  try {
     if (typeof activeStaffSlipCtx !== "undefined" && activeStaffSlipCtx) closeChunkModal("export", "closeStaffSlipModal", "staffSlipModal");
   } catch (e) { swallow(e, "05-login-gate-signout:536"); }
   const label = staffName ? `${staffName} đã` : "Đã";

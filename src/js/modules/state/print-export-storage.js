@@ -2,8 +2,8 @@
 // Mỗi biến chỉ đổi được qua hàm set... đi kèm (module khác không gán được biến export).
 // Module khác import để đọc; muốn đổi thì gọi hàm set... tương ứng (gán thẳng biến import là lỗi của ngôn ngữ).
 
-/** @type {{ dayNum: number, staffIdx: number } | null} */
-export let activeStaffSlipCtx = null; // { dayNum, staffIdx }
+/** @type {{ dayNum: number, staffIdx: number, mustPick?: boolean } | null} */
+export let activeStaffSlipCtx = null; // { dayNum, staffIdx, mustPick }
 /**
  * @param {typeof activeStaffSlipCtx} v
  */

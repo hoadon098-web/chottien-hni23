@@ -2015,7 +2015,7 @@ def t10_f36_t2_05(h: HNI23Harness) -> None:
         staff.enter_denom(6, 4, 0, 4)
         staff.page.locator("#staffConfirmFab").click()
         staff.accept_dialog()
-        staff.page.locator("#askPrintSlipModal.open #btnAskPrintNo").click()
+        staff.finish_staff_slip()
         assert not staff.page.locator("#ddItemBankReconcile").is_visible()
         mgr.assert_no_runtime_errors()
         staff.assert_no_runtime_errors()
