@@ -65,7 +65,8 @@ export function applyRemoteDayNode(mk, dk, node) {
         if (!staffFlag) needsPushBack = true;
       }
     } else {
-      const localChangedBizVsBase = !pendingPruneMonth || !baseDayStr || hasManagerBusinessDayDiff(localClean, effBaseObj, true);
+      // V25.6: so NỘI DUNG với mốc đồng bộ, không so chuỗi: mốc do bản app cũ lưu thiếu trường mới nên chuỗi khác dù máy này không sửa gì.
+      const localChangedBizVsBase = !baseDayStr || hasManagerBusinessDayDiff(localClean, effBaseObj, pendingPruneMonth);
       if (remoteClean.locked && localCleanStr !== remoteCleanStr && localCleanStr !== (baseDayStr || "") && hasSingleDayMeaningfulData(localClean)
           && (localHasOfflineUnbased || (baseDayStr && localCleanStr !== baseDayStr))) {
         if (isRealStaffAccount()) {

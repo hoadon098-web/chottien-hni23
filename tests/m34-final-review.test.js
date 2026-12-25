@@ -98,3 +98,19 @@ test("Telegram: số đổi sau khi NV chốt thì báo số lệch hiện tại
   const same = gw.buildCronEodReportText({ storeName: "HNI23", dateStr: "12/12/2026", dayObj: { ...dayObj, vals: { erp: [500000] } }, monthStaff: ["An"] });
   assert.ok(/An 21:00 .*khớp/.test(same), same);
 });
+
+test("Máy lâu không mở: ngày trên máy giống mốc đồng bộ của bản app cũ thì không báo nhầm xung đột; có sửa thật thì vẫn cất lại", () => {
+  const mk = "2026-12", key = `${mk}/day/5`;
+  const local = sb.extractDayForCloud(ev("createEmptyDay()")); local.vals.erp[2] = 66480000; local.locked = true;
+  const oldBase = { ...local }; delete oldBase.autoLocked; delete oldBase.debtMerge; // mốc do bản app cũ lưu, chưa có trường mới
+  const remote = JSON.parse(JSON.stringify(local)); remote.vals.erp[2] = 108250000;
+  const run = (erp) => {
+    kit.login("manager");
+    ev(`cloudLastSyncedMap = { "${key}": ${JSON.stringify(JSON.stringify(oldBase))} }; cloudRemoteDayStaffCache = {}; cloudRemoteDaySharedCache = {}; localStorage.removeItem(CLOUD_CONFLICT_STORAGE_KEY); db["${mk}"].days[5] = ${JSON.stringify(local)}; db["${mk}"].days[5].vals.erp[2] = ${erp}`);
+    sb.applyRemoteDayNode(mk, "5", { payload: JSON.stringify(remote), updatedAt: Date.now(), clientId: "MAY-KHAC" });
+    assert.equal(ev(`db["${mk}"].days[5].vals.erp[2]`), 108250000);
+    return ev("getCloudConflictBackups().length");
+  };
+  assert.equal(run(66480000), 0);
+  assert.equal(run(70000000), 1);
+});
