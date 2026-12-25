@@ -42,7 +42,8 @@ USER_AGENT = "hni23-release-tools"
 # ---------- Phiên bản ----------
 
 def parse_version(ver: str) -> tuple[int, int]:
-    m = re.match(r"^V(\d+)\.([0-5])$", str(ver or "").strip(), re.ASCII)
+    # V25.6 là ngoại lệ duy nhất của quy tắc (bản cuối do chủ cửa hàng chọn số); sau nó là V26.0.
+    m = re.match(r"^V(?=25\.6$|\d+\.[0-5]$)(\d+)\.(\d)$", str(ver or "").strip(), re.ASCII)
     if not m:
         raise ValueError(f"Số phiên bản không hợp lệ: {ver!r} (đúng dạng V<lớn>.<0..5>, ví dụ V19.5 -> V20.0)")
     return int(m.group(1)), int(m.group(2))

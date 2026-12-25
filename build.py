@@ -98,8 +98,9 @@ def firebase_sdk_version():
     return m.group(1)
 
 
+# V25.6 là ngoại lệ duy nhất của quy tắc V<lớn>.<0..5> (bản cuối do chủ cửa hàng chọn số); sau nó là V26.0.
 def next_app_version(ver_str):
-    m = re.match(r"^V(\d+)\.([0-5])$", str(ver_str or "").strip(), re.ASCII)
+    m = re.match(r"^V(?=25\.6$|\d+\.[0-5]$)(\d+)\.(\d)$", str(ver_str or "").strip(), re.ASCII)
     if not m:
         raise RuntimeError(
             f"APP_VERSION khong hop le ({ver_str!r}). Quy tac phien ban: V10.0..V10.5 -> V11.0 (chi gom 2 phan V<chinh>.<0..5>)."
@@ -117,7 +118,7 @@ def detect_app_version():
     if not m:
         raise RuntimeError("Khong tim thay const APP_VERSION trong src/js/app-version.js")
     ver = m.group(1)
-    if not re.match(r"^V\d+\.[0-5]$", ver, re.ASCII):
+    if not re.match(r"^V(?:\d+\.[0-5]|25\.6)$", ver, re.ASCII):
         raise RuntimeError(
             f"APP_VERSION={ver!r} sai dinh dang! Phai theo quy tac V10.0, V10.1 ... V10.5 -> V11.0 (V<major>.<0..5>)."
         )

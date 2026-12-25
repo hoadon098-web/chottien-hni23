@@ -156,7 +156,7 @@ export function buildCronShift1Text({ storeId, storeName, dateStr, timeStr, dayO
     if (cf && cf.ts) {
       done++;
       diffSum += Math.round(Number(cf.diff) || 0);
-      rows.push(`• ${label} ${cf.time || "—"} • ${staffBmDvTxt(due)} • ${staffDiffTxt(cf)}`);
+      rows.push(`• ${label} ${cf.time || "—"} • ${staffBmDvTxt(due)} • ${staffDiffTxt(cf, due.total, cash)}`);
     } else {
       rows.push(`• ${label} ⏳ chưa chốt • TM đã đếm ${fmtVnd(cash)}đ`);
     }
