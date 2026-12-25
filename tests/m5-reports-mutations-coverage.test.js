@@ -341,7 +341,7 @@ test("M5-UNDO-1: 01-undo-redo.js covers Manager/Staff day, field, meta & month u
   });
 });
 
-test("M5-FAB-1: 03-confirm-receipt-fab.js covers staffConfirmFab, diff reason modal, askPrintSlip, unlockMyStaffConfirmToEdit & mgrReceiptModal", async () => {
+test("M5-FAB-1: 03-confirm-receipt-fab.js covers staffConfirmFab, diff reason modal, mandatory slip, unlockMyStaffConfirmToEdit & mgrReceiptModal", async () => {
   const { ty, tm, td } = getVnToday(sb);
   resetSandboxDayEnv(sb, { year: ty, month: tm, day: td });
 
@@ -349,7 +349,7 @@ test("M5-FAB-1: 03-confirm-receipt-fab.js covers staffConfirmFab, diff reason mo
     uiAlert: async () => {},
     uiConfirm: async () => true
   }, async () => {
-    // 1. Staff FAB with diff -> opens staffDiffReasonModal -> select 'khac' -> submit -> askPrintSlip -> cancel
+    // 1. Staff FAB with diff -> opens staffDiffReasonModal -> select 'khac' -> submit -> slip
     sb.$eval(`{
       cloudUser = { uid: "u-st", email: "nv.phuong@hni23.vn" };
       cloudServerRole = "staff";
@@ -388,12 +388,13 @@ test("M5-FAB-1: 03-confirm-receipt-fab.js covers staffConfirmFab, diff reason mo
     await sb.unlockMyStaffConfirmToEdit(td);
     assert.equal(sb.$eval(`ensureMonth().days[${td}].staffConfirms[0]`), null);
 
-    // Matched amount confirm without diff modal -> opens askPrintSlipModal -> click #btnAskPrintNo
+    // Matched amount confirm without diff modal -> mở thẳng phiếu, bắt buộc chọn ca + quản lý (V26.5)
     sb.updStaffDenom(td, 0, 0, 2);
     await sb.confirmStaffCashClose();
     await new Promise(r => setTimeout(r, 20));
-    const noBtn2 = sb.document.getElementById("btnAskPrintNo");
-    if (noBtn2 && typeof noBtn2.onclick === "function") noBtn2.onclick();
+    assert.equal(sb.document.getElementById("staffSlipModal").classList.contains("ss-must-pick"), true);
+    assert.equal(sb.document.getElementById("staffSlipModal").classList.contains("open"), true);
+    sb.closeStaffSlipModal();
     assert.ok(sb.$eval(`ensureMonth().days[${td}].staffConfirms[0]?.ts > 0`));
 
     // 2. Manager receipt FAB + modal + 2-click armed commit when 1 staff unconfirmed/diff
@@ -417,7 +418,7 @@ test("M5-FAB-1: 03-confirm-receipt-fab.js covers staffConfirmFab, diff reason mo
     // First click arms button (because Toán is unconfirmed), second click commits & locks day
     await sb.commitMgrReceiptFromModal(td);
     assert.equal(sb.document.getElementById("btnRcCommit").dataset.armed, "1");
-    sb.$eval(`cloudConnected = true; cloudPendingDirtyKeys.clear();`); // V26.4: số đã gửi hết thì nhận tiền là khóa ngay
+    sb.$eval(`cloudConnected = true; cloudPendingDirtyKeys.clear();`); // V27.0: số đã gửi hết thì nhận tiền là khóa ngay
     await sb.commitMgrReceiptFromModal(td);
     assert.equal(sb.$eval(`ensureMonth().days[${td}].locked`), true);
     assert.ok(sb.$eval(`ensureMonth().days[${td}].mgrReceipt?.ts > 0`));
@@ -683,7 +684,7 @@ test("M5-BRANCH-CKDV-DEBT-FAB: 12-ckdv-claims, 08-debt-split, 09-staff-slots & 0
     assert.equal(sb.$eval(`ensureMonth().staff[0].name`), origName0);
     await sb.updStaffCfg(0, "erpCode", sb.$eval(`ensureMonth().staff[1].erpCode || "700102"`)); // ERP conflict if set
 
-    // 4. 03-confirm-receipt-fab.js: compactFab, Escape askPrintSlip, unlock confirm=false, deviceCheck=false
+    // 4. 03-confirm-receipt-fab.js: compactFab, mandatory slip, unlock confirm=false, deviceCheck=false
     const fabBtn = sb.document.createElement("button");
     fabBtn.innerHTML = `✅ Nút FAB<small>phụ</small>`;
     sb.compactFab(fabBtn);
@@ -697,11 +698,12 @@ test("M5-BRANCH-CKDV-DEBT-FAB: 12-ckdv-claims, 08-debt-split, 09-staff-slots & 0
     assert.equal(sb.$eval(`ensureMonth().days[${td}].staffConfirms[0]`), null);
     await sb.unlockMyStaffConfirmToEdit(td); // !cf branch
 
-    // askPrintHandoverSlipThenEnd Escape key
-    sb.askPrintHandoverSlipThenEnd(td, 0, "done", false);
-    assert.equal(sb.document.getElementById("askPrintSlipModal").classList.contains("open"), true);
+    // V26.5: phiếu sau khi chốt không thoát bằng Esc
+    await sb.openHandoverSlipThenEnd(td, 0, "done");
+    assert.equal(sb.document.getElementById("staffSlipModal").classList.contains("open"), true);
     sb.document.dispatchEvent(new sb.KeyboardEvent("keydown", { key: "Escape" }));
-    assert.equal(sb.document.getElementById("askPrintSlipModal").classList.contains("open"), false);
+    assert.equal(sb.document.getElementById("staffSlipModal").classList.contains("open"), true);
+    sb.closeStaffSlipModal();
 
     // Manager commit blocked when finishDayDeviceCheck returns false (1st click arms unconfirmed staff, 2nd click invokes check)
     sb.$eval(`cloudUser = null; cloudServerRole = null; cloudStaffPinnedSlot = null; ensureMonth().days[${td}].vals.erp[0] = 100000;`);

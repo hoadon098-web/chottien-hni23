@@ -1,6 +1,6 @@
 "use strict";
 // V25.0: 14 lỗi giao diện Nhân viên — số tờ, ô tiền, đơn bán sau khi chốt, khoản CK DV hai người cùng nhận, lời nhắn của Quản lý, sang ngày mới.
-// @seams getLateReportDiffs, lateReportText, getLateSaleStaff, addMgrNoteToConfirm, getMyDupCkClaims, sanitizeCkTaken, pickCkTaken, sharedPayloadBody, sanitizeReportSums, evalDenomQtyFormula, hasSplitNumbers, isOddStaffMoney, getStaffCloseWarnings, renderStaffNoticesHtml, jumpStaffToNewDay
+// @seams getLateReportDiffs, lateReportText, blockStaffSlipIfNotConfirmed, requestCloseStaffSlipModal, finishStaffSlipWithoutPrint, endStaffSession, getStaffDayEditRestriction, confirmStaffCashClose, getLateSaleStaff, addMgrNoteToConfirm, getMyDupCkClaims, sanitizeCkTaken, pickCkTaken, sharedPayloadBody, sanitizeReportSums, evalDenomQtyFormula, hasSplitNumbers, isOddStaffMoney, getStaffCloseWarnings, renderStaffNoticesHtml, jumpStaffToNewDay
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { makeKit } = require("./helpers/app-kit.js");
@@ -96,4 +96,65 @@ test("Lời nhắn của Quản lý và khoản nhận trùng hiện cho nhân v
   assert.match(html, /từ chối bạn nhận khoản thẻ/);
   assert.match(html, /1 khoản CK DV bạn chọn \(35\.000đ\)/);
   assert.equal(sb.getStaffCloseWarnings(m, 12, 4).length, 2);
+});
+
+const slipOpen = () => kit.$("staffSlipModal").classList.contains("open");
+const slipDay = () => { ev(`{ const d = ensureMonth().days[12]; d.vals.erp[0] = 500000; d.staffDenoms[0] = [1,0,0,0,0,0,0,0,0]; }`); return ev(`db["2026-12"].days[12]`); };
+test("V26.5: nhân viên chưa chốt hoặc số đổi sau khi chốt thì chưa in được phiếu", async () => {
+  let d = slipDay();
+  sb.openStaffSlipModal(12, 0);
+  assert.equal(sb.blockStaffSlipIfNotConfirmed(), false, "Quản lý in như cũ");
+  sb.closeStaffSlipModal();
+  assert.equal(sb.blockStaffSlipIfNotConfirmed(), false, "không mở phiếu nào");
+  kit.login("staff", { slot: 0 }); d = slipDay();
+  let asked = 0, allowed = true;
+  await kit.stub({ getStaffDayEditRestriction: () => ({ allowed, msg: "" }), confirmStaffCashClose: () => { asked++; } }, async () => {
+    sb.openStaffSlipModal(12, 0);
+    kit.answers.confirm.push(false);
+    assert.equal(sb.printStaffSlipSheet(), false); await kit.wait(5);
+    assert.ok(kit.said("CHƯA XÁC NHẬN CHỐT", "confirm")); assert.equal(asked, 0); assert.ok(slipOpen());
+    kit.answers.confirm.push(true);
+    sb.exportStaffSlipExcel(); await kit.wait(5);
+    assert.equal(asked, 1); assert.equal(slipOpen(), false);
+    sb.openStaffSlipModal(12, 0);
+    d.staffConfirms[0] = { ts: 5, time: "20:00", sig: "1|1" };
+    kit.answers.confirm.push(false);
+    assert.equal(sb.blockStaffSlipIfNotConfirmed(), true); await kit.wait(5);
+    assert.ok(kit.said("đã thay đổi sau khi", "confirm"));
+    d.staffConfirms[0].sig = sb.getStaffConfirmSig(sb.calcDay(12), 0);
+    assert.equal(sb.blockStaffSlipIfNotConfirmed(), false);
+    d.staffConfirms[0] = null; d.locked = true;
+    assert.equal(sb.blockStaffSlipIfNotConfirmed(), false, "ngày đã khóa vẫn in lại được");
+    d.locked = false; allowed = false;
+    assert.equal(sb.blockStaffSlipIfNotConfirmed(), false, "hết hạn sửa vẫn in lại được");
+    sb.closeStaffSlipModal();
+  });
+});
+
+test("V26.5: phiếu mở sau khi chốt không đóng được, chọn đủ ca + quản lý nhận mới hoàn tất", async () => {
+  slipDay(); let left = 0;
+  const log = () => plain(ev(`db["2026-12"].days[12].dayLog || []`)).map(x => x.msg).join("\n");
+  const must = () => kit.$("staffSlipModal").classList.contains("ss-must-pick");
+  await kit.stub({ getStaffDayEditRestriction: () => ({ allowed: true, msg: "" }) }, async () => {
+  sb.openStaffSlipModal(12, 0);
+  assert.equal(must(), false); sb.finishStaffSlipWithoutPrint(); assert.ok(slipOpen(), "xem phiếu bình thường không có bước hoàn tất");
+  sb.requestCloseStaffSlipModal(); assert.equal(slipOpen(), false);
+  sb.openStaffSlipModal(12, 0, true); sb.setStaffSlipOnClose(() => { left++; });
+  assert.equal(must(), true);
+  sb.requestCloseStaffSlipModal(); assert.ok(slipOpen()); assert.ok(kit.said("Chọn Ca làm việc và Quản lý", "toast"));
+  sb.finishStaffSlipWithoutPrint(); assert.ok(slipOpen()); assert.ok(kit.said("chưa chọn Ca làm việc và Quản lý", "alert"));
+  kit.setVal("ssShiftSel", "ca1"); sb.finishStaffSlipWithoutPrint(); assert.ok(slipOpen(), "thiếu quản lý vẫn chưa xong");
+  kit.setVal("ssManagerSel", "Lê Ngọc Toán"); sb.finishStaffSlipWithoutPrint();
+  assert.equal(slipOpen(), false); assert.equal(left, 1); assert.match(log(), /không in phiếu • Ca 1 • Quản lý nhận: Lê Ngọc Toán/);
+  const n = log(); ev(`db["2026-12"].days[12].locked = true`);
+  sb.openStaffSlipModal(12, 0, true); kit.setVal("ssShiftSel", "ca2"); kit.setVal("ssManagerSel", "Lê Ngọc Toán"); sb.finishStaffSlipWithoutPrint();
+  assert.equal(slipOpen(), false, "Quản lý khóa ngày giữa chừng thì vẫn thoát được"); assert.equal(log(), n);
+  });
+});
+
+test("V26.5: hết phiên máy chung thì phiếu bắt buộc tự đóng, không kẹt cho người sau", () => {
+  kit.login("staff", { slot: 0 }); ev("cloudStaffPinnedSlot = -1"); slipDay(); let left = 0;
+  ev("setActiveStaffSlipCtx({ dayNum: 12, staffIdx: 0, mustPick: true })"); kit.$("staffSlipModal").classList.add("open"); sb.setStaffSlipOnClose(() => { left++; });
+  sb.endStaffSession("idle");
+  assert.equal(slipOpen(), false); assert.equal(left, 0);
 });

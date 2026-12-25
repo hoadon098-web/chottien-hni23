@@ -179,9 +179,9 @@ export const CLOUD_SHARED_MACHINE_KEY = "hni23_cloud_shared_machine_v1";
 
 export const CLOUD_CONFLICT_STORAGE_KEY = "hni23_cloud_conflict_backups_v1";
 export const CLOUD_CONFLICT_SEEN_KEY = "hni23_cloud_conflict_seen_v1";
-// V26.4: mã các bản ghi đã bấm "Xong, ẩn" (không hiện lại dù Cloud / máy khác còn giữ).
+// V27.0: mã các bản ghi đã bấm "Xong, ẩn" (không hiện lại dù Cloud / máy khác còn giữ).
 export const CLOUD_CONFLICT_DISMISSED_KEY = "hni23_cloud_conflict_dismissed_v1";
-// V26.4: ngày Quản lý đã bấm khóa nhưng còn chờ gửi hết số lên Cloud.
+// V27.0: ngày Quản lý đã bấm khóa nhưng còn chờ gửi hết số lên Cloud.
 export const PENDING_DAY_LOCKS_KEY = "hni23_pending_day_locks_v1";
 
 // "Bản gốc tạm" của cấu hình tháng tạo mới trên máy (chưa từng đồng bộ) -> gộp 3 chiều đúng khi lần đầu kết nối Cloud,

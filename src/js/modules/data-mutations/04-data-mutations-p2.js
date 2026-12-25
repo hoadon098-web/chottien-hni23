@@ -118,7 +118,7 @@ export function toggleDayLock(day, opts) {
   }
 }
 
-// V26.4: thử khóa các ngày đang chờ (chỉ tháng đang mở): Cloud đã nhận hết số và máy đã có đủ bản Cloud thì khóa thật.
+// V27.0: thử khóa các ngày đang chờ (chỉ tháng đang mở): Cloud đã nhận hết số và máy đã có đủ bản Cloud thì khóa thật.
 export function runPendingDayLocks() {
   if (managerPreviewStaffMode || isStaffCloudAccount() || !hasFullManagerPrivilege()) return;
   const mk = getMonthKey();

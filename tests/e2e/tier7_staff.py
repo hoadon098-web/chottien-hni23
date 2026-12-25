@@ -498,6 +498,56 @@ def t7_10(h: HNI23Harness) -> None:
             s.close()
 
 
+def t7_11(h: HNI23Harness) -> None:
+    # V26.5: chưa chốt thì không in được; giải trình lệch xong phải chọn đủ ca + quản lý nhận mới thoát được phiếu
+    ns = h.server.create_ns("t7_11")
+    _seed_cloud_roles(ns, staff_slot="4")
+    s = h.open_session(mode="cloud_gate", ns=ns)
+    try:
+        s.cloud_login("nv.phuong@hni23.vn", "Staff1234")
+        s.select_date(2026, 12, 6)
+        s.enter_denom(6, 4, 0, 3)
+        slip = s.page.locator("#staffSlipModal.open")
+        s.page.locator("button.btn-print-staff-slip").first.click()
+        slip.wait_for(state="visible", timeout=8000)
+        before = s.get_print_calls()
+        s.page.locator("#ssShiftSel").select_option("ca1")
+        s.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
+        s.page.locator("#staffSlipModal button:has-text('In Phiếu Chốt Tiền')").click()
+        s.accept_dialog("CHƯA XÁC NHẬN CHỐT")
+        assert s.get_print_calls() == before
+        s.page.locator("#staffDiffReasonModal.open").wait_for(state="visible", timeout=5000)
+        s.page.locator("input[name='staffDiffReasonKind'][value='le']").check()
+        s.page.locator("#btnStaffDiffReasonOk").click()
+        slip.wait_for(state="visible", timeout=8000)
+        s.page.wait_for_timeout(200)
+        # Không có nút đóng; Esc và bấm ra ngoài không thoát được
+        assert s.page.locator("#staffSlipModal .ss-close-btn:visible").count() == 0
+        s.page.keyboard.press("Escape")
+        s.page.mouse.click(5, 400)
+        s.page.wait_for_timeout(200)
+        assert slip.is_visible()
+        finish = s.page.locator("#staffSlipModal .ss-finish-btn")
+        finish.click()
+        s.accept_dialog("chưa chọn Ca làm việc và Quản lý")
+        s.page.locator("#ssShiftSel").select_option("ca1")
+        s.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
+        finish.click()
+        slip.wait_for(state="hidden", timeout=5000)
+        assert "Đã xác nhận chốt lúc" in s.page.locator(".staff-status-strip").inner_text()
+        # In sau: đã chốt nên in được, in xong tự đăng xuất như cũ
+        s.page.locator("button.btn-print-staff-slip").first.click()
+        slip.wait_for(state="visible", timeout=8000)
+        s.page.locator("#ssShiftSel").select_option("ca1")
+        s.page.locator("#ssManagerSel").select_option("Lê Ngọc Toán")
+        s.page.locator("#staffSlipModal button:has-text('In Phiếu Chốt Tiền')").click()
+        s.page.wait_for_function("() => document.body.classList.contains('cloud-gate-locked')", timeout=8000)
+        s.assert_no_runtime_errors()
+    finally:
+        s.close()
+        h.server.drop_ns(ns.ns)
+
+
 def get_checks() -> list[CheckTuple]:
     return [
         ("T7-01", "STAFF", "Người mới vào thay cùng STT giữa tháng: ngày cũ giữ người cũ, nạp lại đúng cột", t7_01),
@@ -510,4 +560,5 @@ def get_checks() -> list[CheckTuple]:
         ("T7-08", "DEBT", "Gộp công nợ T7+CN vào giấy nộp trên số liệu mẫu 01/12, khớp Nộp gộp nhiều ngày", t7_08),
         ("T7-09", "DV", "QL: Chuyển mạng giữ số, Sim đã TT, Giảm trừ / Thu khác DV gom vào Khoản khác, có số thì hiện", t7_09),
         ("T7-10", "PRINT", "Điện thoại: In trong Zalo tạo PDF + In / Chia sẻ; Chrome in được thì in như cũ", t7_10),
+        ("T7-11", "STAFF", "NV chưa chốt không in được phiếu; chốt xong bắt buộc chọn ca + quản lý nhận", t7_11),
     ]

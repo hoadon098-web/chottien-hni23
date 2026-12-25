@@ -1,9 +1,9 @@
 <!-- Modal In Phiếu Chốt Tiền & Bàn Giao Ca Cá Nhân Từng Nhân Viên (V3.4) -->
-<div class="modal-backdrop no-print" id="staffSlipModal" data-act-click="@self closeStaffSlipModal()">
+<div class="modal-backdrop no-print" id="staffSlipModal" data-act-click="@self requestCloseStaffSlipModal()">
   <div class="modal u-mw-760px_mh-93vh_oy-auto">
     <div class="staff-slip-modal-header u-d-flex_jc-space-between-1e79">
       <h3 id="staffSlipModalTitle" class="u-m-0_c-1d4ed8"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>Phiếu chốt tiền &amp; bàn giao ca cá nhân</h3>
-      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeStaffSlipModal()">✕ Đóng</button>
+      <button type="button" class="ss-close-btn btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="requestCloseStaffSlipModal()">✕ Đóng</button>
     </div>
 
     <div class="staff-slip-controls u-b-f8fafc_b-1px-solid-bor-d07e">
@@ -40,7 +40,8 @@
     <div id="staffSlipPrintSheet" class="staff-slip-sheet"></div>
 
     <div class="modal-footer u-mt-12px_jc-space-between">
-      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeStaffSlipModal()">Đóng</button>
+      <button type="button" class="ss-close-btn btn-white u-b-1px-solid-border" data-act-click="requestCloseStaffSlipModal()">Đóng</button>
+      <button type="button" class="ss-finish-btn btn-white u-b-1px-solid-border" data-act-click="finishStaffSlipWithoutPrint()">Hoàn tất, không in</button>
       <div class="u-d-flex_g-8px_fw-wrap">
         <button type="button" class="btn-green" data-act-click="exportStaffSlipExcel()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>Xuất Excel Phiếu NV (.xls)</button>
         <button type="button" class="btn-blue" data-act-click="printStaffSlipSheet()"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>In Phiếu Chốt Tiền</button>

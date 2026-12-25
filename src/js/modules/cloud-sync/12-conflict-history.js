@@ -86,7 +86,7 @@ function readDismissedIds() {
 /** @param {CloudConflictRecord} r */
 const conflictKeyOf = (r) => r.id || `${r.mk}_${r.dk}_${r.ts}`;
 
-// V26.4: ẩn hẳn 1 bản ghi: nhớ mã đã ẩn, bỏ khỏi máy và xóa trên Cloud. Trước đây bấm ẩn khi danh sách Cloud chưa tải xong
+// V27.0: ẩn hẳn 1 bản ghi: nhớ mã đã ẩn, bỏ khỏi máy và xóa trên Cloud. Trước đây bấm ẩn khi danh sách Cloud chưa tải xong
 // (hoặc đang mất mạng) thì bản trên Cloud còn nguyên, mở lại app là hiện lại.
 /** @param {CloudConflictRecord} rec */
 export async function dropConflictRecord(rec) {
@@ -104,7 +104,7 @@ async function removeConflictFromCloud(rec) {
   try { await needDb().ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).remove(); } catch (e) { swallow(e, "12-conflict-history:drop"); }
 }
 
-// V26.4: bản cất do app cũ báo nhầm (toàn 0đ, hoặc đã giống số đang dùng) thì tự dọn. Bản có số khác thật thì giữ để Quản lý xem.
+// V27.0: bản cất do app cũ báo nhầm (toàn 0đ, hoặc đã giống số đang dùng) thì tự dọn. Bản có số khác thật thì giữ để Quản lý xem.
 /** @param {CloudConflictRecord} r */
 function isOldFalseBackup(r) {
   if (r.kind === "conflict" || r.chk || !r.day || !cloudLoadedMonths.has(r.mk)) return false;

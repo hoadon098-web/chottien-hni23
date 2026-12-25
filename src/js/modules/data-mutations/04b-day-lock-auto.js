@@ -190,7 +190,7 @@ export function autoLockDaysAfterCutoff() {
   const targetMk = getMonthKey();
   const m = ensureMonth();
   const nowMs = getCloudNowMs();
-  // V26.4: vừa mở app / vừa lên bản mới thì số trên máy còn cũ hoặc trống. Khóa lúc này từng sinh cảnh báo xung đột nhầm,
+  // V27.0: vừa mở app / vừa lên bản mới thì số trên máy còn cũ hoặc trống. Khóa lúc này từng sinh cảnh báo xung đột nhầm,
   // nên chỉ khóa ngày đã đọc xong từ Cloud và không còn số chờ gửi (nhịp 20 giây sau sẽ thử lại).
   const waiting = listDaysDueForAutoLock(m, targetMk, nowMs);
   const due = waiting.filter(dn => isDaySyncedForLock(targetMk, dn, true));

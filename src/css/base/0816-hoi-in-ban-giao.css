@@ -1,8 +1,0 @@
-    /* hộp hỏi in phiếu bàn giao sau khi NV xác nhận chốt tiền */
-    .ask-print-modal { max-width: 420px; }
-    .ask-print-modal h3 { margin: 0 0 8px; color: #1d4ed8; font-size: 18px; }
-    .ask-print-modal p { margin: 0 0 6px; font-size: 15px; line-height: 1.5; color: #0f172a; }
-    .ask-print-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-    .ask-print-actions button { min-height: 44px; padding: 0 16px; font-size: 15px; font-weight: 700; border-radius: 10px; }
-    .ask-print-actions .btn-white { border: 1px solid #cbd5e1; }
-    @media (max-width: 480px) { .ask-print-actions button { flex: 1 1 100%; } }

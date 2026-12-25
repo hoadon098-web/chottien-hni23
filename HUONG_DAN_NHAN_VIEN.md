@@ -18,7 +18,7 @@
 | 3 | **Đếm tiền**: nhập **số tờ** từng mệnh giá ở *Bảng kê tiền nộp* (trên điện thoại bảng này nằm ngay đầu trang). Đếm nhiều lần thì gõ phép cộng: `12+5` | Ô *Số tờ* |
 | 4 | **Xem khớp chưa**: nút xanh ở đáy màn hình ghi *Đã đếm … • Tiền mặt khớp 0đ*. Nếu nút cam *Giải trình chênh lệch* thì kiểm tra lại số tờ, khoản CK DV, Thẻ, Bank | Nút ở đáy màn hình |
 | 5 | **Xác nhận chốt**: chạm nút ở đáy **1 lần** → đọc lại → **Xác nhận**. Còn lệch thì chọn lý do (Quản lý sẽ duyệt) | **Xác nhận đã chốt tiền** |
-| 6 | **In phiếu & kết thúc**: chọn Ca và Quản lý nhận tiền → In. Máy dùng chung: chọn *Không, kết thúc phiên* để nhường máy | **Có, in phiếu** / **Không, kết thúc phiên** |
+| 6 | **In phiếu & kết thúc**: chọn Ca và Quản lý nhận tiền → In (phải xác nhận chốt rồi mới in được; máy không có máy in thì bấm **Hoàn tất, không in**). Phiếu tự mở sau khi chốt, bắt buộc chọn đủ mới thoát được. Máy dùng chung: xong bước này là tự kết thúc phiên, nhường máy | **In Phiếu Chốt Tiền** / **Hoàn tất, không in** |
 
 ## Các khoản nhập tay (chỉ khi có phát sinh)
 

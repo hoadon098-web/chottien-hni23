@@ -1,4 +1,4 @@
-// V26.4: Quản lý bấm khóa ngày khi số chưa gửi hết lên Cloud -> ghi "chờ khóa", gửi xong mới khóa thật (data-mutations/04-data-mutations-p2.js).
+// V27.0: Quản lý bấm khóa ngày khi số chưa gửi hết lên Cloud -> ghi "chờ khóa", gửi xong mới khóa thật (data-mutations/04-data-mutations-p2.js).
 import { getSavedCloudConfig } from "./cloud-config.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";
 import { PENDING_DAY_LOCKS_KEY } from "../pure/app-keys.js";

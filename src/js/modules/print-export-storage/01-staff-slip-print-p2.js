@@ -4,13 +4,15 @@ import { emitSignal } from "../core/signals.js";
 import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
-import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { ensureChunkLoaded, getChunkFnSync } from "../core/chunk-loader.js";
 import { swallow } from "../core/diag.js";
-import { isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
+import { isManagerActingAsStaff, isRealStaffAccount, isStaffCloudAccount } from "../core/session-role.js";
 import { isStaffSelfEditActiveFor } from "../core/staff-self-edit.js";
-import { uiAlert } from "../core/ui-dialogs.js";
-import { escXml } from "../core/ui-toast.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
+import { getStaffConfirmSig } from "../core/staff-day-status.js";
+import { confirmStaffCashClose } from "../render-views/03-confirm-receipt-fab.js";
+import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { safeRenderApp } from "../core/safe-render.js";
 import { cleanTextCap } from "../pure/data-sanitize.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
@@ -80,14 +82,16 @@ export function onStaffSlipNoteChange() {
   saveDB(`${getMonthKey()}/day/${dayNum}`);
   safeRenderApp();
 }
-/** @param {number} dayNum @param {number} staffIdx */
-export function openStaffSlipModal(dayNum, staffIdx) {
+/** @param {number} dayNum @param {number} staffIdx
+ * @param {boolean} [mustPick] mở ngay sau khi xác nhận chốt: không có nút đóng, bắt buộc chọn ca + quản lý nhận */
+export function openStaffSlipModal(dayNum, staffIdx, mustPick) {
   if (isStaffCloudAccount() && !isStaffSelfEditActiveFor(staffIdx)) {
     uiAlert("🔒 Bạn chỉ được xem và in phiếu chốt tiền của chính mình!");
     return;
   }
   flushActiveInputBeforeAction();
-  setActiveStaffSlipCtx({ dayNum, staffIdx });
+  setActiveStaffSlipCtx({ dayNum, staffIdx, mustPick: mustPick === true });
+  mustEl("staffSlipModal").classList.toggle("ss-must-pick", mustPick === true);
   const m = ensureMonth();
   const d = m.days[dayNum];
   const st = getEffectiveStaffForDay(m, dayNum, staffIdx);
@@ -125,6 +129,51 @@ export function closeStaffSlipModal() {
   setStaffSlipAfterPrint(null);
   if (staffSlipOnClose) { const f = staffSlipOnClose; setStaffSlipOnClose(null); try { f(); } catch (e) { swallow(e, "01-staff-slip-print:146"); } }
 }
+/** V26.5: nút Đóng / Esc / bấm ra ngoài phiếu. Phiếu mở ngay sau khi chốt thì không đóng được: phải chọn đủ ca + quản lý rồi In hoặc Hoàn tất. */
+export function requestCloseStaffSlipModal() {
+  if (activeStaffSlipCtx && activeStaffSlipCtx.mustPick) {
+    showQuickToast("👉 Chọn Ca làm việc và Quản lý nhận tiền, rồi bấm In phiếu hoặc Hoàn tất, không in");
+    return;
+  }
+  closeStaffSlipModal();
+}
+/** V26.5: máy không có máy in (điện thoại): chọn đủ ca + quản lý thì hoàn tất được mà không cần in. */
+export function finishStaffSlipWithoutPrint() {
+  if (!activeStaffSlipCtx || !activeStaffSlipCtx.mustPick) return;
+  if (blockStaffSlipIfNotConfirmed() || blockStaffSlipIfMissing()) return;
+  const { dayNum, staffIdx } = activeStaffSlipCtx;
+  // không in thì ca + quản lý nhận không nằm trên giấy nào -> ghi vào nhật ký ngày để Quản lý tra lại
+  if (!isDayLocked(dayNum) && (isManagerActingAsStaff() || getStaffDayEditRestriction(currentYear, currentMonth, dayNum).allowed)) {
+    const shift = document.getElementById("ssShiftSel")?.value === "ca1" ? "Ca 1" : "Ca 2";
+    addDayActivityLog(dayNum, `🤝 ${getDayStaffName(ensureMonth(), dayNum, staffIdx)} hoàn tất chốt, không in phiếu • ${shift} • Quản lý nhận: ${cleanTextCap(getSelectedStaffSlipManager(), 80)}`);
+    saveDB(`${getMonthKey()}/day/${dayNum}`);
+  }
+  closeStaffSlipModal();
+}
+/** V26.5: nhân viên chưa xác nhận chốt (hoặc số đã đổi sau khi chốt) thì chưa cho in / xuất phiếu, mời xác nhận ngay.
+ * Ngày đã khóa hoặc hết hạn sửa thì không xác nhận được nữa nên vẫn cho in lại. */
+export function blockStaffSlipIfNotConfirmed() {
+  if (!activeStaffSlipCtx || !isStaffCloudAccount()) return false;
+  const ctx = activeStaffSlipCtx;
+  const { dayNum, staffIdx } = ctx;
+  if (isDayLocked(dayNum)) return false;
+  if (!isManagerActingAsStaff() && !getStaffDayEditRestriction(currentYear, currentMonth, dayNum).allowed) return false;
+  const cf = ensureMonth().days[dayNum]?.staffConfirms?.[staffIdx];
+  const confirmed = !!(cf && cf.ts);
+  if (cf && confirmed && (!cf.sig || cf.sig === getStaffConfirmSig(calcDay(dayNum), staffIdx))) return false;
+  uiConfirm(
+    (confirmed ? "⚠️ Số liệu đã thay đổi sau khi bạn xác nhận chốt tiền." : "⚠️ Bạn CHƯA XÁC NHẬN CHỐT TIỀN.") +
+    "\n\nCần xác nhận chốt trước rồi mới in được phiếu bàn giao.",
+    { okLabel: "✅ Xác nhận chốt ngay", cancelLabel: "Để sau" }
+  ).then((ok) => {
+    if (!ok || activeStaffSlipCtx !== ctx) return;
+    // chốt lại từ đầu: bỏ việc hẹn sẵn khi đóng phiếu (kết thúc phiên), nếu không máy chung sẽ hỏi lại Mã NV
+    setStaffSlipOnClose(null);
+    closeStaffSlipModal();
+    confirmStaffCashClose();
+  });
+  return true;
+}
 export function staffSlipMissingFields() {
   const miss = [];
   if (!(document.getElementById("ssShiftSel")?.value)) miss.push("Ca làm việc");
@@ -134,7 +183,7 @@ export function staffSlipMissingFields() {
 export function blockStaffSlipIfMissing() {
   const miss = staffSlipMissingFields();
   if (!miss.length) return false;
-  uiAlert(`⚠️ Bạn chưa chọn ${miss.join(" và ")}.\nKhông thể in phiếu — hãy chọn ở phía trên phiếu rồi bấm In lại.`).then(() => {
+  uiAlert(`⚠️ Bạn chưa chọn ${miss.join(" và ")}.\nHãy chọn ở phía trên phiếu rồi bấm lại.`).then(() => {
     const el = document.getElementById(miss[0] === "Ca làm việc" ? "ssShiftSel" : (document.getElementById("ssManagerSel")?.value === "__CUSTOM__" ? "ssManagerCustom" : "ssManagerSel"));
     if (el) { el.classList.add("ss-required-miss"); setTimeout(() => el.classList.remove("ss-required-miss"), 2500); try { el.focus(); } catch (e) { swallow(e, "01-staff-slip-print:489"); } }
   });
@@ -142,6 +191,7 @@ export function blockStaffSlipIfMissing() {
 }
 export function exportStaffSlipExcel() {
   if (!activeStaffSlipCtx) return;
+  if (blockStaffSlipIfNotConfirmed()) return;
   if (blockStaffSlipIfMissing()) return; // V8.2.2
   const { dayNum, staffIdx } = activeStaffSlipCtx;
   const info = buildStaffSlipData(dayNum, staffIdx);

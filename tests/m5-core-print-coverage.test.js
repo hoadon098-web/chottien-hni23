@@ -1124,6 +1124,7 @@ test("M5-BRANCH-PRINT-STORAGE: 01-staff-slip, 02-handover, 04-month-backup & 09/
     assert.equal(sb.staffSlipMissingFields().length, 1); // only manager missing
     sb.document.getElementById("ssManagerSel").value = "Lê Ngọc Toán";
     sb.onStaffSlipManagerChange();
+    sb.$eval(`ensureMonth().days[${td}].staffConfirms[0] = { ts: 5, time: "20:00" };`); // V26.5: phải chốt rồi mới xuất / in được phiếu
     const ssBefore = dl.downloads.length;
     await dl.run(() => sb.exportStaffSlipExcel());
     assert.equal(dl.downloads.length, ssBefore + 1);

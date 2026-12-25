@@ -1,5 +1,5 @@
 "use strict";
-// V26.4: báo nhầm "xung đột" sau mỗi lần mở lại app / lên bản mới.
+// V27.0: báo nhầm "xung đột" sau mỗi lần mở lại app / lên bản mới.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { makeKit } = require("./helpers/app-kit.js");

@@ -1,4 +1,4 @@
-// V26.4: máy này có số liệu mà nếu lấy bản Cloud thì sẽ MẤT hay không. Dùng chung cho mọi chỗ "cất bản máy này" khi ngày đã khóa sổ,
+// V27.0: máy này có số liệu mà nếu lấy bản Cloud thì sẽ MẤT hay không. Dùng chung cho mọi chỗ "cất bản máy này" khi ngày đã khóa sổ,
 // để không báo nhầm khi máy chỉ đang giữ bản cũ / bản trống chưa kịp tải Cloud. Module thuần.
 import { createEmptyDay } from "./data-sanitize.js";
 import { diffDayCells, hasManagerBusinessDayDiff, readDayCell } from "./sync-conflicts.js";

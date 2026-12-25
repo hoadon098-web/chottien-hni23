@@ -1,4 +1,4 @@
-// V26.4: xếp ngày vào hàng chờ khóa, gửi ngay số còn lại lên Cloud và báo cho Quản lý biết đang chờ gì.
+// V27.0: xếp ngày vào hàng chờ khóa, gửi ngay số còn lại lên Cloud và báo cho Quản lý biết đang chờ gì.
 import { getMonthKey } from "./01-core-dialogs-state.js";
 import { setPendingDayLock } from "./pending-day-locks.js";
 import { emitSignal } from "./signals.js";

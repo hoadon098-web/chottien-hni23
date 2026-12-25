@@ -351,7 +351,7 @@ export function commitManagerReceiptSilent(dayNum, src, skipped = 0) {
   const time = vnClockOf(now).hhmm;
   d.mgrReceipt = { ts: now.getTime(), time, who: (cloudUser && cloudUser.email) ? cloudUser.email : "", sig: getMgrReceiptSig(dayNum) };
   try { freezeAutoDebtMerge(d, calcDay(dayNum)); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:359"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
-  // V26.4: còn số chưa gửi lên Cloud thì ghi nhận tiền trước, gửi xong mới khóa.
+  // V27.0: còn số chưa gửi lên Cloud thì ghi nhận tiền trước, gửi xong mới khóa.
   const lockNow = isDaySyncedForLock(getMonthKey(), dayNum);
   if (lockNow) d.locked = true;
   try { auditLog(lockNow ? "Đã nhận tiền & khóa sổ" : "Đã nhận tiền, chờ khóa sổ", `Ngày ${dayNum}/${currentMonth}/${currentYear} • ${okCount}/${list.length} NV đã XN • Tổng ${fmt(totalNop)}đ`); } catch (e) { swallow(e, "08-manager-shortcuts-approvals:361"); } // V8.3.1

@@ -7,7 +7,7 @@ import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.
 import { cloudPersistedEqDbKeys, setCloudBaseMapLoadedOnce, setCloudLastSyncedMap } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 
-// V26.4: mốc do bản app cũ lưu có thể thiếu trường mới. Đổi về đúng dạng bản này, nếu không mỗi lần lên bản mới
+// V27.0: mốc do bản app cũ lưu có thể thiếu trường mới. Đổi về đúng dạng bản này, nếu không mỗi lần lên bản mới
 // mọi ngày đều bị coi là "máy này đã sửa" và sinh cảnh báo xung đột nhầm.
 /** @param {string} str */
 function upgradeDayBase(str) {
