@@ -1,0 +1,79 @@
+// V25.6: gộp số 1 ngày cho tin nhắn tự động và lệnh tra cứu Telegram, ra đúng số đang hiện trong app Quản lý. Tách từ 07-cron-eod.js.
+import { unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
+import { BM_ROWS } from "../../src/js/modules/pure/app-constants.js";
+import { getPendingCardClaimState } from "../../src/js/modules/pure/card-claims.js";
+import { applyStaffSlotOverlayToDay } from "../../src/js/modules/pure/sync-slot-projection.js";
+
+// Slot i trong days/<dk> đã có dữ liệu Quản lý nhập/gộp chưa (số, tờ tiền, ghi chú, xác nhận, claim)?
+/**
+ * @param {HniDay} dayObj
+ * @param {number} i
+ */
+function cronSlotHasManagerData(dayObj, i) {
+  const vals = dayObj && dayObj.vals && typeof dayObj.vals === "object" ? dayObj.vals : {};
+  for (const k of Object.keys(vals)) {
+    if (Array.isArray(vals[k]) && (Number(vals[k][i]) || 0) !== 0) return true;
+  }
+  const denoms = Array.isArray(dayObj.staffDenoms) ? dayObj.staffDenoms[i] : null;
+  if (Array.isArray(denoms) && denoms.some(q => (Number(q) || 0) !== 0)) return true;
+  if (Array.isArray(dayObj.staffNotes) && String(dayObj.staffNotes[i] || "").trim()) return true;
+  if (Array.isArray(dayObj.staffConfirms) && dayObj.staffConfirms[i]) return true;
+  for (const ck of ["ckClaims", "cardClaims"]) {
+    const list = Array.isArray(dayObj[ck]) ? dayObj[ck][i] : null;
+    if (Array.isArray(list) && list.length) return true;
+  }
+  if (Array.isArray(dayObj.cardItems) && dayObj.cardItems.some(it => it && typeof it.staffIdx !== "boolean" && String(it.staffIdx ?? "").trim() !== "" && Number(it.staffIdx) === i)) return true;
+  return false;
+}
+
+// Gộp số NV tự nhập (dayStaff) vào ngày chưa khóa. V24.1: phần gộp dùng chung hàm applyStaffSlotOverlayToDay với app Quản lý
+// (kể cả bù trừ khoản chuyển chủ quyền / CK DV đã đổi người nhận), ở đây chỉ còn quyết định ô nào cần gộp.
+/** @param {CloudNodeRaw | null | undefined} rawDay @param {Record<string, CloudNodeRaw> | null | undefined} rawDayStaff @param {CloudNodeRaw | null} [rawDayShared] */
+export function mergeCronDay(rawDay, rawDayStaff, rawDayShared) {
+  return addPendingCards(mergeCronDaySlots(rawDay, rawDayStaff), rawDayShared);
+}
+
+// V25.6: khoản thẻ NV xin nhận còn chờ duyệt đã được app cộng vào số của NV đó; tin Telegram phải cộng y như vậy.
+// Danh sách thẻ do NV nạp (dayShared) có thể chưa được máy Quản lý gộp vào ngày nên lấy thêm từ đó.
+/** @param {HniDay} dayObj @param {CloudNodeRaw | null} [rawDayShared] */
+function addPendingCards(dayObj, rawDayShared) {
+  const shared = !dayObj.locked && rawDayShared ? unwrapRtdbPayload(rawDayShared) : null;
+  if (shared && Array.isArray(shared.cardPool) && (Number(rawDayShared && rawDayShared.updatedAt) || 0) > (Number(dayObj.sharedMergedAt) || 0)) {
+    const pool = Array.isArray(dayObj.cardPool) ? dayObj.cardPool : [];
+    const ids = new Set(pool.map(p => p && p.id));
+    dayObj.cardPool = pool.concat(shared.cardPool.filter((/** @type {{ id?: string }} */ p) => p && p.id && !ids.has(p.id)));
+  }
+  const { adjVals } = getPendingCardClaimState(dayObj);
+  for (const k of Object.keys(adjVals)) {
+    if (!BM_ROWS.some(r => r.key === k)) continue;
+    const cur = Array.isArray(dayObj.vals && dayObj.vals[k]) ? dayObj.vals[k] : [];
+    dayObj.vals = { ...(dayObj.vals || {}), [k]: adjVals[k].map((a, i) => (Number(cur[i]) || 0) + a) };
+  }
+  return dayObj;
+}
+
+/** @param {CloudNodeRaw | null | undefined} rawDay @param {Record<string, CloudNodeRaw> | null | undefined} rawDayStaff */
+function mergeCronDaySlots(rawDay, rawDayStaff) {
+  const src = unwrapRtdbPayload(rawDay);
+  let dayObj = (src && typeof src === "object") ? JSON.parse(JSON.stringify(src)) : {};
+  if (!rawDayStaff || typeof rawDayStaff !== "object" || dayObj.locked) return dayObj;
+  // Ngày chưa có ô NV nào được gộp vẫn phải đủ các mảng cho phần soạn tin phía sau.
+  if (!dayObj.vals || typeof dayObj.vals !== "object") dayObj.vals = {};
+  if (!Array.isArray(dayObj.staffDenoms)) dayObj.staffDenoms = Array.from({ length: 9 }, () => Array(9).fill(0));
+  for (const [k, v] of [["staffNotes", ""], ["staffConfirms", null]]) if (!Array.isArray(dayObj[k])) dayObj[k] = Array(9).fill(v);
+  const dayUpdatedAt = Number(rawDay && rawDay.updatedAt) || 0;
+  for (let i = 0; i < 9; i++) {
+    const slotNode = rawDayStaff[String(i)];
+    const slotObj = unwrapRtdbPayload(slotNode);
+    if (!slotObj || typeof slotObj !== "object") continue;
+    const slotUpdatedAt = Number(slotNode.updatedAt) || 0;
+    // slotMergedAt[i] = 0 nghĩa là Quản lý chưa từng gộp/xóa slot này (xóa luôn đóng dấu slotMergedAt > 0):
+    // slot còn trống trên days/<dk> thì áp dayStaff như app Quản lý; slot đã có số Quản lý thì chỉ áp khi dayStaff mới hơn ngày.
+    // Đã có dấu slotMergedAt thì applyStaffSlotOverlayToDay tự bỏ qua bản dayStaff cũ hơn.
+    const slotMergedAt = Number(dayObj.slotMergedAt && dayObj.slotMergedAt[String(i)]) || 0;
+    if (slotMergedAt <= 0 && dayUpdatedAt > 0 && slotUpdatedAt < dayUpdatedAt && cronSlotHasManagerData(dayObj, i)) continue;
+    const res = applyStaffSlotOverlayToDay(dayObj, i, { payload: JSON.stringify(slotObj), updatedAt: slotUpdatedAt });
+    if (res.applied) dayObj = res.day;
+  }
+  return dayObj;
+}

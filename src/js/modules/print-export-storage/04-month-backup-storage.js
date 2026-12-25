@@ -69,6 +69,7 @@ export function pruneDayHeavyDetails(dayRaw) {
 export async function downloadMonthBackupDirect(mk) {
   flushActiveInputBeforeAction();
   let fromCloud = false;
+  let cloudFailed = false;
   if (fbDb && cloudUser && !isRealStaffAccount()) {
     try {
       const cfg = getSavedCloudConfig();
@@ -89,6 +90,7 @@ export async function downloadMonthBackupDirect(mk) {
         fromCloud = true;
       }
     } catch (err) {
+      cloudFailed = true;
       console.warn("Không tải được tháng từ Cloud, dùng dữ liệu trên máy:", err);
     }
   }
@@ -107,10 +109,11 @@ export async function downloadMonthBackupDirect(mk) {
   const stamp = `${vn.year}${String(vn.month).padStart(2, "0")}${String(vn.day).padStart(2, "0")}_${String(vn.h).padStart(2, "0")}${String(vn.m).padStart(2, "0")}`;
   const fileName = `Sao_Luu_Thang_HNI23_${mk}_${stamp}.json`;
   downloadBlobFile(JSON.stringify(snap, null, 2), fileName, "application/json;charset=utf-8");
-  markMonthBackedUp(mk);
+  // File chỉ có số trên máy (không đọc được Cloud) có thể thiếu số mới -> không tính là đã sao lưu, để tháng không bị tự nén.
+  if (!cloudFailed) markMonthBackedUp(mk);
   renderMonthBackupBanner();
   if (document.getElementById("monthBackupModal")?.classList.contains("open")) renderMonthBackupModalBody();
-  return { ok: true, fileName, fromCloud };
+  return { ok: true, fileName, fromCloud, cloudFailed };
 }
 
 // Tải file sao lưu CHỈ 1 tháng (lấy bản mới nhất từ Cloud nếu đang đăng nhập)
@@ -122,6 +125,10 @@ export function downloadMonthBackup(mk) {
     const res = await downloadMonthBackupDirect(mk);
     if (!res || !res.ok) {
       uiAlert(`Tháng ${mk.split("-")[1]}/${mk.split("-")[0]} chưa có dữ liệu để sao lưu.`);
+      return;
+    }
+    if (res.cloudFailed) {
+      uiAlert(`⚠️ Không đọc được Cloud (mạng lỗi).\n\nFile ${res.fileName} chỉ có số đang lưu trên máy này, có thể thiếu số mới. Khi có mạng, hãy tải lại.`);
       return;
     }
     showQuickToast(`💾 Đã tải ${res.fileName}${res.fromCloud ? " (bản mới nhất từ Cloud)" : ""} — hãy cất file vào thư mục sao lưu an toàn`);
@@ -144,7 +151,9 @@ export async function pruneOldMonthData(mk, opts) {
         withCloudApplyingRemote(() => applyRemoteMonthObject(mk, val));
       }
     } catch (err) {
+      // Máy có thể còn số cũ: nén tiếp sẽ ghi đè số mới trên Cloud và xóa phần nhân viên gửi -> dừng, lần sau làm lại.
       if (!silent) console.warn("pruneOldMonthData pull error:", err);
+      return { ok: false, skipped: "pull_failed" };
     }
   }
 
@@ -152,7 +161,8 @@ export async function pruneOldMonthData(mk, opts) {
   const backed = isMonthBackedUp(mk);
   if (!backed) {
     if (silent || !autoDownloadIfNeeded) return { ok: false, skipped: "not_backed_up" };
-    await downloadMonthBackupDirect(mk);
+    const bk = await downloadMonthBackupDirect(mk);
+    if (bk && bk.cloudFailed) return { ok: false, skipped: "pull_failed" };
   }
 
   let savedBytes = 0;
@@ -297,6 +307,8 @@ export function pruneSingleOldMonthUI(mk) {
     const res = await pruneOldMonthData(mk, { autoDownloadIfNeeded: true, silent: false });
     if (res && res.ok) {
       showQuickToast(`🧹 Đã nén gọn tháng ${mo}/${y} — tiết kiệm ${fmtBytesVN(res.savedBytes)}`);
+    } else if (res && res.skipped === "pull_failed") {
+      showQuickToast("⚠️ Không đọc được Cloud nên chưa nén. Số liệu giữ nguyên, hãy thử lại khi có mạng.");
     } else {
       showQuickToast("⚠️ Không có dữ liệu hoặc chưa đủ 3 tháng tuổi để nén.");
     }
@@ -315,9 +327,15 @@ export function pruneAllOldMonthsUI() {
     if (!(await uiConfirm(`Nén gọn ${targets.length} tháng cũ (>3 tháng): ${targets.map(k => k.slice(5) + "/" + k.slice(0, 4)).join(", ")}?\n\n• Số liệu chốt tiền & mệnh giá giữ nguyên 100%.\n• Tháng nào chưa sao lưu .json sẽ được tự động tải về máy trước khi nén.`))) return;
     let totalSaved = 0;
     let okCount = 0;
+    let failCount = 0;
     for (const mk of targets) {
       const r = await pruneOldMonthData(mk, { autoDownloadIfNeeded: true, silent: false });
       if (r && r.ok) { okCount++; totalSaved += (r.savedBytes || 0); }
+      else if (r && r.skipped === "pull_failed") failCount++;
+    }
+    if (failCount) {
+      showQuickToast(`⚠️ ${okCount ? `Đã nén ${okCount} tháng. ` : ""}Còn ${failCount} tháng chưa nén vì không đọc được Cloud, hãy thử lại khi có mạng.`);
+      return;
     }
     showQuickToast(okCount ? `🧹 Đã nén ${okCount} tháng cũ — tiết kiệm ${fmtBytesVN(totalSaved)}!` : "ℹ️ Không có thêm dữ liệu thừa cần nén.");
   }, { alwaysPrompt: true });

@@ -155,6 +155,16 @@ export function staffQueueDedupeKey(rawKey, queueKey) {
   if (b.indexOf("staff_close_") === 0) return b;
   return sanitizeNotifySafeKey("staffq_" + b);
 }
+const NOTIFY_QUEUE_RETRY_MS = 5 * 60000;
+const NOTIFY_QUEUE_KEEP_MS = 3 * 86400000;
+const NOTIFY_PERMANENT_ERRORS = ["EMPTY_TEXT", "INVALID_TEXT", "NO_NOTIFY_CHANNELS", "RESERVED_DEDUPE_KEY"];
+// Lỗi gửi có đáng thử lại không: bỏ lỗi do cấu hình / nội dung (thử lại vẫn lỗi) và tin đã quá 3 ngày.
+/** @param {string | undefined} code @param {unknown} createdAt */
+export function isRetryableNotifyFailure(code, createdAt) {
+  if (NOTIFY_PERMANENT_ERRORS.includes(String(code || ""))) return false;
+  const at = Number(createdAt) || 0;
+  return at > 0 && Date.now() - at < NOTIFY_QUEUE_KEEP_MS;
+}
 /** @param {string} storeId */
 export function startNotifyQueueWatcher(storeId) {
   if (!fbDb || !cloudUser || isRealStaffAccount() || managerPreviewStaffMode) return;
@@ -180,15 +190,28 @@ export function startNotifyQueueWatcher(storeId) {
         try { await needDb().ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:518"); }
         continue;
       }
+      let keep = false;
       try {
-        await dispatchHniNotification({
+        const sent = await dispatchHniNotification({
           eventType: item.eventType || "staff_close",
           title: item.title || "",
           text: item.text,
           dedupeKey: staffQueueDedupeKey(item.dedupeKey, k),
           force: false
         });
-      } catch (e) { swallow(e, "09-gateway-notify:529"); }
+        keep = !sent.ok && isRetryableNotifyFailure(sent.error, item.createdAt);
+      } catch (e) {
+        swallow(e, "09-gateway-notify:529");
+        keep = isRetryableNotifyFailure(e && e.code, item.createdAt);
+      }
+      if (keep) {
+        // Gửi lỗi tạm thời: giữ tin trong hàng chờ, 5 phút sau thử lại (hoặc máy Quản lý khác gửi thay).
+        setTimeout(() => {
+          gwProcessedQueueKeys.delete(k);
+          if (gwNotifyQueueRef === gwNotifyQueueNewRef) { stopNotifyQueueWatcher(); startNotifyQueueWatcher(sId); }
+        }, NOTIFY_QUEUE_RETRY_MS);
+        continue;
+      }
       try { await needDb().ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:530"); }
     }
   }, () => {});

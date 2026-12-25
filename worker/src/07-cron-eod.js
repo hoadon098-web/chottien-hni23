@@ -4,9 +4,9 @@ import { DEFAULT_EOD_HOUR_VN, DEFAULT_EOD_MINUTE_VN, DEFAULT_REMIND_HOUR_VN, DEF
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
 import { applyNotifyScheduleV2, runCronRemindForStore, runCronWeeklyForStore, storeNoteLines, WEEKLY_FROM_MIN_VN } from "./08-cron-weekly-remind.js";
+import { mergeCronDay } from "./07b-cron-merge-day.js";
 import { slotDueAmount } from "./09-telegram-texts.js";
 import { BM_ROWS, DENOMS, DV_ROWS } from "../../src/js/modules/pure/app-constants.js";
-import { applyStaffSlotOverlayToDay } from "../../src/js/modules/pure/sync-slot-projection.js";
 
 export function getVietnamDateParts(nowMs) {
   const vn = new Date(Number(nowMs || Date.now()) + 7 * 3600000);
@@ -61,7 +61,13 @@ export function staffBmDvTxt(due) {
   return `BM ${fmtVnd(due.bm)}đ • DV ${fmtVnd(due.dv)}đ`;
 }
 
-export function staffDiffTxt(cf) {
+// V25.6: số đổi sau khi NV chốt (chữ ký phải nộp|đã nộp không còn khớp) thì ghi số lệch hiện tại, không ghi lại số lúc chốt.
+/** @param {{ diff?: number; sig?: string } | null | undefined} cf @param {number} [due] @param {number} [cash] */
+export function staffDiffTxt(cf, due, cash) {
+  if (cf && cf.sig && due !== undefined && cash !== undefined && cf.sig !== `${Math.round(due)}|${Math.round(cash)}`) {
+    const now = Math.round(cash - due);
+    return `⚠️ số đã đổi sau khi chốt, nay ${now ? `lệch ${fmtVndSigned(now)}đ` : "khớp"}`;
+  }
   const diff = Math.round(Number(cf && cf.diff) || 0);
   return diff ? `lệch ${fmtVndSigned(diff)}đ` : "khớp";
 }
@@ -108,7 +114,8 @@ export function buildCronEodReportText(opts) {
 
     totalCashSubmitted += cashDenom;
     if (cf && cf.ts) {
-      staffSummary.push(`• ${name || ("NV " + (i + 1))} ${cf.time || "—"} • ${staffBmDvTxt(slotDueAmount(vals, i))} • ${staffDiffTxt(cf)}`);
+      const due = slotDueAmount(vals, i);
+      staffSummary.push(`• ${name || ("NV " + (i + 1))} ${cf.time || "—"} • ${staffBmDvTxt(due)} • ${staffDiffTxt(cf, due.total, cashDenom)}`);
     } else if (hasVal || cashDenom > 0) {
       staffSummary.push(`• ${name || ("NV " + (i + 1))} ⏳ chưa chốt • TM đã đếm ${fmtVnd(cashDenom)}đ`);
     }
@@ -158,56 +165,6 @@ export function parseFiniteIntOpt(v) {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
-// Slot i trong days/<dk> đã có dữ liệu Quản lý nhập/gộp chưa (số, tờ tiền, ghi chú, xác nhận, claim)?
-/**
- * @param {any} dayObj
- * @param {number} i
- */
-function cronSlotHasManagerData(dayObj, i) {
-  const vals = dayObj && dayObj.vals && typeof dayObj.vals === "object" ? dayObj.vals : {};
-  for (const k of Object.keys(vals)) {
-    if (Array.isArray(vals[k]) && (Number(vals[k][i]) || 0) !== 0) return true;
-  }
-  const denoms = Array.isArray(dayObj.staffDenoms) ? dayObj.staffDenoms[i] : null;
-  if (Array.isArray(denoms) && denoms.some(q => (Number(q) || 0) !== 0)) return true;
-  if (Array.isArray(dayObj.staffNotes) && String(dayObj.staffNotes[i] || "").trim()) return true;
-  if (Array.isArray(dayObj.staffConfirms) && dayObj.staffConfirms[i]) return true;
-  for (const ck of ["ckClaims", "cardClaims"]) {
-    const list = Array.isArray(dayObj[ck]) ? dayObj[ck][i] : null;
-    if (Array.isArray(list) && list.length) return true;
-  }
-  if (Array.isArray(dayObj.cardItems) && dayObj.cardItems.some(it => it && (typeof it.staffIdx === "number" || (typeof it.staffIdx === "string" && it.staffIdx.trim() !== "")) && Number(it.staffIdx) === i)) return true;
-  return false;
-}
-
-// Gộp số NV tự nhập (dayStaff) vào ngày chưa khóa. V24.1: phần gộp dùng chung hàm applyStaffSlotOverlayToDay với app Quản lý
-// (kể cả bù trừ khoản chuyển chủ quyền / CK DV đã đổi người nhận), ở đây chỉ còn quyết định ô nào cần gộp.
-/** @param {CloudNodeRaw | null | undefined} rawDay @param {Record<string, CloudNodeRaw> | null | undefined} rawDayStaff */
-export function mergeCronDay(rawDay, rawDayStaff) {
-  const src = unwrapRtdbPayload(rawDay);
-  let dayObj = (src && typeof src === "object") ? JSON.parse(JSON.stringify(src)) : {};
-  if (!rawDayStaff || typeof rawDayStaff !== "object" || dayObj.locked) return dayObj;
-  // Ngày chưa có ô NV nào được gộp vẫn phải đủ các mảng cho phần soạn tin phía sau.
-  if (!dayObj.vals || typeof dayObj.vals !== "object") dayObj.vals = {};
-  if (!Array.isArray(dayObj.staffDenoms)) dayObj.staffDenoms = Array.from({ length: 9 }, () => Array(9).fill(0));
-  for (const [k, v] of [["staffNotes", ""], ["staffConfirms", null]]) if (!Array.isArray(dayObj[k])) dayObj[k] = Array(9).fill(v);
-  const dayUpdatedAt = Number(rawDay && rawDay.updatedAt) || 0;
-  for (let i = 0; i < 9; i++) {
-    const slotNode = rawDayStaff[String(i)];
-    const slotObj = unwrapRtdbPayload(slotNode);
-    if (!slotObj || typeof slotObj !== "object") continue;
-    const slotUpdatedAt = Number(slotNode.updatedAt) || 0;
-    // slotMergedAt[i] = 0 nghĩa là Quản lý chưa từng gộp/xóa slot này (xóa luôn đóng dấu slotMergedAt > 0):
-    // slot còn trống trên days/<dk> thì áp dayStaff như app Quản lý; slot đã có số Quản lý thì chỉ áp khi dayStaff mới hơn ngày.
-    // Đã có dấu slotMergedAt thì applyStaffSlotOverlayToDay tự bỏ qua bản dayStaff cũ hơn.
-    const slotMergedAt = Number(dayObj.slotMergedAt && dayObj.slotMergedAt[String(i)]) || 0;
-    if (slotMergedAt <= 0 && dayUpdatedAt > 0 && slotUpdatedAt < dayUpdatedAt && cronSlotHasManagerData(dayObj, i)) continue;
-    const res = applyStaffSlotOverlayToDay(dayObj, i, { payload: JSON.stringify(slotObj), updatedAt: slotUpdatedAt });
-    if (res.applied) dayObj = res.day;
-  }
-  return dayObj;
-}
-
 /**
  * @param {WorkerEnv} env
  * @param {string} accessToken
@@ -225,14 +182,15 @@ export async function loadCronDayData(env, accessToken, storeId, mk, day, deps) 
     if (!/\/notifySecrets$/.test(path)) dataReadErrors++;
     return null;
   });
-  const [rawDay, rawDayStaff, rawMeta, secCfg] = await Promise.all([
+  const [rawDay, rawDayStaff, rawDayShared, rawMeta, secCfg] = await Promise.all([
     safeRead(`stores/${storeId}/months/${mk}/days/${day}`),
     safeRead(`stores/${storeId}/months/${mk}/dayStaff/${day}`),
+    safeRead(`stores/${storeId}/months/${mk}/dayShared/${day}`),
     safeRead(`stores/${storeId}/months/${mk}/meta`),
     safeRead(`stores/${storeId}/notifySecrets`)
   ]);
 
-  const dayObj = mergeCronDay(rawDay, rawDayStaff);
+  const dayObj = mergeCronDay(rawDay, rawDayStaff, rawDayShared);
   const metaObj = unwrapRtdbPayload(rawMeta) || {};
   const monthStaff = Array.isArray(metaObj.staff) ? metaObj.staff : [];
   return { dayObj, monthStaff, secCfg, readError: readErrors.length ? readErrors.join("; ") : "", dataReadError: dataReadErrors > 0 };

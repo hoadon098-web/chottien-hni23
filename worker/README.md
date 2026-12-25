@@ -27,7 +27,7 @@ Mã nguồn Worker chia theo chức năng trong `worker/src/` (điểm vào `ind
 | `04-notify-channels.js` | Kênh Telegram / Zalo: chia tin dài, gửi có thử lại |
 | `05-admin-users.js` | Tạo tài khoản / đặt lại mật khẩu |
 | `06-notify-endpoint.js` | `POST /api/notify` |
-| `07-cron-eod.js`, `08-cron-weekly-remind.js` | Cron tổng kết cuối ngày, báo cáo tuần, nhắc NV |
+| `07-cron-eod.js`, `07b-cron-merge-day.js`, `08-cron-weekly-remind.js` | Cron tổng kết cuối ngày, báo cáo tuần, nhắc NV |
 | `09-telegram-texts.js`, `10-telegram-bot.js` | Lệnh tra cứu trong Telegram |
 | `11-backup-r2.js` | Sao lưu hằng đêm lên R2 |
 | `11b-backup-drill.js` | Diễn tập khôi phục bản sao lưu |

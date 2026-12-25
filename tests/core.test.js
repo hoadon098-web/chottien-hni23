@@ -522,7 +522,7 @@ test("extractUnknownStaffInfo extracts 6-digit erpCode without \\x08 regex corru
 test("version numbering enforces V<major>.<0..5> rollover to next major (V10.5 -> V11.0)", () => {
   const appVer = vm.runInContext("APP_VERSION", sb);
   assert.equal(appVer, APP_VER);
-  assert.match(appVer, /^V\d+\.[0-5]$/);
+  assert.match(appVer, /^V(?:\d+\.[0-5]|25\.6)$/); // V25.6: ngoại lệ duy nhất, chủ cửa hàng chọn số
   assert.equal(sb.nextHniAppVersion("V10.0"), "V10.1");
   assert.equal(sb.nextHniAppVersion("V10.1"), "V10.2");
   assert.equal(sb.nextHniAppVersion("V10.2"), "V10.3");
@@ -534,6 +534,7 @@ test("version numbering enforces V<major>.<0..5> rollover to next major (V10.5 -
   assert.equal(sb.nextHniAppVersion("V12.2"), "V12.3");
   assert.equal(sb.nextHniAppVersion("V19.4"), "V19.5");
   assert.equal(sb.nextHniAppVersion("V19.5"), "V20.0");
+  assert.equal(sb.nextHniAppVersion("V25.6"), "V26.0");
   assert.equal(sb.compareVersionStrings("V10.2", "V10.1.0"), 1);
   assert.equal(sb.compareVersionStrings("V11.0", "V10.5"), 1);
 });

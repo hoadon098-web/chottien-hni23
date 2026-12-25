@@ -3,7 +3,8 @@
 import { DENOMS } from "../../src/js/modules/pure/app-constants.js";
 import { rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
-import { CRON_BM_ROW_SIGNS, CRON_DV_ROW_SIGNS, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm, mergeCronDay } from "./07-cron-eod.js";
+import { CRON_BM_ROW_SIGNS, CRON_DV_ROW_SIGNS, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm } from "./07-cron-eod.js";
+import { mergeCronDay } from "./07b-cron-merge-day.js";
 
 // ==================== Lệnh tra cứu trong Telegram (webhook) ====================
 // Quản lý bấm "🤖 Bật lệnh tra cứu Telegram" trong app -> Worker gọi setWebhook với secret_token riêng.
