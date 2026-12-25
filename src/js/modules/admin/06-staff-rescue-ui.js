@@ -33,6 +33,18 @@ function forget(done) {
   writeStaffRescueItems(readStaffRescueItems().filter(x => !gone.has(sig(x))));
 }
 
+/** Gửi Quản lý; chỉ bỏ bản cất trên máy khi Cloud đã nhận (V25.5: trước đây bỏ ngay, mạng lỗi là mất số). @param {HniStaffRescueItem[]} items */
+async function sendToManager(items) {
+  const sent = await Promise.all(items.map(it => {
+    clearStaffPendingSlots(it.mk, it.dk, [it.slot]);
+    return sendLateSubmitToCloud(it.mk, it.dk, JSON.stringify(buildDayWithSingleSlotSlice(it.slot, JSON.parse(it.payload))), "NV nhập trước khi bị đăng xuất / đổi cột, máy chưa kịp gửi", [it.slot]);
+  }));
+  const done = items.filter((_, i) => sent[i]), left = items.filter((_, i) => !sent[i]);
+  forget(done);
+  if (done.length) uiAlert(`📨 Số bạn nhập trước khi bị đăng xuất / đổi cột không ghi vào bảng được nữa, app đã gửi cho Quản lý xem:\n${done.map(x => "• " + describe(x)).join("\n")}\n\nHãy báo Quản lý kiểm tra mục "Số gửi sau khóa sổ".`);
+  if (left.length) uiAlert(`⚠️ CHƯA gửi được cho Quản lý (mạng lỗi), số vẫn được giữ trên máy này:\n${left.map(x => "• " + describe(x)).join("\n")}\n\nKhi có mạng, tải lại trang để app gửi lại.`);
+}
+
 export async function offerStaffRescue() {
   if (!isRealStaffAccount() || !cloudUser) return 0;
   const uid = cloudUser.uid;
@@ -47,15 +59,8 @@ export async function offerStaffRescue() {
     else toManager.push(it);
   });
   if (already.length) forget(already);
-  if (toManager.length) {
-    toManager.forEach(it => {
-      sendLateSubmitToCloud(it.mk, it.dk, JSON.stringify(buildDayWithSingleSlotSlice(it.slot, JSON.parse(it.payload))), "NV nhập trước khi bị đăng xuất / đổi cột, máy chưa kịp gửi", [it.slot]);
-      clearStaffPendingSlots(it.mk, it.dk, [it.slot]);
-    });
-    forget(toManager);
-    uiAlert(`📨 Số bạn nhập trước khi bị đăng xuất / đổi cột không ghi vào bảng được nữa, app đã gửi cho Quản lý xem:\n${toManager.map(x => "• " + describe(x)).join("\n")}\n\nHãy báo Quản lý kiểm tra mục "Số gửi sau khóa sổ".`);
-  }
-  if (!toTable.length) return toManager.length;
+  const sending = toManager.length ? sendToManager(toManager) : null; // mạng chậm thì chạy nền, không giữ hộp hỏi bên dưới
+  if (!toTable.length) { await sending; return toManager.length; }
   const changed = toTable.some(it => staffSlotOwnedText(db[it.mk].days[it.dk], it.slot) !== it.base);
   const ok = await uiConfirm(`💾 Máy này còn giữ số bạn nhập nhưng CHƯA gửi được trước khi bị đăng xuất:\n${toTable.map(x => "• " + describe(x)).join("\n")}${changed ? "\n\n⚠️ Trên Cloud, cột này đã có số khác. Đưa lại thì số trên bảng được thay bằng số ở trên." : ""}\n\nĐưa các số này trở lại bảng?`,
     { okLabel: "Đưa lại vào bảng", cancelLabel: "Không dùng nữa", noEscape: true });

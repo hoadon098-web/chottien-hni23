@@ -8,7 +8,7 @@ import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { isSameSliceExceptCcqList, mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
+import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
@@ -78,6 +78,9 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
       if (isSameSliceExceptCcqList(liveStr, pStr)) confirmedSlots.push(s);
       else anyMutatedMidPush = true;
     });
+    // V25.5: báo cáo / danh sách thẻ chung nạp trong lúc đang gửi không làm đổi cột của NV -> phải so riêng,
+    // nếu không ngày bị coi là đã gửi hết và phần vừa nạp không bao giờ lên Cloud.
+    if (curDbDay && JSON.stringify(extractSharedDaySlice(curDbDay)) !== JSON.stringify(extractSharedDaySlice(item.localObj))) anyMutatedMidPush = true;
     try { clearStaffPendingSlots(item.mk, item.dk, confirmedSlots); } catch (e) { swallow(e, "13-push-staff:233"); }
     const remPend = (readStaffPendingSlots()[`${item.mk}/${item.dk}`] || []);
     if (itemSkippedHydrating || anyMutatedMidPush || remPend.length > 0) {

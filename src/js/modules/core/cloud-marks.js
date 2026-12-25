@@ -1,5 +1,4 @@
 // V24.4: đánh dấu phần số cần gửi đè lên Cloud / bỏ bản của nhân viên khi Quản lý vừa sửa (chỉ ghi dấu, việc gửi do cloud-sync/).
-import { getCloudNowMs } from "./cloud-clock.js";
 import { getCloudStoreId, getSavedCloudConfig } from "./cloud-config.js";
 import { swallow } from "./diag.js";
 import { isRealStaffAccount } from "./session-role.js";
@@ -25,14 +24,21 @@ export function clearCloudStaffSlotOverlay(mk, dk, slot) {
   }
   delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dKeyStr}/${ks}`];
   const dayObj = db?.[mk]?.days?.[dk];
+  let seenTs = rTs;
   if (dayObj && typeof dayObj === "object") {
     if (!dayObj.slotMergedAt || typeof dayObj.slotMergedAt !== "object" || Array.isArray(dayObj.slotMergedAt)) dayObj.slotMergedAt = {};
-    dayObj.slotMergedAt[ks] = Math.max(Number(dayObj.slotMergedAt[ks]) || 0, getCloudNowMs(), rTs);
+    // V25.5: chỉ đánh dấu và xóa bản NV mà máy này ĐÃ THẤY. Trước đây lấy giờ hiện tại rồi xóa thẳng: QL sửa lúc mất mạng
+    // (hoặc đúng lúc NV đang gửi) thì bản NV chưa kịp tới máy QL cũng bị xóa theo.
+    const prevTs = Number(dayObj.slotMergedAt[ks]) || 0;
+    seenTs = Math.max(prevTs, rTs);
+    dayObj.slotMergedAt[ks] = seenTs + 1;
   }
   if (fbDb && cloudUser && !isRealStaffAccount() && !managerPreviewStaffMode) {
     try {
       const storeId = getCloudStoreId(getSavedCloudConfig());
-      fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dKeyStr}/${ks}`).remove().catch(() => {});
+      fbDb.ref(`stores/${storeId}/months/${mk}/dayStaff/${dKeyStr}/${ks}`)
+        .transaction(/** @returns {unknown} */ (cur) => (cur && (Number(cur.updatedAt) || 0) <= seenTs ? null : undefined))
+        .catch(() => {});
     } catch (e) { swallow(e, "06-remote-apply:422"); }
   }
 }

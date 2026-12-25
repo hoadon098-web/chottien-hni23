@@ -36,9 +36,10 @@ import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
  * @param {string} storeId
  * @param {Set<string>} committedDayKeys
  * @param {Map<string, Set<string>>} committedStaffPaths
- * @param {Map<string, CloudCleanedDayInfo>} cleanedDayKeysOpt
+ * @param {Map<string, CloudCleanedDayInfo>} [cleanedDayKeysOpt]
+ * @param {Map<string, string>} [prePushBasesOpt] bản ngày trước khi máy Quản lý sửa, theo khóa ngày
  */
-export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths, cleanedDayKeysOpt) {
+export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, committedStaffPaths, cleanedDayKeysOpt, prePushBasesOpt) {
   const queuedKeys = Object.keys(cloudQueuedRemoteNodes);
   if (queuedKeys.length && managerPreviewStaffMode) {
     setCloudQueuedRemoteNodes({});
@@ -136,7 +137,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
                 if (!Object.keys(liveFiltered).length) return;
                 let res = { changed: false, needsPushBack: false };
                 setCloudApplyingRemote(true);
-                try { res = applyRemoteDayStaffGroup(q.mk, q.dk, liveFiltered, true); } finally { setCloudApplyingRemote(false); }
+                try { res = applyRemoteDayStaffGroup(q.mk, q.dk, liveFiltered, true, false, prePushBasesOpt?.get(`${q.mk}/day/${q.dk}`)); } finally { setCloudApplyingRemote(false); }
                 if (res.changed) {
                   invalidatePerfCaches(); persistDbToLocalStorage(); safeStorageSet(SNAPSHOT_TS_KEY, String(Date.now()));
                   persistCloudBaseMap(); syncLocalDiskOnly(); updateCloudStatusUI(); scheduleSafeRemoteUIRefresh();
@@ -154,7 +155,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
           r = q.kind === "meta"
             ? applyRemoteMetaNode(q.mk, q.val)
             : (q.kind === "dayStaff"
-              ? applyRemoteDayStaffGroup(q.mk, q.dk, q.val, !!q.isPartial)
+              ? applyRemoteDayStaffGroup(q.mk, q.dk, q.val, !!q.isPartial, false, prePushBasesOpt?.get(`${q.mk}/day/${q.dk}`))
               : (q.kind === "dayShared"
                 ? applyRemoteDaySharedNode(q.mk, q.dk, q.val)
                 : (q.kind === "dayPublic"

@@ -12,6 +12,7 @@ const UID = "UIDNV1234567890123456789012";
 test.after(() => { sb.stopAccountWatchers(); sb.stopActiveDevicesWatcher(); kit.done(); });
 test.beforeEach(() => { kit.reset(); });
 const mount = (id, tag = "input") => { if (!$(id)) { const e = sb.document.createElement(tag); e.id = id; sb.document.body.appendChild(e); } return $(id); };
+const useSdk = () => ev(`window.firebase = { database: { ServerValue: { TIMESTAMP: 1765000000000 } } }`);
 const store = (o) => ({ data: { stores: { HNI23: o } } });
 
 test("Đổi quyền tài khoản đang tạm khóa: vẫn khóa; tài khoản thường thì ghi quyền như cũ", async () => {
@@ -65,7 +66,8 @@ test("Bị đăng xuất từ xa: số chưa gửi được cất theo tên đă
   assert.equal(sb.readStaffRescueItems().length, 0);
   // đổi cột rồi mới đăng nhập lại: gửi Quản lý, không ghi vào cột của người khác
   wiped(); kit.login("staff", { slot: 2, email: "845010@hni23.local" }); typed(); sb.stashUnsentStaffWork();
-  wiped(); kit.login("staff", { slot: 4, email: "845010@hni23.local" }); await sb.offerStaffRescue();
+  wiped(); const late = kit.login("staff", { slot: 4, email: "845010@hni23.local" }).mock; useSdk(); await sb.offerStaffRescue();
+  assert.equal(Object.keys(late.getAt(`${ROOT}/lateSubmits`) || {}).length, 1, "Quản lý phải nhận được số");
   assert.ok(kit.said("đã gửi cho Quản lý xem", "alert"), kit.last());
   assert.equal(Number(ev(`db["2026-12"].days[12]`).vals.erp[2]) || 0, 0);
 });
@@ -105,4 +107,21 @@ test("Nhật ký: xếp mới nhất lên đầu dù khóa dòng khác kiểu, �
   const html = sb.document.body.innerHTML + kit.text("cloudAuditModal");
   assert.match(html, /Bật lệnh tra cứu Telegram/); assert.doesNotMatch(html, /telegram_webhook_set|x\/hook/);
   assert.ok(html.indexOf("Khóa sổ") < html.indexOf("Bật lệnh tra cứu Telegram"));
+});
+
+test("Số cất gửi Quản lý mà mạng lỗi: vẫn giữ trên máy, không báo đã gửi; lần sau gửi được mới xóa", async () => {
+  const wiped = () => { const keep = sb.readStaffRescueItems(); kit.reset(); sb.writeStaffRescueItems(keep); };
+  sb.writeStaffRescueItems([]); kit.login("staff", { slot: 2, email: "845010@hni23.local" });
+  ev(`db["2026-12"].days[12]`).vals.erp[2] = 7650000; sb.addStaffPendingSlot("2026-12", "12", 2); sb.stashUnsentStaffWork();
+  wiped(); kit.login("staff", { slot: 4, email: "845010@hni23.local" }); useSdk();
+  const good = ev("fbDb"); let fail = null;
+  kit.set("fbDb", { ref: () => ({ set: () => new Promise((_ok, no) => { fail = no; }), push() { return this; } }) });
+  const run = sb.offerStaffRescue(); await kit.wait(5);
+  assert.equal(sb.readStaffRescueItems().length, 1, "chưa gửi xong thì phải còn trên máy");
+  fail(new Error("mất mạng")); await run;
+  assert.equal(sb.readStaffRescueItems().length, 1); assert.equal(kit.said("đã gửi cho Quản lý xem", "alert"), false);
+  // gửi dở rồi tải lại trang: chữ ký "đã gửi" còn đó nhưng vẫn phải gửi lại
+  kit.set("fbDb", { ref: () => ({ set: () => new Promise(() => {}) }) }); sb.offerStaffRescue(); await kit.wait(5);
+  kit.set("fbDb", good); await sb.offerStaffRescue();
+  assert.equal(sb.readStaffRescueItems().length, 0); assert.ok(kit.said("đã gửi cho Quản lý xem", "alert"), kit.last());
 });
