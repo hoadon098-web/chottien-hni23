@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'">
+<title>Chính sách quyền riêng tư - Chốt Tiền HNI23</title>
+<meta name="description" content="Chốt Tiền HNI23 dùng dữ liệu nào, lưu ở đâu và cách ngắt kết nối Google Drive.">
+<link rel="icon" href="./icon-192.png">
+<style>body{margin:0;font:16px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#16212e;background:#fff}main{max-width:720px;margin:0 auto;padding:24px 16px 48px}h1{font-size:26px;line-height:1.3;margin:8px 0}h2{font-size:19px;margin:28px 0 6px}a{color:#0b57a4}nav{display:flex;flex-wrap:wrap;gap:4px 18px;padding:12px 0;border-bottom:1px solid #d5dde6}nav a{padding:8px 0}li{margin:4px 0}</style>
+</head>
+<body>
+<main>
+<nav><a href="./gioi-thieu">Giới thiệu</a><a href="./quyen-rieng-tu">Chính sách quyền riêng tư</a><a href="./dieu-khoan">Điều khoản sử dụng</a><a href="./">Mở ứng dụng</a></nav>
+<h1>Chính sách quyền riêng tư</h1>
+<p>Áp dụng cho ứng dụng Chốt Tiền HNI23, từ ngày 25/12/2026.</p>
+<h2>Dữ liệu ứng dụng xử lý</h2>
+<ul>
+<li><strong>Dữ liệu chốt tiền:</strong> tên nhân viên, số tiền theo từng khoản, nội dung chuyển khoản và ghi chú do cửa hàng nhập hoặc nạp từ báo cáo.</li>
+<li><strong>Tài khoản đăng nhập ứng dụng:</strong> email hoặc tên đăng nhập, vai trò, thông tin phiên đăng nhập trên từng thiết bị và nhật ký thao tác.</li>
+<li><strong>Dữ liệu Google, chỉ khi quản trị viên kết nối Google Drive:</strong> địa chỉ email của tài khoản Drive đã kết nối, mã quyền do Google cấp, và các file, thư mục do ứng dụng tạo.</li>
+</ul>
+<h2>Dữ liệu Google được dùng vào việc gì</h2>
+<ul>
+<li>Địa chỉ email chỉ dùng để hiển thị cho quản trị viên biết đang lưu vào tài khoản nào.</li>
+<li>Mã quyền chỉ dùng để tạo thư mục và lưu, cập nhật báo cáo cuối ngày và file sao lưu.</li>
+<li>Ứng dụng dùng quyền <code>drive.file</code> nên không đọc được file khác trong Drive.</li>
+</ul>
+<p>Ứng dụng không bán dữ liệu, không dùng dữ liệu cho quảng cáo và không dùng dữ liệu Google để huấn luyện mô hình AI. Việc dùng thông tin nhận từ Google API tuân theo <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, gồm cả các yêu cầu Limited Use.</p>
+<h2>Lưu ở đâu và ai xem được</h2>
+<ul>
+<li>Dữ liệu được lưu trên Google Firebase và Cloudflare, là hai dịch vụ vận hành ứng dụng. Mã quyền Google được lưu ở vùng riêng, chỉ máy chủ của ứng dụng đọc được.</li>
+<li>Bản sao lưu trên Cloudflare được giữ tối đa 30 ngày. File trên Google Drive được giữ cho tới khi chủ tài khoản tự xóa.</li>
+<li>Nếu cửa hàng bật thông báo, tin tổng kết và cảnh báo được gửi tới nhóm Telegram hoặc Zalo do cửa hàng chọn. Mã quyền Google không được gửi kèm.</li>
+<li>Chỉ người được cửa hàng cấp tài khoản mới xem được dữ liệu, theo vai trò của mình.</li>
+</ul>
+<h2>Ngắt kết nối và xóa dữ liệu</h2>
+<ul>
+<li>Quản trị viên bấm <strong>Ngắt kết nối</strong> ở mục Tự lưu lên Google Drive. Ứng dụng sẽ yêu cầu Google thu hồi quyền và xóa mã quyền cùng địa chỉ email đã lưu.</li>
+<li>Chủ tài khoản cũng có thể gỡ quyền tại <a href="https://myaccount.google.com/connections">trang quản lý kết nối của Google</a>.</li>
+<li>File đã lưu trên Drive vẫn còn và do chủ tài khoản tự xóa.</li>
+<li>Muốn sửa hoặc xóa dữ liệu khác, nhân viên liên hệ Quản lý cửa hàng HNI23.</li>
+</ul>
+<h2>Thay đổi chính sách</h2>
+<p>Khi chính sách thay đổi, nội dung mới và ngày áp dụng sẽ được đăng tại trang này.</p>
+</main>
+</body>
+</html>

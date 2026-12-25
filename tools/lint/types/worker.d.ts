@@ -133,6 +133,8 @@ interface WorkerEnv {
   ZALO_CHAT_ID?: string;
   ZALO_WEBHOOK_URL?: string;
   ZALO_WEBHOOK_SECRET?: string;
+  GOOGLE_DRIVE_CLIENT_ID?: string;
+  GOOGLE_DRIVE_CLIENT_SECRET?: string;
   // R2 Binding
   R2_BACKUP_EXPECTED?: string;
   BACKUP_BUCKET?: R2Bucket;

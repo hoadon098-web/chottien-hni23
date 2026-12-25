@@ -39,6 +39,7 @@ import { forgetRememberedHandle, reconnectRememberedHandle } from "./device-file
 import { disconnectSyncFolder } from "./device-files/08-auto-update.js";
 import { connectSyncFolder, reloadToUpdateNow } from "./device-files/08-connect-sync-folder.js";
 import { enableTelegramLookupFromUI, saveGatewayAndNotifyConfigFromUI, sendManualEndOfDayNotification, sendTestNotificationFromUI, testCloudGatewayFromUI } from "./notify/09b-gateway-notify-ui.js";
+import { checkGoogleDriveFromUI, connectGoogleDriveFromUI, disconnectGoogleDriveFromUI, saveToGoogleDriveNowFromUI } from "./notify/09d-google-drive-ui.js";
 import { confirmMonthAlreadyBackedUp, downloadBannerMonthBackup, setAutoPruneOldMonthsEnabled, snoozeMonthBackupBanner } from "./print-export-storage/00-export-core-helpers.js";
 import { closeStaffSlipModal, exportStaffSlipExcel, onStaffSlipNoteChange, onStaffSlipShiftChange, openStaffSlipModal } from "./print-export-storage/01-staff-slip-print-p2.js";
 import { onStaffSlipManagerChange, renderStaffSlipPreview } from "./print-export-storage/01-staff-slip-print.js";
@@ -101,6 +102,7 @@ export const ACTIONS = Object.freeze({
   autoFillMergeRemainingToDV,
   autoFillRemainingToDV,
   autoPullPrevMonthDebt,
+  checkGoogleDriveFromUI,
   cleanupOfflineDeviceRecords,
   clearBankDepsForMonth,
   clearBankRecPendingFiles,
@@ -153,6 +155,7 @@ export const ACTIONS = Object.freeze({
   confirmMonthStaffSame,
   confirmPreLockAndLockDay,
   confirmStaffCashClose,
+  connectGoogleDriveFromUI,
   connectSyncFolder,
   copyCloudUidToClipboard,
   copyFirebaseRules,
@@ -160,6 +163,7 @@ export const ACTIONS = Object.freeze({
   debouncedRenderCardPickModal,
   debouncedRenderCkDvDetailModal,
   deleteCustomDepositor,
+  disconnectGoogleDriveFromUI,
   disconnectSyncFolder,
   dismissCloudVersionBanner,
   dismissConflictRecord,
@@ -337,6 +341,7 @@ export const ACTIONS = Object.freeze({
   saveManagerEmailsFromUI,
   savePasswordSettings,
   saveStaffPassword,
+  saveToGoogleDriveNowFromUI,
   selectCalendarDay,
   sendManualEndOfDayNotification,
   sendTestNotificationFromUI,

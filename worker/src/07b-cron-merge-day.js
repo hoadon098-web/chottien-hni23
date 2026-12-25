@@ -30,19 +30,33 @@ function cronSlotHasManagerData(dayObj, i) {
 // (kể cả bù trừ khoản chuyển chủ quyền / CK DV đã đổi người nhận), ở đây chỉ còn quyết định ô nào cần gộp.
 /** @param {CloudNodeRaw | null | undefined} rawDay @param {Record<string, CloudNodeRaw> | null | undefined} rawDayStaff @param {CloudNodeRaw | null} [rawDayShared] */
 export function mergeCronDay(rawDay, rawDayStaff, rawDayShared) {
-  return addPendingCards(mergeCronDaySlots(rawDay, rawDayStaff), rawDayShared);
+  return addPendingCards(mergeDayForRestore(rawDay, rawDayStaff, rawDayShared));
 }
 
-// V25.6: khoản thẻ NV xin nhận còn chờ duyệt đã được app cộng vào số của NV đó; tin Telegram phải cộng y như vậy.
+/** Ngày đã gộp nhưng CHƯA cộng khoản thẻ chờ duyệt: dùng cho file nạp lại vào app, vì app sẽ tự cộng (cộng sẵn thì thành 2 lần). @param {CloudNodeRaw | null | undefined} rawDay @param {Record<string, CloudNodeRaw> | null | undefined} rawDayStaff @param {CloudNodeRaw | null} [rawDayShared] */
+export function mergeDayForRestore(rawDay, rawDayStaff, rawDayShared) {
+  return mergeShared(mergeCronDaySlots(rawDay, rawDayStaff), rawDayShared);
+}
+
 // Danh sách thẻ do NV nạp (dayShared) có thể chưa được máy Quản lý gộp vào ngày nên lấy thêm từ đó.
 /** @param {HniDay} dayObj @param {CloudNodeRaw | null} [rawDayShared] */
-function addPendingCards(dayObj, rawDayShared) {
+function mergeShared(dayObj, rawDayShared) {
   const shared = !dayObj.locked && rawDayShared ? unwrapRtdbPayload(rawDayShared) : null;
-  if (shared && Array.isArray(shared.cardPool) && (Number(rawDayShared && rawDayShared.updatedAt) || 0) > (Number(dayObj.sharedMergedAt) || 0)) {
+  const isNewer = (Number(rawDayShared && rawDayShared.updatedAt) || 0) > (Number(dayObj.sharedMergedAt) || 0);
+  // V26.0: báo cáo CK DV mới hơn cũng lấy, cùng quy tắc với app (06-schedule-safe-remote-uirefresh.js), cho báo cáo Excel.
+  const ck = isNewer && shared ? shared.ckDvReport : null;
+  if (ck && (!dayObj.ckDvReport || (Number(ck.uploadedAt) || 0) >= (Number(dayObj.ckDvReport.uploadedAt) || 0))) dayObj.ckDvReport = ck;
+  if (shared && Array.isArray(shared.cardPool) && isNewer) {
     const pool = Array.isArray(dayObj.cardPool) ? dayObj.cardPool : [];
     const ids = new Set(pool.map(p => p && p.id));
     dayObj.cardPool = pool.concat(shared.cardPool.filter((/** @type {{ id?: string }} */ p) => p && p.id && !ids.has(p.id)));
   }
+  return dayObj;
+}
+
+// V25.6: khoản thẻ NV xin nhận còn chờ duyệt đã được app cộng vào số của NV đó; tin Telegram phải cộng y như vậy.
+/** @param {HniDay} dayObj */
+function addPendingCards(dayObj) {
   const { adjVals } = getPendingCardClaimState(dayObj);
   for (const k of Object.keys(adjVals)) {
     if (!BM_ROWS.some(r => r.key === k)) continue;
