@@ -81,9 +81,10 @@ export function parseMonthArg(arg, vn) {
 export async function loadMonthData(env, accessToken, storeId, mk, deps) {
   const errs = [];
   const rd = (path) => rtdbRequest(env, accessToken, path, null, deps).catch(e => { errs.push(String((e && e.message) || e).slice(0, 80)); return null; });
-  const [rawDays, rawDayStaff, rawMeta] = await Promise.all([
+  const [rawDays, rawDayStaff, rawDayShared, rawMeta] = await Promise.all([
     rd(`stores/${storeId}/months/${mk}/days`),
     rd(`stores/${storeId}/months/${mk}/dayStaff`),
+    rd(`stores/${storeId}/months/${mk}/dayShared`),
     rd(`stores/${storeId}/months/${mk}/meta`)
   ]);
   const metaObj = unwrapRtdbPayload(rawMeta) || {};
@@ -94,7 +95,7 @@ export async function loadMonthData(env, accessToken, storeId, mk, deps) {
   for (const k of dayKeys) {
     const d = +k;
     if (!Number.isInteger(d) || d < 1 || d > 31) continue;
-    days[d] = mergeCronDay(rawDays && rawDays[k], rawDayStaff && rawDayStaff[k]);
+    days[d] = mergeCronDay(rawDays && rawDays[k], rawDayStaff && rawDayStaff[k], rawDayShared && rawDayShared[k]);
   }
   return { days, monthStaff, readError: errs.join("; ") };
 }

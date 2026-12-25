@@ -36,6 +36,13 @@ export function getFetch(deps) {
   return (deps && typeof deps.fetch === "function") ? deps.fetch : globalThis.fetch;
 }
 
+/** Đếm số lần gọi mạng của cả lượt chạy: Cloudflare gói miễn phí chỉ cho 50 lần mỗi lượt. @param {WorkerDeps} [deps] @returns {WorkerDeps & { calls: { n: number } }} */
+export function withCallCount(deps) {
+  if (deps && deps.calls) return { ...deps, calls: deps.calls };
+  const calls = { n: 0 };
+  return { ...deps, calls, fetch: (url, init) => { calls.n++; return getFetch(deps)(url, init); } };
+}
+
 export function getNowMs(deps) {
   return (deps && typeof deps.now === "function") ? deps.now() : Date.now();
 }

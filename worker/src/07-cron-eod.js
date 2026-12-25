@@ -5,6 +5,7 @@ import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } fr
 import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
 import { applyNotifyScheduleV2, runCronRemindForStore, runCronWeeklyForStore, storeNoteLines, WEEKLY_FROM_MIN_VN } from "./08-cron-weekly-remind.js";
 import { mergeCronDay } from "./07b-cron-merge-day.js";
+import { readSentMark, writeSentMark } from "./07c-notify-marks.js";
 import { slotDueAmount } from "./09-telegram-texts.js";
 import { BM_ROWS, DENOMS, DV_ROWS } from "../../src/js/modules/pure/app-constants.js";
 
@@ -285,7 +286,7 @@ export async function runScheduledEod(event, env, deps) {
     }
   }
 
-  return { ok: true, mk, day: vn.day, processed };
+  return { ok: processed.every(p => p.ok !== false), mk, day: vn.day, processed };
 }
 
 /**
@@ -353,8 +354,7 @@ function cronEodKey(vn) { return `cron_eod_${vn.year}_${vn.month}_d${vn.day}`; }
  */
 async function markCronEodPending(env, accessToken, storeId, vn, nowMs, deps) {
   const key = cronEodKey(vn);
-  const sent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${key}`, null, deps).catch(() => null);
-  if (sent && sent.ok) return;
+  if (await readSentMark(env, accessToken, storeId, key, deps) !== "none") return;
   const cur = await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${key}`, null, deps).catch(() => undefined);
   if (cur !== null) return; // đã có dấu (hoặc đọc lỗi) -> không ghi đè
   await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${key}`, {
@@ -390,14 +390,17 @@ export async function markCronEodFailed(env, accessToken, storeId, key, nowMs, e
 async function runCronEodForStore({ env, accessToken, storeId, pubCfg, vn, nowMs, deps, catchUp }) {
   const dedupeKey = cronEodKey(vn);
   const failPath = `stores/${storeId}/notifyFailed/${dedupeKey}`;
-  const failed = await rtdbRequest(env, accessToken, failPath, null, deps).catch(() => null);
+  const failed = await rtdbRequest(env, accessToken, failPath, null, deps).catch(() => undefined);
+  // Không đọc được dấu thì chưa biết nơi nào đã nhận: để lượt sau (15 phút) gửi, tránh gửi 2 lần.
+  if (failed === undefined) return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED" };
   if (catchUp) {
     // Chỉ gửi bù khi có dấu "chưa gửi xong" (đặt sẵn từ sáng / lỗi tối qua), tránh gửi bù những ngày không có lịch gửi.
     if (!failed) return { storeId, skipped: "NO_CATCHUP", dedupeKey };
     if ((Number(failed.attempts) || 0) >= CATCHUP_MAX_ATTEMPTS) return { storeId, skipped: "CATCHUP_GAVE_UP", dedupeKey };
   }
-  const alreadySent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
-  if (alreadySent && alreadySent.ok) return { storeId, skipped: "ALREADY_SENT", dedupeKey };
+  const mark = await readSentMark(env, accessToken, storeId, dedupeKey, deps);
+  if (mark === "sent") return { storeId, skipped: "ALREADY_SENT", dedupeKey };
+  if (mark === "unknown") return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED" };
   const mk = `${vn.year}-${String(vn.month).padStart(2, "0")}`;
   const dateStr = `${String(vn.day).padStart(2, "0")}/${String(vn.month).padStart(2, "0")}/${vn.year}`;
   const { dayObj, monthStaff, secCfg, readError } = await loadCronDayData(env, accessToken, storeId, mk, vn.day, deps);
@@ -431,17 +434,12 @@ async function runCronEodForStore({ env, accessToken, storeId, pubCfg, vn, nowMs
   const anyOk = results.some(r => r.ok);
   const allOk = results.length > 0 && results.every(r => r.ok);
   if (allOk) {
-    await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
-      method: "PUT",
-      body: {
-        ok: true,
-        eventType: "eod_cron",
-        by: "worker-cron",
-        sentAt: new Date(nowMs).toISOString(),
-        ...(catchUp ? { catchUp: true } : {}),
-        channels: results.map(r => ({ channel: r.channel, target: r.target, ok: r.ok, error: r.error || "", ...(r.skipped ? { earlier: true } : {}) }))
-      }
-    }, deps).catch(() => {});
+    await writeSentMark(env, accessToken, storeId, dedupeKey, {
+      eventType: "eod_cron",
+      sentAt: new Date(nowMs).toISOString(),
+      ...(catchUp ? { catchUp: true } : {}),
+      channels: results.map(r => ({ channel: r.channel, target: r.target, ok: r.ok, error: r.error || "", ...(r.skipped ? { earlier: true } : {}) }))
+    }, deps);
     await rtdbRequest(env, accessToken, failPath, { method: "DELETE" }, deps).catch(() => {});
   } else {
     // V14.2: còn nơi nhận chưa gửi xong (kể cả khi nơi khác đã nhận) -> giữ dấu + tiến độ để chỉ gửi tiếp nơi/phần còn thiếu.

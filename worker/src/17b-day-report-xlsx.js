@@ -2,7 +2,6 @@
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { BM_ROWS, DENOMS, DV_ROWS } from "../../src/js/modules/pure/app-constants.js";
 import { slotDueAmount } from "./09-telegram-texts.js";
-import { buildXlsx } from "./17-xlsx-zip.js";
 import { diff, group, head, info, mid, num, section, strong, sumDiff, sumMid, sumNum, sumText, text, titleRows, total } from "./17a-xlsx-style.js";
 import { cardListSheet, cardSheet, ckDvSheet, hd098Sheet } from "./17c-day-report-payments.js";
 
@@ -92,7 +91,7 @@ function cashSheet(staff, dateStr) {
 
 /**
  * null = ngày chưa có số liệu nào, không cần tạo file.
- * @param {{ storeName: string, dateStr: string, stamp: string, dayObj: HniDay, monthStaff: StaffRef[] }} opts
+ * @param {{ storeName: string, dateStr: string, stamp: string, dayObj: HniDay, monthStaff: StaffRef[], keepEmpty?: boolean }} opts keepEmpty: đã có file của ngày này, nay ngày bị xóa hết số thì vẫn ghi lại
  * @returns {XlsxSheet[] | null}
  */
 export function buildDayReportSheets(opts) {
@@ -108,17 +107,14 @@ export function buildDayReportSheets(opts) {
     .filter(n => staff.some(p => p.slot === n.slot) || hasItems.includes(n.slot));
   const payments = [ckDvSheet(dayObj, names, dateStr), cardListSheet(dayObj, names, dateStr), cardSheet(dayObj, names, dateStr)].filter(s => s !== null);
   const hd = dayObj.hd098 && Array.isArray(dayObj.hd098.rows) ? hd098Sheet(dayObj.hd098, dateStr) : null;
-  if (!staff.length && !hd && !payments.length && !String(dayObj.note || "").trim()) return null;
+  if (!staff.length && !hd && !payments.length && !String(dayObj.note || "").trim()) {
+    if (!opts || !opts.keepEmpty) return null;
+    return [{ name: "Tổng kết", widths: [60], rows: [...titleRows(`BÁO CÁO CUỐI NGÀY ${dateStr}`, `Cửa hàng ${storeName}, lập lúc ${stamp}`), info("Ngày này không còn số liệu trong app.")] }];
+  }
   const sheets = [summarySheet(dayObj, staff, `BÁO CÁO CUỐI NGÀY ${dateStr}`, storeName, stamp)];
   if (staff.length) sheets.push(detailSheet(dayObj, staff, dateStr));
   sheets.push(...payments);
   if (staff.length) sheets.push(cashSheet(staff, dateStr));
   if (hd) sheets.push(hd);
   return sheets;
-}
-
-/** @param {Parameters<typeof buildDayReportSheets>[0]} opts */
-export async function buildDayReportXlsx(opts) {
-  const sheets = buildDayReportSheets(opts);
-  return sheets ? buildXlsx(sheets) : null;
 }

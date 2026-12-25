@@ -141,7 +141,15 @@ export async function rtdbRequestWithMeta(env, accessToken, path, opts, deps) {
     fetchOpts.body = JSON.stringify(opts.body);
   }
   const res = await fetchImpl(url, fetchOpts);
-  const data = await res.json().catch(() => null);
+  let badBody = false;
+  const data = await res.json().catch(() => { badBody = true; return null; });
+  if (res.ok && badBody && method === "GET") {
+    // V27.2: đường truyền đứt giữa chừng không được coi là "không có dữ liệu", nếu không báo cáo ra 0 đ và bản sao lưu thiếu tháng.
+    const err = new Error(`RTDB GET ${cleanPath}: nội dung trả về bị đứt giữa chừng`);
+    err.status = 502;
+    err.code = "RTDB_BAD_BODY";
+    throw err;
+  }
   if (!res.ok) {
     const err = new Error((data && data.error) || `RTDB ${method} ${cleanPath} lỗi (${res.status})`);
     err.status = res.status >= 400 ? res.status : 502;

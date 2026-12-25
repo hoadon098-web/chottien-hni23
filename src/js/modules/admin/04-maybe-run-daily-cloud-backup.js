@@ -40,7 +40,12 @@ export async function maybeRunDailyCloudBackup(force) {
       if (had) { setCloudBackupDoneDay(today); return false; }
     }
     // máy chỉ tải sẵn 3 tháng gần nhất -> tải đủ các tháng cũ trước khi sao lưu (trước đây bản sao lưu thiếu tháng cũ)
-    try { await pullAllCloudToLocal(true, { recentOnly: false }); } catch (e) { console.warn("Sao lưu: không tải đủ tháng cũ", e); }
+    try { await pullAllCloudToLocal(true, { recentOnly: false }); } catch (e) {
+      // V27.2: thiếu tháng cũ thì không lưu, vì mỗi ngày chỉ có 1 bản: bản thiếu sẽ chặn các máy khác lưu bản đủ. Lượt sau thử lại.
+      console.warn("Sao lưu: không tải đủ tháng cũ", e);
+      if (force) showQuickToast("⚠️ Chưa tải đủ các tháng cũ nên chưa sao lưu. Kiểm tra mạng rồi thử lại.");
+      return false;
+    }
     if (cloudPendingDirtyKeys.size > 0 || cloudPushInFlight) {
       if (force) showQuickToast("⚠️ Có dữ liệu vừa thay đổi chưa đẩy xong — thử lại sau.");
       return false;

@@ -3,7 +3,7 @@
 //        V26.3, cả Quản lý:   { storeId, action: "checkDay" | "saveDay", dateKey: "2026-12-20" }
 //   GET  /api/drive/callback     Google chuyển trình duyệt về đây kèm code + state (state dùng 1 lần, hết hạn sau 15 phút)
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
-import { getNowMs, jsonResponse, sanitizeStoreId } from "./01-config-http.js";
+import { getNowMs, jsonResponse, sanitizeStoreId, withCallCount } from "./01-config-http.js";
 import { getGoogleAccessToken, rtdbCasUpdate, rtdbRequest } from "./02-google-auth-rtdb.js";
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 import { appendAuditLogServer } from "./05-admin-users.js";
@@ -48,8 +48,9 @@ async function runDriveDay(ctx, body) {
   }
 }
 
-/** @param {Request} request @param {WorkerEnv} env @param {WorkerDeps} [deps] */
-export async function handleDriveAdmin(request, env, deps) {
+/** @param {Request} request @param {WorkerEnv} env @param {WorkerDeps} [runDeps] */
+export async function handleDriveAdmin(request, env, runDeps) {
+  const deps = withCallCount(runDeps);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return jsonResponse({ ok: false, error: "INVALID_JSON", message: "Body JSON không hợp lệ." }, 400, request, env);
   const isDayAction = body.action === "checkDay" || body.action === "saveDay";
@@ -90,7 +91,7 @@ export async function handleDriveAdmin(request, env, deps) {
     const backupVn = vn.hour < DRIVE_MORNING_FROM_HOUR_VN ? getVietnamDateParts(nowMs - 86400000) : vn;
     const res = await runDriveJobs(ctx, [() => saveDayReport(ctx, vn), () => saveNightBackup(ctx, backupVn), () => saveMonthBackups(ctx, backupVn)]);
     const fresh = await loadDriveState(env, accessToken, storeId, deps);
-    return jsonResponse({ ...publicStatus(env, fresh), jobs: res.jobs, redirectUri }, 200, request, env);
+    return jsonResponse({ ...publicStatus(env, fresh), jobs: res.jobs, more: Boolean(res.more), redirectUri }, 200, request, env);
   }
   return jsonResponse({ ok: false, error: "BAD_ACTION", message: "Lệnh Google Drive không hợp lệ." }, 400, request, env);
 }

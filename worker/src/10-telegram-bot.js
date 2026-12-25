@@ -332,8 +332,10 @@ async function answerTelegramCallbackInner({ env, accessToken, storeId, storeNam
     const pm = parseYm(parts[1]);
     const slot = +parts[2];
     if (!pm || !(slot >= 0 && slot < 9)) return { toast: "Nút không hợp lệ" };
-    const { dayObj, monthStaff } = await loadLookupDayData(env, accessToken, storeId, monthKeyOf({ ...pm, day: 1 }), 1, deps);
-    const name = staffNameAt(dayObj, monthStaff, slot) || `NV ${slot + 1}`;
+    // Tháng này: tên của hôm nay, như lúc bấm chọn (có thể là người làm thay). Tháng cũ: tên trong danh sách của tháng.
+    const isNow = parts[1] === curYm;
+    const { dayObj, monthStaff } = await loadLookupDayData(env, accessToken, storeId, monthKeyOf({ ...pm, day: 1 }), isNow ? today.day : 1, deps);
+    const name = staffNameAt(isNow ? dayObj : null, monthStaff, slot) || `NV ${slot + 1}`;
     const picker = buildTgDayPicker(`nd:${slot}`, parts[1], vn);
     return { edit: { text: `👤 ${name} — chọn ngày tháng ${pm.month}/${pm.year}:`, markup: picker } };
   }

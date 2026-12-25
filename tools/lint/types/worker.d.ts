@@ -98,6 +98,8 @@ interface WorkerDeps {
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** Số lần gọi mạng của cả lượt chạy (withCallCount). */
+  calls?: { n: number };
 }
 
 interface WorkerEnv {

@@ -5,6 +5,7 @@ import { DENOMS } from "../../src/js/modules/pure/app-constants.js";
 import { rtdbRequest } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
 import { CATCHUP_MAX_ATTEMPTS, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm, listPendingStaff, loadCronDayData, markCronEodFailed, staffBmDvTxt, staffDiffTxt, staffNoteLine } from "./07-cron-eod.js";
+import { readSentMark, writeSentMark } from "./07c-notify-marks.js";
 import { confirmOf, loadMonthData, normalizeViText, slotDueAmount, staffNameAt } from "./09-telegram-texts.js";
 
 // ===== V14.2: BÁO CÁO TUẦN =====
@@ -59,8 +60,9 @@ export async function runCronWeeklyForStore({ env, accessToken, storeId, pubCfg,
   const mon = getVietnamDateParts(nowMs - 7 * 86400000);
   const sun = getVietnamDateParts(nowMs - 86400000);
   const dedupeKey = `cron_week_${mon.year}_${mon.month}_d${mon.day}`;
-  const alreadySent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
-  if (alreadySent && alreadySent.ok) return { storeId, skipped: "ALREADY_SENT", dedupeKey };
+  const mark = await readSentMark(env, accessToken, storeId, dedupeKey, deps);
+  if (mark === "sent") return { storeId, skipped: "ALREADY_SENT", dedupeKey };
+  if (mark === "unknown") return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED", weekly: true };
   const failed = await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${dedupeKey}`, null, deps).catch(() => null);
   if (failed && (Number(failed.attempts) || 0) >= CATCHUP_MAX_ATTEMPTS) return { storeId, skipped: "GAVE_UP", dedupeKey };
   const fmtD = p => `${String(p.day).padStart(2, "0")}/${String(p.month).padStart(2, "0")}`;
@@ -88,9 +90,9 @@ export async function runCronWeeklyForStore({ env, accessToken, storeId, pubCfg,
   }, deps);
   const anyOk = results.some(r => r.ok);
   if (anyOk) {
-    await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
-      method: "PUT", body: { ok: true, eventType: "weekly_cron", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), channels: results.map(r => ({ channel: r.channel, target: r.target, ok: r.ok, error: r.error || "" })) }
-    }, deps).catch(() => {});
+    await writeSentMark(env, accessToken, storeId, dedupeKey, {
+      eventType: "weekly_cron", sentAt: new Date(nowMs).toISOString(), channels: results.map(r => ({ channel: r.channel, target: r.target, ok: r.ok, error: r.error || "" }))
+    }, deps);
     await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${dedupeKey}`, { method: "DELETE" }, deps).catch(() => {});
   } else {
     await markCronEodFailed(env, accessToken, storeId, dedupeKey, nowMs, { error: String((results[0] && results[0].error) || "NO_CHANNEL").slice(0, 200) }, deps);
@@ -180,8 +182,9 @@ export function buildCronShift1Text({ storeId, storeName, dateStr, timeStr, dayO
  */
 export async function runCronRemindForStore({ env, accessToken, storeId, pubCfg, mk, vn, dateStr, nowMs, deps, eodTimeStr }) {
   const dedupeKey = `cron_midday_${vn.year}_${vn.month}_d${vn.day}`;
-  const alreadySent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
-  if (alreadySent && alreadySent.ok) return { storeId, skipped: "REMIND_ALREADY_SENT", dedupeKey };
+  const mark = await readSentMark(env, accessToken, storeId, dedupeKey, deps);
+  if (mark === "sent") return { storeId, skipped: "REMIND_ALREADY_SENT", dedupeKey };
+  if (mark === "unknown") return { storeId, ok: false, remind: true, dedupeKey, error: "READ_MARK_FAILED", channels: [] };
 
   const { dayObj, monthStaff, secCfg, readError } = await loadCronDayData(env, accessToken, storeId, mk, vn.day, deps);
   // V15.5: đọc Firebase lỗi -> KHÔNG gửi "chưa có NV nào chọn Ca 1" sai sự thật; chưa đánh dấu đã gửi nên lượt Cron sau thử lại.
@@ -201,10 +204,7 @@ export async function runCronRemindForStore({ env, accessToken, storeId, pubCfg,
   }, deps);
   const anyOk = results.some(r => r.ok);
   if (anyOk) {
-    await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
-      method: "PUT",
-      body: { ok: true, eventType: "remind_cron", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), channels: results }
-    }, deps).catch(() => {});
+    await writeSentMark(env, accessToken, storeId, dedupeKey, { eventType: "remind_cron", sentAt: new Date(nowMs).toISOString(), channels: results }, deps);
   }
   return { storeId, ok: anyOk, remind: true, dedupeKey, pending: pending.length, channels: results };
 }

@@ -6,6 +6,7 @@ import { getNowMs, getProjectId } from "./01-config-http.js";
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels, getEffectiveChannelConfig } from "./04-notify-channels.js";
 import { discoverCronStoreIds, getVietnamDateParts } from "./07-cron-eod.js";
+import { readSentMark, writeSentMark } from "./07c-notify-marks.js";
 import { applyNotifyScheduleV2 } from "./08-cron-weekly-remind.js";
 
 export const ERROR_DIGEST_FROM_MIN_VN = 8 * 60;
@@ -82,15 +83,14 @@ export async function runClientErrorDigestForStore({ env, accessToken, storeId, 
   const pubCfg = applyNotifyScheduleV2((secPub && secPub.gatewayCfg) || (rawSecPub && rawSecPub.gatewayCfg) || null);
   if (!pubCfg || !pubCfg.notifyEnabled || pubCfg.errorDigest !== true) return { storeId, skipped: "DISABLED" };
   const dedupeKey = `cron_err_${vn.year}_${vn.month}_d${vn.day}`;
-  const alreadySent = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, null, deps).catch(() => null);
-  if (alreadySent && alreadySent.ok) return { storeId, skipped: "ALREADY_SENT", dedupeKey };
+  const mark = await readSentMark(env, accessToken, storeId, dedupeKey, deps);
+  if (mark === "sent") return { storeId, skipped: "ALREADY_SENT", dedupeKey };
+  if (mark === "unknown") return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED" };
   const raw = await rtdbRequest(env, accessToken, `stores/${storeId}/clientErrors`, null, deps);
   const groups = groupClientErrorsForDigest(raw, nowMs - ERROR_DIGEST_WINDOW_MS, nowMs);
   if (!groups.length) {
     // Không có lỗi: ghi dấu đã xét để các lượt Cron sau trong buổi sáng không đọc lại.
-    await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
-      method: "PUT", body: { ok: true, eventType: "client_error_digest", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), empty: true }
-    }, deps).catch(() => {});
+    await writeSentMark(env, accessToken, storeId, dedupeKey, { eventType: "client_error_digest", sentAt: new Date(nowMs).toISOString(), empty: true }, deps);
     return { storeId, skipped: "NO_ERRORS", dedupeKey };
   }
   const storeName = String(pubCfg.storeName || storeId);
@@ -102,9 +102,9 @@ export async function runClientErrorDigestForStore({ env, accessToken, storeId, 
   }, deps);
   const anyOk = results.some(r => r.ok);
   if (anyOk) {
-    await rtdbRequest(env, accessToken, `stores/${storeId}/notifySent/${dedupeKey}`, {
-      method: "PUT", body: { ok: true, eventType: "client_error_digest", by: "worker-cron", sentAt: new Date(nowMs).toISOString(), groups: groups.length, channels: results.map(r => ({ channel: r.channel, ok: r.ok, error: r.error || "" })) }
-    }, deps).catch(() => {});
+    await writeSentMark(env, accessToken, storeId, dedupeKey, {
+      eventType: "client_error_digest", sentAt: new Date(nowMs).toISOString(), groups: groups.length, channels: results.map(r => ({ channel: r.channel, ok: r.ok, error: r.error || "" }))
+    }, deps);
   }
   return { storeId, ok: anyOk, dedupeKey, groups: groups.length, channels: results };
 }

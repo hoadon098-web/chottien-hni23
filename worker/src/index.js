@@ -20,7 +20,7 @@
  */
 // Mã nguồn chia theo chức năng trong worker/src/ (V21.3). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test và để dán vào Cloudflare Dashboard.
 import { GATEWAY_VERSION } from "./00-version.js";
-import { buildCorsHeaders, clearTokenCacheForTest as clearOAuthTokenCacheForTest, getNowMs, getProjectId, jsonResponse } from "./01-config-http.js";
+import { buildCorsHeaders, clearTokenCacheForTest as clearOAuthTokenCacheForTest, getNowMs, getProjectId, jsonResponse, withCallCount } from "./01-config-http.js";
 import { getDbBaseUrl } from "./02-google-auth-rtdb.js";
 import { handleCreateUser, handleResetPassword } from "./05-admin-users.js";
 import { handleNotify } from "./06-notify-endpoint.js";
@@ -48,19 +48,19 @@ export { getGoogleAccessToken, rtdbCasUpdate, rtdbRequestWithMeta } from "./02-g
 export { readIdTokenAuthTimeSec, verifyGatewayCaller } from "./03-caller-auth.js";
 export { buildTelegramPayload, buildZaloPayloads, capNotifyText, setNotifySleepForTest, splitTelegramText, TG_TRUNCATED_NOTE } from "./04-notify-channels.js";
 export { isReservedNotifyDedupeKey } from "./06-notify-endpoint.js";
-export { buildCronEodReportText, buildCronRemindText, listPendingStaff, runScheduledEod, textFingerprint } from "./07-cron-eod.js";
+export { buildCronEodReportText, buildCronRemindText, listPendingStaff, loadCronDayData, runScheduledEod, textFingerprint } from "./07-cron-eod.js";
 export { mergeCronDay } from "./07b-cron-merge-day.js";
 export { applyNotifyScheduleV2, buildCronShift1Text, buildWeeklyReportText } from "./08-cron-weekly-remind.js";
 export { buildClientErrorDigestText, groupClientErrorsForDigest, maskEmail, runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
 export { classifyAppCheckResult, recordAppCheckOutcome, summarizeAppCheckStats, vnDateKey } from "./14-appcheck-stats.js";
-export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayText, findStaffSlots, listHd098Days, parseDayArg, parseMonthArg, parseTelegramCommand } from "./09-telegram-texts.js";
+export { buildHd098Text, buildMonthDiffText, buildMonthTotalText, buildStaffDayText, findStaffSlots, listHd098Days, loadMonthData, parseDayArg, parseMonthArg, parseTelegramCommand } from "./09-telegram-texts.js";
 export { answerTelegramCallback, answerTelegramCommand, buildTgDayPicker, buildTgHd098DayPicker, buildTgMenuKeyboard, buildTgReplyKeyboard, buildTgStaffPicker, keyboardActionOf, parseTgLookupIds, TG_KEYBOARD_BUTTONS, TG_READ_FAIL_TEXT, timingSafeEqualStr } from "./10-telegram-bot.js";
 export { handleTelegramWebhook } from "./10-telegram-bot-p2.js";
 export { BACKUP_EXCLUDED_TOP_KEYS, backupDateKeyFor, backupKeyFor, backupKeysToPrune, backupManifestKeyFor, backupMonthKeyFor, backupPrefixFor, buildQuotaWarnText, quotaLevelReached, runScheduledBackup, sumBucketBytes } from "./11-backup-r2.js";
 export { buildBackupDrillText, verifyBackupRestorable } from "./11b-backup-drill.js";
 export { buildBackupMissedText, runScheduledBackupWatch } from "./15-cron-backup-watch.js";
 export { runScheduledCleanup } from "./16-cron-cleanup.js";
-export { buildDayReportSheets, buildDayReportXlsx } from "./17b-day-report-xlsx.js";
+export { buildDayReportSheets } from "./17b-day-report-xlsx.js";
 export { buildMonthRestoreJson } from "./17d-month-file.js";
 export { runScheduledDrive } from "./18b-cron-drive.js";
 export { ALIAS_KEY_RE, clearAliasRateCacheForTest, clearAppCheckCacheForTest, handleResolveAlias, isAppCheckEnabled } from "./12-auth-appcheck.js";
@@ -246,14 +246,15 @@ export default {
       }));
       return { ok: false, error: safeErr };
     });
+    // V27.2: Drive chạy sau cùng và biết các việc trước đã gọi mạng bao nhiêu lần, để cả lượt không vượt giới hạn của Cloudflare.
+    const deps = withCallCount();
     const promise = Promise.all([
-      runTask("eod", () => runScheduledEod(event, env)),
-      runTask("backup", () => runScheduledBackup(event, env)),
-      runTask("error_digest", () => runScheduledClientErrorDigest(event, env)),
-      runTask("backup_watch", () => runScheduledBackupWatch(event, env)),
-      runTask("cleanup", () => runScheduledCleanup(event, env)),
-      runTask("drive", () => runScheduledDrive(event, env))
-    ]);
+      runTask("eod", () => runScheduledEod(event, env, deps)),
+      runTask("backup", () => runScheduledBackup(event, env, deps)),
+      runTask("error_digest", () => runScheduledClientErrorDigest(event, env, deps)),
+      runTask("backup_watch", () => runScheduledBackupWatch(event, env, deps)),
+      runTask("cleanup", () => runScheduledCleanup(event, env, deps))
+    ]).then(async done => [...done, await runTask("drive", () => runScheduledDrive(event, env, deps))]);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(promise);
     return promise;
   }
