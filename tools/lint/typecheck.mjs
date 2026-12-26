@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PURE = path.resolve(HERE, "../../src/js/modules/pure");
 const TYPED_FILES = [
-  "app-constants.js", "app-keys.js", "ckdv-merge.js", "data-sanitize.js", "day-staff.js", "deposit-split.js", "erp-hash.js",
+  "app-constants.js", "app-keys.js", "ccq-release.js", "ckdv-merge.js", "data-sanitize.js", "day-staff.js", "deposit-split.js", "erp-hash.js",
   "format-vn.js", "html-safety.js", "mb-slip-logo.js", "password-hash.js", "report-date.js", "report-staff-names.js", "report-text.js",
   "sync-conflicts.js", "sync-core.js", "sync-merge.js", "sync-merge-slices.js", "sync-slot-projection.js", "ckdv-merge-tokens.js",
   "day-note-summary.js", "day-has-data.js", "staff-full-name.js", "login-name.js", "version-compare.js", "card-claims.js",

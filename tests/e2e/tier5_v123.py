@@ -9,6 +9,7 @@ Tier 5: Quy trình mới của V12.3 chưa có E2E trước đây.
 from __future__ import annotations
 
 import json
+import re
 from typing import Callable
 
 from harness import HNI23Harness, PageSession, parse_money_vn
@@ -329,7 +330,8 @@ def t5_07(h: HNI23Harness) -> None:
         a.page.locator("button:has-text('Đã khóa ngày')").wait_for(state="visible", timeout=4000)
         a.page.wait_for_timeout(800)
         sent = [(n["eventType"], n["dedupeKey"]) for n in ns.sent_notifications]
-        assert sent == [("eod_report", "eod_lock_2026-12_d5")], sent
+        # V27.3: khóa chống trùng kèm dấu nội dung (12 ký tự): số đổi thì gửi báo cáo mới, số y nguyên thì không gửi trùng
+        assert len(sent) == 1 and sent[0][0] == "eod_report" and re.fullmatch(r"eod_lock_2026-12_d5_[0-9a-f]{12}", sent[0][1]), sent
         txt = ns.sent_notifications[0]["text"]
         assert "BÁO CÁO TỔNG KẾT CUỐI NGÀY" in txt and "05/12/2026" in txt, txt
 

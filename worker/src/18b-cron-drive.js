@@ -10,7 +10,8 @@
 import { getNowMs, getProjectId, withCallCount } from "./01-config-http.js";
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { dispatchToChannels } from "./04-notify-channels.js";
-import { discoverCronStoreIds, getVietnamDateParts, hhmm, loadCronDayData, textFingerprint } from "./07-cron-eod.js";
+import { discoverCronStoreIds, getVietnamDateParts, hhmm, loadCronDayData } from "./07-cron-eod.js";
+import { textFingerprint } from "./07d-notify-resume.js";
 import { loadStoreNotifyCfg } from "./10-telegram-bot.js";
 import { backupDateKeyFor, backupManifestKeyFor, sha256Hex } from "./11-backup-r2.js";
 import { buildXlsx, buildZip, gunzipUtf8, zipEntryFromGzip, zipEntryFromText } from "./17-xlsx-zip.js";
@@ -32,6 +33,7 @@ const MAX_REPORT_SIGS = 370;
 export const MONTH_FOLDER = "Sao luu thang";
 /** Mỗi lượt chỉ ghi chừng này tháng để không vượt số lần gọi mạng của Worker; còn lại thì lượt sau ghi tiếp. */
 const MAX_MONTHS_PER_RUN = 4;
+const MAX_MAKEUP_PER_RUN = 4;
 /** V27.2: Cloudflare gói miễn phí cắt ngang lượt chạy ở lần gọi mạng thứ 51. 1 việc tốn tối đa 14 lần, nên quá mốc này thì để lượt sau làm. */
 const CALLS_BEFORE_NEW_JOB = 34;
 /** @param {DriveCtx} ctx */
@@ -126,9 +128,10 @@ const restoreGuide = storeId => [
   "Import sẽ GHI ĐÈ nhánh đó: tải (Export JSON) bản đang có về trước khi làm."
 ].join("\r\n");
 
-/** Mở bản sao lưu đêm trên R2. @param {DriveCtx} ctx @param {VnParts} vn */
+/** Mở bản sao lưu đêm trên R2; null khi cửa hàng chủ động không dùng kho R2 (R2_BACKUP = false). @param {DriveCtx} ctx @param {VnParts} vn */
 async function openNightBackup({ env, storeId }, vn) {
   const bucket = env.BACKUP_BUCKET;
+  if (!bucket && String(env.R2_BACKUP_EXPECTED || "").trim().toLowerCase() !== "true") return null;
   if (!bucket) throw driveError("NO_BUCKET", "Gateway không nối với kho sao lưu đêm R2 nên không có bản để chép.");
   /** @param {string} key */
   const read = async key => {
@@ -145,7 +148,9 @@ export async function saveNightBackup(ctx, vn) {
   const { env, accessToken, storeId, state, nowMs, deps } = ctx;
   const dateKey = backupDateKeyFor(vn);
   if (state.lastBackup === dateKey) return { job: "backup", skipped: "ALREADY_SAVED" };
-  const { read, manifest } = await openNightBackup(ctx, vn);
+  const night = await openNightBackup(ctx, vn);
+  if (!night) return { job: "backup", skipped: "NO_BUCKET" };
+  const { read, manifest } = night;
   for (const k of SECRET_KEYS) if (manifest.data) delete manifest.data[k];
   const entries = [
     await zipEntryFromText("HUONG_DAN_KHOI_PHUC.txt", restoreGuide(storeId)),
@@ -161,8 +166,8 @@ export async function saveNightBackup(ctx, vn) {
   }
   const data = buildZip(entries);
   await saveToDrive(ctx, mk, dataKey, `${storeId}_SaoLuu_${dataKey}.zip`, "application/zip", data);
-  state.lastBackup = dateKey;
-  await patchDriveState(env, accessToken, storeId, { lastBackup: dateKey, lastBackupAt: nowMs }, deps);
+  state.lastBackup = [dateKey, state.lastBackup || ""].sort()[1]; // lưu bù bản cũ thì không lùi mốc
+  await patchDriveState(env, accessToken, storeId, { lastBackup: state.lastBackup, lastBackupAt: nowMs }, deps);
   return { job: "backup", ok: true, dateKey, bytes: data.length };
 }
 
@@ -199,7 +204,9 @@ export async function saveMonthEnd(ctx, vn) {
  */
 export async function saveMonthBackups(ctx, vn) {
   const { state, nowMs } = ctx;
-  const { read, manifest } = await openNightBackup(ctx, vn);
+  const night = await openNightBackup(ctx, vn);
+  if (!night) return { job: "months", skipped: "NO_BUCKET" };
+  const { read, manifest } = night;
   const thisMonth = backupDateKeyFor(vn).slice(0, 7);
   /** @type {Array<{ monthKey: string, key: string, rawBytes?: number, sig?: string }>} */
   const months = manifest.months || [];
@@ -215,6 +222,45 @@ export async function saveMonthBackups(ctx, vn) {
   }
   if (left) return { job: "months", ok: true, bytes, skipped: "NEXT_RUN" };
   return todo.length ? { job: "months", ok: true, bytes } : { job: "months", skipped: "UNCHANGED" };
+}
+
+/** @param {string} dateKey @returns {VnParts} */
+const partsOfDateKey = dateKey => getVietnamDateParts(Date.UTC(+dateKey.slice(0, 4), +dateKey.slice(5, 7) - 1, +dateKey.slice(8, 10)));
+
+/**
+ * V27.3: 1 việc theo ngày (báo cáo / bản sao lưu đêm). Lỗi thì ghi ngày đó vào danh sách còn thiếu, lưu được thì gạch đi,
+ * để những ngày lỡ trong lúc Drive mất kết nối được lưu bù sau khi kết nối lại.
+ * @param {DriveCtx} ctx @param {"report" | "backup"} kind @param {VnParts} vn @returns {() => Promise<DriveJobResult>}
+ */
+export function dayJob(ctx, kind, vn) {
+  return async () => {
+    const { env, accessToken, storeId, state, deps } = ctx;
+    const id = `${kind}_${backupDateKeyFor(vn)}`;
+    const listed = Boolean(state.missed && state.missed[id]);
+    /** @param {true | null} v */
+    const mark = async v => {
+      const { [id]: _old, ...rest } = state.missed || {};
+      state.missed = v ? { ...rest, [id]: true } : rest;
+      await patchDriveState(env, accessToken, storeId, { [`missed/${id}`]: v }, deps);
+    };
+    try {
+      const res = await (kind === "report" ? saveDayReport(ctx, vn) : saveNightBackup(ctx, vn));
+      if (listed) await mark(null);
+      return res;
+    } catch (e) {
+      // Ngày cũ không còn bản sao lưu đêm trên R2 thì không bao giờ lưu bù được nữa: bỏ khỏi danh sách.
+      if (listed && e && e.code === "NO_NIGHT_BACKUP") { await mark(null); return { job: kind, skipped: "NO_NIGHT_BACKUP" }; }
+      if (!listed) await mark(true).catch(e2 => { console.warn("ghi ngày Drive còn thiếu lỗi", e2 && e2.message); });
+      throw e;
+    }
+  };
+}
+
+/** Các ngày còn thiếu, cũ trước; bỏ ngày đã có trong lượt này. Mỗi lượt làm vài ngày, còn lại để lượt sau. @param {DriveCtx} ctx @param {string[]} skipIds */
+export function makeUpJobs(ctx, skipIds) {
+  return Object.keys(ctx.state.missed || {}).filter(id => /^(report|backup)_\d{4}-\d{2}-\d{2}$/.test(id) && !skipIds.includes(id))
+    .sort((a, b) => (a.slice(-10) < b.slice(-10) ? -1 : 1)).slice(0, MAX_MAKEUP_PER_RUN)
+    .map(id => dayJob(ctx, id.startsWith("report") ? "report" : "backup", partsOfDateKey(id.slice(-10))));
 }
 
 /** @param {unknown} e */
@@ -292,12 +338,16 @@ export async function runScheduledDrive(event, env, runDeps) {
       if (!state.refreshToken) { processed.push({ storeId, skipped: "NOT_CONNECTED" }); continue; }
       const ctx = { env, accessToken, storeId, state, nowMs, deps };
       // Việc của buổi sáng: báo cáo hôm qua, bản sao lưu đêm, các tháng cũ.
-      const morningJobs = [() => saveDayReport(ctx, getVietnamDateParts(nowMs - 86400000)), () => saveNightBackup(ctx, vn), () => saveMonthBackups(ctx, vn)];
-      const res = await runDriveJobs(ctx, morning ? morningJobs : [
-        ...(evening ? [() => saveDayReport(ctx, vn)] : []),
+      const yesterday = getVietnamDateParts(nowMs - 86400000);
+      const morningJobs = [dayJob(ctx, "report", yesterday), dayJob(ctx, "backup", vn), () => saveMonthBackups(ctx, vn)];
+      const today = backupDateKeyFor(vn);
+      const makeUp = makeUpJobs(ctx, [`report_${backupDateKeyFor(yesterday)}`, `report_${today}`, `backup_${today}`]);
+      const res = await runDriveJobs(ctx, morning ? [...morningJobs, ...makeUp] : [
+        ...(evening ? [dayJob(ctx, "report", vn)] : []),
         ...(monthEnd ? [() => saveMonthEnd(ctx, vn)] : []),
         // Buổi sáng lỗi thì tối làm bù cả 3 việc (và lỗi không bị xóa oan khi chỉ báo cáo hôm nay lưu được).
-        ...(state.lastError ? morningJobs : [])
+        ...(state.lastError ? morningJobs : []),
+        ...makeUp
       ]);
       processed.push(res);
       if (res.error && morning && vn.hour >= DRIVE_ALERT_FROM_HOUR_VN) await alertDriveFailed(ctx, vn, res.error);

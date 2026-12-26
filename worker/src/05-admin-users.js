@@ -41,6 +41,20 @@ export async function appendAuditLogServer(env, accessToken, storeId, action, de
 }
 
 /**
+ * Quyền của 1 tài khoản ở các cửa hàng KHÁC cửa hàng đang thao tác.
+ * @param {WorkerEnv} env @param {{ accessToken?: string, storeId?: string }} auth @param {string} uid @param {WorkerDeps} [deps]
+ * @returns {Promise<Array<{ storeId: string, role: string }>>}
+ */
+async function listOtherStoreRoles(env, auth, uid, deps) {
+  const stores = await rtdbRequest(env, auth.accessToken, "stores", { shallow: true }, deps);
+  const others = Object.keys(stores && typeof stores === "object" ? stores : {}).filter(sId => sId !== auth.storeId);
+  const roles = await Promise.all(others.map(async sId => ({
+    storeId: sId, role: extractRoleString(await rtdbRequest(env, auth.accessToken, `stores/${sId}/roles/${uid}`, null, deps))
+  })));
+  return roles.filter(r => r.role);
+}
+
+/**
  * @param {Request} request
  * @param {WorkerEnv} env
  * @param {WorkerDeps} [deps]
@@ -97,19 +111,13 @@ export async function handleCreateUser(request, env, deps) {
       }
 
       // Kiểm tra an toàn: tài khoản này có đang thuộc cửa hàng khác không? Nếu không -> thu hồi sạch (safe non-region reclaim)
-      const storeKeysObj = await rtdbRequest(env, auth.accessToken, "stores", { shallow: true }, deps);
-      const allStoreIds = storeKeysObj && typeof storeKeysObj === "object" ? Object.keys(storeKeysObj) : [];
-      for (const sId of allStoreIds) {
-        if (sId === auth.storeId) continue;
-        const otherRole = await rtdbRequest(env, auth.accessToken, `stores/${sId}/roles/${existingUid}`, null, deps);
-        const otherRoleStr = extractRoleString(otherRole);
-        if (otherRoleStr) {
-          return jsonResponse({
-            ok: false,
-            error: "EMAIL_EXISTS_OTHER_STORE",
-            message: `Email ${email} đang có quyền tại cửa hàng khác (${sId}) — từ chối tự động chiếm dụng.`
-          }, 409, request, env);
-        }
+      const [other] = await listOtherStoreRoles(env, auth, existingUid, deps);
+      if (other) {
+        return jsonResponse({
+          ok: false,
+          error: "EMAIL_EXISTS_OTHER_STORE",
+          message: `Email ${email} đang có quyền tại cửa hàng khác (${other.storeId}) — từ chối tự động chiếm dụng.`
+        }, 409, request, env);
       }
 
       await idkitRequest(env, auth.accessToken, "accounts:update", {
@@ -212,32 +220,37 @@ export async function handleResetPassword(request, env, deps) {
     }, 403, request, env);
   }
 
-  const updated = await idkitRequest(env, auth.accessToken, "accounts:update", {
-    localId: targetUid,
-    password: newPassword,
-    disabled: false
-  }, deps);
-  if (!targetEmail && updated && updated.email) targetEmail = String(updated.email).toLowerCase();
+  // V27.3: mật khẩu dùng chung cho mọi cửa hàng của tài khoản, nên Admin ở cửa hàng khác cũng không được đặt lại từ đây.
+  const adminElsewhere = targetUid === auth.uid ? null
+    : (await listOtherStoreRoles(env, auth, targetUid, deps)).find(r => ADMIN_ROLES.includes(r.role.replace(/^off:/, "")));
+  if (adminElsewhere) {
+    return jsonResponse({
+      ok: false,
+      error: "TARGET_IS_ADMIN_OTHER_STORE",
+      message: `Tài khoản này đang là Admin của cửa hàng khác (${adminElsewhere.storeId}). Người đó cần tự đổi mật khẩu.`
+    }, 403, request, env);
+  }
 
+  // V27.3: ghi cờ bắt đổi mật khẩu và đăng xuất phiên cũ TRƯỚC, đổi mật khẩu sau. Bước nào lỗi thì mật khẩu chưa đổi và Admin thấy lỗi,
+  // không còn cảnh mật khẩu đã đổi mà phiên cũ vẫn mở hoặc không bị bắt đổi.
   const mustChangePw = body.mustChangePw !== false;
   const nowMs = getNowMs(deps);
-  if (mustChangePw) {
-    await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/mustChangePw/${targetUid}`, {
-      method: "PUT",
-      body: true
-    }, deps);
-  } else {
-    await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/mustChangePw/${targetUid}`, {
-      method: "DELETE"
-    }, deps).catch(() => {});
+  const flagPath = `stores/${auth.storeId}/mustChangePw/${targetUid}`;
+  const hadFlag = await rtdbRequest(env, auth.accessToken, flagPath, null, deps);
+  /** @param {boolean} on */
+  const setFlag = on => rtdbRequest(env, auth.accessToken, flagPath, on ? { method: "PUT", body: true } : { method: "DELETE" }, deps);
+  await setFlag(mustChangePw);
+  let updated;
+  try {
+    if (targetUid !== auth.uid) {
+      await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/kick/${targetUid}`, { method: "PUT", body: nowMs }, deps);
+    }
+    updated = await idkitRequest(env, auth.accessToken, "accounts:update", { localId: targetUid, password: newPassword, disabled: false }, deps);
+  } catch (e) {
+    if (Boolean(hadFlag) !== mustChangePw) await setFlag(Boolean(hadFlag)).catch(() => {});
+    throw e;
   }
-
-  if (targetUid !== auth.uid) {
-    await rtdbRequest(env, auth.accessToken, `stores/${auth.storeId}/kick/${targetUid}`, {
-      method: "PUT",
-      body: nowMs
-    }, deps).catch(() => {});
-  }
+  if (!targetEmail && updated && updated.email) targetEmail = String(updated.email).toLowerCase();
 
   const targetDisplay = (targetRole && typeof targetRole === "object" && targetRole.name)
     || (typeof targetNameVal === "string" ? targetNameVal : (targetNameVal && targetNameVal.name))

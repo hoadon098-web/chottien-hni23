@@ -18,8 +18,10 @@ import { firebaseSdk, isCloudBlockedByStoreSwitch, needSdk } from "../core/app-g
 
 /** @param {boolean} force */
 export async function maybeRunDailyCloudBackup(force) {
+  if (cloudBackupRunning) return false;
+  let mine = false; // V27.3: chỉ lượt nào bật cờ "đang chạy" mới được tắt, không tắt hộ lượt khác
   try {
-    if (cloudBackupRunning || !fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return false;
+    if (!fbDb || !cloudUser || !cloudUser.email || !firebaseSdk()) return false;
     if (managerPreviewStaffMode || isCloudBlockedByStoreSwitch() || isRealStaffAccount()) return false;
     const r = getCloudRole();
     if (r !== "manager" && r !== "region") return false;
@@ -32,7 +34,7 @@ export async function maybeRunDailyCloudBackup(force) {
     const mk = getMonthKey();
     const synced = Object.keys(cloudLastSyncedMap || {}).some(k => k.indexOf(mk + "/") === 0);
     if (!force && !synced) return false; // chưa nhận xong số liệu Cloud tháng này -> chưa sao lưu
-    setCloudBackupRunning(true);
+    setCloudBackupRunning(true); mine = true;
     const storeId = getCloudStoreId(getSavedCloudConfig());
     // mỗi ngày CHỈ 1 bản (máy QL / Admin đầu tiên). Trước đây mỗi lần tải lại trang lại ghi đè bản của ngày hôm nay.
     if (!force) {
@@ -90,7 +92,7 @@ export async function maybeRunDailyCloudBackup(force) {
     if (force) showQuickToast("✖ Sao lưu Cloud lỗi: " + (err && err.message ? err.message : err));
     return false;
   } finally {
-    setCloudBackupRunning(false);
+    if (mine) setCloudBackupRunning(false);
   }
 }
 

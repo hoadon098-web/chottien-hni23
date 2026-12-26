@@ -402,15 +402,22 @@ export async function submitRegionDirectResetPw() {
     const aliasUser = (res && res.email)
       ? (typeof aliasLoginBaseName === "function" ? aliasLoginBaseName(res.email) : "")
       : ((typeof aliasLoginBaseName === "function" && aliasLoginBaseName(meta.uname)) || meta.uname || "");
+    let aliasErr = "";
     if (aliasUser && typeof regionRewriteLoginAliasForNewPw === "function") {
-      try { await regionRewriteLoginAliasForNewPw(storeId, aliasUser, newPassword); }
-      catch (e) { console.warn("Chưa cập nhật được khóa tra cứu tên đăng nhập:", e); }
+      for (let i = 1; i <= 2; i++) {
+        try { await regionRewriteLoginAliasForNewPw(storeId, aliasUser, newPassword); aliasErr = ""; break; }
+        catch (e) { aliasErr = String((e && e.message) || e); console.warn("Chưa cập nhật được khóa tra cứu tên đăng nhập:", e); }
+      }
     }
     try {
       auditLog("Đặt lại MK trực tiếp (Gateway)", `${meta.displayName || uid} • Bắt buộc đổi MK: ${mustChangePw ? "Có" : "Không"}`);
     } catch (e) { swallow(e, "09b-gateway-notify-ui:273"); }
     closeRegionDirectResetPwModal();
     loadRegionRolesList();
+    if (aliasErr) {
+      uiAlert(`⚠️ Mật khẩu của ${meta.displayName || uid} ĐÃ đổi, nhưng chưa cập nhật được tên đăng nhập nên người này chưa vào được bằng tên.\n\nHãy bấm Đặt lại MK thêm 1 lần nữa (có thể dùng lại mật khẩu vừa đặt).\n\nLỗi: ${aliasErr}`);
+      return;
+    }
     showQuickToast("✅ Đã đặt lại mật khẩu thành công!");
     uiAlert(`✅ Đã đặt lại mật khẩu trực tiếp cho ${meta.displayName || uid}!\n\nMật khẩu mới đã có hiệu lực ngay${mustChangePw ? " (lần đăng nhập kế tiếp sẽ yêu cầu tự đổi mật khẩu cá nhân)." : "."}`);
   } catch (err) {

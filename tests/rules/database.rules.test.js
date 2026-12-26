@@ -42,7 +42,7 @@ const USERS = {
   staffAll: { uid: "u_staffall", email: "nv3@hni23.local" }, // slot "*"
   offStaff: { uid: "u_off", email: "off@hni23.local" },
   outsider: { uid: "u_out", email: "x@other.local" },
-  temp: { uid: "u_temp", email: "nv.linh.tk1@hni23.local" }, // TK cấp bằng mã tạm (không cần quyền để ghi khóa của chính mình)
+  temp: { uid: "u_temp", email: "nv.linh.tk1@hni23.local" }, // TK cấp bằng mã tạm (V27.3: phải có quyền ở cửa hàng mới ghi được khóa của chính mình)
   otherMgr: { uid: "u_other_mgr", email: "ql@other.local" }
 };
 
@@ -185,6 +185,9 @@ describe("Phân quyền (roles) & tài khoản", () => {
     const P2 = "p_" + "b".repeat(40);
     const me = USERS.temp;
     const t = testEnv.authenticatedContext(me.uid, { email: me.email, auth_time: Math.floor(Date.now() / 1000) }).database();
+    // V27.3: tài khoản tự đăng ký, chưa được Admin cấp quyền thì không ghi được khóa đăng nhập vào cửa hàng
+    await assertFails(t.ref(`${S}/loginAlias/${P1}`).set({ email: me.email, at: Date.now() }));
+    await seed(`${S}/roles/${me.uid}`, "staff");
     await assertSucceeds(t.ref(`${S}/loginAlias/${P1}`).set({ email: me.email, at: Date.now() }));
     await assertFails(db(null).ref(`${S}/loginAlias/${P1}`).once("value"));
     await assertFails(t.ref(`${S}/loginAlias/${P2}`).set({ email: "nv.khac.t1@hni23.local", at: Date.now() }));
@@ -208,6 +211,7 @@ describe("Phân quyền (roles) & tài khoản", () => {
 
   it("loginAlias: người dùng đã bị kick (cả Region lẫn temp) không thể ghi hoặc xóa loginAlias", async () => {
     const P_KICK = "p_" + "f".repeat(40);
+    await seed(`${S}/roles/${USERS.temp.uid}`, "staff");
     const H_KICK = "h_" + "f".repeat(32);
     await seed(`${S}/loginAlias/${H_KICK}`, { email: USERS.temp.email, at: Date.now() });
     const oldAuthTimeSec = Math.floor(Date.now() / 1000) - 60;

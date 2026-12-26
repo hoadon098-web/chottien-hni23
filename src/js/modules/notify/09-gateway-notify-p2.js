@@ -199,7 +199,8 @@ export function startNotifyQueueWatcher(storeId) {
           dedupeKey: staffQueueDedupeKey(item.dedupeKey, k),
           force: false
         });
-        keep = !sent.ok && isRetryableNotifyFailure(sent.error, item.createdAt);
+        // V27.3: Gateway báo "đang có lượt khác gửi" hoặc "mới tới một số nơi nhận" thì chưa phải đã xong: giữ tin, lát nữa hỏi lại.
+        keep = (!sent.ok || !!sent.pending || !!sent.partial) && isRetryableNotifyFailure(sent.error, item.createdAt);
       } catch (e) {
         swallow(e, "09-gateway-notify:529");
         keep = isRetryableNotifyFailure(e && e.code, item.createdAt);

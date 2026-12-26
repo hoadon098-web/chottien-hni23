@@ -156,6 +156,18 @@ export async function sha256Hex(text) {
   return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
 }
 
+// V27.3: Cloudflare gói miễn phí cắt ngang lượt chạy ở lần gọi mạng thứ 51. Cửa hàng nhiều tháng số liệu thì chia bản sao lưu ra nhiều lượt.
+const BACKUP_MAX_CALLS = 46;
+/** @param {WorkerDeps} [deps] */
+const callsLeft = deps => (deps && deps.calls ? BACKUP_MAX_CALLS - deps.calls.n : Infinity);
+
+/** File tháng đã ghi xong ở lượt trước của cùng đêm (có dấu nội dung). @param {R2Bucket} bucket @param {string} key @param {string} mk */
+async function reuseMonthFile(bucket, key, mk) {
+  const h = await bucket.head(key);
+  const m = h && h.customMetadata;
+  return m && m.sig && Number(m.gzBytes) > 0 ? { monthKey: mk, key, rawBytes: Number(m.rawBytes) || 0, gzBytes: Number(m.gzBytes), sig: m.sig } : null;
+}
+
 async function gzipText(text) {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -193,7 +205,7 @@ export async function runScheduledBackup(event, env, deps) {
       if (hasManifest || hasLegacy) {
         const existingKey = hasManifest ? manifestKey : legacyKey;
         done.push({ storeId, skipped: "ALREADY_BACKED_UP", key: existingKey });
-        if (vn.day === 1) {
+        if (vn.day === 1 && callsLeft(deps) > 8) {
           try {
             const live = await rtdbRequest(env, accessToken, `stores/${storeId}`, { shallow: true }, deps).catch(() => null);
             const liveMonths = await rtdbRequest(env, accessToken, `stores/${storeId}/months`, { shallow: true }, deps).catch(() => null);
@@ -220,6 +232,7 @@ export async function runScheduledBackup(event, env, deps) {
       // Đọc & nén tuần tự từng tháng (giữ RAM tối đa 1 tháng mỗi lúc, tránh vượt trần 128 MB của Worker).
       const monthEntries = [];
       let monthKeys = [];
+      let paused = false;
       let totalRawBytes = 0;
       let totalGzBytes = 0;
 
@@ -229,6 +242,10 @@ export async function runScheduledBackup(event, env, deps) {
           ? Object.keys(monthsShallow).filter(mk => mk && !mk.includes("/") && mk !== "." && mk !== "..").sort()
           : [];
         for (const mk of monthKeys) {
+          // V27.3: tháng đã lưu ở lượt trước của đêm nay thì dùng lại; hết lượt gọi mạng thì dừng, lượt sau (15 phút) làm tiếp.
+          const had = await reuseMonthFile(bucket, backupMonthKeyFor(storeId, vn, mk), mk);
+          if (had) { monthEntries.push(had); totalRawBytes += had.rawBytes; totalGzBytes += had.gzBytes; continue; }
+          if (callsLeft(deps) < 1) { paused = true; break; }
           const monthVal = await rtdbRequest(env, accessToken, `stores/${storeId}/months/${encodeURIComponent(mk)}`, null, deps);
           if (monthVal === null || monthVal === undefined) continue;
           const mKey = backupMonthKeyFor(storeId, vn, mk);
@@ -236,15 +253,20 @@ export async function runScheduledBackup(event, env, deps) {
           const head = JSON.stringify({ __hni23_backup_month: true, storeId, path: `stores/${storeId}/months/${mk}`, monthKey: mk, createdAt: nowIso });
           const mJson = `${head.slice(0, -1)},"data":${dataJson}}`;
           const mGz = await gzipText(mJson);
+          const sig = await sha256Hex(dataJson);
           await bucket.put(mKey, mGz, {
             httpMetadata: { contentType: "application/json", contentEncoding: "gzip" },
-            customMetadata: { storeId, monthKey: mk, rawBytes: String(mJson.length) }
+            customMetadata: { storeId, monthKey: mk, rawBytes: String(mJson.length), gzBytes: String(mGz.length), sig }
           });
           totalRawBytes += mJson.length;
           totalGzBytes += mGz.length;
           // sig: dấu nội dung tháng, để phần lưu Google Drive (18b) biết tháng nào đã đổi mà không phải mở từng file.
-          monthEntries.push({ monthKey: mk, key: mKey, rawBytes: mJson.length, gzBytes: mGz.length, sig: await sha256Hex(dataJson) });
+          monthEntries.push({ monthKey: mk, key: mKey, rawBytes: mJson.length, gzBytes: mGz.length, sig });
         }
+      }
+      if (paused || callsLeft(deps) < fetchKeys.length - 1) {
+        done.push({ storeId, ok: true, skipped: "NEXT_RUN", months: monthEntries.length });
+        continue;
       }
 
       const nonMonthData = {};
@@ -291,7 +313,7 @@ export async function runScheduledBackup(event, env, deps) {
       });
 
       // V14.2: ngày 1 hằng tháng: đọc lại chính bản vừa lưu như khi khôi phục thật.
-      if (vn.day === 1) {
+      if (vn.day === 1 && callsLeft(deps) > 8) {
         try {
           const liveObj = monthKeys.length ? { months: Object.fromEntries(monthKeys.map(mk => [mk, true])) } : null;
           const drill = await runBackupDrillForStore({ env, bucket, accessToken, storeId, key: manifestKey, live: liveObj, vn, nowMs, deps });
@@ -304,7 +326,7 @@ export async function runScheduledBackup(event, env, deps) {
   }
   let quota = null;
   try {
-    quota = await checkBackupQuota({ env, bucket, accessToken, storeIds, vn, nowMs, deps });
+    if (callsLeft(deps) > 8) quota = await checkBackupQuota({ env, bucket, accessToken, storeIds, vn, nowMs, deps });
   } catch (e) {
     quota = { ok: false, error: e.message || String(e) };
   }

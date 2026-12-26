@@ -121,6 +121,7 @@ interface WorkerEnv {
   ALIAS_RATE_LIMIT_WINDOW_MS?: string | number;
   ALIAS_RATE_LIMIT_MAX?: string | number;
   ALIAS_KEY_RATE_LIMIT_MAX?: string | number;
+  ALIAS_NAME_RATE_LIMIT_MAX?: string | number;
   FIREBASE_PROJECT_NUMBER?: string;
   APP_CHECK_ENFORCE?: string | boolean;
   FIREBASE_APP_ID?: string;

@@ -6,6 +6,7 @@ import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { isValidDayKey } from "../pure/data-sanitize.js";
 import { buildMonthClearUpdates, dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
+import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
 import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
@@ -98,7 +99,15 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
       pushCtx.syncedProjDays[item.mk][item.dk] = JSON.parse(item.localStr);
       if (db?.[item.mk]?.days?.[item.dk]) {
         const uKeep = db[item.mk].days[item.dk].undoSnapshot || null;
-        const stamped = JSON.parse(item.localStr);
+        let stamped = JSON.parse(item.localStr);
+        // V27.3: trong lúc chờ Cloud nhận, máy này đã sửa tiếp thì gộp phần sửa thêm vào và để lượt sau gửi nốt.
+        const liveNow = extractDayForCloud(db[item.mk].days[item.dk]);
+        /** @param {HniDay} d */
+        const sig = (d) => JSON.stringify({ ...d, slotMergedAt: null, sharedMergedAt: 0 });
+        if (sig(liveNow) !== sig(stamped)) {
+          stamped = extractDayForCloud(mergeDayThreeWay(stamped, liveNow, stamped, false, -1).merged);
+          setCloudPushNeedsRetry(true);
+        }
         stamped.undoSnapshot = uKeep;
         db[item.mk].days[item.dk] = stamped;
       }

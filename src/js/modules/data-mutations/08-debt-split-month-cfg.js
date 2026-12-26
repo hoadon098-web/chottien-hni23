@@ -23,7 +23,8 @@ import { addDayActivityLog } from "../core/activity-log.js";
 import { safeRenderApp } from "../core/safe-render.js";
 import { resolveCalcInput } from "./05-money-calc-input.js";
 import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput, restoreDenomQtyInput } from "./06-value-updates.js";
-import { freezeAutoDebtMerge } from "../core/merge-split.js";
+import { freezeAutoDebtMerge, invalidateMergeSplitIfInRange } from "../core/merge-split.js";
+import { applyMonthCfgPatch } from "./08b-month-cfg-guard.js";
 
 /** @param {number} day @param {string} field @param {string} val @param {HTMLInputElement} el */
 export function updDebtOverride(day, field, val, el) {
@@ -98,14 +99,8 @@ export async function autoPullPrevMonthDebt() {
     uiAlert(`Không tìm thấy dữ liệu Tháng ${String(prevM).padStart(2, "0")}/${prevY} để lấy tồn cuối tháng!`);
     return;
   }
-  const m = ensureMonth();
-  emitSignal("undoPoint", `Lấy tồn cuối Tháng ${String(prevM).padStart(2, "0")}/${prevY}`, null, "meta");
-  m.prevERP = closing.erp;
-  m.prevDV = closing.dv;
-  saveDB(`${getMonthKey()}/meta`);
-  emitSignal("renderTabs");
-  emitSignal("render");
-  showQuickToast(`⚡ Đã lấy tồn ngày ${lastDay}/${prevM}: ERP ${fmt(m.prevERP)}đ • DV ${fmt(m.prevDV)}đ`);
+  applyMonthCfgPatch({ prevERP: closing.erp, prevDV: closing.dv }, `Lấy tồn cuối Tháng ${String(prevM).padStart(2, "0")}/${prevY}`, () =>
+    showQuickToast(`⚡ Đã lấy tồn ngày ${lastDay}/${prevM}: ERP ${fmt(closing.erp)}đ • DV ${fmt(closing.dv)}đ`));
 }
 
 /** @param {number} day @param {string} field @param {string | number} val @param {HTMLInputElement} [el] */
@@ -142,7 +137,13 @@ export function updDayMeta(day, field, val, el) {
     if ((field === "nopDay_ERP" || field === "nopDay_DV") && parsed.value === 0) delete dRec[field];
     else dRec[field] = parsed.value;
   }
-  saveDB(`${getMonthKey()}/day/${dayN}`); if (field === "satSubmit") emitSignal("renderTabs"); safeRenderApp();
+  // V27.3: đổi tiền nộp trong ngày hoặc đổi "nộp T7" là đổi số tiền phải nộp -> bỏ bản chia tờ cũ, cả phiếu gộp của ngày sau.
+  let metaChanged = false;
+  if (field === "satSubmit" || field === "nopDay_ERP" || field === "nopDay_DV") {
+    dRec.splitBM = null; dRec.splitDV = null;
+    metaChanged = invalidateMergeSplitIfInRange(m, dayN);
+  }
+  saveDB(metaChanged ? [`${getMonthKey()}/day/${dayN}`, `${getMonthKey()}/meta`] : `${getMonthKey()}/day/${dayN}`); if (field === "satSubmit") emitSignal("renderTabs"); safeRenderApp();
 }
 /** @param {number} day @param {string} side @param {number} idx @param {string | number} val */
 export function updSplit(day, side, idx, val) {
@@ -370,8 +371,7 @@ export function updMonthCfg(field, val) {
   }
   const m = ensureMonth();
   if (field === "holidays" ? (JSON.stringify(m.holidays) === JSON.stringify(nextVal)) : (m[field] === nextVal)) return;
-  emitSignal("undoPoint", `Sửa cài đặt đầu tháng`, null, "meta");
-  /** @type {Record<string, unknown>} */ (m)[field] = nextVal; saveDB(`${getMonthKey()}/meta`); emitSignal("renderTabs"); emitSignal("render");
+  applyMonthCfgPatch({ [field]: nextVal }, `Sửa cài đặt đầu tháng`);
 }
 /** @param {string} field @param {string} val @param {HTMLInputElement} el */
 export function updMonthCfgMoney(field, val, el) {
@@ -414,7 +414,5 @@ export function updHolidays(val) {
   )).sort((a, b) => a - b);
   const curHols = Array.isArray(m.holidays) ? m.holidays : [];
   if (JSON.stringify(nextHols) === JSON.stringify(curHols)) { emitSignal("render"); return; }
-  emitSignal("undoPoint", `Sửa danh sách ngày nghỉ lễ`, null, "meta");
-  m.holidays = nextHols;
-  saveDB(`${getMonthKey()}/meta`); emitSignal("renderTabs"); emitSignal("render");
+  applyMonthCfgPatch({ holidays: nextHols }, `Sửa danh sách ngày nghỉ lễ`);
 }

@@ -1,5 +1,6 @@
 // POST /api/notify: gửi thông báo từ app, chống gửi trùng, giới hạn NV.
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
+import { NOTIFY_MAX_ATTEMPTS, progressOf, resumeFrom, textFingerprint } from "./07d-notify-resume.js";
 import { getNowMs, jsonResponse, sanitizeSafeKey } from "./01-config-http.js";
 import { rtdbRequest, rtdbRequestWithMeta, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
@@ -48,7 +49,7 @@ async function checkStaffNotifyRate(env, auth, deps) {
 // Người gọi /api/notify không được dùng các khóa này: trước đây NV gửi dedupeKey "cron_eod_YYYY_M_dD"
 // là Worker ghi notifySent đúng khóa đó -> báo cáo cuối ngày thật bị bỏ qua (ALREADY_SENT).
 // NV cũng không được dùng khóa "eod_lock_…" của máy Quản lý (tin khóa sổ cuối ngày).
-const RESERVED_NOTIFY_KEY_PREFIXES = ["cron_", "r2_"];
+const RESERVED_NOTIFY_KEY_PREFIXES = ["cron_", "r2_", "drive_fail_"];
 const STAFF_RESERVED_NOTIFY_KEY_PREFIXES = ["eod_lock_"];
 export function isReservedNotifyDedupeKey(key, isStaffCaller) {
   const k = String(key || "").toLowerCase();
@@ -91,6 +92,8 @@ export async function handleNotify(request, env, deps) {
   const nowMs = getNowMs(deps);
   let claimed = false;
   let claimEtag = "";
+  /** @type {{ progress: import("./07d-notify-resume.js").NotifyProgress, attempts: number } | null} */
+  let partial = null;
 
   if (dedupeKey && !allowForce) {
     for (let attempt = 0; attempt < MAX_DEDUPE_CAS_ATTEMPTS; attempt++) {
@@ -118,8 +121,11 @@ export async function handleNotify(request, env, deps) {
           }, 200, request, env);
         }
       }
+      // V27.3: lần trước mới có 1 số nơi nhận được tin -> lần này chỉ gửi tiếp nơi còn thiếu.
+      partial = prev && prev.progress ? { progress: prev.progress, attempts: Number(prev.attempts) || 0 } : null;
       const claimToken = crypto.randomUUID();
       const claimBody = {
+        ...(partial || {}),
         ok: false,
         pending: true,
         pendingAt: nowMs,
@@ -156,7 +162,7 @@ export async function handleNotify(request, env, deps) {
   const releasePendingClaim = async () => {
     if (!claimed) return;
     await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
-      method: "DELETE",
+      ...(partial ? { method: "PUT", body: { ok: false, partial: true, ...partial, markedAt: new Date(nowMs).toISOString() } } : { method: "DELETE" }),
       ...(claimEtag ? { ifMatch: claimEtag } : {})
     }, deps).catch(() => {});
   };
@@ -191,6 +197,7 @@ export async function handleNotify(request, env, deps) {
       title: String(body.title || ""),
       text,
       channels: body.channels,
+      resume: resumeFrom(partial, textFingerprint(text)),
       sentAt: nowIso,
       extra: body.meta || null
     }, deps);
@@ -209,7 +216,13 @@ export async function handleNotify(request, env, deps) {
   }
 
   const anyOk = results.some(r => r.ok);
-  if (dedupeKey && anyOk) {
+  const attempts = (partial ? partial.attempts : 0) + 1;
+  // Chỉ coi là xong khi mọi nơi đã nhận (hoặc đã thử quá nhiều lần mà 1 nơi vẫn hỏng).
+  const isPartial = Boolean(dedupeKey && claimed && anyOk && !results.every(r => r.ok) && attempts < NOTIFY_MAX_ATTEMPTS);
+  if (isPartial) {
+    partial = { progress: progressOf(results, textFingerprint(text)), attempts };
+    await releasePendingClaim();
+  } else if (dedupeKey && anyOk) {
     await rtdbRequestWithMeta(env, auth.accessToken, dedupePath, {
       method: "PUT",
       ...(claimed && claimEtag ? { ifMatch: claimEtag } : {}),
@@ -227,6 +240,7 @@ export async function handleNotify(request, env, deps) {
 
   return jsonResponse({
     ok: anyOk,
+    ...(isPartial ? { partial: true } : {}),
     deduped: false,
     dedupeKey: dedupeKey || null,
     channels: results,

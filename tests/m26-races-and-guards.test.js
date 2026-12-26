@@ -376,7 +376,8 @@ test("Dò tên đăng nhập: Gateway lỗi thì vẫn cho vào bằng email m�
   const go = (fetch, more = {}) => kit.stub({ fetch, getFirebaseAppCheckToken: async () => "", ...more }, () => sb.resolveLoginEmail("phuong", "mk-thu-nghiem"));
   let r = await go(async () => reply(500, {})); assert.ok(r.aliasUnchecked);
   r = await go(async () => { throw new Error("mất mạng"); }); assert.ok(r.aliasUnchecked);
-  await assert.rejects(go(async () => reply(429, { error: "RATE_LIMITED", message: "Thử quá nhiều" })), (e) => e.status === 429 && e.code === "RATE_LIMITED" && /Thử quá nhiều/.test(e.message));
+  r = await go(async () => reply(429, { error: "RATE_LIMITED", message: "Thử quá nhiều" })); assert.ok(r.aliasUnchecked, "V27.3: người lạ dò tên không khóa được chủ tài khoản");
+  await assert.rejects(go(async () => reply(403, { error: "STORE_NOT_ALLOWED", message: "Không được phép" })), (e) => e.status === 403 && e.code === "STORE_NOT_ALLOWED" && /Không được phép/.test(e.message));
   await assert.rejects(go(async () => reply(403, {})), /HTTP 403/);
   // mã App Check hết hạn: xin mã mới rồi thử lại đúng 1 lần
   sb.saveCloudCfgToStorage({ ...plain(sb.getSavedCloudConfig()), appCheckSiteKey: "khoa-cong-khai" });

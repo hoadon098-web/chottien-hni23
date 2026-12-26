@@ -100,9 +100,19 @@ export function submitUnlock() {
   }
 }
 
+// V27.3: máy ngủ / điện thoại tắt màn hình thì hẹn giờ ngừng chạy. Quay lại mà đã quá giờ rảnh thì khóa ngay, không đếm lại từ đầu.
+function lockIfIdleTooLong() {
+  const cfg = getAuthConfig();
+  if (!cfg || !cfg.hash || !cfg.idleMinutes || !lastIdleResetTs || isUnlockingAnim || document.body.classList.contains("app-locked")) return false;
+  if (Date.now() - lastIdleResetTs <= cfg.idleMinutes * 60000) return false;
+  lockAppNow();
+  return true;
+}
+
 /** @param {Event} [ev] */
 export function resetIdleTimer(ev) {
   const now = Date.now();
+  if (ev && lockIfIdleTooLong()) return;
   if (ev && ev.type === "mousemove" && (now - lastIdleResetTs) < 5000) return;
   setLastIdleResetTs(now);
   const cfg = getAuthConfig();
@@ -121,4 +131,5 @@ export function installIdleTimerListeners() {
   ["click", "keydown", "mousemove", "touchstart"].forEach(evt => {
     window.addEventListener(evt, resetIdleTimer, { passive: true });
   });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) lockIfIdleTooLong(); });
 }

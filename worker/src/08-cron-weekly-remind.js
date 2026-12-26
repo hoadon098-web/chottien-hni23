@@ -3,10 +3,11 @@
 import { DEFAULT_REMIND_HOUR_VN, DEFAULT_REMIND_MINUTE_VN } from "./01-config-http.js";
 import { DENOMS } from "../../src/js/modules/pure/app-constants.js";
 import { rtdbRequest } from "./02-google-auth-rtdb.js";
-import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
-import { CATCHUP_MAX_ATTEMPTS, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm, listPendingStaff, loadCronDayData, markCronEodFailed, staffBmDvTxt, staffDiffTxt, staffNoteLine } from "./07-cron-eod.js";
-import { readSentMark, writeSentMark } from "./07c-notify-marks.js";
-import { confirmOf, loadMonthData, normalizeViText, slotDueAmount, staffNameAt } from "./09-telegram-texts.js";
+import { getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
+import { currentDiff, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm, listPendingStaff, loadCronDayData, markCronEodFailed, staffBmDvTxt, staffDiffTxt, staffNoteLine } from "./07-cron-eod.js";
+import { readSentMark } from "./07c-notify-marks.js";
+import { NOTIFY_MAX_ATTEMPTS, partialGaveUp, sendAndMark } from "./07d-notify-resume.js";
+import { confirmOf, loadMonthData, normalizeViText, slotCash, slotDueAmount, staffNameAt } from "./09-telegram-texts.js";
 
 // ===== V14.2: BÁO CÁO TUẦN =====
 export const WEEKLY_FROM_MIN_VN = 8 * 60;
@@ -27,7 +28,7 @@ export function buildWeeklyReportText({ storeName, fromStr, toStr, entries }) {
       const key = normalizeViText(name) || `nv${i + 1}`;
       const g = per.get(key) || { name, shifts: 0, due: 0, diff: 0, diffCount: 0, pending: 0 };
       if (cf && cf.ts) {
-        const diff = Math.round(Number(cf.diff) || 0);
+        const diff = currentDiff(cf, due, slotCash(d, i));
         g.shifts++; shifts++;
         g.due += due; totalDue += due;
         if (diff) { g.diff += diff; g.diffCount++; totalDiff += diff; diffCount++; }
@@ -63,8 +64,9 @@ export async function runCronWeeklyForStore({ env, accessToken, storeId, pubCfg,
   const mark = await readSentMark(env, accessToken, storeId, dedupeKey, deps);
   if (mark === "sent") return { storeId, skipped: "ALREADY_SENT", dedupeKey };
   if (mark === "unknown") return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED", weekly: true };
-  const failed = await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${dedupeKey}`, null, deps).catch(() => null);
-  if (failed && (Number(failed.attempts) || 0) >= CATCHUP_MAX_ATTEMPTS) return { storeId, skipped: "GAVE_UP", dedupeKey };
+  const failed = await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${dedupeKey}`, null, deps).catch(() => undefined);
+  if (failed === undefined) return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED", weekly: true };
+  if (failed && (Number(failed.attempts) || 0) >= NOTIFY_MAX_ATTEMPTS) return { storeId, skipped: "GAVE_UP", dedupeKey };
   const fmtD = p => `${String(p.day).padStart(2, "0")}/${String(p.month).padStart(2, "0")}`;
   const months = {};
   const entries = [];
@@ -85,18 +87,10 @@ export async function runCronWeeklyForStore({ env, accessToken, storeId, pubCfg,
   const secCfg = await rtdbRequest(env, accessToken, `stores/${storeId}/notifySecrets`, null, deps).catch(() => null);
   const storeName = String(pubCfg.storeName || storeId);
   const text = buildWeeklyReportText({ storeName, fromStr: fmtD(mon), toStr: `${fmtD(sun)}/${sun.year}`, entries });
-  const results = await dispatchToChannels(getEffectiveChannelConfig(env, pubCfg, secCfg), {
-    storeId, storeName, eventType: "weekly_cron", title: `Báo cáo tuần ${fmtD(mon)} – ${fmtD(sun)}`, text, sentAt: new Date(nowMs).toISOString()
-  }, deps);
-  const anyOk = results.some(r => r.ok);
-  if (anyOk) {
-    await writeSentMark(env, accessToken, storeId, dedupeKey, {
-      eventType: "weekly_cron", sentAt: new Date(nowMs).toISOString(), channels: results.map(r => ({ channel: r.channel, target: r.target, ok: r.ok, error: r.error || "" }))
-    }, deps);
-    await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${dedupeKey}`, { method: "DELETE" }, deps).catch(() => {});
-  } else {
-    await markCronEodFailed(env, accessToken, storeId, dedupeKey, nowMs, { error: String((results[0] && results[0].error) || "NO_CHANNEL").slice(0, 200) }, deps);
-  }
+  const { results, anyOk } = await sendAndMark({
+    env, accessToken, storeId, key: dedupeKey, nowMs, deps, failed, channelCfg: getEffectiveChannelConfig(env, pubCfg, secCfg),
+    payload: { storeName, eventType: "weekly_cron", title: `Báo cáo tuần ${fmtD(mon)} – ${fmtD(sun)}`, text }
+  });
   return { storeId, ok: anyOk, dedupeKey, weekly: true, channels: results };
 }
 
@@ -157,12 +151,12 @@ export function buildCronShift1Text({ storeId, storeName, dateStr, timeStr, dayO
     dvSum += due.dv;
     if (cf && cf.ts) {
       done++;
-      diffSum += Math.round(Number(cf.diff) || 0);
+      diffSum += currentDiff(cf, due.total, cash);
       rows.push(`• ${label} ${cf.time || "—"} • ${staffBmDvTxt(due)} • ${staffDiffTxt(cf, due.total, cash)}`);
     } else {
       rows.push(`• ${label} ⏳ chưa chốt • TM đã đếm ${fmtVnd(cash)}đ`);
     }
-    const nl = staffNoteLine(label, cf, notes[i]);
+    const nl = staffNoteLine(label, cf, notes[i], undefined, currentDiff(cf, due.total, cash));
     if (nl) noteLines.push(nl);
   }
   if (!total) {
@@ -184,7 +178,9 @@ export async function runCronRemindForStore({ env, accessToken, storeId, pubCfg,
   const dedupeKey = `cron_midday_${vn.year}_${vn.month}_d${vn.day}`;
   const mark = await readSentMark(env, accessToken, storeId, dedupeKey, deps);
   if (mark === "sent") return { storeId, skipped: "REMIND_ALREADY_SENT", dedupeKey };
-  if (mark === "unknown") return { storeId, ok: false, remind: true, dedupeKey, error: "READ_MARK_FAILED", channels: [] };
+  const failed = mark === "unknown" ? undefined : await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${dedupeKey}`, null, deps).catch(() => undefined);
+  if (failed === undefined) return { storeId, ok: false, remind: true, dedupeKey, error: "READ_MARK_FAILED", channels: [] };
+  if (partialGaveUp(failed)) return { storeId, skipped: "GAVE_UP", dedupeKey };
 
   const { dayObj, monthStaff, secCfg, readError } = await loadCronDayData(env, accessToken, storeId, mk, vn.day, deps);
   // V15.5: đọc Firebase lỗi -> KHÔNG gửi "chưa có NV nào chọn Ca 1" sai sự thật; chưa đánh dấu đã gửi nên lượt Cron sau thử lại.
@@ -193,18 +189,9 @@ export async function runCronRemindForStore({ env, accessToken, storeId, pubCfg,
 
   const storeName = String(pubCfg.storeName || storeId);
   const text = buildCronShift1Text({ storeId, storeName, dateStr, timeStr: hhmm(vn.hour, vn.minute), dayObj, monthStaff, eodTimeStr });
-  const results = await dispatchToChannels(getEffectiveChannelConfig(env, pubCfg, secCfg), {
-    storeId,
-    storeName,
-    eventType: "remind_cron",
-    title: `Tổng kết ca 1 ${dateStr}`,
-    text,
-    sentAt: new Date(nowMs).toISOString(),
-    extra: { pending: pending.map(p => p.name) }
-  }, deps);
-  const anyOk = results.some(r => r.ok);
-  if (anyOk) {
-    await writeSentMark(env, accessToken, storeId, dedupeKey, { eventType: "remind_cron", sentAt: new Date(nowMs).toISOString(), channels: results }, deps);
-  }
+  const { results, anyOk } = await sendAndMark({
+    env, accessToken, storeId, key: dedupeKey, nowMs, deps, failed, channelCfg: getEffectiveChannelConfig(env, pubCfg, secCfg),
+    payload: { storeName, eventType: "remind_cron", title: `Tổng kết ca 1 ${dateStr}`, text, extra: { pending: pending.map(p => p.name) } }
+  });
   return { storeId, ok: anyOk, remind: true, dedupeKey, pending: pending.length, channels: results };
 }

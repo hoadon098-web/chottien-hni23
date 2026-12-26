@@ -17,6 +17,7 @@ import { clearAllowPayloadMatchSelfDeletes } from "./01-cloud-config-core.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { buildCloudDayNode } from "./03-conflict-backup.js";
 import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
+import { rebaseAbsorbedSlots } from "./06b-mgr-slot-merge.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
 import { noteManagerDayCommitted, recordDayCellConflicts } from "./12-conflict-history.js";
 import { dayPushAttemptGenMap, dayPushCommitGenMap, reconcileLocalDayAfterManagerPush, scheduleManagerDayPostCommitCleanups } from "./14-push-manager-day-boot.js";
@@ -58,8 +59,10 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     txCellConflicts = [];
     if ((!remoteNode || typeof remoteNode.payload !== "string") && localEmptyTx) {
       // Ngày đã không còn trên Cloud và máy này cũng trống -> không cần ghi gì.
+      // V27.3: trả về null (không phải bỏ ngang): lần gọi đầu Firebase đưa null khi máy chưa có bản nhớ tạm, bỏ ngang thì không
+      // bao giờ hỏi lại máy chủ và ngày đã xóa trắng vẫn còn trên Cloud. Trả null thì máy chủ kiểm tra, có số sẽ gọi lại.
       emptyNoRemote = true;
-      return;
+      return null;
     }
     if ((pushCtx.allowForceBatch && item.forceOverwrite && !softForceTx) || !remoteNode || typeof remoteNode.payload !== "string") {
       let copyOut = extractDayForCloud(item.localObj);
@@ -106,8 +109,9 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
         mergedDiffersFromLocal = (finalMergedStr !== item.localStr);
         return buildCloudDayNode(finalMergedStr, pushCtx.srvTs, pushCtx.who);
       }
-      const res = mergeDayThreeWay(baseObj, item.localObj, remoteObj, false, -1);
-      txCellConflicts = findDayCellConflicts(baseObj, item.localObj, remoteObj);
+      const mergeBase = rebaseAbsorbedSlots(item.mk, item.dk, baseObj, item.localObj, remoteObj);
+      const res = mergeDayThreeWay(mergeBase, item.localObj, remoteObj, false, -1);
+      txCellConflicts = findDayCellConflicts(mergeBase, item.localObj, remoteObj);
       txConflictRemoteBy = String(remoteNode.updatedBy || "");
       if (pruneInTx && (isExplicitPendingPrune || !hasPostPruneReportDetails(res.merged, prunedAtMs))) {
         res.merged = extractDayForCloud(stripDayHeavyDetails(res.merged).day);
@@ -142,7 +146,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     return;
   }
 
-  if (emptyNoRemote) {
+  if (emptyNoRemote && !(txRes && txRes.committed && txRes.snapshot && txRes.snapshot.val())) {
     delete cloudLastSyncedMap[item.key];
     cloudPendingDirtyKeys.delete(item.key);
     cloudForceOverwriteKeys.delete(item.key);
@@ -161,8 +165,10 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
     if (item.baseStr) {
       try { baseObjForDiff = JSON.parse(item.baseStr); } catch (e) { swallow(e, "14-push-manager-day-boot:161"); }
     }
-    if (wouldLoseLocalDayEdits(baseObjForDiff, item.localObj, lockedRemoteObj, effectivePruneLocked)) {
-      saveCloudConflictBackup(item.mk, item.dk, item.localObj, "Ngày đã bị máy khác KHÓA SỔ trước khi số liệu trên máy này kịp đồng bộ");
+    // V27.3: xét số ĐANG có trên máy, kể cả số vừa gõ thêm trong lúc chờ Cloud trả lời.
+    const liveNow = db[item.mk]?.days?.[item.dk] ? extractDayForCloud(db[item.mk].days[item.dk]) : item.localObj;
+    if (wouldLoseLocalDayEdits(baseObjForDiff, liveNow, lockedRemoteObj, effectivePruneLocked)) {
+      saveCloudConflictBackup(item.mk, item.dk, liveNow, "Ngày đã bị máy khác KHÓA SỔ trước khi số liệu trên máy này kịp đồng bộ");
     }
     const remoteLockedClean = extractDayForCloud(lockedRemoteObj);
     const remoteLockedCleanStr = JSON.stringify(remoteLockedClean);

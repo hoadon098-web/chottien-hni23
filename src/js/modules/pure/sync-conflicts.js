@@ -11,6 +11,14 @@ import { extractStaffSlotSlice, normalizeStaffSlotOwnedFields } from "./sync-slo
 const MONEY_ROWS = [...BM_ROWS, ...DV_ROWS];
 const ROW_LABEL = new Map(MONEY_ROWS.map(r => [r.key, r.label]));
 const SLOTS = 9;
+// V27.3: ô tiền của cả ngày (không thuộc cột NV nào) do Quản lý nhập. "debt." = công nợ sửa tay, null là để tự động.
+/** @type {Map<string, string>} */
+const DAY_MONEY_LABEL = new Map([
+  ["nopN1_ERP", "Tiền nộp N-1 ERP"], ["nopN1_DV", "Tiền nộp N-1 DV 098"],
+  ["nopDay_ERP", "Tiền nộp trong ngày ERP"], ["nopDay_DV", "Tiền nộp trong ngày DV 098"],
+  ["debt.n1_erp", "Công nợ N-1 ERP"], ["debt.n1_dv", "Công nợ N-1 DV 098"],
+  ["debt.n2_erp", "Công nợ N-2 ERP"], ["debt.n2_dv", "Công nợ N-2 DV 098"]
+]);
 
 /** @param {unknown} v @returns {number} */
 const numOf = (v) => {
@@ -21,20 +29,28 @@ const numOf = (v) => {
 // Duyệt mọi ô tiền / ô mệnh giá của 1 ngày đã chuẩn hóa. Mỗi ô có mã ngắn để lưu gọn lên Cloud:
 //   { t: "v", k: <hạng mục>, s: <cột NV> }   ô tiền Bảng I
 //   { t: "d", s: <cột NV>, i: <chỉ số mệnh giá> }  số tờ mệnh giá
+//   { t: "m", k: <trường> }  tiền nộp / công nợ sửa tay của cả ngày
 //   { t: "lock" }  trạng thái khóa sổ
 /** @param {(c: HniDayCell) => void} fn */
 function forEachCell(fn) {
   for (const r of MONEY_ROWS) for (let s = 0; s < SLOTS; s++) fn({ t: "v", k: r.key, s });
   for (let s = 0; s < SLOTS; s++) for (let i = 0; i < DENOMS.length; i++) fn({ t: "d", s, i });
+  for (const k of DAY_MONEY_LABEL.keys()) fn({ t: "m", k });
   fn({ t: "lock" });
 }
 
-/** @param {HniDay} day @param {HniDayCell | null | undefined} c @returns {number} */
+/** @param {HniDay} day @param {HniDayCell | null | undefined} c @returns {number | null} */
 export function readDayCell(day, c) {
   if (!day || !c) return 0;
   if (c.t === "v") return numOf(day.vals?.[c.k]?.[c.s]);
   if (c.t === "d") return numOf(day.staffDenoms?.[c.s]?.[c.i]);
   if (c.t === "lock") return day.locked ? 1 : 0;
+  if (c.t === "m") {
+    if (!c.k.startsWith("debt.")) return numOf(day[c.k]);
+    /** @type {unknown} */
+    const v = day.debtOverride?.[c.k.slice(5)];
+    return (v === null || v === undefined || v === "") ? null : numOf(v);
+  }
   return 0;
 }
 
@@ -43,6 +59,13 @@ export function readDayCell(day, c) {
 export function writeDayCell(day, c, value) {
   if (!day || !c) return false;
   const v = numOf(value);
+  if (c.t === "m") {
+    if (!DAY_MONEY_LABEL.has(c.k)) return false;
+    if (!c.k.startsWith("debt.")) { day[c.k] = clampMoneyInt(v); return true; }
+    if (!day.debtOverride || typeof day.debtOverride !== "object") day.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null };
+    day.debtOverride[c.k.slice(5)] = value === null ? null : clampMoneyInt(v);
+    return true;
+  }
   if (c.t === "v") {
     if (!ROW_LABEL.has(c.k) || !Number.isInteger(c.s) || c.s < 0 || c.s >= SLOTS) return false;
     if (!day.vals || typeof day.vals !== "object") day.vals = {};
@@ -60,8 +83,8 @@ export function writeDayCell(day, c, value) {
   return false;
 }
 
-/** @param {HniDayCell} c @returns {string} */
-const cellKeyOf = (c) => c.t === "v" ? `v:${c.k}:${c.s}` : (c.t === "d" ? `d:${c.s}:${c.i}` : "lock");
+/** @param {HniDayCell | null | undefined} c @returns {string} */
+export const cellKeyOf = (c) => !c ? "" : c.t === "v" ? `v:${c.k}:${c.s}` : (c.t === "d" ? `d:${c.s}:${c.i}` : (c.t === "m" ? `m:${c.k}` : "lock"));
 
 // Các ô khác nhau giữa 2 bản (a → b). slotsOpt: chỉ xét các cột NV này (NV chỉ ghi cột của mình).
 /** @param {unknown} aRaw @param {unknown} bRaw @param {unknown} [slotsOpt] @returns {HniDayCell[]} */
@@ -72,10 +95,9 @@ export function diffDayCells(aRaw, bRaw, slotsOpt) {
   /** @type {HniDayCell[]} */
   const out = [];
   forEachCell(c => {
-    if (only && c.t !== "lock" && !only.has(c.s)) return;
-    if (only && c.t === "lock") return;
+    if (only && (c.t === "lock" || c.t === "m" || !only.has(c.s))) return;
     const from = readDayCell(a, c), to = readDayCell(b, c);
-    if (from !== to) out.push({ ...c, from, to });
+    if (from !== to) out.push(/** @type {HniDayCell} */ ({ ...c, from, to }));
   });
   return out;
 }
@@ -92,9 +114,9 @@ export function findDayCellConflicts(baseRaw, localRaw, remoteRaw, slotsOpt) {
   const out = [];
   forEachCell(c => {
     if (c.t === "lock") return;
-    if (only && !only.has(c.s)) return;
+    if (only && (c.t === "m" || !only.has(c.s))) return;
     const b = readDayCell(base, c), l = readDayCell(local, c), r = readDayCell(remote, c);
-    if (l !== b && r !== b && l !== r) out.push({ ...c, mine: l, cloud: r });
+    if (l !== b && r !== b && l !== r) out.push(/** @type {HniDayCell} */ ({ ...c, mine: l, cloud: r }));
   });
   return out;
 }
@@ -104,6 +126,7 @@ export function findDayCellConflicts(baseRaw, localRaw, remoteRaw, slotsOpt) {
 export function describeDayCell(c, staffNames) {
   if (!c) return "";
   if (c.t === "lock") return "Khóa sổ";
+  if (c.t === "m") return DAY_MONEY_LABEL.get(c.k) || c.k;
   const who = (Array.isArray(staffNames) && staffNames[c.s]) ? String(staffNames[c.s]) : `NV${Number(c.s) + 1}`;
   if (c.t === "v") return `${ROW_LABEL.get(c.k) || c.k} • ${who}`;
   if (c.t === "d") return `Tờ ${Number(DENOMS[c.i] || 0).toLocaleString("vi-VN")} • ${who}`;
@@ -114,6 +137,7 @@ export function describeDayCell(c, staffNames) {
 export function formatDayCellValue(c, v) {
   if (!c) return String(v ?? "");
   if (c.t === "lock") return v ? "Đã khóa" : "Mở";
+  if (c.t === "m" && (v === null || v === undefined)) return "Tự động";
   if (c.t === "d") return `${numOf(v)} tờ`;
   return `${numOf(v).toLocaleString("vi-VN")}đ`;
 }
@@ -128,7 +152,8 @@ export function packDayCells(cells) {
     const o = { t: c.t };
     if (c.t === "v") { o.k = c.k; o.s = c.s; }
     if (c.t === "d") { o.s = c.s; o.i = c.i; }
-    for (const f of /** @type {const} */ (["from", "to", "mine", "cloud"])) if (f in c) o[f] = numOf(c[f]);
+    if (c.t === "m") o.k = c.k;
+    for (const f of /** @type {const} */ (["from", "to", "mine", "cloud"])) if (f in c) o[f] = (c.t === "m" && c[f] === null) ? null : numOf(c[f]);
     return o;
   }));
 }
@@ -144,9 +169,19 @@ export function unpackDayCells(str) {
     if (!c || typeof c !== "object") continue;
     if (c.t === "v" && ROW_LABEL.has(c.k) && Number.isInteger(c.s) && c.s >= 0 && c.s < SLOTS) out.push(c);
     else if (c.t === "d" && Number.isInteger(c.s) && c.s >= 0 && c.s < SLOTS && Number.isInteger(c.i) && c.i >= 0 && c.i < DENOMS.length) out.push(c);
+    else if (c.t === "m" && DAY_MONEY_LABEL.has(c.k)) out.push(c);
     else if (c.t === "lock") out.push(c);
   }
   return out;
+}
+
+/** V27.3: ô tiền có khoản đi kèm (thẻ, CK, CCQ): đổi mỗi con số thì khoản đi kèm vẫn còn, số trong ô không còn khớp danh sách.
+ * @param {HniDay} day @param {HniDayCell} c @returns {boolean} */
+export function hasAttachedItems(day, c) {
+  if (!day || !c || c.t !== "v") return false;
+  if (c.k === "ck_dv") return !!(day.ckClaims?.[c.s] || []).length;
+  if (c.k === "dv098") return (day.bccsCcqItems || []).some(x => x && x.status === "applied" && Number(x.assignedStaffIdx) === c.s);
+  return (day.cardItems || []).some(x => x && x.key === c.k && Number(x.staffIdx) === c.s);
 }
 
 /** @param {HniDayCell | null | undefined} a @param {HniDayCell | null | undefined} b @returns {boolean} */

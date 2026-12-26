@@ -1,6 +1,6 @@
 // V25.6: gộp số 1 ngày cho tin nhắn tự động và lệnh tra cứu Telegram, ra đúng số đang hiện trong app Quản lý. Tách từ 07-cron-eod.js.
 import { unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
-import { BM_ROWS } from "../../src/js/modules/pure/app-constants.js";
+import { BM_ROWS, SHARED_REPORT_TYPES } from "../../src/js/modules/pure/app-constants.js";
 import { getPendingCardClaimState } from "../../src/js/modules/pure/card-claims.js";
 import { applyStaffSlotOverlayToDay } from "../../src/js/modules/pure/sync-slot-projection.js";
 
@@ -38,6 +38,15 @@ export function mergeDayForRestore(rawDay, rawDayStaff, rawDayShared) {
   return mergeShared(mergeCronDaySlots(rawDay, rawDayStaff), rawDayShared);
 }
 
+/** Cùng quy tắc với app Quản lý: khoản đã quyết (đã gán cột / bỏ qua) thì giữ, còn lại lấy bản NV vừa ghi; khoản mới thì thêm. @param {HniCcqItem[] | undefined} own @param {HniCcqItem[]} incoming */
+function mergeCcqItems(own, incoming) {
+  const list = (Array.isArray(own) ? own : []).filter(x => x && x.id);
+  const byId = new Map(incoming.filter(x => x && x.id).map(x => [x.id, x]));
+  const decided = (/** @type {HniCcqItem} */ x) => (x.status === "applied" && Number(x.assignedStaffIdx ?? -1) >= 0) || x.status === "skipped";
+  const have = new Set(list.map(x => x.id));
+  return list.map(x => (decided(x) ? x : byId.get(x.id) || x)).concat([...byId.values()].filter(x => !have.has(x.id)));
+}
+
 // Danh sách thẻ do NV nạp (dayShared) có thể chưa được máy Quản lý gộp vào ngày nên lấy thêm từ đó.
 /** @param {HniDay} dayObj @param {CloudNodeRaw | null} [rawDayShared] */
 function mergeShared(dayObj, rawDayShared) {
@@ -46,9 +55,13 @@ function mergeShared(dayObj, rawDayShared) {
   // V26.0: báo cáo CK DV mới hơn cũng lấy, cùng quy tắc với app (06-schedule-safe-remote-uirefresh.js), cho báo cáo Excel.
   const ck = isNewer && shared ? shared.ckDvReport : null;
   if (ck && (!dayObj.ckDvReport || (Number(ck.uploadedAt) || 0) >= (Number(dayObj.ckDvReport.uploadedAt) || 0))) dayObj.ckDvReport = ck;
-  const card = isNewer && shared && shared.sharedReports ? shared.sharedReports.card : null;
-  const own = dayObj.sharedReports && dayObj.sharedReports.card;
-  if (card && (!own || (Number(card.uploadedAt) || 0) >= (Number(own.uploadedAt) || 0))) dayObj.sharedReports = { ...(dayObj.sharedReports || {}), card };
+  // V27.3: lấy đủ cả 3 loại báo cáo chung (ERP, BCCS2, thẻ) và khoản thu cước, trước đây chỉ lấy thẻ nên file khôi phục bị thiếu.
+  for (const t of SHARED_REPORT_TYPES) {
+    const rep = isNewer && shared && shared.sharedReports ? shared.sharedReports[t] : null;
+    const own = dayObj.sharedReports && dayObj.sharedReports[t];
+    if (rep && (!own || (Number(rep.uploadedAt) || 0) >= (Number(own.uploadedAt) || 0))) dayObj.sharedReports = { ...(dayObj.sharedReports || {}), [t]: rep };
+  }
+  if (isNewer && shared && Array.isArray(shared.bccsCcqItems) && !(rawDayShared && rawDayShared.byManager)) dayObj.bccsCcqItems = mergeCcqItems(dayObj.bccsCcqItems, shared.bccsCcqItems);
   if (shared && Array.isArray(shared.cardPool) && isNewer) {
     const pool = Array.isArray(dayObj.cardPool) ? dayObj.cardPool : [];
     const ids = new Set(pool.map(p => p && p.id));

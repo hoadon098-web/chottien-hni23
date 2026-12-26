@@ -66,7 +66,7 @@ export function sanitizeGatewayPublicConfig(raw) {
     notifyOnDayLock: src.notifyOnDayLock !== false,
     autoCronEod: !!src.autoCronEod,
     eodHourVN: Number.isInteger(hRaw) ? Math.max(0, Math.min(23, hRaw)) : def.eodHourVN,
-    eodMinuteVN: Number.isInteger(mRaw) ? Math.max(0, Math.min(59, mRaw)) : def.eodMinuteVN,
+    eodMinuteVN: Number.isInteger(mRaw) ? Math.max(0, Math.min(hRaw >= 23 ? 45 : 59, mRaw)) : def.eodMinuteVN, // V27.3: lượt gửi cuối trong ngày của Gateway là 23:45
     remindPending: src.remindPending !== false,
     remindHourVN: (src.remindHourVN !== undefined && src.remindHourVN !== null && /** @type {unknown} */ (src.remindHourVN) !== "" && Number.isInteger(rhRaw)) ? Math.max(0, Math.min(23, rhRaw)) : def.remindHourVN,
     remindMinuteVN: (src.remindMinuteVN !== undefined && src.remindMinuteVN !== null && /** @type {unknown} */ (src.remindMinuteVN) !== "" && Number.isInteger(rmRaw)) ? Math.max(0, Math.min(59, rmRaw)) : def.remindMinuteVN,
@@ -88,11 +88,11 @@ export function getGatewayPublicConfig() {
     if (raw) base = sanitizeGatewayPublicConfig(JSON.parse(raw));
   } catch (e) { swallow(e, "09-gateway-notify:101"); }
   if (!base) base = getDefaultGatewayPublicConfig();
-  if (!base.gatewayUrl) {
-    try {
-      const fbCfg = getSavedCloudConfig();
-      if (fbCfg && fbCfg.gatewayUrl) base.gatewayUrl = normalizeGatewayUrl(fbCfg.gatewayUrl);
-    } catch (e) { swallow(e, "09-gateway-notify:107"); }
-  }
+  // V27.3: bản Web có sẵn địa chỉ Gateway thì luôn dùng địa chỉ đó. Địa chỉ trong cấu hình Cloud do Quản lý ghi được, không được phép
+  // chuyển mã đăng nhập của người khác sang máy chủ lạ.
+  try {
+    const fbCfg = getSavedCloudConfig();
+    if (fbCfg && fbCfg.gatewayUrl && (!base.gatewayUrl || fbCfg.requireCloudLogin)) base.gatewayUrl = normalizeGatewayUrl(fbCfg.gatewayUrl) || base.gatewayUrl;
+  } catch (e) { swallow(e, "09-gateway-notify:107"); }
   return base;
 }

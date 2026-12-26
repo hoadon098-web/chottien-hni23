@@ -22,7 +22,12 @@ import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, op
 import { freezeAutoDebtMerge } from "../core/merge-split.js";
 import { queueDayLock } from "../core/queue-day-lock.js";
 import { dropStaleMgrReceipt } from "../core/staff-day-status.js";
+import { STAFF_DAY_CUTOFF_HOUR_VN } from "../core/staff-day-window.js";
 
+/** Ngày đã qua mốc tự khóa sổ (23h giờ VN) chưa. @param {string} mk @param {number} dayN */
+function isPastDayCutoff(mk, dayN) {
+  return getCloudNowMs() >= Date.UTC(Number(mk.slice(0, 4)), Number(mk.slice(5, 7)) - 1, dayN, STAFF_DAY_CUTOFF_HOUR_VN - 7);
+}
 /** @type {{ id: ReturnType<typeof setTimeout> | 0 }} */
 const lockWatch = { id: 0 };
 
@@ -82,6 +87,8 @@ export function toggleDayLock(day, opts) {
     if (!wasLocked) { try { freezeAutoDebtMerge(dNow, calcDay(dayN)); } catch (e) { swallow(e, "04-data-mutations:506"); } }
     const oldReceipt = wasLocked ? "" : dropStaleMgrReceipt(dNow, dayN);
     dNow.locked = !wasLocked;
+    // V27.3: mở khóa ngày đã qua mốc 23h thì ghi luôn mốc tự khóa, để nhịp 20 giây sau không tự khóa lại khi đang sửa.
+    if (wasLocked && !(Number(dNow.autoLocked) > 0) && isPastDayCutoff(targetMk, dayN)) dNow.autoLocked = getCloudNowMs();
     const warnNote = (!wasLocked && (o.preLockWarnCount || 0) > 0) ? ` (bỏ qua ${o.preLockWarnCount} cảnh báo kiểm tra sổ)` : "";
     addDayActivityLog(dayN, wasLocked ? "🔓 Mở khóa chỉnh sửa ngày đã chốt" : `🔒 Khóa sổ ngày${warnNote}`);
     if (oldReceipt) addDayActivityLog(dayN, `📥 Bỏ mốc nhận tiền lúc ${oldReceipt} vì số đã đổi sau khi mở khóa`);

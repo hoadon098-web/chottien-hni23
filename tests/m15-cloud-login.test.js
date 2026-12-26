@@ -50,8 +50,13 @@ test("File cấu hình ở màn hình đăng nhập: đủ email + mật khẩu 
 
 test("File cấu hình trong cửa sổ Cloud: đang đăng nhập tài khoản khác thì đăng xuất trước; NV không được nạp đè", async () => {
   let logins = 0;
-  await kit.stub({ signInFirebaseCloud: async () => { logins++; } }, async () => {
+  await kit.stub({ signInFirebaseCloud: async () => { logins++; }, emitSignal: async () => true, shouldRequireCloudLoginGate: () => false }, async () => {
+    sb.document.body.classList.remove("cloud-gate-locked");
     kit.login("region");
+    // V27.3: còn số chưa gửi mà chọn "Ở lại" thì không đổi tài khoản
+    ev(`cloudPendingDirtyKeys.add("2026-12/day/12")`); kit.answers.confirm.push(false);
+    assert.equal(await sb.applyCloudProfileFromText(file(), "x.json", "modal"), false); assert.ok(ev("cloudUser")); assert.equal(logins, 0);
+    ev(`cloudPendingDirtyKeys.clear()`);
     await sb.applyCloudProfileFromText(file(), "x.json", "modal"); assert.equal(logins, 1); assert.equal(ev("cloudUser"), null);
     assert.match($("cloudProfileDzTitle").textContent, /x\.json/);
     await sb.applyCloudProfileFromText(file({ login: { email: "b@hni23.vn" } }), "x.json"); await sb.applyCloudProfileFromText(file({ login: {} }), "x.json"); assert.equal(logins, 1);

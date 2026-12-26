@@ -28,6 +28,9 @@ import { getCloudNowMs } from "../core/cloud-clock.js";
 import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { isUserCurrentlyTyping } from "../core/active-input.js";
 import { slotOf } from "../pure/day-staff.js";
+import { noteRemoteDayMoneyChange } from "../core/merge-split.js";
+import { isMgrSlotEdited, mergeStaffNodeIntoEditedSlot } from "./06b-mgr-slot-merge.js";
+import { listStaffReleasedCcq, releaseCcqItems } from "../pure/ccq-release.js";
 
 /**
  * @param {string} mk
@@ -90,17 +93,12 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
       }
       continue;
     }
-    const curSlotStr = !isSt ? JSON.stringify(extractStaffSlotSlice(cur, s)) : "";
-    const mgrSlotLocallyTouched = !isSt && !cur.locked && !!baseDayParsed
-      && curSlotStr !== JSON.stringify(extractStaffSlotSlice(baseDayObj, s))
-      && curSlotStr !== prevSlotPayload
+    const mgrSlotLocallyTouched = !isSt && !!baseDayParsed && isMgrSlotEdited(cur, baseDayObj, s, prevSlotPayload)
       && Math.max(1, Math.round(Number(node.updatedAt) || 0)) > (Number(cur.slotMergedAt?.[String(s)]) || 0);
     if (mgrSlotLocallyTouched) {
-      const baseClone = JSON.parse(JSON.stringify(baseDayObj));
-      if (baseClone.slotMergedAt && typeof baseClone.slotMergedAt === "object") delete baseClone.slotMergedAt[String(s)];
-      const ovS = applyStaffSlotOverlayToDay(baseClone, s, node);
+      const ovS = mergeStaffNodeIntoEditedSlot(cur, baseDayObj, s, node);
       if (ovS.applied) {
-        cur = mergeDayThreeWay(baseDayObj, cur, ovS.day, false, -1).merged;
+        cur = ovS.day;
         if (JSON.stringify(extractDayForCloud(cur)) !== localCleanStr) anyApplied = true;
         noteRemoteStaffSlotArrival(mk, dk, s);
         if (ovS.ccqAdjusted) anyCcqAdjusted = true;
@@ -125,12 +123,14 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
     }
   }
   if (!anyApplied) return { changed: false, needsPushBack: false };
+  if (!isSt) cur = releaseCcqFromCachedShared(cur, mk, dk);
   if (!isSt && (readPendingPruneMonths().includes(mk) || (isMonthPendingPruneOrPruned(mk) && !dayHasUnprunedHeavyDetails(localClean)))) {
     cur = extractDayForCloud(stripDayHeavyDetails(cur).day);
   }
   const finalStr = JSON.stringify(cur);
   cur.undoSnapshot = localUndo;
   m.days[dk] = cur;
+  noteRemoteDayMoneyChange(mk, dk, localClean, cur);
   const changed = finalStr !== localCleanStr;
   const syncKey = `${mk}/day/${dk}`;
   const anySlotAdjusted = !!(anyCcqAdjusted || anyCkAdjusted);
@@ -153,6 +153,12 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
     });
   }
   return { changed, needsPushBack };
+}
+/** Phần chung của NV tới trước cột NV: cột vừa gộp xong thì xét lại khoản CCQ NV đã bỏ nhận. @param {HniDay} day @param {string} mk @param {string} dk */
+function releaseCcqFromCachedShared(day, mk, dk) {
+  const sh = cloudRemoteDaySharedCache?.[mk]?.[String(dk)];
+  if (day.locked || !sh || sh.byManager || typeof sh.payload !== "string") return day;
+  try { return releaseCcqItems(day, listStaffReleasedCcq(day, JSON.parse(sh.payload).bccsCcqItems, cloudRemoteDayStaffCache?.[mk]?.[String(dk)] || {})); } catch { return day; }
 }
 /**
  * @param {string} mk
@@ -235,8 +241,9 @@ export function scheduleSafeRemoteUIRefresh() {
  * @param {string | number} dk
  * @param {HniDay} dayObj
  * @param {Set<unknown>} [protectedSlotsOpt]
+ * @param {{ base: HniDay, slots: Set<number> }} [mgrEdit] V27.3: các cột Quản lý đang sửa dở -> gộp từng ô thay vì lấy cả cột NV
  */
-export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsOpt) {
+export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsOpt, mgrEdit) {
   let cur = extractDayForCloud(dayObj);
   let overlaid = false;
   let ccqAdjusted = false;
@@ -247,7 +254,10 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
       if (protectedSlotsOpt && protectedSlotsOpt.has(s)) continue;
       const node = staffMap[String(s)];
       if (!node || typeof node.payload !== "string") continue;
-      const ov = applyStaffSlotOverlayToDay(cur, s, node);
+      const ts = Math.max(1, Math.round(Number(node.updatedAt) || 0));
+      const ov = (mgrEdit && mgrEdit.slots.has(s) && ts > (Number(cur.slotMergedAt?.[String(s)]) || 0))
+        ? mergeStaffNodeIntoEditedSlot(cur, mgrEdit.base, s, node)
+        : applyStaffSlotOverlayToDay(cur, s, node);
       if (ov.applied) {
         cur = ov.day;
         overlaid = true;
@@ -337,12 +347,13 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   if (Array.isArray(norm.bccsCcqItems) && norm.bccsCcqItems.length) {
     const incById = new Map(norm.bccsCcqItems.filter(x => x && x.id).map(x => [x.id, x]));
     const hijackedCcqIds = new Set();
+    const released = (!isSt && !isByMgr) ? listStaffReleasedCcq(day, norm.bccsCcqItems, cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)] || {}) : new Map();
     const outCcq = (day.bccsCcqItems || []).map(x => {
       if (!x || !x.id || !incById.has(x.id)) return x;
       const incIt = incById.get(x.id);
       const prevDecided = ((x.status === "applied" && slotOf(x.assignedStaffIdx) >= 0) || x.status === "skipped");
       const differs = (incIt.status !== x.status || incIt.assignedStaffIdx !== x.assignedStaffIdx);
-      if (!isSt && !isByMgr && prevDecided && differs) {
+      if (!isSt && !isByMgr && prevDecided && differs && !released.has(x.id)) {
         needsPushBack = true;
         hijackedCcqIds.add(x.id);
         return x;
@@ -357,6 +368,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     const stSet = isSt ? new Set((mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : [getActiveStaffSelfEditIdx(mkOpt, Number(dkOpt))].filter(x => x >= 0)) : null;
     nextById.forEach((nIt, id) => {
       const pIt = prevCcqMap.get(id);
+      if (released.has(id)) return; // cột NV đã trừ tiền khoản này rồi
       if (pIt && pIt.status === "applied" && slotOf(pIt.assignedStaffIdx) >= 0 && (nIt.status !== "applied" || nIt.assignedStaffIdx !== pIt.assignedStaffIdx)) {
         const oldS = slotOf(pIt.assignedStaffIdx);
         if (!stSet || stSet.has(oldS)) {

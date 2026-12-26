@@ -146,6 +146,8 @@ export async function saveGatewayAndNotifyConfigFromUI() {
     msgEl.textContent = "✅ Đã lưu cấu hình Gateway & Thông báo trên máy này.";
   }
   showQuickToast("✅ Đã lưu cấu hình Gateway & Thông báo!");
+  const usedGw = getGatewayPublicConfig().gatewayUrl;
+  if (normGw && usedGw !== normGw && msgEl) msgEl.textContent += ` Địa chỉ Gateway giữ theo bản Web đang chạy: ${usedGw}`;
   return true;
 }
 

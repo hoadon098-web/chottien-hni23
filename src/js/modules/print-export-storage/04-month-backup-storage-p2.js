@@ -139,6 +139,7 @@ export function processJsonFileObject(file) {
         autoSwitchToRestoredMonthIfNeeded();
         ensureMonth(); emitSignal("renderTabs"); emitSignal("render");
         fileMonths.forEach(k => markMonthForceOverwriteForCloud(k));
+        emitSignal("monthsRestored", fileMonths);
         try { auditLog("Khôi phục tháng từ file", `${fileMonths.join(", ")} • ${file.name || ""}`); } catch (e) { swallow(e, "04-month-backup-storage:495"); }
         emitSignal("localChanged");
         if (cloudUser) emitSignal("cloudListen");
@@ -155,6 +156,7 @@ export function processJsonFileObject(file) {
       emitSignal("renderTabs");
       emitSignal("render");
       markAllMonthsForceOverwriteForCloud();
+      emitSignal("monthsRestored", fileMonths);
       emitSignal("localChanged");
       if (cloudUser) emitSignal("cloudListen");
       closeImportJsonModal();

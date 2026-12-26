@@ -22,7 +22,7 @@ function isCloudRoleConfirmed() {
 }
 
 function unlockGateIfStillLocked() {
-  if (shouldRequireCloudLoginGate() && document.body.classList.contains("cloud-gate-locked") && !isCloudGateUnlocking) unlockCloudLoginGateSmooth(false);
+  if (shouldRequireCloudLoginGate() && document.body.classList.contains("cloud-gate-locked") && !isCloudGateUnlocking) unlockCloudLoginGateSmooth(true); // V27.3: phiên nhớ sẵn vẫn phải qua mật khẩu mở app
 }
 
 /** Các mốc tự kết nối lại khi chưa hỏi được quyền tài khoản (ms). */

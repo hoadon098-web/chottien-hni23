@@ -44,6 +44,10 @@ export function applyStaffReplacementFromDay(m, idx, fromDay) {
     erpHashes: Array.isArray(old.erpHashes) ? old.erpHashes.slice() : [],
     bccs: String(old.bccs || "").trim()
   };
+  const vnNow = vnDateParts(getCloudNowMs());
+  const todayKey = vnNow.year * 10000 + vnNow.month * 100 + vnNow.day;
+  /** @param {number} dN */
+  const dateKey = (dN) => currentYear * 10000 + currentMonth * 100 + dN;
   /** @type {number[]} */
   const keptDays = [];
   Object.keys(m.days || {}).forEach(dk => {
@@ -51,7 +55,8 @@ export function applyStaffReplacementFromDay(m, idx, fromDay) {
     if (!Number.isInteger(dN) || dN < 1 || dN >= fromN) return;
     const d = m.days[dk];
     if (!d || typeof d !== "object") return;
-    if (!hasStaffDayData(dN, idxN)) return;
+    // V27.3: hẹn đổi người từ một ngày sắp tới thì các ngày từ hôm nay tới trước đó (chưa có số) vẫn là của người cũ.
+    if (!hasStaffDayData(dN, idxN) && dateKey(dN) < todayKey) return;
     if (!d.dayStaffOverrides || typeof d.dayStaffOverrides !== "object" || Array.isArray(d.dayStaffOverrides)) d.dayStaffOverrides = {};
     const cur = d.dayStaffOverrides[String(idxN)];
     if (cur && typeof cur === "object" && String(cur.name || "").trim()) return; // ngày đó đã có NV tạm riêng -> giữ nguyên
@@ -93,6 +98,8 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   const oldName = String(old.name || "").trim();
   const newName = cleanTextCap(String((info && info.name) || "").trim(), 40) || defaultStaffSlotName(idxN);
   emitSignal("undoPoint", `Đổi người STT ${idxN + 1}: ${oldName} → ${newName} (từ ngày ${fromDay})`, null, null);
+  // V27.3: chỉ báo số ngày người cũ đã có số, không đếm các ngày sắp tới được giữ chỗ (xét trước khi ghi tên giữ chỗ).
+  const worked = Object.keys(m.days || {}).filter(dk => hasStaffDayData(+dk, idxN));
   const kept = isRealStaffNameForSwap(oldName, idxN) ? applyStaffReplacementFromDay(m, idxN, fromDay) : [];
   m.staff[idxN].name = newName;
   // Người mới: bỏ mã ERP / User BCCS2 / họ tên đầy đủ của người cũ để báo cáo không gán nhầm.
@@ -109,7 +116,7 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   saveDB([`${getMonthKey()}/meta`, ...kept.map(dN => `${getMonthKey()}/day/${dN}`)]);
   try { auditLog("Đổi người cùng STT", `STT ${idxN + 1}: ${oldName} → ${newName} từ ngày ${fromDay}/${currentMonth} (giữ tên cũ ${kept.length} ngày)`); } catch (e) { swallow(e, "09-staff-slots:93"); }
   emitSignal("renderTabs"); emitSignal("render");
-  return { kept, oldName, newName };
+  return { kept: kept.filter(dN => worked.includes(String(dN))), oldName, newName };
 }
 // lịch sử 1 STT trong tháng: các đoạn ngày liên tiếp (theo ngày có số liệu) cùng 1 người.
 /** @param {HniMonth} m @param {number} idx */

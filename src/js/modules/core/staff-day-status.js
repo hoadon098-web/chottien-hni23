@@ -51,11 +51,11 @@ export function getVisibleStaffIndices(dayNum) {
   return indices;
 }
 
-/** @param {number} dayNum */
-export function getHandoverActiveStaffIndices(dayNum) {
-  const m = ensureMonth();
+/** @param {number} dayNum @param {HniMonthCtx} [ctx] tháng khác tháng đang mở */
+export function getHandoverActiveStaffIndices(dayNum, ctx) {
+  const m = (ctx && ctx.m) || ensureMonth();
   const d = m.days[dayNum];
-  const c = calcDay(dayNum);
+  const c = calcDay(dayNum, ctx);
   const active = [];
   for (let s = 0; s < 9; s++) {
     const bm = Math.round(Number(c.bmCash[s]) || 0);
@@ -74,18 +74,18 @@ export function getStaffConfirmSig(c, slot) {
   return `${Math.round(Number(c.staffChot[slot]) || 0)}|${Math.round(Number(c.staffNop[slot]) || 0)}`;
 }
 
-/** @param {number} dayNum */
-export function getMgrReceiptSig(dayNum) {
+/** @param {number} dayNum @param {HniMonthCtx} [ctx] */
+export function getMgrReceiptSig(dayNum, ctx) {
   const dN = parseStrictIntIndex(dayNum);
   if (!Number.isInteger(dN) || dN < 1 || dN > 31) return "";
-  const c = calcDay(dN);
-  return getHandoverActiveStaffIndices(dN).map(s => `${s}:${getStaffConfirmSig(c, s)}`).join(",");
+  const c = calcDay(dN, ctx);
+  return getHandoverActiveStaffIndices(dN, ctx).map(s => `${s}:${getStaffConfirmSig(c, s)}`).join(",");
 }
 /** V25.1: khóa lại mà số đã khác lúc nhận tiền thì bỏ mốc "đã nhận tiền" cũ, để không báo nhầm là đã nhận đủ số mới.
- * @param {HniDay} d @param {number} dayNum @returns {string} giờ nhận tiền cũ đã bỏ ("" nếu không đổi) */
-export function dropStaleMgrReceipt(d, dayNum) {
+ * @param {HniDay} d @param {number} dayNum @param {HniMonthCtx} [ctx] @returns {string} giờ nhận tiền cũ đã bỏ ("" nếu không đổi) */
+export function dropStaleMgrReceipt(d, dayNum, ctx) {
   const rc = d && d.mgrReceipt;
-  if (!rc || !rc.ts || !rc.sig || rc.sig === getMgrReceiptSig(dayNum)) return "";
+  if (!rc || !rc.ts || !rc.sig || rc.sig === getMgrReceiptSig(dayNum, ctx)) return "";
   d.mgrReceipt = null;
   return rc.time || "trước đó";
 }

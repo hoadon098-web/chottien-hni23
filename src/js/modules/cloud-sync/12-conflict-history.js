@@ -84,7 +84,7 @@ function readDismissedIds() {
   try { const a = JSON.parse(lsGet(CLOUD_CONFLICT_DISMISSED_KEY) || "[]"); return Array.isArray(a) ? a.map(String) : []; } catch { return []; }
 }
 /** @param {CloudConflictRecord} r */
-const conflictKeyOf = (r) => r.id || `${r.mk}_${r.dk}_${r.ts}`;
+export const conflictKeyOf = (r) => r.id || `${r.mk}_${r.dk}_${r.ts}`;
 
 // V27.0: ẩn hẳn 1 bản ghi: nhớ mã đã ẩn, bỏ khỏi máy và xóa trên Cloud. Trước đây bấm ẩn khi danh sách Cloud chưa tải xong
 // (hoặc đang mất mạng) thì bản trên Cloud còn nguyên, mở lại app là hiện lại.

@@ -42,17 +42,20 @@ function hasUnmergedReport(shared, day) {
 
 /**
  * V27.2: dọn phần chung của ngày sau khi khóa. Báo cáo NV nạp đúng lúc khóa (chưa vào ngày) thì báo Quản lý, không xóa trong im lặng.
- * @param {string} storeId @param {string} mk @param {string} dk @param {HniDay} lockedDay
+ * V27.3: dùng cả khi xóa trắng / hoàn tác ngày. seenTs = mốc phần chung máy này đã thấy: báo cáo cũ hơn là do Quản lý chủ động xóa.
+ * @param {string} storeId @param {string} mk @param {string} dk @param {HniDay} lockedDay @param {number} [seenTs]
  */
-async function removeSharedAfterLock(storeId, mk, dk, lockedDay) {
+async function removeSharedAfterLock(storeId, mk, dk, lockedDay, seenTs) {
   const ref = needDb().ref(`stores/${storeId}/months/${mk}/dayShared/${dk}`);
   const node = (await ref.once("value")).val();
   if (!node) return;
   let shared = null;
   try { shared = JSON.parse(node.payload); } catch (e) { swallow(e, "14-push-manager-day-boot:shared"); }
-  const missed = !node.byManager && hasUnmergedReport(shared, lockedDay);
+  const wiping = seenTs !== undefined;
+  const missed = !node.byManager && (!wiping || (Number(node.updatedAt) || 0) > seenTs) && hasUnmergedReport(shared, lockedDay);
   await ref.remove();
-  if (missed) showQuickToast(`⚠️ Ngày ${dk}/${mk.slice(5)}: nhân viên nạp báo cáo đúng lúc khóa sổ nên báo cáo đó chưa vào ngày này. Cần dùng thì mở khóa rồi nạp lại file.`);
+  if (missed && wiping) showQuickToast(`⚠️ Ngày ${dk}/${mk.slice(5)}: nhân viên vừa nạp báo cáo đúng lúc xóa / hoàn tác ngày nên báo cáo đó chưa vào ngày này. Cần dùng thì nạp lại file.`);
+  else if (missed) showQuickToast(`⚠️ Ngày ${dk}/${mk.slice(5)}: nhân viên nạp báo cáo đúng lúc khóa sổ nên báo cáo đó chưa vào ngày này. Cần dùng thì mở khóa rồi nạp lại file.`);
 }
 
 // Sau khi Quản lý ghi xong nhánh days/$dk: ghi nhận ngày cho bản chiếu NV và xếp lịch dọn nhánh NV / dayShared
@@ -79,6 +82,8 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
     if ((softForceTx || mergedEmpty) && !(mergedObjCheck && mergedObjCheck.locked)) {
       // ghi đè mềm / ngày trống: chỉ gỡ ô NV đã gộp; ô NV gửi sau mốc máy này đã thấy được chép sang
       // "Số gửi sau khóa sổ" để Quản lý xem lại, không xóa mất.
+      const seenSharedTs = Math.max(Number(item.localObj.sharedMergedAt) || 0, Number(txPriorRemoteObj?.sharedMergedAt) || 0,
+        Number(cloudRemoteDaySharedCache[item.mk]?.[item.dk]?.updatedAt) || 0);
       if (cloudRemoteDayStaffCache[item.mk]) delete cloudRemoteDayStaffCache[item.mk][item.dk];
       if (cloudRemoteDaySharedCache[item.mk]) delete cloudRemoteDaySharedCache[item.mk][item.dk];
       const fMk = item.mk, fDk = item.dk, fKey = item.key, fStr = finalMergedStr;
@@ -91,7 +96,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
       pushCtx.deferredPostProjCleanups.push(async () => {
         await Promise.all([
           cleanupStaffSlotsAfterLock(pushCtx.storeId, fMk, fDk, mergedObjCheck, seenSlotMergedAt, "Số NV gửi khi Quản lý đang xóa / hoàn tác ngày — chưa vào bảng chính").catch(() => {}),
-          needDb().ref(`stores/${pushCtx.storeId}/months/${fMk}/dayShared/${fDk}`).remove().catch(() => {})
+          removeSharedAfterLock(pushCtx.storeId, fMk, fDk, mergedObjCheck, seenSharedTs).catch(() => {})
         ]);
         if (mergedEmpty) {
           // Chỉ xóa nút ngày khi trên Cloud vẫn đúng là bản trống máy này vừa ghi (chưa ai ghi thêm / khóa).

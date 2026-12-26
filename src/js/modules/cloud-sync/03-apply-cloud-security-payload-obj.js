@@ -69,6 +69,32 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
 }
 
 /**
+ * V27.3: nhận cấu hình bảo mật từ Cloud nhưng giữ mục máy này vừa đổi mà chưa gửi (VD thêm người nộp tiền lúc mất mạng).
+ * Mốc đồng bộ được ghi lại theo từng mục: mục còn chờ gửi giữ mốc là số của Cloud, để lượt đẩy sau thấy khác và gửi tiếp.
+ * @param {string} payload @param {string} secKey
+ * @returns {boolean} true: còn mục của máy này chờ gửi
+ */
+export function applyCloudSecurityKeepingLocalEdits(payload, secKey) {
+  const remote = JSON.parse(payload) || {};
+  /** @returns {Record<string, unknown>} */
+  const build = () => secKey === "security" ? buildCloudSecurityPayloadObj() : buildCloudSecurityPublicPayloadObj();
+  /** @type {Record<string, unknown>} */
+  let base = {};
+  try { base = JSON.parse(cloudLastSyncedMap[secKey] || "{}") || {}; } catch (e) { swallow(e, "03-apply-security:base"); }
+  const local = build();
+  // Máy khác cũng vừa đổi đúng mục đó thì theo Cloud như trước.
+  const kept = isRealStaffAccount() ? [] : Object.keys(local).filter(f => hasOwn(base, f)
+    && JSON.stringify(local[f]) !== JSON.stringify(base[f]) && JSON.stringify(remote[f]) === JSON.stringify(base[f]));
+  const next = { ...remote };
+  kept.forEach(f => { next[f] = local[f]; });
+  applyCloudSecurityPayloadObj(next, secKey);
+  const now = build();
+  kept.forEach(f => { now[f] = hasOwn(remote, f) ? remote[f] : null; });
+  cloudLastSyncedMap[secKey] = kept.length ? JSON.stringify(now) : payload;
+  return kept.length > 0;
+}
+
+/**
  * @param {any} sec
  * @param {string} secKey
  */
