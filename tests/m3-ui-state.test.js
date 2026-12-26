@@ -2287,7 +2287,7 @@ test("M3-BUILD-1: built output embeds M3 fixes and preserves bundle artifacts wh
 
   const outDir = path.dirname(builtHtmlPath);
   // V23.2: mã app nằm ở app-core.js; V25.4: phần ít dùng (bảng người nộp tiền, đặt mật khẩu...) nằm ở các khối tải lười
-  const html = ["index.html", "app-core.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"]
+  const html = ["index.html", "app-core.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"]
     .map((fn) => fs.readFileSync(fn === "index.html" ? builtHtmlPath : path.join(outDir, fn), "utf8")).join("\n");
 
   const curVer = vm.runInContext("APP_VERSION", sb);

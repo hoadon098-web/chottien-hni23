@@ -1,4 +1,4 @@
-// @chunk admin
+// @chunk setup
 // Hộp thoại đặt / đổi / tắt mật khẩu mở file. V25.4: tách khỏi khối chính (app-core.js), chỉ tải khi cần.
 // Phần kiểm tra mật khẩu, khóa màn hình và mở khóa vẫn ở khối chính.
 import { PW_MIN_LEN } from "../pure/app-keys.js";
@@ -8,7 +8,7 @@ import { closePwModal } from "../core/close-modals.js";
 import { generateSecureSalt, getAuthConfig, isDailyPwMode } from "./05-file-password.js";
 import { hashPassword } from "../pure/password-hash.js";
 import { idleTimer } from "../state/app-lock.js";
-import { mustEl } from "../core/dom.js";
+import { focusSoon, mustEl } from "../core/dom.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { resetIdleTimer } from "./05-lock-app-now.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
@@ -35,7 +35,7 @@ export function openPwModalVerified() {
   syncPwDailyUI();
   mustEl("pwModalMsg").textContent = "";
   mustEl("pwModal").classList.add("open");
-  setTimeout(() => mustEl(hasPw ? "pwOldInput" : "pwNewInput").focus(), 50);
+  focusSoon(hasPw ? "pwOldInput" : "pwNewInput");
 }
 
 export function syncPwDailyUI() {

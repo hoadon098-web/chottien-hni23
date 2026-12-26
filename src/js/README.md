@@ -1,7 +1,7 @@
 # Cấu trúc mã nguồn app (src/js)
 
 Từ V18.0 toàn bộ app là **module ES** trong `modules/` (có `import`/`export`, ranh giới do ngôn ngữ chặn).
-`build.py` gom chúng bằng esbuild (`tools/minify/bundle-modules.mjs --chunks-json`, điểm vào `modules/main.js`) thành phần lõi nội tuyến và 3 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, từ V22.3 không nhúng lại trong `index.html`; file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng bản gzip để chạy offline qua `file://`).
+`build.py` gom chúng bằng esbuild (`tools/minify/bundle-modules.mjs --chunks-json`, điểm vào `modules/main.js`) thành phần lõi nội tuyến và 4 khối tải lười (`chunk-reports.js`, `chunk-export.js`, `chunk-admin.js`, `chunk-setup.js`, từ V22.3 không nhúng lại trong `index.html`; file HTML đơn lẻ do nút "Tải bộ file đưa lên Web" xuất ra mới nhúng bản gzip để chạy offline qua `file://`).
 Ngoài thư mục `modules/` chỉ còn 3 script thường:
 
 - `app-version.js` — `const APP_VERSION = "..."` (build, release, CI và tính năng tự cập nhật dò dòng này). Module đọc
@@ -121,8 +121,8 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   `core/audit-log.js`, `core/activity-log.js`, `core/dyn-modal.js`, `core/staff-self-edit.js`, `core/cloud-config.js`; V24.4 thêm các file ở bảng "Lõi dùng chung").
 - **L.** (V24.0) Nhóm nào được import nhóm nào ghi ở `architecture-baseline.json` (mục `groups`). Thêm hướng phụ thuộc mới là CI
   báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu. Từ V24.3 `core/` không import nhóm tính năng nào.
-- **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` ghi
-  `// @chunk reports|export|admin` ở dòng đầu; file không ghi thuộc khối chính.
+- **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` / `chunk-setup.js` ghi
+  `// @chunk reports|export|admin|setup` ở dòng đầu; file không ghi thuộc khối chính.
   V25.4 chuyển thêm các phần ít dùng: `admin` nhận file cấu hình Cloud, bảng Nhân sự, đổi người, Cài đặt đầu tháng, người nộp tiền, Nộp gộp, Kiểm tra 31 ngày,
   đặt / đổi mật khẩu, gỡ trùng lặp; `export` nhận "Tải bộ file đưa lên Web" và logo MB (`core/mb-logo.js` tự điền ảnh); `reports` nhận `report-date.js`, `report-staff-names.js`.
   Hàm ở khối tải lười gọi từ khối chính trả về Promise ở lần đầu: đừng dùng ngay kết quả, xem `renderLazyScreen` trong `render-views/02-render-app.js`.

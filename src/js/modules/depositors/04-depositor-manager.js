@@ -1,4 +1,4 @@
-// @chunk admin
+// @chunk setup
 // Bảng thêm / sửa / xóa người nộp tiền MB. V25.4: tách khỏi khối chính (app-core.js), chỉ tải khi cần.
 import { DEFAULT_HNI23_FULL_ADDR, DEPOSITOR_PRESETS, MAX_CUSTOM_DEPOSITORS, isExactSafeDepositorId } from "../pure/deposit-split.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";

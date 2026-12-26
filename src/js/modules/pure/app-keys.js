@@ -204,7 +204,7 @@ export const CLOUD_VERIFIED_UID_KEY = "hni23_cloud_verified_uid_v1";
 // Bộ nhớ bị xóa khi máy khác sửa/xóa ngày đó, khi đổi phiên đăng nhập và tự hết hạn sau 5 phút để luôn tự lành.
 export const CLOUD_PROJ_CACHE_TTL_MS = 5 * 60 * 1000;
 
-// Bộ file đưa lên web: 11 file nền (index.html, app-core.js, sw.js, manifest.webmanifest, 4 biểu tượng, toroi.b64, hni-fonts.css, html2canvas.min.js) + 3 khối tải lười (chunk-reports.js, chunk-export.js, chunk-admin.js) = 14 file.
+// Bộ file đưa lên web: 11 file nền (index.html, app-core.js, sw.js, manifest.webmanifest, 4 biểu tượng, toroi.b64, hni-fonts.css, html2canvas.min.js) + 4 khối tải lười (chunk-reports.js, chunk-export.js, chunk-admin.js, chunk-setup.js) = 15 file.
 // App cài từ web chính là trang web đó (cùng địa chỉ) → dùng chung Cloud, tự lên bản mới khi web có bản mới.
 export const HNI_PWA_ICON_SPECS = [
   { name: "icon-192.png", size: 192 },
@@ -213,7 +213,7 @@ export const HNI_PWA_ICON_SPECS = [
   { name: "apple-touch-icon.png", size: 180 }
 ];
 
-export const HNI_CHUNK_FILES = ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"];
+export const HNI_CHUNK_FILES = ["chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"];
 
 /** V23.2: phần lõi của app, nạp bằng thẻ #hniCoreScript. */
 export const HNI_CORE_FILE = "app-core.js";

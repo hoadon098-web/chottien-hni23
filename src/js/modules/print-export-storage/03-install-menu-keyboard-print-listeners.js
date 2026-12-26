@@ -73,12 +73,12 @@ export function installMenuKeyboardPrintListeners() {
         ["monthSearchModal", () => closeChunkModal("reports", "closeMonthSearchModal", "monthSearchModal")],
         ["depositorManagerModal", closeDepositorManagerModal],
         ["dayLogModal", closeDayLogModal],
-        ["cloudChangePwModal", () => closeChunkModal("admin", "closeCloudChangePwModal", "cloudChangePwModal")],
+        ["cloudChangePwModal", () => closeChunkModal("setup", "closeCloudChangePwModal", "cloudChangePwModal")],
         ["regionResetPwModal", () => closeChunkModal("admin", "closeRegionDirectResetPwModal", "regionResetPwModal")],
         ["cardPickModal", () => closeChunkModal("reports", "closeCardPickModal", "cardPickModal")],
         ["bankReconcileModal", () => closeChunkModal("reports", "closeBankReconcileModal", "bankReconcileModal")],
         ["cardReconcileModal", () => closeChunkModal("reports", "closeCardReconcileModal", "cardReconcileModal")],
-        ["conflictCenterModal", () => closeChunkModal("admin", "closeConflictCenter", "conflictCenterModal")],
+        ["conflictCenterModal", () => closeChunkModal("setup", "closeConflictCenter", "conflictCenterModal")],
         ["monthStaffReviewModal", snoozeMonthStaffReview],
         ["cloudSyncModal", closeCloudSyncModal]
       ];

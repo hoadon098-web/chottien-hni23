@@ -171,6 +171,16 @@ def _raf_settle(s) -> None:
     s.page.evaluate("""async () => {
       const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       await raf2();
+      // V28.0: số từ Cloud về muộn làm trang vẽ lại; ô mới vẽ chỉ có nhãn đọc màn hình ở khung hình sau. Chờ trang đứng yên 500ms.
+      await new Promise(done => {
+        const app = document.getElementById('app') || document.body;
+        const end = () => { mo.disconnect(); clearTimeout(cap); done(); };
+        let quiet = setTimeout(end, 500);
+        const cap = setTimeout(end, 6000);
+        const mo = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(end, 500); });
+        mo.observe(app, { childList: true, subtree: true });
+      });
+      await raf2();
       const finite = document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().endTime !== Infinity);
       await Promise.race([Promise.all(finite.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 3000))]);
       await raf2();

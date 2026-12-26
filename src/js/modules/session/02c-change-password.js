@@ -1,4 +1,4 @@
-// @chunk admin
+// @chunk setup
 // V24.3: người đang đăng nhập tự đổi mật khẩu Cloud (tách khỏi phần Admin quản lý tài khoản).
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
 import { isStaffProtected } from "../core/staff-protect.js";
@@ -17,7 +17,7 @@ import { MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
 import { aliasLoginBaseName, displayLoginName } from "../pure/login-name.js";
 import { loginAliasPwKey } from "../core/login-alias.js";
 import { clearSessionLoginPwForAlias, refreshOwnLoginAliasAfterPwChange, writeOwnLoginAlias } from "./02-roles-login-session.js";
-import { mustEl } from "../core/dom.js";
+import { focusSoon, mustEl } from "../core/dom.js";
 import { setHtml } from "../core/safe-html.js";
 import { fbAuth, fbDb, needAuthUser, needDb } from "../state/cloud-sync.js";
 import { acctLoginTimeMs, cloudUser, managerPreviewStaffMode, needUser, sessionLoginPwForAlias, setAcctLoginTimeMs, setSessionLoginPwForAlias } from "../state/session.js";
@@ -90,7 +90,7 @@ export function renderCloudChangePwModalInner() {
     </div>`;
   const bd = openV751Modal("cloudChangePwModal", "🔑 Đổi mật khẩu đăng nhập Cloud", bodyHtml, 450, closeCloudChangePwModal);
   if (bd) bd.style.zIndex = "10050";
-  setTimeout(() => { const el = document.getElementById("ccpCurrentPw"); if (el) el.focus(); }, 60);
+  focusSoon("ccpCurrentPw", 60);
 }
 
 export function closeCloudChangePwModal() {

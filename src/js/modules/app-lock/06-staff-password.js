@@ -5,7 +5,7 @@ import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { scheduleHashUpgrade } from "./05-update-auth-buttons.js";
 import { getStaffAuthConfig } from "../core/staff-protect.js";
-import { mustEl } from "../core/dom.js";
+import { focusSoon, mustEl } from "../core/dom.js";
 
 /** @param {string} pw @param {string} salt @param {string} storedHash */
 export function verifyStaffPasswordHash(pw, salt, storedHash) {
@@ -31,5 +31,5 @@ export function openStaffUnlockModal() {
   mustEl("staffUnlockErr").textContent = "";
   mustEl("staffUnlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
   mustEl("staffUnlockModal").classList.add("open");
-  setTimeout(() => mustEl("staffUnlockInput").focus(), 50);
+  focusSoon("staffUnlockInput");
 }

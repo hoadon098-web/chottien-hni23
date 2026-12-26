@@ -41,6 +41,7 @@ HNI_PWA_FILES_ALL = (
     "chunk-reports.js",
     "chunk-export.js",
     "chunk-admin.js",
+    "chunk-setup.js",
 )
 
 
@@ -2142,7 +2143,7 @@ def t2_f21_02(h: HNI23Harness) -> None:
                 s.page.remove_listener("download", on_dl)
             except Exception:
                 pass
-        assert len(downloads) == 14 and set(downloads) == set(HNI_PWA_FILES_ALL), f"Expected exact 14 HNI_PWA_FILES, got {downloads}"
+        assert len(downloads) == 15 and set(downloads) == set(HNI_PWA_FILES_ALL), f"Expected exact 15 HNI_PWA_FILES, got {downloads}"
         html_out = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         # Extract #clearStaffSel innerHTML and #depFormHeading from exported index.html
         m_sel = re.search(r'<select[^>]*id="clearStaffSel"[^>]*>(.*?)</select>', html_out, re.S)

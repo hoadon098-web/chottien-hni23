@@ -1,8 +1,8 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V21.1` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V28.0` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
-> **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ kèm theo ghi chú ở **Mục VII**.
+> **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ. Kiểm tra tự động báo lỗi khi số phiên bản ở đây khác số của app; thay đổi của từng bản nằm trong `release-notes/`.
 
 ---
 
@@ -28,7 +28,7 @@ flowchart LR
 |---|---|---|---|
 | **Nhân viên quầy** (`staff`) | **🌐 Máy chung (mọi cột)** hoặc **📌 Cá nhân — STT 1..9** | Xem & nhập **đúng cột của mình** chỉ trong ngày **Hôm nay, trước 23:00 (giờ Việt Nam)** (khi chưa khóa sổ; từ 23:00 tự khóa sửa và Firebase Rules chặn ghi); nạp file Excel báo cáo; tích nhận `CK DV`, yêu cầu `Lên hộ` thẻ, tích `CCQ`; nhập **Mục II (Bảng kê mệnh giá)**; xác nhận chốt tiền (hệ thống tự gửi thông báo ca qua Telegram/Zalo cho nhóm Quản lý) & in phiếu bàn giao cá nhân. | Không thấy/sửa cột đồng nghiệp; không xem thẻ cấu hình Gateway & bí mật Telegram/Zalo (`notifySecrets`); không sửa tay dòng báo cáo (`ERP`, `Thẻ / QR`, `DV 098`, `CK DV`); tài khoản NV chưa được Admin gắn cột thì chưa nhập được số; các ngày khác (kể cả Hôm qua) và sau 23:00 chỉ xem; không xem Mục III–V, Kiểm tra 31N, Tổng tháng, Nộp gộp, Xóa tháng. |
 | **Quản lý cửa hàng** (`manager`) | Tài khoản Quản lý | Toàn bộ chức năng nghiệp vụ: cài đặt Nhân sự & Đầu tháng; nạp/đối soát báo cáo; bật/tắt khóa `Dòng BC`; duyệt `Lên hộ`, `Trùng CK DV`, **`Số NV gửi sau khi khóa sổ`**; nhận tiền, sửa công nợ N-1/N-2; chia mệnh giá MB, Nộp gộp, In Biên bản bàn giao ca; dùng **`🛡️ Kiểm tra sổ` (Pre-Lock Guard)**, bật/tắt & gửi báo cáo **`✈ Gửi báo cáo`** Telegram/Zalo nhóm Quản lý; **Chuyển sang NV** hoặc **Xem thử NV**; Khóa/Mở ngày; Tìm kiếm `Ctrl + K`; Xuất Excel/JSON & Tạo tờ rơi. | Không tự cấp/thu quyền hay đặt lại mật khẩu tài khoản trong `#regionRolesCard`, không tải bộ 13 file Web PWA, không chạy **Xóa dữ liệu tháng** hoặc khôi phục **Sao lưu Cloud 7 ngày** (các thao tác này thuộc quyền Admin). |
-| **Admin** (`region`) | Quản trị hệ thống | Có **toàn bộ quyền Quản lý** cộng thêm: gắn **⚡ Cloud Gateway Worker** để tạo tài khoản mới & **🔑 Đặt lại MK** trực tiếp không cần mở Firebase Console; phân quyền `Quản lý` / `Nhân viên`; cấp **Mã tạm**, xem **Nhật ký thao tác Cloud**, khôi phục **Sao lưu Cloud 7 ngày**, **Xóa dữ liệu tháng**, xuất file Cấu hình Cloud, xuất bộ 13 file Web PWA & copy Firebase Rules. | Tài khoản cấp cao nhất; quyền `region` chỉ gán trực tiếp trên Firebase Console. |
+| **Admin** (`region`) | Quản trị hệ thống | Có **toàn bộ quyền Quản lý** cộng thêm: gắn **⚡ Cloud Gateway Worker** để tạo tài khoản mới & **🔑 Đặt lại MK** trực tiếp không cần mở Firebase Console; phân quyền `Quản lý` / `Nhân viên`; cấp **Mã tạm**, xem **Nhật ký thao tác Cloud**, khôi phục **Sao lưu Cloud 7 ngày**, **Xóa dữ liệu tháng**, xuất file Cấu hình Cloud, xuất bộ 15 file Web PWA & copy Firebase Rules. | Tài khoản cấp cao nhất; quyền `region` chỉ gán trực tiếp trên Firebase Console. |
 
 ### 2. Quy tắc đăng nhập, lưu trữ IndexedDB & an toàn phiên làm việc
 
@@ -94,12 +94,12 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - Nếu ngày đã bị Quản lý **khóa sổ** hoặc đã quá **23:00 giờ Việt Nam** (Cloud từ chối ghi), dữ liệu bạn xác nhận muộn nhưng chưa kịp đẩy lên sẽ được chuyển vào mục **`Số NV gửi sau khi khóa sổ`** để Quản lý kiểm tra và duyệt cộng vào sổ ngày.
 
 ### Bước 6: In phiếu cá nhân & Kết thúc phiên
-1. Ngay sau khi xác nhận chốt, hộp thoại **In phiếu bàn giao tiền?** sẽ hiện ra. Bấm **`🖨 Có, in phiếu`** (hoặc dùng nút **`🖨 In phiếu`** trên thanh trạng thái).
+1. Từ `V26.5`: xác nhận chốt xong là phiếu **tự mở ngay**, cả khi khớp tiền lẫn khi có chênh lệch. Phiếu này không có dấu X, `Esc` hay bấm ra ngoài cũng không đóng. **Chưa xác nhận chốt thì chưa in được phiếu**; số đổi sau khi chốt thì app mời xác nhận lại. Ngày đã khóa sổ hoặc hết hạn sửa vẫn in lại được bằng nút **`🖨 In phiếu`** trên thanh trạng thái.
 2. Chọn đủ 2 mục bắt buộc có dấu `*`:
    - **`Ca làm việc`**: `☀️ Ca 1 (Sáng / Chiều)` hoặc `🌙 Ca 2 (Chiều / Tối)`.
    - **`Quản lý ca nhận tiền`**: chọn quản lý nhận tiền (hoặc chọn `Nhập tên quản lý khác...`).
    - Có thể kiểm tra/bổ sung **Ghi chú trên phiếu**.
-3. Bấm **`🖨 In Phiếu Chốt Tiền`** (hoặc **`Xuất Excel Phiếu NV (.xls)`** nếu cần gửi file).
+3. Bấm **`🖨 In Phiếu Chốt Tiền`**, hoặc **`Hoàn tất, không in`** nếu máy không có máy in (hoặc **`Xuất Excel Phiếu NV (.xls)`** nếu cần gửi file).
 4. **Kết thúc ca:**
    - Trên **máy chung**: sau khi chốt phải chọn ca và quản lý nhận, rồi in phiếu hoặc bấm **`Hoàn tất, không in`** (hoặc **`🚪 Đổi NV`**) để nhường máy cho đồng nghiệp kế tiếp.
    - Trên **tài khoản cá nhân**: in xong phiếu là hệ thống **tự động đăng xuất Cloud**.
@@ -161,6 +161,15 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - **Khóa sổ ngày & Checklist kiểm tra tự động (`🛡️ Kiểm tra sổ` — Pre-Lock Guard):**
   - Trước khi khóa ngày, bấm **`🛡️ Kiểm tra sổ`** (hoặc bấm trực tiếp **`🔓 Khóa ngày`**): hệ thống tự quét **8 hạng mục** (`1. File ERP & BCCS2`, `2. Đối soát CK DV & Trùng`, `3. Yêu cầu Lên hộ Thẻ`, `4. BCCS2 Chuyển chủ quyền CCQ`, `5. Số NV gửi sau khi khóa sổ`, `6. Trạng thái XN chốt tiền NV`, `7. Chênh lệch tiền mặt chưa duyệt`, `8. Chia mệnh giá MB Mẫu 1111`). Mục 8 báo màu theo số tiền chênh lệch: tới 10.000đ xanh, trên 10.000đ vàng, từ 100.000đ đỏ.
   - Nếu ngày **trống hoàn toàn** (`0 đ` phát sinh), hệ thống **khóa ngay trong 1 lần bấm**. Nếu còn mục cần xử lý, cửa sổ **`Checklist kiểm tra trước khi khóa sổ`** cung cấp nút xử lý nhanh ngay trong hộp thoại (duyệt từng nhân viên **`✓ Duyệt <Tên> (...)`**, **`✓ Duyệt lệch tất cả`**, **`✓ Duyệt Lên hộ`**, **`🧾 Gỡ dòng trùng`**, **`✓ XN thay`**, **`⚡ Chia lại tối ưu`**, **`📥 Bảng Nhận tiền & Duyệt`**), hoặc bấm **`🔓 Mở khóa để duyệt ngay`** nếu ngày đó đã lỡ khóa từ trước; đồng thời ngay trên thẻ từng nhân viên ở **Mục II (Bảng kê mệnh giá)** cũng có nút **`✓ Duyệt lệch`** trực tiếp.
+  - Bảng kiểm tra còn nhắc khi **ngày trước chưa khóa sổ** mà ngày đang khóa (Chủ nhật, lễ) cộng công nợ của ngày đó: nên khóa ngày trước rồi mới khóa ngày này *(V27.5)*.
+- **Nút `⏳ Chờ khóa`** *(V27.0)*: bấm khóa khi máy còn số chưa gửi hoặc đang mất mạng thì app chưa khóa ngay. Cloud nhận đủ số, app mới khóa sổ và gửi báo cáo cuối ngày. Bấm nút lần nữa để bỏ chờ. Áp dụng cho khóa tay, Nhận tiền, khóa hàng loạt và tự khóa sau 23:00.
+- **Sửa Thứ 7 khi Chủ nhật đã khóa sổ** *(V27.5, V28.0)*: công nợ Chủ nhật (và ngày lễ) lấy số của ngày liền trước, nên sửa Thứ 7 là đổi công nợ Chủ nhật.
+  - Thứ 7 **đã khóa**: bấm mở khóa Thứ 7 thì app hỏi rồi mở luôn cả Chủ nhật.
+  - Thứ 7 **đang mở**: sửa số xong, app hiện công nợ Chủ nhật cũ và mới, rồi hỏi **`Mở khóa Ngày …`** hay **`Để sau`**. Sửa nhầm thì chọn **`Để sau`** rồi bấm **`Hoàn tác`**.
+  - Sửa xong nhớ khóa lại từng ngày, Thứ 7 trước, và **in lại giấy nộp Chủ nhật**.
+- **Giấy nộp ngày 01 đầu tháng** *(V27.5)*: khi ngày 01 là ngày nghỉ và còn công nợ cuối tháng trước, app gộp cả tờ tiền của các ngày đó và ghi rõ ngày trên giấy nộp.
+- **Một bên công nợ bị âm** *(V27.4)*: ví dụ chuyển khoản dịch vụ nhiều hơn tiền mặt dịch vụ, app trừ số âm vào phiếu nộp bên kia và ghi dòng giải thích trên phiếu. Công nợ ở Mục IV giữ nguyên từng bên.
+- **Đổi cài đặt đầu tháng khi đã có ngày khóa sổ** *(V27.3)*: nếu làm đổi công nợ của ngày đã khóa, app liệt kê các ngày đó và hỏi trước khi đổi.
 - **Thông báo tự động nhóm Quản lý (Telegram / Zalo):**
   - **Thông báo chốt ca tức thì:** Ngay khi nhân viên bấm **`✅ Xác nhận đã chốt tiền`**, nhóm Quản lý nhận ngay tin nhắn gồm **tên NV, giờ chốt, số phải nộp, tiền thực đếm, chênh lệch kèm lý do lệch và ghi chú nhân viên**.
   - **Tổng kết cuối ngày (`✈ Gửi báo cáo`):** Hệ thống tự động gửi bản tổng kết cuối ngày + toàn bộ ghi chú & lý do lệch của từng nhân viên ngay khi Quản lý **Khóa sổ ngày** (hoặc gửi thủ công qua nút **`✈ Gửi báo cáo`** ở thanh công cụ ngày, hoặc chạy tự động theo **giờ chốt VN** qua Worker Cron kể cả khi không ai mở máy).
@@ -174,6 +183,11 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
   - **`Sao lưu dự phòng (.json)` (`Ctrl + S`)**: tải bản sao lưu toàn bộ dữ liệu các tháng và cấu hình bảo mật (khôi phục qua **`Khôi phục dữ liệu (.json)`** bằng kéo thả). *Từ V15.3: khi đang bật Cloud, chỉ tài khoản **Admin** được khôi phục, vì khôi phục sẽ ghi đè số liệu (kể cả ngày đã khóa sổ) trên mọi máy.*
   - **`Sao lưu theo tháng (.json)`** & **`🧹 Nén tháng cũ`**: tải sao lưu riêng từng tháng, xem dung lượng Cloud đã dùng, và nén các tháng cũ hơn 3 tháng (chỉ stripping dữ liệu báo cáo thô nặng, vẫn giữ nguyên số liệu bảng I, bảng kê mệnh giá và trạng thái khóa ngày).
   - **`Sao lưu xung đột Cloud`**: nếu có bản nhập cục bộ từng bị Cloud từ chối do ngày bị khóa/xóa ở máy khác, có thể tải lại từ mục này.
+- **Báo cáo trên Google Drive** *(V26.0)*: khi Admin đã kết nối, mọi việc chạy trên máy chủ, không cần máy nào đang mở. Mỗi ngày có 1 thư mục, ví dụ `Chot tien HNI23 / 2026-12 / 2026-12-25`:
+  - Từ **23:15**: báo cáo cuối ngày file **Excel**. Sáng hôm sau số ngày hôm trước còn sửa thì file được cập nhật lại.
+  - Từ **05:00**: file dữ liệu `.json` của tháng (nạp lại bằng **Khôi phục dữ liệu (.json)**) và bản sao lưu toàn bộ `.zip`.
+  - **23:00 ngày cuối tháng** *(V27.1)*: thêm 1 file `.json` của cả tháng trong thư mục `Sao luu thang`.
+  - **Dải nhắc khi sửa ngày cũ** *(V26.3)*: sửa số của ngày đã có báo cáo trên Drive thì app hỏi 1 lần **`Cập nhật lên Drive`** hay **`Để sau`**. Quản lý và Admin đều bấm được.
 - **Dọn & Xóa dữ liệu:**
   - **`Gỡ trùng lặp & dọn sạch dữ liệu tháng`**: dọn các bản ghi thừa (ngày lễ trùng, nhật ký trùng, khoản thẻ trùng ID...).
   - **`Xóa dữ liệu 1 ngày / 1 nhân viên`**: xóa trắng 1 ngày hoặc xóa riêng số liệu 1 nhân viên (theo ngày hoặc cả tháng các ngày chưa khóa), hỗ trợ hoàn tác bằng **`Ctrl + Z`**.
@@ -196,7 +210,11 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (Quản lý ph
    - Khi nhân sự quên mật khẩu: ngay tại danh sách tài khoản (`#regionRolesList`), bấm **`🔑 Đặt lại MK`** để nhập hoặc bấm **`🎲 Tạo ngẫu nhiên`** đặt mật khẩu mới cho đúng UID đó (không làm mất quyền, tự đăng xuất phiên cũ và có tùy chọn bắt buộc đổi MK khi đăng nhập lại). Nếu chưa triển khai Worker Gateway, Admin vẫn có thể bấm **`🎲 Mã tạm`** cho tài khoản tên đăng nhập.
 3. **Quản lý quyền & theo dõi online:** Admin theo dõi nhãn **`🟢 Đang online`** và dòng **`🕒 Đăng nhập lần cuối`** (từ V20.1) dưới tên từng tài khoản, đổi cột gắn cố định, bấm **`⎋ Đăng xuất mọi máy`** (hoặc **`⎋ Đăng xuất từ xa`**; từ V15.3 Firebase cũng chặn ngay phiên cũ, kể cả khi app bị chỉnh sửa), hoặc bấm **`Thu quyền`** để chặn truy cập ngay lập tức.
    - Từ `V25.2`: máy của tài khoản đó còn số chưa gửi thì app nhắc trước khi tạm khóa / đăng xuất / cấp mã tạm. Số nhân viên nhập mà chưa gửi được giữ trên máy đó 14 ngày; đăng nhập lại đúng tài khoản thì app hỏi *Đưa lại vào bảng*. Đổi quyền không tự mở khóa tài khoản đang tạm khóa.
-4. **Giám sát, Khôi phục & Pipeline CI/CD:**
+4. **Tự lưu lên Google Drive** *(V26.0)*: mục **Tự lưu lên Google Drive** trong tab **`Cấu hình & Phân quyền`**.
+   - Lần đầu cần cài mã ứng dụng Google cho Gateway (xem `worker/README.md`), rồi bấm **`Kết nối Google Drive`** và chọn tài khoản Google sẽ chứa file.
+   - App chỉ thấy các file do chính nó tạo trên Drive. Dòng trạng thái ghi lần lưu gần nhất hoặc lỗi nếu có; tới 08:00 vẫn lỗi thì có tin nhắn Telegram / Zalo.
+   - **`Lưu ngay lên Drive`**: tạo báo cáo hôm nay, bản sao lưu mới nhất và file các tháng cũ còn thiếu. Ngắt kết nối thì app ngừng lưu, các file đã có trên Drive vẫn còn.
+5. **Giám sát, Khôi phục & Pipeline CI/CD:**
    - **`📜 Nhật ký thao tác`**, **`🗂 Sao lưu Cloud 7 ngày`**, **`Xóa dữ liệu tháng`**.
    - Từ `V25.3`: nhật ký thao tác giữ 12 tháng, dòng cũ hơn tự xóa lúc 04:00 sáng. **`Thu quyền`** xóa luôn tên tra cứu đăng nhập; muốn dùng lại tài khoản thì cấp quyền lại theo UID, không đăng nhập được bằng tên cũ thì bấm **`🎲 Mã tạm`**.
    - **`Tải bộ file đưa lên Web (web + app)`** & **`📋 Copy Rules Firebase`** (bao gồm các nhánh mới `notifySecrets`, `notifyQueue`, `notifySent`).
@@ -249,6 +267,11 @@ Mở **`☁️ Cloud`** → tab **`Cấu hình & Phân quyền`** (Quản lý ph
 10. **Bấm In trên điện thoại (iPhone đã cài app / mở trong Zalo) hoạt động thế nào?** *(cập nhật V19.1)*
    - Từ `V19.1`, khi mở app trên **iPhone đã Thêm vào Màn hình chính** hoặc trong trình duyệt nhúng (**Zalo / Facebook / Messenger**), bấm In sẽ **tự tạo file PDF đúng mẫu** ngay trên máy (bằng thư viện `html2canvas`) rồi mở bảng **Chia sẻ** của điện thoại: chọn **In** (máy in AirPrint cùng Wi-Fi), gửi Zalo hoặc lưu Tệp.
    - Trên trình duyệt di động thường (Chrome / Safari), máy hiện hộp thoại in (hoặc **Lưu dạng PDF**); nếu hộp thoại in không mở được sau ~2 giây, app hiện nút **Tạo PDF để in** (hoặc **Mở bằng Chrome / Safari**).
+11. **Nút khóa ngày hiện `⏳ Chờ khóa` mãi không khóa?** *(V27.0)*
+   - Máy còn số chưa gửi hoặc đang mất mạng. Kiểm tra mạng và nút **`☁️ Cloud`**; Cloud nhận đủ số là app tự khóa. Muốn bỏ chờ thì bấm nút lần nữa.
+12. **Đăng xuất khi còn số chưa gửi thì có mất số không?** *(V27.3)*
+   - App nói rõ số trên máy sẽ bị xóa và tải về một file sao lưu trước. Giữ file này và đưa Admin nạp lại bằng **Khôi phục dữ liệu (.json)** nếu cần. Tốt nhất là chờ nút Cloud báo **Đã đồng bộ** rồi mới đăng xuất.
+
 ---
 
 ## VII. Nhật ký cập nhật Hướng dẫn sử dụng theo phiên bản

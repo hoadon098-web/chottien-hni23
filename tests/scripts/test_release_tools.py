@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -53,6 +54,12 @@ class VersionTests(unittest.TestCase):
 
     def test_cli_check_version_passes_on_repo(self):
         self.assertEqual(rt.main(["check-version"]), 0)
+
+    def test_user_guide_names_current_version(self):
+        version = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', (ROOT / "src/js/app-version.js").read_text(encoding="utf-8")).group(1)
+        guide = (ROOT / "HUONG_DAN_SU_DUNG.md").read_text(encoding="utf-8")
+        self.assertIn(f"**Phiên bản áp dụng hiện tại:** `{version}`", guide,
+                      "Đọc lại HUONG_DAN_SU_DUNG.md, bổ sung thay đổi cách dùng rồi sửa số phiên bản ở đầu file")
 
     def test_cli_check_version_detects_mismatch_and_base_ref_bump(self):
         with tempfile.TemporaryDirectory() as td:

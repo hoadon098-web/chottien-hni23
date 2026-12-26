@@ -40,6 +40,7 @@ HNI_PWA_FILES_ALL = (
     "chunk-reports.js",
     "chunk-export.js",
     "chunk-admin.js",
+    "chunk-setup.js",
 )
 
 
@@ -504,7 +505,7 @@ def t3_14(h: HNI23Harness) -> None:
                 s.page.remove_listener("download", on_dl)
             except Exception:
                 pass
-        assert len(downloads) == 14 and set(downloads) == set(HNI_PWA_FILES_ALL), downloads
+        assert len(downloads) == 15 and set(downloads) == set(HNI_PWA_FILES_ALL), downloads
         exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         assert '"db":{}' in exp_html or '"db": {}' in exp_html
         s.assert_no_runtime_errors()
@@ -928,7 +929,7 @@ def t3_24(h: HNI23Harness) -> None:
 
 
 def t3_25(h: HNI23Harness) -> None:
-    # exportWebNetlifyHTML (14-file Web PWA bundle) + toroi.b64 opens cleanly
+    # exportWebNetlifyHTML (15-file Web PWA bundle) + toroi.b64 opens cleanly
     ns = h.server.create_ns("t3_25")
     _seed_cloud_roles(ns)
     s = h.open_session(mode="cloud_gate", ns=ns)
@@ -953,10 +954,10 @@ def t3_25(h: HNI23Harness) -> None:
                 s.page.remove_listener("download", on_dl)
             except Exception:
                 pass
-        assert len(downloads) == 14 and set(downloads) == set(HNI_PWA_FILES_ALL), (
-            f"Expected exact 14 HNI_PWA_FILES, got {len(downloads)}: {downloads}"
+        assert len(downloads) == 15 and set(downloads) == set(HNI_PWA_FILES_ALL), (
+            f"Expected exact 15 HNI_PWA_FILES, got {len(downloads)}: {downloads}"
         )
-        for asset in ("html2canvas.min.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"):
+        for asset in ("html2canvas.min.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"):
             assert (s.tmp_dir / asset).stat().st_size > 0, f"Empty exported asset {asset}"
         exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         assert ('"db":{}' in exp_html or '"db": {}' in exp_html) and '"requireCloudLogin":true' in exp_html
@@ -1173,7 +1174,7 @@ def get_checks() -> list[CheckTuple]:
         ("T3-22", "F23+F24", "Admin issues temp code & kicks active Staff -> #forceChangePwModal", t3_22),
         ("T3-23", "F22+F23+F24", "Cloud Audit Log search filters & CSV export", t3_23),
         ("T3-24", "F24+F21", "7-day Cloud backup creation & restore", t3_24),
-        ("T3-25", "F25+F24", "Export Web PWA 14-file bundle & launch Toroi overlay", t3_25),
+        ("T3-25", "F25+F24", "Export Web PWA 15-file bundle & launch Toroi overlay", t3_25),
         ("T3-26", "F21", "Prune >3 months strips raw reports while keeping vals/denoms/locked", t3_26),
         ("T3-27", "F18+F23+F25", "Daily DDMM lock + 5-fail rate limit survives reload", t3_27),
         ("T3-28", "F22+F23", "Mobile 375x812 overlay sweep (#btnHdrBack + #lateSubmitChip + #mgrReceiptFab)", t3_28),

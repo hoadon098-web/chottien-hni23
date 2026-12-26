@@ -1,4 +1,4 @@
-// @chunk admin
+// @chunk setup
 // Hộp thoại đặt / đổi mật khẩu Nhân sự. V25.4: tách khỏi khối chính (app-core.js), chỉ tải khi cần.
 // Phần kiểm tra mật khẩu Nhân sự vẫn ở khối chính (06-staff-password.js).
 import { PW_MIN_LEN } from "../pure/app-keys.js";
@@ -11,7 +11,7 @@ import { generateSecureSalt } from "./05-file-password.js";
 import { getStaffAuthConfig } from "../core/staff-protect.js";
 import { hashStaffPassword, saveStaffAuthConfig } from "./06-is-staff-protected.js";
 import { lockCloudSetupPanel } from "../cloud-sync/15-cloud-modal-ui-p2.js";
-import { mustEl } from "../core/dom.js";
+import { focusSoon, mustEl } from "../core/dom.js";
 import { renderCloudSetupLockState } from "../cloud-sync/15-cloud-modal-ui.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { setStaffConfigUnlocked } from "../state/app-lock.js";
@@ -36,7 +36,7 @@ export function openStaffPwModal() {
   mustEl("staffPwHintInput").value = hasPw ? (cfg.hint || "") : "";
   mustEl("staffPwModalMsg").textContent = "";
   mustEl("staffPwModal").classList.add("open");
-  setTimeout(() => mustEl(hasPw ? "staffPwOldInput" : "staffPwNewInput").focus(), 50);
+  focusSoon(hasPw ? "staffPwOldInput" : "staffPwNewInput");
 }
 
 export function saveStaffPassword() {

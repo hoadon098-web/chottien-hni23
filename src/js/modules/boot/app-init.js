@@ -8,6 +8,7 @@ import { installDialogA11y } from "./dialog-a11y.js";
 import { hydrateDbFromIndexedDB, installClientErrorListeners, loadDB } from "../core/01-core-dialogs-state-p2.js";
 import { applyViettelLogos, sanitizeAndValidateDb } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
+import { installLockedDebtWatch } from "../data-mutations/08c-locked-debt-watch.js";
 import { installSecCollapseClickListener } from "../core/sec-collapse.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsRemove, swallow } from "../core/diag.js";
@@ -47,6 +48,7 @@ import { mustEl, evEl } from "../core/dom.js";
 // Các việc chạy lúc nạp trang, theo đúng thứ tự cũ: lõi (01) → hiển thị (02) → đăng nhập/quản trị (03) →
 // in/xuất/lưu trữ (06) → khởi động (08).
 export function runLoadTimeSetup() {
+  installLockedDebtWatch();
   installUiActions();
   applyViettelLogos();
   installClientErrorListeners();

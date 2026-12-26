@@ -1,5 +1,5 @@
 // Gom các module ES của app (src/js/modules/main.js và mọi file nó import) thành một khối script (IIFE) bằng esbuild,
-// hoặc (khi truyền --chunks-json) tách thành phần lõi (core) + 3 khối tải lười (chunk-reports.js, chunk-export.js, chunk-admin.js).
+// hoặc (khi truyền --chunks-json) tách thành phần lõi (core) + 4 khối tải lười (chunk-reports.js, chunk-export.js, chunk-admin.js, chunk-setup.js).
 // In kết quả ra stdout. Dùng bởi build.py và unit test (tests/helpers/main-script.js).
 // Không thu gọn ở bước này: build.py --minify thu gọn cả index.html và các chunk sau.
 import fs from "node:fs";
@@ -14,15 +14,16 @@ const MODS = path.join(ROOT, "src/js/modules");
 const CHUNK_FILENAMES = {
   reports: "chunk-reports.js",
   export: "chunk-export.js",
-  admin: "chunk-admin.js"
+  admin: "chunk-admin.js",
+  setup: "chunk-setup.js"
 };
 
-// V22.1: mỗi file tự khai báo khối tải lười ở dòng đầu: "// @chunk reports|export|admin" (không có = khối chính).
+// V22.1: mỗi file tự khai báo khối tải lười ở dòng đầu: "// @chunk reports|export|admin|setup" (không có = khối chính).
 const chunkCache = new Map();
 function chunkOf(relPath) {
   if (!chunkCache.has(relPath)) {
     let c = null;
-    try { const m = /^\/\/ @chunk (reports|export|admin)\b/.exec(fs.readFileSync(path.join(MODS, relPath), "utf8").slice(0, 64)); if (m) c = m[1]; } catch { c = null; }
+    try { const m = /^\/\/ @chunk (reports|export|admin|setup)\b/.exec(fs.readFileSync(path.join(MODS, relPath), "utf8").slice(0, 64)); if (m) c = m[1]; } catch { c = null; }
     chunkCache.set(relPath, c);
   }
   return chunkCache.get(relPath);
@@ -570,7 +571,7 @@ function analyzeModules(modsDir = MODS, opts = {}) {
   }
 
   // Kiểm tra an toàn lúc build: Core hoặc chunk khác chỉ được import hàm (function) từ chunk, cấm import const/let/class/namespace/default.
-  const byChunk = { reports: [], export: [], admin: [] };
+  const byChunk = { reports: [], export: [], admin: [], setup: [] };
   const coreFiles = [];
   for (const abs of allFiles) {
     const rel = toRel(abs, modsDir);
@@ -729,11 +730,11 @@ async function buildChunksBundle(modsDir = MODS, opts = {}) {
           const rel = toRel(abs, modsDir);
           if (rel.startsWith("../")) return;
           const tc = chunkOf(rel);
-          if (tc === null) return { path: rel, namespace: "chunk-core-dep" };
+          if (tc === null) return { path: String(coreFiles.indexOf(abs)), namespace: "c", pluginData: { rel } }; // esbuild ghi "namespace:path" vào file, để ngắn cho nhẹ
           if (tc !== cname) return { path: rel, namespace: "chunk-cross-shim", pluginData: { abs, targetChunk: tc } };
         });
-        b.onLoad({ filter: /.*/, namespace: "chunk-core-dep" }, (args) => ({
-          contents: `module.exports = globalThis.__hniChunkRuntime.resolve(${JSON.stringify(bridgeKey(args.path))});`,
+        b.onLoad({ filter: /.*/, namespace: "c" }, (args) => ({
+          contents: `module.exports = globalThis.__hniChunkRuntime.resolve(${JSON.stringify(bridgeKey(args.pluginData.rel))});`,
           loader: "js"
         }));
         b.onLoad({ filter: /.*/, namespace: "chunk-cross-shim" }, (args) => ({

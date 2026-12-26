@@ -1,5 +1,5 @@
-// @chunk admin
-// Giao diện Trung tâm Xung đột & Lịch sử sửa ngày (tách từ 12-conflict-history.js vào chunk-admin).
+// @chunk setup
+// Giao diện Trung tâm Xung đột & Lịch sử sửa ngày (tách từ 12-conflict-history.js, nay ở chunk-setup).
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";

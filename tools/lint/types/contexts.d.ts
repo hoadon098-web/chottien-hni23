@@ -105,6 +105,8 @@ interface HniStaffCloseInfo {
 interface HniNotifyOpts {
   eventType?: string; title?: string; text?: string; dedupeKey?: string; force?: boolean; meta?: unknown; storeId?: string;
   sendEodOverride?: boolean | undefined;
+  /** Mở khóa vì số ngày trước đã đổi: bỏ bản chia tờ cũ. */ resplit?: boolean;
+  resplit?: boolean;
 }
 
 /** Dòng lịch sử cộng / trừ nhanh của một ô. */
@@ -391,6 +393,7 @@ interface HniTodoItem { id: string; lv: string; ico: string; title: string; sub:
 /** Cách khóa sổ một ngày. */
 interface HniDayLockOpts {
   skipPreLockGuard?: boolean; preLockWarnCount?: number; reopenPreLockGuard?: boolean; trigger?: string; sendEodOverride?: boolean | undefined;
+  /** Mở khóa vì số ngày trước đã đổi: bỏ bản chia tờ cũ. */ resplit?: boolean;
 }
 
 /** Báo cáo đang mở để nạp (uploadContext). */

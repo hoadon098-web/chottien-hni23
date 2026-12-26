@@ -93,10 +93,12 @@ export function toggleDayLock(day, opts) {
     dNow.locked = !wasLocked;
     // V27.3: mở khóa ngày đã qua mốc 23h thì ghi luôn mốc tự khóa, để nhịp 20 giây sau không tự khóa lại khi đang sửa.
     if (wasLocked && !(Number(dNow.autoLocked) > 0) && isPastDayCutoff(targetMk, dayN)) dNow.autoLocked = getCloudNowMs();
+    if (wasLocked && o.resplit) { dNow.splitBM = null; dNow.splitDV = null; } // V28.0: số ngày trước đã đổi, bản chia tờ cũ không còn khớp
     linked.forEach(j => {
       const dj = mNow.days[j];
       if (!dj || !dj.locked) return;
       dj.locked = false;
+      if (o.resplit) { dj.splitBM = null; dj.splitDV = null; }
       if (!(Number(dj.autoLocked) > 0) && isPastDayCutoff(targetMk, j)) dj.autoLocked = getCloudNowMs();
       addDayActivityLog(j, `🔓 Mở khóa cùng Ngày ${dayN} vì công nợ ngày này lấy số của Ngày ${dayN}`);
     });
@@ -129,7 +131,7 @@ export function toggleDayLock(day, opts) {
       }
     }
     const askPw = () => requireStaffPwForCloud(`Mở khóa chỉnh sửa Ngày ${dayN}/${currentMonth} đã chốt sổ`, () => { if (doToggle()) { try { auditLog("Mở khóa ngày đã chốt sổ", `Ngày ${dayN}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "04-data-mutations:533"); } } });
-    if (!linked.length) { askPw(); return; }
+    if (!linked.length || o.resplit) { askPw(); return; }
     uiConfirm(`⚠️ Ngày ${linked.join(", ")}/${currentMonth} đã khóa sổ và đang cộng công nợ của Ngày ${dayN}.\n\nSửa số Ngày ${dayN} thì công nợ và giấy nộp Ngày ${linked.join(", ")} cũng đổi, nên app sẽ mở khóa cả Ngày ${linked.join(", ")}. Sửa xong hãy khóa lại các ngày này và in lại giấy nộp.\n\nTiếp tục mở khóa?`)
       .then(ok => { if (ok && getMonthKey() === targetMk) askPw(); });
   } else if (!isDaySyncedForLock(targetMk, dayN)) {

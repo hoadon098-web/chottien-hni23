@@ -1,4 +1,4 @@
-// @chunk admin
+// @chunk setup
 // V22.1: tách từ 02-month-day-calc.js để các module không còn vòng phụ thuộc (bỏ cổng core/ports.js).
 // Gồm: runManualDataDedupeAndCleanup
 import { emitSignal } from "../core/signals.js";

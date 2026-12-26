@@ -1,6 +1,6 @@
 // V24.4: hỏi mật khẩu trước thao tác quan trọng (xóa, khôi phục, đổi cấu hình) — mọi nhóm đều dùng.
 import { chkPrefGet } from "./check-pref.js";
-import { mustEl } from "./dom.js";
+import { focusSoon, mustEl } from "./dom.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isRegionManager } from "./manager-guard.js";
 import { resetPwFieldAndEye } from "./pw-field.js";
 import { setHtml } from "./safe-html.js";
@@ -50,7 +50,7 @@ export function requireStaffPwForCloud(actionLabel, onVerified, opts) {
   mustEl("cloudActionPwErr").textContent = "";
   mustEl("cloudActionPwHint").textContent = staffCfg.hint ? ("Gợi ý: " + staffCfg.hint) : "";
   mustEl("cloudActionPwModal").classList.add("open");
-  setTimeout(() => document.getElementById("cloudActionPwInput")?.focus(), 50);
+  focusSoon("cloudActionPwInput");
 }
 
 export function closeCloudActionPwModal() {

@@ -1,5 +1,6 @@
 // @chunk admin
 // V24.3: Admin tạo tài khoản, đặt lại mật khẩu qua Gateway (tách khỏi phần tin báo).
+import { focusSoon } from "../core/dom.js";
 import { blockIfNotRegion } from "../core/manager-guard.js";
 import { resetPwFieldAndEye } from "../core/pw-field.js";
 import { appendHtml, setHtml } from "../core/safe-html.js";
@@ -63,7 +64,7 @@ export function openRegionDirectResetPwModal(uid) {
   if (errEl) errEl.textContent = "";
   const bd = document.getElementById("regionResetPwModal");
   if (bd) bd.classList.add("open");
-  setTimeout(() => { if (pwInp) pwInp.focus(); }, 60);
+  focusSoon("rrResetNewPw", 60);
 }
 
 export function closeRegionDirectResetPwModal() {

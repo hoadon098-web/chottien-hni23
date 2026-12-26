@@ -443,7 +443,7 @@ test("built HTML, SW, and Firebase Rules meet security and PWA hygiene requireme
     assert.ok(htmlBytes < 2600000, `Built index.html should stay within V17.0 bundle budget (< 2.6 MB), got ${htmlBytes}`);
 
     const zlib = require("node:zlib");
-    for (const fn of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+    for (const fn of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"]) {
       const cp = path.join(outDir, fn);
       assert.ok(fs.existsSync(cp) && fs.statSync(cp).size > 0, `Built output missing ${fn}`);
       const short = fn.replace(/^chunk-/, "").replace(/\.js$/, "");
@@ -465,7 +465,7 @@ test("built HTML, SW, and Firebase Rules meet security and PWA hygiene requireme
     const shellMatch = swStr.match(/const\s+SHELL\s*=\s*\[([^\]]*)\]/);
     assert.ok(shellMatch, "sw.js must define SHELL array");
     assert.ok(!shellMatch[1].includes("toroi.b64") && !shellMatch[1].includes("html2canvas.min.js"), "SHELL must not precache toroi.b64 or html2canvas.min.js");
-    for (const fn of ["app-core.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+    for (const fn of ["app-core.js", "chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"]) {
       assert.ok(shellMatch[1].includes(`./${fn}`), `SHELL must precache ./${fn}`);
     }
     assert.ok(swStr.includes("hni-extras-") && swStr.includes("./toroi.b64") && swStr.includes("./html2canvas.min.js"), "sw.js must cache extras on-demand in hni-extras-*");
@@ -1884,10 +1884,10 @@ test("SW bandwidth optimization: persistent EXTRAS_CACHE, no upfront precache, a
 
 test("Defects #1, #2, #4: html2canvas.min.js & split chunks in PWA bundle (with file:// guard & portable strip) and Ca 1 default 16:00", async () => {
   const pwaFiles = Array.from(sb.HNI_PWA_FILES);
-  assert.equal(pwaFiles.length, 14);
+  assert.equal(pwaFiles.length, 15);
   assert.ok(pwaFiles.includes("app-core.js"));
   assert.ok(pwaFiles.includes("html2canvas.min.js"));
-  assert.deepEqual(Array.from(sb.HNI_CHUNK_FILES), ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]);
+  assert.deepEqual(Array.from(sb.HNI_CHUNK_FILES), ["chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"]);
   for (const cf of sb.HNI_CHUNK_FILES) assert.ok(pwaFiles.includes(cf));
 
   const fakeCfg = { apiKey: "AIzaKey", databaseURL: "https://p.firebaseio.com", storeId: "HNI23" };
@@ -1941,12 +1941,12 @@ test("Defects #1, #2, #4: html2canvas.min.js & split chunks in PWA bundle (with 
     sb.exportWebNetlifyHTML();
     await Promise.all(vm.runInContext("__pendingExportPromises", sb));
     assert.ok(fetchedUrls.some(u => u.includes("html2canvas.min.js")), "https:// must fetch ./html2canvas.min.js");
-    for (const cf of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+    for (const cf of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"]) {
       assert.ok(fetchedUrls.some(u => u.includes(cf)), `https:// must fetch ./${cf}`);
     }
     const httpsBundle = vm.runInContext("__savedCalls[__savedCalls.length - 1]", sb);
     assert.ok(Array.from(httpsBundle).includes("html2canvas.min.js"));
-    for (const cf of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js"]) {
+    for (const cf of ["chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"]) {
       assert.ok(Array.from(httpsBundle).includes(cf), `https bundle must include ${cf}`);
     }
   } finally {
@@ -1967,8 +1967,8 @@ test("Defects #1, #2, #4: html2canvas.min.js & split chunks in PWA bundle (with 
   const bodyHtml = readBodyHtml(ROOT);
   assert.match(bodyHtml, /id="inpRemindHour"[^>]*value="16"/);
   assert.match(bodyHtml, /id="inpRemindMinute"[^>]*value="0"/);
-  assert.ok(bodyHtml.includes("13 file"));
-  assert.ok(fs.readFileSync(path.join(ROOT, "src/toroi/host.js"), "utf8").includes("13 file"));
+  assert.ok(bodyHtml.includes("15 file"));
+  assert.ok(fs.readFileSync(path.join(ROOT, "src/toroi/host.js"), "utf8").includes("15 file"));
   assert.equal(sb.getDefaultGatewayPublicConfig().remindMinuteVN, 0);
 
   const portableSlipsSrc = fs.readFileSync(path.join(ROOT, "src/js/modules/print-export-storage/08b-portable-export-slips.js"), "utf8");
@@ -2094,7 +2094,7 @@ test("Defect #3 & pure fixes: vnDateParts, formatSlipPrintStamp, srcset XSS bypa
   }
 });
 
-test("M4 Phase 3.2: bundle-modules.mjs --chunks-json splits core + 3 chunks with live state bindings & safety checks", () => {
+test("M4 Phase 3.2: bundle-modules.mjs --chunks-json splits core + 4 chunks with live state bindings & safety checks", () => {
   const { execFileSync } = require("node:child_process");
   const out = execFileSync(process.execPath, [path.join(ROOT, "tools/minify/bundle-modules.mjs"), "--chunks-json"], {
     cwd: ROOT,
@@ -2103,7 +2103,7 @@ test("M4 Phase 3.2: bundle-modules.mjs --chunks-json splits core + 3 chunks with
   });
   const parsed = JSON.parse(out);
   assert.ok(typeof parsed.core === "string" && parsed.core.length > 500000);
-  assert.deepEqual(Object.keys(parsed.chunks).sort(), ["chunk-admin.js", "chunk-export.js", "chunk-reports.js"]);
+  assert.deepEqual(Object.keys(parsed.chunks).sort(), ["chunk-admin.js", "chunk-export.js", "chunk-reports.js", "chunk-setup.js"]);
   for (const [fn, code] of Object.entries(parsed.chunks)) {
     assert.ok(typeof code === "string" && code.length > 50000, `${fn} should be non-trivial`);
     new vm.Script(code, { filename: fn });
@@ -2154,13 +2154,14 @@ test("M4 Phase 3.2: bundle-modules.mjs --chunks-json splits core + 3 chunks with
   assert.equal(clMod.isChunkLoaded("export"), false);
   assert.equal(clMod.isChunkLoaded("admin"), false);
 
-  // Load all 3 split chunks and verify registration + live core state sharing
+  // Load all 4 split chunks and verify registration + live core state sharing
   for (const [fn, code] of Object.entries(parsed.chunks)) {
     vm.runInContext(code, rtSb, { filename: fn });
   }
   assert.equal(clMod.isChunkLoaded("reports"), true);
   assert.equal(clMod.isChunkLoaded("export"), true);
   assert.equal(clMod.isChunkLoaded("admin"), true);
+  assert.equal(clMod.isChunkLoaded("setup"), true);
   const coreState = rtSb.__hniChunkRuntime.resolve("./state/core.js");
   coreState.setCurrentYear(2028);
   assert.equal(rtSb.HNI.getMonthKey().startsWith("2028-"), true);
@@ -2760,7 +2761,8 @@ test("M4 Defect 3 regression: buildCleanPortableHTMLString removes dynamic recon
   for (const [cid, payload] of [
     ["hni23-chunk-reports", "GZ_REPORTS_KEEP"],
     ["hni23-chunk-export", "GZ_EXPORT_KEEP"],
-    ["hni23-chunk-admin", "GZ_ADMIN_KEEP"]
+    ["hni23-chunk-admin", "GZ_ADMIN_KEEP"],
+    ["hni23-chunk-setup", "GZ_SETUP_KEEP"]
   ]) {
     const sc = makeDomNode("script", cid);
     sc.setAttribute("type", "application/octet-stream");
@@ -2787,7 +2789,7 @@ test("M4 Defect 3 regression: buildCleanPortableHTMLString removes dynamic recon
     ]) {
       assert.equal(outHtml.includes(leaked), false, `Exported HTML must NOT contain ${leaked}`);
     }
-    for (const kept of ["hni23-chunk-reports", "GZ_REPORTS_KEEP", "hni23-chunk-export", "GZ_EXPORT_KEEP", "hni23-chunk-admin", "GZ_ADMIN_KEEP"]) {
+    for (const kept of ["hni23-chunk-reports", "GZ_REPORTS_KEEP", "hni23-chunk-export", "GZ_EXPORT_KEEP", "hni23-chunk-admin", "GZ_ADMIN_KEEP", "hni23-chunk-setup", "GZ_SETUP_KEEP"]) {
       assert.equal(outHtml.includes(kept), true, `Exported HTML must preserve ${kept}`);
     }
     assert.match(outHtml, /<button id="btnConflictCenter"[^>]*\bhidden\b/);

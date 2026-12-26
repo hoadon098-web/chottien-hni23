@@ -4,10 +4,12 @@
 
 **Nhân viên chỉ sửa được số của HÔM NAY, trước 23h (giờ Việt Nam).** Từ 23h ngày hôm nay tự khóa sửa; ngày cũ hơn (kể cả hôm qua) chỉ xem; ngày Quản lý đã khóa sổ không sửa được.
 
-## Có gì mới (V21.2)
+## Có gì mới (tới V28.0)
 
-- Không đổi cách làm hằng ngày: 6 bước cuối ca vẫn như cũ.
-- App chạy ổn định hơn sau khi được sắp xếp lại bên trong. Nếu app báo lỗi lạ, cứ làm tiếp và báo Quản lý: lỗi được tự ghi lại để sửa.
+- **Chốt xong phiếu tự mở:** phải chọn đủ ca và quản lý nhận, rồi bấm **In Phiếu Chốt Tiền** hoặc **Hoàn tất, không in**. Chưa xác nhận chốt thì chưa in được.
+- **Ô số tờ tính được:** gõ `12+5` ra 17 tờ.
+- **Có đơn bán sau khi đã chốt:** app hiện dòng cam *Có số mới sau khi bạn chốt*. Bấm mở sửa lại, kiểm tra rồi chốt lại.
+- **Đăng xuất khi còn số chưa gửi:** app tải về một file sao lưu trước. Nên chờ nút Cloud báo *Đã đồng bộ* rồi mới đăng xuất.
 
 ## 6 bước cuối ca
 
