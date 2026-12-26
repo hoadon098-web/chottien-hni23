@@ -88,6 +88,42 @@ export function removeDepositedFromPool(pool, amt) {
   return pool.map((t, k) => t - (dep[k] || 0));
 }
 
+/**
+ * V27.4: một bên âm (VD khách chuyển khoản dịch vụ nhiều hơn tiền mặt dịch vụ) thì tiền mặt thật chỉ còn phần đã bù trừ:
+ * lấy số âm trừ vào phiếu bên kia. Chỉ đổi số phải nộp trên phiếu, công nợ ERP / DV 098 giữ nguyên.
+ * @param {number} bm @param {number} dv @returns {{ bm: number, dv: number, offset: number }} offset: dương = DV âm trừ vào phiếu ERP, âm = ERP âm trừ vào phiếu DV
+ */
+export function netSplitTargets(bm, dv) {
+  if (bm > 0 && dv < 0) { const k = Math.min(bm, -dv); return { bm: bm - k, dv: dv + k, offset: k }; }
+  if (dv > 0 && bm < 0) { const k = Math.min(dv, -bm); return { bm: bm + k, dv: dv - k, offset: -k }; }
+  return { bm, dv, offset: 0 };
+}
+
+/** Tờ tiền cho phiếu ERP. DV âm đã bù trừ hết thì phiếu DV không còn gì để nộp: mọi tờ vào phiếu ERP.
+ * @param {number[]} pool @param {number} targetBM @param {number} offset @returns {number[]} */
+export function splitPoolForBM(pool, targetBM, offset) {
+  return offset > 0 && targetBM > 0 && Array.isArray(pool) ? pool.map(t => clampDenomQty(t)) : autoSplit(pool, targetBM);
+}
+
+/**
+ * V27.4: Nộp gộp nhiều ngày — cộng tờ tiền và số phải nộp các ngày from..to (đã bớt tiền nộp trước trong ngày), bù trừ bên âm.
+ * @param {(day: number) => HniDayCalc} calcFn @param {number} from @param {number} to
+ * @returns {{ avail: number[], bm: number, dv: number, autoBM: number[] }} autoBM: tờ tiền tự chia cho phiếu ERP
+ */
+export function sumMergeRange(calcFn, from, to) {
+  let avail = Array(9).fill(0), bm = 0, dv = 0, nop = 0;
+  for (let i = Number(from); i <= Math.min(31, Number(to)); i++) {
+    const c = typeof calcFn === "function" ? calcFn(i) : null;
+    if (!c?.meta?.valid) continue;
+    const nopE = c.nopDayERP || 0, nopD = c.nopDayDV || 0;
+    bm += c.tongBM - nopE; dv += c.tongDV - nopD; nop += nopE + nopD;
+    avail = avail.map((x, k) => x + c.totalDenoms[k]);
+  }
+  avail = removeDepositedFromPool(avail, nop);
+  const net = netSplitTargets(bm, dv);
+  return { avail, bm: net.bm, dv: net.dv, autoBM: splitPoolForBM(avail, net.bm, net.offset) };
+}
+
 /** V23.3: ngưỡng báo màu ở mục 8 "Kiểm tra sổ": tới 10.000đ xanh, trên 10.000đ vàng, từ 100.000đ đỏ. */
 export const SPLIT_DIFF_WARN_OVER = 10000;
 export const SPLIT_DIFF_ERR_FROM = 100000;

@@ -99,7 +99,9 @@ test("Nợ BM và nợ DV bù nhau vừa hết: phiếu ngày sau vẫn tính l�
   ev(`{ const m = ensureMonth(); m.days[12].satSubmit = "Không"; m.days[12].vals.erp[0] = 5000000; m.days[12].vals.ck_dv[0] = 5000000; m.days[13].vals.erp[0] = 1000000; saveDB("x"); }`);
   const c = J("calcDay(13)");
   assert.equal(c.n1_erp + c.n1_dv, 0);
-  assert.equal(c.hasCarriedDebt, true); assert.equal(c.splitTargetBM, 6000000); assert.equal(c.totalDebtERP, 6000000);
+  assert.equal(c.hasCarriedDebt, true); assert.equal(c.debtMerged, true); assert.equal(c.totalDebtERP, 6000000);
+  // V27.4: DV âm 5 triệu trừ vào phiếu ERP nên tiền mặt phải nộp còn 1 triệu; công nợ ERP vẫn 6 triệu
+  assert.equal(c.splitTargetBM, 1000000); assert.equal(c.splitTargetDV, 0);
 });
 
 test("Đặt Không nộp cho Thứ bảy chưa có số: vẫn được lưu trên máy và gửi lên Cloud", () => {

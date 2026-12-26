@@ -195,7 +195,7 @@ interface HniDayCalc extends HniDebtSet<number> {
   nopDayERP: number; nopDayDV: number; totalDebtERP: number; totalDebtDV: number;
   splitBM: number[]; splitDV: number[]; remDenoms: number[];
   sumSplitBM: number; sumSplitDV: number; diffSplitBM: number; diffSplitDV: number;
-  splitPool: number[]; splitTargetBM: number; splitTargetDV: number; depositedDenoms: number[]; depositedBeforeAmt: number;
+  splitPool: number[]; splitTargetBM: number; splitTargetDV: number; splitOffset: number; depositedDenoms: number[]; depositedBeforeAmt: number;
   debtMerged: boolean; debtMergeMode: string; debtMergeAuto: boolean; hasCarriedDebt: boolean;
   debtChainDays: number[]; debtChainAll: number[]; debtChainHitsPrevMonth: boolean;
 }

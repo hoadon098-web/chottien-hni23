@@ -1,7 +1,7 @@
 // @chunk admin
 // Màn hình "Nộp gộp tiền nhiều ngày" và "Kiểm tra 31 ngày". V25.4: tách khỏi khối chính (app-core.js), chỉ tải khi cần.
 import { DENOMS } from "../pure/app-constants.js";
-import { autoSplit, getSplitStatusBanner, removeDepositedFromPool } from "../pure/deposit-split.js";
+import { getSplitStatusBanner, sumMergeRange } from "../pure/deposit-split.js";
 import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { clampDenomQty, hasOwn } from "../pure/data-sanitize.js";
@@ -27,21 +27,11 @@ export function renderMergeView() {
   const tRaw = parseStrictIntIndex(m.mergeTo);
   const t = Math.max(f, Math.min(maxDay, Number.isInteger(tRaw) ? tRaw : f));
 
-  let avail = Array(9).fill(0);
-  let targetBM = 0, targetDV = 0, nopDaySum = 0;
-  for (let i = f; i <= t; i++) {
-    const c = calcDay(i);
-    if (!c.meta.valid) continue;
-    targetBM += c.tongBM - (c.nopDayERP || 0);
-    targetDV += c.tongDV - (c.nopDayDV || 0);
-    nopDaySum += (c.nopDayERP || 0) + (c.nopDayDV || 0);
-    for (let k = 0; k < 9; k++) avail[k] += c.totalDenoms[k];
-  }
-  avail = removeDepositedFromPool(avail, nopDaySum);
+  const { avail, bm: targetBM, dv: targetDV, autoBM } = sumMergeRange(calcDay, f, t);
 
   const splitBM = (Array.isArray(m.mergeSplitBM) && m.mergeSplitBM.length === 9)
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitBM?.[i]))
-    : autoSplit(avail, targetBM);
+    : autoBM;
   const splitDV = (Array.isArray(m.mergeSplitDV) && m.mergeSplitDV.length === 9)
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(m.mergeSplitDV?.[i]))
     : avail.map((v, i) => clampDenomQty(v - splitBM[i]));

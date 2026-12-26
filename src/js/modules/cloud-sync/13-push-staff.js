@@ -291,14 +291,14 @@ export function buildStaffSlotCkDvOpt(dayCtx, item) {
       if (p && p.ckDvReport && typeof p.ckDvReport === "object") remoteCkDv = p.ckDvReport;
     } catch (e) { swallow(e, "13-push-staff:350"); }
   }
-  if (!remoteCkDv) {
-    const shNode = cloudRemoteDaySharedCache?.[mk]?.[dk];
-    if (shNode && typeof shNode.payload === "string") {
-      try {
-        const sh = JSON.parse(shNode.payload);
-        if (sh && sh.ckDvReport && typeof sh.ckDvReport === "object") remoteCkDv = sh.ckDvReport;
-      } catch (e) { swallow(e, "13-push-staff:358"); }
-    }
+  // V27.4: NV vừa nạp thêm file CK DV mà chưa có máy Quản lý mở app thì dayPublic còn danh sách cũ, danh sách mới chỉ có ở dayShared.
+  // Trước đây luôn lấy bản dayPublic nên khoản mới NV vừa chọn bị coi là không tồn tại và tự bỏ chọn.
+  const shNode = cloudRemoteDaySharedCache?.[mk]?.[dk];
+  if (shNode && typeof shNode.payload === "string") {
+    try {
+      const shCk = JSON.parse(shNode.payload)?.ckDvReport;
+      if (shCk && typeof shCk === "object" && (!remoteCkDv || (Number(shCk.uploadedAt) || 0) > (Number(remoteCkDv.uploadedAt) || 0))) remoteCkDv = shCk;
+    } catch (e) { swallow(e, "13-push-staff:358"); }
   }
   /** @type {unknown} */
   const bCk = dayCtx.baseObj?.ckDvReport || null;
