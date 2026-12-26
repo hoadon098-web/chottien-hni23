@@ -28,6 +28,7 @@ import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-persist-cloud
 import { applyRemoteMetaNode, ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
 import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode } from "./07-staff-projections.js";
+import { forgetAbsorbedShared, forgetAbsorbedStaffSlot } from "./13b-staff-slot-catchup.js";
 import { applyRemoteDayNode } from "./08-apply-remote-day.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
@@ -57,14 +58,12 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
         const cleanedInfo = cleanedDayKeysOpt ? cleanedDayKeysOpt.get(`${q.mk}/day/${q.dk}`) : undefined;
         let r = { changed: false, needsPushBack: false };
         if (q.kind === "dayStaffSlotRemoved") {
-          if (cloudRemoteDayStaffCache?.[q.mk]?.[String(q.dk)]) delete cloudRemoteDayStaffCache[q.mk][String(q.dk)][String(q.slot)];
-          delete cloudLastSlotSyncedMap[`${q.mk}/dayStaff/${q.dk}/${q.slot}`];
+          forgetAbsorbedStaffSlot(q.mk, String(q.dk), q.slot);
         } else if (q.kind === "dayStaffRemoved") {
           if (cloudRemoteDayStaffCache[q.mk]) delete cloudRemoteDayStaffCache[q.mk][String(q.dk)];
           for (let si = 0; si <= 8; si++) delete cloudLastSlotSyncedMap[`${q.mk}/dayStaff/${q.dk}/${si}`];
         } else if (q.kind === "daySharedRemoved") {
-          if (cloudRemoteDaySharedCache[q.mk]) delete cloudRemoteDaySharedCache[q.mk][String(q.dk)];
-          delete cloudLastSharedSyncedMap[`${q.mk}/dayShared/${q.dk}`];
+          forgetAbsorbedShared(q.mk, String(q.dk));
         } else if (q.kind === "daySlotRemoved") {
           if (cloudRemoteDaySlotProjCache?.[q.mk]?.[String(q.dk)]) delete cloudRemoteDaySlotProjCache[q.mk][String(q.dk)][String(q.slot)];
         } else if (q.kind === "metaRemoved") {

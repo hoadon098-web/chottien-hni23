@@ -1,3 +1,4 @@
+import { forgetAbsorbedStaffSlot } from "./13b-staff-slot-catchup.js";
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
@@ -222,8 +223,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
           cloudQueuedRemoteNodes[`${mk}/dayStaff/${dk}/${s}`] = { kind: "dayStaffSlotRemoved", mk, dk, slot: s };
           return;
         }
-        if (cloudRemoteDayStaffCache?.[mk]?.[String(dk)]) delete cloudRemoteDayStaffCache[mk][String(dk)][String(s)];
-        delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`];
+        forgetAbsorbedStaffSlot(mk, String(dk), s);
         return;
       }
       if (typeof val.payload !== "string" || val.clientId === CLOUD_CLIENT_ID) return;

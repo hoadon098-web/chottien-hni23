@@ -1,3 +1,4 @@
+import { forgetAbsorbedShared } from "./13b-staff-slot-catchup.js";
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cloud-config.js";
@@ -246,8 +247,7 @@ export function handleCloudDaySharedRemoved(mk, snap) {
     cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`] = { kind: "daySharedRemoved", mk, dk };
     return;
   }
-  if (cloudRemoteDaySharedCache[mk]) delete cloudRemoteDaySharedCache[mk][String(dk)];
-  delete cloudLastSharedSyncedMap[`${mk}/dayShared/${dk}`];
+  forgetAbsorbedShared(String(mk), String(dk));
 }
 
 // (C) Nhân viên: nghe metaStaff, dayPublic, dayShared của tháng + nhánh daySlots/$cột của chính mình.

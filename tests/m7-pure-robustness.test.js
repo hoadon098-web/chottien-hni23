@@ -444,6 +444,14 @@ describe("V21.3 Thống kê App Check của Gateway (để biết khi nào bật
     const days = mock.db.gatewayStats.appCheck;
     assert.deepEqual(days["2026-12-20"], { valid: 2, missing: 1, invalid: 1 });
     assert.equal(Object.keys(days).length, 14, "chỉ giữ 14 ngày gần nhất");
+    let reads = 0;
+    const counting = { now: deps.now, fetch: (u, o) => { if (String(u).includes("shallow=true")) reads++; return mock.fetch(u, o); } };
+    await st.recordAppCheckOutcome(env, "valid", counting);
+    assert.equal(reads, 0, "V28.1: đã dọn hôm nay thì không đọc lại danh sách ngày");
+    await st.recordAppCheckOutcome(env, "valid", { ...counting, now: () => now + 86400000 });
+    assert.equal(reads, 1, "sang ngày mới dọn 1 lần");
+    delete days["2026-12-21"];
+    days["2026-12-20"].valid = 2;
     assert.equal(await st.recordAppCheckOutcome({}, "valid", deps), false, "thiếu Service Account thì bỏ qua");
     assert.equal(await st.recordAppCheckOutcome(env, "valid", { fetch: async () => { throw new Error("mạng"); }, now: () => now }), false);
 

@@ -59,6 +59,16 @@ export function isReservedNotifyDedupeKey(key, isStaffCaller) {
 }
 
 /**
+ * Nơi nhận tin trả về cho người gọi. Nhân viên chỉ biết kênh nào gửi được hay lỗi gì: mã nhóm Telegram và địa chỉ Webhook Zalo
+ * là cấu hình của Quản lý (nhánh notifySecrets Nhân viên không đọc được).
+ * @param {unknown} list @param {boolean} isStaffCaller
+ */
+function channelsForCaller(list, isStaffCaller) {
+  const rows = Array.isArray(list) ? list : [];
+  return isStaffCaller ? rows.map((r) => { const { target: _target, key: _key, ...rest } = r || {}; return rest; }) : rows;
+}
+
+/**
  * @param {Request} request
  * @param {WorkerEnv} env
  * @param {WorkerDeps} [deps]
@@ -105,7 +115,7 @@ export async function handleNotify(request, env, deps) {
           deduped: true,
           dedupeKey,
           sentAt: prev.sentAt || null,
-          channels: prev.channels || []
+          channels: channelsForCaller(prev.channels, isStaffCaller)
         }, 200, request, env);
       }
       if (prev && prev.pending === true) {
@@ -243,7 +253,7 @@ export async function handleNotify(request, env, deps) {
     ...(isPartial ? { partial: true } : {}),
     deduped: false,
     dedupeKey: dedupeKey || null,
-    channels: results,
+    channels: channelsForCaller(results, isStaffCaller),
     sentAt: nowIso
   }, anyOk ? 200 : 502, request, env);
 }

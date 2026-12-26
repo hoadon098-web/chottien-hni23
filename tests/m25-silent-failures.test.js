@@ -67,9 +67,11 @@ test("Gửi lại không đè phần dùng chung mà Nhân viên vừa ghi trong
   const d = localDay(5000);
   d.sharedReports = { erp: { type: "erp", ts: 5, text: "báo cáo" } };
   await db.ref(`${BASE}/days/12`).set({ payload: JSON.stringify(sb.extractDayForCloud(d)) });
+  await sb.syncStaffProjectionsForMonthDays("HNI23", MK, null, { 12: d });
+  assert.equal(db.getAt(`${BASE}/dayShared/12/byManager`), true, "ngày này có phần dùng chung");
+  sb.clearCloudProjWriteCache();
   gate.fail = true;
   await sb.syncStaffProjectionsForMonthDays("HNI23", MK, null, { 12: d });
-  assert.ok(db.ops.some((o) => (o.keys || []).includes(`months/${MK}/dayShared/12`)), "ngày này có phần dùng chung");
   await db.ref(`${BASE}/dayShared/12`).set({ payload: "của nhân viên", updatedAt: 9 });
   gate.fail = false;
   assert.equal(await sb.flushProjectionRetries("HNI23"), true);

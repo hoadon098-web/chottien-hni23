@@ -12,6 +12,9 @@ export const APP_CHECK_STATS_KEEP_DAYS = 14;
 export const APP_CHECK_READY_MIN_REQUESTS = 20;
 export const APP_CHECK_READY_MIN_PCT = 99;
 
+/** Ngày gần nhất bản chạy này đã dọn số cũ. */
+let lastCleanupDay = "";
+
 /** @param {number} ms */
 export function vnDateKey(ms) {
   const p = getVietnamDateParts(ms);
@@ -47,7 +50,9 @@ export async function recordAppCheckOutcome(env, outcome, deps) {
         invalid: Math.max(0, Number(c.invalid) || 0) + (outcome === "invalid" ? 1 : 0)
       };
     }, deps);
-    // Dọn ngày cũ hơn 14 ngày (đọc nông chỉ lấy tên ngày, rất nhẹ).
+    // Dọn ngày cũ hơn 14 ngày. V28.1: mỗi bản chạy của Worker chỉ dọn 1 lần mỗi ngày, trước đây yêu cầu nào cũng đọc thêm 1 lượt.
+    if (lastCleanupDay === key) return true;
+    lastCleanupDay = key;
     const all = await rtdbRequest(env, accessToken, APP_CHECK_STATS_PATH, { shallow: true }, deps).catch(() => null);
     const keys = all && typeof all === "object" ? Object.keys(all).sort() : [];
     const drop = keys.slice(0, Math.max(0, keys.length - APP_CHECK_STATS_KEEP_DAYS));

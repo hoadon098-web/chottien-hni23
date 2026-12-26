@@ -55,7 +55,12 @@ export function sanitizeStoreId(raw) {
 export function sanitizeSafeKey(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
-  return s.replace(/[^a-zA-Z0-9_.:-]/g, "_").slice(0, 120);
+  return s.replace(/[^a-zA-Z0-9_:-]/g, "_").slice(0, 120); // dấu chấm bị Firebase cấm trong tên khóa
+}
+
+/** Mã tài khoản Firebase được ghép vào đường dẫn RTDB: chỉ nhận chữ, số, "_", "-" để không trỏ sang nhánh khác. @param {unknown} raw */
+export function isSafeUid(raw) {
+  return /^[A-Za-z0-9_-]{1,128}$/.test(String(raw || ""));
 }
 
 export function isValidEmail(email) {

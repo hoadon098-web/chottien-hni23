@@ -392,6 +392,9 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     assert.equal(mock.tgCalls.length, 1);
     assert.equal(mock.zaloCalls.length, 1);
     assert.equal(mock.zaloCalls[0].headers["X-Webhook-Secret"], "sec_z");
+    // V28.1: Nhân viên không được thấy mã nhóm Telegram và địa chỉ Webhook Zalo
+    assert.deepEqual(j1.channels.map((c) => [c.channel, c.ok]), [["telegram", true], ["zalo_webhook", true]]);
+    assert.doesNotMatch(JSON.stringify(j1), /-100999|zalo\.mock\.local/);
 
     // Gửi lặp cùng dedupeKey -> trả deduped: true và KHÔNG spam lại Telegram/Zalo
     const req2 = new Request("https://gw.example/api/notify", {
@@ -402,6 +405,8 @@ describe("Cloudflare Worker Gateway (V12.5)", () => {
     const res2 = await gw.handleGatewayRequest(req2, env, null, deps);
     const j2 = await res2.json();
     assert.equal(j2.deduped, true);
+    assert.equal(j2.channels.length, 2);
+    assert.doesNotMatch(JSON.stringify(j2), /-100999|zalo\.mock\.local/);
     assert.equal(mock.tgCalls.length, 1);
     assert.equal(mock.zaloCalls.length, 1);
   });
@@ -803,6 +808,13 @@ describe("Worker Gateway — đặt lại mật khẩu (nhánh lỗi & biên)", 
     const rMissing = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", newPassword: "Reset123" }, TOK_REGION), env, null, deps);
     assert.equal(rMissing.status, 400);
     assert.equal((await rMissing.json()).error, "MISSING_TARGET_UID");
+
+    // V28.1: uid có "/" hoặc "?" sẽ trỏ sang nhánh RTDB khác
+    for (const uid of ["../roles/uid_staff", "uid_staff/x", "uid_staff.json?x=", "a#b"]) {
+      const rBad = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", uid, newPassword: "Reset123" }, TOK_REGION), env, null, deps);
+      assert.equal(rBad.status, 400, uid);
+      assert.equal((await rBad.json()).error, "INVALID_TARGET_UID");
+    }
 
     const rUnknown = await gw.handleGatewayRequest(postJson("/api/admin/reset-password", { storeId: "hni23", email: "khongco@hni23.vn", newPassword: "Reset123" }, TOK_REGION), env, null, deps);
     assert.equal(rUnknown.status, 400);

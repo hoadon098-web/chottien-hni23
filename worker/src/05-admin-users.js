@@ -1,6 +1,6 @@
 // Admin tạo tài khoản / đặt lại mật khẩu (+ nhật ký phía máy chủ).
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
-import { getNowMs, isValidEmail, jsonResponse, MIN_PASSWORD_LEN } from "./01-config-http.js";
+import { isSafeUid, getNowMs, isValidEmail, jsonResponse, MIN_PASSWORD_LEN } from "./01-config-http.js";
 import { extractRoleString, idkitRequest, rtdbRequest } from "./02-google-auth-rtdb.js";
 import { ADMIN_ROLES, verifyGatewayCaller } from "./03-caller-auth.js";
 
@@ -197,6 +197,10 @@ export async function handleResetPassword(request, env, deps) {
   }
   if (!targetUid) {
     return jsonResponse({ ok: false, error: "MISSING_TARGET_UID", message: "Cần truyền uid hoặc email của tài khoản cần đặt lại mật khẩu." }, 400, request, env);
+  }
+
+  if (!isSafeUid(targetUid)) {
+    return jsonResponse({ ok: false, error: "INVALID_TARGET_UID", message: "Mã tài khoản không hợp lệ." }, 400, request, env);
   }
 
   const [targetRole, targetNameVal] = await Promise.all([

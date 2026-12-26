@@ -4,9 +4,10 @@
 /**
  * Các khoản ngày đang ghi NV đã nhận, nhưng chính NV đó đã bỏ: cột NV mới nhất (đã gộp vào ngày, Quản lý chưa sửa lại) không còn khoản này.
  * @param {HniDay} day @param {HniCcqItem[]} sharedItems danh sách khoản trong phần chung NV gửi @param {Record<string, { payload?: string, updatedAt?: number }>} slotNodes
+ * @param {boolean} [beforeMerge] V28.1: xét trước khi gộp cột NV (bản cột mới hơn mốc trong ngày cũng tính)
  * @returns {Map<string, HniCcqItem>} mã khoản -> bản mới của khoản
  */
-export function listStaffReleasedCcq(day, sharedItems, slotNodes) {
+export function listStaffReleasedCcq(day, sharedItems, slotNodes, beforeMerge) {
   /** @type {Map<string, HniCcqItem>} */
   const out = new Map();
   if (!day || !Array.isArray(day.bccsCcqItems) || !Array.isArray(sharedItems)) return out;
@@ -17,7 +18,9 @@ export function listStaffReleasedCcq(day, sharedItems, slotNodes) {
     const inc = incById.get(x.id);
     if (!inc || (inc.status === "applied" && Number(inc.assignedStaffIdx) === s)) return;
     const node = slotNodes ? slotNodes[String(s)] : null;
-    if (!node || typeof node.payload !== "string" || Number(day.slotMergedAt?.[String(s)]) !== Math.round(Number(node.updatedAt) || 0)) return;
+    if (!node || typeof node.payload !== "string") return;
+    const nodeTs = Math.round(Number(node.updatedAt) || 0), mergedTs = Number(day.slotMergedAt?.[String(s)]) || 0;
+    if (beforeMerge ? nodeTs < mergedTs : nodeTs !== mergedTs) return;
     /** @type {{ ccqApplied?: HniCcqItem[] } | null} */
     let slice = null;
     try { slice = JSON.parse(node.payload); } catch { return; }
@@ -31,4 +34,23 @@ export function listStaffReleasedCcq(day, sharedItems, slotNodes) {
 export function releaseCcqItems(day, released) {
   if (!released || !released.size || !day || !Array.isArray(day.bccsCcqItems)) return day;
   return { ...day, bccsCcqItems: day.bccsCcqItems.map(x => (x && released.has(x.id)) ? JSON.parse(JSON.stringify(released.get(x.id))) : x) };
+}
+
+/**
+ * V28.1: khoản chính NV này vừa nhận hoặc vừa bỏ mà CHƯA gửi lên. Tin phần chung của máy khác còn ghi trạng thái cũ thì giữ lựa chọn của máy này,
+ * không thì hai NV nhận hai khoản khác nhau cùng lúc là người gửi sau bị bỏ khoản và trừ mất tiền.
+ * @param {HniCcqItem} mine @param {HniCcqItem} incoming @param {HniCcqItem | undefined} synced bản Cloud đã biết gần nhất @param {Set<number>} mySlots
+ * @returns {boolean}
+ */
+export function isUnsentOwnCcqChoice(mine, incoming, synced, mySlots) {
+  if (!mine || !incoming || !synced || !(mySlots instanceof Set)) return false;
+  /** @param {HniCcqItem} x */
+  const isMine = (x) => x.status === "applied" && mySlots.has(Number(x.assignedStaffIdx));
+  if (isMine(mine)) return !isMine(synced) && incoming.status !== "applied" && incoming.status !== "skipped";
+  return isMine(synced) && mine.status !== "applied" && isMine(incoming);
+}
+
+/** Danh sách khoản CCQ theo mã trong bản ngày đã đồng bộ gần nhất. @param {string | undefined} dayStr @returns {Map<string, HniCcqItem>} */
+export function syncedCcqById(dayStr) {
+  try { return new Map((JSON.parse(dayStr || "{}").bccsCcqItems || []).map((/** @type {HniCcqItem} */ x) => [x.id, x])); } catch { return new Map(); }
 }
