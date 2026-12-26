@@ -87,7 +87,8 @@ test("Đổi mặc định Thứ bảy nộp tiền: ngày Thứ bảy đã khó
 test("Hẹn đổi người từ ngày 20: các ngày từ hôm nay tới 19 vẫn là người cũ dù chưa có số", async () => {
   openMonth();
   ev(`{ const m = ensureMonth(); m.staff[2] = { name: "An", fullName: "An", erpCode: "700999", bccs: "an1" }; m.days[10].vals.erp[2] = 1000; saveDB("x"); }`);
-  await kit.stub({ getCloudNowMs: () => Date.UTC(2026, 11, 12, 3) }, () => sb.performStaffSwap(sb.ensureMonth(), 2, 20, { name: "NV3" }));
+  const res = await kit.stub({ getCloudNowMs: () => Date.UTC(2026, 11, 12, 3) }, () => sb.performStaffSwap(sb.ensureMonth(), 2, 20, { name: "NV3" }));
+  assert.deepEqual([...res.kept], [10], "chỉ báo số ngày người cũ đã có số");
   const name = (d) => ev(`getEffectiveStaffForDay(ensureMonth(), ${d}, 2).name`);
   assert.equal(name(10), "An"); assert.equal(name(12), "An"); assert.equal(name(19), "An"); assert.equal(name(20), "NV3");
   assert.equal(ev("ensureMonth().staff[2].erpCode"), "", "mã của người cũ không dính sang người mới");

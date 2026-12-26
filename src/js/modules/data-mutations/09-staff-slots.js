@@ -98,6 +98,8 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   const oldName = String(old.name || "").trim();
   const newName = cleanTextCap(String((info && info.name) || "").trim(), 40) || defaultStaffSlotName(idxN);
   emitSignal("undoPoint", `Đổi người STT ${idxN + 1}: ${oldName} → ${newName} (từ ngày ${fromDay})`, null, null);
+  // V27.3: chỉ báo số ngày người cũ đã có số, không đếm các ngày sắp tới được giữ chỗ (xét trước khi ghi tên giữ chỗ).
+  const worked = Object.keys(m.days || {}).filter(dk => hasStaffDayData(+dk, idxN));
   const kept = isRealStaffNameForSwap(oldName, idxN) ? applyStaffReplacementFromDay(m, idxN, fromDay) : [];
   m.staff[idxN].name = newName;
   // Người mới: bỏ mã ERP / User BCCS2 / họ tên đầy đủ của người cũ để báo cáo không gán nhầm.
@@ -114,7 +116,7 @@ export function performStaffSwap(m, idxN, fromDay, info) {
   saveDB([`${getMonthKey()}/meta`, ...kept.map(dN => `${getMonthKey()}/day/${dN}`)]);
   try { auditLog("Đổi người cùng STT", `STT ${idxN + 1}: ${oldName} → ${newName} từ ngày ${fromDay}/${currentMonth} (giữ tên cũ ${kept.length} ngày)`); } catch (e) { swallow(e, "09-staff-slots:93"); }
   emitSignal("renderTabs"); emitSignal("render");
-  return { kept, oldName, newName };
+  return { kept: kept.filter(dN => worked.includes(String(dN))), oldName, newName };
 }
 // lịch sử 1 STT trong tháng: các đoạn ngày liên tiếp (theo ngày có số liệu) cùng 1 người.
 /** @param {HniMonth} m @param {number} idx */

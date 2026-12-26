@@ -127,7 +127,7 @@ async function changeOwnPassword(newPw, oldPw) {
   let wrote = false;
   if (base) {
     try { wrote = await writeOwnLoginAlias(base, newPw, []); }
-    catch (e) { throw new Error(`chưa lưu được tên đăng nhập cho mật khẩu mới nên mật khẩu CHƯA đổi (${(e && e.message) || e}). Kiểm tra mạng rồi thử lại.`); }
+    catch (e) { throw new Error(`chưa lưu được tên đăng nhập nên mật khẩu CHƯA đổi (${(e && e.message) || e}). Kiểm tra mạng rồi thử lại.`); }
   }
   try {
     await u.updatePassword(newPw);
@@ -270,7 +270,7 @@ export async function submitForceChangePw() {
     try { await changeOwnPassword(a, oldPw); } catch (e) {
       // V27.3: Firebase chỉ cho đổi mật khẩu khi vừa đăng nhập. Để lâu / mở lại trang thì xác nhận bằng mật khẩu tạm rồi đổi tiếp.
       if (String(e && e.code) !== "auth/requires-recent-login") throw e;
-      if (!oldPw) { askTempPw(); err.textContent = "Bạn đăng nhập đã lâu: nhập mật khẩu tạm đang dùng rồi bấm Lưu lại."; return; }
+      if (!oldPw) { askTempPw(); err.textContent = "Đăng nhập đã lâu: nhập mật khẩu tạm rồi bấm Lưu lại."; return; }
       await needAuthUser().reauthenticateWithCredential(needSdk().auth.EmailAuthProvider.credential(needAuthUser().email || "", oldPw));
       await changeOwnPassword(a, oldPw);
     }
