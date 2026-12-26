@@ -11,6 +11,7 @@ import { createEmptyDay } from "../pure/data-sanitize.js";
 import { buildDayNoteSummary } from "../pure/day-note-summary.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { fmt, fmtSigned, formatStaffNoteLine } from "../pure/format-vn.js";
+import { sha256Hex } from "../pure/password-hash.js";
 import { getMgrReceiptStatus } from "../core/staff-day-status.js";
 import { currentMonth, currentYear } from "../state/core.js";
 
@@ -23,8 +24,9 @@ export function maybeTriggerAutoEodOnLock(dayNum, opts) {
   const shouldSend = (o.sendEodOverride === true) || (cfg.notifyEnabled && cfg.notifyOnDayLock);
   if (!shouldSend) return;
   const mk = getMonthKey();
-  const dedupeKey = sanitizeNotifySafeKey(`eod_lock_${mk}_d${dayNum}`);
   const text = buildEndOfDayReportNotificationText(dayNum, { includeEmptyNoteLine: true });
+  // V27.3: khóa kèm dấu nội dung: mở khóa sửa số rồi khóa lại thì báo cáo mới được gửi, khóa lại mà số y nguyên thì không gửi trùng.
+  const dedupeKey = sanitizeNotifySafeKey(`eod_lock_${mk}_d${dayNum}_${sha256Hex(text).slice(0, 12)}`);
   dispatchHniNotification({
     eventType: "eod_report",
     title: `Tổng kết cuối ngày ${dayNum}`,
@@ -32,7 +34,9 @@ export function maybeTriggerAutoEodOnLock(dayNum, opts) {
     dedupeKey,
     force: o.sendEodOverride === true
   }).then(res => {
-    if (res && res.ok && !res.deduped) showQuickToast("✈ Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
+    if (res && res.ok && res.partial) warnEodNotSent(dayNum, "mới tới được một số nơi nhận, kiểm tra lại cài đặt Telegram / Zalo");
+    else if (res && res.ok && res.deduped) showQuickToast(`ℹ️ Báo cáo ngày ${dayNum} đã gửi trước đó, số không đổi nên không gửi lại`);
+    else if (res && res.ok) showQuickToast("✈ Đã tự gửi Báo cáo cuối ngày qua Telegram / Zalo!");
     else if (res && !res.ok && res.skipped !== "NO_CLOUD") warnEodNotSent(dayNum, res.message || res.error);
   }).catch(e => warnEodNotSent(dayNum, e && e.message));
 }

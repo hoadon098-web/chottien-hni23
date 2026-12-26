@@ -36,6 +36,7 @@ interface HniStaffConfirm {
 interface HniMgrReceipt { ts: number; time: string; who: string; sig: string; [k: string]: any }
 
 /** Khoản nộp ngân hàng đã nạp để đối chiếu (month.bankDeps.items). */
+interface HniBankDeps { items: HniBankDep[]; cov: Record<string, number>; files?: string[]; at?: number }
 interface HniBankDep { a: "bm" | "dv"; d: number; t: string; ref: string; amt: number; n?: 1; crm?: 1; desc?: string }
 
 /** Dòng giao dịch ngân hàng của báo cáo chuyển khoản (ckDvReport). */
@@ -213,6 +214,7 @@ interface HniDepositor {
 type HniDayCell =
   | { t: "v"; k: string; s: number; from?: number; to?: number; mine?: number; cloud?: number }
   | { t: "d"; s: number; i: number; from?: number; to?: number; mine?: number; cloud?: number }
+  | { t: "m"; k: string; from?: number | null; to?: number | null; mine?: number | null; cloud?: number | null }
   | { t: "lock"; from?: number; to?: number; mine?: number; cloud?: number };
 
 /** Khoản thẻ đang chờ quản lý duyệt chuyển (getPendingCardClaimState). */

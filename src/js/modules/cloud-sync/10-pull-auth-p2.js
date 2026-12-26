@@ -18,7 +18,7 @@ import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
-import { cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, fbDb, setCloudApplyingRemote, setCloudLastSyncedMap, setCloudLastSyncTimeStr, setCloudPermissionBlocked } from "../state/cloud-sync.js";
+import { cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPermissionBlocked } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { auditLog } from "../core/audit-log.js";
@@ -28,14 +28,14 @@ import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMon
 import { setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { addPendingDirtyMetaMonth, clearCloudDayCaches, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
-import { applyCloudSecurityPayloadObj } from "./03-apply-cloud-security-payload-obj.js";
-import { clearPersistedCloudBaseMap, persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
+import { applyCloudSecurityKeepingLocalEdits } from "./03-apply-cloud-security-payload-obj.js";
+import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
 import { applyRemoteMonthObject } from "./08-apply-remote-day.js";
 import { attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
 import { pushAllLocalToCloud, readCloudStoreBranches } from "./10-pull-auth.js";
-import { clearCloudMonthStateLocal } from "./13-push-staff.js";
+import { applyRemoteDayRemoval, clearCloudMonthStateLocal } from "./13-push-staff.js";
 import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 
@@ -53,8 +53,7 @@ export function applyCloudBranchesToLocal(branches, opts) {
       const node = branches[secKey];
       if (node && typeof node.payload === "string") {
         try {
-          applyCloudSecurityPayloadObj(JSON.parse(node.payload), secKey);
-          cloudLastSyncedMap[secKey] = node.payload;
+          if (applyCloudSecurityKeepingLocalEdits(node.payload, secKey)) anyNeedsPushBack = true;
           anyApplied = true;
         } catch (e) { swallow(e, "10-pull-auth:310"); }
       }
@@ -100,7 +99,10 @@ export function applyCloudBranchesToLocal(branches, opts) {
             const dCur = db[mk].days[dk];
             const dHas = dCur && hasSingleDayMeaningfulData(dCur);
             if (dHas && JSON.stringify(extractDayForCloud(dCur)) !== cloudLastSyncedMap[dKey]) {
-              delete cloudLastSyncedMap[dKey];
+              // V27.3: máy khác đã xóa ngày này -> cất bản máy này để Quản lý xem lại, không đẩy cả ngày lên cho sống lại.
+              // Mốc cũ là ngày trống (Cloud chỉ dọn nút trống) thì số trên máy là số mới nhập: giữ và gửi lên.
+              if (hasSingleDayMeaningfulData(JSON.parse(cloudLastSyncedMap[dKey]))) { if (applyRemoteDayRemoval(mk, dStr, true)) anyApplied = true; }
+              else delete cloudLastSyncedMap[dKey];
             } else {
               if (dHas) { db[mk].days[dk] = createEmptyDay(); anyApplied = true; }
               clearCloudDayCaches(mk, dStr);
@@ -227,8 +229,7 @@ export function manualCloudPullAll() {
     if (!(await uiConfirm("Tải TOÀN BỘ dữ liệu mới nhất từ Firebase Cloud về máy này?"))) return;
     try {
       setCloudModalMsg("⏳ Đang tải dữ liệu từ Cloud...", false);
-      setCloudLastSyncedMap({});
-      clearPersistedCloudBaseMap();
+      // V27.3: giữ mốc đồng bộ. Trước đây xóa mốc trước khi tải nên số cũ trên máy bị coi là số vừa sửa và đè lên số mới của Cloud.
       const ok = await pullAllCloudToLocal(false);
       attachCloudRealtimeListeners();
       setCloudModalMsg(ok ? `✅ Đã tải xong dữ liệu từ Cloud lúc ${cloudLastSyncTimeStr}!` : "ℹ️ Chưa có dữ liệu nào trên Cloud.", false);

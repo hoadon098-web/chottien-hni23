@@ -887,7 +887,7 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     assert.equal((await retry.json()).deduped, false);
   });
 
-  it("Lỗi mạng ở Telegram nhưng Zalo webhook thành công vẫn trả 200 và ghi chống trùng", async () => {
+  it("Lỗi mạng ở Telegram nhưng Zalo webhook thành công: trả 200 kèm partial, gửi lại thì chỉ gửi nơi còn thiếu (V27.3)", async () => {
     const mock = createMockBackend(notifyStore({ tgBotToken: "b", tgChatId: "-1", zaloWebhookUrl: "https://zalo.mock.local/h" }));
     const f = wrapFetch(mock.mockFetch, [["api.telegram.org", async () => { throw new Error("ECONNRESET"); }]]);
     const r = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", dedupeKey: "k_partial" }, TOK_STAFF), makeEnv(), null, { fetch: f, now: () => 1700000000000 });
@@ -896,6 +896,13 @@ describe("Worker Gateway — /api/notify (nhánh lỗi & kênh)", () => {
     const tg = j.channels.find(c => c.channel === "telegram");
     assert.equal(tg.ok, false);
     assert.equal(tg.error, "ECONNRESET");
+    assert.equal(j.partial, true);
+    assert.equal(mock.db.stores.hni23.notifySent.k_partial.ok, false);
+    let zalo2 = 0;
+    const f2 = wrapFetch(mock.mockFetch, [["zalo.mock.local", async () => { zalo2++; return new Response("{}", { status: 200 }); }]]);
+    const r2 = await gw.handleGatewayRequest(postJson("/api/notify", { storeId: "hni23", text: "hi", dedupeKey: "k_partial" }, TOK_STAFF), makeEnv(), null, { fetch: f2, now: () => 1700000060000 });
+    const j2 = await r2.json();
+    assert.equal(j2.partial, undefined); assert.equal(j2.deduped, false); assert.equal(zalo2, 0, "Zalo đã nhận rồi thì không gửi lại");
     assert.equal(mock.db.stores.hni23.notifySent.k_partial.ok, true);
     assert.equal(mock.db.stores.hni23.notifySent.k_partial.by, "nv@hni23.vn");
   });
@@ -1055,14 +1062,14 @@ describe("Worker Gateway — Cron tổng kết cuối ngày (nhánh bỏ qua & b
     assert.ok(mock.db.stores.hni23.notifySent.cron_eod_2026_12_d7.ok);
   });
 
-  it("Qua nửa đêm UTC (00:10 VN ngày 08) dùng đúng tháng/ngày theo giờ Việt Nam", async () => {
+  it("Qua nửa đêm (00:10 giờ VN): dùng đúng ngày giờ Việt Nam; hẹn 00:00 nghĩa là tổng kết ngày vừa hết (V27.3)", async () => {
     const ms = Date.parse("2026-12-31T17:10:00Z"); // 00:10 VN 01/01/2027
     const mock = createMockBackend({ stores: { hni23: { securityPublic: { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, autoCronEod: true, eodHourVN: 0, eodMinuteVN: 0 } }) }, notifySecrets: { tgBotToken: "b", tgChatId: "-1" } } } });
     const r = await gw.runScheduledEod({}, makeEnv({ CRON_EOD_STORE_IDS: "hni23" }), { fetch: mock.mockFetch, now: () => ms });
     assert.equal(r.mk, "2027-01");
     assert.equal(r.day, 1);
-    assert.equal(r.processed[0].dedupeKey, "cron_eod_2027_1_d1");
-    assert.ok(mock.tgCalls[0].body.text.includes("01/01/2027"));
+    assert.equal(r.processed[0].dedupeKey, "cron_eod_2026_12_d31");
+    assert.ok(mock.tgCalls[0].body.text.includes("31/12/2026"));
   });
 
   it("default.scheduled() đăng ký promise với ctx.waitUntil", async () => {
@@ -2451,7 +2458,7 @@ describe("Worker Gateway — bảng nút tra cứu Telegram (V12.5)", () => {
     assert.ok(tgSends(mock)[0].body.text.includes("GỬI BÙ"));
 
     const mock2 = createMockBackend(eodDb("-100555"));
-    mock2.db.stores.hni23.notifyFailed = { cron_eod_2026_12_d7: { failedAt: "x", attempts: 8 } };
+    mock2.db.stores.hni23.notifyFailed = { cron_eod_2026_12_d7: { failedAt: "x", attempts: 12, catchUpAttempts: 8 } };
     const r2 = await gw.runScheduledEod({}, env, { fetch: mock2.mockFetch, now: () => vnMs("09:00", "2026-12-08") });
     assert.ok(!r2.processed.some(p => p.catchUp), "Đã thử 8 lần thì không thử nữa");
     assert.equal(tgSends(mock2).length, 0);

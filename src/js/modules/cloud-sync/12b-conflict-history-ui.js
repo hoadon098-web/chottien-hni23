@@ -11,14 +11,14 @@ import { safeRenderApp } from "../core/safe-render.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { CLOUD_CONFLICT_SEEN_KEY } from "../pure/app-keys.js";
 import { getDayStaffName } from "../pure/day-staff.js";
-import { describeDayCell, diffDayCells, formatDayCellValue, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
+import { cellKeyOf, describeDayCell, diffDayCells, formatDayCellValue, hasAttachedItems, readDayCell, unpackDayCells, writeDayCell } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { fbDb, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { currentTab, db } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { auditLog } from "../core/audit-log.js";
-import { dropConflictRecord, getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge } from "./12-conflict-history.js";
+import { conflictKeyOf, dropConflictRecord, getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge } from "./12-conflict-history.js";
 
 const MODAL_ID = "conflictCenterModal";
 /** @type {{ mk: string, dk: string, rows: any[], loading: boolean, err: string }} */
@@ -152,29 +152,29 @@ export function conflictRowsFor(rec) {
 
 /**
  * @param {any} rec
- * @param {number} idx
  */
-function renderRecord(rec, idx) {
+function renderRecord(rec) {
+  const recKey = conflictKeyOf(rec).replace(/[^\w-]/g, "");
   const names = staffNamesFor(rec.mk, rec.dk);
   const rows = conflictRowsFor(rec);
   const locked = !!liveDay(rec.mk, rec.dk)?.locked;
   const who = rec.who ? escXml(displayLoginName(rec.who)) : "máy này";
   const labelA = rec.kind === "conflict" ? `Số máy ${who}` : "Bản đã cất";
   const labelB = "Số máy khác (Cloud)";
-  /** @param {number} ri @param {string} side @param {string} label @param {HniDayCell} c @param {unknown} val @param {unknown} cur */
-  const opt = (ri, side, label, c, val, cur) => {
+  /** @param {string} side @param {string} label @param {HniDayCell} c @param {unknown} val @param {unknown} cur */
+  const opt = (side, label, c, val, cur) => {
     const isCur = val === cur;
     const act = isCur ? `<span class="cf-cur">✓ đang dùng</span>`
-      : (locked ? "" : `<button type="button" class="btn-white btn-sm" data-act-click="applyConflictCell(${idx}, ${ri}, '${side}')">Dùng số này</button>`);
+      : (locked ? "" : `<button type="button" class="btn-white btn-sm" data-act-click="applyConflictCell('${recKey}', '${cellKeyOf(c)}', '${side}')">Dùng số này</button>`);
     return `<div class="cf-opt${isCur ? " is-cur" : ""}"><small>${label}</small><b>${escXml(formatDayCellValue(c, val))}</b>${act}</div>`;
   };
-  const body = rows.length ? rows.map((/** @type {{ c: HniDayCell, now: unknown, a: unknown, b: unknown }} */ r, /** @type {any} */ ri) => `<div class="cf-row">
+  const body = rows.length ? rows.map((/** @type {{ c: HniDayCell, now: unknown, a: unknown, b: unknown }} */ r) => `<div class="cf-row">
       <div class="cf-row-label"><b>${escXml(describeDayCell(r.c, names))}</b><span>Hiện tại: <b>${escXml(formatDayCellValue(r.c, r.now))}</b></span></div>
-      <div class="cf-opts">${opt(ri, "a", labelA, r.c, r.a, r.now)}${rec.kind === "conflict" ? opt(ri, "b", labelB, r.c, r.b, r.now) : ""}</div>
+      <div class="cf-opts">${opt("a", labelA, r.c, r.a, r.now)}${rec.kind === "conflict" ? opt("b", labelB, r.c, r.b, r.now) : ""}</div>
     </div>`).join("") : `<p class="cf-empty">Không còn ô nào khác với số hiện tại.</p>`;
   return `<article class="cf-card cf-${rec.kind}">
     <div class="cf-head"><span><b>Ngày ${escXml(dayLabel(rec.mk, rec.dk))}</b> · ${escXml(rec.time || vnTime(rec.ts))} · ${who}${rec.onCloud ? " · ☁️" : ""}</span>
-      <button type="button" class="btn-white btn-sm cf-del" data-act-click="dismissConflictRecord(${idx})">Xong, ẩn</button></div>
+      <button type="button" class="btn-white btn-sm cf-del" data-act-click="dismissConflictRecord('${recKey}')">Xong, ẩn</button></div>
     <p class="cf-reason">${escXml(rec.reason || "")}</p>
     ${locked ? `<p class="cf-locked">🔒 Ngày đã khóa sổ — mở khóa trước nếu cần đổi số.</p>` : ""}
     ${body}
@@ -207,7 +207,7 @@ export function renderConflictCenter() {
   if (centerTab === "history") { setHtml(body, renderHistory()); return; }
   const list = getAllConflictRecords();
   setHtml(body, list.length
-    ? `<p class="cf-sub">Bấm "Dùng số này" để chọn số đúng cho từng ô; số mới tự gửi lên Cloud.</p>` + list.map((r, i) => renderRecord(r, i)).join("")
+    ? `<p class="cf-sub">Bấm "Dùng số này" để chọn số đúng cho từng ô; số mới tự gửi lên Cloud.</p>` + list.map(renderRecord).join("")
     : `<p class="cf-empty">✅ Chưa có xung đột nào.</p>`);
 }
 
@@ -232,27 +232,34 @@ function setDayCellAndSave(mk, dk, c, value, why) {
   return true;
 }
 
+// V27.3: nút bấm trỏ theo mã bản ghi và mã ô, không theo số thứ tự: danh sách đổi trong lúc đang xem thì không ghi nhầm vào ô khác.
+/** @param {string | number} key */
+function findRecord(key) {
+  const list = getAllConflictRecords();
+  return typeof key === "number" ? list[key] : list.find(r => conflictKeyOf(r).replace(/[^\w-]/g, "") === key);
+}
+
 /**
- * @param {number} idx
- * @param {number} rowIdx
+ * @param {string | number} recKey
+ * @param {string | number} cellKey
  * @param {string} side
  */
-export function applyConflictCell(idx, rowIdx, side) {
-  const rec = getAllConflictRecords()[Number(idx)];
-  if (!rec) return;
-  const row = conflictRowsFor(rec)[Number(rowIdx)];
-  if (!row) return;
+export function applyConflictCell(recKey, cellKey, side) {
+  const rec = findRecord(recKey);
+  const rows = rec ? conflictRowsFor(rec) : [];
+  const row = typeof cellKey === "number" ? rows[cellKey] : rows.find((/** @type {{ c: HniDayCell }} */ r) => cellKeyOf(r.c) === cellKey);
+  if (!rec || !row) { showQuickToast("Danh sách vừa thay đổi, hãy xem lại rồi bấm."); renderConflictCenter(); return; }
   const v = side === "b" ? row.b : row.a;
-  if (v === null || v === undefined) return;
+  if (v === undefined || (v === null && (row.c.t !== "m" || (side === "b" && rec.kind !== "conflict")))) return;
   if (setDayCellAndSave(rec.mk, rec.dk, row.c, v, "Chọn số khi xung đột")) showQuickToast(`✅ Đã đổi ${describeDayCell(row.c, staffNamesFor(rec.mk, rec.dk))} thành ${formatDayCellValue(row.c, v)}`);
   renderConflictCenter();
 }
 
 /**
- * @param {number} idx
+ * @param {string | number} recKey
  */
-export async function dismissConflictRecord(idx) {
-  const rec = getAllConflictRecords()[Number(idx)];
+export async function dismissConflictRecord(recKey) {
+  const rec = findRecord(recKey);
   if (!rec) return;
   const done = dropConflictRecord(rec);
   renderConflictCenter();
@@ -269,12 +276,15 @@ export function undoHistoryEntry(i) {
   const day = liveDay(h.mk, h.dk);
   if (!day || day.locked) { showQuickToast("🔒 Ngày đã khóa sổ hoặc không còn trên máy — không hoàn tác được."); return; }
   const cur = extractDayForCloud(day);
-  let done = 0, skipped = 0;
+  let done = 0, skipped = 0, attached = 0;
   for (const c of r.changes) {
     if (c.t === "lock") { skipped++; continue; }
     if (readDayCell(cur, c) !== c.to) { skipped++; continue; }
+    if (hasAttachedItems(cur, c)) { attached++; continue; }
     if (writeDayCell(day, c, c.from)) done++;
   }
+  const attachedNote = attached ? `${attached} ô có khoản thẻ / CK / CCQ đi kèm thì không hoàn tác ở đây, hãy bỏ khoản đó trong bảng.` : "";
+  if (!done && attached) { showQuickToast(`⚠️ Chưa hoàn tác: ${attachedNote}`); return; }
   if (!done) { showQuickToast("Không có ô nào hoàn tác được (các ô đã bị sửa tiếp sau lần này)."); return; }
   day.splitBM = null;
   day.splitDV = null;
@@ -282,6 +292,6 @@ export function undoHistoryEntry(i) {
   saveDB(mergeInv ? [`${h.mk}/day/${h.dk}`, `${h.mk}/meta`] : `${h.mk}/day/${h.dk}`);
   safeRenderApp();
   try { auditLog("Hoàn tác lần sửa", `Ngày ${h.dk}/${h.mk} • ${done} ô • lần sửa lúc ${vnTime(r.ts)}`); } catch (e) { swallow(e, "12b-conflict-history-ui:240"); }
-  showQuickToast(`↩ Đã hoàn tác ${done} ô${skipped ? ` (bỏ qua ${skipped} ô đã bị sửa tiếp)` : ""}.`);
+  showQuickToast(`↩ Đã hoàn tác ${done} ô${skipped ? ` (bỏ qua ${skipped} ô đã bị sửa tiếp)` : ""}.${attachedNote ? ` ${attachedNote}` : ""}`);
   setTimeout(() => { loadDayHistory(h.mk, h.dk); }, 1500);
 }

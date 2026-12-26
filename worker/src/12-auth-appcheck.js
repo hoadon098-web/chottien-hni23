@@ -192,25 +192,26 @@ export async function handleResolveAlias(request, env, deps) {
 
   const nowMs = getNowMs(deps);
   const windowMs = parsePositiveInt(env && env.ALIAS_RATE_LIMIT_WINDOW_MS, 300000);
-  const maxPerIp = parsePositiveInt(env && env.ALIAS_RATE_LIMIT_MAX, 30);
-  const maxPerAlias = parsePositiveInt(env && env.ALIAS_KEY_RATE_LIMIT_MAX, 20);
   const clientIp = getClientIp(request);
+  // V27.3: giới hạn theo tên tính riêng cho từng địa chỉ mạng, nếu không 1 người lạ dò tên sẽ khóa luôn chủ tài khoản.
+  // Trần chung của 1 tên (mọi địa chỉ cộng lại) đặt cao hơn, chỉ để chặn dò mật khẩu từ nhiều máy.
+  // App cũ không gửi tên (loginKey) thì vẫn dùng chung 1 giới hạn như trước.
+  const nameKey = loginKey ? `${rateKey}|${clientIp}` : rateKey;
+  const limits = [
+    { id: "ip", rateKey: clientIp, cacheKey: `ip|${clientIp}`, max: parsePositiveInt(env && env.ALIAS_RATE_LIMIT_MAX, 30) },
+    { id: "ak", rateKey: nameKey, cacheKey: `${storeId}|ak|${nameKey}`, max: parsePositiveInt(env && env.ALIAS_KEY_RATE_LIMIT_MAX, 20) },
+    { id: "an", rateKey, cacheKey: `${storeId}|an|${rateKey}`, max: parsePositiveInt(env && env.ALIAS_NAME_RATE_LIMIT_MAX, 200) }
+  ];
+  const [ipLimit, ...nameLimits] = limits;
+  /** @param {number} retryAfterSec */
+  const tooMany = retryAfterSec => jsonResponse(
+    { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
+    429, request, env, { "Retry-After": String(retryAfterSec) }
+  );
 
-  const ipCacheKey = `ip|${clientIp}`;
-  const akCacheKey = `${storeId}|ak|${rateKey}`;
-  const ipRate = peekIsolateAliasRate(ipCacheKey, maxPerIp, windowMs, nowMs);
-  const akRate = peekIsolateAliasRate(akCacheKey, maxPerAlias, windowMs, nowMs);
-  if (!ipRate.allowed || !akRate.allowed) {
-    const retryAfterSec = Math.max(ipRate.retryAfterSec, akRate.retryAfterSec, 1);
-    return jsonResponse(
-      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
-      429,
-      request,
-      env,
-      { "Retry-After": String(retryAfterSec) }
-    );
-  }
-  bumpIsolateAliasRate(ipCacheKey, windowMs, nowMs);
+  const peeks = limits.map(l => peekIsolateAliasRate(l.cacheKey, l.max, windowMs, nowMs));
+  if (peeks.some(p => !p.allowed)) return tooMany(Math.max(1, ...peeks.map(p => p.retryAfterSec)));
+  bumpIsolateAliasRate(ipLimit.cacheKey, windowMs, nowMs);
 
   const allowedStoresRaw = String((env && env.ALLOWED_STORE_IDS) || "").trim();
   if (allowedStoresRaw) {
@@ -226,94 +227,38 @@ export async function handleResolveAlias(request, env, deps) {
     return jsonResponse({ ok: false, error: "STORE_NOT_FOUND", message: "Cửa hàng không tồn tại." }, 404, request, env);
   }
 
-  const [ipHashHex, akHashHex] = await Promise.all([
-    sha256Hex(`alias_rl|ip|${storeId}|${clientIp}`),
-    sha256Hex(`alias_rl|ak|${storeId}|${rateKey}`)
-  ]);
-  const ipShard = `ip_${ipHashHex.slice(0, 16)}`;
-  const akShard = `ak_${akHashHex.slice(0, 16)}`;
-  const ipShardPath = `stores/${storeId}/aliasRate/${ipShard}`;
-  const akShardPath = `stores/${storeId}/aliasRate/${akShard}`;
-
-  const [ipMeta, akMeta] = await Promise.all([
-    rtdbRequestWithMeta(env, accessToken, ipShardPath, { etag: true }, deps),
-    rtdbRequestWithMeta(env, accessToken, akShardPath, { etag: true }, deps)
-  ]);
-  const ipExhausted = computeRateWindowUpdate(ipMeta.data, maxPerIp, windowMs, nowMs) === undefined;
-  const akExhausted = computeRateWindowUpdate(akMeta.data, maxPerAlias, windowMs, nowMs) === undefined;
-  if (ipExhausted || akExhausted) {
-    const retryAfterSec = Math.max(
-      ipExhausted ? retryAfterSecondsFor(ipMeta.data, windowMs, nowMs) : 1,
-      akExhausted ? retryAfterSecondsFor(akMeta.data, windowMs, nowMs) : 1
-    );
-    if (ipExhausted) markIsolateAliasExhausted(ipCacheKey, ipMeta.data, maxPerIp, windowMs, nowMs);
-    if (akExhausted) markIsolateAliasExhausted(akCacheKey, akMeta.data, maxPerAlias, windowMs, nowMs);
-    // Bị chặn chỉ vì aliasKey đã cạn (không phải lỗi của IP này) -> hoàn lượt IP đã trừ trong isolate.
-    if (!ipExhausted) refundIsolateAliasRate(ipCacheKey, windowMs, nowMs);
-    return jsonResponse(
-      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
-      429,
-      request,
-      env,
-      { "Retry-After": String(retryAfterSec) }
-    );
+  const paths = await Promise.all(limits.map(async l => {
+    const hashHex = await sha256Hex(`alias_rl|${l.id}|${storeId}|${l.rateKey}`);
+    return `stores/${storeId}/aliasRate/${l.id}_${hashHex.slice(0, 16)}`;
+  }));
+  const metas = await Promise.all(paths.map(path => rtdbRequestWithMeta(env, accessToken, path, { etag: true }, deps)));
+  const used = limits.map((l, i) => computeRateWindowUpdate(metas[i].data, l.max, windowMs, nowMs) === undefined);
+  if (used.includes(true)) {
+    limits.forEach((l, i) => { if (used[i]) markIsolateAliasExhausted(l.cacheKey, metas[i].data, l.max, windowMs, nowMs); });
+    // Bị chặn chỉ vì tên đã cạn lượt (không phải lỗi của IP này) -> hoàn lượt IP đã trừ trong isolate.
+    if (!used[0]) refundIsolateAliasRate(ipLimit.cacheKey, windowMs, nowMs);
+    return tooMany(Math.max(...limits.map((_, i) => (used[i] ? retryAfterSecondsFor(metas[i].data, windowMs, nowMs) : 1))));
   }
 
-  const ipCas = await rtdbCasUpdate(
-    env,
-    accessToken,
-    ipShardPath,
-    prev => computeRateWindowUpdate(prev, maxPerIp, windowMs, nowMs),
-    deps,
-    6,
-    ipMeta
-  );
-  if (!ipCas.committed) {
-    if (ipCas.aborted) markIsolateAliasExhausted(ipCacheKey, ipCas.value, maxPerIp, windowMs, nowMs);
-    return jsonResponse(
-      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
-      429,
-      request,
-      env,
-      { "Retry-After": String(retryAfterSecondsFor(ipCas.value, windowMs, nowMs)) }
-    );
-  }
-  const akCas = await rtdbCasUpdate(
-    env,
-    accessToken,
-    akShardPath,
-    prev => computeRateWindowUpdate(prev, maxPerAlias, windowMs, nowMs),
-    deps,
-    6,
-    akMeta
-  );
-  if (!akCas.committed) {
-    // Thua cuộc đua đồng thời trên aliasKey: hoàn lại lượt IP vừa ghi lên RTDB (và isolate) để không đốt quota IP oan.
-    const committedIp = ipCas.value;
-    await rtdbCasUpdate(
-      env,
-      accessToken,
-      ipShardPath,
-      prev => {
+  const committed = [];
+  for (let i = 0; i < limits.length; i++) {
+    const l = limits[i];
+    const cas = await rtdbCasUpdate(env, accessToken, paths[i], prev => computeRateWindowUpdate(prev, l.max, windowMs, nowMs), deps, 6, metas[i]);
+    if (cas.committed) { committed.push(cas.value); continue; }
+    if (cas.aborted) markIsolateAliasExhausted(l.cacheKey, cas.value, l.max, windowMs, nowMs);
+    if (i > 0) {
+      // Thua cuộc đua đồng thời ở giới hạn theo tên: hoàn lại các lượt vừa ghi lên RTDB (và isolate) để không đốt quota oan.
+      await Promise.all(committed.map((done, j) => rtdbCasUpdate(env, accessToken, paths[j], prev => {
         const ws = Number(prev && prev.windowStart) || 0;
         const cnt = Number(prev && prev.count) || 0;
-        if (!committedIp || ws !== committedIp.windowStart || cnt <= 0) return undefined;
+        if (!done || ws !== done.windowStart || cnt <= 0) return undefined;
         return cnt - 1 > 0 ? { windowStart: ws, count: cnt - 1 } : null;
-      },
-      deps,
-      6
-    ).catch(() => null);
-    refundIsolateAliasRate(ipCacheKey, windowMs, nowMs);
-    if (akCas.aborted) markIsolateAliasExhausted(akCacheKey, akCas.value, maxPerAlias, windowMs, nowMs);
-    return jsonResponse(
-      { ok: false, error: "RATE_LIMITED", message: "Quá nhiều yêu cầu tra cứu mã đăng nhập. Vui lòng thử lại sau." },
-      429,
-      request,
-      env,
-      { "Retry-After": String(retryAfterSecondsFor(akCas.value, windowMs, nowMs)) }
-    );
+      }, deps, 6).catch(() => null)));
+      refundIsolateAliasRate(ipLimit.cacheKey, windowMs, nowMs);
+    }
+    return tooMany(retryAfterSecondsFor(cas.value, windowMs, nowMs));
   }
-  bumpIsolateAliasRate(akCacheKey, windowMs, nowMs);
+  nameLimits.forEach(l => bumpIsolateAliasRate(l.cacheKey, windowMs, nowMs));
 
   const keys = [aliasKey];
   if (loginKey) keys.push("h_" + (await sha256Hex(`hni23_alias_v1|${storeId.toUpperCase()}|${loginKey}`)).slice(0, 32), loginKey);

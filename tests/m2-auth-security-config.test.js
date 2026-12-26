@@ -984,14 +984,14 @@ test("M4-1: App Check conditional loading + Gateway X-Firebase-AppCheck retry + 
   assert.equal(fetchReqs[0].headers["Authorization"], undefined);
   assert.ok(fetchReqs[0].headers["X-Firebase-AppCheck"]);
 
-  // 4. 429 RATE_LIMITED / 401 INVALID_APP_CHECK must throw and NEVER fall back to RTDB loginAlias
+  // 4. 401 INVALID_APP_CHECK must throw; V27.3: 429 thử thẳng email mặc định (người lạ dò tên không khóa được chủ tài khoản). Không bao giờ đọc RTDB loginAlias
   const rtdbReads = [];
   sb.__rtdbReads = rtdbReads;
   sb.$eval(`
     fbDb = { ref: (p) => ({ once: async () => { window.__rtdbReads.push(p); return { val: () => ({ email: "leak@hni23.local" }) }; } }) };
     fetch = async () => ({ ok: false, status: 429, json: async () => ({ ok: false, error: "RATE_LIMITED", message: "Too many requests" }) });
   `);
-  await assert.rejects(() => sb.resolveLoginEmail("phuong", "Temp123"), /Too many requests/);
+  assert.equal((await sb.resolveLoginEmail("phuong", "Temp123")).aliasUnchecked, true);
   assert.equal(rtdbReads.length, 0, "429 from Gateway must fail closed without RTDB fallback");
 
   sb.$eval(`fetch = async () => ({ ok: false, status: 401, json: async () => ({ ok: false, error: "INVALID_APP_CHECK", message: "Bad App Check" }) });`);

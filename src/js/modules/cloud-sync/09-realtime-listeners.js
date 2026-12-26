@@ -16,7 +16,7 @@ import { cloudUser, managerPreviewStaffMode, setPreviewDeferredCloudPull } from 
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { clearAllowPayloadMatchSelfDeletes, isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
 import { readPendingPruneMonths, readPendingResetMonths } from "../core/cloud-pending.js";
-import { applyCloudSecurityPayloadObj } from "./03-apply-cloud-security-payload-obj.js";
+import { applyCloudSecurityKeepingLocalEdits } from "./03-apply-cloud-security-payload-obj.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { applyRemoteMetaNode } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
@@ -140,10 +140,8 @@ export function attachCloudSessionWatchers(storeId) {
     if (val.payload === cloudLastSyncedMap[secKey]) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     try {
-      const parsed = JSON.parse(val.payload);
       setCloudApplyingRemote(true);
-      applyCloudSecurityPayloadObj(parsed, secKey);
-      cloudLastSyncedMap[secKey] = val.payload;
+      if (applyCloudSecurityKeepingLocalEdits(val.payload, secKey)) emitSignal("cloudPushSoon");
       persistCloudBaseMap();
       scheduleSafeRemoteUIRefresh();
       setCloudLastSyncTimeStr(new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }));

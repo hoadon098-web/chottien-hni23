@@ -7,9 +7,9 @@ import { DAY_LOG_MAX } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 
 
-/** @param {number} dayNum @param {string} msg */
-export function addDayActivityLog(dayNum, msg) {
-  const m = ensureMonth();
+/** @param {number} dayNum @param {string} msg @param {HniMonth} [monthObj] tháng khác tháng đang mở */
+export function addDayActivityLog(dayNum, msg, monthObj) {
+  const m = monthObj || ensureMonth();
   const d = m.days[dayNum];
   if (!d) return;
   if (!Array.isArray(d.dayLog)) d.dayLog = [];

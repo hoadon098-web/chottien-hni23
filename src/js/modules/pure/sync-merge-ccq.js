@@ -68,18 +68,18 @@ export function mergeDayBccsCcqItems(mctx) {
       });
     } else {
       if (localCcqChanged) {
-        const localIds = new Set((mctx.local.bccsCcqItems || []).filter((x) => x && x.id).map((x) => x.id));
-        const sameIdSet = localIds.size > 0 && localIds.size === remoteById.size && [...localIds].every(id => remoteById.has(id));
-        if (sameIdSet) {
-          mctx.merged.bccsCcqItems = (mctx.remote.bccsCcqItems || []).map((rIt) => {
+        // V27.3: luôn gộp theo từng khoản. Trước đây hai máy có danh sách khác nhau thì lấy cả danh sách của máy này,
+        // làm mất khoản máy kia vừa nạp hoặc vừa chia (và trừ luôn tiền của NV đã nhận khoản đó).
+        /** @param {HniCcqItem} x @returns {HniCcqItem} */
+        const clone = (x) => JSON.parse(JSON.stringify(x));
+        const kept = (mctx.remote.bccsCcqItems || []).filter((rIt) => !(rIt && rIt.id && baseById.has(rIt.id) && !localById.has(rIt.id)))
+          .map((rIt) => {
             const lIt = rIt && rIt.id ? localById.get(rIt.id) : null;
-            const bIt = rIt && rIt.id ? baseById.get(rIt.id) : null;
-            if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) return JSON.parse(JSON.stringify(lIt));
-            return rIt;
+            return (lIt && JSON.stringify(lIt) !== JSON.stringify(baseById.get(rIt.id))) ? clone(lIt) : rIt;
           });
-        } else {
-          mctx.merged.bccsCcqItems = mctx.local.bccsCcqItems;
-        }
+        const added = (mctx.local.bccsCcqItems || []).filter((lIt) => lIt && lIt.id && !remoteById.has(lIt.id)
+          && (!baseById.has(lIt.id) || JSON.stringify(lIt) !== JSON.stringify(baseById.get(lIt.id)))).map(clone);
+        mctx.merged.bccsCcqItems = [...kept, ...added];
         mctx.anyLocalDiffApplied = true;
       }
       const mById = new Map((mctx.merged.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));

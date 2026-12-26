@@ -2,10 +2,11 @@
 // Phần của Cloudflare Worker Gateway (worker/src/index.js là điểm vào). wrangler deploy thẳng từ worker/src/index.js; build.py gom bản worker/hni23-gateway.js (không commit) cho unit test.
 import { DEFAULT_EOD_HOUR_VN, DEFAULT_EOD_MINUTE_VN, DEFAULT_REMIND_HOUR_VN, DEFAULT_REMIND_MINUTE_VN, DEFAULT_STORE_ID_FALLBACK, getNowMs, getProjectId, sanitizeStoreId } from "./01-config-http.js";
 import { getDbBaseUrl, getGoogleAccessToken, rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
-import { dispatchToChannels, getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
+import { getEffectiveChannelConfig, TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
 import { applyNotifyScheduleV2, runCronRemindForStore, runCronWeeklyForStore, storeNoteLines, WEEKLY_FROM_MIN_VN } from "./08-cron-weekly-remind.js";
 import { mergeCronDay } from "./07b-cron-merge-day.js";
-import { readSentMark, writeSentMark } from "./07c-notify-marks.js";
+import { readSentMark } from "./07c-notify-marks.js";
+import { NOTIFY_MAX_ATTEMPTS, sendAndMark } from "./07d-notify-resume.js";
 import { slotDueAmount } from "./09-telegram-texts.js";
 import { BM_ROWS, DENOMS, DV_ROWS } from "../../src/js/modules/pure/app-constants.js";
 
@@ -50,11 +51,11 @@ function staffNoteParts(cf, noteStr) {
   return parts;
 }
 
-export function staffNoteLine(label, cf, noteStr, knownSet) {
+export function staffNoteLine(label, cf, noteStr, knownSet, diffNow) {
   const parts = staffNoteParts(cf, noteStr);
   if (!parts.length) return "";
   if (knownSet) parts.forEach(x => knownSet.add(x.trim().toLowerCase()));
-  const diff = Math.round(Number(cf && cf.ts ? cf.diff : 0) || 0);
+  const diff = cf && cf.ts ? (diffNow === undefined ? Math.round(Number(cf.diff) || 0) : diffNow) : 0;
   return `- ${label}${diff ? ` (${fmtVndSigned(diff)}đ)` : ""}: ${parts.join("; ").slice(0, 300)}`;
 }
 
@@ -63,10 +64,19 @@ export function staffBmDvTxt(due) {
 }
 
 // V25.6: số đổi sau khi NV chốt (chữ ký phải nộp|đã nộp không còn khớp) thì ghi số lệch hiện tại, không ghi lại số lúc chốt.
+/** @param {{ sig?: string } | null | undefined} cf @param {number} [due] @param {number} [cash] */
+export function changedAfterConfirm(cf, due, cash) {
+  return Boolean(cf && cf.sig && due !== undefined && cash !== undefined && cf.sig !== `${Math.round(due)}|${Math.round(cash)}`);
+}
+/** V27.3: số lệch đúng với số liệu HIỆN TẠI của ca đã chốt (dùng chung cho mọi tin và lệnh tra cứu). @param {{ diff?: number; sig?: string; ts?: number } | null | undefined} cf @param {number} [due] @param {number} [cash] */
+export function currentDiff(cf, due, cash) {
+  if (!cf) return 0;
+  return Math.round(changedAfterConfirm(cf, due, cash) ? Number(cash) - Number(due) : Number(cf.diff) || 0);
+}
 /** @param {{ diff?: number; sig?: string } | null | undefined} cf @param {number} [due] @param {number} [cash] */
 export function staffDiffTxt(cf, due, cash) {
-  if (cf && cf.sig && due !== undefined && cash !== undefined && cf.sig !== `${Math.round(due)}|${Math.round(cash)}`) {
-    const now = Math.round(cash - due);
+  if (changedAfterConfirm(cf, due, cash)) {
+    const now = currentDiff(cf, due, cash);
     return `⚠️ số đã đổi sau khi chốt, nay ${now ? `lệch ${fmtVndSigned(now)}đ` : "khớp"}`;
   }
   const diff = Math.round(Number(cf && cf.diff) || 0);
@@ -120,7 +130,7 @@ export function buildCronEodReportText(opts) {
     } else if (hasVal || cashDenom > 0) {
       staffSummary.push(`• ${name || ("NV " + (i + 1))} ⏳ chưa chốt • TM đã đếm ${fmtVnd(cashDenom)}đ`);
     }
-    const nl = staffNoteLine(name || ("NV " + (i + 1)), cf, noteStr, knownNotes);
+    const nl = staffNoteLine(name || ("NV " + (i + 1)), cf, noteStr, knownNotes, currentDiff(cf, slotDueAmount(vals, i).total, cashDenom));
     if (nl) noteLines.push(nl);
   }
 
@@ -297,15 +307,30 @@ async function runScheduledEodForStore({ env, accessToken, storeId, vn, mk, date
     const rawSecPub = await rtdbRequest(env, accessToken, `stores/${storeId}/securityPublic`, null, deps).catch(() => null);
     const secPub = unwrapRtdbPayload(rawSecPub);
     const pubCfg = applyNotifyScheduleV2((secPub && secPub.gatewayCfg) || (rawSecPub && rawSecPub.gatewayCfg) || null);
+    const nowMin = vn.hour * 60 + vn.minute;
+    // V14.2: báo cáo tuần (thứ Hai từ 08:00): tổng nộp, tổng lệch theo từng NV của tuần trước. V27.3: bật riêng, không phụ thuộc "tổng kết cuối ngày".
+    if (pubCfg && pubCfg.notifyEnabled && pubCfg.weeklyReport === true && vn.weekday === 1 && nowMin >= WEEKLY_FROM_MIN_VN) {
+      try {
+        const wk = await runCronWeeklyForStore({ env, accessToken, storeId, pubCfg, nowMs, deps });
+        if (!wk.skipped) processed.push(wk);
+      } catch (e) { processed.push({ storeId, ok: false, weekly: true, error: String((e && e.message) || e).slice(0, 200) }); }
+    }
     if (!pubCfg || !pubCfg.notifyEnabled || !pubCfg.autoCronEod) {
       processed.push({ storeId, skipped: "DISABLED" });
       return;
     }
 
-    const cutoffHour = parseFiniteIntOpt(pubCfg.eodHourVN) ?? parseFiniteIntOpt(env && env.EOD_CRON_HOUR_VN) ?? DEFAULT_EOD_HOUR_VN;
-    const cutoffMin = parseFiniteIntOpt(pubCfg.eodMinuteVN) ?? parseFiniteIntOpt(env && env.EOD_CRON_MINUTE_VN) ?? DEFAULT_EOD_MINUTE_VN;
-    const nowMin = vn.hour * 60 + vn.minute;
-    if (nowMin < (cutoffHour * 60 + cutoffMin)) {
+    const rawHour = parseFiniteIntOpt(pubCfg.eodHourVN) ?? parseFiniteIntOpt(env && env.EOD_CRON_HOUR_VN) ?? DEFAULT_EOD_HOUR_VN;
+    const rawMin = parseFiniteIntOpt(pubCfg.eodMinuteVN) ?? parseFiniteIntOpt(env && env.EOD_CRON_MINUTE_VN) ?? DEFAULT_EOD_MINUTE_VN;
+    // V27.3: Cron chạy 15 phút/lần, lượt cuối trong ngày là 23:45. Đặt muộn hơn thì không lượt nào gửi, nên lấy 23:45.
+    const cutoffAt = Math.min(rawHour * 60 + rawMin, LAST_CRON_MIN_VN);
+    const cutoffHour = Math.floor(cutoffAt / 60), cutoffMin = cutoffAt % 60;
+    // Đặt giờ sau nửa đêm (trước 05:00) nghĩa là tổng kết ngày vừa hết, không phải ngày mới còn trống.
+    if (cutoffAt < AFTER_MIDNIGHT_UNTIL_MIN_VN && nowMin >= cutoffAt && nowMin < CATCHUP_FROM_MIN_VN) {
+      processed.push(await runCronEodForStore({ env, accessToken, storeId, pubCfg, vn: getVietnamDateParts(nowMs - 86400000), nowMs, deps }));
+      return;
+    }
+    if (nowMin < cutoffAt || cutoffAt < AFTER_MIDNIGHT_UNTIL_MIN_VN) {
       const remindHour = parseFiniteIntOpt(pubCfg.remindHourVN) ?? parseFiniteIntOpt(env && env.REMIND_CRON_HOUR_VN) ?? DEFAULT_REMIND_HOUR_VN;
       const remindMin = parseFiniteIntOpt(pubCfg.remindMinuteVN) ?? parseFiniteIntOpt(env && env.REMIND_CRON_MINUTE_VN) ?? DEFAULT_REMIND_MINUTE_VN;
       // V14.0: báo cáo cuối ngày hôm qua chưa gửi được (Telegram/mạng lỗi tới nửa đêm) -> gửi bù từ 07:00 sáng nay.
@@ -317,11 +342,6 @@ async function runScheduledEodForStore({ env, accessToken, storeId, vn, mk, date
       // V14.2: đặt sẵn dấu "chờ gửi" cho báo cáo tối nay. Nếu cả buổi tối Worker không chạy được
       // (mất quyền Firebase, sự cố Cloudflare...), sáng mai vẫn thấy dấu này để gửi bù.
       if (nowMin >= CATCHUP_FROM_MIN_VN) await markCronEodPending(env, accessToken, storeId, vn, nowMs, deps);
-      // V14.2: báo cáo tuần (thứ Hai từ 08:00): tổng nộp, tổng lệch theo từng NV của tuần trước.
-      if (vn.weekday === 1 && nowMin >= WEEKLY_FROM_MIN_VN && pubCfg.weeklyReport === true) {
-        const wk = await runCronWeeklyForStore({ env, accessToken, storeId, pubCfg, nowMs, deps });
-        if (!wk.skipped) processed.push(wk);
-      }
       if (pubCfg.remindPending === false || nowMin < (remindHour * 60 + remindMin)) {
         processed.push({ storeId, skipped: "BEFORE_CUTOFF", vnTime: `${vn.hour}:${String(vn.minute).padStart(2, "0")}` });
         return;
@@ -342,7 +362,9 @@ async function runScheduledEodForStore({ env, accessToken, storeId, vn, mk, date
 // notifyFailed/cron_eod_... = báo cáo CHƯA gửi xong: { pending } (đặt sẵn từ sáng) hoặc { failedAt, progress, attempts }.
 // progress ghi số phần đã gửi của từng nơi nhận (telegram:<chatId>, zalo_...:<id>) -> lần sau chỉ gửi tiếp phần/nơi còn thiếu.
 const CATCHUP_FROM_MIN_VN = 7 * 60;
-export const CATCHUP_MAX_ATTEMPTS = 8;
+const LAST_CRON_MIN_VN = 23 * 60 + 45;
+const AFTER_MIDNIGHT_UNTIL_MIN_VN = 5 * 60;
+const CATCHUP_MAX_ATTEMPTS = NOTIFY_MAX_ATTEMPTS;
 function cronEodKey(vn) { return `cron_eod_${vn.year}_${vn.month}_d${vn.day}`; }
 /**
  * @param {WorkerEnv} env
@@ -379,6 +401,7 @@ export async function markCronEodFailed(env, accessToken, storeId, key, nowMs, e
     body: {
       failedAt: new Date(nowMs).toISOString(),
       attempts: (Number(prev.attempts) || 0) + 1,
+      ...(prev.catchUpAttempts ? { catchUpAttempts: prev.catchUpAttempts } : {}),
       ...(prev.progress && typeof prev.progress === "object" ? { progress: prev.progress } : {}),
       ...(extra || {})
     }
@@ -389,15 +412,16 @@ export async function markCronEodFailed(env, accessToken, storeId, key, nowMs, e
  */
 async function runCronEodForStore({ env, accessToken, storeId, pubCfg, vn, nowMs, deps, catchUp }) {
   const dedupeKey = cronEodKey(vn);
-  const failPath = `stores/${storeId}/notifyFailed/${dedupeKey}`;
-  const failed = await rtdbRequest(env, accessToken, failPath, null, deps).catch(() => undefined);
+  const failed = await rtdbRequest(env, accessToken, `stores/${storeId}/notifyFailed/${dedupeKey}`, null, deps).catch(() => undefined);
   // Không đọc được dấu thì chưa biết nơi nào đã nhận: để lượt sau (15 phút) gửi, tránh gửi 2 lần.
   if (failed === undefined) return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED" };
   if (catchUp) {
     // Chỉ gửi bù khi có dấu "chưa gửi xong" (đặt sẵn từ sáng / lỗi tối qua), tránh gửi bù những ngày không có lịch gửi.
     if (!failed) return { storeId, skipped: "NO_CATCHUP", dedupeKey };
-    if ((Number(failed.attempts) || 0) >= CATCHUP_MAX_ATTEMPTS) return { storeId, skipped: "CATCHUP_GAVE_UP", dedupeKey };
+    if ((Number(failed.catchUpAttempts) || 0) >= CATCHUP_MAX_ATTEMPTS) return { storeId, skipped: "CATCHUP_GAVE_UP", dedupeKey };
   }
+  // V27.3: đếm riêng số lần gửi bù: các lần lỗi tối qua không được ăn hết lượt của sáng nay.
+  const catchUpCount = catchUp ? { catchUpAttempts: (Number(failed.catchUpAttempts) || 0) + 1 } : {};
   const mark = await readSentMark(env, accessToken, storeId, dedupeKey, deps);
   if (mark === "sent") return { storeId, skipped: "ALREADY_SENT", dedupeKey };
   if (mark === "unknown") return { storeId, ok: false, dedupeKey, error: "READ_MARK_FAILED" };
@@ -406,71 +430,16 @@ async function runCronEodForStore({ env, accessToken, storeId, pubCfg, vn, nowMs
   const { dayObj, monthStaff, secCfg, readError } = await loadCronDayData(env, accessToken, storeId, mk, vn.day, deps);
   if (readError) {
     // V14.2: đọc Firebase lỗi -> KHÔNG gửi báo cáo rỗng "0 đ"; ghi dấu để lần chạy sau (15 phút) / sáng mai gửi lại.
-    await markCronEodFailed(env, accessToken, storeId, dedupeKey, nowMs, { error: `READ_FAILED ${readError}`.slice(0, 200) }, deps);
+    await markCronEodFailed(env, accessToken, storeId, dedupeKey, nowMs, { ...catchUpCount, error: `READ_FAILED ${readError}`.slice(0, 200) }, deps);
     return { storeId, ok: false, dedupeKey, readError, ...(catchUp ? { catchUp: true } : {}), channels: [] };
   }
-  const channelCfg = getEffectiveChannelConfig(env, pubCfg, secCfg);
   const storeName = String(pubCfg.storeName || storeId);
   let text = buildCronEodReportText({ storeId, storeName, dateStr, dayObj, monthStaff });
   if (catchUp) text = "⏪ GỬI BÙ (tối qua chưa gửi được)\n" + text;
-  // Nội dung đổi (số liệu mới / bản gửi bù) thì nơi gửi dở được gửi lại từ đầu; nơi đã nhận đủ thì không gửi lại.
-  const textSig = textFingerprint(text);
-  const prevProg = (failed && failed.progress && typeof failed.progress === "object") ? failed.progress : {};
-  const resume = {};
-  Object.keys(prevProg).forEach(k => {
-    const v = prevProg[k];
-    if (v && v.done) resume[decodeNotifyKey(k)] = "done";
-    else if (v && v.sig === textSig && Number(v.sent) > 0) resume[decodeNotifyKey(k)] = Number(v.sent);
+  const { results, anyOk, allOk } = await sendAndMark({
+    env, accessToken, storeId, key: dedupeKey, nowMs, deps, failed, channelCfg: getEffectiveChannelConfig(env, pubCfg, secCfg),
+    payload: { storeName, eventType: "eod_cron", title: `Tổng kết cuối ngày ${dateStr}${catchUp ? " (gửi bù)" : ""}`, text },
+    markExtra: catchUp ? { catchUp: true } : {}, failExtra: catchUpCount
   });
-  const results = await dispatchToChannels(channelCfg, {
-    storeId,
-    storeName,
-    eventType: "eod_cron",
-    title: `Tổng kết cuối ngày ${dateStr}${catchUp ? " (gửi bù)" : ""}`,
-    text,
-    resume,
-    sentAt: new Date(nowMs).toISOString()
-  }, deps);
-  const anyOk = results.some(r => r.ok);
-  const allOk = results.length > 0 && results.every(r => r.ok);
-  if (allOk) {
-    await writeSentMark(env, accessToken, storeId, dedupeKey, {
-      eventType: "eod_cron",
-      sentAt: new Date(nowMs).toISOString(),
-      ...(catchUp ? { catchUp: true } : {}),
-      channels: results.map(r => ({ channel: r.channel, target: r.target, ok: r.ok, error: r.error || "", ...(r.skipped ? { earlier: true } : {}) }))
-    }, deps);
-    await rtdbRequest(env, accessToken, failPath, { method: "DELETE" }, deps).catch(() => {});
-  } else {
-    // V14.2: còn nơi nhận chưa gửi xong (kể cả khi nơi khác đã nhận) -> giữ dấu + tiến độ để chỉ gửi tiếp nơi/phần còn thiếu.
-    const progress = {};
-    results.forEach(r => {
-      const k = encodeNotifyKey(r.key || `${r.channel}:${r.target}`);
-      progress[k] = r.ok ? { done: true } : { sent: Number(r.partsSent) || 0, sig: textSig };
-    });
-    await rtdbRequest(env, accessToken, failPath, {
-      method: "PUT",
-      body: {
-        failedAt: new Date(nowMs).toISOString(),
-        attempts: (Number(failed && failed.attempts) || 0) + 1,
-        progress,
-        channels: results.map(r => ({ channel: r.channel, error: String(r.error || "").slice(0, 200) }))
-      }
-    }, deps).catch(() => {});
-  }
   return { storeId, ok: anyOk, allOk, dedupeKey, ...(catchUp ? { catchUp: true } : {}), channels: results };
-}
-// Dấu vân tay ngắn của nội dung (FNV-1a 32-bit + độ dài), chỉ để biết nội dung có đổi hay không.
-export function textFingerprint(text) {
-  const str = String(text || "");
-  let h = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return `${h.toString(16)}_${str.length}`;
-}
-// Khóa Firebase không được chứa . # $ [ ] / -> mã hóa nơi nhận (VD URL webhook) trước khi lưu tiến độ.
-function encodeNotifyKey(k) {
-  return String(k || "").replace(/[.#$\[\]\/%]/g, ch => "%" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).slice(0, 700);
-}
-function decodeNotifyKey(k) {
-  return String(k || "").replace(/%([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 }

@@ -9,6 +9,7 @@ export function hasSingleDayMeaningfulData(d) {
   if (Array.isArray(d.cardClaims) && d.cardClaims.some(a => Array.isArray(a) && a.length)) return true;
   if (Array.isArray(d.cardPool) && d.cardPool.length) return true;
   if (d.locked || (d.note && d.note.trim()) || d.ckDvReport || (d.hd098 && Array.isArray(d.hd098.rows) && d.hd098.rows.length)) return true;
+  if (d.satSubmit || d.debtMerge === "on" || d.debtMerge === "off") return true; // V27.3: chọn "Không nộp" cho T7 chưa có số thì vẫn phải lưu
   if (d.sharedReports && typeof d.sharedReports === "object" && Object.values(d.sharedReports).some(sr => sr && typeof sr === "object" && String(sr.text || sr.data || "").trim() !== "")) return true;
   if (Array.isArray(d.staffNotes) && d.staffNotes.some(t => String(t || "").trim() !== "")) return true;
   if (Array.isArray(d.bccsCcqItems) && d.bccsCcqItems.length > 0) return true;

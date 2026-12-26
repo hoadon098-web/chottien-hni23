@@ -77,6 +77,8 @@ export async function runScheduledBackupWatch(event, env, deps) {
   const processed = [];
   for (const storeId of missing) {
     const row = retried.find(r => r.storeId === storeId);
+    // V27.3: bản sao lưu nhiều tháng đang làm dở, lượt sau làm tiếp: chưa phải hỏng.
+    if (row && row.skipped === "NEXT_RUN") { processed.push({ storeId, ok: true, skipped: "NEXT_RUN" }); continue; }
     if (row && row.skipped === "EMPTY_STORE") { processed.push({ storeId, skipped: "EMPTY_STORE" }); continue; }
     if (!noBucket && await hasTodayBackup(bucket, storeId, vn).catch(() => false)) { processed.push({ storeId, ok: true, recovered: true }); continue; }
     const error = shortError((row && row.error) || runError || "không thấy file sao lưu trên R2");

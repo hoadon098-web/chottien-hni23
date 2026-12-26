@@ -398,12 +398,18 @@ export function stripDayHeavyDetails(dayRaw) {
       ...(pTx ? { pTx } : {})
     };
   }
-  out.cardPool = [];
+  out.cardPool = listClaimedPoolCards(out); // V27.3: thẻ NV đang xin nhận còn được tính vào tiền của NV, bỏ đi thì số ngày đã khóa sẽ đổi
   out.hd098 = null;
   out.calcLog = {};
   out.dayLog = [];
   const afterLen = JSON.stringify(out).length;
   return { day: out, savedBytes: Math.max(strippedHeavy ? 1 : 0, beforeLen - afterLen) };
+}
+
+/** Thẻ trong kho chung đang có NV xin nhận. @param {HniDay} d @returns {HniDay["cardPool"]} */
+function listClaimedPoolCards(d) {
+  const claimed = new Set((Array.isArray(d.cardClaims) ? d.cardClaims : []).flatMap(a => Array.isArray(a) ? a : []).map(c => c && c.id).filter(Boolean));
+  return (Array.isArray(d.cardPool) ? d.cardPool : []).filter(x => x && claimed.has(x.id));
 }
 
 /** @param {any} d @returns {boolean} */
@@ -414,7 +420,7 @@ export function dayHasUnprunedHeavyDetails(d) {
     if (Array.isArray(d.ckDvReport.items) && d.ckDvReport.items.length > 0) return true;
     if (Array.isArray(d.ckDvReport.excludedItems) && d.ckDvReport.excludedItems.some((/** @type {HniBankTxn} */ x) => x && x.manualExcluded !== true)) return true;
   }
-  if (Array.isArray(d.cardPool) && d.cardPool.length > 0) return true;
+  if (Array.isArray(d.cardPool) && d.cardPool.length > listClaimedPoolCards(d).length) return true;
   if (d.hd098) return true;
   if (d.calcLog && Object.keys(d.calcLog).length > 0) return true;
   if (Array.isArray(d.dayLog) && d.dayLog.length > 0) return true;

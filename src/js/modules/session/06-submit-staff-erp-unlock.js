@@ -190,15 +190,16 @@ export function jumpStaffToNewDay() {
 export function installStaffSessionGuards() {
   // ==================== XÁC NHẬN MÃ NHÂN VIÊN KHI ĐĂNG NHẬP TÀI KHOẢN NHÂN VIÊN QUẦY ====================
   try { sessionStorage.removeItem(STAFF_SESSION_ERP_KEY); } catch (e) { swallow(e, "06-staff-code-unlock:533"); } // dọn mã NV cũ do bản trước lưu lại
-  ["pointerdown", "keydown", "touchstart", "wheel"].forEach(ev => {
-    try { window.addEventListener(ev, noteStaffActivity, { passive: true, capture: true }); } catch (e) { swallow(e, "06-staff-code-unlock:535"); }
-  });
-  setInterval(() => {
+  // V27.3: máy ngủ thì hẹn giờ ngừng chạy: chạm vào lại phải xét đã quá 10 phút chưa TRƯỚC khi tính là đang thao tác.
+  const endIfIdleTooLong = () => {
     if (!staffSelfEditCtx.erpCode || !isStaffCloudAccount() || isPinnedPersonalStaffAccount()) return;
-    if (staffSelfEditCtx.lastActivity && Date.now() - staffSelfEditCtx.lastActivity > STAFF_IDLE_END_MS) {
-      endStaffSession("idle");
-    }
-  }, 30000);
+    if (staffSelfEditCtx.lastActivity && Date.now() - staffSelfEditCtx.lastActivity > STAFF_IDLE_END_MS) endStaffSession("idle");
+  };
+  const onStaffActivity = () => { endIfIdleTooLong(); noteStaffActivity(); };
+  ["pointerdown", "keydown", "touchstart", "wheel"].forEach(ev => {
+    try { window.addEventListener(ev, onStaffActivity, { passive: true, capture: true }); } catch (e) { swallow(e, "06-staff-code-unlock:535"); }
+  });
+  setInterval(endIfIdleTooLong, 30000);
   // V19.0: tới 23h (giờ VN) hoặc qua ngày mới thì vẽ lại để NV thấy ngay ngày đã tự khóa sửa.
   // V19.0: máy Quản lý tự khóa sổ ngày đã quá 23h (QL vẫn mở khóa được).
   let lastCutoffState = "";
@@ -219,6 +220,6 @@ export function installStaffSessionGuards() {
   checkStaffClock();
   setInterval(checkStaffClock, 20000);
   // máy để qua đêm (tab ngủ) thì kiểm tra ngay khi mở lại, không chờ nhịp 20 giây
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkStaffClock(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { endIfIdleTooLong(); checkStaffClock(); } });
   window.addEventListener("focus", checkStaffClock);
 }

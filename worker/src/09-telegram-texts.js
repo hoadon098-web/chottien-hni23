@@ -3,7 +3,7 @@
 import { DENOMS } from "../../src/js/modules/pure/app-constants.js";
 import { rtdbRequest, unwrapRtdbPayload } from "./02-google-auth-rtdb.js";
 import { TG_MAX_TOTAL_CHARS } from "./04-notify-channels.js";
-import { CRON_BM_ROW_SIGNS, CRON_DV_ROW_SIGNS, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm } from "./07-cron-eod.js";
+import { changedAfterConfirm, CRON_BM_ROW_SIGNS, CRON_DV_ROW_SIGNS, currentDiff, fmtVnd, fmtVndSigned, getVietnamDateParts, hhmm } from "./07-cron-eod.js";
 import { mergeCronDay } from "./07b-cron-merge-day.js";
 
 // ==================== Lệnh tra cứu trong Telegram (webhook) ====================
@@ -111,7 +111,7 @@ export function buildMonthDiffText({ storeName, year, month, days, monthStaff })
     const d = days[day];
     for (let i = 0; i < 9; i++) {
       const cf = confirmOf(d, i);
-      const diff = Math.round(Number(cf && cf.ts ? cf.diff : 0) || 0);
+      const diff = cf && cf.ts ? currentDiff(cf, slotDueAmount(d.vals || {}, i).total, slotCash(d, i)) : 0;
       if (!diff) continue;
       total += diff;
       rows.push(`• ${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")} ${staffNameAt(d, monthStaff, i) || `NV ${i + 1}`}: ${fmtVndSigned(diff)}đ${cf.reason ? " — " + cf.reason : ""}`);
@@ -146,15 +146,14 @@ export function buildMonthTotalText({ storeName, year, month, days, monthStaff, 
     let dayHas = false;
     for (let i = 0; i < 9; i++) {
       const due = slotDueAmount(vals, i);
-      const den = Array.isArray(d.staffDenoms) && Array.isArray(d.staffDenoms[i]) ? d.staffDenoms[i] : null;
-      const c = den ? den.reduce((acc, q, idx) => acc + (Number(q) || 0) * (DENOMS[idx] || 0), 0) : 0;
+      const c = slotCash(d, i);
       const cf = confirmOf(d, i);
       if (!due.total && !c && !(cf && cf.ts)) continue;
       dayHas = true;
       bm += due.bm;
       dv += due.dv;
       cash += c;
-      const dif = Math.round(Number(cf && cf.ts ? cf.diff : 0) || 0);
+      const dif = cf && cf.ts ? currentDiff(cf, due.total, c) : 0;
       diff += dif;
       if (!(cf && cf.ts)) pendingShifts++;
       const name = staffNameAt(d, monthStaff, i) || `NV ${i + 1}`;
@@ -211,6 +210,12 @@ export function findStaffSlots(query, dayObj, monthStaff) {
   return pick.map(({ slot, name }) => ({ slot, name }));
 }
 
+// Tiền mặt NV i đã đếm.
+export function slotCash(d, i) {
+  const den = d && Array.isArray(d.staffDenoms) && Array.isArray(d.staffDenoms[i]) ? d.staffDenoms[i] : null;
+  return den ? den.reduce((acc, q, idx) => acc + (Number(q) || 0) * (DENOMS[idx] || 0), 0) : 0;
+}
+
 export function slotDueAmount(vals, i) {
   let bm = 0;
   let dv = 0;
@@ -223,8 +228,7 @@ export function buildStaffDayText({ storeName, dateStr, dayObj, slot, name }) {
   const d = (dayObj && typeof dayObj === "object") ? dayObj : {};
   const vals = (d.vals && typeof d.vals === "object") ? d.vals : {};
   const cf = Array.isArray(d.staffConfirms) ? d.staffConfirms[slot] : (d.staffConfirms && d.staffConfirms[slot]);
-  const den = Array.isArray(d.staffDenoms) && Array.isArray(d.staffDenoms[slot]) ? d.staffDenoms[slot] : null;
-  const cash = den ? den.reduce((acc, q, idx) => acc + (Number(q) || 0) * (DENOMS[idx] || 0), 0) : 0;
+  const cash = slotCash(d, slot);
   const due = slotDueAmount(vals, slot);
   const note = String((Array.isArray(d.staffNotes) && d.staffNotes[slot]) || "").trim();
   const lines = [`👤 ${name} — ${storeName}`, `📅 Ngày ${dateStr}${d.locked ? " • 🔒 Đã khóa sổ" : ""}`];
@@ -234,9 +238,12 @@ export function buildStaffDayText({ storeName, dateStr, dayObj, slot, name }) {
   }
   if (due.total) lines.push(`💰 Phải nộp: ${fmtVnd(due.total)}đ (BM ${fmtVnd(due.bm)}đ • DV ${fmtVnd(due.dv)}đ)`);
   if (cf && cf.ts) {
-    const nop = cf.nop ?? cash;
+    const changed = changedAfterConfirm(cf, due.total, cash);
+    const nop = changed ? cash : cf.nop ?? cash;
+    const diff = currentDiff(cf, due.total, cash);
     lines.push(`✅ Đã xác nhận lúc ${cf.time || "—"} • Nộp ${fmtVnd(nop)}đ`);
-    lines.push(Number(cf.diff) ? `⚖️ Lệch ${fmtVndSigned(cf.diff)}đ${cf.reason ? " — " + cf.reason : ""}` : "⚖️ Khớp 0đ");
+    if (changed) lines.push("⚠️ Số đã đổi sau khi chốt, đang ghi theo số hiện tại");
+    lines.push(diff ? `⚖️ Lệch ${fmtVndSigned(diff)}đ${cf.reason ? " — " + cf.reason : ""}` : "⚖️ Khớp 0đ");
   } else {
     lines.push(`⏳ Chưa xác nhận chốt tiền • Tiền mặt đã đếm: ${fmtVnd(cash)}đ`);
   }

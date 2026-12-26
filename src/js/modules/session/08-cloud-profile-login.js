@@ -9,7 +9,7 @@ import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-lim
 import { isStaffProtected } from "../core/staff-protect.js";
 import { CLOUD_CFG_STORAGE_KEY } from "../pure/app-keys.js";
 import { sha256Hex, timingSafeEqual } from "../pure/password-hash.js";
-import { cloudSetupUnlocked, fbAuth } from "../state/cloud-sync.js";
+import { cloudSetupUnlocked } from "../state/cloud-sync.js";
 import { noteCloudDisconnected, relockCloudSetup } from "../cloud-sync/05c-session-doors.js";
 import { cloudUser, setCloudUser } from "../state/session.js";
 import { getManagerEmailsList } from "../core/manager-emails.js";
@@ -19,6 +19,8 @@ import { parseFirebaseConfigInput } from "../cloud-sync/02-firebase-sdk-session.
 import { decryptCloudSecretWithPinV2, parseCloudProfileText, unxorCloudSecretWithPin } from "../cloud-sync/04-cloud-profile-file.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { signInFirebaseCloud, submitCloudGateLogin } from "./05-submit-cloud-gate-login.js";
+import { signOutFirebaseCloud } from "./05-login-gate-signout-p2.js";
+import { shouldRequireCloudLoginGate } from "../core/cloud-login-memo.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
 import { initCloudSyncOnBoot } from "./08-cloud-auth-boot.js";
 import { setCloudModalMsg, switchCloudModalTab, wipeCloudSetupInputsDOM } from "../cloud-sync/15-cloud-modal-ui.js";
@@ -112,6 +114,8 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
   }
 
   // Lưu cấu hình Firebase nếu có trong file
+  const cfgBefore = getSavedCloudConfig();
+  let cfgSaved = false;
   if (parsed.firebaseConfig) {
     const existingCfg = getSavedCloudConfig();
     let shouldSaveCfg = true;
@@ -135,6 +139,7 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
       if (existingCfg && existingCfg.appCheckSiteKey && !cfgToSave.appCheckSiteKey) cfgToSave.appCheckSiteKey = existingCfg.appCheckSiteKey;
       if (existingCfg && existingCfg.gatewayUrl && !cfgToSave.gatewayUrl) cfgToSave.gatewayUrl = existingCfg.gatewayUrl;
       saveCloudCfgToStorage(cfgToSave);
+      cfgSaved = true;
       if (sourceMode !== "gate") {
         relockCloudSetup();
         wipeCloudSetupInputsDOM();
@@ -173,12 +178,14 @@ export async function applyCloudProfileFromText(rawText, fileName, sourceMode) {
   if (dzTitle) dzTitle.textContent = `✅ Đã nhận file: ${fileName || "Cau_Hinh_Cloud.json"}`;
   if (dzSub) dzSub.textContent = `Kho: ${parsed.storeId}${parsed.email ? " • Tài khoản: " + parsed.email : ""}`;
 
-  // Nếu đang đăng nhập tài khoản khác -> đăng xuất nhẹ trước khi tự đăng nhập tài khoản mới trong file
+  // V27.3: đang đăng nhập tài khoản khác -> đăng xuất đủ bước (gửi nốt số, hỏi khi còn số chưa gửi, dọn dữ liệu của người cũ) rồi mới vào tài khoản trong file.
   if (cloudUser && parsed.email && finalPw) {
-    detachCloudListeners();
-    try { if (fbAuth) await fbAuth.signOut(); } catch (e) { swallow(e, "04-cloud-profile-file:427"); }
-    setCloudUser(null);
-    noteCloudDisconnected();
+    if (!(await signOutFirebaseCloud("", { silent: true, toastMsg: "🔒 Đã đăng xuất tài khoản cũ" }))) {
+      if (cfgBefore && cfgSaved) saveCloudCfgToStorage(cfgBefore);
+      setCloudModalMsg("Chưa đổi tài khoản: máy này còn số chưa gửi lên Cloud.", true);
+      return false;
+    }
+    if (document.body.classList.contains("cloud-gate-locked")) return await applyCloudProfileFromText(rawText, fileName, "gate");
   }
 
   switchCloudModalTab("conn");
@@ -250,6 +257,7 @@ export function saveFirebaseConfigFromUI() {
     return;
   }
   requireStaffPwForCloud("Lưu thay đổi cấu hình Firebase Cloud", async () => {
+    if (cloudUser && !(await signOutFirebaseCloud("", { silent: true }))) return; // V27.3: còn số chưa gửi và chọn ở lại -> chưa đổi cấu hình
     saveCloudCfgToStorage(cfg);
     detachCloudListeners();
     setCloudUser(null);
@@ -266,11 +274,10 @@ export function clearFirebaseConfig() {
   if (blockIfStaffCloudAccount("Xóa cấu hình Firebase Cloud")) return;
   if (blockIfNotRegion("Xóa cấu hình Firebase Cloud trên máy này", { allowSignedOut: true })) return;
   requireStaffPwForCloud("Xóa cấu hình Firebase Cloud trên thiết bị này", async () => {
-    if (!(await uiConfirm("Tắt và xóa cấu hình Firebase Cloud trên thiết bị này? (Dữ liệu chốt tiền trên máy vẫn giữ nguyên)"))) return;
+    const kept = shouldRequireCloudLoginGate() ? "Máy này sẽ đăng xuất và xóa số liệu trên máy; số trên Cloud vẫn giữ nguyên" : "Dữ liệu chốt tiền trên máy vẫn giữ nguyên";
+    if (!(await uiConfirm(`Tắt và xóa cấu hình Firebase Cloud trên thiết bị này? (${kept})`))) return;
+    if (cloudUser && !(await signOutFirebaseCloud("", { silent: true }))) return;
     detachCloudListeners();
-    if (fbAuth && cloudUser) {
-      try { fbAuth.signOut(); } catch (e) { swallow(e, "04-cloud-profile-file:516"); }
-    }
     lsRemove(CLOUD_CFG_STORAGE_KEY);
     setCloudUser(null);
     noteCloudDisconnected();

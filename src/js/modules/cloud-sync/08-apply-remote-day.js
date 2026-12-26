@@ -2,12 +2,14 @@
 import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
 import { isMonthPendingPruneOrPruned } from "./01-cloud-config-core.js";
 import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
+import { isMgrSlotEdited, rebaseAbsorbedSlots } from "./06b-mgr-slot-merge.js";
 import { applyRemoteMetaNode, ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, overlayCachedStaffAndSharedOnDay } from "./06-schedule-safe-remote-uirefresh.js";
 import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode } from "./07-staff-projections.js";
 import { noteRemoteMergeConflicts } from "./12-conflict-history.js";
 import { readPendingPruneMonths } from "../core/cloud-pending.js";
 import { swallow } from "../core/diag.js";
+import { noteRemoteDayMoneyChange } from "../core/merge-split.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
@@ -17,7 +19,7 @@ import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetai
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { wouldLoseLocalDayEdits } from "../pure/sync-lost-edits.js";
 import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
 
 /**
@@ -59,9 +61,10 @@ export function applyRemoteDayNode(mk, dk, node) {
       || (localHasOfflineUnbased && localCleanStr !== remoteCleanStr && !remoteClean.locked)) {
       const staffFlag = isRealStaffAccount();
       const myAllowedSlot = staffFlag ? getStaffWriterSlots(mk, dk) : -1;
-      const res = mergeDayThreeWay(effBaseObj, localClean, remoteClean, staffFlag, myAllowedSlot);
+      const mergeBase = staffFlag ? effBaseObj : rebaseAbsorbedSlots(mk, dk, effBaseObj, localClean, remoteClean);
+      const res = mergeDayThreeWay(mergeBase, localClean, remoteClean, staffFlag, myAllowedSlot);
       finalDay = res.merged;
-      noteRemoteMergeConflicts(mk, dk, effBaseObj, localClean, remoteClean, staffFlag ? myAllowedSlot : null, node.updatedBy);
+      noteRemoteMergeConflicts(mk, dk, mergeBase, localClean, remoteClean, staffFlag ? myAllowedSlot : null, node.updatedBy);
       if (res.anyLocalDiffApplied && JSON.stringify(extractDayForCloud(finalDay)) !== remoteCleanStr) {
         if (!staffFlag) needsPushBack = true;
       }
@@ -90,7 +93,10 @@ export function applyRemoteDayNode(mk, dk, node) {
         if (JSON.stringify(extractStaffSlotSlice(localClean, s)) !== JSON.stringify(extractStaffSlotSlice(effBaseObj, s))) protSlots.add(s);
       });
     }
-    const ovRes = overlayCachedStaffAndSharedOnDay(mk, dk, finalDay, protSlots);
+    // V27.3: cột Quản lý đang sửa dở (chưa gửi) thì gộp từng ô với bản NV mới, không để bản NV đè cả cột.
+    const editedSlots = (stFlag || !baseDayStr) ? [] : Array.from({ length: 9 }, (_, s) => s)
+      .filter(s => isMgrSlotEdited(localClean, effBaseObj, s, cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`]));
+    const ovRes = overlayCachedStaffAndSharedOnDay(mk, dk, finalDay, protSlots, editedSlots.length ? { base: effBaseObj, slots: new Set(editedSlots) } : undefined);
     finalDay = stFlag ? scrubDayForStaffRole(ovRes.day, writerSlots) : ovRes.day;
     if (pendingPruneMonth) {
       finalDay = extractDayForCloud(stripDayHeavyDetails(finalDay).day);
@@ -118,6 +124,7 @@ export function applyRemoteDayNode(mk, dk, node) {
     }
     finalDay.undoSnapshot = localUndo;
     m.days[dk] = finalDay;
+    if (ovRes.overlaid) noteRemoteDayMoneyChange(mk, dk, remoteClean, finalDay);
     cloudLastSyncedMap[key] = remoteCleanStr;
     return { changed: (finalCleanStr !== localCleanStr), needsPushBack };
   } catch {

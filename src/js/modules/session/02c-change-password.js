@@ -14,11 +14,13 @@ import { isManagerActingAsStaff, isPinnedPersonalStaffAccount, isRealStaffAccoun
 import { uiAlert } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { MIN_CLOUD_PW_LEN } from "../pure/app-keys.js";
-import { displayLoginName } from "../pure/login-name.js";
-import { clearSessionLoginPwForAlias, refreshOwnLoginAliasAfterPwChange } from "./02-roles-login-session.js";
+import { aliasLoginBaseName, displayLoginName } from "../pure/login-name.js";
+import { loginAliasPwKey } from "../core/login-alias.js";
+import { clearSessionLoginPwForAlias, refreshOwnLoginAliasAfterPwChange, writeOwnLoginAlias } from "./02-roles-login-session.js";
 import { mustEl } from "../core/dom.js";
+import { setHtml } from "../core/safe-html.js";
 import { fbAuth, fbDb, needAuthUser, needDb } from "../state/cloud-sync.js";
-import { acctLoginTimeMs, cloudUser, managerPreviewStaffMode, needUser, sessionLoginPwForAlias, setAcctLoginTimeMs } from "../state/session.js";
+import { acctLoginTimeMs, cloudUser, managerPreviewStaffMode, needUser, sessionLoginPwForAlias, setAcctLoginTimeMs, setSessionLoginPwForAlias } from "../state/session.js";
 
 export function openCloudChangePwModal() {
   if ((typeof isManagerActingAsStaff === "function" && isManagerActingAsStaff())
@@ -115,6 +117,30 @@ export function toggleCloudChangePwVisibility(show) {
   });
 }
 
+// V27.3: tài khoản mã tạm đăng nhập bằng khóa tra cứu gắn với mật khẩu. Ghi khóa của mật khẩu mới TRƯỚC, ghi không được thì chưa đổi mật khẩu:
+// trước đây đổi xong mà ghi khóa lỗi thì lần sau không vào được bằng tên.
+/** @param {string} newPw @param {string} oldPw */
+async function changeOwnPassword(newPw, oldPw) {
+  const u = needAuthUser();
+  const base = aliasLoginBaseName(u.email);
+  const storeId = getCloudStoreId(getSavedCloudConfig());
+  let wrote = false;
+  if (base) {
+    try { wrote = await writeOwnLoginAlias(base, newPw, []); }
+    catch (e) { throw new Error(`chưa lưu được tên đăng nhập cho mật khẩu mới nên mật khẩu CHƯA đổi (${(e && e.message) || e}). Kiểm tra mạng rồi thử lại.`); }
+  }
+  try {
+    await u.updatePassword(newPw);
+  } catch (e) {
+    // Mất mạng giữa chừng thì chưa biết máy chủ đã đổi hay chưa: giữ cả 2 khóa để mật khẩu nào cũng vào được.
+    if (wrote && String(e && e.code) !== "auth/network-request-failed") {
+      try { await needDb().ref(`stores/${storeId}/loginAlias/${loginAliasPwKey(base, newPw, storeId)}`).remove(); } catch (e2) { swallow(e2, "02c-change-password:alias"); }
+    }
+    throw e;
+  }
+  await refreshOwnLoginAliasAfterPwChange(newPw, oldPw);
+}
+
 export async function submitCloudChangePw() {
   const err = document.getElementById("ccpErr");
   const curEl = document.getElementById("ccpCurrentPw");
@@ -174,8 +200,7 @@ export async function submitCloudChangePw() {
     }
     const cred = emailAuthProv.credential(u.email || needUser().email || "", curPw);
     await u.reauthenticateWithCredential(cred);
-    await u.updatePassword(newPw);
-    await refreshOwnLoginAliasAfterPwChange(newPw, curPw);
+    await changeOwnPassword(newPw, curPw);
     clearSessionLoginPwForAlias();
 
     if (typeof resetPwFail === "function") resetPwFail("cloud_change_pw");
@@ -223,6 +248,15 @@ async function isSameAsCurrentPw(pw, oldPw) {
   if (!prov || typeof u.reauthenticateWithCredential !== "function") return false;
   try { await u.reauthenticateWithCredential(prov.credential(u.email || "", pw)); return true; } catch { return false; }
 }
+// Thêm ô mật khẩu tạm và nút đăng xuất vào bảng bắt đổi mật khẩu (bảng này không có nút đóng).
+function askTempPw() {
+  setSessionLoginPwForAlias("");
+  const old = document.getElementById("fcpOld");
+  if (old) { old.value = ""; old.focus(); return; }
+  setHtml(mustEl("fcpOldWrap"), `<div class="pw-field-group"><label for="fcpOld">Mật khẩu tạm đang dùng</label><input type="password" id="fcpOld" autocomplete="current-password" /></div>
+    <button type="button" class="btn-white u-mh-44px_w-100pct" data-act-click="signOutFirebaseCloud()">🚪 Đăng xuất</button>`);
+  document.getElementById("fcpOld")?.focus();
+}
 export async function submitForceChangePw() {
   const a = document.getElementById("fcpNew")?.value || "";
   const b = document.getElementById("fcpNew2")?.value || "";
@@ -231,10 +265,15 @@ export async function submitForceChangePw() {
   if (a !== b) { err.textContent = "Hai lần nhập không khớp."; return; }
   err.textContent = "⏳ Đang lưu...";
   try {
-    const oldPw = sessionLoginPwForAlias;
+    const oldPw = sessionLoginPwForAlias || document.getElementById("fcpOld")?.value || "";
     if (await isSameAsCurrentPw(a, oldPw)) { err.textContent = "Mật khẩu mới phải KHÁC mật khẩu tạm vừa dùng để đăng nhập."; return; }
-    await needAuthUser().updatePassword(a);
-    await refreshOwnLoginAliasAfterPwChange(a, oldPw);
+    try { await changeOwnPassword(a, oldPw); } catch (e) {
+      // V27.3: Firebase chỉ cho đổi mật khẩu khi vừa đăng nhập. Để lâu / mở lại trang thì xác nhận bằng mật khẩu tạm rồi đổi tiếp.
+      if (String(e && e.code) !== "auth/requires-recent-login") throw e;
+      if (!oldPw) { askTempPw(); err.textContent = "Bạn đăng nhập đã lâu: nhập mật khẩu tạm đang dùng rồi bấm Lưu lại."; return; }
+      await needAuthUser().reauthenticateWithCredential(needSdk().auth.EmailAuthProvider.credential(needAuthUser().email || "", oldPw));
+      await changeOwnPassword(a, oldPw);
+    }
     clearSessionLoginPwForAlias();
     const storeId = getCloudStoreId(getSavedCloudConfig());
     await needDb().ref(`stores/${storeId}/mustChangePw/${needUser().uid}`).remove();
@@ -243,6 +282,11 @@ export async function submitForceChangePw() {
     if (m) m.classList.remove("open");
     uiAlert("✅ Đã đặt mật khẩu mới. Lần sau đăng nhập bằng mật khẩu này.");
   } catch (e2) {
+    if (/wrong-password|invalid-credential|invalid-login-credentials/.test(String(e2 && e2.code))) {
+      askTempPw();
+      err.textContent = "✖ Mật khẩu tạm không đúng. Nhập lại, hoặc nhờ Admin cấp mã mới.";
+      return;
+    }
     err.textContent = "✖ Không lưu được: " + (e2 && e2.message ? e2.message : e2);
   }
 }

@@ -16,6 +16,7 @@ import { cloudPushInFlight, cloudPushNeedsRetry, fbDb } from "../state/cloud-syn
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db, setDb } from "../state/core.js";
 import { folderSyncTimer, localServerActive, setFolderSyncTimer, setPendingDirHandle, setPendingFileHandle, setSyncedDirHandle, setSyncedFileHandle, syncedDirHandle, syncedFileHandle } from "../state/device-files.js";
+import { downloadBlobFile } from "../core/download-file.js";
 import { getManagerEmailsList } from "../core/manager-emails.js";
 import { saveManagerEmailsList } from "../cloud-sync/04-cloud-role-class.js";
 import { isRegionManager } from "../core/manager-guard.js";
@@ -264,3 +265,8 @@ export async function syncWithFileHandle(fh, isAutoReconnect) {
 
 // V22.1: tầng dưới phát tín hiệu thay vì gọi thẳng (core/signals.js)
 onSignal("localChanged", markLocalUpdatedAndSync);
+// V27.3: tải dữ liệu đang có trên máy về thành file (đăng xuất khi còn số chưa gửi).
+onSignal("saveLocalCopy", (/** @type {string} */ filename) => {
+  downloadBlobFile(JSON.stringify(buildFullSnapshot(), null, 2), filename, "application/json;charset=utf-8");
+  return true;
+});

@@ -42,7 +42,7 @@ function unzip(buf) {
 function makeWorld(store = {}, drive = {}) {
   const db = { stores: { HNI23: { roles: { ad: "region", ql: "manager" }, notifySecrets: { tgBotToken: "BOT-BI-MAT", tgChatId: "-1" }, securityPublic: { payload: JSON.stringify({ gatewayCfg: { notifyEnabled: true, storeName: "HNI23" } }) }, months: { "2026-12": { meta: { payload: JSON.stringify({ staff: [{ name: "An" }, { name: "Bình" }] }) }, days: { 25: day() } } }, ...store } } };
   if (drive) db.gatewayDrive = { HNI23: { refreshToken: "RT", email: "chu@gmail.com", folderId: "root0", ...drive } };
-  const w = { db, files: new Map([["root0", { name: "Chot tien HNI23", mimeType: FOLDER, parents: [] }]]), tg: [], revoked: [], fail: null, scope: SCOPE, tokenErr: "", now: vnMs("23:15"), sessions: new Map(), n: 1, calls: 0 };
+  const w = { db, files: new Map([["root0", { name: "Chot tien HNI23", mimeType: FOLDER, parents: [] }]]), tg: [], tgTo: [], tgDown: null, revoked: [], fail: null, scope: SCOPE, tokenErr: "", now: vnMs("23:15"), sessions: new Map(), n: 1, calls: 0 };
   const J = (o, status = 200, headers) => new Response(JSON.stringify(o), { status, headers });
   const at = (p, set) => {
     const ks = p.split("/"); let c = db;
@@ -76,7 +76,7 @@ function makeWorld(store = {}, drive = {}) {
       const v = at(p);
       return J(u.searchParams.get("shallow") && v ? Object.fromEntries(Object.keys(v).map(k => [k, true])) : v, 200, { ETag: "e" });
     }
-    if (u.host === "api.telegram.org") { w.tg.push(JSON.parse(body).text); return J({ ok: true, result: { message_id: 1 } }); }
+    if (u.host === "api.telegram.org") { const b = JSON.parse(body); if (w.tgDown && w.tgDown.includes(String(b.chat_id))) return J({ ok: false, description: "chat not found" }, 400); w.tg.push(b.text); w.tgTo.push(String(b.chat_id)); return J({ ok: true, result: { message_id: 1 } }); }
     assert.equal(u.host, "www.googleapis.com");
     assert.equal(o.headers.Authorization, "Bearer dt");
     if (w.fail) return J({ error: { errors: [{ reason: w.fail }] } }, 403);
@@ -91,7 +91,7 @@ function makeWorld(store = {}, drive = {}) {
     const hidden = (k) => w.lag && Number(k.replace(/\D/g, "")) >= w.seen;
     return J({ files: [...w.files].filter(([k, f]) => f.name === name && (parent ? f.parents.includes(parent) : f.mimeType === FOLDER) && !f.trashed && !hidden(k)).map(([k]) => ({ id: k })) });
   };
-  w.bucket = { objs: new Map(), async head(k) { return this.objs.has(k) ? { key: k } : null; }, async get(k) { const v = this.objs.get(k); return v ? { arrayBuffer: async () => v.slice().buffer } : null; }, async put(k, v) { this.objs.set(k, v); }, async list() { return { objects: [...this.objs.keys()].map(key => ({ key, size: 1 })) }; }, async delete() {} };
+  w.bucket = { objs: new Map(), meta: new Map(), async head(k) { return this.objs.has(k) ? { key: k, customMetadata: this.meta.get(k) || {} } : null; }, async get(k) { const v = this.objs.get(k); return v ? { arrayBuffer: async () => v.slice().buffer } : null; }, async put(k, v, o) { this.objs.set(k, v); this.meta.set(k, o && o.customMetadata); }, async list() { return { objects: [...this.objs.keys()].map(key => ({ key, size: 1 })) }; }, async delete() {} };
   w.env = { FIREBASE_PROJECT_ID: "t", FIREBASE_DB_URL: "https://t.firebaseio.com", FIREBASE_CLIENT_EMAIL: "a@b.c", FIREBASE_PRIVATE_KEY: pem, CRON_EOD_STORE_IDS: "HNI23", GOOGLE_DRIVE_CLIENT_ID: "CID", GOOGLE_DRIVE_CLIENT_SECRET: "CSEC", BACKUP_BUCKET: w.bucket };
   const deps = { fetch: w.fetch, now: () => w.now };
   w.cron = (hm, date) => { w.now = vnMs(hm, date); w.seen = w.n; return gw.runScheduledDrive(null, w.env, deps); };

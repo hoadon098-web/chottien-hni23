@@ -3,8 +3,28 @@ import { SHARED_REPORT_TYPES } from "./app-constants.js";
 import { extractMonthMetaForCloud, sanitizeSharedReports } from "./sync-core.js";
 import { buildDayWithSingleSlotSlice, extractStaffSlotSlice, normalizeSharedDaySlice, toSlotSet } from "./sync-slot-projection.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
-import { clampMoneyInt } from "./data-sanitize.js";
+import { clampMoneyInt, sanitizeBankDeps } from "./data-sanitize.js";
 import { mergeCardPoolThreeWay, mergeDayThreeWay } from "./sync-merge.js";
+
+/** V27.3: gộp 2 danh sách theo từng phần tử: giữ phần máy kia thêm, bỏ phần máy này xóa. @template T @param {T[]} base @param {T[]} local @param {T[]} remote @param {(x: T) => string} keyOf @returns {T[]} */
+function mergeListThreeWay(base, local, remote, keyOf) {
+  const bKeys = new Set(base.map(keyOf)), lKeys = new Set(local.map(keyOf)), rKeys = new Set(remote.map(keyOf));
+  return [...remote.filter(x => !bKeys.has(keyOf(x)) || lKeys.has(keyOf(x))), ...local.filter(x => !bKeys.has(keyOf(x)) && !rKeys.has(keyOf(x)))];
+}
+
+/** Sao kê nộp tiền ngân hàng: hai máy cùng nạp file thì giữ khoản của cả hai. Máy này bấm xóa hết thì xóa.
+ * @param {HniBankDeps | null} base @param {HniBankDeps | null} local @param {HniBankDeps | null} remote */
+function mergeBankDepsThreeWay(base, local, remote) {
+  if (JSON.stringify(local) === JSON.stringify(base)) return remote;
+  if (!local || !remote || JSON.stringify(remote) === JSON.stringify(base)) return local;
+  const b = base || { items: [], files: [], cov: {}, at: 0 };
+  return sanitizeBankDeps({
+    items: mergeListThreeWay(b.items, local.items, remote.items, it => [it.a, it.n || 0, it.d, it.t, String(it.ref || "").toUpperCase(), it.amt].join("|")),
+    files: mergeListThreeWay(b.files || [], local.files || [], remote.files || [], String),
+    cov: Object.fromEntries(["bm", "dv"].map(k => [k, Math.max(Number(local.cov?.[k]) || 0, Number(remote.cov?.[k]) || 0)])),
+    at: Math.max(Number(local.at) || 0, Number(remote.at) || 0)
+  });
+}
 
 /** @param {unknown} baseRaw @param {unknown} localRaw @param {unknown} remoteRaw @returns {Record<string, unknown>} */
 export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
@@ -17,9 +37,11 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
   ["defaultSatSubmit", "depositorKey", "prevERP", "prevDV", "mergeFrom", "mergeTo"].forEach(f => {
     if (local[f] !== base[f]) merged[f] = local[f];
   });
-  ["holidays", "mergeSplitBM", "mergeSplitDV", "bankDeps"].forEach(f => {
+  ["mergeSplitBM", "mergeSplitDV"].forEach(f => {
     if (JSON.stringify(local[f]) !== JSON.stringify(base[f])) merged[f] = local[f];
   });
+  merged.holidays = mergeListThreeWay(base.holidays, local.holidays, remote.holidays, String).sort((a, b) => a - b);
+  merged.bankDeps = mergeBankDepsThreeWay(base.bankDeps, local.bankDeps, remote.bankDeps);
   merged.staffReviewedAt = Math.max(Number(local.staffReviewedAt) || 0, Number(remote.staffReviewedAt) || 0);
   merged.backedUpAt = Math.max(Number(local.backedUpAt) || 0, Number(remote.backedUpAt) || 0);
   merged.prunedAt = Math.max(Number(local.prunedAt) || 0, Number(remote.prunedAt) || 0);
@@ -191,6 +213,11 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
     const amt = clampMoneyInt(c.amount);
     if (amt !== 0) ccqMap.set(String(c.id), { id: String(c.id), amount: amt });
   });
+  // V27.3: khoản có ở mốc mà cột trên máy này không còn = NV vừa bỏ nhận (tiền đã trừ) -> không lấy lại từ bản Cloud.
+  /** @param {{ ccqApplied?: HniCcqItem[] }} sl @returns {Set<string>} */
+  const idsOf = (sl) => new Set((Array.isArray(sl.ccqApplied) ? sl.ccqApplied : []).map((c) => c && c.id ? String(c.id) : "").filter(Boolean));
+  const lCcqIds = idsOf(lSlice);
+  idsOf(bSlice).forEach(id => { if (!lCcqIds.has(id)) ccqMap.delete(id); });
   if (Array.isArray(dayCcqItemsOpt) && dayCcqItemsOpt.length) {
     const dayMap = new Map(dayCcqItemsOpt.filter(x => x && x.id).map(x => [x.id, x]));
     Array.from(ccqMap.keys()).forEach(id => {

@@ -102,7 +102,8 @@ export async function resolveLoginEmail(v, pw) {
       const hit = await findAliasViaGateway(gwBase, storeId, candidates, /^[a-z0-9,_-]{3,30}$/.test(plainKey) ? plainKey : "");
       return hit && okEmail(hit.email) ? found(hit.key, hit.email) : { email: normalizeLoginId(u), legacyKeys: [] };
     } catch (err) {
-      if (err && (err.status === 401 || err.status === 403 || err.status === 429)) throw err;
+      // V27.3: 429 (người khác dò tên này quá nhiều) không được chặn chủ tài khoản: thử thẳng email mặc định.
+      if (err && (err.status === 401 || err.status === 403)) throw err;
     }
   }
   return { email: normalizeLoginId(u), legacyKeys: [], aliasUnchecked: true };
@@ -271,6 +272,7 @@ export function showForceChangePwModal() {
   const bd = openV751Modal("forceChangePwModal", "🔑 Đặt mật khẩu mới", `<p class="u-m-0-0-10px">Bạn vừa đăng nhập bằng <strong>mật khẩu tạm / mật khẩu mới</strong> do Admin cấp. Hãy đặt mật khẩu cá nhân mới (≥ ${MIN_CLOUD_PW_LEN} ký tự) để tiếp tục làm việc.</p>
     <div class="pw-field-group"><label for="fcpNew">Mật khẩu mới</label><input type="password" id="fcpNew" autocomplete="new-password" /></div>
     <div class="pw-field-group"><label for="fcpNew2">Nhập lại mật khẩu mới</label><input type="password" id="fcpNew2" autocomplete="new-password" data-act-keydown="@enter submitForceChangePw()" /></div>
+    <div id="fcpOldWrap"></div>
     <div id="fcpErr" class="u-c-b91c1c_fw-600_mh-18px_mb-6px"></div>
     <button type="button" class="btn-blue u-mh-44px_w-100pct" data-act-click="submitForceChangePw()">💾 Lưu mật khẩu mới</button>`, 420);
   bd.classList.add("v751-locked");

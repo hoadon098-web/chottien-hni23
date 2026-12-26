@@ -297,6 +297,7 @@ export function applyUndoRedoDayScope(uctx) {
       appliedSingleField = true;
     } else if (mMeta && Object.prototype.hasOwnProperty.call(restoredDay, mMeta[1])) {
       curDay[mMeta[1]] = restoredDay[mMeta[1]];
+      if (mMeta[1] === "satSubmit" || mMeta[1].startsWith("nopDay_")) { curDay.splitBM = null; curDay.splitDV = null; } // V27.3
       appliedSingleField = true;
     } else if (mStn && Array.isArray(restoredDay.staffNotes)) {
       const sI = Number(mStn[1]);

@@ -10,8 +10,9 @@ import { emitSignal, onSignal } from "../core/signals.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { DRIVE_DAY_PENDING_KEY } from "../pure/app-keys.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { cloudPushInFlight } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys } from "../state/core.js";
+import { extractDayForCloud } from "../pure/sync-core.js";
+import { cloudLastSyncedMap, cloudPushInFlight } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { driveDayBusy, driveDayStale, driveDayTimer, setDriveDayBusy, setDriveDayStale, setDriveDayTimer } from "../state/notify.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { callHniCloudGateway } from "./09-gateway-notify-p2.js";
@@ -62,9 +63,35 @@ export function oldDaysFromHint(hint, nowMs) {
   return out;
 }
 
+/** Khóa ngày của các ngày có số trong 1 tháng; onlyChanged: chỉ lấy ngày khác với bản đang có trên Cloud. @param {string} mk @param {boolean} onlyChanged */
+function dayKeysOfMonth(mk, onlyChanged) {
+  const days = (db && db[mk] && db[mk].days) || {};
+  const nums = new Set(Object.keys(days));
+  Object.keys(cloudLastSyncedMap).forEach(k => { if (k.startsWith(`${mk}/day/`)) nums.add(k.slice(12)); });
+  return [...nums].map(d => `${mk}/day/${d}`).filter(k => {
+    const d = days[Number(k.slice(12))];
+    return !onlyChanged || !d || JSON.stringify(extractDayForCloud(d)) !== cloudLastSyncedMap[k];
+  });
+}
+
+/** V27.3: lưu "tất cả" (dọn số trùng) hoặc đổi danh sách nhân viên của tháng cũng làm báo cáo các ngày cũ sai, không chỉ sửa từng ngày. @param {unknown} hint */
+function expandHint(hint) {
+  return (Array.isArray(hint) ? hint : [hint]).flatMap(h => {
+    if (h === "all") return Object.keys(db || {}).filter(mk => /^\d{4}-\d{2}$/.test(mk)).flatMap(mk => dayKeysOfMonth(mk, true));
+    const m = /^(\d{4}-\d{2})\/meta$/.exec(String(h));
+    if (!m) return [h];
+    let old = "";
+    try { old = JSON.stringify(JSON.parse(cloudLastSyncedMap[String(h)] || "{}").staff || null); } catch { return []; }
+    return old !== "null" && old !== JSON.stringify((db[m[1]] && db[m[1]].staff) || null) ? dayKeysOfMonth(m[1], false) : [];
+  });
+}
+
+/** Khôi phục từ file: mọi ngày cũ của các tháng đó đều có thể khác file trên Drive. @param {string[]} months */
+function noteRestoredMonths(months) { noteOldDayEdit(months.flatMap(mk => dayKeysOfMonth(mk, false))); }
+
 /** @param {unknown} hint */
 function noteOldDayEdit(hint) {
-  const days = oldDaysFromHint(hint, getCloudNowMs());
+  const days = oldDaysFromHint(expandHint(hint), getCloudNowMs());
   if (!days.length || !canUpdateDriveDay() || !getGatewayPublicConfig().gatewayUrl) return;
   writePendingDays([...new Set([...readPendingDays(), ...days])].sort());
   scheduleDriveDayCheck();
@@ -146,3 +173,4 @@ export async function updateDriveDaysFromBanner() {
 }
 
 onSignal("beforeSaveDb", noteOldDayEdit);
+onSignal("monthsRestored", noteRestoredMonths);

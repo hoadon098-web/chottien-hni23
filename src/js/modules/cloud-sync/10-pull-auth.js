@@ -39,6 +39,9 @@ export async function pushAllLocalToCloud() {
   const updates = {};
   /** @type {Record<string, { metaObj: ReturnType<typeof extractMonthMetaForCloud> | null, days: Record<string, HniDay>, deletedDks: string[] }>} */
   const projByMonth = {};
+  // V27.3: mốc đồng bộ mới chỉ ghi khi Cloud đã nhận. Trước đây ghi trước, mất mạng giữa chừng thì máy tưởng đã gửi xong.
+  /** @type {Record<string, string | null>} */
+  const newBases = {};
 
   Object.keys(db || {}).forEach(mk => {
     if (!isValidMonthKey(mk)) return;
@@ -58,7 +61,7 @@ export async function pushAllLocalToCloud() {
           if (cloudLastSyncedMap[dKey]) {
             updates[`months/${mk}/days/${dk}`] = null;
             projByMonth[mk].deletedDks.push(String(dk));
-            delete cloudLastSyncedMap[dKey];
+            newBases[dKey] = null;
           }
           return;
         }
@@ -67,7 +70,7 @@ export async function pushAllLocalToCloud() {
         const dStr = JSON.stringify(dClean);
         updates[`months/${mk}/days/${dk}`] = buildCloudDayNode(dStr, srvTs, who);
         projByMonth[mk].days[String(dk)] = dClean;
-        cloudLastSyncedMap[dKey] = dStr;
+        newBases[dKey] = dStr;
       });
       updates[`months/${mk}/dayStaff`] = null;
       updates[`months/${mk}/dayShared`] = null;
@@ -88,20 +91,21 @@ export async function pushAllLocalToCloud() {
     if (monthHasRealDays || hasMetaReal || mk === getMonthKey()) {
       updates[`months/${mk}/meta`] = { payload: metaStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
       projByMonth[mk].metaObj = metaObj;
-      cloudLastSyncedMap[`${mk}/meta`] = metaStr;
+      newBases[`${mk}/meta`] = metaStr;
     }
   });
 
   if (!isRealStaffAccount()) {
     const secStr = JSON.stringify(buildCloudSecurityPayloadObj());
     updates["security"] = { payload: secStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
-    cloudLastSyncedMap["security"] = secStr;
+    newBases["security"] = secStr;
     const secPubStr = JSON.stringify(buildCloudSecurityPublicPayloadObj());
     updates["securityPublic"] = { payload: secPubStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
-    cloudLastSyncedMap["securityPublic"] = secPubStr;
+    newBases["securityPublic"] = secPubStr;
   }
 
   await fbDb.ref(`stores/${storeId}`).update(updates);
+  Object.entries(newBases).forEach(([k, v]) => { if (v === null) delete cloudLastSyncedMap[k]; else cloudLastSyncedMap[k] = v; });
   Object.keys(projByMonth).forEach(pmk => {
     const pm = projByMonth[pmk];
     const localDays = db?.[pmk]?.days;

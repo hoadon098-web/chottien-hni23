@@ -47,7 +47,6 @@ interface HniBankSlipRow extends HniBankSlip {
 interface HniYmd { y: number; mo: number; d: number }
 interface HniBankTxRow extends HniYmd { t: string; ref: string; amt: number; crm?: 1 | boolean; desc?: string }
 interface HniBankFile { ok?: boolean; error?: string; fileName?: string; account?: string; deposits?: HniBankTxRow[]; toP?: HniYmd | null; fromP?: HniYmd | null }
-interface HniBankDeps { items: HniBankDep[]; cov: Record<string, number>; files?: string[]; at?: number }
 
 /** Một giao dịch trong báo cáo thẻ của ERP. */
 interface HniCardRecRow extends HniYmd {

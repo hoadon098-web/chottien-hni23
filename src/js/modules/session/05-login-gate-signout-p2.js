@@ -75,6 +75,17 @@ export function clearWebBrowserCacheOnSignOut() {
   const tabsEl = document.getElementById("tabsBar");
   if (tabsEl) setHtml(tabsEl, "");
 }
+// V27.3: tải toàn bộ số trên máy về thành file trước khi đăng xuất xóa máy. Không tải được thì hỏi lại, không tự xóa.
+async function saveUnsentToFile() {
+  try {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    if (emitSignal("saveLocalCopy", `So_Chua_Gui_Cloud_${stamp}.json`) !== true) throw new Error("NO_LOCAL_COPY");
+    return true;
+  } catch (e) {
+    swallow(e, "05-login-gate-signout:unsent-file");
+    return await uiConfirm("✖ Không tải được file sao lưu các số chưa gửi. Đăng xuất bây giờ sẽ MẤT các số này.\n\nVẫn ĐĂNG XUẤT?", { okLabel: "Vẫn đăng xuất", cancelLabel: "Ở lại chờ gửi" });
+  }
+}
 /**
  * @param {string} [forceMsg]
  * @param {{ abortIfUnsynced?: boolean, clearLoginEmail?: boolean, silent?: boolean, skipFlush?: boolean, toastMsg?: string }} [opts]
@@ -98,8 +109,15 @@ export async function signOutFirebaseCloud(forceMsg, opts) {
       // V18.3: người dùng tự bấm đăng xuất mà vẫn còn số chưa gửi được -> hỏi lại, mặc định là KHÔNG đăng xuất.
       if (!o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudInFlightKeys.size > 0)) {
         const nPend = cloudPendingDirtyKeys.has("__ALL__") ? 1 : Math.max(1, cloudPendingDirtyKeys.size);
-        const goOut = await uiConfirm(`⚠️ Còn ${nPend} thay đổi CHƯA gửi lên Cloud (mạng chậm hoặc mất mạng).\n\nĐăng xuất bây giờ thì máy khác sẽ không thấy các số này, và số có thể mất khi xóa dữ liệu trình duyệt.\n\nVẫn ĐĂNG XUẤT?`, { okLabel: "Vẫn đăng xuất", cancelLabel: "Ở lại chờ gửi" });
+        // V27.3: trang Web xóa dữ liệu trên máy khi đăng xuất: nói đúng điều đó, và tải số chưa gửi của Quản lý về thành file trước khi xóa.
+        const willWipe = shouldRequireCloudLoginGate();
+        const isStaff = isRealStaffAccount();
+        const fate = !willWipe ? "số vẫn nằm trên máy này, đăng nhập lại để gửi tiếp"
+          : (isStaff ? "app giữ lại phần bạn nhập trên máy này, đăng nhập lại đúng tài khoản này để đưa số trở lại bảng"
+            : "app XÓA dữ liệu trên máy này. App sẽ tải về 1 file sao lưu có các số chưa gửi, nạp lại bằng Khôi phục dữ liệu (.json)");
+        const goOut = await uiConfirm(`⚠️ Còn ${nPend} thay đổi CHƯA gửi lên Cloud (mạng chậm hoặc mất mạng).\n\nĐăng xuất bây giờ thì máy khác chưa thấy các số này; ${fate}.\n\nVẫn ĐĂNG XUẤT?`, { okLabel: "Vẫn đăng xuất", cancelLabel: "Ở lại chờ gửi" });
         if (!goOut) { try { emitSignal("cloudStatus"); } catch (e) { swallow(e, "05-login-gate-signout:435"); } return false; }
+        if (willWipe && !isStaff && !managerPreviewStaffMode && !(await saveUnsentToFile())) return false;
       }
       if (o.abortIfUnsynced && fbDb && cloudUser && (cloudPendingDirtyKeys.size > 0 || cloudPushNeedsRetry || cloudPushInFlight || cloudInFlightKeys.size > 0)) {
         try { emitSignal("renderTabs"); emitSignal("render"); emitSignal("cloudStatus"); } catch (e) { swallow(e, "05-login-gate-signout:438"); }

@@ -1,5 +1,8 @@
 // V24.4: chia tiền nộp gộp và công nợ gộp nhiều ngày: hủy bản chia cũ khi số thay đổi, đọc phần nợ đã chuyển.
-import { calcDay, ensureMonth } from "./02-month-day-calc.js";
+import { cloudPendingDirtyKeys, db } from "../state/core.js";
+import { managerPreviewStaffMode } from "../state/session.js";
+import { calcDay, ensureMonth, getDayMeta } from "./02-month-day-calc.js";
+import { isRealStaffAccount } from "./session-role.js";
 
 // ngày đang TỰ ĐỘNG gộp công nợ vào phiếu nộp -> khi QL sửa chia tờ / khóa sổ thì chốt cứng "on" để phiếu không đổi kiểu.
 /** @param {HniDay} dRec @param {HniDayCalc} c */
@@ -21,7 +24,30 @@ export function getDebtMergeCarriedMap(calcFn) {
   return out;
 }
 
-/** @param {HniMonth | number} mOrDay @param {number} [dayOpt] */
+// V27.3: phiếu nộp của ngày nghỉ gộp tiền các ngày liền trước. Số của ngày trước đổi thì bản chia tờ đã lưu của các ngày
+// nghỉ sau nó (chưa khóa) cũng phải bỏ để chia lại, nếu không giấy nộp in thiếu hoặc thừa tiền.
+/** @param {HniMonth} m @param {number} dayNum @returns {number[]} các ngày vừa bỏ bản chia tờ */
+function clearLaterMergedSplits(m, dayNum) {
+  /** @type {number[]} */
+  const out = [];
+  const mk = Object.keys(db).find(k => db[k] === m) || "";
+  if (!mk || !m.days || isRealStaffAccount()) return out;
+  const ctx = { m, year: Number(mk.slice(0, 4)), month: Number(mk.slice(5)) };
+  for (let j = dayNum + 1; j <= 31; j++) {
+    const meta = getDayMeta(j, ctx);
+    if (!meta.valid || !meta.isOff) break;
+    const d = m.days[j];
+    if (!d || d.locked || d.debtMerge !== "on" || (d.splitBM == null && d.splitDV == null)) continue;
+    d.splitBM = null;
+    d.splitDV = null;
+    if (!managerPreviewStaffMode) cloudPendingDirtyKeys.add(`${mk}/day/${j}`);
+    out.push(j);
+  }
+  return out;
+}
+
+/** Bỏ bản chia tờ không còn khớp sau khi số của 1 ngày đổi. Trả về true khi thông tin tháng (phiếu nộp gộp) đổi.
+ * @param {HniMonth | number} mOrDay @param {number} [dayOpt] */
 export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {
   let dayNum = Number(dayOpt);
   /** @type {HniMonth | null} */
@@ -33,6 +59,7 @@ export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {
     m = mOrDay;
   }
   if (!m || typeof m !== "object" || !Number.isFinite(dayNum)) return false;
+  clearLaterMergedSplits(m, dayNum);
   if (m.mergeSplitBM == null && m.mergeSplitDV == null) return false;
   const f = Number(m.mergeFrom) || 1;
   const t = Number(m.mergeTo) || 1;
@@ -41,4 +68,14 @@ export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {
   m.mergeSplitBM = null;
   m.mergeSplitDV = null;
   return true;
+}
+
+/** V27.3: số tiền của ngày đổi do nhận từ máy khác -> bỏ bản chia tờ cũ như khi Quản lý tự sửa. Chỉ máy Quản lý làm.
+ * @param {string} mk @param {string | number} dk @param {HniDay} before @param {HniDay} after */
+export function noteRemoteDayMoneyChange(mk, dk, before, after) {
+  if (isRealStaffAccount() || managerPreviewStaffMode || !db[mk]) return;
+  /** @param {HniDay} d */
+  const sig = (d) => JSON.stringify([d.vals, d.staffDenoms, d.nopDay_ERP || 0, d.nopDay_DV || 0]);
+  if (sig(before) === sig(after)) return;
+  if (invalidateMergeSplitIfInRange(db[mk], Number(dk))) cloudPendingDirtyKeys.add(`${mk}/meta`);
 }

@@ -15,7 +15,7 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
 /**
  * @typedef {{ refreshToken?: string, email?: string, folderId?: string, connectedAt?: number, connectedBy?: string,
  *   reportSig?: Record<string, string>, lastReport?: string, lastReportAt?: number, lastBackup?: string, lastBackupAt?: number,
- *   lastError?: string, lastErrorAt?: number, monthFile?: Record<string, string>, pending?: { nonce?: string, at?: number, by?: string } }} DriveState
+ *   lastError?: string, lastErrorAt?: number, missed?: Record<string, boolean>, monthFile?: Record<string, string>, pending?: { nonce?: string, at?: number, by?: string } }} DriveState
  */
 
 /** @param {string} storeId */

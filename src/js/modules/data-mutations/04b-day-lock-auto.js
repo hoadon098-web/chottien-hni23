@@ -10,6 +10,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hasOwn } from "../pure/data-sanitize.js";
+import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { autoSplit } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
@@ -17,7 +18,7 @@ import { isDaySyncedForLock, setPendingDayLock } from "../core/pending-day-locks
 import { queueDayLock } from "../core/queue-day-lock.js";
 import { cloudBaseMapLoadedOnce, cloudConnected, cloudLoadedMonths, cloudMergeHolds } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
-import { currentMonth, currentYear } from "../state/core.js";
+import { currentMonth, currentYear, db } from "../state/core.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
@@ -187,29 +188,50 @@ export function autoLockDaysAfterCutoff() {
   if (isAutoLockDisabledForTest()) return [];
   if (isStaffCloudAccount() || !hasFullManagerPrivilege()) return [];
   if (cloudUser && (!cloudConnected || !cloudBaseMapLoadedOnce)) return [];
-  const targetMk = getMonthKey();
-  const m = ensureMonth();
   const nowMs = getCloudNowMs();
-  // V27.0: vừa mở app / vừa lên bản mới thì số trên máy còn cũ hoặc trống. Khóa lúc này từng sinh cảnh báo xung đột nhầm,
-  // nên chỉ khóa ngày đã đọc xong từ Cloud và không còn số chờ gửi (nhịp 20 giây sau sẽ thử lại).
-  const waiting = listDaysDueForAutoLock(m, targetMk, nowMs);
-  const due = waiting.filter(dn => isDaySyncedForLock(targetMk, dn, true));
-  if (waiting.length && cloudUser && !cloudMergeHolds.size && !cloudLoadedMonths.has(targetMk)) emitSignal("cloudMonthNeeded", targetMk);
-  if (!due.length) return [];
-  due.forEach(dn => {
-    const d = m.days[dn];
-    try { freezeAutoDebtMerge(d, calcDay(dn)); } catch (e) { swallow(e, "04-data-mutations:627"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
-    dropStaleMgrReceipt(d, dn);
-    d.locked = true;
-    d.autoLocked = nowMs;
-    setPendingDayLock(targetMk, dn, null);
-    addDayActivityLog(dn, `🔒 Tự khóa sổ sau ${AUTO_LOCK_HOUR_VN}h (Quản lý mở khóa được nếu cần sửa)`);
+  const openMk = getMonthKey();
+  ensureMonth();
+  // V27.3: xét cả tháng chứa các ngày vừa qua, không chỉ tháng đang mở. Sáng ngày 1 vẫn khóa được ngày cuối tháng trước.
+  const mks = Array.from(new Set([openMk, ...[0, AUTO_LOCK_LOOKBACK_DAYS + 1].map(n => new Date(nowMs + 7 * 3600000 - n * 86400000).toISOString().slice(0, 7))]));
+  /** @type {number[]} */
+  const dueOpen = [];
+  const labels = mks.flatMap(mk => {
+    const due = autoLockMonthDays(mk, nowMs);
+    if (mk === openMk) dueOpen.push(...due);
+    return due.map(dn => mk === openMk ? String(dn) : `${dn}/${Number(mk.slice(5))}`);
   });
-  try { auditLog("Tự khóa sổ sau 23h", `Ngày ${due.join(", ")}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "04-data-mutations:632"); }
-  saveDB(due.map(dn => `${targetMk}/day/${dn}`));
+  if (!labels.length) return [];
   emitSignal("renderTabs");
   emitSignal("render");
-  const left = due.filter(dn => getMgrTodoItems(dn).length);
-  showQuickToast(`🔒 Đã tự khóa sổ Ngày ${due.join(", ")} (quá ${AUTO_LOCK_HOUR_VN}h). ${left.length ? `Ngày ${left.join(", ")} còn việc cần duyệt.` : "Cần sửa thì bấm Mở khóa."}`);
+  const left = dueOpen.filter(dn => getMgrTodoItems(dn).length);
+  showQuickToast(`🔒 Đã tự khóa sổ Ngày ${labels.join(", ")} (quá ${AUTO_LOCK_HOUR_VN}h). ${left.length ? `Ngày ${left.join(", ")} còn việc cần duyệt.` : "Cần sửa thì bấm Mở khóa."}`);
+  return dueOpen;
+}
+
+/** Tự khóa các ngày đến hạn của một tháng. @param {string} mk @param {number} nowMs @returns {number[]} */
+function autoLockMonthDays(mk, nowMs) {
+  // V27.0: vừa mở app / vừa lên bản mới thì số trên máy còn cũ hoặc trống. Khóa lúc này từng sinh cảnh báo xung đột nhầm,
+  // nên chỉ khóa ngày đã đọc xong từ Cloud và không còn số chờ gửi (nhịp 20 giây sau sẽ thử lại).
+  const isOpen = mk === getMonthKey();
+  const loaded = !cloudUser || cloudLoadedMonths.has(mk);
+  const m = hasOwn(db, mk) ? db[mk] : null;
+  const waiting = m ? listDaysDueForAutoLock(m, mk, nowMs) : [];
+  if ((isOpen ? waiting.length : !loaded) && cloudUser && !cloudMergeHolds.size && !loaded) emitSignal("cloudMonthNeeded", mk);
+  if (!m) return [];
+  const due = waiting.filter(dn => isDaySyncedForLock(mk, dn, true) && (isOpen || hasSingleDayMeaningfulData(m.days[dn])));
+  if (!due.length) return [];
+  const year = Number(mk.slice(0, 4)), month = Number(mk.slice(5));
+  const ctx = isOpen ? undefined : { m, year, month };
+  due.forEach(dn => {
+    const d = m.days[dn];
+    try { freezeAutoDebtMerge(d, calcDay(dn, ctx)); } catch (e) { swallow(e, "04-data-mutations:627"); } // giữ nguyên phiếu nộp đang gộp công nợ sau khi khóa
+    dropStaleMgrReceipt(d, dn, ctx);
+    d.locked = true;
+    d.autoLocked = nowMs;
+    setPendingDayLock(mk, dn, null);
+    addDayActivityLog(dn, `🔒 Tự khóa sổ sau ${AUTO_LOCK_HOUR_VN}h (Quản lý mở khóa được nếu cần sửa)`, m);
+  });
+  try { auditLog("Tự khóa sổ sau 23h", `Ngày ${due.join(", ")}/${month}/${year}`); } catch (e) { swallow(e, "04-data-mutations:632"); }
+  saveDB(due.map(dn => `${mk}/day/${dn}`));
   return due;
 }

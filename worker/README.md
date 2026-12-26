@@ -100,6 +100,8 @@ Cách bật (1 lần):
 2. API token dùng cho CI (`CLOUDFLARE_API_TOKEN`) cần thêm quyền **Workers R2 Storage: Edit**.
 3. Từ V23.4 sao lưu **bật sẵn**: mỗi lần deploy Gateway tự tạo bucket (biến `R2_BACKUP_BUCKET`, mặc định `hni23-backup`) và gắn binding `BACKUP_BUCKET`. Gắn không được thì Gateway vẫn deploy, CI hiện cảnh báo. Muốn tắt: GitHub → Settings → Secrets and variables → Actions → **Variables** → `R2_BACKUP` = `false`.
 4. Từ V24.5 Gateway đang chạy mà mất kết nối với bucket thì nhắn Telegram / Zalo lúc `07:00`, mỗi ngày 1 lần (biến `R2_BACKUP_EXPECTED` trong `wrangler.toml`; CI tự đổi thành `false` khi `R2_BACKUP` = `false`).
+5. Từ V27.3 cửa hàng nhiều tháng số liệu thì bản sao lưu đêm chia ra nhiều lượt Cron (mỗi lượt tối đa 46 lần gọi mạng); tháng đã ghi ở lượt trước được dùng lại. File `manifest` chỉ được ghi khi đủ mọi tháng.
+6. Từ V27.3 giới hạn tra cứu tên đăng nhập tính riêng theo tên + địa chỉ mạng (`ALIAS_KEY_RATE_LIMIT_MAX`, mặc định 20 lần / 5 phút), thêm trần chung cho mỗi tên từ mọi địa chỉ (`ALIAS_NAME_RATE_LIMIT_MAX`, mặc định 200).
 
 **Cảnh báo dung lượng:** sau mỗi lần sao lưu, Worker cộng dung lượng cả bucket. Khi đạt **80%** và **100%** của 10 GB (gói miễn phí R2), Worker nhắn vào nhóm Telegram/Zalo của cửa hàng (cần bật thông báo trong app), mỗi mức 1 lần/tháng.
 
@@ -132,6 +134,7 @@ Chot tien <storeId>/2026-12/Sao luu thang/<storeId>_DuLieuChotTien_2026-12.json
 - **Sửa ngày cũ (V26.3):** `reportSig/<ngày>` giữ dấu số liệu của từng báo cáo đã lưu. App (Admin, Quản lý) gọi `checkDay` để biết ngày vừa sửa có khác file không, và `saveDay` để ghi lại file ngày đó.
 - **Lỗi** thì lượt sau thử lại; từ `08:00` vẫn lỗi thì nhắn Telegram / Zalo, mỗi ngày 1 lần. Buổi sáng (`05:00–12:00`) không chép được bản sao lưu thì `23:15` thử lại. Worker không tự xóa file nào trên Drive.
 - **Giới hạn 50 lần gọi mạng mỗi lượt (V27.2):** gói miễn phí của Cloudflare cắt ngang lượt chạy ở lần gọi thứ 51. Cả lượt Cron dùng chung 1 bộ đếm (`withCallCount`), Drive chạy sau cùng; quá 34 lần thì việc còn lại để lượt sau (15 phút) làm tiếp.
+- **Lưu bù (V27.3):** ngày nào lưu báo cáo / bản sao lưu đêm không được thì ghi vào `gatewayDrive/<cửa hàng>/missed/<report|backup>_<ngày>`; kết nối lại thì mỗi lượt lưu bù tối đa 4 việc, xong thì gạch đi. Tắt kho R2 (`R2_BACKUP` = `false`) thì bỏ qua việc chép bản sao lưu đêm, không báo lỗi.
 
 Cài 1 lần (dùng luôn dự án Google của Firebase):
 1. Google Cloud Console → bật **Google Drive API**.

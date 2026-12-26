@@ -402,7 +402,9 @@ Toàn bộ số liệu Bảng I, Mệnh giá 6 NV, Thẻ, CK DV, CCQ, Công nợ
     const mkNow = startMk;
     if (isDayLocked(dayNum) || !mNow.days || !hasOwn(mNow.days, String(dayNum))) { uiAlert(`🔒 Ngày ${dayNum} vừa được khóa sổ — không thể xóa dữ liệu!`); return; }
     emitSignal("undoPoint", `Xóa toàn bộ Ngày ${dayNum}/${currentMonth}`, null, dayNum);
+    const keepAutoLocked = Number(mNow.days[dayNum].autoLocked) || 0;
     mNow.days[dayNum] = createEmptyDay();
+    mNow.days[dayNum].autoLocked = keepAutoLocked; // V27.3: ngày đã được mở khóa để xóa thì không tự khóa lại ngày trống
     const mergeInv = invalidateMergeSplitIfInRange(mNow, dayNum);
     addDayActivityLog(dayNum, `🗑️ [Quản lý] Đã xóa trắng toàn bộ dữ liệu Ngày ${dayNum}`);
     try { auditLog("Xóa toàn bộ 1 ngày", `Ngày ${dayNum}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "07-clear-data:463"); }

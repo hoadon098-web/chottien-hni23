@@ -348,7 +348,7 @@ export function calcDay(dayNum, optCtx) {
       curMeta = getDayMeta(cur, optCtx);
     }
   }
-  const hasCarriedDebt = (n1_erp + n1_dv + n2_erp + n2_dv) !== 0;
+  const hasCarriedDebt = [n1_erp, n1_dv, n2_erp, n2_dv].some(v => v !== 0); // V27.3: ERP và DV bù trừ nhau về 0 thì vẫn là còn công nợ
   const debtMergeMode = (d.debtMerge === "on" || d.debtMerge === "off") ? d.debtMerge : "";
   const hasManualSplit = (Array.isArray(d.splitBM) && d.splitBM.length === 9) || (Array.isArray(d.splitDV) && d.splitDV.length === 9);
   const debtMergeAuto = hasCarriedDebt && debtChainDays.length > 1 && !debtChainHitsPrevMonth && !d.locked && !hasManualSplit;

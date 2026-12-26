@@ -48,7 +48,8 @@ export { getGoogleAccessToken, rtdbCasUpdate, rtdbRequestWithMeta } from "./02-g
 export { readIdTokenAuthTimeSec, verifyGatewayCaller } from "./03-caller-auth.js";
 export { buildTelegramPayload, buildZaloPayloads, capNotifyText, setNotifySleepForTest, splitTelegramText, TG_TRUNCATED_NOTE } from "./04-notify-channels.js";
 export { isReservedNotifyDedupeKey } from "./06-notify-endpoint.js";
-export { buildCronEodReportText, buildCronRemindText, listPendingStaff, loadCronDayData, runScheduledEod, textFingerprint } from "./07-cron-eod.js";
+export { buildCronEodReportText, buildCronRemindText, listPendingStaff, loadCronDayData, runScheduledEod } from "./07-cron-eod.js";
+export { textFingerprint } from "./07d-notify-resume.js";
 export { mergeCronDay } from "./07b-cron-merge-day.js";
 export { applyNotifyScheduleV2, buildCronShift1Text, buildWeeklyReportText } from "./08-cron-weekly-remind.js";
 export { buildClientErrorDigestText, groupClientErrorsForDigest, maskEmail, runScheduledClientErrorDigest } from "./13-cron-client-errors.js";
