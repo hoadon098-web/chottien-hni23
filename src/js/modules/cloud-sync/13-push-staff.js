@@ -218,7 +218,9 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
     const shTx = await shRef.transaction((remoteShNode) => {
       shSkipped = false;
       if (!remoteShNode || typeof remoteShNode.payload !== "string") {
-        const initRes = mergeSharedDaySliceThreeWay({}, bodyChanged ? mineSh : { ckTaken: takenLocal }, {}, true, dayCtx.writerSet);
+        // V28.1: chỉ gửi khoản CCQ mình vừa đổi. Máy vừa có mạng lại còn giữ danh sách cũ, gửi cả danh sách thì khoản người khác đã nhận bị bỏ.
+        const ccqBase = bodyChanged ? { bccsCcqItems: baseSh.bccsCcqItems } : {};
+        const initRes = mergeSharedDaySliceThreeWay(ccqBase, bodyChanged ? mineSh : { ckTaken: takenLocal }, {}, true, dayCtx.writerSet, true);
         shMergeRes = initRes;
         if (!initRes.anyChanged) { shSkipped = true; return; }
         finalShStr = JSON.stringify(initRes.merged);
@@ -227,7 +229,7 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
       try {
         latestRemoteShNode = remoteShNode;
         const remoteSh = JSON.parse(remoteShNode.payload);
-        const res = mergeSharedDaySliceThreeWay(fromSh, mineSh, remoteSh, true, dayCtx.writerSet);
+        const res = mergeSharedDaySliceThreeWay(fromSh, mineSh, remoteSh, true, dayCtx.writerSet, !remoteShNode.byManager);
         shMergeRes = res;
         if (!res.anyChanged) { shSkipped = true; return; }
         finalShStr = JSON.stringify(res.merged);

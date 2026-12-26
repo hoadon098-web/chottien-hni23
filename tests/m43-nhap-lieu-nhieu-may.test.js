@@ -157,3 +157,95 @@ test("Mất mạng, máy khác nạp file CK DV mới hơn rồi có mạng lạ
   await settle(a, b, c, ql);
   same([c, ql], (d) => [d.ckDvReport.items.length, d.ckClaims[3].length, d.vals.ck_dv[3]], [3, 1, 30000], "CK DV");
 });
+
+test("Nhân viên mất mạng nạp file CK DV có thêm khoản, trong lúc đó Quản lý loại một khoản: khoản đã loại không quay lại, khoản mới vẫn có", async (t) => {
+  const { ql, nv: [a, b] } = await shop(t, [0, 3]);
+  await upload(b, 2);
+  await settle(a, b, ql);
+  const excluded = async (nv, first) => {
+    nv.cloud.setOnline(false);
+    if (first === "nv") await upload(nv, 3);
+    ql.answers.prompt.push("chuyển nhầm");
+    await ql.sb.managerExcludeCkItem(D, ckId(ql, 0));
+    if (first === "ql") await upload(nv, 4);
+    await settle(ql, b);
+    nv.cloud.setOnline(true);
+    await settle(a, b, ql);
+    await settle(a, b, ql);
+  };
+  const amounts = (d) => [d.ckDvReport.items.map((x) => x.amount).sort(), d.ckDvReport.excludedItems.map((x) => x.amount).sort()];
+  await excluded(a, "nv"); // file nạp trước lúc Quản lý loại khoản
+  same([a, b, ql], amounts, [[20000, 30000], [10000]], "nạp trước");
+  await excluded(a, "ql"); // file nạp sau lúc Quản lý loại khoản
+  same([a, b, ql], amounts, [[30000, 40000], [10000, 20000]], "nạp sau");
+});
+
+test("Quản lý mất mạng đang sửa cột, Nhân viên nạp file mới và chọn khoản trong file đó: còn cả tiền lẫn dấu đã nhận", async (t) => {
+  const { ql, nv: [a] } = await shop(t, [3]);
+  await upload(a, 2);
+  await settle(a, ql);
+  ql.cloud.setOnline(false);
+  await ql.sb.updVal(D, "thukhac_dv", 3, 5000);
+  await upload(a, 3);
+  await toggleCk(a, 2);
+  await settle(a);
+  ql.cloud.setOnline(true);
+  await settle(a, ql);
+  await settle(a, ql);
+  same([a, ql], (d) => [d.ckClaims[3].length, d.vals.ck_dv[3], d.vals.thukhac_dv[3]], [1, 30000, 5000], "CK DV");
+});
+
+test("Quản lý vừa mở app, chưa gửi gì: Nhân viên sửa lại số thì máy Quản lý lấy số mới, không giữ số cũ", async (t) => {
+  const { open, ql, nv: [a, b] } = await shop(t, [1, 3]);
+  ql.close();
+  a.sb.updStaffNote(D, 1, "ghi chú của người khác");
+  await settle(a, b);
+  await b.sb.updVal(D, "cuoc", 3, 98000);
+  await settle(b);
+  const ql2 = await open("manager");
+  for (let i = 0; i < 200 && ql2.day().vals.cuoc[3] !== 98000; i++) await wait(1);
+  ql2.cloud.setOnline(false);
+  await b.sb.updVal(D, "cuoc", 3, 99000);
+  await settle(b);
+  ql2.cloud.setOnline(true);
+  await settle(a, b, ql2);
+  await settle(a, b, ql2);
+  same([b, ql2], (d) => d.vals.cuoc[3], 99000, "Cước");
+});
+
+test("Nhân viên nhận khoản CCQ lúc mất mạng rồi có mạng lại: khoản người khác đã nhận trong lúc đó không bị bỏ và không mất tiền", async (t) => {
+  const { store, ql, nv: [a, b] } = await shop(t, [0, 1]);
+  b.cloud.setOnline(false);
+  applyCcq(b, [2]);
+  await upload(a, 1);
+  await settle(a, ql);
+  applyCcq(a, [1]);
+  await settle(a, ql);
+  await toggleCk(a, 0);
+  await settle(a, ql);
+  assert.equal(store.get(`stores/HNI23/months/${MK}/dayShared/${D}`), null, "Quản lý đã gộp xong và dọn phần chung");
+  b.cloud.setOnline(true);
+  await settle(a, b, ql);
+  await settle(a, b, ql);
+  assert.deepEqual([a.day().vals.dv098[0], b.day().vals.dv098[1], ql.day().vals.dv098[0], ql.day().vals.dv098[1]], [200, 300, 200, 300]);
+  same([a, b, ql], (d) => d.bccsCcqItems.map((x) => x.assignedStaffIdx), [-1, 0, 1], "người nhận");
+});
+
+test("Không có máy Quản lý: người này chọn khoản CK, hai người khác nhận CCQ: ai cũng thấy khoản nào đã có người nhận", async (t) => {
+  const { open, ql, nv: [a, b, c] } = await shop(t, [0, 1, 3]);
+  await upload(a, 2);
+  await settle(a, b, c, ql);
+  ql.close();
+  await toggleCk(a, 0);
+  await settle(a, b, c);
+  applyCcq(b, [1]);
+  await settle(a, b, c);
+  applyCcq(c, [2]);
+  await settle(a, b, c);
+  same([a, b, c], (d) => d.bccsCcqItems.map((x) => x.assignedStaffIdx), [-1, 1, 3], "người nhận");
+  const ql2 = await open("manager");
+  await settle(a, b, c, ql2);
+  await settle(a, b, c, ql2);
+  assert.deepEqual([ql2.day().vals.ck_dv[0], ql2.day().vals.dv098[1], ql2.day().vals.dv098[3]], [10000, 200, 300]);
+  same([a, b, c, ql2], (d) => d.bccsCcqItems.map((x) => x.assignedStaffIdx), [-1, 1, 3], "người nhận khi Quản lý mở app");
+});

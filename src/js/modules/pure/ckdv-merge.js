@@ -357,6 +357,17 @@ export function mergeCkDvReportForManager(bCk, lCk, rCk) {
   return { ckDvReport: out, anyLocalDiffApplied: JSON.stringify(out) !== JSON.stringify(rCk) };
 }
 
+/**
+ * V28.1: máy Nhân viên vừa nạp file CK DV trong lúc Cloud đã có bản khác (Quản lý loại khoản, người khác nạp thêm). Trước đây bản nạp sau thay
+ * hẳn bản kia nên khoản Quản lý đã loại quay lại danh sách, hoặc phần vừa nạp bị mất. Giờ gộp như máy Quản lý; thiếu gốc thì lấy bản mới hơn.
+ * @param {HniCkDvReport | null} bCk @param {HniCkDvReport | null} lCk @param {HniCkDvReport | null} rCk @returns {HniCkDvReport | null}
+ */
+export function mergeCkDvReportForStaff(bCk, lCk, rCk) {
+  if (!lCk || !rCk) return lCk || rCk;
+  if (!bCk) return (Number(lCk.uploadedAt) || 0) > (Number(rCk.uploadedAt) || 0) ? lCk : rCk;
+  return mergeCkDvReportForManager(bCk, lCk, rCk).ckDvReport;
+}
+
 /** @param {any} rep @returns {boolean} */
 export function hasActiveUnprunedCkDvItems(rep) {
   if (!rep || typeof rep !== "object" || !Array.isArray(rep.items)) return false;

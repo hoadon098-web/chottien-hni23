@@ -2,7 +2,7 @@
 // dữ liệu ngày, thông tin tháng, lát dùng chung và lát theo ô NV; so sánh khác biệt.
 import { BM_ROWS, DAY_LOG_MAX, DV_ROWS, SHARED_REPORT_TYPES } from "./app-constants.js";
 import { extractDayForCloud, sanitizeSharedReports } from "./sync-core.js";
-import { mergeCkDvReportForManager } from "./ckdv-merge.js";
+import { mergeCkDvReportForManager, mergeCkDvReportForStaff } from "./ckdv-merge.js";
 import { sanitizeCardClaimList, sanitizeCardPool } from "./data-sanitize.js";
 import { mergeClaimSetThreeWay, mergeDayCardItemsAndValsThreeWay, reconcileCkClaimsAndValsThreeWay } from "./sync-merge-claims.js";
 import { mergeDayBccsCcqItems } from "./sync-merge-ccq.js";
@@ -348,11 +348,11 @@ export function mergeDayCardsAndReports(mctx) {
   }
 
   if (JSON.stringify(mctx.local.ckDvReport) !== JSON.stringify(mctx.base.ckDvReport)) {
-    // NV được nạp file CK DV (file chung của cửa hàng) — chỉ ghi khi Cloud chưa có hoặc file của NV mới hơn
-    const lUp = Number(mctx.local.ckDvReport?.uploadedAt) || 0, rUp = Number(mctx.remote.ckDvReport?.uploadedAt) || 0;
+    // NV được nạp file CK DV (file chung của cửa hàng), không được xóa
     if (mctx.hasStrictStaffSlot) {
-      if (mctx.local.ckDvReport && (!mctx.remote.ckDvReport || lUp > rUp)) {
-        mctx.merged.ckDvReport = mctx.local.ckDvReport;
+      const ck = mergeCkDvReportForStaff(mctx.base.ckDvReport, mctx.local.ckDvReport, mctx.remote.ckDvReport);
+      if (JSON.stringify(ck) !== JSON.stringify(mctx.remote.ckDvReport)) {
+        mctx.merged.ckDvReport = ck;
         mctx.anyLocalDiffApplied = true;
       }
     } else {
