@@ -3,7 +3,7 @@
 Tier 10: V19.5 Hardening, Refactoring, Modular Splitting & Runtime Invariants (58 checks).
 Covers:
   F32 (V195-SW)    — Persistent EXTRAS_CACHE, on-demand toroi.b64/html2canvas, offline & SW upgrade survival (10)
-  F33 (V195-PWA)   — 14-file Web PWA bundle, UI count accuracy, portable HTML scrubbing, inpRemindMinute=00 (10)
+  F33 (V195-PWA)   — 15-file Web PWA bundle, UI count accuracy, portable HTML scrubbing, inpRemindMinute=00 (10)
   F34 (V195-TZ)    — UTC+7 (Asia/Ho_Chi_Minh) calendar/cutoff parity under America/Los_Angeles, Asia/Tokyo, UTC (10)
   F35 (V195-AUTH)  — Real kick enforcement, RTDB rules parity, optional App Check, resolve-alias, file:// fallback, retention (10)
   F36 (V195-SPLIT) — Lazy-loaded JS chunks across HTTP, SW offline, file:// unzipped, standalone 1-file HTML, CSP/concurrency (10)
@@ -62,6 +62,7 @@ HNI_PWA_FILES_ALL = (
     "chunk-reports.js",
     "chunk-export.js",
     "chunk-admin.js",
+    "chunk-setup.js",
 )
 
 # 2026-12-06 20:00:00Z == 2026-12-06 12:00 PST (America/Los_Angeles) == 2026-12-07 03:00 VN (UTC+7)
@@ -626,10 +627,10 @@ def t10_f32_t2_05(h: HNI23Harness) -> None:
         h.server.drop_ns(ns.ns)
 
 
-# ==================== F33 (V195-PWA): 14-File Bundle, UI Accuracy & Portable Scrubbing ====================
+# ==================== F33 (V195-PWA): 15-File Bundle, UI Accuracy & Portable Scrubbing ====================
 
 def t10_f33_t1_01(h: HNI23Harness) -> None:
-    # Built web_V* directory contains all 14 required PWA + chunk files
+    # Built web_V* directory contains all 15 required PWA + chunk files
     web = h.web_dir
     for fn in HNI_PWA_FILES_ALL:
         fp = web / fn
@@ -640,7 +641,7 @@ def t10_f33_t1_01(h: HNI23Harness) -> None:
 
 
 def t10_f33_t1_02(h: HNI23Harness) -> None:
-    # Region Admin exportWebNetlifyHTML via #cloudConnectedActionsBox exports exact 14 HNI_PWA_FILES
+    # Region Admin exportWebNetlifyHTML via #cloudConnectedActionsBox exports exact 15 HNI_PWA_FILES
     ns = h.server.create_ns("t10_f33_t1_02")
     _seed_cloud_roles(ns)
     s = h.open_session(mode="cloud_gate", ns=ns)
@@ -651,10 +652,10 @@ def t10_f33_t1_02(h: HNI23Harness) -> None:
             s,
             lambda: s.page.locator("#cloudConnectedActionsBox button:has-text('Tải bộ file đưa lên Web')").click(),
         )
-        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), f"Expected exact 14 HNI_PWA_FILES, got {len(dls)}: {dls}"
+        assert len(dls) == 15 and set(dls) == set(HNI_PWA_FILES_ALL), f"Expected exact 15 HNI_PWA_FILES, got {len(dls)}: {dls}"
         h2c = (s.tmp_dir / "html2canvas.min.js").read_text(encoding="utf-8")
         assert len(h2c) > 50000 and "html2canvas" in h2c
-        for cf in ("chunk-reports.js", "chunk-export.js", "chunk-admin.js"):
+        for cf in ("chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js"):
             assert (s.tmp_dir / cf).stat().st_size > 0, f"Empty exported chunk: {cf}"
         s.assert_no_runtime_errors()
     finally:
@@ -663,7 +664,7 @@ def t10_f33_t1_02(h: HNI23Harness) -> None:
 
 
 def t10_f33_t1_03(h: HNI23Harness) -> None:
-    # Second UI trigger (#cloudTabSetup "Xuất bản web") exports complete 14-file bundle and updates stale "8 file" copy
+    # Second UI trigger (#cloudTabSetup "Xuất bản web") exports complete 15-file bundle and updates stale "8 file" copy
     ns = h.server.create_ns("t10_f33_t1_03")
     _seed_cloud_roles(ns)
     s = h.open_session(mode="cloud_gate", ns=ns)
@@ -677,7 +678,7 @@ def t10_f33_t1_03(h: HNI23Harness) -> None:
             s,
             lambda: s.page.locator("#cloudTabSetup button:has-text('Xuất bản web')").click(),
         )
-        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), dls
+        assert len(dls) == 15 and set(dls) == set(HNI_PWA_FILES_ALL), dls
         s.assert_no_runtime_errors()
     finally:
         s.close()
@@ -2131,7 +2132,7 @@ def t10_t3_03(h: HNI23Harness) -> None:
             lambda: admin.page.locator("#cloudTabSetup button:has-text('Xuất bản web')").click(),
         )
         exp_html = (admin.tmp_dir / "index.html").read_text(encoding="utf-8")
-        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), dls
+        assert len(dls) == 15 and set(dls) == set(HNI_PWA_FILES_ALL), dls
         assert "6LeComboKey" in exp_html
         admin.assert_no_runtime_errors()
     finally:
@@ -2271,7 +2272,7 @@ def t10_t4_02(h: HNI23Harness) -> None:
             s,
             lambda: s.page.locator("#cloudTabSetup button:has-text('Xuất bản web')").click(),
         )
-        assert len(dls) == 14 and set(dls) == set(HNI_PWA_FILES_ALL), dls
+        assert len(dls) == 15 and set(dls) == set(HNI_PWA_FILES_ALL), dls
         exp_html = (s.tmp_dir / "index.html").read_text(encoding="utf-8")
         assert re.search(r'data-dynamic-sdk=["\']1["\']', exp_html) is None
         assert re.search(r'data-dynamic-chunk=["\']1["\']', exp_html) is None
@@ -2477,7 +2478,7 @@ def get_checks() -> list[CheckTuple]:
         ("T10-F32-T2-05", "F32+V195", "SW bypasses POST & RTDB/Gateway API calls without caching", t10_f32_t2_05),
         # F33: V195-PWA
         ("T10-F33-T1-01", "F33+V195", "Built web_V* directory contains all 14 PWA & chunk assets", t10_f33_t1_01),
-        ("T10-F33-T1-02", "F33+V195", "Region Admin exportWebNetlifyHTML exports exact 14 PWA files including html2canvas.min.js & chunks", t10_f33_t1_02),
+        ("T10-F33-T1-02", "F33+V195", "Region Admin exportWebNetlifyHTML exports exact 15 PWA files including html2canvas.min.js & chunks", t10_f33_t1_02),
         ("T10-F33-T1-03", "F33+V195", "#cloudTabSetup Xuất bản web exports full bundle and removes stale 8-file copy", t10_f33_t1_03),
         ("T10-F33-T1-04", "F33+V195", "Exported portable index.html scrubs dynamic SDK, html2canvas & chunk tags", t10_f33_t1_04),
         ("T10-F33-T1-05", "F33+V195", "inpRemindHour=16 & inpRemindMinute=00 on boot and in exported portable HTML", t10_f33_t1_05),
@@ -2522,7 +2523,7 @@ def get_checks() -> list[CheckTuple]:
         # Tier 3 Pairwise
         ("T10-T3-01", "F32+F36+F25+V195", "Pairwise: SW persistent EXTRAS_CACHE + lazy chunks survive offline reload", t10_t3_01),
         ("T10-T3-02", "F34+F35+V195", "Pairwise: UTC+7 calendar alignment + kick & RTDB day-write rule enforcement", t10_t3_02),
-        ("T10-T3-03", "F33+F35+V195", "Pairwise: App Check + resolve-alias + exported Web PWA 14-file bundle", t10_t3_03),
+        ("T10-T3-03", "F33+F35+V195", "Pairwise: App Check + resolve-alias + exported Web PWA 15-file bundle", t10_t3_03),
         # Tier 4 Real-World Scenarios
         ("T10-T4-01", "F35+V195", "Scenario 1: Staff offline entry -> sync -> lock -> Admin kick revocation -> fresh re-login", t10_t4_01),
         ("T10-T4-02", "F33+F34+V195", "Scenario 2: Overseas Manager (America/Los_Angeles) cross-midnight closing & Web PWA export", t10_t4_02),

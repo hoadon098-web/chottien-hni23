@@ -3,6 +3,7 @@
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
+import { rememberLockedDebt } from "../core/locked-debt.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { emitSignal } from "../core/signals.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
@@ -34,6 +35,7 @@ export function applyMonthCfgPatch(patch, undoLabel, done) {
       keys.push(`${mk}/day/${dn}`);
     });
     changed.forEach(dn => invalidateMergeSplitIfInRange(m, dn));
+    rememberLockedDebt(); // đã hỏi ở trên, lúc lưu không hỏi lại
     saveDB(keys);
     emitSignal("renderTabs"); emitSignal("render");
     if (done) done();

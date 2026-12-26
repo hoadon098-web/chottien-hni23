@@ -58,7 +58,7 @@ const seamPlugin = {
 const rel = (f) => "./" + path.relative(MODS, f).split(path.sep).join("/");
 // V22.1: file tự khai báo khối tải lười ở dòng đầu "// @chunk <tên>" (giống tools/minify/bundle-modules.mjs).
 const chunkOf = (r) => {
-  const m = /^\/\/ @chunk (reports|export|admin)\b/.exec(fs.readFileSync(path.join(MODS, r), "utf8").slice(0, 64));
+  const m = /^\/\/ @chunk (reports|export|admin|setup)\b/.exec(fs.readFileSync(path.join(MODS, r), "utf8").slice(0, 64));
   return m ? m[1] : null;
 };
 const stateFiles = files.filter((f) => f.includes(`${path.sep}state${path.sep}`));
@@ -84,7 +84,8 @@ const entry = [
   `const __CHUNK_NS = {`,
   `  reports: [${files.map((f, i) => (chunkOf(rel(f)) === "reports" ? `m${i}` : null)).filter(Boolean).join(", ")}],`,
   `  export: [${files.map((f, i) => (chunkOf(rel(f)) === "export" ? `m${i}` : null)).filter(Boolean).join(", ")}],`,
-  `  admin: [${files.map((f, i) => (chunkOf(rel(f)) === "admin" ? `m${i}` : null)).filter(Boolean).join(", ")}]`,
+  `  admin: [${files.map((f, i) => (chunkOf(rel(f)) === "admin" ? `m${i}` : null)).filter(Boolean).join(", ")}],`,
+  `  setup: [${files.map((f, i) => (chunkOf(rel(f)) === "setup" ? `m${i}` : null)).filter(Boolean).join(", ")}]`,
   `};`,
   `for (const [__cname, __list] of Object.entries(__CHUNK_NS)) {`,
   `  const __exp = {};`,

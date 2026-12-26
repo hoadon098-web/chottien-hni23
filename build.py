@@ -59,8 +59,8 @@ PUBLIC_PAGES = ("gioi-thieu.html", "quyen-rieng-tu.html", "dieu-khoan.html")
 EXTRAS_FILES = ("toroi.b64", "html2canvas.min.js")
 # V23.2: phần lõi của app nằm ở file riêng (trước đây nhúng trong index.html) -> trang đăng nhập hiện ngay, không chờ tải hết mã app.
 CORE_FILE = "app-core.js"
-CHUNK_FILES = ("chunk-reports.js", "chunk-export.js", "chunk-admin.js")
-CHUNKS_SHELL_STR = ', "./app-core.js", "./chunk-reports.js", "./chunk-export.js", "./chunk-admin.js"'
+CHUNK_FILES = ("chunk-reports.js", "chunk-export.js", "chunk-admin.js", "chunk-setup.js")
+CHUNKS_SHELL_STR = ', "./app-core.js", "./chunk-reports.js", "./chunk-export.js", "./chunk-admin.js", "./chunk-setup.js"'
 
 
 def compute_extras_version():
@@ -200,7 +200,7 @@ def bundle_es_modules():
 
 
 def bundle_es_modules_chunks():
-    """Tach cac module ES thanh phan loi (core) + 3 chunk tai luoi (chunk-reports.js, chunk-export.js, chunk-admin.js)."""
+    """Tach cac module ES thanh phan loi (core) + 4 chunk tai luoi (chunk-reports.js, chunk-export.js, chunk-admin.js, chunk-setup.js)."""
     node_bin = shutil.which("node")
     if node_bin is None:
         raise RuntimeError("Build can Node.js de gom module ES (khong tim thay lenh node)")
@@ -585,7 +585,7 @@ def run_checks(out_dir, html_out, app_version, chunks_out=None):
     assert core_script_bytes > 0 and total_chunk_bytes / (core_script_bytes + total_chunk_bytes) >= 0.25, (
         f"Ty le tach code chua dat: core={core_script_bytes:,}, chunks={total_chunk_bytes:,}"
     )
-    print(f"  ✓ Code splitting OK: core {core_script_bytes:,} bytes, 3 chunks {total_chunk_bytes:,} bytes (+gzip fallback)")
+    print(f"  ✓ Code splitting OK: core {core_script_bytes:,} bytes, {len(CHUNK_FILES)} chunks {total_chunk_bytes:,} bytes (+gzip fallback)")
 
     fonts_txt = open(os.path.join(out_dir, FONTS_CSS_OUT), "r", encoding="utf-8").read()
     assert fonts_txt.count("@font-face") >= 8 and "font/woff2" in fonts_txt, f"{FONTS_CSS_OUT} khong hop le"
@@ -722,7 +722,7 @@ def build(out_arg=None, run_verify=True, sync_root_rules=True, minify=False):
             f.write(rules_formatted + "\n")
 
     print(f"✅ Build thanh cong {app_version} -> {out_dir}")
-    print(f"   14 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG, {CORE_FILE} + 3 chunk JS ({', '.join(CHUNK_FILES)}); kem {len(PUBLIC_PAGES)} trang cong khai")
+    print(f"   15 file PWA: index.html ({len(html_out.encode('utf-8')):,} bytes), sw.js, manifest.webmanifest, toroi.b64, html2canvas.min.js, {FONTS_CSS_OUT}, 4 icon PNG, {CORE_FILE} + {len(CHUNK_FILES)} chunk JS ({', '.join(CHUNK_FILES)}); kem {len(PUBLIC_PAGES)} trang cong khai")
     if run_verify:
         print("🔍 Dang kiem tra tu dong...")
         run_checks(out_dir, html_out, app_version, chunks_out)

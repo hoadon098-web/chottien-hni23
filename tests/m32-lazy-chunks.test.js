@@ -19,8 +19,8 @@ test("V25.4: khối tải lười không gom riêng chunk-loader.js, khối chí
   }
   const moved = [
     ["chunk-export.js", "ĐỦ ${files.length} file"], ["chunk-export.js", "MB_SLIP_LOGO_SRC"],
-    ["chunk-admin.js", "KIỂM TRA NHANH 31 NGÀY"], ["chunk-admin.js", "Nộp gộp nhiều ngày — giấy nộp tiền"],
-    ["chunk-admin.js", "🔁 Người mới vào thay"], ["chunk-admin.js", "🔑 Đổi mật khẩu mở file"], ["chunk-admin.js", "🔑 Đổi mật khẩu Nhân sự"]
+    ["chunk-setup.js", "KIỂM TRA NHANH 31 NGÀY"], ["chunk-setup.js", "Nộp gộp nhiều ngày — giấy nộp tiền"],
+    ["chunk-setup.js", "🔁 Người mới vào thay"], ["chunk-setup.js", "🔑 Đổi mật khẩu mở file"], ["chunk-setup.js", "🔑 Đổi mật khẩu Nhân sự"]
   ];
   for (const [name, mark] of moved) {
     assert.ok(chunks[name].includes(mark), `${name} thiếu "${mark}"`);

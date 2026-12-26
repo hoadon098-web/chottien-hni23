@@ -79,6 +79,12 @@ def _run_check_with_recovery(harness: HNI23Harness, fn: Callable[[HNI23Harness],
             raise
 
 
+def _fail_line(exc: Exception) -> str:
+    """V28.0: dòng của bài kiểm tra bị dừng, để đọc nhật ký CI biết ngay bài chập chờn hỏng ở bước nào."""
+    frames = [fr for fr in traceback.extract_tb(exc.__traceback__) if Path(fr.filename).name.startswith("tier")]
+    return f"\n    @ {Path(frames[-1].filename).name}:{frames[-1].lineno} {frames[-1].line}" if frames else ""
+
+
 def _run_worker_chunk(web_dir_str: str, items: list[tuple[int, int, str]], prog_q=None) -> list[dict]:
     if str(E2E_DIR) not in sys.path:
         sys.path.insert(0, str(E2E_DIR))
@@ -95,7 +101,7 @@ def _run_worker_chunk(web_dir_str: str, items: list[tuple[int, int, str]], prog_
                 _run_check_with_recovery(harness, fn)
                 ok = True
             except Exception as exc:
-                err_msg = f"{type(exc).__name__}: {exc}"
+                err_msg = f"{type(exc).__name__}: {exc}{_fail_line(exc)}"
                 err_tb = traceback.format_exc()
             dt_ms = int((time.monotonic() - t0) * 1000)
             status = "PASS" if ok else "FAIL"
@@ -177,7 +183,7 @@ def main() -> int:
                     tier_stats[t_key]["passed"] += 1
                 except Exception as exc:
                     tier_stats[t_key]["failed"] += 1
-                    err_msg = f"{type(exc).__name__}: {exc}"
+                    err_msg = f"{type(exc).__name__}: {exc}{_fail_line(exc)}"
                     err_tb = traceback.format_exc()
                 dt_ms = int((time.monotonic() - t0) * 1000)
                 status = "PASS" if ok else "FAIL"

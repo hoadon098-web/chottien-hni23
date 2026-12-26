@@ -1,4 +1,4 @@
-// @chunk admin
+// @chunk setup
 // Bảng Nhân sự và Cài đặt đầu tháng. V25.4: tách khỏi khối chính (app-core.js), chỉ tải khi cần.
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isManagerSessionActive } from "../core/manager-guard.js";
 import { currentMonth, currentYear } from "../state/core.js";

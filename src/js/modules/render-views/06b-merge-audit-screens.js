@@ -1,4 +1,4 @@
-// @chunk admin
+// @chunk setup
 // Màn hình "Nộp gộp tiền nhiều ngày" và "Kiểm tra 31 ngày". V25.4: tách khỏi khối chính (app-core.js), chỉ tải khi cần.
 import { DENOMS } from "../pure/app-constants.js";
 import { getSplitStatusBanner, sumMergeRange } from "../pure/deposit-split.js";

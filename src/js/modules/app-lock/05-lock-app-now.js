@@ -9,7 +9,7 @@ import { lockManagerSessionNow } from "../session/07-lock-manager-session-now.js
 import { getAuthConfig } from "./05-file-password.js";
 import { checkPwRateLimit, recordPwFail, resetPwFail } from "../core/pw-rate-limit.js";
 import { verifyAppPassword } from "./05-update-auth-buttons.js";
-import { mustEl } from "../core/dom.js";
+import { focusSoon, mustEl } from "../core/dom.js";
 
 // ổ khóa động — đóng lại rồi mới khóa màn hình
 export function lockAppNowAnimated() {
@@ -47,7 +47,7 @@ export function lockAppNow() {
   resetPwFieldAndEye("unlockPwInput");
   mustEl("unlockErr").textContent = "";
   mustEl("unlockHint").textContent = cfg.hint ? ("Gợi ý: " + cfg.hint) : "";
-  setTimeout(() => mustEl("unlockPwInput").focus(), 60);
+  focusSoon("unlockPwInput", 60);
 }
 
 export function submitUnlock() {

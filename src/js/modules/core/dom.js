@@ -10,6 +10,18 @@ export function mustEl(id) {
   return el;
 }
 
+/** Đưa con trỏ vào ô đầu của hộp vừa mở. V28.0: nếu người dùng đã kịp bấm vào ô khác trong hộp thì để yên; trước đây con trỏ
+ * bị kéo về ô đầu, chữ gõ cho ô sau rơi vào ô đầu. @param {string} id @param {number} [ms] */
+export function focusSoon(id, ms = 50) {
+  setTimeout(() => {
+    const el = document.getElementById(id);
+    const cur = document.activeElement;
+    const box = el?.closest?.(".modal-backdrop");
+    if (!el || (cur && cur !== el && /^(INPUT|SELECT|TEXTAREA)$/.test(cur.tagName) && box?.contains(cur))) return;
+    el.focus();
+  }, ms);
+}
+
 /**
  * Phần tử phát ra sự kiện. e.target có thể là document / nút chữ (không có closest) — khi đó trả thẻ <html> để
  * các lệnh .closest(...) phía sau trả null như bấm ra ngoài, không ném lỗi.

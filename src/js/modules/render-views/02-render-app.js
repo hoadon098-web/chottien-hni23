@@ -2,6 +2,7 @@
 // Gồm: renderApp
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { swallow } from "../core/diag.js";
+import { rememberLockedDebt } from "../core/locked-debt.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { onSignal } from "../core/signals.js";
@@ -67,6 +68,7 @@ export function renderApp() {
     if (isStaffCloudAccount()) closeMgrReceiptModal();
     else renderMgrReceiptModal();
   }
+  try { rememberLockedDebt(); } catch (e) { swallow(e, "02-render-app:locked-debt"); }
   try { if (app) applySoftUiPolish(app); } catch (e) { swallow(e, "02-render-views:423"); }
   try { layoutSec2Grid(); } catch (e) { swallow(e, "02-render-views:424"); }
   try { scheduleMonthStaffReview(); } catch (e) { swallow(e, "02-render-views:425"); }

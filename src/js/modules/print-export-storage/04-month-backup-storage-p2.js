@@ -42,7 +42,7 @@ import { applyFullSnapshot, buildFullSnapshot, syncLocalDiskOnly } from "../devi
 import { downloadBlobFile } from "../core/download-file.js";
 import { hasMeaningfulData } from "../pure/day-has-data.js";
 import { needSdk } from "../core/app-globals.js";
-import { mustEl } from "../core/dom.js";
+import { focusSoon, mustEl } from "../core/dom.js";
 
 export function openImportJsonModal() {
   if (blockIfStaffCloudAccount("Khôi phục dữ liệu từ file sao lưu (.json)")) return;
@@ -199,7 +199,7 @@ export function resetCurrentMonth() {
   mustEl("resetMonthPwErr").textContent = "";
   mustEl("resetMonthPwHint").textContent = (resetMonthMode === "staff" && staffCfg.hint) ? ("Gợi ý: " + staffCfg.hint) : "";
   mustEl("resetMonthPwModal").classList.add("open");
-  setTimeout(() => mustEl("resetMonthPwInput").focus(), 50);
+  focusSoon("resetMonthPwInput");
 }
 export function closeResetMonthPwModal() {
   mustEl("resetMonthPwModal").classList.remove("open");

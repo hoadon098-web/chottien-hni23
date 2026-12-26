@@ -234,6 +234,11 @@ export function scheduleSafeRemoteUIRefresh() {
     getChunkFnSync("export", "renderHandoverStaffShiftPicker")?.();
     getChunkFnSync("export", "renderHandoverPreview")?.();
   }
+  // V28.0: bảng Thẻ / CK DV đang mở cũng hiện ngay yêu cầu nhân viên vừa gửi. Đang chọn NV trong ô thì để yên.
+  for (const [id, fn] of [["cardPickModal", "renderCardPickModal"], ["ckDvDetailModal", "renderCkDvDetailModal"]]) {
+    const el = document.getElementById(id);
+    if (el?.classList.contains("open") && document.activeElement?.tagName !== "SELECT") getChunkFnSync("reports", fn)?.();
+  }
 }
 
 /**

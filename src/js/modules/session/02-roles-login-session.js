@@ -1,3 +1,4 @@
+import { focusSoon } from "../core/dom.js";
 import { getFirebaseAppCheckToken } from "../cloud-sync/02-firebase-sdk-session.js";
 import { getCloudAppCheckSiteKey, getCloudStoreId, getSavedCloudConfig } from "../core/cloud-config.js";
 import { lsGet, lsRemove, lsSet, swallow } from "../core/diag.js";
@@ -278,8 +279,8 @@ export function showForceChangePwModal() {
   bd.classList.add("v751-locked");
   const closeBtn = bd.querySelector(".modal > div > button.btn-white");
   if (closeBtn) closeBtn.remove();
-  ensureChunkLoaded("admin").catch((/** @type {unknown} */ e) => swallow(e, "02-roles-login-session:fcp")); // tải sẵn phần lưu mật khẩu để bấm Lưu là chạy ngay
-  setTimeout(() => { const el = document.getElementById("fcpNew"); if (el) el.focus(); }, 60);
+  ensureChunkLoaded("setup").catch((/** @type {unknown} */ e) => swallow(e, "02-roles-login-session:fcp")); // tải sẵn phần lưu mật khẩu để bấm Lưu là chạy ngay
+  focusSoon("fcpNew", 60);
 }
 // nút khóa phiên Quản lý trên chip đếm giờ.
 export function lockManagerSessionFromChip() {
