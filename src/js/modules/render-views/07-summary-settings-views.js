@@ -144,7 +144,7 @@ export function renderSummaryViewCore(rangeOpt) {
       }
     }
     if (!isCarriedInRange) {
-      if (c.debtMerged && Array.isArray(c.debtChainAll) && c.debtChainAll.some((/** @type {number} */ pd) => pd < range.from)) {
+      if (c.debtMerged && Array.isArray(c.debtChainAll) && (c.debtPrevCash || c.debtChainAll.some((/** @type {number} */ pd) => pd < range.from))) {
         const inRangeDays = c.debtChainAll.filter((/** @type {number} */ pd) => pd >= range.from && pd <= range.to && dayCalcs[pd]?.meta?.valid);
         const inDenoms = Array(9).fill(0);
         let inTargetBM = 0;

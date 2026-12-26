@@ -186,6 +186,9 @@ interface HniDayMeta {
 
 interface HniDebtSet<T> { n1_erp: T; n1_dv: T; n2_erp: T; n2_dv: T }
 
+/** Tiền chưa nộp cuối tháng trước, gộp vào giấy nộp ngày nghỉ đầu tháng (V27.5). fits: khớp tồn đầu tháng đang ghi. */
+interface HniPrevMonthCash { denoms: number[]; deposited: number; days: number[]; month: number; fits: boolean }
+
 /** Kết quả tính tiền một ngày (calcDay). */
 interface HniDayCalc extends HniDebtSet<number> {
   meta: HniDayMeta;
@@ -197,7 +200,7 @@ interface HniDayCalc extends HniDebtSet<number> {
   sumSplitBM: number; sumSplitDV: number; diffSplitBM: number; diffSplitDV: number;
   splitPool: number[]; splitTargetBM: number; splitTargetDV: number; splitOffset: number; depositedDenoms: number[]; depositedBeforeAmt: number;
   debtMerged: boolean; debtMergeMode: string; debtMergeAuto: boolean; hasCarriedDebt: boolean;
-  debtChainDays: number[]; debtChainAll: number[]; debtChainHitsPrevMonth: boolean;
+  debtChainDays: number[]; debtChainAll: number[]; debtChainHitsPrevMonth: boolean; debtPrevCash: HniPrevMonthCash | null;
 }
 
 /** Người nộp tiền (giấy nộp tiền ngân hàng). */

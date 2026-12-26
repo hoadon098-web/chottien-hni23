@@ -1,5 +1,6 @@
 // Lõi (tách từ 01-core-dialogs-state.js, V18.4): tạo tháng mới theo mẫu tháng trước, dọn trùng dữ liệu,
 // thông tin ngày (getDayMeta) và tính số liệu 1 ngày (calcDay).
+import { getPrevMonthCash } from "./prev-month-cash.js";
 import { setMetaPseudoBase } from "./cloud-meta-base.js";
 import { BM_ROWS, DEFAULT_STAFF, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, createEmptyDay, dedupeMonthDataSilent, hasOwn } from "../pure/data-sanitize.js";
@@ -351,8 +352,11 @@ export function calcDay(dayNum, optCtx) {
   const hasCarriedDebt = [n1_erp, n1_dv, n2_erp, n2_dv].some(v => v !== 0); // V27.3: ERP và DV bù trừ nhau về 0 thì vẫn là còn công nợ
   const debtMergeMode = (d.debtMerge === "on" || d.debtMerge === "off") ? d.debtMerge : "";
   const hasManualSplit = (Array.isArray(d.splitBM) && d.splitBM.length === 9) || (Array.isArray(d.splitDV) && d.splitDV.length === 9);
-  const debtMergeAuto = hasCarriedDebt && debtChainDays.length > 1 && !debtChainHitsPrevMonth && !d.locked && !hasManualSplit;
-  const debtMerged = debtChainDays.length > 1 && hasCarriedDebt && (debtMergeMode === "on" || (debtMergeMode === "" && debtMergeAuto));
+  // V27.5: chuỗi nghỉ chạm đầu tháng thì gộp luôn tiền cuối tháng trước, miễn là tồn đầu tháng khớp công nợ cuối tháng trước.
+  const debtPrevCash = debtChainHitsPrevMonth && hasCarriedDebt ? getPrevMonthCash(calcDay, m, optCtx?.year || currentYear, optCtx?.month || currentMonth) : null;
+  const hasEarlierCash = debtChainDays.length > 1 || !!debtPrevCash;
+  const debtMergeAuto = hasCarriedDebt && hasEarlierCash && (!debtChainHitsPrevMonth || !!debtPrevCash?.fits) && !d.locked && !hasManualSplit;
+  const debtMerged = hasEarlierCash && hasCarriedDebt && (debtMergeMode === "on" || (debtMergeMode === "" && debtMergeAuto));
   let splitPool = totalDenoms;
   let depositedBeforeAmt = 0; // tiền đã nộp trước trong ngày của các ngày trong chuỗi gộp (không kể ngày này)
   const debtChainShown = [dN]; // các ngày trong chuỗi CÓ tiền (để hiển thị; ngày trống không ghi ra)
@@ -367,6 +371,10 @@ export function calcDay(dayNum, optCtx) {
         depositedBeforeAmt += (pc.nopDayERP || 0) + (pc.nopDayDV || 0);
       }
     });
+  }
+  if (debtMerged && debtPrevCash) {
+    splitPool = splitPool.map((t, k) => t + debtPrevCash.denoms[k]);
+    depositedBeforeAmt += debtPrevCash.deposited;
   }
   // V20.1: hôm nộp 2 lần — giấy nộp cuối ngày chỉ in PHẦN CÒN LẠI. Tờ tiền NV đã đếm vẫn gồm cả số đã nộp trước,
   // nên tách bớt đúng số đã nộp trước (của ngày này + các ngày trong chuỗi gộp) khỏi tổng tờ rồi mới chia BM / DV.
@@ -404,7 +412,7 @@ export function calcDay(dayNum, optCtx) {
     splitBM, splitDV, remDenoms, sumSplitBM, sumSplitDV, diffSplitBM, diffSplitDV,
     splitPool, splitTargetBM, splitTargetDV, splitOffset: net.offset, depositedDenoms, depositedBeforeAmt,
     debtMerged, debtMergeMode, debtMergeAuto, hasCarriedDebt,
-    debtChainDays: debtChainShown.sort((a, b) => a - b), debtChainAll: debtChainDays.slice().sort((a, b) => a - b), debtChainHitsPrevMonth
+    debtChainDays: debtChainShown.sort((a, b) => a - b), debtChainAll: debtChainDays.slice().sort((a, b) => a - b), debtChainHitsPrevMonth, debtPrevCash
   };
   if (useCache) {
     const renderCache = calcDayRenderCache || setCalcDayRenderCache({}) || {};

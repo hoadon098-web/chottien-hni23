@@ -40,6 +40,7 @@ export function renderOpeningDebtBar(dayNum, c, d, disAttr, isStaffRole) {
       `<button ${btnAttrs} data-act-click="markDayHoliday(${dayNum})">📅 Đặt là ngày nghỉ lễ</button>`);
   }
 
+  if (c.debtChainHitsPrevMonth && cloudUser && !cloudLoadedMonths.has(getPrevMonthRef().mk)) requestPrevMonth(getPrevMonthRef().mk);
   if (dayNum !== 1 || c.debtManual.n1_erp || c.debtManual.n1_dv) return "";
   const prev = getPrevMonthRef();
   const prevTxt = `${prev.lastDay}/${String(prev.month).padStart(2, "0")}`;

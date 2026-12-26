@@ -1,6 +1,7 @@
 import { readStaffPendingSlots, swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
+import { showQuickToast } from "../core/ui-toast.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, CLOUD_PROJ_CACHE_TTL_MS } from "../pure/app-keys.js";
@@ -353,7 +354,13 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
           && (!hasBase || hasStaffSlotMeaningfulDiff(localClean, baseDayObj, writerSlots))
           && hasStaffSlotMeaningfulDiff(localClean, remoteDay, writerSlots)) {
         saveCloudConflictBackup(mk, dk, localClean, "Ngày đã được KHÓA SỔ trên Cloud — số liệu nhập trên máy này chưa kịp đồng bộ");
-        try { sendLateSubmitToCloud(mk, dk, JSON.stringify(localClean), "Ngày đã khóa sổ trên Cloud trước khi máy này gửi kịp"); } catch (e) { swallow(e, "07-staff-projections:303"); }
+        try {
+          Promise.resolve(sendLateSubmitToCloud(mk, dk, JSON.stringify(localClean), "Ngày đã khóa sổ trên Cloud trước khi máy này gửi kịp")).then(ok => {
+            if (isRealStaffAccount()) showQuickToast(ok
+              ? `🔒 Ngày ${dk} đã khóa sổ trước khi số bạn vừa nhập kịp lưu. Số đó đã gửi riêng cho Quản lý, hãy báo Quản lý kiểm tra.`
+              : `⚠️ Ngày ${dk} đã khóa sổ, số bạn vừa nhập chưa gửi được. Bản trên máy đã cất vào ⛑️ Sao lưu xung đột, hãy báo Quản lý.`);
+          }).catch(e => swallow(e, "07-staff-projections:late-toast"));
+        } catch (e) { swallow(e, "07-staff-projections:303"); }
       }
       finalDay = scrubDayForStaffRole(remoteDay, keepSlot);
     }
@@ -428,7 +435,9 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     const hasLocalChanges = (!baseDayStr && hasSingleDayMeaningfulData(localClean))
       || (!!baseDayStr && localCleanStr !== baseDayStr)
       || pendArr.some((/** @type {number} */ s) => hasStaffSlotMeaningfulDiff(localClean, remoteDay, s));
-    const remoteSlotKnown = !!baseDayStr || writerSlots.every((/** @type {number} */ ws) => {
+    // V27.5: ngày bị khóa khi còn trống thì ô NV không bao giờ có trên Cloud. Máy còn dấu "chưa gửi" của ô đang ghi
+    // là chắc chắn NV có nhập -> vẫn phải cất và gửi cho QL, không được bỏ im lặng.
+    const remoteSlotKnown = !!baseDayStr || writerSlots.some((/** @type {number} */ ws) => pendArr.map(Number).includes(ws)) || writerSlots.every((/** @type {number} */ ws) => {
       const pn = cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(ws)];
       return !!(pn && typeof pn.payload === "string");
     });
