@@ -4,6 +4,7 @@ import { extractMonthMetaForCloud, sanitizeSharedReports } from "./sync-core.js"
 import { buildDayWithSingleSlotSlice, extractStaffSlotSlice, normalizeSharedDaySlice, toSlotSet } from "./sync-slot-projection.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
 import { clampMoneyInt, sanitizeBankDeps } from "./data-sanitize.js";
+import { mergeCkDvReportForStaff } from "./ckdv-merge.js";
 import { mergeCardPoolThreeWay, mergeDayThreeWay } from "./sync-merge.js";
 
 /** V27.3: gộp 2 danh sách theo từng phần tử: giữ phần máy kia thêm, bỏ phần máy này xóa. @template T @param {T[]} base @param {T[]} local @param {T[]} remote @param {(x: T) => string} keyOf @returns {T[]} */
@@ -80,9 +81,10 @@ export function mergeMonthMetaThreeWay(baseRaw, localRaw, remoteRaw) {
  * @param {unknown} remoteSliceRaw
  * @param {boolean} isStaffMode
  * @param {unknown} allowedSlotsOpt
+ * @param {boolean} [remotePartialCcq] V28.1: bản Cloud do Nhân viên ghi có thể chỉ gồm vài khoản CCQ; khoản không có trong đó không phải là khoản đã xóa
  * @returns {{ merged: { ckDvReport: unknown, sharedReports: Record<string, unknown>, cardPool: unknown[], bccsCcqItems: unknown[], ckTaken?: Record<string, string[]> }, anyChanged: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }}
  */
-export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, isStaffMode, allowedSlotsOpt) {
+export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteSliceRaw, isStaffMode, allowedSlotsOpt, remotePartialCcq = false) {
   const base = normalizeSharedDaySlice(baseSliceRaw || {});
   const local = normalizeSharedDaySlice(localSliceRaw || {});
   const remote = normalizeSharedDaySlice(remoteSliceRaw || {});
@@ -103,9 +105,9 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
     });
   }
   if (JSON.stringify(local.ckDvReport) !== JSON.stringify(base.ckDvReport)) {
-    const lUp = Number(local.ckDvReport?.uploadedAt) || 0, rUp = Number(remote.ckDvReport?.uploadedAt) || 0;
-    if (!isStaffMode || (local.ckDvReport && (!remote.ckDvReport || lUp > rUp))) {
-      merged.ckDvReport = local.ckDvReport;
+    const ck = isStaffMode ? mergeCkDvReportForStaff(base.ckDvReport, local.ckDvReport, remote.ckDvReport) : local.ckDvReport;
+    if (!isStaffMode || JSON.stringify(ck) !== JSON.stringify(remote.ckDvReport)) {
+      merged.ckDvReport = ck;
       anyChanged = true;
     }
   }
@@ -162,7 +164,9 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
       return rIt;
     });
     (local.bccsCcqItems || []).forEach((lIt) => {
-      if (lIt && lIt.id && !remoteById.has(lIt.id) && !baseById.has(lIt.id)) {
+      const isNew = lIt && lIt.id && !remoteById.has(lIt.id)
+        && (remotePartialCcq ? JSON.stringify(lIt) !== JSON.stringify(baseById.get(lIt.id)) : !baseById.has(lIt.id));
+      if (isNew) {
         if (isStaffMode && allowedSet && lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) {
           return;
         }

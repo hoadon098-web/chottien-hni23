@@ -7,8 +7,7 @@ import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { isSameSliceExceptCcqList, mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
-import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { applyStaffSlotOverlayToDay, buildDayWithSingleSlotSlice, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
+import { applyStaffSlotOverlayToDay, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
@@ -17,6 +16,7 @@ import { getCloudNowMs } from "../core/cloud-clock.js";
 import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { noteStaffSlotCommitted } from "./12-conflict-history.js";
 import { buildStaffSlotCkDvOpt, fetchFreshStaffSlotProjection, pushStaffSharedSliceToCloud } from "./13-push-staff.js";
+import { noteStaffSlotVersion, replaceLiveStaffSlot } from "./13b-staff-slot-catchup.js";
 
 // Bước 3b (TK Nhân viên): đẩy 1 ngày = phần chung dayShared + từng cột NV mình được ghi (dayStaff/<ngày>/<cột>).
 // Cloud từ chối (khóa sổ / quá hạn / sai cột) -> lưu bản xung đột và gửi vào "📨 Số gửi sau khóa sổ" cho Quản lý.
@@ -87,6 +87,7 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
       cloudPendingDirtyKeys.add(item.key);
       setCloudPushNeedsRetry(true);
       if (anyMutatedMidPush || (!itemSkippedHydrating && remPend.length > 0)) pushCtx.nonHydratingRetryNeeded = true;
+      if (anyMutatedMidPush && staffAnyWrite) advanceStaffBaseAfterPush(item, baseObj, pushedSlotSlices);
     } else {
       cloudForceOverwriteKeys.delete(item.key);
       const activeSlotNow = getActiveStaffSelfEditIdx(item.mk, Number(item.dk));
@@ -113,6 +114,20 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
   } else if (staffOversized) {
     cloudPendingDirtyKeys.delete(item.key);
   }
+}
+/**
+ * V28.1: NV sửa tiếp khi lượt gửi trước chưa xong: mốc phải tiến tới bản VỪA GỬI. Giữ mốc cũ thì lượt sau coi bản vừa gửi là do máy khác
+ * sửa: ghi chú bị nối cả câu cũ lẫn câu mới, thẻ / khoản CK DV vừa bỏ nhận bị nhận lại.
+ * @param {CloudDirtyDayItem} item @param {HniDay} baseObj @param {Map<number, string>} pushedSlots
+ */
+function advanceStaffBaseAfterPush(item, baseObj, pushedSlots) {
+  let base = extractDayForCloud({ ...baseObj, ...extractSharedDaySlice(item.localObj) });
+  const slotTs = { ...(base.slotMergedAt || {}) };
+  pushedSlots.forEach((payload, s) => {
+    base = applyStaffSlotOverlayToDay({ ...base, locked: false, slotMergedAt: {} }, s, { payload, updatedAt: 1 }).day;
+  });
+  base.slotMergedAt = slotTs;
+  cloudLastSyncedMap[item.key] = JSON.stringify(extractDayForCloud(base));
 }
 // Bước 3b.2: 1 cột NV (dayStaff/<ngày>/<cột>) — transaction gộp 3 bên với bản Cloud / bản chiếu daySlots.
 /**
@@ -184,10 +199,12 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   let txNoChangeNeeded = false;
   let txRemoteNodeObj = /** @type {CloudPayloadNode | null} */ (null);
   let txSawRemoteSlot = false;
+  let txProjUsed = false;
   const txRes = await needDb().ref(slotPath).transaction((remoteNode) => {
     txReadFailed = false;
     txNoChangeNeeded = false;
     txRemoteNodeObj = null;
+    txProjUsed = false;
     if (!remoteNode || typeof remoteNode.payload !== "string") {
       // M2-C3/C4: ngày đã có trên Cloud (lượt thử trước còn thấy nhánh NV, hoặc có bản chiếu daySlots), nay nhánh biến mất VÀ Quản lý đã XÓA cả ngày
       // (dayPublic bị xóa, đang xếp hàng chờ áp dụng) -> không tạo lại nhánh NV trên ngày đã xóa;
@@ -199,6 +216,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       }
       const projMergedTs = getProjMergedTs(fallbackSlotProjNode);
       const projStaleVsCommit = !!(lastCommittedSlotTs > 0 && projMergedTs < lastCommittedSlotTs);
+      txProjUsed = !projStaleVsCommit;
       if (fallbackSlotProjObj && !projStaleVsCommit) {
         const mergedFromProj = mergeStaffSlotSliceThreeWay(baseSliceObj, sliceObj, fallbackSlotProjObj, s, item.localObj.bccsCcqItems, slotCkDvOpt);
         finalSlotStr = JSON.stringify(mergedFromProj);
@@ -233,6 +251,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       && fallbackSlotProjNode
       && fallbackProjMergedTs > (Number(remoteNode.updatedAt) || 0)
     );
+    txProjUsed = useProjOverStaleStaff;
     const effRemoteSliceObj = useProjOverStaleStaff ? fallbackSlotProjObj : remoteSliceObj;
     const mergedSliceObj = mergeStaffSlotSliceThreeWay(baseSliceObj, sliceObj, effRemoteSliceObj, s, item.localObj.bccsCcqItems, slotCkDvOpt);
     finalSlotStr = JSON.stringify(mergedSliceObj);
@@ -257,6 +276,8 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       const slotCommittedTs = Number(slotSnapVal?.updatedAt) > 0 ? Math.round(Number(slotSnapVal.updatedAt)) : getCloudNowMs();
       cloudRemoteDayStaffCache[item.mk][item.dk][String(s)] = { payload: finalSlotStr, updatedAt: slotCommittedTs, updatedBy: pushCtx.who, clientId: CLOUD_CLIENT_ID, slot: s };
       cloudLastSlotCommittedTsMap[slotKey] = slotCommittedTs;
+      if (txProjUsed) noteStaffSlotVersion(slotKey, getProjMergedTs(fallbackSlotProjNode), fallbackSlotProjNode?.payload);
+      noteStaffSlotVersion(slotKey, slotCommittedTs, finalSlotStr);
     } else if (txNoChangeNeeded && txRemoteNodeObj) {
       if (!cloudRemoteDayStaffCache[item.mk]) cloudRemoteDayStaffCache[item.mk] = {};
       if (!cloudRemoteDayStaffCache[item.mk][item.dk]) cloudRemoteDayStaffCache[item.mk][item.dk] = {};
@@ -297,15 +318,11 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
         pushCtx.needUiRefresh = true;
         persistDbToLocalStorage();
       } else {
-        const bD = buildDayWithSingleSlotSlice(s, sliceObj);
-        const lD = extractDayForCloud(curDayLive);
-        const rD = buildDayWithSingleSlotSlice(s, JSON.parse(finalSlotStr));
-        const reMerged = mergeDayThreeWay(bD, lD, rD, true, [s]).merged;
-        reMerged.undoSnapshot = curDayLive.undoSnapshot || null;
-        db[item.mk].days[item.dk] = reMerged;
+        // V28.1: chỉ thay cột này. Trước đây lấy cả ngày từ bản chỉ có 1 cột nên khoản người khác đã nhận tạm biến mất trên máy.
+        const liveSlice = extractStaffSlotSlice(extractDayForCloud(curDayLive), s);
+        replaceLiveStaffSlot(item.mk, item.dk, s, JSON.stringify(mergeStaffSlotSliceThreeWay(sliceObj, liveSlice, JSON.parse(finalSlotStr), s, curDayLive.bccsCcqItems, curDayLive.ckDvReport)));
         dayCtx.staffAnySlotAbsorbed = true;
         pushCtx.needUiRefresh = true;
-        persistDbToLocalStorage();
       }
     }
   } else {

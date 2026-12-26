@@ -644,8 +644,8 @@ test("M2-V12.4-PROJ-1: syncStaffProjectionsForMonthDays chỉ ghi daySlots / day
     window.__day.sharedReports = { erp: { text: "bao cao dung chung", at: 1 } };
   `);
   const writes = () => {
-    const last = mockDb.ops[mockDb.ops.length - 1];
-    return last && last.type === "update" ? last.keys.slice().sort() : [];
+    const last = mockDb.ops.filter(o => o.type === "update").pop(); // V28.1: dayShared ghi bằng giao dịch riêng sau gói update
+    return last ? last.keys.slice().sort() : [];
   };
   const run = (code) => sb.$eval(`(async () => { ${code}; return await syncStaffProjectionsForMonthDays("HNI23", "2026-12", null, { "6": window.__day }, null, "mgr@hni23.vn"); })()`);
 

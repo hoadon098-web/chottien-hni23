@@ -1384,10 +1384,14 @@ test("V20.0 Manager direct Card pool & CK DV assignment, unmatched pool save, la
     assert.ok(searchHtml.includes("FT_UNIQ") && !searchHtml.includes("FT_DUP"), "CK DV search matches assigned staff name");
 
     // 5. Cloud dayShared projection sync on cardPool & sharedReports without bccsCcqItems
-    const cloudWrites = [];
+    const cloudWrites = [], sharedTx = [];
     sb.__mockProjDb = {
       ref(p) {
-        return { update: async (u) => { cloudWrites.push({ path: p, up: JSON.parse(JSON.stringify(u)) }); } };
+        return {
+          update: async (u) => { cloudWrites.push({ path: p, up: JSON.parse(JSON.stringify(u)) }); },
+          // V28.1: dayShared ghi bằng giao dịch riêng để không đè file Nhân viên vừa nạp
+          transaction: async (fn) => { const node = JSON.parse(JSON.stringify(fn(null))); sharedTx.push({ path: p, node }); return { committed: true }; }
+        };
       }
     };
     vm.runInContext(`
@@ -1403,15 +1407,17 @@ test("V20.0 Manager direct Card pool & CK DV assignment, unmatched pool save, la
     dCk.sharedReports = { card: { text: "mock card", fileName: "card.xlsx", uploadedAt: 1700000000000, by: "mgr" } };
     const syncOk1 = await sb.syncStaffProjectionsForMonthDays("HNI23", "2026-12", null, { "1": dCk }, null, "mgr@hni23.vn");
     assert.equal(syncOk1, true);
-    const shEntry = cloudWrites[0]?.up?.["months/2026-12/dayShared/1"];
+    assert.equal(cloudWrites[0]?.up?.["months/2026-12/dayShared/1"], undefined, "dayShared không ghi đè mù trong gói update");
+    assert.equal(sharedTx[0]?.path, "stores/HNI23/months/2026-12/dayShared/1");
+    const shEntry = sharedTx[0]?.node;
     assert.ok(shEntry && shEntry.byManager === true, "dayShared synced with byManager: true");
     const shParsed = JSON.parse(shEntry.payload);
     assert.equal(shParsed.cardPool.length, 1);
     assert.equal(shParsed.sharedReports.card.fileName, "card.xlsx");
     // Immediate repeat without change is deduplicated by write cache
-    cloudWrites.length = 0;
+    sharedTx.length = 0;
     await sb.syncStaffProjectionsForMonthDays("HNI23", "2026-12", null, { "1": dCk }, null, "mgr@hni23.vn");
-    assert.equal(cloudWrites[0]?.up?.["months/2026-12/dayShared/1"], undefined, "Unchanged dayShared skipped by write cache");
+    assert.equal(sharedTx.length, 0, "Unchanged dayShared skipped by write cache");
   } finally {
     sb.uiConfirm = origConfirm;
     sb.clearCloudProjWriteCache();

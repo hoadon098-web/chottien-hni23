@@ -30,7 +30,14 @@ import { isUserCurrentlyTyping } from "../core/active-input.js";
 import { slotOf } from "../pure/day-staff.js";
 import { noteRemoteDayMoneyChange } from "../core/merge-split.js";
 import { isMgrSlotEdited, mergeStaffNodeIntoEditedSlot } from "./06b-mgr-slot-merge.js";
-import { listStaffReleasedCcq, releaseCcqItems } from "../pure/ccq-release.js";
+import { isUnsentOwnCcqChoice, listStaffReleasedCcq, releaseCcqItems, syncedCcqById } from "../pure/ccq-release.js";
+
+/**
+ * V28.1: tin của máy khác xếp hàng trong lúc máy này đang gửi, mà bản máy này vừa ghi còn mới hơn (đã gộp tin đó): bỏ qua,
+ * không thì danh sách CK DV vừa nạp lùi về bản cũ và khoản vừa chọn bị bỏ.
+ * @param {CloudPayloadNode | null | undefined} own @param {CloudPayloadNode} node
+ */
+const isOlderThanOwnNode = (own, node) => !!own && own.clientId === CLOUD_CLIENT_ID && (Number(node.updatedAt) || 0) < (Number(own.updatedAt) || 0);
 
 /**
  * @param {string} mk
@@ -45,6 +52,8 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
     return { changed: false, needsPushBack: false };
   }
   if (!cloudRemoteDayStaffCache[mk]) cloudRemoteDayStaffCache[mk] = {};
+  const own = cloudRemoteDayStaffCache[mk][String(dk)] || {};
+  slotMap = Object.fromEntries(Object.entries(slotMap).map(([ks, node]) => [ks, node && isOlderThanOwnNode(own[ks], node) ? own[ks] : node]));
   if (isPartial) {
     const prev = (cloudRemoteDayStaffCache[mk][String(dk)] && typeof cloudRemoteDayStaffCache[mk][String(dk)] === "object")
       ? cloudRemoteDayStaffCache[mk][String(dk)]
@@ -64,7 +73,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   let baseDayParsed = null;
   if (baseStr) { try { baseDayParsed = JSON.parse(baseStr); } catch (e) { swallow(e, "06-remote-apply:209"); } }
   const baseDayObj = baseDayParsed ? extractDayForCloud(baseDayParsed) : extractDayForCloud(createEmptyDay());
-  let cur = localClean;
+  let cur = isSt ? localClean : releaseCcqFromCachedShared(localClean, mk, dk, true);
   let anyApplied = false;
   let anyCcqAdjusted = false;
   let anyCkAdjusted = false;
@@ -154,11 +163,14 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   }
   return { changed, needsPushBack };
 }
-/** Phần chung của NV tới trước cột NV: cột vừa gộp xong thì xét lại khoản CCQ NV đã bỏ nhận. @param {HniDay} day @param {string} mk @param {string} dk */
-function releaseCcqFromCachedShared(day, mk, dk) {
+/** Phần chung của NV tới trước cột NV: cột vừa gộp xong thì xét lại khoản CCQ NV đã bỏ nhận.
+ * V28.1: xét cả TRƯỚC khi gộp (beforeMerge): NV A bỏ nhận, NV B nhận khoản đó khi không có máy Quản lý mở. Cột của B gộp trước cột của A
+ * thì khoản còn mang tên A, tiền của B bị trừ và mất ở cả hai nơi.
+ * @param {HniDay} day @param {string} mk @param {string} dk @param {boolean} [beforeMerge] */
+function releaseCcqFromCachedShared(day, mk, dk, beforeMerge) {
   const sh = cloudRemoteDaySharedCache?.[mk]?.[String(dk)];
   if (day.locked || !sh || sh.byManager || typeof sh.payload !== "string") return day;
-  try { return releaseCcqItems(day, listStaffReleasedCcq(day, JSON.parse(sh.payload).bccsCcqItems, cloudRemoteDayStaffCache?.[mk]?.[String(dk)] || {})); } catch { return day; }
+  try { return releaseCcqItems(day, listStaffReleasedCcq(day, JSON.parse(sh.payload).bccsCcqItems, cloudRemoteDayStaffCache?.[mk]?.[String(dk)] || {}, beforeMerge)); } catch { return day; }
 }
 /**
  * @param {string} mk
@@ -173,6 +185,7 @@ export function applyRemoteDaySharedNode(mk, dk, shNode) {
     return { changed: false, needsPushBack: false };
   }
   if (!cloudRemoteDaySharedCache[mk]) cloudRemoteDaySharedCache[mk] = {};
+  if (isOlderThanOwnNode(cloudRemoteDaySharedCache[mk][String(dk)], shNode)) return { changed: false, needsPushBack: false };
   cloudRemoteDaySharedCache[mk][String(dk)] = shNode;
   cloudLastSharedSyncedMap[`${mk}/dayShared/${dk}`] = shNode.payload;
   if (shNode.clientId === CLOUD_CLIENT_ID) return { changed: false, needsPushBack: false };
@@ -181,7 +194,7 @@ export function applyRemoteDaySharedNode(mk, dk, shNode) {
   const localUndo = existingLocal.undoSnapshot || null;
   const localClean = extractDayForCloud(existingLocal);
   const localCleanStr = JSON.stringify(localClean);
-  const ov = applySharedOverlayToDay(localClean, shNode, mk, dk);
+  const ov = applySharedOverlayToDay(localClean, shNode, mk, dk, true);
   if (!ov.applied && !ov.needsPushBack) return { changed: false, needsPushBack: false };
   const finalStr = JSON.stringify(ov.day);
   ov.day.undoSnapshot = localUndo;
@@ -255,6 +268,7 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
   let ckAdjusted = false;
   const staffMap = cloudRemoteDayStaffCache?.[mk]?.[String(dk)];
   if (staffMap && typeof staffMap === "object" && !cur.locked) {
+    cur = releaseCcqFromCachedShared(cur, String(mk), String(dk), true);
     for (let s = 0; s <= 8; s++) {
       if (protectedSlotsOpt && protectedSlotsOpt.has(s)) continue;
       const node = staffMap[String(s)];
@@ -292,8 +306,9 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
  * @param {CloudPayloadNode | null} sharedNode
  * @param {string | number} mkOpt
  * @param {any} dkOpt
+ * @param {boolean} [isLiveDay] V28.1: dayRaw là ngày đang nhập trên máy (không phải bản Cloud đang dựng), lựa chọn CCQ chưa gửi được giữ lại
  */
-export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
+export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt, isLiveDay = false) {
   const day = extractDayForCloud(dayRaw);
   if (!sharedNode || typeof sharedNode.payload !== "string") return { day, applied: false, updatedAt: 0 };
   if (day.locked) return { day, applied: false, updatedAt: 0 };
@@ -352,10 +367,14 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
   if (Array.isArray(norm.bccsCcqItems) && norm.bccsCcqItems.length) {
     const incById = new Map(norm.bccsCcqItems.filter(x => x && x.id).map(x => [x.id, x]));
     const hijackedCcqIds = new Set();
-    const released = (!isSt && !isByMgr) ? listStaffReleasedCcq(day, norm.bccsCcqItems, cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)] || {}) : new Map();
+    // V28.1: máy NV cũng phải xét. Cột mình vừa gửi đã trừ tiền khoản bỏ nhận, trừ thêm lần nữa là DV 098 thành số âm.
+    const released = (isSt || !isByMgr) ? listStaffReleasedCcq(day, norm.bccsCcqItems, cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)] || {}) : new Map();
+    const stSet = isSt ? new Set((mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : [getActiveStaffSelfEditIdx(mkOpt, Number(dkOpt))].filter(x => x >= 0)) : null;
+    const synced = syncedCcqById(isSt ? cloudLastSyncedMap[`${mkOpt}/day/${dkOpt}`] : "");
     const outCcq = (day.bccsCcqItems || []).map(x => {
       if (!x || !x.id || !incById.has(x.id)) return x;
       const incIt = incById.get(x.id);
+      if (isLiveDay && stSet && isUnsentOwnCcqChoice(x, incIt, synced.get(x.id), stSet)) return x;
       const prevDecided = ((x.status === "applied" && slotOf(x.assignedStaffIdx) >= 0) || x.status === "skipped");
       const differs = (incIt.status !== x.status || incIt.assignedStaffIdx !== x.assignedStaffIdx);
       if (!isSt && !isByMgr && prevDecided && differs && !released.has(x.id)) {
@@ -370,7 +389,6 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt) {
     day.bccsCcqItems = outCcq;
 
     const nextById = new Map(outCcq.filter(x => x && x.id).map(x => [x.id, x]));
-    const stSet = isSt ? new Set((mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : [getActiveStaffSelfEditIdx(mkOpt, Number(dkOpt))].filter(x => x >= 0)) : null;
     nextById.forEach((nIt, id) => {
       const pIt = prevCcqMap.get(id);
       if (released.has(id)) return; // cột NV đã trừ tiền khoản này rồi

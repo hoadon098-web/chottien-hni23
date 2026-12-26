@@ -127,8 +127,8 @@ function randomHex(bytes) {
  * @param {WorkerDeps} [deps]
  */
 export async function handleTelegramWebhookSetup(request, env, deps) {
-  const body = await request.json().catch(() => ({}));
-  const auth = await verifyGatewayCaller(request, env, body.storeId, ["region", "admin", "manager"], deps);
+  const body = await request.json().catch(() => null);
+  const auth = await verifyGatewayCaller(request, env, body?.storeId, ["region", "admin", "manager"], deps);
   if (!auth.ok) return jsonResponse(auth, auth.status || 403, request, env);
   const { secCfg, channelCfg } = await loadStoreNotifyCfg(env, auth.accessToken, auth.storeId, deps);
   if (!channelCfg.tgBotToken) {

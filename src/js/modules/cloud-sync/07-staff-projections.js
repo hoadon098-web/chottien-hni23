@@ -1,3 +1,4 @@
+import { catchUpManagerSlotEdit, keepNewerKnownShared, ownSlotIfProjectionStale, writeSharedUnlessStaffNewer } from "./13b-staff-slot-catchup.js";
 import { readStaffPendingSlots, swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
@@ -70,6 +71,8 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
   }
   /** @type {any[]} */
   const pendingCache = [];
+  /** @type {import("./13b-staff-slot-catchup.js").SharedWrite[]} */
+  const sharedWrites = [];
   if (dayMapOpt && typeof dayMapOpt === "object") {
     Object.keys(dayMapOpt).forEach(dk => {
       if (!isValidDayKey(dk) || !dayMapOpt[dk]) return;
@@ -137,15 +140,8 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
           const shKey = `${mk}/sh/${dk}`;
           const prevSh = cloudProjCacheGet(shKey);
           if (!prevSh || prevSh.sig !== shStr) {
-            up[`months/${mk}/dayShared/${dk}`] = {
-              payload: shStr,
-              updatedAt: srvTs,
-              updatedBy: who,
-              clientId: CLOUD_CLIENT_ID,
-              byManager: true
-            };
+            sharedWrites.push({ dk, shKey, shStr, seenTs: Number(dObj.sharedMergedAt) || 0 });
             hasOps = true;
-            pendingCache.push([shKey, shStr]);
           }
         }
       }
@@ -162,9 +158,11 @@ export async function syncStaffProjectionsForMonthDays(storeId, mk, metaObjOpt, 
   }
   if (!hasOps) return false;
   // "months/<tháng>/<nhánh>/.../<ngày>" -> "<tháng>/<ngày>"; metaStaff -> "<tháng>/meta"
-  const token = markProjectionPending(storeId, Array.from(new Set(Object.keys(up).map(p => `${mk}/${p.endsWith("/metaStaff") ? "meta" : p.slice(p.lastIndexOf("/") + 1)}`))));
+  const paths = [...Object.keys(up), ...sharedWrites.map(w => `months/${mk}/dayShared/${w.dk}`)];
+  const token = markProjectionPending(storeId, Array.from(new Set(paths.map(p => `${mk}/${p.endsWith("/metaStaff") ? "meta" : p.slice(p.lastIndexOf("/") + 1)}`))));
   try {
-    await fbDb.ref(`stores/${storeId}`).update(up);
+    if (Object.keys(up).length) await fbDb.ref(`stores/${storeId}`).update(up);
+    pendingCache.push(...await writeSharedUnlessStaffNewer(`stores/${storeId}/months/${mk}/dayShared`, sharedWrites, who));
     clearProjectionPending(storeId, token);
     const nowMs = Date.now();
     pendingCache.forEach(([key, val]) => {
@@ -303,6 +301,7 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
  * @param {any[]} writerSlots
  */
 export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocalChanges, localClean, localCleanStr, localUndo, keepSlot, writerSlots, remoteSlotKnown = true, hasBase = true) {
+  if (hasBase) remoteDayRaw = keepNewerKnownShared(remoteDayRaw, baseDayObj);
   const preAdjDayObj = extractDayForCloud(scrubDayForStaffRole(remoteDayRaw, keepSlot));
   const preAdjBaseStr = JSON.stringify(preAdjDayObj);
   const ovRes = overlayCachedStaffAndSharedOnDay(mk, dk, remoteDayRaw);
@@ -419,6 +418,7 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     } else if (mySlot >= 0 && baseDayStr) {
       slotRaw = extractStaffSlotSlice(baseDayObj, mySlot);
     }
+    slotRaw = ownSlotIfProjectionStale(mk, String(dk), mySlot, slotProjNode, Number(pubObj?.slotMergedAt?.[String(mySlot)]) || 0, baseDayStr ? baseDayObj : null) || slotRaw;
     const remoteDay = buildDayFromPublicAndSlotProjection(pubObj, slotRaw, mySlot);
     const slotProjMergedTs = (slotProjNode && typeof slotProjNode.slotMergedAt === "number")
       ? Math.max(0, Math.round(slotProjNode.slotMergedAt))
@@ -464,6 +464,11 @@ export function applyRemoteDaySlotProjectionNode(mk, dk, slot, slotNode) {
   const activeSlot = getActiveStaffSelfEditIdx(mk, Number(dk));
   if (isRealStaffAccount() && activeSlot !== s) return { changed: false, needsPushBack: false };
   const pubNode = cloudRemoteDayPublicCache?.[mk]?.[String(dk)];
+  const slotTs = typeof slotNode.slotMergedAt === "number" ? Math.max(0, Math.round(slotNode.slotMergedAt)) : (Number(slotNode.updatedAt) || 0);
+  if (isRealStaffAccount() && catchUpManagerSlotEdit(mk, String(dk), s, slotNode, slotTs)) {
+    if (pubNode && typeof pubNode.payload === "string") applyRemoteDayPublicNode(mk, dk, pubNode);
+    return { changed: true, needsPushBack: true };
+  }
   if (pubNode && typeof pubNode.payload === "string") return applyRemoteDayPublicNode(mk, dk, pubNode);
   const m = ensureRemoteMonthContainer(mk);
   const existingLocal = m.days[dk] || createEmptyDay();

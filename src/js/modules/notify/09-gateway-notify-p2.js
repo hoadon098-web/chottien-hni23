@@ -115,6 +115,9 @@ export async function dispatchHniNotification(opts) {
   });
   return { ok: true, via: "notify_queue" };
 }
+/** V28.1: tin đã tính vào giới hạn theo giờ. Lần gửi lại của cùng tin không tính thêm, không thì Telegram lỗi lâu là tin chốt ca bị xóa vì "quá giới hạn". @type {Set<string>} */
+const countedQueueKeys = new Set();
+
 /** @param {string} byUid @param {number} [nowOpt] */
 export function notifyQueueSenderAllowed(byUid, nowOpt) {
   const uid = String(byUid || "").trim();
@@ -186,10 +189,11 @@ export function startNotifyQueueWatcher(storeId) {
       gwProcessedQueueKeys.add(k);
       // hàng chờ do NV ghi -> chỉ chuyển tiếp đúng loại tin app tạo (NV chốt ca) và giới hạn theo từng người gửi,
       // để NV không lách giới hạn 30 tin/giờ của Gateway bằng cách nhờ máy Quản lý gửi hộ.
-      if (String(item.eventType || "staff_close") !== "staff_close" || !notifyQueueSenderAllowed(item.byUid)) {
+      if (String(item.eventType || "staff_close") !== "staff_close" || (!countedQueueKeys.has(k) && !notifyQueueSenderAllowed(item.byUid))) {
         try { await needDb().ref(`stores/${sId}/notifyQueue/${k}`).remove(); } catch (e) { swallow(e, "09-gateway-notify:518"); }
         continue;
       }
+      countedQueueKeys.add(k);
       let keep = false;
       try {
         const sent = await dispatchHniNotification({
