@@ -4,7 +4,7 @@ import { setMetaPseudoBase } from "./cloud-meta-base.js";
 import { BM_ROWS, DEFAULT_STAFF, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, createEmptyDay, dedupeMonthDataSilent, hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { autoSplit } from "../pure/deposit-split.js";
+import { autoSplit, netSplitTargets, splitPoolForBM } from "../pure/deposit-split.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { getPendingCardClaimState } from "../pure/card-claims.js";
 import { _calcDayCtxCache, calcDayRenderCache, currentMonth, currentYear, db, dbDataRevision, setCalcDayRenderCache } from "../state/core.js";
@@ -376,13 +376,14 @@ export function calcDay(dayNum, optCtx) {
     depositedDenoms = autoSplit(splitPool, depositedBeforeAmt);
     splitPool = splitPool.map((t, k) => t - depositedDenoms[k]);
   }
-  const splitTargetBM = (debtMerged ? (tongBM + n1_erp + n2_erp) : tongBM) - nopDayERP;
-  const splitTargetDV = (debtMerged ? (tongDV + n1_dv + n2_dv) : tongDV) - nopDayDV;
+  const net = netSplitTargets((debtMerged ? (tongBM + n1_erp + n2_erp) : tongBM) - nopDayERP,
+    (debtMerged ? (tongDV + n1_dv + n2_dv) : tongDV) - nopDayDV);
+  const splitTargetBM = net.bm, splitTargetDV = net.dv;
 
   // Chia mệnh giá BM / DV
   const splitBM = (Array.isArray(d.splitBM) && d.splitBM.length === 9)
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(d.splitBM?.[i]))
-    : autoSplit(splitPool, splitTargetBM);
+    : splitPoolForBM(splitPool, splitTargetBM, net.offset);
   const splitDV = (Array.isArray(d.splitDV) && d.splitDV.length === 9)
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(d.splitDV?.[i]))
     : splitPool.map((t, i) => Math.max(0, t - splitBM[i]));
@@ -401,7 +402,7 @@ export function calcDay(dayNum, optCtx) {
     totalDebtERP: tongBM + n1_erp + n2_erp - nopDayERP,
     totalDebtDV: tongDV + n1_dv + n2_dv - nopDayDV,
     splitBM, splitDV, remDenoms, sumSplitBM, sumSplitDV, diffSplitBM, diffSplitDV,
-    splitPool, splitTargetBM, splitTargetDV, depositedDenoms, depositedBeforeAmt,
+    splitPool, splitTargetBM, splitTargetDV, splitOffset: net.offset, depositedDenoms, depositedBeforeAmt,
     debtMerged, debtMergeMode, debtMergeAuto, hasCarriedDebt,
     debtChainDays: debtChainShown.sort((a, b) => a - b), debtChainAll: debtChainDays.slice().sort((a, b) => a - b), debtChainHitsPrevMonth
   };

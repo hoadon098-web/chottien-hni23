@@ -12,7 +12,7 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { autoSplit } from "../pure/deposit-split.js";
+import { splitPoolForBM } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { isDaySyncedForLock, setPendingDayLock } from "../core/pending-day-locks.js";
 import { queueDayLock } from "../core/queue-day-lock.js";
@@ -88,7 +88,7 @@ export function preLockQuickFixMbSplit(dayNum) {
   if (!d || d.locked) return;
   const c = calcDay(dayN);
   const pool = c.splitPool || c.totalDenoms;
-  const bm = autoSplit(pool, (typeof c.splitTargetBM === "number") ? c.splitTargetBM : c.tongBM);
+  const bm = splitPoolForBM(pool, c.splitTargetBM, c.splitOffset);
   const dv = pool.map((t, i) => Math.max(0, t - bm[i]));
   emitSignal("undoPoint", `Chia tối ưu MB Ngày ${dayN}`, null, dayN);
   freezeAutoDebtMerge(d, c);
