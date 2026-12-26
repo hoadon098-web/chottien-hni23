@@ -50,6 +50,18 @@ export function buildPreLockChecklist(dayNum) {
   // 6–8. Xác nhận chốt ca, duyệt chênh lệch, chia mệnh giá nộp MB
   addPreLockConfirmAndSplitItems(pl);
 
+  // 9. V27.5: ngày nghỉ cộng công nợ các ngày trước; ngày trước còn mở mà khóa ngày này thì số đã chốt có thể đổi sau đó.
+  const openBefore = c.debtChainAll.filter(x => x !== dayN && m.days[x] && !m.days[x].locked && hasSingleDayMeaningfulData(m.days[x]));
+  if (openBefore.length) {
+    items.push({
+      id: "open_before",
+      status: "warn",
+      title: "9. Ngày trước chưa khóa sổ",
+      detail: `Ngày ${openBefore.join(", ")} chưa khóa sổ, công nợ ngày này đang cộng số của các ngày đó. Nên khóa các ngày đó trước.`,
+      actions: []
+    });
+  }
+
   let okCount = 0, warnCount = 0, errCount = 0;
   items.forEach(it => {
     if (it.status === "ok") okCount++;

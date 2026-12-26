@@ -5,6 +5,7 @@ import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { getDebtMergeCarriedMap } from "../core/merge-split.js";
+import { findNextMonthMerge } from "../core/prev-month-cash.js";
 import { BANK_FIXED_HOLIDAYS } from "../pure/app-constants.js";
 import { hasOwn, sanitizeBankDeps } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
@@ -203,6 +204,8 @@ export function getNextBankDepositDay(dayNum, metaFn, year, month, nextHolidaysO
 export function buildBankDepositSlips(calcFn, metaFn, year, month) {
   const dim = new Date(year, month, 0).getDate();
   const carried = getDebtMergeCarriedMap(calcFn);
+  const nextMerge = findNextMonthMerge(calcFn, year, month); // V27.5: tiền cuối tháng nằm trong giấy nộp đầu tháng sau
+  if (nextMerge) nextMerge.days.forEach(d => { carried[d] = nextMerge.day; });
   /** @type {HniBankSlip[]} */
   const slips = [];
   for (let x = 1; x <= dim; x++) {

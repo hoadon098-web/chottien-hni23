@@ -1,5 +1,6 @@
 // @chunk export
 // Xuất Excel (.xls) và Xuất sao lưu JSON (tách từ 03-export-excel-json.js vào chunk-export).
+import { debtChainLabel } from "../core/prev-month-cash.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
@@ -114,7 +115,7 @@ export function exportExcelOfflineVerified() {
         rows += `<Row>${xmlCell("Ghi chú cuối ca (QL)","String","H")}${xmlCell(d.note,"String","Wrap")}</Row>`;
       }
       rows += `<Row></Row>`;
-      rows += `<Row>${xmlCell(c.debtMerged ? `CHIA MỆNH GIÁ NỘP MB (gộp công nợ ngày ${c.debtChainDays.join(", ")})` : "CHIA MỆNH GIÁ NỘP MB","String","H")}${xmlCell("Tổng tờ thực tế","String","H")}${xmlCell("Tờ nộp BM","String","H")}${xmlCell("Tiền nộp BM","String","H")}${xmlCell("Tờ nộp DV","String","H")}${xmlCell("Tiền nộp DV","String","H")}${xmlCell("Còn lại","String","H")}</Row>`;
+      rows += `<Row>${xmlCell(c.debtMerged ? `CHIA MỆNH GIÁ NỘP MB (gộp công nợ ngày ${debtChainLabel(c)})` : "CHIA MỆNH GIÁ NỘP MB","String","H")}${xmlCell("Tổng tờ thực tế","String","H")}${xmlCell("Tờ nộp BM","String","H")}${xmlCell("Tiền nộp BM","String","H")}${xmlCell("Tờ nộp DV","String","H")}${xmlCell("Tiền nộp DV","String","H")}${xmlCell("Còn lại","String","H")}</Row>`;
       DENOMS.forEach((den, k) => {
         rows += `<Row>${xmlCell(den,"Number","N")}${xmlCell((c.splitPool || c.totalDenoms)[k],"Number","N")}${xmlCell(c.splitBM[k],"Number","N")}${xmlCell(c.splitBM[k]*den,"Number","N")}${xmlCell(c.splitDV[k],"Number","N")}${xmlCell(c.splitDV[k]*den,"Number","N")}${xmlCell(c.remDenoms[k],"Number","N")}</Row>`;
       });

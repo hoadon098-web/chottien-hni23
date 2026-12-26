@@ -46,6 +46,20 @@ function clearLaterMergedSplits(m, dayNum) {
   return out;
 }
 
+/** V27.5: ngày nghỉ liền sau (VD Chủ nhật) đang cộng công nợ của ngày này; lọc theo đã khóa / chưa khóa sổ.
+ * @param {number} dayNum @param {boolean} locked @returns {number[]} */
+export function listLaterDebtDays(dayNum, locked) {
+  const m = ensureMonth();
+  /** @type {number[]} */
+  const out = [];
+  for (let j = dayNum + 1; j <= 31; j++) {
+    const meta = getDayMeta(j);
+    if (!meta.valid || !meta.isOff) break;
+    if (m.days[j] && !!m.days[j].locked === locked) out.push(j);
+  }
+  return out;
+}
+
 /** Bỏ bản chia tờ không còn khớp sau khi số của 1 ngày đổi. Trả về true khi thông tin tháng (phiếu nộp gộp) đổi.
  * @param {HniMonth | number} mOrDay @param {number} [dayOpt] */
 export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {

@@ -4,6 +4,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getAllDepositorsMap } from "../core/custom-depositors.js";
+import { debtChainLabel } from "../core/prev-month-cash.js";
 import { swallow } from "../core/diag.js";
 import { getPrevMonthClosingDebt, getPrevMonthRef } from "../core/prev-month-debt.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
@@ -215,7 +216,7 @@ export function setDebtMergeMode(day, mode) {
   try { addDayActivityLog(dayN, mode === "on" ? "🔗 Gộp công nợ N-1/N-2 vào chia mệnh giá & giấy nộp" : "✂️ Chỉ chia tiền trong ngày (không gộp công nợ)"); } catch (e) { swallow(e, "08-debt-split-month-cfg:251"); }
   saveDB(`${getMonthKey()}/day/${dayN}`); emitSignal("render");
   const c = calcDay(dayN);
-  if (mode === "on" && c.debtMerged) showQuickToast(`🔗 Phiếu nộp Ngày ${dayN} = tiền ngày ${c.debtChainDays.join(", ")} • ERP ${fmt(c.splitTargetBM)}đ • DV ${fmt(c.splitTargetDV)}đ`);
+  if (mode === "on" && c.debtMerged) showQuickToast(`🔗 Phiếu nộp Ngày ${dayN} = tiền ngày ${debtChainLabel(c)} • ERP ${fmt(c.splitTargetBM)}đ • DV ${fmt(c.splitTargetDV)}đ`);
 }
 /** @param {number} day */
 export function resetSplit(day) {
