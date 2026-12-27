@@ -2,6 +2,7 @@
 import { BM_ROWS, DAY_LOG_MAX, DV_ROWS, VALID_ALL_ROW_KEYS_SET, VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
 import { clampDenomQty, clampMoneyInt, cleanIdStr, cleanTextCap, createEmptyDay, sanitizeCardClaimList, sanitizeCardPool, sanitizeCkClaimList, sanitizeStaffConfirm } from "./data-sanitize.js";
+import { ccqSumOfSlot } from "./ccq-release.js";
 import { sanitizeCkDvReportObj } from "./ckdv-sanitize.js";
 import { reconcileOverlaySlotCkClaims } from "./ckdv-merge.js";
 import { extractDayForCloud, extractDayPublicForCloud, sanitizeSharedReports } from "./sync-core.js";
@@ -51,6 +52,7 @@ export function buildDayWithSingleSlotSlice(slot, sliceRaw) {
   const d = extractDayForCloud(createEmptyDay());
   if (!Number.isInteger(s) || s < 0 || s > 8 || !sliceRaw || typeof sliceRaw !== "object") return d;
   const ov = applyStaffSlotOverlayToDay(d, s, { payload: JSON.stringify(sliceRaw), updatedAt: 1000 });
+  ov.day.bccsCcqItems = []; // chỉ có một cột, không có danh sách khoản của ngày
   return ov.day;
 }
 /** @param {unknown} dayRaw @param {number | string} slot @param {any} slotNode @returns {{ day: HniDay, applied: boolean, updatedAt: number, ccqAdjusted: boolean, ckAdjusted: boolean }} */
@@ -77,16 +79,21 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
     prevSlotVals[r.key] = day.vals[r.key][s];
     day.vals[r.key][s] = clampMoneyInt(parsed.vals?.[r.key]);
   });
-  if (Array.isArray(parsed.ccqApplied) && parsed.ccqApplied.length) {
-    const ccqMap = new Map((day.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, x]));
-    parsed.ccqApplied.forEach((/** @type {HniCcqItem} */ c) => {
-      const it = c && c.id ? ccqMap.get(c.id) : null;
-      if (it && ((it.status === "applied" && it.assignedStaffIdx !== s) || it.status === "skipped")) {
-        day.vals.dv098[s] = clampMoneyInt((Number(day.vals.dv098[s]) || 0) - clampMoneyInt(c.amount));
-        ccqAdjusted = true;
-      }
-    });
-  }
+  // V28.4: tách tiền CCQ khỏi số NV gửi rồi cộng lại theo danh sách của ngày. Khoản đang chờ mà NV vừa nhận thì ghi luôn tên NV;
+  // khoản Quản lý vừa giao mà NV chưa biết thì giữ cả khoản lẫn tiền.
+  /** @type {HniCcqItem[]} */
+  const claimed = Array.isArray(parsed.ccqApplied) ? parsed.ccqApplied.filter((/** @type {HniCcqItem} */ c) => c && c.id) : [];
+  const claimedIds = new Set(claimed.map((c) => c.id)), dayIds = new Set((day.bccsCcqItems || []).map((x) => x.id));
+  const nextCcq = (day.bccsCcqItems || []).map((x) => {
+    if (!claimedIds.has(x.id) || (x.status === "applied" && x.assignedStaffIdx === s)) return x;
+    if (x.status === "pending") return { ...x, status: "applied", applied: true, assignedStaffIdx: s };
+    ccqAdjusted = true;
+    return x;
+  });
+  claimed.filter((c) => !dayIds.has(c.id)).forEach((c) => nextCcq.push({ id: c.id, label: "", amount: clampMoneyInt(c.amount), hintStaffIdx: s, assignedStaffIdx: s, status: "applied", applied: true }));
+  day.vals.dv098[s] = clampMoneyInt(day.vals.dv098[s] - claimed.reduce((sum, c) => sum + clampMoneyInt(c.amount), 0));
+  day.bccsCcqItems = extractDayForCloud({ bccsCcqItems: nextCcq }).bccsCcqItems;
+  day.vals.dv098[s] = clampMoneyInt(day.vals.dv098[s] + ccqSumOfSlot(day, s));
   for (let dIdx = 0; dIdx < 9; dIdx++) {
     const nd = clampDenomQty(parsed.staffDenoms?.[dIdx]);
     if (day.staffDenoms[s][dIdx] !== nd) {
@@ -295,6 +302,9 @@ export function buildDayFromPublicAndSlotProjection(pubRaw, slotRaw, allowedSlot
   const s = Number(allowedSlot);
   if (Number.isInteger(s) && s >= 0 && s <= 8 && slotRaw && typeof slotRaw === "object") {
     [...BM_ROWS, ...DV_ROWS].forEach(r => { d.vals[r.key][s] = clampMoneyInt(slotRaw.vals?.[r.key]); });
+    // dayPublic và daySlots tới không cùng lúc: số gốc theo cột, khoản CCQ theo danh sách chung
+    const slotCcq = (Array.isArray(slotRaw.ccqApplied) ? slotRaw.ccqApplied : []).reduce((/** @type {number} */ sum, /** @type {HniCcqItem} */ c) => sum + clampMoneyInt(c?.amount), 0);
+    d.vals.dv098[s] = clampMoneyInt(d.vals.dv098[s] - slotCcq + ccqSumOfSlot(d, s));
     for (let di = 0; di < 9; di++) d.staffDenoms[s][di] = clampDenomQty(slotRaw.staffDenoms?.[di]);
     d.staffNotes[s] = cleanTextCap(slotRaw.staffNote || "", 1500);
     if (slotRaw.staffShift === "ca1" || slotRaw.staffShift === "ca2") d.staffShifts[s] = slotRaw.staffShift;

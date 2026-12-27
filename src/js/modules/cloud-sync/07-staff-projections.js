@@ -2,11 +2,12 @@ import { catchUpManagerSlotEdit, keepNewerKnownShared, ownSlotIfProjectionStale,
 import { readStaffPendingSlots, swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
+import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, CLOUD_PROJ_CACHE_TTL_MS } from "../pure/app-keys.js";
-import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
+import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { hasStaffSlotMeaningfulDiff } from "../pure/sync-conflicts.js";
 import { extractDayForCloud, extractDayPublicForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
@@ -288,6 +289,16 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
   }
 }
 
+/** @param {CloudPayloadNode} projNode @param {CloudPayloadNode | undefined} sentNode bản cột mình đã gửi @param {HniDay} day @param {number} slot */
+function isProjCcqStale(projNode, sentNode, day, slot) {
+  const projTs = typeof projNode.slotMergedAt === "number" ? projNode.slotMergedAt : (Number(projNode.updatedAt) || 0);
+  if (sentNode && projTs < (Number(sentNode.updatedAt) || 0)) return false;
+  try {
+    const claimed = new Set((JSON.parse(String(projNode.payload))?.ccqApplied || []).map((/** @type {HniCcqItem} */ c) => c?.id));
+    return (day.bccsCcqItems || []).some((x) => claimed.has(x.id) && (x.status === "skipped" || (x.status === "applied" && x.assignedStaffIdx !== slot)));
+  } catch (e) { swallow(e, "07-staff-projections:ccq"); return false; }
+}
+
 /**
  * @param {string} mk
  * @param {string | number} dk
@@ -306,36 +317,9 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   const preAdjBaseStr = JSON.stringify(preAdjDayObj);
   const ovRes = overlayCachedStaffAndSharedOnDay(mk, dk, remoteDayRaw);
   const remoteDay = ovRes.day;
-  let slotCcqAdjusted = false;
-  if (!ovRes.ccqAdjusted && !remoteDay.locked && Number.isInteger(keepSlot) && keepSlot >= 0 && keepSlot <= 8) {
-    const slotProjNode = cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(keepSlot)];
-    if (slotProjNode && typeof slotProjNode.payload === "string") {
-      try {
-        const sp = JSON.parse(slotProjNode.payload);
-        if (Array.isArray(sp?.ccqApplied) && sp.ccqApplied.length && Array.isArray(remoteDay.bccsCcqItems)) {
-          const ccqById = new Map(remoteDay.bccsCcqItems.filter(x => x && x.id).map(x => [x.id, x]));
-          const stNodeCached = cloudRemoteDayStaffCache?.[mk]?.[String(dk)]?.[String(keepSlot)];
-          const stTs = Number(stNodeCached?.updatedAt) || 0;
-          const projTs = (typeof slotProjNode.slotMergedAt === "number")
-            ? Math.max(0, Math.round(slotProjNode.slotMergedAt))
-            : (Number(slotProjNode.updatedAt) || 0);
-          if (!stNodeCached || projTs >= stTs) {
-            sp.ccqApplied.forEach((/** @type {Record<string, string>} */ c) => {
-              const it = c && c.id ? ccqById.get(c.id) : null;
-              const amt = clampMoneyInt(c?.amount);
-              if (it && ((it.status === "applied" && it.assignedStaffIdx !== keepSlot) || it.status === "skipped")
-                  && amt > 0 && clampMoneyInt(sp.vals?.dv098) >= amt && clampMoneyInt(remoteDay.vals.dv098[keepSlot]) >= amt) {
-                remoteDay.vals.dv098[keepSlot] = clampMoneyInt((Number(remoteDay.vals.dv098[keepSlot]) || 0) - amt);
-                remoteDay.splitBM = null; remoteDay.splitDV = null;
-                slotCcqAdjusted = true;
-              }
-            });
-          }
-        }
-      } catch (e) { swallow(e, "07-staff-projections:282"); }
-    }
-  }
-  const anyCcqAdjusted = !!(ovRes.ccqAdjusted || slotCcqAdjusted);
+  // Bản chiếu cột mình còn ghi khoản CCQ đã thuộc người khác: số trên máy đã đúng, cần gửi lại để Cloud bỏ khoản đó.
+  const projNode = remoteDay.locked ? null : cloudRemoteDaySlotProjCache?.[mk]?.[String(dk)]?.[String(keepSlot)];
+  const anyCcqAdjusted = !!(ovRes.ccqAdjusted || (projNode && isProjCcqStale(projNode, cloudRemoteDayStaffCache?.[mk]?.[String(dk)]?.[String(keepSlot)], remoteDay, keepSlot)));
   const anyCkAdjusted = !!ovRes.ckAdjusted;
   const anySlotAdjusted = anyCcqAdjusted || anyCkAdjusted;
   const remoteBaseStr = JSON.stringify(extractDayForCloud(scrubDayForStaffRole(remoteDay, keepSlot)));
@@ -369,6 +353,7 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   const finalCleanStr = JSON.stringify(extractDayForCloud(finalDay));
   finalDay.undoSnapshot = localUndo;
   ensureRemoteMonthContainer(mk).days[dk] = finalDay;
+  noteRemoteDelta(mk, dk, localCleanStr, finalCleanStr);
   const dKey = `${mk}/day/${dk}`;
   const needsPushBack = !!(anySlotAdjusted && !finalDay.locked && isRealStaffAccount() && writerSlots.length > 0);
   if (!anySlotAdjusted) {

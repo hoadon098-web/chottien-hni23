@@ -178,6 +178,13 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   }
   return { merged: normalizeSharedDaySlice(merged), anyChanged, rejectedCcqClaims };
 }
+/** Cột NV với số DV 098 chưa gồm khoản CCQ. @param {{ vals?: Record<string, number>, ccqApplied?: HniCcqItem[] }} slice */
+function withoutCcq(slice) {
+  const { ccqApplied, ...rest } = slice;
+  if (!Array.isArray(ccqApplied) || !ccqApplied.length) return slice;
+  const sum = ccqApplied.reduce((/** @type {number} */ t, /** @type {HniCcqItem} */ c) => t + clampMoneyInt(c?.amount), 0);
+  return { ...rest, vals: { ...(slice.vals || {}), dv098: clampMoneyInt((Number(slice.vals?.dv098) || 0) - sum) } };
+}
 /**
  * @param {unknown} baseSliceRaw
  * @param {any} localSliceRaw
@@ -192,9 +199,10 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   const bSlice = (baseSliceRaw && typeof baseSliceRaw === "object") ? baseSliceRaw : {};
   const lSlice = (localSliceRaw && typeof localSliceRaw === "object") ? localSliceRaw : {};
   const rSlice = (remoteSliceRaw && typeof remoteSliceRaw === "object") ? remoteSliceRaw : {};
-  const bDay = buildDayWithSingleSlotSlice(s, bSlice);
-  const lDay = buildDayWithSingleSlotSlice(s, lSlice);
-  const rDay = buildDayWithSingleSlotSlice(s, rSlice);
+  // V28.4: gộp số DV 098 gốc riêng, tiền CCQ cộng lại sau theo danh sách khoản đã gộp
+  const bDay = buildDayWithSingleSlotSlice(s, withoutCcq(bSlice));
+  const lDay = buildDayWithSingleSlotSlice(s, withoutCcq(lSlice));
+  const rDay = buildDayWithSingleSlotSlice(s, withoutCcq(rSlice));
   if (dayCkDvOpt && typeof dayCkDvOpt === "object") {
     /** @param {unknown} ck */
     const cloneCk = (ck) => (ck && typeof ck === "object") ? JSON.parse(JSON.stringify(ck)) : null;
@@ -210,7 +218,6 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   }
   const mergedDay = mergeDayThreeWay(bDay, lDay, rDay, true, [s]).merged;
 
-  const rCcqIds = new Set((Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []).map((/** @type {HniCcqItem} */ c) => c && c.id ? String(c.id) : "").filter(Boolean));
   const ccqMap = new Map();
   [...(Array.isArray(rSlice.ccqApplied) ? rSlice.ccqApplied : []), ...(Array.isArray(lSlice.ccqApplied) ? lSlice.ccqApplied : [])].forEach(c => {
     if (!c || !c.id) return;
@@ -221,20 +228,22 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
   /** @param {{ ccqApplied?: HniCcqItem[] }} sl @returns {Set<string>} */
   const idsOf = (sl) => new Set((Array.isArray(sl.ccqApplied) ? sl.ccqApplied : []).map((c) => c && c.id ? String(c.id) : "").filter(Boolean));
   const lCcqIds = idsOf(lSlice);
-  idsOf(bSlice).forEach(id => { if (!lCcqIds.has(id)) ccqMap.delete(id); });
-  if (Array.isArray(dayCcqItemsOpt) && dayCcqItemsOpt.length) {
-    const dayMap = new Map(dayCcqItemsOpt.filter(x => x && x.id).map(x => [x.id, x]));
+  const rCcqIds = idsOf(rSlice);
+  const dayMap = new Map((Array.isArray(dayCcqItemsOpt) ? dayCcqItemsOpt : []).filter(x => x && x.id).map(x => [x.id, x]));
+  // V28.4: bản Cloud không còn khoản ở mốc = Quản lý đã lấy lại, trừ khi ngày trên máy vẫn ghi khoản này của mình.
+  idsOf(bSlice).forEach(id => {
+    const it = dayMap.get(id);
+    if (!lCcqIds.has(id) || (!rCcqIds.has(id) && !(it && it.status === "applied" && it.assignedStaffIdx === s))) ccqMap.delete(id);
+  });
+  if (dayMap.size) {
     Array.from(ccqMap.keys()).forEach(id => {
       const it = dayMap.get(id);
       if (it && ((it.status === "applied" && it.assignedStaffIdx !== s) || it.status === "skipped")) {
-        const cObj = ccqMap.get(id);
-        if (cObj && rCcqIds.has(id) && lDay.vals.dv098[s] === bDay.vals.dv098[s]) {
-          mergedDay.vals.dv098[s] = clampMoneyInt((Number(mergedDay.vals.dv098[s]) || 0) - clampMoneyInt(cObj.amount));
-        }
         ccqMap.delete(id);
       }
     });
   }
+  mergedDay.vals.dv098[s] = clampMoneyInt(mergedDay.vals.dv098[s] + Array.from(ccqMap.values()).reduce((sum, c) => sum + c.amount, 0));
   const outSlice = extractStaffSlotSlice(mergedDay, s);
   if (!outSlice) return null; // ô NV không hợp lệ
   if (ccqMap.size === 0) return outSlice;

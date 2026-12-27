@@ -1,4 +1,5 @@
 // Phần 2 của 14-push-manager-day-boot.js: đẩy 1 ngày của Quản lý lên Cloud. V25.5: phần đăng nhập lúc mở app chuyển sang session/08-cloud-auth-boot.js.
+import { noteCcqAssigned } from "./06c-ccq-staff-known.js";
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { swallow } from "../core/diag.js";
 import { showQuickToast } from "../core/ui-toast.js";
@@ -199,14 +200,15 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
 
   if (txRes && txRes.committed) {
     clearAllowPayloadMatchSelfDeletes(item.key);
+    const prevSyncedStr = cloudLastSyncedMap[item.key];
     cloudLastSyncedMap[item.key] = finalMergedStr;
     try {
       const dSnap = (txRes.snapshot && typeof txRes.snapshot.val === "function") ? txRes.snapshot.val() : null;
       cloudLastDayCommittedTsMap[item.key] = Number(dSnap?.updatedAt) > 0 ? Math.round(Number(dSnap.updatedAt)) : getCloudNowMs();
     } catch (e) { swallow(e, "14-push-manager-day-boot:200"); }
+    const txStartCommittedTs = noteCcqAssigned(item.mk, item.dk, prevSyncedStr, finalMergedStr, Number(cloudLastDayCommittedTsMap[item.key]) || 0);
     const myCommitGen = (dayPushCommitGenMap.get(item.key) || 0) + 1;
     dayPushCommitGenMap.set(item.key, myCommitGen);
-    const txStartCommittedTs = Number(cloudLastDayCommittedTsMap[item.key]) || 0;
     try { clearStaffPendingSlots(item.mk, item.dk); } catch (e) { swallow(e, "14-push-manager-day-boot:204"); }
     cloudForceOverwriteKeys.delete(item.key);
     cloudSoftForceKeys.delete(item.key);

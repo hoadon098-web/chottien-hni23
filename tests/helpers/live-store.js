@@ -44,6 +44,8 @@ function makeLiveStore(initial = {}, now = () => getVnNoonMs() + (Date.now() - S
     for (const [p, v] of Object.entries(map)) put(p, stamp(v, lastTs));
     before.forEach(([l, b]) => { const a = get(l.path); setTimeout(() => { if (listeners.includes(l) && l.owner.online) fire(l, b, a); }, 0); });
   };
+  /** Firebase báo "ghi xong" sau khi máy đã nhận hết thay đổi có trước đó (cùng một đường truyền, đúng thứ tự). */
+  const delivered = () => new Promise(r => setTimeout(r, 0));
   /** Kho Cloud nhìn từ 1 máy. deny(path): Rules từ chối ghi đường này. */
   const client = (deny, staff = false) => {
     const owner = { online: true };
@@ -67,10 +69,10 @@ function makeLiveStore(initial = {}, now = () => getVnNoonMs() + (Date.now() - S
         },
         off: () => { listeners = listeners.filter(l => l.owner !== owner || l.path !== p); },
         push: (v) => { const k = `k${String(++pushSeq).padStart(8, "0")}`; const c = ref(`${p}/${k}`); c.key = k; if (v !== undefined) return c.set(v).then(() => c); return c; },
-        set: async (v) => { check([p]); write({ [p]: v }); },
-        remove: async () => { check([p]); write({ [p]: null }); },
-        update: async (m) => { const full = Object.fromEntries(Object.entries(m).map(([k, v]) => [p ? `${p}/${k}` : k, v])); check(Object.keys(full)); write(full); },
-        transaction: async (fn) => { check([p]); const cur = get(p), next = fn(cur); if (next === undefined) return { committed: false, snapshot: snap("", cur) }; write({ [p]: next }); return { committed: true, snapshot: snap(parts(p).pop(), get(p)) }; }
+        set: async (v) => { check([p]); write({ [p]: v }); await delivered(); },
+        remove: async () => { check([p]); write({ [p]: null }); await delivered(); },
+        update: async (m) => { const full = Object.fromEntries(Object.entries(m).map(([k, v]) => [p ? `${p}/${k}` : k, v])); check(Object.keys(full)); write(full); await delivered(); },
+        transaction: async (fn) => { check([p]); const cur = get(p), next = fn(cur); if (next === undefined) return { committed: false, snapshot: snap("", cur) }; write({ [p]: next }); const snapshot = snap(parts(p).pop(), get(p)); await delivered(); return { committed: true, snapshot }; }
       };
       return r;
     };

@@ -11,7 +11,8 @@ import { recordCloudMonthSize } from "../core/cloud-usage.js";
 import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY, STAFF_PENDING_SLOTS_KEY } from "../pure/app-keys.js";
-import { clampMoneyInt, createEmptyDay, isValidDayKey } from "../pure/data-sanitize.js";
+import { setCcqItemsKeepRaw } from "../pure/ccq-release.js";
+import { createEmptyDay, isValidDayKey } from "../pure/data-sanitize.js";
 import { hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { mergeSharedDaySliceThreeWay } from "../pure/sync-merge-slices.js";
@@ -258,16 +259,9 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
         if (rej.slot >= 0 && rej.slot <= 8 && dayCtx.writerSet.has(rej.slot)) {
           dayCtx.rejectedCcqSlots.add(rej.slot);
           cloudStaffSlotPushBackKeys.add(`${item.mk}/dayStaff/${item.dk}/${rej.slot}`);
-          item.localObj.vals.dv098[rej.slot] = clampMoneyInt((Number(item.localObj.vals.dv098[rej.slot]) || 0) - clampMoneyInt(rej.amount));
-          item.localObj.splitBM = null; item.localObj.splitDV = null;
-          if (curDayLive && curDayLive.vals?.dv098) {
-            curDayLive.vals.dv098[rej.slot] = clampMoneyInt((Number(curDayLive.vals.dv098[rej.slot]) || 0) - clampMoneyInt(rej.amount));
-            curDayLive.splitBM = null; curDayLive.splitDV = null;
-          }
         }
       });
-      item.localObj.bccsCcqItems = JSON.parse(JSON.stringify(shMergeRes.merged.bccsCcqItems));
-      if (curDayLive) curDayLive.bccsCcqItems = JSON.parse(JSON.stringify(shMergeRes.merged.bccsCcqItems));
+      [item.localObj, curDayLive].forEach((d) => { if (d?.vals?.dv098) setCcqItemsKeepRaw(d, JSON.parse(JSON.stringify(shMergeRes.merged.bccsCcqItems)), dayCtx.writerSet); });
       item.localStr = JSON.stringify(extractDayForCloud(item.localObj));
       pushCtx.needUiRefresh = true;
       persistDbToLocalStorage();

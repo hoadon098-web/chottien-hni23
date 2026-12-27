@@ -125,6 +125,7 @@ export function confirmMonthStaffSame() {
   const mk = getMonthKey(); const m = ensureMonth(); const pk = getPrevMonthWithStaff(mk);
   if (pk) {
     const changed = db[pk].staff.some((st, i) => staffSig(st) !== staffSig(m.staff[i]));
+    if (changed) emitSignal("undoPoint", `Dùng nhân sự tháng ${+pk.split("-")[1]} cho tháng ${+mk.split("-")[1]}`, null, "meta");
     if (changed) m.staff = JSON.parse(JSON.stringify(db[pk].staff));
   }
   markMonthStaffReviewed();
