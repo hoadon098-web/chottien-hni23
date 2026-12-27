@@ -18,6 +18,7 @@ import { fmtSharedTime, markSharedReportPulled, SHARED_TYPE_LABEL, sharedReports
 import { getSharedReportsForDay } from "../core/report-queries.js";
 import { isSharedReportFresh } from "../core/shared-report.js";
 import { autoDetectReportType, readReportFileToText, showImportBatchSummary } from "./03-smart-import.js";
+import { beginLockedReconcile, finishLockedReconcile, takeLockedReconcileNote } from "./18-locked-day-reconcile.js";
 import { waitForManagerReconcileModalResolution } from "./06-import-commit.js";
 import { waitForBccsCcqModalResolution, waitForExtraStaffModalResolution } from "./06b-extra-staff-modal.js";
 import { processReportFileObject, processUploadedReport } from "./09-process-uploaded-report-p2.js";
@@ -110,8 +111,8 @@ export async function pullMySharedReports(dayNum, onlyTypes, opts) {
   uiAlert(`LẤY DỮ LIỆU CHỐT CỦA TÔI (Ngày ${dayNum}/${currentMonth}):\n\n` + results.join("\n"));
 }
 
-/** @param {number} dayNum @param {FileList | File[]} fileList */
-export async function processSmartMultiFiles(dayNum, fileList) {
+/** @param {number} dayNum @param {FileList | File[]} fileList @param {{ lockedDay?: boolean }} [opts] lockedDay: đối soát ngày đã khóa sổ (V28.2) */
+export async function processSmartMultiFiles(dayNum, fileList, opts) {
   if (isStaffCloudAccount()) {
     const blk = getStaffEditBlockReason(dayNum);
     if (blk) {
@@ -123,17 +124,19 @@ export async function processSmartMultiFiles(dayNum, fileList) {
   const files = Array.from(fileList || []).filter(Boolean);
   if (!files.length) return;
   flushActiveInputBeforeAction();
-  if (isDayLocked(dayNum)) {
+  const lockedMode = !!(opts && opts.lockedDay) && isDayLocked(dayNum);
+  if (isDayLocked(dayNum) && !lockedMode) {
     uiAlert(`Ngày ${dayNum} đang khóa chỉnh sửa!`);
     return;
   }
   const typeLabel = { erp: "ERP (Bán máy)", card: "Thanh Toán Thẻ", bccs: "BCCS2 Bank", ck_dv: "CK DV (Ghi có)", erp_sum: "Tổng hợp bán hàng (SP)" };
   const results = [];
-  const isBatch = files.length > 1;
+  const isBatch = files.length > 1 || lockedMode;
   if (smartMultiImportRunning) {
     showQuickToast("⏳ Đang nạp các file trước — vui lòng chờ xong rồi thả tiếp.");
     return;
   }
+  if (lockedMode && !beginLockedReconcile(dayNum)) return;
   setSmartMultiImportRunning(true);
   const targetMk = getMonthKey();
   const origSink = getAlertSink();
@@ -191,8 +194,10 @@ export async function processSmartMultiFiles(dayNum, fileList) {
         if (activeBccsCcqDay !== null) await waitForBccsCcqModalResolution();
         if (getMonthKey() !== targetMk) break;
         const oc = lastUploadCommitOutcome;
+        const lockedNote = lockedMode ? takeLockedReconcileNote() : null;
         const hasErrMsg = msgs.some(x => /^\s*(✖|⛔|🚫|❌)/.test(x));
-        if (oc === "committed") results.push({ name: job.name, type: job.label, status: hasErrMsg ? "warn" : "ok", text: "Đã nạp vào bảng", msgs });
+        if (lockedNote) results.push({ name: job.name, type: job.label, ...lockedNote });
+        else if (oc === "committed") results.push({ name: job.name, type: job.label, status: hasErrMsg ? "warn" : "ok", text: "Đã nạp vào bảng", msgs });
         else if (oc === "reconciled_only") results.push({ name: job.name, type: job.label, status: "info", text: "Đã đối soát (giữ nguyên số NV)", msgs });
         else if (oc === "cancelled") results.push({ name: job.name, type: job.label, status: "skip", text: "Đã hủy nạp", msgs });
         else {
@@ -210,11 +215,12 @@ export async function processSmartMultiFiles(dayNum, fileList) {
   } finally {
     setAlertSink(origSink);
     setSmartMultiImportRunning(false);
+    if (lockedMode) finishLockedReconcile();
     const ta = document.getElementById("reportPasteArea"); if (ta) ta.value = "";
   }
   if (isBatch && getMonthKey() === targetMk) {
     showQuickToast(`⚡ Đã xử lý xong ${files.length} file báo cáo!`);
-    showImportBatchSummary(dayNum, results);
+    showImportBatchSummary(dayNum, results, lockedMode ? "⚖️ Kết quả đối soát sau khóa sổ" : "");
   }
   return results;
 }
@@ -227,7 +233,8 @@ export async function handleSmartMultiFileInput(e) {
   /** @type {HTMLInputElement} */ (e.target).value = "";
   // luôn nạp vào đúng ngày đang mở trên màn hình
   const tabDay = String(currentTab).startsWith("day-") ? (Number(String(currentTab).slice(4)) || 0) : 0;
-  await processSmartMultiFiles(tabDay || smartUploadTargetDay, arr);
+  const day = tabDay || smartUploadTargetDay;
+  await processSmartMultiFiles(day, arr, { lockedDay: isDayLocked(day) && !isStaffCloudAccount() });
 }
 
 /** @param {Event} e */

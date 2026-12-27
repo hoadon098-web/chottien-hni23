@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V28.1` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V28.2` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ. Kiểm tra tự động báo lỗi khi số phiên bản ở đây khác số của app; thay đổi của từng bản nằm trong `release-notes/`.
 
@@ -86,6 +86,8 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 > Từ `V25.0`: báo cáo nạp **sau khi nhân viên đã chốt** mà có số khác thì nhân viên thấy dòng cam *Có số mới sau khi bạn chốt*, Quản lý thấy trong **Cần duyệt** và ở mục 6 của bảng kiểm tra trước khi khóa sổ.
 >
 > Từ `V25.1`: **Hoàn tác nạp báo cáo** chỉ trả lại phần báo cáo đó đã ghi, số nhập sau được giữ. Bấm *Giữ nguyên* khi báo cáo khác số trên bảng thì app hỏi *Lưu và nhắc lại* hay *Bỏ báo cáo này*. Bảng **Nhận tiền & khóa sổ** liệt kê việc còn sót và phải bấm hai lần mới khóa; việc còn sót vẫn nằm trong **Cần duyệt** sau khi khóa.
+>
+> Từ `V28.2`: tải báo cáo mới mà số khớp hết với bảng thì báo cáo mới thay báo cáo cũ ở **BC mới nhất**. Hộp đối soát ghi rõ đang so với file nào, in lúc mấy giờ.
 
 ### Bước 5: Bấm `✅ Xác nhận đã chốt tiền`
 - Bấm nút nổi **`✅ Xác nhận đã chốt tiền`** ở dưới màn hình (trên điện thoại nút luôn ghi rõ chữ, chạm 1 lần là mở hộp xác nhận) (hoặc nút **`✅ Xác nhận chốt`** trên thanh trạng thái nhân viên).
@@ -163,6 +165,11 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
   - Nếu ngày **trống hoàn toàn** (`0 đ` phát sinh), hệ thống **khóa ngay trong 1 lần bấm**. Nếu còn mục cần xử lý, cửa sổ **`Checklist kiểm tra trước khi khóa sổ`** cung cấp nút xử lý nhanh ngay trong hộp thoại (duyệt từng nhân viên **`✓ Duyệt <Tên> (...)`**, **`✓ Duyệt lệch tất cả`**, **`✓ Duyệt Lên hộ`**, **`🧾 Gỡ dòng trùng`**, **`✓ XN thay`**, **`⚡ Chia lại tối ưu`**, **`📥 Bảng Nhận tiền & Duyệt`**), hoặc bấm **`🔓 Mở khóa để duyệt ngay`** nếu ngày đó đã lỡ khóa từ trước; đồng thời ngay trên thẻ từng nhân viên ở **Mục II (Bảng kê mệnh giá)** cũng có nút **`✓ Duyệt lệch`** trực tiếp.
   - Bảng kiểm tra còn nhắc khi **ngày trước chưa khóa sổ** mà ngày đang khóa (Chủ nhật, lễ) cộng công nợ của ngày đó: nên khóa ngày trước rồi mới khóa ngày này *(V27.5)*.
 - **Nút `⏳ Chờ khóa`** *(V27.0)*: bấm khóa khi máy còn số chưa gửi hoặc đang mất mạng thì app chưa khóa ngay. Cloud nhận đủ số, app mới khóa sổ và gửi báo cáo cuối ngày. Bấm nút lần nữa để bỏ chờ. Áp dụng cho khóa tay, Nhận tiền, khóa hàng loạt và tự khóa sau 23:00.
+- **Đối soát sau khi đã khóa sổ (nút `Đối soát`)** *(V28.2, chỉ Quản lý và Admin)*: ngày đã khóa thì nút này hiện ở chỗ nút `✈ Gửi báo cáo`. Sáng hôm sau mở ngày hôm qua, bấm **`Đối soát`** và chọn các file báo cáo mới tải.
+  - **Khớp hết:** app chỉ báo kết quả, không hỏi gì.
+  - **Có lệch:** app hiện chi tiết từng nhân viên. Tích cột cần sửa rồi bấm **`Lấy số mới`**, app ghi số mới và tự khóa sổ lại; hoặc bấm **`Bỏ qua, giữ số đã chốt`**.
+  - Lấy số mới xong nhớ xem lại giấy nộp của ngày đó và in lại nếu số thay đổi.
+  - Ngày khóa đã quá 3 ngày thì chỉ Admin đối soát được.
 - **Sửa Thứ 7 khi Chủ nhật đã khóa sổ** *(V27.5, V28.0)*: công nợ Chủ nhật (và ngày lễ) lấy số của ngày liền trước, nên sửa Thứ 7 là đổi công nợ Chủ nhật.
   - Thứ 7 **đã khóa**: bấm mở khóa Thứ 7 thì app hỏi rồi mở luôn cả Chủ nhật.
   - Thứ 7 **đang mở**: sửa số xong, app hiện công nợ Chủ nhật cũ và mới, rồi hỏi **`Mở khóa Ngày …`** hay **`Để sau`**. Sửa nhầm thì chọn **`Để sau`** rồi bấm **`Hoàn tác`**.
@@ -172,7 +179,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - **Đổi cài đặt đầu tháng khi đã có ngày khóa sổ** *(V27.3)*: nếu làm đổi công nợ của ngày đã khóa, app liệt kê các ngày đó và hỏi trước khi đổi.
 - **Thông báo tự động nhóm Quản lý (Telegram / Zalo):**
   - **Thông báo chốt ca tức thì:** Ngay khi nhân viên bấm **`✅ Xác nhận đã chốt tiền`**, nhóm Quản lý nhận ngay tin nhắn gồm **tên NV, giờ chốt, số phải nộp, tiền thực đếm, chênh lệch kèm lý do lệch và ghi chú nhân viên**.
-  - **Tổng kết cuối ngày (`✈ Gửi báo cáo`):** Hệ thống tự động gửi bản tổng kết cuối ngày + toàn bộ ghi chú & lý do lệch của từng nhân viên ngay khi Quản lý **Khóa sổ ngày** (hoặc gửi thủ công qua nút **`✈ Gửi báo cáo`** ở thanh công cụ ngày, hoặc chạy tự động theo **giờ chốt VN** qua Worker Cron kể cả khi không ai mở máy).
+  - **Tổng kết cuối ngày (`✈ Gửi báo cáo`):** Hệ thống tự động gửi bản tổng kết cuối ngày + toàn bộ ghi chú & lý do lệch của từng nhân viên ngay khi Quản lý **Khóa sổ ngày** (hoặc gửi thủ công qua nút **`✈ Gửi báo cáo`** ở thanh công cụ ngày; ngày đã khóa thì gửi lại từ **`In & Báo cáo ▾`** → **`Gửi lại báo cáo cuối ngày`**, hoặc chạy tự động theo **giờ chốt VN** qua Worker Cron kể cả khi không ai mở máy).
   - **Tóm tắt lỗi trên các máy (`🐞`, V21.2, tùy chọn):** Bật ô **🐞 Tóm tắt lỗi trên các máy mỗi sáng 08:00** trong **⚡ Cloud Gateway & Thông báo tự động**. Mỗi sáng Worker gửi 1 tin gộp các lỗi chương trình 24 giờ qua (tối đa 8 loại, kèm số lần, máy và phiên bản; tên tài khoản chỉ hiện 3 ký tự đầu). Không có lỗi thì không gửi. Xem đủ chi tiết ở nút **🐞 Lỗi trên các máy**.
 
 ### 5. Tra cứu, Kiểm tra 31 ngày, Sao lưu & Dọn dữ liệu

@@ -229,10 +229,10 @@ export function buildImportBatchSummaryHtml(dayNum, results) {
     <div class="ibs-foot"><button type="button" class="btn-blue" data-act-click="closeEl('importBatchSummaryModal')">Đã hiểu</button></div>
   </div>`;
 }
-/** @param {number} dayNum @param {{ name: unknown; type: string; status: string; text: unknown; msgs: unknown[] }[]} results */
-export function showImportBatchSummary(dayNum, results) {
+/** @param {number} dayNum @param {{ name: unknown; type: string; status: string; text: unknown; msgs: unknown[] }[]} results @param {string} [title] */
+export function showImportBatchSummary(dayNum, results, title) {
   try {
-    openV751Modal("importBatchSummaryModal", `⚡ Kết quả nạp ${Array.isArray(results) ? results.length : 0} file báo cáo`, buildImportBatchSummaryHtml(dayNum, results), 680);
+    openV751Modal("importBatchSummaryModal", title || `⚡ Kết quả nạp ${Array.isArray(results) ? results.length : 0} file báo cáo`, buildImportBatchSummaryHtml(dayNum, results), 680);
   } catch (e) {
     uiAlert(`KẾT QUẢ NẠP TỰ ĐỘNG (Ngày ${dayNum}/${currentMonth}):\n\n` + (results || []).map(r => `${(IMPORT_BATCH_STATUS[r.status] || {}).ico || "•"} ${r.name}${r.type ? " → " + r.type : ""}: ${r.text || ""}`).join("\n"));
   }

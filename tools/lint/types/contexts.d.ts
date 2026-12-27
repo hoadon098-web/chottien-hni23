@@ -362,6 +362,7 @@ interface HniImportPayload {
   sharedReportDraft: HniSharedDraft | null;
   hd098Lines: string[] | null;
   hd098FileName: string;
+  /** Hộp đối soát ghi đang so với file nào (V28.2). */ source?: { fileName: string; printedAt: string; savedAt: number; fromShared: boolean };
 }
 
 /** Tên người dùng BCCS đọc từ báo cáo. */

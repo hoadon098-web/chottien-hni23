@@ -3,7 +3,7 @@
   <div class="modal u-mw-940px_mh-92vh_d-flex-4d28">
     <div class="u-d-flex_jc-space-between-0122">
       <h3 id="managerReconcileTitle" class="u-m-0_c-1d4ed8"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M12 3v18M6 21h12M3 7h18"></path><path d="m6 7-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"></path></svg>Đối soát số liệu báo cáo quản lý vs. nhân viên</h3>
-      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" data-act-click="closeManagerReconcileModal()">✕ Đóng (Giữ nguyên)</button>
+      <button type="button" class="btn-white btn-sm fs-min12 u-b-1px-solid-border" id="btnCloseManagerReconcile" data-act-click="closeManagerReconcileModal()">✕ Đóng (Giữ nguyên)</button>
     </div>
     <p id="managerReconcileDesc" class="u-m-0-0-8px_c-0f172a_fs-13-e849"></p>
     <div class="u-d-none" id="managerReconcileFileCheck"></div>
@@ -29,7 +29,7 @@
       </table>
     </div>
     <div class="modal-footer u-jc-space-between_fw-wrap_mt-10px">
-      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeManagerReconcileModal(true)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg>Chỉ xem đối soát (Không sửa gì)</button>
+      <button type="button" class="btn-white u-b-1px-solid-border" data-act-click="closeManagerReconcileModal(true)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="ui-ico"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect></svg><span id="lblSkipManagerReconcile">Chỉ xem đối soát (Không sửa gì)</span></button>
       <div class="u-d-flex_g-8px_fw-wrap">
         <button type="button" class="btn-blue" id="btnApplyManagerReconcile" data-act-click="applyManagerReconcileSelection()">✓ Áp dụng các cột đã chọn</button>
       </div>

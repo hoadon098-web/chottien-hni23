@@ -80,6 +80,7 @@ import { closeBankReconcileModal } from "./reports-import/13-bank-deposit-reconc
 import { clearCardRecData, handleCardReconcileFiles, openCardReconcileModal, setCardRecFilter } from "./reports-import/14-card-report-reconcile-p2.js";
 import { closeCardReconcileModal } from "./reports-import/14-card-report-reconcile.js";
 import { openBccsCcqModal } from "./reports-import/17-import-commit-rows-p2.js";
+import { startLockedReconcile } from "./reports-import/18-locked-day-reconcile.js";
 import { lockManagerSessionFromChip } from "./session/02-roles-login-session.js";
 import { closeCloudChangePwModal, openCloudChangePwModal, submitCloudChangePw, submitForceChangePw, toggleCloudChangePwVisibility } from "./session/02c-change-password.js";
 import { copyCloudUidToClipboard } from "./session/05-admin-accounts-roles.js";
@@ -367,6 +368,7 @@ export const ACTIONS = Object.freeze({
   snoozeDriveDayBanner,
   snoozeMonthBackupBanner,
   snoozeMonthStaffReview,
+  startLockedReconcile,
   submitCloudActionPw,
   submitCloudChangePw,
   submitCloudGateLogin,

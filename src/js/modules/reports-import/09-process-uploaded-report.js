@@ -28,6 +28,7 @@ import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { ckUniqByRef, ensureCkClaimsArr, markSharedReportPulled } from "./00-reports-core-helpers.js";
 import { ckItemTxKey, ckUniqExclByRef, countCkDvTxDuplicates, dedupeCkDvReportItems, upsertCrmNote } from "../core/report-queries.js";
+import { isImportLocked, isLockedReconcile, reviewLockedCkDv } from "./18-locked-day-reconcile.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { markDayUndoAfter, saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
 import { matchCcqPairs } from "./06-import-commit.js";
@@ -280,16 +281,24 @@ export async function commitCkDvBankReport(day, lines) {
   }
   m = ensureMonth();
   let d = m.days[day];
-  if (!d || isDayLocked(day)) {
+  if (!d || isImportLocked(day)) {
     setLastUploadCommitOutcome("cancelled");
-    if (d && isDayLocked(day)) uiAlert(`Ngày ${day} đang khóa chỉnh sửa — mở khóa ngày trước khi nạp báo cáo!`);
+    if (d && isImportLocked(day)) uiAlert(`Ngày ${day} đang khóa chỉnh sửa — mở khóa ngày trước khi nạp báo cáo!`);
     return;
   }
   // Báo cáo CK DV dùng chung cho cả ca. Đã có báo cáo thì GỘP thêm khoản mới (giữ nguyên khoản cũ
   // và các lựa chọn "Của tôi" của NV khác). Quản lý có thể chọn thay hẳn khi nạp nhầm file.
   const oldRep = d.ckDvReport && Array.isArray(d.ckDvReport.items) ? d.ckDvReport : null;
   let mergeMode = !!oldRep;
-  if (oldRep && !isStaffCloudAccount()) {
+  if (isLockedReconcile(day)) {
+    if (!(await reviewLockedCkDv(day, oldRep, ckUniqByRef(parsed.items || [])))) {
+      setLastUploadCommitOutcome("reconciled_only");
+      closeUploadModal();
+      return;
+    }
+    m = ensureMonth();
+    d = m.days[day];
+  } else if (oldRep && !isStaffCloudAccount()) {
     const isPrunedOld = !!oldRep.pruned;
     const oldSummary = isPrunedOld
       ? `tổng ${fmt(oldRep.total)}đ • ${Math.trunc(Number(oldRep.count)) || oldRep.items.length} GD (đã nén chi tiết cũ) — ${oldRep.fileName || ""}`

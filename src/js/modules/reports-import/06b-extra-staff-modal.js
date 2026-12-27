@@ -1,7 +1,7 @@
 // @chunk reports
 // // Hộp thoại nhân viên ngoài danh sách khi nhập báo cáo + chờ hộp thoại BCCS/CCQ (tách từ 06-import-commit.js, V21.4).
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { ensureMonth } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
 import { setHtml } from "../core/safe-html.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
@@ -19,6 +19,7 @@ import { activeBccsCcqDay, bccsCcqModalResolveFn, extraStaffImportBusy, extraSta
 import { chkPrefGet } from "../core/check-pref.js";
 import { hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { closeManagerReconcileModal, hasAnyExistingDataForReportType, notifyManagerReconcileModalResolved, openManagerReconcileModal } from "./06-import-commit.js";
+import { isImportLocked, isLockedReconcile, logLockedReconcile, openLockedDayToWrite, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
 import { commitImportPayload } from "./17-import-commit-rows-p2.js";
 import { mustEl } from "../core/dom.js";
 
@@ -154,7 +155,7 @@ export async function confirmExtraStaffImport(includeChecked) {
     closeExtraStaffModal();
     return;
   }
-  if (payload.day && isDayLocked(payload.day)) {
+  if (payload.day && isImportLocked(payload.day)) {
     uiAlert(`🔒 Ngày ${payload.day} đang khóa chỉnh sửa — mở khóa trước khi nạp số liệu!`);
     closeExtraStaffModal();
     return;
@@ -211,7 +212,7 @@ export async function confirmExtraStaffImport(includeChecked) {
         closeExtraStaffModal();
         return;
       }
-      if (payload.day && isDayLocked(payload.day)) {
+      if (payload.day && isImportLocked(payload.day)) {
         uiAlert(`🔒 Ngày ${payload.day} vừa bị khóa chỉnh sửa — đã hủy nạp số liệu!`);
         closeExtraStaffModal();
         return;
@@ -255,7 +256,7 @@ export function notifyBccsCcqModalResolved() {
 export function routeManagerImportOrReconcile(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames) {
   const m = ensureMonth();
   const d = m.days[payload.day];
-  if (!isStaffCloudAccount() && hasAnyExistingDataForReportType(d, payload.type, payload.hasBankInFile)) {
+  if (!isStaffCloudAccount() && (isLockedReconcile(payload.day) || hasAnyExistingDataForReportType(d, payload.type, payload.hasBankInFile))) {
     openManagerReconcileModal(payload, selectedExtras, saveExtraToConfig, replaceDayOnlyNames);
     return;
   }
@@ -272,7 +273,7 @@ export function applyManagerReconcileSelection() {
     return;
   }
   const day = st.payload && st.payload.day;
-  if (day && isDayLocked(day)) {
+  if (day && isImportLocked(day)) {
     uiAlert(`🔒 Ngày ${day} đang khóa chỉnh sửa — mở khóa trước khi áp dụng số liệu!`);
     closeManagerReconcileModal(false);
     return;
@@ -294,6 +295,14 @@ export function applyManagerReconcileSelection() {
   );
   setPendingManagerReconcileState(null);
   mustEl("managerReconcileModal").classList.remove("open");
+  if (isLockedReconcile(day)) {
+    const rows = /** @type {HniReconcileRow[]} */ (st.rows || []);
+    const taken = rows.filter(r => selectedSlots.includes(r.sIdx)).map(reconcileRowText);
+    const left = rows.filter(r => r.status !== "ok" && !selectedSlots.includes(r.sIdx)).map(r => `Bỏ qua ${reconcileRowText(r)}`);
+    openLockedDayToWrite(day);
+    logLockedReconcile(day, taken);
+    setLockedReconcileNote("ok", "Đã lấy số mới vào bảng", [...taken, ...left, `Nếu đã in giấy nộp tiền Ngày ${day}, hãy kiểm tra và in lại.`]);
+  }
   commitImportPayload(st.payload, st.selectedExtras, st.saveExtraToConfig, st.replaceDayOnlyNames, selectedSlots, {
     okModalSlots,
     hasUncheckedDiffs

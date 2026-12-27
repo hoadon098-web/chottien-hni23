@@ -2,7 +2,7 @@
 import { emitSignal } from "../core/signals.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
-import { ensureMonth } from "../core/02-month-day-calc.js";
+import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
@@ -35,9 +35,11 @@ export async function handleErpProductSummaryReport(day, lines, fileName) {
     + (Array.isArray(d.vals?.tragop_taichinh) ? d.vals.tragop_taichinh : []).reduce((a, b) => a + Math.round(Number(b) || 0), 0);
   const estBmCash = summary.totalRev - cardTotal;
   const diffErp = summary.totalRev - erpEnteredSum;
-  addDayActivityLog(day, `📊 Đối chiếu BC Tổng hợp bán hàng: Doanh thu SP ${fmt(summary.totalRev)}đ (${summary.itemCount} SP) | Đã nhập ERP ${fmt(erpEnteredSum)}đ (${diffErp === 0 ? "khớp 100%" : "lệch " + fmtSigned(diffErp) + "đ"})`);
-  saveDB(`${getMonthKey()}/day/${day}`);
-  emitSignal("render");
+  if (!isDayLocked(day)) { // V28.2: đối soát ngày đã khóa thì chỉ báo số, không ghi vào ngày
+    addDayActivityLog(day, `📊 Đối chiếu BC Tổng hợp bán hàng: Doanh thu SP ${fmt(summary.totalRev)}đ (${summary.itemCount} SP) | Đã nhập ERP ${fmt(erpEnteredSum)}đ (${diffErp === 0 ? "khớp 100%" : "lệch " + fmtSigned(diffErp) + "đ"})`);
+    saveDB(`${getMonthKey()}/day/${day}`);
+    emitSignal("render");
+  }
   showQuickToast(`📊 Đối chiếu Tổng hợp SP: ${fmt(summary.totalRev)} đ (${summary.itemCount} mặt hàng)`);
   uiAlert(
     `📊 ĐỐI CHIẾU BÁO CÁO TỔNG HỢP BÁN HÀNG — Ngày ${day}/${currentMonth}\n` +

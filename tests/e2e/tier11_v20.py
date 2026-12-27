@@ -5,6 +5,7 @@ Tier 11: tính năng V20.0–V20.3 qua giao diện thật (V20.5).
   F38 (V20-NOTE)    — Kiểm tra 31 ngày chỉ hiện ghi chú QL, Phân quyền hiện lần đăng nhập cuối
   F39 (V20-NOP2)    — Hôm nộp 2 lần: giấy nộp MB chỉ in phần còn lại
   F40 (V20-2QL)     — 2 máy Quản lý cùng mở: hết vòng đồng bộ liên tục, chip Cloud điện thoại không bị cắt
+  F41 (V28.2)       — Đối soát ngày đã khóa sổ
 """
 
 from __future__ import annotations
@@ -443,6 +444,68 @@ def t11_f40_02(h: HNI23Harness) -> None:
 
 
 
+# ==================== F41: đối soát sau khóa sổ (V28.2) ====================
+
+def _bccs_buf(day: int, bank: int, printed: str):
+    dd = f"{day:02d}/12/2026"
+    staff = [("TOANLN4_HNI_PTST_DLXNK - Lê Ngọc Toán", 100000, 0), ("DUNGCV6_HNI_NVBH_DLXNK - Chu Việt Dũng", 460000, bank)]
+    rows = [(1, {"A": "BÁO CÁO DOANH THU THEO LOẠI HÀNG"}), (2, {"K": "Từ ngày:", "L": dd}), (3, {"K": "Đến ngày:", "L": dd}),
+            (4, {"A": f"in: {printed}"}), (5, {"A": "TT", "B": "Mã hàng", "C": "Mặt hàng", "G": "Số lượng", "H": "Đơn giá", "I": "Tổng tiền", "K": "Tiền có VAT"})]
+    r = 6
+    for name, dv, bk in staff:
+        rows.append((r, {"A": f"2200240005 | {name}", "I": dv + bk, "K": dv + bk}))
+        rows.append((r + 1, {"A": "CTV/ĐL làm dịch vụ", "I": dv, "K": dv}))
+        r += 2
+        if bk:
+            rows.append((r, {"A": "Giao dịch Đại lý làm dịch vụ BankPlus thu tiền KH tại quầy", "I": bk, "K": bk}))
+            r += 1
+    rows.append((r, {"A": "TỔNG CỘNG", "I": 560000 + bank, "K": 560000 + bank}))
+    return make_in_memory_xlsx(rows, filename=f"BCCS2_{day:02d}_{bank}.xlsx")
+
+
+def t11_f41_01(h: HNI23Harness) -> None:
+    # Hôm qua đã khóa: QL tải file mới, thấy chi tiết lệch. Bỏ qua thì giữ số; lấy số mới thì ghi Cloud và ngày tự khóa lại
+    ns = h.server.create_ns("t11_f41_01")
+    _seed_cloud_roles(ns)
+    s = h.open_session(mode="cloud_gate", ns=ns)
+    try:
+        s.cloud_login("ql.toan@hni23.vn", "Manager123")
+        s.select_date(2026, 12, 5)
+        s.upload_smart_files([_bccs_buf(5, 2550000, "05/12/2026 21:00")])
+        s.page.wait_for_timeout(300)
+        s.drain_dialogs()
+        s.wait_cloud_synced(timeout_ms=15000)
+        s.lock_day(timeout_ms=15000)
+        s.wait_cloud_synced(timeout_ms=15000)
+        _wait_server(ns, lambda d: d.get("locked") is True, day=5)
+
+        new_file = _bccs_buf(5, 4550000, "06/12/2026 07:43")
+        for take in (False, True):
+            with s.page.expect_file_chooser() as fc:
+                s.page.locator("#btnLockedReconcile").click()
+            fc.value.set_files([new_file])
+            box = s.page.locator("#managerReconcileModal.open")
+            box.wait_for(state="visible", timeout=8000)
+            txt = box.inner_text()
+            assert "06/12/2026 07:43" in txt and "2.550.000 → 4.550.000" in txt, txt
+            if take:
+                box.locator(".mgr-reconcile-chk[data-status='diff']").check()
+                s.page.locator("#btnApplyManagerReconcile").click()
+            else:
+                s.page.locator("#lblSkipManagerReconcile").click()
+            s.close_batch_summary_modal()
+            if not take:
+                assert _server_day(ns, 5)["vals"]["bank"][1] == 2550000
+        s.page.locator("#btnLockedReconcile").wait_for(state="visible", timeout=25000)
+        s.wait_cloud_synced(timeout_ms=15000)
+        srv = _wait_server(ns, lambda d: d.get("locked") is True and d["vals"]["bank"][1] == 4550000, day=5)
+        assert srv["vals"]["dv098"][1] == 460000, srv["vals"]["dv098"]
+        s.assert_no_runtime_errors()
+    finally:
+        s.close()
+        h.server.drop_ns(ns.ns)
+
+
 def get_checks() -> list[CheckTuple]:
     return [
         ("T11-F37-01", "F37+V20", "Thẻ ngoài DS vào danh sách chờ; QL gán, lọc chưa vào bảng, chuyển NV, gỡ — số trong bảng & Cloud đúng", t11_f37_01),
@@ -454,4 +517,5 @@ def get_checks() -> list[CheckTuple]:
         ("T11-F39-01", "F39+V20", "Hôm nộp 2 lần: công nợ trừ số đã nộp, giấy nộp BM chỉ chia phần còn lại, xóa ô nộp thì về như cũ", t11_f39_01),
         ("T11-F40-01", "F40+SYNC+V20", "2 máy QL cùng mở: dayShared do máy QL kia ghi không gây vòng đồng bộ liên tục", t11_f40_01),
         ("T11-F40-02", "F40+V20", "Điện thoại: chip Cloud hiện trọn chữ, chấm online vẽ bằng CSS (không emoji)", t11_f40_02),
+        ("T11-F41-01", "F41+V28", "Đối soát ngày đã khóa: bỏ qua giữ số cũ, lấy số mới thì ghi Cloud rồi tự khóa lại", t11_f41_01),
     ]
