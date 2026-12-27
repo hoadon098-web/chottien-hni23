@@ -1,5 +1,6 @@
 // @chunk reports
 // Phần 2 của 09-process-uploaded-report.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
+import { moveApprovedCardsToHolder, takeApprovedUnknownCards } from "../pure/card-claims.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
@@ -176,7 +177,11 @@ export async function processUploadedReportInner() {
     const ks = /** @type {Record<string, number[]>} */ (knownSums);
     sharedReportDraft.sums = type === "erp" ? { erp: ks.erp } : { dv098: ks.dv098, ...(hasBankInFile ? { bank: ks.bank } : {}) };
   }
+  // V28.3: khoản của thu ngân chưa có trong Nhân sự nhưng đã duyệt cho NV khác thì tính cho người nhận.
+  const approvedUnknown = type === "card" ? takeApprovedUnknownCards(m.days[day]?.cardItems, cardPoolItems, unknownMap, knownCardItems, knownSums) : [];
+  knownMatchedRows += approvedUnknown.length;
   const unknownList = Object.values(unknownMap).filter(u => u.total > 0);
+  /** @type {HniImportPayload} */
   const payload = {
     day,
     targetMk,
@@ -199,6 +204,9 @@ export async function processUploadedReportInner() {
   if (isStaffCloudAccount()) {
     commitStaffUploadedReport(payload, m); return;
   }
+
+  // V28.3: khoản lên hộ Quản lý đã duyệt thì tính cho người nhận trước khi so. Máy nhân viên tự xử lý lúc ghi (commitCardImportRows).
+  if (type === "card") payload.approvedCards = [...approvedUnknown, ...moveApprovedCardsToHolder(m.days[day]?.cardItems, knownCardItems, knownSums)];
 
   // CHẾ ĐỘ QUẢN LÝ: Nếu có nhân viên mới -> hỏi gán NV1/NV2/NV3 trước, sau đó tự kiểm tra đối soát với số nhân viên đã nhập!
   if (unknownList.length > 0) {

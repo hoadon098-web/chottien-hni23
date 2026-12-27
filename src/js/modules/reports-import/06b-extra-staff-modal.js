@@ -20,6 +20,7 @@ import { chkPrefGet } from "../core/check-pref.js";
 import { hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { closeManagerReconcileModal, hasAnyExistingDataForReportType, notifyManagerReconcileModalResolved, openManagerReconcileModal } from "./06-import-commit.js";
 import { isImportLocked, isLockedReconcile, logLockedReconcile, openLockedDayToWrite, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
+import { approvedCardLines } from "./18c-approved-cards.js";
 import { commitImportPayload } from "./17-import-commit-rows-p2.js";
 import { mustEl } from "../core/dom.js";
 
@@ -301,7 +302,7 @@ export function applyManagerReconcileSelection() {
     const left = rows.filter(r => r.status !== "ok" && !selectedSlots.includes(r.sIdx)).map(r => `Bỏ qua ${reconcileRowText(r)}`);
     openLockedDayToWrite(day);
     logLockedReconcile(day, taken);
-    setLockedReconcileNote("ok", "Đã lấy số mới vào bảng", [...taken, ...left, `Nếu đã in giấy nộp tiền Ngày ${day}, hãy kiểm tra và in lại.`]);
+    setLockedReconcileNote("ok", "Đã lấy số mới vào bảng", [...taken, ...left, ...approvedCardLines(ensureMonth(), st.payload), `Nếu đã in giấy nộp tiền Ngày ${day}, hãy kiểm tra và in lại.`]);
   }
   commitImportPayload(st.payload, st.selectedExtras, st.saveExtraToConfig, st.replaceDayOnlyNames, selectedSlots, {
     okModalSlots,

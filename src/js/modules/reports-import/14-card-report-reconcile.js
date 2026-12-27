@@ -1,4 +1,5 @@
 // @chunk reports
+import { matchApprovedCardRows } from "./18c-approved-cards.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { CARD_RULES } from "../pure/app-constants.js";
 import { escXml } from "../core/ui-toast.js";
@@ -173,7 +174,7 @@ export function buildCardRecData(parsedFiles, year, month) {
 export function reconcileCardReport(data, m, opts) {
   const o = opts || {};
   /** @type {HniCardRecResult} */
-  const out = { rows: [], totals: { rep: 0, app: 0 }, counts: { ok: 0, staff: 0, diff: 0, missing: 0, extra: 0 }, cases: [], txCases: [], minD: 0, maxD: 0 };
+  const out = { rows: [], totals: { rep: 0, app: 0 }, counts: { ok: 0, staff: 0, diff: 0, missing: 0, extra: 0 }, cases: [], txCases: [], approved: [], minD: 0, maxD: 0 };
   if (!data || !data.rows || !data.rows.length) return out;
   const keys = CARD_RULES.map(r => r.key);
   /** @type {Record<string, HniCardRecRow[]>} */
@@ -213,9 +214,14 @@ export function reconcileCardReport(data, m, opts) {
     /** @type {Record<string, { s: number, name: string, key: string, amt: number }>} */
     const repCell = {}; // "slot|key" -> { s, name, key, amt }
     repSupported.forEach(r => {
+      r._slot = -1;
+      if (r.cashier && d && m) { try { r._slot = matchStaffIndex(r.cashier, m, day); } catch { r._slot = -1; } }
+    });
+    const heldBy = matchApprovedCardRows(d?.cardItems, repSupported); // V28.3: khoản lên hộ đã duyệt tính cho người nhận
+    repSupported.forEach(r => {
       repByKey[r.key] += r.amt;
-      let s = -1;
-      if (r.cashier && d && m) { try { s = matchStaffIndex(r.cashier, m, day); } catch { s = -1; } }
+      const own = r._slot ?? -1, s = heldBy.get(r) ?? own;
+      if (s !== own) out.approved.push({ day, from: own >= 0 ? staffNameOf(day, own) : (r.cashierName || r.cashier || "Không rõ"), to: staffNameOf(day, s), label: cardRecLabel(r.key), amt: r.amt, ref: r.maPhieu });
       const sk = s >= 0 ? String(s) : `?${r.cashierCode || r.cashierName}`;
       const nm = s >= 0 ? staffNameOf(day, s) : (r.cashierName || r.cashier || "Không rõ");
       if (!repStaff[sk]) repStaff[sk] = { s, name: nm, amt: 0 };

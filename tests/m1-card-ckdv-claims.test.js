@@ -997,20 +997,21 @@ test("54. Card Reconcile + Duplicate Collapse + Reassignment Matrix (iter6_chal2
     await sb.processUploadedReport();
     const chk1 = sb.document.querySelector('.mgr-reconcile-chk[data-sidx="1"]');
     const chk0 = sb.document.querySelector('.mgr-reconcile-chk[data-sidx="0"]');
-    assert.equal(chk1.dataset.status, "ok");
-    assert.equal(chk1.disabled, true);
+    // V28.3: khoản newId đang ở cột 0 (Quản lý đã duyệt / gán) nên tính cho cột 0, cột 1 còn khoản không có trong file -> lệch thật.
+    assert.notEqual(chk1.dataset.status, "ok");
+    chk1.checked = false;
     chk0.checked = true;
     sb.applyManagerReconcileSelection();
-    assert.equal(d.vals.payoo[0], 0);
+    assert.equal(d.vals.payoo[0], 300000, "không trừ mất khoản lên hộ của người nhận");
     assert.equal(d.vals.vnpay[0], 150000);
     assert.equal(d.vals.payoo[1], 300000);
-    assert.deepEqual(Array.from(d.cardItems, it => [it.id, it.staffIdx]), [["c_other_1", 1], [vn0New, 0]]);
+    assert.deepEqual(Array.from(d.cardItems, it => [it.id, it.staffIdx]), [["c_other_1", 1], [newId, 0], [vn0New, 0]]);
     await sb.undoDayImport(1);
     assert.equal(d.vals.payoo[0], 300000);
     assert.equal(d.vals.vnpay[0], 0);
     assert.equal(d.cardItems.length, 2);
 
-    // Check 1: slot 1 "new" unchecked, slot 0 checked (300k -> 0)
+    // Check 1: khoản đang ở cột 0, file ghi tên cột 1. V28.3: khớp, không còn cách nào làm 300k biến khỏi cả hai cột
     const mChk1 = resetSandboxDayEnv(sb, { day: 1, month: 12, year: 2026 });
     const dChk1 = mChk1.days[1];
     dChk1.vals.payoo[0] = 300000;
@@ -1018,12 +1019,11 @@ test("54. Card Reconcile + Duplicate Collapse + Reassignment Matrix (iter6_chal2
     vm.runInContext(`uploadContext = { day: 1, type: "card", fileName: "card_54c_chk1.tsv", fromFile: true };`, sb);
     sb.document.getElementById("reportPasteArea").value = tsvToan;
     await sb.processUploadedReport();
-    sb.document.querySelector('.mgr-reconcile-chk[data-sidx="1"]').checked = false;
-    sb.document.querySelector('.mgr-reconcile-chk[data-sidx="0"]').checked = true;
-    sb.applyManagerReconcileSelection();
-    assert.equal(dChk1.vals.payoo[0], 0);
+    assert.equal(vm.runInContext("pendingManagerReconcileState.rows.map(x => x.status)", sb).filter(x => x !== "ok").length, 0);
+    await sb.closeManagerReconcileModal(true);
+    assert.equal(dChk1.vals.payoo[0], 300000);
     assert.equal(dChk1.vals.payoo[1], 0);
-    assert.deepEqual(Array.from(dChk1.cardItems), []);
+    assert.deepEqual(Array.from(dChk1.cardItems, it => [it.id, it.staffIdx]), [[newId, 0]]);
 
     // [legacy(1), new(0)] C3b variant: slot 1 "ok" disabled (300k), slot 0 checked (payoo 300k -> vnpay 150k)
     const mVar = resetSandboxDayEnv(sb, { day: 1, month: 12, year: 2026 });

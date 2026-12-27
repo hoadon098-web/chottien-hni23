@@ -70,8 +70,9 @@ interface HniCardRecDay {
 /** Kết quả so báo cáo thẻ với app. */
 interface HniCardRecResult {
   rows: HniCardRecDay[]; totals: { rep: number; app: number }; counts: Record<string, number>; cases: HniCardRecCase[];
-  txCases: HniCardRecTx[]; minD: number; maxD: number;
+  txCases: HniCardRecTx[]; approved: HniCardRecApproved[]; minD: number; maxD: number;
 }
+interface HniCardRecApproved { day: number; from: string; to: string; label: string; amt: number; ref: string }
 
 /** Tên / mã của NV đã chuẩn hóa để so với dòng báo cáo (reports-import/05-staff-matching.js). */
 interface HniNameForm { low: string; noAcc: string; wordCount: number; charLen: number }
@@ -362,6 +363,7 @@ interface HniImportPayload {
   sharedReportDraft: HniSharedDraft | null;
   hd098Lines: string[] | null;
   hd098FileName: string;
+  approvedCards?: HniApprovedCard[];
   /** Hộp đối soát ghi đang so với file nào (V28.2). */ source?: { fileName: string; printedAt: string; savedAt: number; fromShared: boolean };
 }
 
