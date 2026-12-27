@@ -9,7 +9,7 @@ import { currentMonth, currentYear } from "../state/core.js";
 import { escXml } from "../core/ui-toast.js";
 import { fmt, fmtSigned, formatStaffNoteLine, getDiffClass } from "../pure/format-vn.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
-import { getDebtMergeCarriedMap } from "../core/merge-split.js";
+import { getDebtCarriedLabels } from "../core/merge-split.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
@@ -109,7 +109,7 @@ export function renderAuditView() {
   let rows = "";
   let sumBM = 0, sumDV = 0, sumChot = 0, sumNop = 0, sumDiff = 0;
   let validDays = 0, lockedCount = 0, warnCount = 0, ckWarnCount = 0;
-  const auditCarriedMap = (typeof getDebtMergeCarriedMap === "function") ? getDebtMergeCarriedMap() : {};
+  const auditCarriedMap = getDebtCarriedLabels();
 
   for (let i = 1; i <= 31; i++) {
     const c = calcDay(i);
@@ -144,7 +144,7 @@ export function renderAuditView() {
     // Trạng thái chia mệnh giá nộp MB
     let spCls = "", spLabel = "—";
     if (hasOwn(auditCarriedMap, String(i))) {
-      spCls = "ok"; spLabel = `🔗 Gộp N${auditCarriedMap[String(i)]}`;
+      spCls = "ok"; spLabel = `🔗 ${auditCarriedMap[String(i)]}`;
     } else if (c.tongChot !== 0 || c.tongNopNV !== 0 || c.debtMerged) {
       const spBanner = getSplitStatusBanner(c.diffSplitBM, c.diffSplitDV, c.remDenoms);
       spCls = spBanner.cls === "ok" ? "ok" : "err";

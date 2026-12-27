@@ -10,7 +10,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { getDebtMergeCarriedMap } from "../core/merge-split.js";
+import { getDebtCarriedLabels } from "../core/merge-split.js";
 import { BM_ROWS, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { SYNC_DATA_FILENAME } from "../pure/app-keys.js";
 import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
@@ -41,7 +41,7 @@ export function exportExcelOfflineVerified() {
   const m = ensureMonth();
   let auditRows = `<Row>${["Ngày","Thứ","TM Bán máy","TM Dịch vụ","Chốt tiền","Tiền nộp NV","Chênh lệch","CK DV (NV)","CK DV (BC)","Lệch CK DV","Kê tiền nộp","Ghi chú"].map(h=>xmlCell(h,"String","H")).join("")}</Row>`;
   let daySheets = "";
-  const auditCarriedMap = getDebtMergeCarriedMap();
+  const auditCarriedMap = getDebtCarriedLabels();
 
   for (let i = 1; i <= 31; i++) {
     const c = calcDay(i);
@@ -53,7 +53,7 @@ export function exportExcelOfflineVerified() {
     const ckDiff = hasCkRep ? (ckManual - ckRepTotal) : 0;
     let spStatus = "";
     if (hasOwn(auditCarriedMap, String(i))) {
-      spStatus = `Gộp N${auditCarriedMap[String(i)]}`;
+      spStatus = auditCarriedMap[String(i)];
     } else if (c.tongChot !== 0 || c.tongNopNV !== 0 || c.debtMerged) {
       spStatus = getSplitStatusBanner(c.diffSplitBM, c.diffSplitDV, c.remDenoms).cls === "ok" ? "Khớp" : "Lệch kê";
     }

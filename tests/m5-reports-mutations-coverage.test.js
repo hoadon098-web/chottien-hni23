@@ -284,10 +284,11 @@ test("M5-UNDO-1: 01-undo-redo.js covers Manager/Staff day, field, meta & month u
     await new Promise(r => setTimeout(r, 5));
     sb.$eval(`{
       const d = ensureMonth().days[${td}];
-      d.vals.cuoc[1] = 88000;
       d.vals.erp[0] = 123000;
+      const before = JSON.stringify(extractDayForCloud(d));
+      d.vals.cuoc[1] = 88000;
+      noteRemoteDelta(getMonthKey(), ${td}, before, JSON.stringify(extractDayForCloud(d)));
     }`);
-    sb.noteRemoteStaffSlotArrival(sb.getMonthKey(), String(td), 1);
     assert.equal(sb.performAppUndo(), true);
     assert.equal(sb.$eval(`ensureMonth().days[${td}].vals.cuoc[1]`), 88000, "Newer staff slot arrival preserved");
 

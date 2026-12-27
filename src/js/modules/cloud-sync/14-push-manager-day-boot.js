@@ -8,6 +8,7 @@ import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
+import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { cleanupStaffSlotsAfterLock } from "../admin/04-late-submits-audit-backup.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
@@ -212,6 +213,7 @@ export function reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr,
         if (isPendingPruneDay) reMerged = extractDayForCloud(stripDayHeavyDetails(reMerged).day);
         reMerged.undoSnapshot = db[item.mk].days[item.dk]?.undoSnapshot || null;
         db[item.mk].days[item.dk] = reMerged;
+        noteRemoteDelta(item.mk, item.dk, curLocalStr, JSON.stringify(extractDayForCloud(reMerged)));
         persistDbToLocalStorage();
         pushCtx.needUiRefresh = true;
         cloudPendingDirtyKeys.add(item.key);
@@ -224,6 +226,7 @@ export function reconcileLocalDayAfterManagerPush(pushCtx, item, finalMergedStr,
           const mergedObj = JSON.parse(finalMergedStr);
           mergedObj.undoSnapshot = db[item.mk].days[item.dk]?.undoSnapshot || null;
           db[item.mk].days[item.dk] = mergedObj;
+          noteRemoteDelta(item.mk, item.dk, curLocalStr, JSON.stringify(extractDayForCloud(mergedObj)));
           persistDbToLocalStorage();
           pushCtx.needUiRefresh = true;
         } catch (e) { swallow(e, "14-push-manager-day-boot:385"); }

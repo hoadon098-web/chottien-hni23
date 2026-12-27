@@ -1,5 +1,6 @@
 // V24.4: gộp 3 chiều danh sách khoản CCQ của BCCS (tách từ sync-merge.js).
 // Module thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
+import { ALL_STAFF_SLOTS, ccqFreeDv098, ccqSumOfSlot } from "./ccq-release.js";
 import { clampMoneyInt } from "./data-sanitize.js";
 
 /** @typedef {import("./sync-merge.js").MergeDayContext} MergeDayContext */
@@ -35,11 +36,6 @@ export function mergeDayBccsCcqItems(mctx) {
               mctx.anyLocalDiffApplied = true;
               return JSON.parse(JSON.stringify(lIt));
             }
-            if (lIt.status === "applied" && mctx.isMySlot(lIt.assignedStaffIdx) && (!bIt || bIt.status !== "applied" || bIt.assignedStaffIdx !== lIt.assignedStaffIdx)
-                && mctx.local.vals.dv098[lIt.assignedStaffIdx] !== mctx.base.vals.dv098[lIt.assignedStaffIdx]) {
-              mctx.merged.vals.dv098[lIt.assignedStaffIdx] = clampMoneyInt((Number(mctx.merged.vals.dv098[lIt.assignedStaffIdx]) || 0) - clampMoneyInt(lIt.amount));
-              mctx.merged.splitBM = null; mctx.merged.splitDV = null;
-            }
           }
           return rIt;
         });
@@ -53,19 +49,6 @@ export function mergeDayBccsCcqItems(mctx) {
         });
         mctx.merged.bccsCcqItems = outCcq;
       }
-      const mById = new Map((mctx.merged.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
-      (mctx.base.bccsCcqItems || []).forEach((/** @type {any} */ bIt) => {
-        if (!bIt || !bIt.id) return;
-        const lIt = localById.get(bIt.id);
-        const mIt = mById.get(bIt.id);
-        if (bIt.status === "applied" && mctx.isMySlot(bIt.assignedStaffIdx)
-            && lIt && lIt.status === "applied" && lIt.assignedStaffIdx === bIt.assignedStaffIdx
-            && (!mIt || mIt.status !== "applied" || mIt.assignedStaffIdx !== bIt.assignedStaffIdx)
-            && mctx.local.vals.dv098[bIt.assignedStaffIdx] !== mctx.base.vals.dv098[bIt.assignedStaffIdx]) {
-          mctx.merged.vals.dv098[bIt.assignedStaffIdx] = clampMoneyInt((Number(mctx.merged.vals.dv098[bIt.assignedStaffIdx]) || 0) - clampMoneyInt(bIt.amount));
-          mctx.merged.splitBM = null; mctx.merged.splitDV = null;
-        }
-      });
     } else {
       if (localCcqChanged) {
         // V27.3: luôn gộp theo từng khoản. Trước đây hai máy có danh sách khác nhau thì lấy cả danh sách của máy này,
@@ -82,30 +65,15 @@ export function mergeDayBccsCcqItems(mctx) {
         mctx.merged.bccsCcqItems = [...kept, ...added];
         mctx.anyLocalDiffApplied = true;
       }
-      const mById = new Map((mctx.merged.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
-      (mctx.remote.bccsCcqItems || []).forEach((/** @type {any} */ rIt) => {
-        if (!rIt || !rIt.id || rIt.status !== "applied" || !(rIt.assignedStaffIdx >= 0 && rIt.assignedStaffIdx <= 8)) return;
-        const ro = rIt.assignedStaffIdx;
-        const bIt = baseById.get(rIt.id);
-        const mIt = mById.get(rIt.id);
-        if ((!bIt || bIt.status !== "applied" || bIt.assignedStaffIdx !== ro) && (!mIt || mIt.status !== "applied" || mIt.assignedStaffIdx !== ro)
-            && mctx.local.vals.dv098[ro] === mctx.base.vals.dv098[ro]) {
-          mctx.merged.vals.dv098[ro] = clampMoneyInt((Number(mctx.merged.vals.dv098[ro]) || 0) - clampMoneyInt(rIt.amount));
-          mctx.merged.splitBM = null; mctx.merged.splitDV = null;
-        }
-      });
-      (mctx.base.bccsCcqItems || []).forEach((/** @type {any} */ bIt) => {
-        if (!bIt || !bIt.id || bIt.status !== "applied" || !(bIt.assignedStaffIdx >= 0 && bIt.assignedStaffIdx <= 8)) return;
-        const bo = bIt.assignedStaffIdx;
-        const lIt = localById.get(bIt.id);
-        const mIt = mById.get(bIt.id);
-        if (lIt && lIt.status === "applied" && lIt.assignedStaffIdx === bo
-            && (!mIt || mIt.status !== "applied" || mIt.assignedStaffIdx !== bo)
-            && mctx.local.vals.dv098[bo] !== mctx.base.vals.dv098[bo]) {
-          mctx.merged.vals.dv098[bo] = clampMoneyInt((Number(mctx.merged.vals.dv098[bo]) || 0) - clampMoneyInt(bIt.amount));
-          mctx.merged.splitBM = null; mctx.merged.splitDV = null;
-        }
-      });
     }
   }
+  // Số gốc (không gồm CCQ) gộp như mọi ô tiền khác, rồi cộng khoản CCQ theo danh sách đã gộp.
+  ALL_STAFF_SLOTS.forEach((s) => {
+    if (!mctx.canWriteSlot(s)) return;
+    const lRaw = ccqFreeDv098(mctx.local, s), bRaw = ccqFreeDv098(mctx.base, s);
+    const next = clampMoneyInt((lRaw !== bRaw ? lRaw : ccqFreeDv098(mctx.remote, s)) + ccqSumOfSlot(mctx.merged, s));
+    if (next === mctx.merged.vals.dv098[s]) return;
+    mctx.merged.vals.dv098[s] = next;
+    mctx.merged.splitBM = null; mctx.merged.splitDV = null;
+  });
 }

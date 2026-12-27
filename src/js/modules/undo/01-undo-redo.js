@@ -9,25 +9,17 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { MAX_UNDO_STEPS, REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
+import { ccqFreeDv098, ccqSumOfSlot } from "../pure/ccq-release.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
-import { isUndoRedoApplying, setRedoHistoryStack, undoHistoryStack, undoStaffSlotArrivalAt } from "../state/undo.js";
+import { applyRemoteDeltasToDay, currentRemoteRev } from "../core/undo-remote-delta.js";
+import { isUndoRedoApplying, setRedoHistoryStack, undoHistoryStack } from "../state/undo.js";
 import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
 import { isEffectiveReportRowsLocked, isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
-/**
- * @param {string} mk
- * @param {number} dk
- * @param {number} slot
- * @param {number} ts
- */
-export function staffSlotArrivedAfter(mk, dk, slot, ts) {
-  return (Number(undoStaffSlotArrivalAt[`${mk}/${dk}/${Number(slot)}`]) || 0) > (Number(ts) || 0);
-}
-
 /** @param {string | number | null | undefined} dayScopeNum @returns {HniUndoEntry} */
 export function captureUndoPayload(dayScopeNum) {
   const mk = getMonthKey();
@@ -38,6 +30,7 @@ export function captureUndoPayload(dayScopeNum) {
       scope: "meta",
       dayNum: null,
       at: Date.now(),
+      remoteRev: currentRemoteRev(),
       mk,
       month: currentMonth,
       year: currentYear,
@@ -52,6 +45,7 @@ export function captureUndoPayload(dayScopeNum) {
       scope: "day",
       dayNum: dayScopeNum,
       at: Date.now(),
+      remoteRev: currentRemoteRev(),
       mk,
       month: currentMonth,
       year: currentYear,
@@ -63,6 +57,7 @@ export function captureUndoPayload(dayScopeNum) {
     scope: "month",
     dayNum: null,
     at: Date.now(),
+    remoteRev: currentRemoteRev(),
     mk,
     month: currentMonth,
     year: currentYear,
@@ -140,6 +135,8 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
     const mine = restoredDay.cardItems.filter(it => it && Number(it.staffIdx) === myIdx).map(it => JSON.parse(JSON.stringify(it)));
     curDay.cardItems = others.concat(mine);
   }
+  // V28.4: số gốc theo bản khôi phục, tiền CCQ theo danh sách khoản sau khi khôi phục (khoản có thể đã sang người khác)
+  const rawDv098 = Array.isArray(restoredDay.vals?.dv098) ? ccqFreeDv098(restoredDay, myIdx) : 0;
   if (Array.isArray(curDay.bccsCcqItems) && Array.isArray(restoredDay.bccsCcqItems)) {
     const resMap = new Map(restoredDay.bccsCcqItems.filter(x => x && x.id).map(x => [x.id, x]));
     curDay.bccsCcqItems.forEach(it => {
@@ -155,6 +152,7 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
       }
     });
   }
+  if (Array.isArray(restoredDay.vals?.dv098)) curDay.vals.dv098[myIdx] = rawDv098 + ccqSumOfSlot(curDay, myIdx);
   curDay.splitBM = null;
   curDay.splitDV = null;
   return true;
@@ -172,7 +170,7 @@ export function applyUndoRedoDayScope(uctx) {
     uctx.revertEntry();
     return false;
   }
-  const restoredDay = JSON.parse(uctx.entry.snapshotJson);
+  const { day: restoredDay, slots: arrivedSlots } = applyRemoteDeltasToDay(uctx.entry, di, JSON.parse(uctx.entry.snapshotJson));
   if (uctx.staffModeUndo) {
     // Chống mất dữ liệu của đồng nghiệp khi NV bấm Ctrl+Z: chỉ khôi phục đúng cột & bảng kê của NV đã xác nhận!
     const myIdx = getActiveStaffSelfEditIdx(uctx.entry.mk, di);
@@ -323,14 +321,10 @@ export function applyUndoRedoDayScope(uctx) {
       if (Number(curDay.sharedMergedAt) > 0 || Number(restoredDay.sharedMergedAt) > 0) {
         restoredDay.sharedMergedAt = Math.max(Number(curDay.sharedMergedAt) || 0, Number(restoredDay.sharedMergedAt) || 0);
       }
-      // cột NV nào vừa gửi số lên SAU thao tác này -> giữ số mới của NV, không trả về ảnh chụp cũ
-      const keptStaffSlots = new Set();
-      for (let sI = 0; sI < 9; sI++) {
-        if (staffSlotArrivedAfter(uctx.entry.mk, di, sI, uctx.entry.at) && restoreStaffSlotInDay(restoredDay, curDay, sI)) keptStaffSlots.add(sI);
-      }
-      if (keptStaffSlots.size) uctx.undoKeptNote = `giữ số NV vừa gửi ở ${keptStaffSlots.size} cột`;
+      // cột NV nào vừa gửi số lên SAU thao tác này -> số mới của NV đã được đắp vào restoredDay
+      if (arrivedSlots.size) uctx.undoKeptNote = `giữ số NV vừa gửi ở ${arrivedSlots.size} cột`;
       targetM.days[di] = restoredDay;
-      for (let sI = 0; sI < 9; sI++) { if (!keptStaffSlots.has(sI)) clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI); }
+      for (let sI = 0; sI < 9; sI++) clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI);
       // Ctrl+Z KHÔNG còn ép ghi đè cả ngày lên Cloud — gộp 3 chiều từng ô để không xóa số NV khác vừa nhập cùng ngày
     }
     const mergeInv = invalidateMergeSplitIfInRange(targetM, di);

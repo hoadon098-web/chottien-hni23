@@ -403,8 +403,9 @@ test("V15.3: Ctrl+Z cả ngày của QL giữ số NV gửi lên sau thao tác",
     pushUndoState("Gộp công nợ (Ngày 4)", null, 4);
     undoHistoryStack[undoHistoryStack.length - 1].at = Date.now() - 5000;
     m.days[4].debtMerge = "on";
+    const before = JSON.stringify(extractDayForCloud(m.days[4]));
     m.days[4].vals.erp[1] = 77000;
-    noteRemoteStaffSlotArrival(mk, 4, 1);
+    noteRemoteDelta(mk, 4, before, JSON.stringify(extractDayForCloud(m.days[4])));
     const ok = performAppUndo();
     const d = db[mk].days[4];
     return { ok, mode: d.debtMerge, s0: d.vals.erp[0], s1: d.vals.erp[1] };

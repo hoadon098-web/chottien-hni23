@@ -1,4 +1,5 @@
 import { swallow } from "../core/diag.js";
+import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
@@ -110,6 +111,7 @@ export function applyRemoteMetaNode(mk, metaNode) {
       if (keepLocalPrunedAt > 0) { m.prunedAt = keepLocalPrunedAt; needsPushBack = true; }
       if (keepLocalBackedUpAt > 0) { m.backedUpAt = keepLocalBackedUpAt; needsPushBack = true; }
     }
+    noteRemoteDelta(mk, "meta", localMetaStr, JSON.stringify(extractMonthMetaForCloud(m)));
     cloudLastSyncedMap[metaKey] = remoteMetaStr;
     if (!needsPushBack) {
       clearPendingDirtyMetaMonth(mk);

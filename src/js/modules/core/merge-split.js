@@ -1,7 +1,8 @@
 // V24.4: chia tiền nộp gộp và công nợ gộp nhiều ngày: hủy bản chia cũ khi số thay đổi, đọc phần nợ đã chuyển.
-import { cloudPendingDirtyKeys, db } from "../state/core.js";
+import { cloudPendingDirtyKeys, currentMonth, currentYear, db } from "../state/core.js";
 import { managerPreviewStaffMode } from "../state/session.js";
 import { calcDay, ensureMonth, getDayMeta } from "./02-month-day-calc.js";
+import { findNextMonthMerge } from "./prev-month-cash.js";
 import { isRealStaffAccount } from "./session-role.js";
 
 // ngày đang TỰ ĐỘNG gộp công nợ vào phiếu nộp -> khi QL sửa chia tờ / khóa sổ thì chốt cứng "on" để phiếu không đổi kiểu.
@@ -21,6 +22,14 @@ export function getDebtMergeCarriedMap(calcFn) {
     if (!c || !c.meta || !c.meta.valid || !c.debtMerged) continue;
     (c.debtChainAll || c.debtChainDays || []).forEach(pd => { if (pd !== i) out[pd] = i; });
   }
+  return out;
+}
+
+/** V28.4: nhãn "Gộp N…" cho từng ngày đã nằm trong giấy nộp khác, gồm cả cuối tháng gộp sang giấy nộp đầu tháng sau. @returns {Record<string, string>} */
+export function getDebtCarriedLabels() {
+  const out = Object.fromEntries(Object.entries(getDebtMergeCarriedMap()).map(([d, to]) => [d, `Gộp N${to}`]));
+  const next = findNextMonthMerge(calcDay, currentYear, currentMonth);
+  next?.days.forEach((d) => { out[d] = `Gộp N${next.day}/${next.month}`; });
   return out;
 }
 

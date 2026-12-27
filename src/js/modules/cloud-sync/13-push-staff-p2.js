@@ -1,4 +1,5 @@
 // Phần 2 của 13-push-staff.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
+import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { readStaffPendingSlots, swallow } from "../core/diag.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
@@ -313,6 +314,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
         if (prevTs > 0) mergedAt[String(s)] = prevTs;
         else delete mergedAt[String(s)];
         nextMergeDay.undoSnapshot = curDayLive.undoSnapshot || null;
+        noteRemoteDelta(item.mk, item.dk, JSON.stringify(extractDayForCloud(curDayLive)), JSON.stringify(extractDayForCloud(nextMergeDay)));
         db[item.mk].days[item.dk] = nextMergeDay;
         dayCtx.staffAnySlotAbsorbed = true;
         pushCtx.needUiRefresh = true;

@@ -219,15 +219,15 @@ test("S3-C8: concurrent CCQ claims prevent double-counting in dayShared tx, merg
 
   const dOv = sb.createEmptyDay();
   dOv.bccsCcqItems = [{ id: "ccq_x", label: "X", amount: 40000, status: "pending", assignedStaffIdx: -1, applied: false }];
-  dOv.slotMergedAt = { "1": 150 };
-  dOv.vals.dv098[1] = 40000;
   sb.$eval(`
     cloudServerRole = "manager";
     cloudRemoteDayStaffCache["2026-12"] = {
       "7": { "1": { payload: ${JSON.stringify(JSON.stringify({ slot: 1, vals: { dv098: 40000 }, ccqApplied: [{ id: "ccq_x", amount: 40000 }] }))}, updatedAt: 150 } }
     };
   `);
-  const ovRes = sb.applySharedOverlayToDay(dOv, { payload: JSON.stringify({ bccsCcqItems: [{ id: "ccq_x", label: "X", amount: 40000, status: "applied", assignedStaffIdx: 0, applied: true }] }), updatedAt: 200 }, "2026-12", "7");
+  const dClaimed = sb.applyStaffSlotOverlayToDay(dOv, 1, sb.$eval(`cloudRemoteDayStaffCache["2026-12"]["7"]["1"]`)).day;
+  assert.equal(dClaimed.vals.dv098[1], 40000);
+  const ovRes = sb.applySharedOverlayToDay(dClaimed, { payload: JSON.stringify({ bccsCcqItems: [{ id: "ccq_x", label: "X", amount: 40000, status: "applied", assignedStaffIdx: 0, applied: true }] }), updatedAt: 200 }, "2026-12", "7");
   assert.equal(ovRes.day.vals.dv098[1], 0);
   assert.equal(ovRes.ccqAdjusted, true);
 
@@ -358,15 +358,14 @@ test("Iter2 S2-#8 + S3-C8: preview exit flushes force-clear before deferred pull
   const mgrDay = sb.createEmptyDay();
   mgrDay.bccsCcqItems = [{ id: "ccq_1", label: "CCQ", amount: 55000, hintStaffIdx: 0, assignedStaffIdx: 0, status: "applied", applied: true }];
   mgrDay.vals.dv098[0] = 55000;
-  mgrDay.vals.dv098[1] = 55000;
-  mgrDay.slotMergedAt = { "1": 150 };
   sb.$eval(`
     cloudServerRole = "manager";
     cloudRemoteDayStaffCache["2026-12"] = {
       "6": { "1": { payload: ${JSON.stringify(JSON.stringify({ slot: 1, vals: { dv098: 55000 }, ccqApplied: [{ id: "ccq_1", amount: 55000 }] }))}, updatedAt: 150 } }
     };
   `);
-  const ovRes = sb.applySharedOverlayToDay(mgrDay, {
+  const mgrMerged = sb.applyStaffSlotOverlayToDay(mgrDay, 1, sb.$eval(`cloudRemoteDayStaffCache["2026-12"]["6"]["1"]`)).day;
+  const ovRes = sb.applySharedOverlayToDay(mgrMerged, {
     payload: JSON.stringify({ bccsCcqItems: [{ id: "ccq_1", label: "CCQ", amount: 55000, assignedStaffIdx: 1, status: "applied", applied: true }] }),
     updatedAt: 200
   }, "2026-12", "6");

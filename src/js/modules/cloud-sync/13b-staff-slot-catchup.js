@@ -5,6 +5,7 @@ import { getCloudServerTimestamp } from "../core/cloud-clock.js";
 import { swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { addStaffPendingSlot } from "../core/staff-pending.js";
+import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
@@ -42,6 +43,7 @@ export function replaceLiveStaffSlot(mk, dk, s, payload) {
   next.slotMergedAt = keepTs;
   next.undoSnapshot = cur.undoSnapshot || null;
   db[mk].days[dk] = next;
+  noteRemoteDelta(mk, dk, JSON.stringify(clean), JSON.stringify(extractDayForCloud(next)));
   persistDbToLocalStorage();
 }
 

@@ -9,6 +9,7 @@ import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode } from "./07-staff-p
 import { noteRemoteMergeConflicts } from "./12-conflict-history.js";
 import { readPendingPruneMonths } from "../core/cloud-pending.js";
 import { swallow } from "../core/diag.js";
+import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { noteRemoteDayMoneyChange } from "../core/merge-split.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx, getStaffWriterSlots } from "../core/staff-self-edit.js";
@@ -124,6 +125,7 @@ export function applyRemoteDayNode(mk, dk, node) {
     }
     finalDay.undoSnapshot = localUndo;
     m.days[dk] = finalDay;
+    noteRemoteDelta(mk, dk, localCleanStr, finalCleanStr);
     if (ovRes.overlaid) noteRemoteDayMoneyChange(mk, dk, remoteClean, finalDay);
     cloudLastSyncedMap[key] = remoteCleanStr;
     return { changed: (finalCleanStr !== localCleanStr), needsPushBack };

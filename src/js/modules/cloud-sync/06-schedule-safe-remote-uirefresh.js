@@ -11,7 +11,7 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
 import { SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
-import { clampMoneyInt, createEmptyDay, isValidDayKey, isValidMonthKey, sanitizeCardPool, sanitizeHd098Obj } from "../pure/data-sanitize.js";
+import { createEmptyDay, isValidDayKey, isValidMonthKey, sanitizeCardPool, sanitizeHd098Obj } from "../pure/data-sanitize.js";
 import { isCrmDepositAcc } from "../pure/report-bank-text.js";
 import { dayHasUnprunedHeavyDetails, extractDayForCloud, sanitizeSharedReports, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
@@ -20,7 +20,7 @@ import { buildHd098FromLines } from "../pure/hd098-lines.js";
 import { upsertCrmNote } from "../core/report-queries.js";
 import { cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPendingRemoteRender, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, setCloudPendingRemoteRender } from "../state/cloud-sync.js";
 import { managerPreviewStaffMode } from "../state/session.js";
-import { noteRemoteStaffSlotArrival } from "../core/cloud-marks.js";
+import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { isAuthenticatedCloudManager } from "../core/manager-guard.js";
 import { isMonthPendingPruneOrPruned } from "./01-cloud-config-core.js";
 import { readPendingPruneMonths } from "../core/cloud-pending.js";
@@ -30,7 +30,8 @@ import { isUserCurrentlyTyping } from "../core/active-input.js";
 import { slotOf } from "../pure/day-staff.js";
 import { noteRemoteDayMoneyChange } from "../core/merge-split.js";
 import { isMgrSlotEdited, mergeStaffNodeIntoEditedSlot } from "./06b-mgr-slot-merge.js";
-import { isUnsentOwnCcqChoice, listStaffReleasedCcq, releaseCcqItems, syncedCcqById } from "../pure/ccq-release.js";
+import { isUnconfirmedStaffClaim, noteStaffCcqClaims, staffKnewCcq } from "./06c-ccq-staff-known.js";
+import { ALL_STAFF_SLOTS, isUnsentOwnCcqChoice, listStaffReleasedCcq, releaseCcqItems, setCcqItemsKeepRaw, syncedCcqById } from "../pure/ccq-release.js";
 
 /**
  * V28.1: tin của máy khác xếp hàng trong lúc máy này đang gửi, mà bản máy này vừa ghi còn mới hơn (đã gộp tin đó): bỏ qua,
@@ -62,6 +63,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   } else {
     cloudRemoteDayStaffCache[mk][String(dk)] = slotMap;
   }
+  noteStaffCcqClaims(mk, dk, slotMap);
   const m = ensureRemoteMonthContainer(mk);
   const existingLocal = m.days[dk] || createEmptyDay();
   const localUndo = existingLocal.undoSnapshot || null;
@@ -109,7 +111,6 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
       if (ovS.applied) {
         cur = ovS.day;
         if (JSON.stringify(extractDayForCloud(cur)) !== localCleanStr) anyApplied = true;
-        noteRemoteStaffSlotArrival(mk, dk, s);
         if (ovS.ccqAdjusted) anyCcqAdjusted = true;
         if (ovS.ckAdjusted) anyCkAdjusted = true;
       }
@@ -119,7 +120,6 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
     if (ov.applied) {
       cur = ov.day;
       anyApplied = true;
-      if (!isSt) noteRemoteStaffSlotArrival(mk, dk, s); // V15.3
       if (ov.ccqAdjusted) anyCcqAdjusted = true;
       if (ov.ckAdjusted) anyCkAdjusted = true;
       if (isSt) {
@@ -139,6 +139,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   const finalStr = JSON.stringify(cur);
   cur.undoSnapshot = localUndo;
   m.days[dk] = cur;
+  noteRemoteDelta(mk, dk, localCleanStr, finalStr);
   noteRemoteDayMoneyChange(mk, dk, localClean, cur);
   const changed = finalStr !== localCleanStr;
   const syncKey = `${mk}/day/${dk}`;
@@ -170,7 +171,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
 function releaseCcqFromCachedShared(day, mk, dk, beforeMerge) {
   const sh = cloudRemoteDaySharedCache?.[mk]?.[String(dk)];
   if (day.locked || !sh || sh.byManager || typeof sh.payload !== "string") return day;
-  try { return releaseCcqItems(day, listStaffReleasedCcq(day, JSON.parse(sh.payload).bccsCcqItems, cloudRemoteDayStaffCache?.[mk]?.[String(dk)] || {}, beforeMerge)); } catch { return day; }
+  try { return releaseCcqItems(day, listStaffReleasedCcq(day, JSON.parse(sh.payload).bccsCcqItems, cloudRemoteDayStaffCache?.[mk]?.[String(dk)] || {}, beforeMerge, staffKnewCcq(mk, dk))); } catch { return day; }
 }
 /**
  * @param {string} mk
@@ -199,6 +200,7 @@ export function applyRemoteDaySharedNode(mk, dk, shNode) {
   const finalStr = JSON.stringify(ov.day);
   ov.day.undoSnapshot = localUndo;
   m.days[dk] = ov.day;
+  noteRemoteDelta(mk, dk, localCleanStr, finalStr);
   const syncKey = `${mk}/day/${dk}`;
   const isSt = isRealStaffAccount();
   const needsPushBack = ((!isSt && (!!ov.needsPushBack || finalStr !== localCleanStr)) || (isSt && !!ov.ccqAdjusted)) && !ov.day.locked;
@@ -280,7 +282,6 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
       if (ov.applied) {
         cur = ov.day;
         overlaid = true;
-        noteRemoteStaffSlotArrival(mk, dk, s); // V15.3
       }
       if (ov.ccqAdjusted) ccqAdjusted = true;
       if (ov.ckAdjusted) ckAdjusted = true;
@@ -323,7 +324,6 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt, isLive
   try { parsed = JSON.parse(sharedNode.payload); } catch { return { day, applied: false, updatedAt: 0 }; }
   if (!parsed || typeof parsed !== "object") return { day, applied: false, updatedAt: 0 };
 
-  const prevCcqMap = new Map((day.bccsCcqItems || []).filter(x => x && x.id).map(x => [x.id, { ...x }]));
   const norm = normalizeSharedDaySlice(parsed);
   if (norm.ckDvReport && (!day.ckDvReport || (Number(norm.ckDvReport.uploadedAt) || 0) >= (Number(day.ckDvReport.uploadedAt) || 0))) {
     day.ckDvReport = norm.ckDvReport;
@@ -366,70 +366,29 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt, isLive
   let needsPushBack = false;
   if (Array.isArray(norm.bccsCcqItems) && norm.bccsCcqItems.length) {
     const incById = new Map(norm.bccsCcqItems.filter(x => x && x.id).map(x => [x.id, x]));
-    const hijackedCcqIds = new Set();
     // V28.1: máy NV cũng phải xét. Cột mình vừa gửi đã trừ tiền khoản bỏ nhận, trừ thêm lần nữa là DV 098 thành số âm.
-    const released = (isSt || !isByMgr) ? listStaffReleasedCcq(day, norm.bccsCcqItems, cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)] || {}) : new Map();
+    const synced = syncedCcqById(cloudLastSyncedMap[`${mkOpt}/day/${dkOpt}`]);
+    const released = (isSt || !isByMgr) ? listStaffReleasedCcq(day, norm.bccsCcqItems, cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)] || {}, false, isSt ? undefined : staffKnewCcq(String(mkOpt), String(dkOpt))) : new Map();
     const stSet = isSt ? new Set((mkOpt && dkOpt) ? getStaffWriterSlots(mkOpt, dkOpt) : [getActiveStaffSelfEditIdx(mkOpt, Number(dkOpt))].filter(x => x >= 0)) : null;
-    const synced = syncedCcqById(isSt ? cloudLastSyncedMap[`${mkOpt}/day/${dkOpt}`] : "");
     const outCcq = (day.bccsCcqItems || []).map(x => {
       if (!x || !x.id || !incById.has(x.id)) return x;
       const incIt = incById.get(x.id);
       if (isLiveDay && stSet && isUnsentOwnCcqChoice(x, incIt, synced.get(x.id), stSet)) return x;
+      // Phần chung do chính máy NV gửi trước khi biết Quản lý giao khoản này cho mình: giữ lựa chọn của Quản lý
+      if (stSet && !isByMgr && x.status === "applied" && incIt.status === "pending" && stSet.has(Number(x.assignedStaffIdx)) && !staffKnewCcq(String(mkOpt), String(dkOpt))(x, Number(x.assignedStaffIdx), nodeTs)) return x;
       const prevDecided = ((x.status === "applied" && slotOf(x.assignedStaffIdx) >= 0) || x.status === "skipped");
       const differs = (incIt.status !== x.status || incIt.assignedStaffIdx !== x.assignedStaffIdx);
-      if (!isSt && !isByMgr && prevDecided && differs && !released.has(x.id)) {
+      const staffClaim = isUnconfirmedStaffClaim(cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)]?.[String(x.assignedStaffIdx)], x, synced.get(x.id));
+      if (!isSt && !isByMgr && prevDecided && differs && !released.has(x.id) && !staffClaim) {
         needsPushBack = true;
-        hijackedCcqIds.add(x.id);
         return x;
       }
       return JSON.parse(JSON.stringify(incIt));
     });
     const curIds = new Set(outCcq.filter(x => x && x.id).map(x => x.id));
     norm.bccsCcqItems.forEach(x => { if (x && x.id && !curIds.has(x.id)) outCcq.push(x); });
-    day.bccsCcqItems = outCcq;
-
-    const nextById = new Map(outCcq.filter(x => x && x.id).map(x => [x.id, x]));
-    nextById.forEach((nIt, id) => {
-      const pIt = prevCcqMap.get(id);
-      if (released.has(id)) return; // cột NV đã trừ tiền khoản này rồi
-      if (pIt && pIt.status === "applied" && slotOf(pIt.assignedStaffIdx) >= 0 && (nIt.status !== "applied" || nIt.assignedStaffIdx !== pIt.assignedStaffIdx)) {
-        const oldS = slotOf(pIt.assignedStaffIdx);
-        if (!stSet || stSet.has(oldS)) {
-          day.vals.dv098[oldS] = clampMoneyInt((Number(day.vals.dv098[oldS]) || 0) - clampMoneyInt(pIt.amount));
-          day.splitBM = null; day.splitDV = null; ccqAdjusted = true;
-        }
-      }
-    });
-    if (mkOpt && dkOpt && (cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)] || (isSt && cloudRemoteDaySlotProjCache?.[mkOpt]?.[String(dkOpt)]))) {
-      const stMap = cloudRemoteDayStaffCache?.[mkOpt]?.[String(dkOpt)] || {};
-      const slotProjMap = isSt ? (cloudRemoteDaySlotProjCache?.[mkOpt]?.[String(dkOpt)] || {}) : {};
-      for (let s = 0; s <= 8; s++) {
-        if (isSt && (!stSet || !stSet.has(s))) continue;
-        if (!isSt && (Number(day.slotMergedAt?.[String(s)]) || 0) <= 0) continue;
-        const pStr = stMap[String(s)]?.payload || (isSt ? slotProjMap[String(s)]?.payload : undefined);
-        if (typeof pStr !== "string") continue;
-        try {
-          const sp = JSON.parse(pStr);
-          if (!Array.isArray(sp?.ccqApplied)) continue;
-          sp.ccqApplied.forEach((/** @type {Record<string, string>} */ c) => {
-            const pIt = c && c.id ? prevCcqMap.get(c.id) : null;
-            const nIt = c && c.id ? nextById.get(c.id) : null;
-            const conflicting = !!(nIt && ((nIt.status === "applied" && nIt.assignedStaffIdx !== s) || nIt.status === "skipped"));
-            if (!conflicting) return;
-            const amt = clampMoneyInt(c.amount);
-            const pendingToDecided = (!pIt || pIt.status === "pending") && (!isSt || (amt > 0 && clampMoneyInt(day.vals.dv098[s]) >= amt));
-            const unsubtractedHijack = !!(hijackedCcqIds.has(c.id)
-              && amt > 0
-              && clampMoneyInt(sp.vals?.dv098) >= amt
-              && clampMoneyInt(day.vals.dv098[s]) >= clampMoneyInt(sp.vals?.dv098));
-            if (pendingToDecided || unsubtractedHijack) {
-              day.vals.dv098[s] = clampMoneyInt((Number(day.vals.dv098[s]) || 0) - amt);
-              day.splitBM = null; day.splitDV = null; ccqAdjusted = true;
-            }
-          });
-        } catch (e) { swallow(e, "06-remote-apply:535"); }
-      }
-    }
+    // Tiền đi theo danh sách khoản. Máy NV chỉ giữ số của cột mình.
+    ccqAdjusted = setCcqItemsKeepRaw(day, outCcq, stSet || ALL_STAFF_SLOTS).length > 0;
   }
   day.sharedMergedAt = nodeTs;
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)

@@ -13,8 +13,9 @@ import { extractDayForCloud } from "../pure/sync-core.js";
 import { extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { cloudUser } from "../state/session.js";
 import { currentMonth, currentYear, db, setCurrentMonth, setCurrentTab, setCurrentYear } from "../state/core.js";
+import { applyRemoteDeltasToDay, applyRemoteDeltasToMeta } from "../core/undo-remote-delta.js";
 import { redoHistoryStack, setIsUndoRedoApplying, undoHistoryStack } from "../state/undo.js";
-import { applyUndoRedoDayScope, captureUndoPayload, restoreStaffSlotInDay, staffSlotArrivedAfter } from "./01-undo-redo.js";
+import { applyUndoRedoDayScope, captureUndoPayload, restoreStaffSlotInDay } from "./01-undo-redo.js";
 import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
 import { isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
@@ -58,7 +59,7 @@ export function applyUndoRedoEntry(entry, isUndo) {
         return false;
       }
       const targetM = db[entry.mk] || ensureMonth();
-      const restoredMeta = JSON.parse(entry.snapshotJson);
+      const restoredMeta = applyRemoteDeltasToMeta(entry, JSON.parse(entry.snapshotJson));
       ["defaultSatSubmit", "depositorKey", "prevERP", "prevDV", "holidays", "staff", "customDepositors", "mergeFrom", "mergeTo", "mergeSplitBM", "mergeSplitDV"].forEach(k => {
         if (restoredMeta[k] !== undefined) targetM[k] = restoredMeta[k];
       });
@@ -107,6 +108,14 @@ export function applyUndoRedoEntry(entry, isUndo) {
 export function applyUndoRedoMonthScope(uctx) {
   const prevMonthObj = db[uctx.entry.mk] || null;
   const restoredMonthObj = JSON.parse(uctx.entry.snapshotJson);
+  Object.assign(restoredMonthObj, applyRemoteDeltasToMeta(uctx.entry, restoredMonthObj));
+  let keptStaffCols = 0;
+  for (let di = 1; di <= 31; di++) {
+    if (!restoredMonthObj.days?.[di]) continue;
+    const { day, slots } = applyRemoteDeltasToDay(uctx.entry, di, restoredMonthObj.days[di]);
+    restoredMonthObj.days[di] = day;
+    keptStaffCols += slots.size;
+  }
   if (uctx.staffModeUndo && prevMonthObj && prevMonthObj.days && restoredMonthObj.days) {
     const changedDays = [];
     let anySlotResolved = false;
@@ -149,7 +158,7 @@ export function applyUndoRedoMonthScope(uctx) {
     changedDays.forEach(({ di, slot }) => { restoreStaffSlotInDay(prevMonthObj.days[di], restoredMonthObj.days[di], slot); });
     uctx.dirtySaveHint = changedDays.map(x => `${uctx.entry.mk}/day/${x.di}`);
   } else {
-    let keptLockedDays = 0, keptStaffCols = 0;
+    let keptLockedDays = 0;
     if (prevMonthObj && prevMonthObj.days) {
       if (!restoredMonthObj.days || typeof restoredMonthObj.days !== "object") restoredMonthObj.days = {};
       for (let di = 1; di <= 31; di++) {
@@ -163,9 +172,6 @@ export function applyUndoRedoMonthScope(uctx) {
         }
         const rD = restoredMonthObj.days[di];
         if (!rD) continue;
-        for (let sI = 0; sI < 9; sI++) {
-          if (staffSlotArrivedAfter(uctx.entry.mk, di, sI, uctx.entry.at) && restoreStaffSlotInDay(rD, pD, sI)) keptStaffCols++;
-        }
         const pDMerged = pD.slotMergedAt;
         if (pDMerged && typeof pDMerged === "object") {
           const ms = { ...(rD.slotMergedAt || {}) };

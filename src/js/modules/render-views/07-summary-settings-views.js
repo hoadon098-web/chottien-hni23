@@ -5,7 +5,7 @@ import { setHtml } from "../core/safe-html.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { BM_ROWS, CARD_RULES, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { DIFF_WARN_THRESHOLD } from "../pure/app-keys.js";
-import { autoSplit } from "../pure/deposit-split.js";
+import { sumMergeRange } from "../pure/deposit-split.js";
 import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { setSummaryRangeSel, summaryRangeSel } from "../state/render.js";
@@ -146,16 +146,10 @@ export function renderSummaryViewCore(rangeOpt) {
     if (!isCarriedInRange) {
       if (c.debtMerged && Array.isArray(c.debtChainAll) && (c.debtPrevCash || c.debtChainAll.some((/** @type {number} */ pd) => pd < range.from))) {
         const inRangeDays = c.debtChainAll.filter((/** @type {number} */ pd) => pd >= range.from && pd <= range.to && dayCalcs[pd]?.meta?.valid);
-        const inDenoms = Array(9).fill(0);
-        let inTargetBM = 0;
-        inRangeDays.forEach((/** @type {number} */ pd) => {
-          const pc = dayCalcs[pd];
-          inTargetBM += pc.tongBM || 0;
-          for (let k = 0; k < 9; k++) inDenoms[k] += (Number(pc.totalDenoms?.[k]) || 0);
-        });
-        const inCashSum = inDenoms.reduce((s, cnt, k) => s + cnt * DENOMS[k], 0);
-        const inSplitBM = autoSplit(inDenoms, inTargetBM);
-        let inBM = inSplitBM.reduce((s, cnt, k) => s + cnt * DENOMS[k], 0);
+        // V28.4: tính như giấy nộp: tiền đã nộp trước trong ngày đã cộng riêng ở trên nên bớt ra, bên âm bù trừ sang bên kia.
+        const part = sumMergeRange((n) => (inRangeDays.includes(n) ? dayCalcs[n] : null), range.from, range.to);
+        const inCashSum = part.avail.reduce((s, cnt, k) => s + cnt * DENOMS[k], 0);
+        let inBM = part.autoBM.reduce((s, cnt, k) => s + cnt * DENOMS[k], 0);
         let inDV = inCashSum - inBM;
         const poolSum = (Array.isArray(c.splitPool) ? c.splitPool : []).reduce((/** @type {number} */ s, /** @type {number} */ cnt, /** @type {number} */ k) => s + (Number(cnt) || 0) * DENOMS[k], 0);
         const remCash = poolSum - (c.sumSplitBM || 0) - (c.sumSplitDV || 0);

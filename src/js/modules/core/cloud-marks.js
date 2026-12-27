@@ -6,7 +6,6 @@ import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { cloudLastSlotSyncedMap, cloudRemoteDayStaffCache, fbDb, cloudForceOverwriteKeys, cloudSoftForceKeys } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
-import { undoStaffSlotArrivalAt } from "../state/undo.js";
 
 /**
  * @param {string} mk
@@ -53,13 +52,6 @@ export function markDayForceOverwriteForCloud(mk, dk) {
   // Ngày đã nằm trong lệnh ghi đè "cứng" (khôi phục từ file) thì giữ nguyên lệnh cứng.
   if (!cloudForceOverwriteKeys.has(k)) cloudSoftForceKeys.add(k);
   cloudForceOverwriteKeys.add(k);
-}
-
-/** @param {string} mk @param {string | number} dk @param {number} slot */
-export function noteRemoteStaffSlotArrival(mk, dk, slot) {
-  const s = Number(slot);
-  if (!(s >= 0 && s <= 8)) return;
-  undoStaffSlotArrivalAt[`${mk}/${dk}/${s}`] = Date.now();
 }
 
 /** @param {string} mk @param {number} dayNum @param {number[]} slots */

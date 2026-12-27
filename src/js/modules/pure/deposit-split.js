@@ -107,7 +107,7 @@ export function splitPoolForBM(pool, targetBM, offset) {
 
 /**
  * V27.4: Nộp gộp nhiều ngày — cộng tờ tiền và số phải nộp các ngày from..to (đã bớt tiền nộp trước trong ngày), bù trừ bên âm.
- * @param {(day: number) => HniDayCalc} calcFn @param {number} from @param {number} to
+ * @param {(day: number) => (HniDayCalc | null)} calcFn @param {number} from @param {number} to
  * @returns {{ avail: number[], bm: number, dv: number, autoBM: number[] }} autoBM: tờ tiền tự chia cho phiếu ERP
  */
 export function sumMergeRange(calcFn, from, to) {
