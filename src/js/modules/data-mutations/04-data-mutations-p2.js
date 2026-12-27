@@ -10,24 +10,20 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { vnDateParts } from "../pure/format-vn.js";
 import { isDayLockPending, isDaySyncedForLock, readPendingDayLocks, setPendingDayLock } from "../core/pending-day-locks.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
-import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
+import { managerPreviewStaffMode } from "../state/session.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
-import { blockIfStaffCloudAccount, hasFullManagerPrivilege, isRegionManager } from "../core/manager-guard.js";
+import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
 import { buildPreLockChecklist, checkPreLockTargetMk, closePreLockGuardModal, openPreLockGuardModal } from "./04-data-mutations.js";
 import { freezeAutoDebtMerge, listLaterDebtDays } from "../core/merge-split.js";
 import { queueDayLock } from "../core/queue-day-lock.js";
 import { dropStaleMgrReceipt } from "../core/staff-day-status.js";
-import { STAFF_DAY_CUTOFF_HOUR_VN } from "../core/staff-day-window.js";
+import { isLockedDayAdminOnly, isPastDayCutoff } from "../core/locked-day-rules.js";
+import { lockedReconcile } from "../state/reports-import.js";
 
-/** Ngày đã qua mốc tự khóa sổ (23h giờ VN) chưa. @param {string} mk @param {number} dayN */
-function isPastDayCutoff(mk, dayN) {
-  return getCloudNowMs() >= Date.UTC(Number(mk.slice(0, 4)), Number(mk.slice(5, 7)) - 1, dayN, STAFF_DAY_CUTOFF_HOUR_VN - 7);
-}
 /** @type {{ id: ReturnType<typeof setTimeout> | 0 }} */
 const lockWatch = { id: 0 };
 
@@ -121,14 +117,9 @@ export function toggleDayLock(day, opts) {
     return true;
   };
   if (wasLocked) {
-    if (cloudUser && cloudUser.email && !isRegionManager()) {
-      const vnNow = vnDateParts(getCloudNowMs());
-      const todayUtcMs = Date.UTC(vnNow.year, vnNow.month - 1, vnNow.day);
-      const ageDays = Math.round((todayUtcMs - Date.UTC(currentYear, currentMonth - 1, dayN)) / 86400000);
-      if (ageDays > 3) {
-        uiAlert(`🔒 Ngày ${dayN}/${currentMonth} đã khóa sổ hơn 3 ngày.\nChỉ tài khoản ADMIN mới mở khóa được ngày cũ (chống sửa số liệu đã chốt).`);
-        return;
-      }
+    if (isLockedDayAdminOnly(dayN)) {
+      uiAlert(`🔒 Ngày ${dayN}/${currentMonth} đã khóa sổ hơn 3 ngày.\nChỉ tài khoản ADMIN mới mở khóa được ngày cũ (chống sửa số liệu đã chốt).`);
+      return;
     }
     const askPw = () => requireStaffPwForCloud(`Mở khóa chỉnh sửa Ngày ${dayN}/${currentMonth} đã chốt sổ`, () => { if (doToggle()) { try { auditLog("Mở khóa ngày đã chốt sổ", `Ngày ${dayN}/${currentMonth}/${currentYear}`); } catch (e) { swallow(e, "04-data-mutations:533"); } } });
     if (!linked.length || o.resplit) { askPw(); return; }
@@ -150,6 +141,7 @@ export function runPendingDayLocks() {
   for (const [key, it] of Object.entries(readPendingDayLocks())) {
     const dayN = Number(key.split("/")[1]);
     if (!key.startsWith(`${mk}/`) || !isDaySyncedForLock(mk, dayN)) continue;
+    if (lockedReconcile && lockedReconcile.mk === mk && lockedReconcile.day === dayN) continue; // V28.2: đang đối soát dở, xong mới khóa lại
     setPendingDayLock(mk, dayN, null);
     if (!ensureMonth()?.days?.[dayN]?.locked) toggleDayLock(dayN, { ...it.opts, skipPreLockGuard: true });
   }

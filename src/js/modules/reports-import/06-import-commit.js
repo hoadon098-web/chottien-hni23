@@ -15,17 +15,16 @@ import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { clampImportMoneyInt, isConfiguredSlot, stripAccentsVN } from "../pure/report-text.js";
 import { currentMonth, currentYear } from "../state/core.js";
-import { managerReconcileResolveFn, pendingManagerReconcileState, setLastUploadCommitOutcome, setManagerReconcileResolveFn, setPendingManagerReconcileState } from "../state/reports-import.js";
+import { lockedReconcile, managerReconcileResolveFn, pendingManagerReconcileState, setLastUploadCommitOutcome, setManagerReconcileResolveFn, setPendingManagerReconcileState } from "../state/reports-import.js";
 import { isEffectiveReportRowsLocked } from "../core/edit-guards.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { mustEl } from "../core/dom.js";
-import { getCloudNowMs } from "../core/cloud-clock.js";
-import { sanitizeSharedReports } from "../pure/sync-core.js";
 import { planDayImportUndo, restoreDayUndoParts } from "../pure/day-undo-scope.js";
 import { managerPreviewStaffMode } from "../state/session.js";
-import { mergeCardPoolInto } from "./11-card-claims.js";
+import { keepMatchedReport, noteLockedAllMatch, reconcileSourceHtml, storeSharedDraft } from "./18b-keep-report.js";
+import { isLockedReconcile, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
 
 /** @param {number} dayNum */
 export function undoDayImport(dayNum) {
@@ -310,6 +309,13 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
     });
   }
 
+  const locked = isLockedReconcile(day);
+  if (locked && !rows.some(r => r.status !== "ok")) {
+    const ccqIn = type === "bccs" && Array.isArray(payload.knownCcqItems) ? payload.knownCcqItems : [];
+    const matched = matchCcqPairs(d.bccsCcqItems || [], ccqIn);
+    noteLockedAllMatch(payload, d, rows.length, ccqIn.filter((c, i) => c && !matched[i]));
+    return;
+  }
   setPendingManagerReconcileState({
     payload,
     targetMk,
@@ -321,11 +327,13 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
   });
 
   const titleEl = document.getElementById("managerReconcileTitle");
-  if (titleEl) titleEl.textContent = `⚖️ ĐỐI SOÁT ${typeNames[type].toUpperCase()} — NGÀY ${dateLbl}`;
+  if (titleEl) titleEl.textContent = `⚖️ ĐỐI SOÁT ${locked ? "SAU KHÓA SỔ: " : ""}${typeNames[type].toUpperCase()} — NGÀY ${dateLbl}`;
 
   const descEl = document.getElementById("managerReconcileDesc");
   if (descEl) {
-    setHtml(descEl, `Ngày <strong>${dateLbl}</strong> đã có số liệu do nhân viên (hoặc quản lý) nhập trước đó. Hệ thống <strong>KHÔNG tự động ghi đè</strong> các cột đang lệch — hãy kiểm tra bảng đối chiếu bên dưới rồi tích chọn những cột bạn muốn cập nhật theo file Quản lý:`);
+    setHtml(descEl, reconcileSourceHtml(payload) + (locked
+      ? `Ngày <strong>${dateLbl}</strong> đã khóa sổ. Tích những cột muốn <strong>lấy số mới</strong>; cột không tích giữ nguyên số đã chốt. Lấy số xong app tự khóa sổ lại.`
+      : `Ngày <strong>${dateLbl}</strong> đã có số liệu do nhân viên (hoặc quản lý) nhập trước đó. Hệ thống <strong>KHÔNG tự động ghi đè</strong> các cột đang lệch — hãy kiểm tra bảng đối chiếu bên dưới rồi tích chọn những cột bạn muốn cập nhật theo file Quản lý:`));
   }
 
   const fileChkEl = document.getElementById("managerReconcileFileCheck");
@@ -381,6 +389,8 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
     }).join(""));
   }
 
+  mustEl("btnCloseManagerReconcile").textContent = locked ? "✕ Bỏ qua" : "✕ Đóng (Giữ nguyên)";
+  mustEl("lblSkipManagerReconcile").textContent = locked ? "Bỏ qua, giữ số đã chốt" : "Chỉ xem đối soát (Không sửa gì)";
   closeUploadModal();
   updateManagerReconcileBtnLabel();
   mustEl("managerReconcileModal").classList.add("open");
@@ -399,7 +409,7 @@ export function updateManagerReconcileBtnLabel() {
   }
   if (btn) {
     btn.disabled = (checkedCnt === 0);
-    btn.textContent = checkedCnt > 0 ? `✓ Áp dụng ${checkedCnt} cột đã chọn` : "✓ Đã khớp / Chưa chọn cột cập nhật";
+    btn.textContent = checkedCnt > 0 ? `✓ ${lockedReconcile ? "Lấy số mới cho" : "Áp dụng"} ${checkedCnt} cột đã chọn` : "✓ Đã khớp / Chưa chọn cột cập nhật";
   }
 }
 
@@ -421,7 +431,11 @@ async function offerKeepReconciledReport(st) {
   const payload = st && st.payload;
   const draft = payload && payload.sharedReportDraft;
   const diffRows = ((st && st.rows) || []).filter((/** @type {HniReconcileRow} */ r) => r && r.status !== "ok");
-  if (!draft || !draft.text || !diffRows.length || st.preview) return;
+  if (!draft || !draft.text || st.preview || isLockedReconcile(payload.day)) return;
+  if (!diffRows.length) {
+    if (getMonthKey() === st.targetMk && !isDayLocked(payload.day)) keepMatchedReport(payload);
+    return;
+  }
   /** @returns {HniDay | null} */
   const dayNow = () => (getMonthKey() === st.targetMk && !isDayLocked(payload.day) ? ensureMonth().days[payload.day] || null : null);
   if (!dayNow()) return;
@@ -430,12 +444,7 @@ async function offerKeepReconciledReport(st) {
     { okLabel: "Lưu và nhắc lại", cancelLabel: "Bỏ báo cáo này" });
   const d = keep ? dayNow() : null;
   if (!d) return;
-  if (!d.sharedReports || typeof d.sharedReports !== "object") d.sharedReports = {};
-  d.sharedReports[payload.type] = {
-    text: draft.text, fileName: draft.fileName, uploadedAt: getCloudNowMs(), by: draft.by, ...(draft.sums ? { sums: draft.sums } : {})
-  };
-  d.sharedReports = sanitizeSharedReports(d.sharedReports);
-  if (payload.type === "card" && Array.isArray(payload.cardPoolItems) && payload.cardPoolItems.length) mergeCardPoolInto(d, payload.cardPoolItems);
+  storeSharedDraft(d, payload, draft);
   addDayActivityLog(payload.day, `📄 QL lưu báo cáo ${String(payload.type).toUpperCase()} mới, chưa áp dụng ${diffRows.length} cột lệch`);
   saveDB(`${getMonthKey()}/day/${payload.day}`);
   emitSignal("render");
@@ -445,7 +454,10 @@ export async function closeManagerReconcileModal(isAuditOnly) {
   const st = pendingManagerReconcileState;
   if (st) {
     setLastUploadCommitOutcome(isAuditOnly ? "reconciled_only" : "cancelled");
-    if (isAuditOnly) showQuickToast("⚖️ Đã đối soát xong — giữ nguyên toàn bộ số liệu nhân viên!");
+    if (isLockedReconcile(st.payload.day)) {
+      const rows = /** @type {HniReconcileRow[]} */ (st.rows || []);
+      setLockedReconcileNote("info", "Có lệch, đã bỏ qua và giữ số đã chốt", rows.filter(r => r.status !== "ok").map(reconcileRowText));
+    } else if (isAuditOnly) showQuickToast("⚖️ Đã đối soát xong — giữ nguyên toàn bộ số liệu nhân viên!");
   }
   setPendingManagerReconcileState(null);
   mustEl("managerReconcileModal").classList.remove("open");

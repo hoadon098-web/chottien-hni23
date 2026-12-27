@@ -245,6 +245,9 @@ export function renderDayUploadBarHtml(dv) {
             <button type="button" class="day-dd-btn admin-only-ui" data-act-click="closeDayActionMenus(); printSlips()">
               <span>🏦</span><div><strong>In giấy nộp tiền MB</strong><small>Bán máy &amp; Dịch vụ</small></div>
             </button>
+            ${dv.isLocked ? `<button type="button" class="day-dd-btn admin-only-ui" id="btnSendEodNotifyMenu" data-act-click="closeDayActionMenus(); sendManualEndOfDayNotification(${dv.dayNum})">
+              <span>✈</span><div><strong>Gửi lại báo cáo cuối ngày</strong><small>Qua Telegram / Zalo</small></div>
+            </button>` : ""}
           </div>
         </div>
         <div class="day-action-dd-wrap admin-only-ui">
@@ -261,9 +264,11 @@ export function renderDayUploadBarHtml(dv) {
         <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-93c5fd_c-1d4ed8" id="btnPreLockCheck" data-act-click="openPreLockGuardInspect(${dv.dayNum}, ${dv.isLocked ? 'true' : 'false'})" title="Chạy checklist 8 hạng mục kiểm tra trước khi khóa sổ">
           🛡️ Kiểm tra sổ
         </button>
-        <button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-15803d" id="btnSendEodNotify" data-act-click="sendManualEndOfDayNotification(${dv.dayNum})" title="Gửi ngay báo cáo chốt tiền cuối ngày + ghi chú nhân viên qua Telegram / Zalo">
+        ${dv.isLocked ? `<button type="button" class="btn-blue btn-sm admin-only-ui" id="btnLockedReconcile" data-act-click="startLockedReconcile(${dv.dayNum})" title="Tải các file báo cáo mới nhất để so với số đã chốt của ngày ${dv.dayNum}, rồi chọn lấy số mới hoặc bỏ qua">
+          ⚖️ Đối soát
+        </button>` : `<button type="button" class="btn-white btn-sm admin-only-ui u-b-1px-solid-86efac_c-15803d" id="btnSendEodNotify" data-act-click="sendManualEndOfDayNotification(${dv.dayNum})" title="Gửi ngay báo cáo chốt tiền cuối ngày + ghi chú nhân viên qua Telegram / Zalo">
           ✈ Gửi báo cáo
-        </button>
+        </button>`}
         <button type="button" class="${dv.isLocked ? 'btn-green' : 'btn-white btn-lock-day'} btn-sm admin-only-ui" data-act-click="toggleDayLock(${dv.dayNum})" title="Khóa hoặc mở khóa chỉnh sửa cho ngày ${dv.dayNum}">
           ${dv.isLocked ? '🔒 Đã khóa ngày' : (isDayLockPending(getMonthKey(), dv.dayNum) ? '⏳ Chờ khóa' : '🔓 Khóa ngày')}
         </button>

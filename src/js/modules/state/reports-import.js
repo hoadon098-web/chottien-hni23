@@ -47,6 +47,14 @@ export let smartMultiImportRunning = false;
  */
 export function setSmartMultiImportRunning(v) { return (smartMultiImportRunning = v); }
 
+// V28.2: lượt đối soát ngày đã khóa sổ đang chạy (reports-import/18-locked-day-reconcile.js)
+/** @type {{ mk: string, day: number, opened: boolean, note: { status: string, text: string, msgs: string[] } | null } | null} */
+export let lockedReconcile = null;
+/**
+ * @param {typeof lockedReconcile} v
+ */
+export function setLockedReconcile(v) { return (lockedReconcile = v); }
+
 /** @type {any} */
 export let pendingImportState = null;
 /**

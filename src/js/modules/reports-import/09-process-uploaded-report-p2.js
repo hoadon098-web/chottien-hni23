@@ -1,7 +1,7 @@
 // @chunk reports
 // Phần 2 của 09-process-uploaded-report.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
-import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
+import { ensureMonth } from "../core/02-month-day-calc.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
@@ -14,6 +14,7 @@ import { currentMonth, currentYear, uploadContext } from "../state/core.js";
 import { reportAutoImportTimer, reportUploadRunning, setLastUploadCommitOutcome, setReportAutoImportTimer, setReportUploadRunning } from "../state/reports-import.js";
 import { openStaffErpUnlockModal } from "../session/06-get-staff-edit-block-reason.js";
 import { getStaffEditBlockReason } from "../core/edit-guards.js";
+import { isImportLocked, isLockedReconcile, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { openExtraStaffModal, routeManagerImportOrReconcile } from "./06b-extra-staff-modal.js";
@@ -23,6 +24,20 @@ import { parseCardReportLines, parseErpReportLines } from "./15-erp-card-parsers
 import { parseBccsReportLines } from "./16-bccs-parser.js";
 import { saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 import { mustEl } from "../core/dom.js";
+
+/**
+ * V28.2: hộp đối soát ghi rõ đang so với file nào: file vừa tải (kèm giờ in trong file) hay báo cáo đã lưu từ trước.
+ * @param {HniDay | undefined} d @param {string} type @param {string[]} lines
+ */
+function describeReportSource(d, type, lines) {
+  const printed = lines.slice(0, 15).map(l => /(?:^|[\s;,])in:?\s*(\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d{2})/i.exec(l)).find(Boolean);
+  return {
+    fileName: String(uploadContext.fileName || ""),
+    printedAt: printed ? printed[1] : "",
+    savedAt: uploadContext.fromShared ? (Number(d?.sharedReports?.[type]?.uploadedAt) || 0) : 0,
+    fromShared: !!uploadContext.fromShared
+  };
+}
 
 export async function processUploadedReportInner() {
   if (isStaffCloudAccount() && !uploadContext.fromFile) {
@@ -68,9 +83,9 @@ export async function processUploadedReportInner() {
   }
   m = ensureMonth();
   const postBlk = isStaffCloudAccount() ? getStaffEditBlockReason(day) : null;
-  if (isDayLocked(day) || postBlk) {
+  if (isImportLocked(day) || postBlk) {
     setLastUploadCommitOutcome("cancelled");
-    if (isDayLocked(day)) uiAlert(`Ngày ${day} vừa bị khóa chỉnh sửa!`);
+    if (isImportLocked(day)) uiAlert(`Ngày ${day} vừa bị khóa chỉnh sửa!`);
     else if (postBlk?.code === "unverified") openStaffErpUnlockModal(true);
     else if (postBlk) uiAlert(postBlk.msg);
     return;
@@ -175,6 +190,7 @@ export async function processUploadedReportInner() {
     fileReportedTotal,
     hasBankInFile: (type !== "bccs" || !!hasBankInFile),
     sharedReportDraft: typeof sharedReportDraft !== "undefined" ? sharedReportDraft : null,
+    source: describeReportSource(m.days[day], type, lines),
     hd098Lines: (type === "bccs" ? lines : null),
     hd098FileName: (type === "bccs" ? (uploadContext.fileName || "") : "")
   };
@@ -192,6 +208,10 @@ export async function processUploadedReportInner() {
 
   if (knownMatchedRows > 0 || (type === "bccs" && knownCcqItems.length > 0)) {
     routeManagerImportOrReconcile(payload, [], false, false);
+  } else if (isLockedReconcile(day)) {
+    setLastUploadCommitOutcome("reconciled_only");
+    closeUploadModal();
+    setLockedReconcileNote("warn", cardPoolItems.length ? `${cardPoolItems.length} khoản thẻ trong file không khớp nhân viên nào` : "File không có số của nhân viên nào trong bảng");
   } else if (type === "card" && Array.isArray(cardPoolItems) && cardPoolItems.length > 0 && m.days?.[day]) {
     saveUnmatchedCardPoolForManager(day, payload, m.days[day]);
     uiAlert(`Chưa khớp được nhân sự nào trong bảng NHÂN SỰ, nhưng đã lưu ${cardPoolItems.length} khoản thẻ từ file vào danh sách chờ gán (bấm «Nhận / Gán thẻ» hoặc mục Thẻ trên bảng ngày để gán trực tiếp cho nhân viên).`);
