@@ -226,3 +226,6 @@ interface HniPendingCardClaim {
 }
 /** Khoản thẻ trong danh sách chọn: của NV hoặc chỉ có trong kho chung. */
 interface HniCardPickItem extends HniCardItem { poolOnly?: boolean; ownerName?: string }
+
+/** Khoản thẻ lên hộ Quản lý đã duyệt (V28.3): cột người lên, cột người nhận. */
+interface HniApprovedCard { from: number; to: number; key: string; amt: number; detail: string }

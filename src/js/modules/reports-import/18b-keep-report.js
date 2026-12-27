@@ -13,6 +13,7 @@ import { setLastUploadCommitOutcome } from "../state/reports-import.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
 import { mergeCardPoolInto } from "./11-card-claims.js";
+import { approvedCardLines } from "./18c-approved-cards.js";
 import { openLockedDayToWrite, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
 
 /** Dòng ghi rõ đang so với file nào (V28.2). @param {HniImportPayload} payload */
@@ -62,5 +63,5 @@ export function noteLockedAllMatch(payload, d, n, ccqNew) {
   if (ccqNew.length) {
     setLockedReconcileNote("warn", `Khớp ${n} nhân viên, nhưng có ${ccqNew.length} dòng chuyển chủ quyền chưa có trên bảng`,
       [...ccqNew.map(c => `• ${c.label}: ${fmt(c.amount)}đ`), "Muốn cộng cho nhân viên: mở khóa ngày rồi nạp lại file này."]);
-  } else setLockedReconcileNote("ok", `Khớp hết ${n} nhân viên, không phải sửa gì`);
+  } else setLockedReconcileNote("ok", `Khớp hết ${n} nhân viên${payload.approvedCards?.length ? ` (${payload.approvedCards.length} khoản lên hộ đã duyệt được bỏ qua)` : ""}, không phải sửa gì`, approvedCardLines(ensureMonth(), payload));
 }

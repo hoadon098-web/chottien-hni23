@@ -66,6 +66,7 @@
       border: 1px solid #93c5fd;
       overflow-wrap: anywhere;
     }
+    .rec-source.is-approved { background: #f0fdf4; border-color: #86efac; }
     .rec-source.is-old { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
     /* Điện thoại: mỗi nhân viên thành một thẻ, thấy ngay chi tiết lệch mà không phải vuốt ngang. */
     @media (max-width: 720px) {

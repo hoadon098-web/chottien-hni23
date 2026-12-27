@@ -24,6 +24,7 @@ import { mustEl } from "../core/dom.js";
 import { planDayImportUndo, restoreDayUndoParts } from "../pure/day-undo-scope.js";
 import { managerPreviewStaffMode } from "../state/session.js";
 import { keepMatchedReport, noteLockedAllMatch, reconcileSourceHtml, storeSharedDraft } from "./18b-keep-report.js";
+import { approvedCardLines, approvedCardsHtml } from "./18c-approved-cards.js";
 import { isLockedReconcile, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
 
 /** @param {number} dayNum */
@@ -331,7 +332,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
 
   const descEl = document.getElementById("managerReconcileDesc");
   if (descEl) {
-    setHtml(descEl, reconcileSourceHtml(payload) + (locked
+    setHtml(descEl, reconcileSourceHtml(payload) + approvedCardsHtml(m, payload) + (locked
       ? `Ngày <strong>${dateLbl}</strong> đã khóa sổ. Tích những cột muốn <strong>lấy số mới</strong>; cột không tích giữ nguyên số đã chốt. Lấy số xong app tự khóa sổ lại.`
       : `Ngày <strong>${dateLbl}</strong> đã có số liệu do nhân viên (hoặc quản lý) nhập trước đó. Hệ thống <strong>KHÔNG tự động ghi đè</strong> các cột đang lệch — hãy kiểm tra bảng đối chiếu bên dưới rồi tích chọn những cột bạn muốn cập nhật theo file Quản lý:`));
   }
@@ -456,7 +457,7 @@ export async function closeManagerReconcileModal(isAuditOnly) {
     setLastUploadCommitOutcome(isAuditOnly ? "reconciled_only" : "cancelled");
     if (isLockedReconcile(st.payload.day)) {
       const rows = /** @type {HniReconcileRow[]} */ (st.rows || []);
-      setLockedReconcileNote("info", "Có lệch, đã bỏ qua và giữ số đã chốt", rows.filter(r => r.status !== "ok").map(reconcileRowText));
+      setLockedReconcileNote("info", "Có lệch, đã bỏ qua và giữ số đã chốt", [...rows.filter(r => r.status !== "ok").map(reconcileRowText), ...approvedCardLines(ensureMonth(), st.payload)]);
     } else if (isAuditOnly) showQuickToast("⚖️ Đã đối soát xong — giữ nguyên toàn bộ số liệu nhân viên!");
   }
   setPendingManagerReconcileState(null);

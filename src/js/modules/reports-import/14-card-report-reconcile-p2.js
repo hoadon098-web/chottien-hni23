@@ -11,6 +11,7 @@ import { currentMonth, currentYear } from "../state/core.js";
 import { cardRecData, setCardRecData } from "../state/reports-import.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { readReportFileToText } from "./03-smart-import.js";
+import { approvedMonthHtml } from "./18c-approved-cards.js";
 import { buildCardRecData, CARD_REC_CASES, CARD_REC_STATUS, cardRecDetailHtml, cardRecFilter, closeCardReconcileModal, computeCardReconcileForCurrentMonth, ensureCardReconcileModalEl, parseCardPaymentReportMulti } from "./14-card-report-reconcile.js";
 
 export function openCardReconcileModal() {
@@ -40,7 +41,8 @@ export function cardRecCasesHtml(rec, lo, hi) {
   const inRange = (x) => x.day >= lo && x.day <= hi;
   const cases = rec.cases.filter(inRange);
   const tx = rec.txCases.filter(inRange);
-  if (!cases.length && !tx.length) return `<div id="cardRecCases" class="u-mt-10px_p-10px_b-1px-sol-2520">✅ Không có chỗ lệch nào trong ngày ${lo} → ${hi}.</div>`;
+  const approved = approvedMonthHtml(rec.approved.filter(inRange));
+  if (!cases.length && !tx.length) return `<div id="cardRecCases" class="u-mt-10px_p-10px_b-1px-sol-2520">✅ Không có chỗ lệch nào trong ngày ${lo} → ${hi}.</div>${approved}`;
   /** @param {number} day */
   const openBtn = (day) => `<button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="closeCardReconcileModal(); switchTab('day-${day}')" title="Mở ngày ${day}">Mở</button>`;
   const blocks = CARD_REC_CASES.map(cd => {
@@ -68,7 +70,7 @@ export function cardRecCasesHtml(rec, lo, hi) {
   };
   return `<div id="cardRecCases">${blocks}
     ${txBlock("txMissing", "Giao dịch có trong báo cáo, app chưa có", "chỉ với ngày đã nạp chi tiết khoản thẻ")}
-    ${txBlock("txExtra", "Giao dịch app có, báo cáo không có", "chỉ với ngày đã nạp chi tiết khoản thẻ")}</div>`;
+    ${txBlock("txExtra", "Giao dịch app có, báo cáo không có", "chỉ với ngày đã nạp chi tiết khoản thẻ")}${approved}</div>`;
 }
 export function renderCardReconcileBody() {
   const box = document.getElementById("cardReconcileBody");
@@ -143,7 +145,7 @@ export function renderCardReconcileBody() {
       ${data ? `<button type="button" class="btn-white btn-sm u-b-1px-solid-border" data-act-click="clearCardRecData()">✕ Bỏ file đã nạp</button>` : ""}
       <small class="u-c-64748b">Chọn nhiều file cùng lúc được; giao dịch trùng giữa các file chỉ tính 1 lần.</small>
     </div>
-    ${infoHtml}${tableHtml}`);
+    ${infoHtml}${tableHtml}${sameMonth && f.view === "day" ? approvedMonthHtml(rec.approved.filter(x => x.day >= lo && x.day <= hi)) : ""}`);
 }
 /** @param {FileList | File[]} fileList */
 export async function handleCardReconcileFiles(fileList) {

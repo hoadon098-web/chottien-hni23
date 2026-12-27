@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V28.2` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V28.3` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ. Kiểm tra tự động báo lỗi khi số phiên bản ở đây khác số của app; thay đổi của từng bản nằm trong `release-notes/`.
 
@@ -170,6 +170,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
   - **Có lệch:** app hiện chi tiết từng nhân viên. Tích cột cần sửa rồi bấm **`Lấy số mới`**, app ghi số mới và tự khóa sổ lại; hoặc bấm **`Bỏ qua, giữ số đã chốt`**.
   - Lấy số mới xong nhớ xem lại giấy nộp của ngày đó và in lại nếu số thay đổi.
   - Ngày khóa đã quá 3 ngày thì chỉ Admin đối soát được.
+- **Khoản thẻ lên hộ đã duyệt** *(V28.3)*: Quản lý đã duyệt hoặc gán khoản thẻ của A sang B thì khi nạp lại báo cáo thẻ, bấm **`Đối soát`** hay xem **`Tổng hợp thanh toán thẻ`**, app tính khoản đó cho B và không báo lệch. Khung xanh ghi ai lên, ai nhận để kiểm tra. Khoản chưa duyệt vẫn tính cho người đứng tên trong báo cáo.
 - **Sửa Thứ 7 khi Chủ nhật đã khóa sổ** *(V27.5, V28.0)*: công nợ Chủ nhật (và ngày lễ) lấy số của ngày liền trước, nên sửa Thứ 7 là đổi công nợ Chủ nhật.
   - Thứ 7 **đã khóa**: bấm mở khóa Thứ 7 thì app hỏi rồi mở luôn cả Chủ nhật.
   - Thứ 7 **đang mở**: sửa số xong, app hiện công nợ Chủ nhật cũ và mới, rồi hỏi **`Mở khóa Ngày …`** hay **`Để sau`**. Sửa nhầm thì chọn **`Để sau`** rồi bấm **`Hoàn tác`**.
