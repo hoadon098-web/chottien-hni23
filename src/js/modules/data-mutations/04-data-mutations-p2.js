@@ -12,8 +12,9 @@ import { hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { isDayLockPending, isDaySyncedForLock, readPendingDayLocks, setPendingDayLock } from "../core/pending-day-locks.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
-import { managerPreviewStaffMode } from "../state/session.js";
-import { currentMonth, currentYear } from "../state/core.js";
+import { cloudLoadedMonths, cloudMergeHolds } from "../state/cloud-sync.js";
+import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
+import { currentMonth, currentYear, db } from "../state/core.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { auditLog } from "../core/audit-log.js";
 import { blockIfStaffCloudAccount, hasFullManagerPrivilege } from "../core/manager-guard.js";
@@ -134,14 +135,35 @@ export function toggleDayLock(day, opts) {
   }
 }
 
-// V27.0: thử khóa các ngày đang chờ (chỉ tháng đang mở): Cloud đã nhận hết số và máy đã có đủ bản Cloud thì khóa thật.
+// V28.3: ngày chờ khóa của tháng khác (vd đối soát ngày 31 rồi quay lại tháng mới). Trước đây bị bỏ qua nên ngày đó mở mãi.
+/** @param {string} mk @param {number} dayN @param {HniDayLockOpts} opts */
+function lockOtherMonthDay(mk, dayN, opts) {
+  const m = db[mk], d = m?.days?.[dayN];
+  setPendingDayLock(mk, dayN, null);
+  if (!d || d.locked) return;
+  const year = Number(mk.slice(0, 4)), month = Number(mk.slice(5));
+  const ctx = { m, year, month };
+  try { freezeAutoDebtMerge(d, calcDay(dayN, ctx)); } catch (e) { swallow(e, "04-data-mutations:lock-other-month"); }
+  dropStaleMgrReceipt(d, dayN, ctx);
+  d.locked = true;
+  addDayActivityLog(dayN, "🔒 Khóa sổ ngày (Cloud đã nhận đủ số)", m);
+  auditLog("Khóa sổ ngày", `Ngày ${dayN}/${month}/${year}`);
+  saveDB(`${mk}/day/${dayN}`);
+  emitSignal("renderTabs");
+  emitSignal("render");
+  // Báo cáo cuối ngày dựng theo tháng đang mở nên không tự gửi từ đây.
+  showQuickToast(`🔒 Đã khóa sổ Ngày ${dayN}/${month}${opts?.sendEodOverride === false ? "" : `. Báo cáo cuối ngày chưa gửi, mở Tháng ${month} để gửi nếu cần`}`);
+}
+// V27.0: thử khóa các ngày đang chờ: Cloud đã nhận hết số và máy đã có đủ bản Cloud thì khóa thật.
 export function runPendingDayLocks() {
   if (managerPreviewStaffMode || isStaffCloudAccount() || !hasFullManagerPrivilege()) return;
   const mk = getMonthKey();
   for (const [key, it] of Object.entries(readPendingDayLocks())) {
-    const dayN = Number(key.split("/")[1]);
-    if (!key.startsWith(`${mk}/`) || !isDaySyncedForLock(mk, dayN)) continue;
-    if (lockedReconcile && lockedReconcile.mk === mk && lockedReconcile.day === dayN) continue; // V28.2: đang đối soát dở, xong mới khóa lại
+    const [itMk, dayTxt] = key.split("/"), dayN = Number(dayTxt), other = itMk !== mk;
+    if (other && cloudUser && !cloudMergeHolds.size && !cloudLoadedMonths.has(itMk)) emitSignal("cloudMonthNeeded", itMk);
+    if (!isDaySyncedForLock(itMk, dayN, other)) continue;
+    if (lockedReconcile && lockedReconcile.mk === itMk && lockedReconcile.day === dayN) continue; // V28.2: đang đối soát dở, xong mới khóa lại
+    if (other) { lockOtherMonthDay(itMk, dayN, it.opts); continue; }
     setPendingDayLock(mk, dayN, null);
     if (!ensureMonth()?.days?.[dayN]?.locked) toggleDayLock(dayN, { ...it.opts, skipPreLockGuard: true });
   }

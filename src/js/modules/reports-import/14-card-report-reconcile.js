@@ -221,7 +221,7 @@ export function reconcileCardReport(data, m, opts) {
     repSupported.forEach(r => {
       repByKey[r.key] += r.amt;
       const own = r._slot ?? -1, s = heldBy.get(r) ?? own;
-      if (s !== own) out.approved.push({ day, from: staffNameOf(day, own), to: staffNameOf(day, s), label: cardRecLabel(r.key), amt: r.amt, ref: r.maPhieu });
+      if (s !== own) out.approved.push({ day, from: own >= 0 ? staffNameOf(day, own) : (r.cashierName || r.cashier || "Không rõ"), to: staffNameOf(day, s), label: cardRecLabel(r.key), amt: r.amt, ref: r.maPhieu });
       const sk = s >= 0 ? String(s) : `?${r.cashierCode || r.cashierName}`;
       const nm = s >= 0 ? staffNameOf(day, s) : (r.cashierName || r.cashier || "Không rõ");
       if (!repStaff[sk]) repStaff[sk] = { s, name: nm, amt: 0 };

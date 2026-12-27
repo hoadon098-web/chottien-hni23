@@ -48,6 +48,48 @@ export function getPendingCardClaimState(d) {
   return { adjVals, list, byId };
 }
 
+/** Mã khoản thẻ -> cột đang giữ trên bảng (-1 khi một khoản nằm ở hai cột, dữ liệu cũ: không đoán). @param {HniCardItem[] | undefined} dayItems */
+function cardHolders(dayItems) {
+  /** @type {Map<string, number>} */
+  const holder = new Map();
+  (Array.isArray(dayItems) ? dayItems : []).forEach(it => {
+    if (!it || !it.id) return;
+    const s = Number(it.staffIdx);
+    holder.set(it.id, holder.has(it.id) && holder.get(it.id) !== s ? -1 : s);
+  });
+  return holder;
+}
+
+/**
+ * V28.3: thu ngân chưa có trong bảng Nhân sự nhưng khoản đó Quản lý đã duyệt / gán cho một nhân viên.
+ * Tính khoản cho người đang giữ và bớt khỏi phần "nhân viên mới", để không hỏi gán lại và không trừ mất tiền của người nhận.
+ * Sửa trực tiếp items, sums và unknownMap; trả về danh sách khoản đã chuyển.
+ * @param {HniCardItem[] | undefined} dayItems @param {HniCardPoolItem[]} pool mọi khoản đọc từ báo cáo (owner -1: không rõ thu ngân)
+ * @param {Record<string, { items?: Omit<HniCardItem, "staffIdx">[], values: Record<string, number>, total: number, rowCount: number }>} unknownMap @param {HniCardItem[]} items @param {Record<string, number[]>} sums
+ * @returns {HniApprovedCard[]}
+ */
+export function takeApprovedUnknownCards(dayItems, pool, unknownMap, items, sums) {
+  const holder = cardHolders(dayItems);
+  /** @type {HniApprovedCard[]} */
+  const moved = [];
+  pool.forEach(p => {
+    const to = holder.get(p.id) ?? (p._legacyId ? holder.get(p._legacyId) : undefined), col = sums[p.key];
+    if (Number(p.owner) >= 0 || to === undefined || !(to >= 0 && to <= 8) || !col) return;
+    const amt = Math.round(Number(p.amount) || 0), detail = String(p.detail || "");
+    col[to] = (Number(col[to]) || 0) + amt;
+    items.push({ id: p.id, key: p.key, staffIdx: to, amount: amt, detail, ...(p._legacyId ? { _legacyId: p._legacyId } : {}) });
+    const u = Object.values(unknownMap).find(x => (x.items || []).some(it => it.id === p.id));
+    if (u) {
+      u.items = (u.items || []).filter(it => it.id !== p.id);
+      u.values[p.key] -= amt;
+      u.total -= Math.abs(amt);
+      u.rowCount--;
+    }
+    moved.push({ from: -1, fromName: p.ownerName || "", to, key: p.key, amt, detail });
+  });
+  return moved;
+}
+
 /**
  * V28.3: báo cáo thẻ ghi tên người quẹt, còn khoản lên hộ đã được Quản lý duyệt / gán thì nằm ở cột người nhận.
  * Chuyển các khoản đó trong báo cáo vừa đọc sang người nhận trước khi so, để không báo lệch và không ghi đè ngược.
@@ -57,14 +99,7 @@ export function getPendingCardClaimState(d) {
  * @returns {HniApprovedCard[]}
  */
 export function moveApprovedCardsToHolder(dayItems, items, sums) {
-  /** @type {Map<string, number>} */
-  const holder = new Map();
-  (Array.isArray(dayItems) ? dayItems : []).forEach(it => {
-    if (!it || !it.id) return;
-    const s = Number(it.staffIdx);
-    // cùng một khoản nằm ở hai cột (dữ liệu cũ) thì không đoán
-    holder.set(it.id, holder.has(it.id) && holder.get(it.id) !== s ? -1 : s);
-  });
+  const holder = cardHolders(dayItems);
   /** @type {HniApprovedCard[]} */
   const moved = [];
   items.forEach(it => {

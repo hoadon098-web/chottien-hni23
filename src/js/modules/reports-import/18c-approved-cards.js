@@ -9,7 +9,7 @@ import { stripAccentsVN } from "../pure/report-text.js";
 /** @param {HniMonth} m @param {number} day @param {HniApprovedCard} c */
 function approvedCardText(m, day, c) {
   const label = (CARD_RULES.find(r => r.key === c.key) || { label: c.key }).label;
-  return `${label} ${fmt(c.amt)}đ: ${getDayStaffName(m, day, c.from)} lên, ${getDayStaffName(m, day, c.to)} nhận`;
+  return `${label} ${fmt(c.amt)}đ: ${c.from >= 0 ? getDayStaffName(m, day, c.from) : (c.fromName || "Người chưa có trong Nhân sự")} lên, ${getDayStaffName(m, day, c.to)} nhận`;
 }
 /** Từng dòng cho bảng tổng kết. @param {HniMonth} m @param {HniImportPayload} payload @returns {string[]} */
 export function approvedCardLines(m, payload) {
@@ -40,8 +40,7 @@ export function matchApprovedCardRows(dayItems, rows) {
     if (i >= 0) used.add(i);
     return i;
   };
-  const known = rows.filter(r => (r._slot ?? -1) >= 0);
-  const left = known.filter(r => take(r, true) < 0); // khoản còn đúng người đứng tên thì giữ
+  const left = rows.filter(r => take(r, true) < 0); // khoản còn đúng người đứng tên thì giữ
   /** @type {Map<HniCardRecRow, number>} */
   const out = new Map();
   left.forEach(r => {
