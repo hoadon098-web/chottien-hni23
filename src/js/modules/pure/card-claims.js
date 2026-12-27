@@ -48,16 +48,22 @@ export function getPendingCardClaimState(d) {
   return { adjVals, list, byId };
 }
 
-/** Mã khoản thẻ -> cột đang giữ trên bảng (-1 khi một khoản nằm ở hai cột, dữ liệu cũ: không đoán). @param {HniCardItem[] | undefined} dayItems */
-function cardHolders(dayItems) {
-  /** @type {Map<string, number>} */
-  const holder = new Map();
+/**
+ * Cột đang giữ một khoản trên bảng. Khoản nằm ở hai cột (kể cả một bản mang mã cũ trước nâng cấp) thì không đoán: trả -1.
+ * @param {HniCardItem[] | undefined} dayItems @returns {(it: { id: string, _legacyId?: string }) => number}
+ */
+function cardHolderOf(dayItems) {
+  /** @type {Map<string, Set<number>>} */
+  const slots = new Map();
   (Array.isArray(dayItems) ? dayItems : []).forEach(it => {
     if (!it || !it.id) return;
-    const s = Number(it.staffIdx);
-    holder.set(it.id, holder.has(it.id) && holder.get(it.id) !== s ? -1 : s);
+    slots.set(it.id, (slots.get(it.id) || new Set()).add(Number(it.staffIdx)));
   });
-  return holder;
+  return it => {
+    const all = new Set([...(slots.get(it.id) || []), ...((it._legacyId && slots.get(it._legacyId)) || [])]);
+    const s = all.size === 1 ? [...all][0] : -1;
+    return s >= 0 && s <= 8 ? s : -1;
+  };
 }
 
 /**
@@ -69,16 +75,18 @@ function cardHolders(dayItems) {
  * @returns {HniApprovedCard[]}
  */
 export function takeApprovedUnknownCards(dayItems, pool, unknownMap, items, sums) {
-  const holder = cardHolders(dayItems);
+  const holderOf = cardHolderOf(dayItems);
   /** @type {HniApprovedCard[]} */
   const moved = [];
+  if (!Array.isArray(pool) || !Array.isArray(items) || !sums) return moved;
   pool.forEach(p => {
-    const to = holder.get(p.id) ?? (p._legacyId ? holder.get(p._legacyId) : undefined), col = sums[p.key];
-    if (Number(p.owner) >= 0 || to === undefined || !(to >= 0 && to <= 8) || !col) return;
+    if (!p || Number(p.owner) >= 0) return;
+    const to = holderOf(p), col = sums[p.key];
+    if (to < 0 || !col) return;
     const amt = Math.round(Number(p.amount) || 0), detail = String(p.detail || "");
     col[to] = (Number(col[to]) || 0) + amt;
     items.push({ id: p.id, key: p.key, staffIdx: to, amount: amt, detail, ...(p._legacyId ? { _legacyId: p._legacyId } : {}) });
-    const u = Object.values(unknownMap).find(x => (x.items || []).some(it => it.id === p.id));
+    const u = Object.values(unknownMap || {}).find(x => (x.items || []).some(it => it.id === p.id));
     if (u) {
       u.items = (u.items || []).filter(it => it.id !== p.id);
       u.values[p.key] -= amt;
@@ -99,13 +107,14 @@ export function takeApprovedUnknownCards(dayItems, pool, unknownMap, items, sums
  * @returns {HniApprovedCard[]}
  */
 export function moveApprovedCardsToHolder(dayItems, items, sums) {
-  const holder = cardHolders(dayItems);
+  const holderOf = cardHolderOf(dayItems);
   /** @type {HniApprovedCard[]} */
   const moved = [];
+  if (!Array.isArray(items) || !sums) return moved;
   items.forEach(it => {
-    const to = holder.get(it.id) ?? (it._legacyId ? holder.get(it._legacyId) : undefined);
-    const from = Number(it.staffIdx), col = sums[it.key];
-    if (to === undefined || !(to >= 0 && to <= 8) || to === from || !col) return;
+    if (!it) return;
+    const to = holderOf(it), from = Number(it.staffIdx), col = sums[it.key];
+    if (to < 0 || to === from || !col) return;
     const amt = Math.round(Number(it.amount) || 0);
     col[from] = (Number(col[from]) || 0) - amt;
     col[to] = (Number(col[to]) || 0) + amt;
