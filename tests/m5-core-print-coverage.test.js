@@ -1843,8 +1843,9 @@ test("M5-NEW-EXCEL-HD098-ACTAS: 03b-export-actions, 02-hd098-invoice, 07-act-as-
     assert.ok(sb.document.getElementById("hniToast").textContent.includes("Ctrl + S"));
 
     // 3. 02-hd098-invoice.js: ZIP/CRC32/XLSX blob + processHd098File + locked preview + download
+    const hdDate = `${String(td).padStart(2, "0")}/${sb.getMonthKey().slice(5)}/${sb.getMonthKey().slice(0, 4)}`;
     const bccsTsv = [
-      "Từ ngày\t12/12/2026\tĐến ngày\t12/12/2026",
+      `Từ ngày\t${hdDate}\tĐến ngày\t${hdDate}`,
       "STT\tMã hàng\tMặt hàng\tSố lượng\tTiền có VAT",
       "CTV/ĐL làm dịch vụ\t\t\t\t220000",
       "Hòa mạng mới\t\t\t\t220000",

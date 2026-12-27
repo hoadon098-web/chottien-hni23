@@ -15,7 +15,7 @@ export let reportUploadRunning = false;
  */
 export function setReportUploadRunning(v) { return (reportUploadRunning = v); }
 
-/** @type {{ rows: any[], fileName: string, period: string, totalReport: unknown, targetMk?: string }} */
+/** @type {{ rows: any[], fileName: string, period: string, totalReport: number | null, targetMk?: string }} */
 export let hd098State = { rows: [], fileName: "", period: "", totalReport: null };
 /**
  * @param {typeof hd098State} v

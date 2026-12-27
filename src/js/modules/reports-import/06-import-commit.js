@@ -23,6 +23,7 @@ import { closeUploadModal } from "./01-upload-parse-files.js";
 import { mustEl } from "../core/dom.js";
 import { planDayImportUndo, restoreDayUndoParts } from "../pure/day-undo-scope.js";
 import { managerPreviewStaffMode } from "../state/session.js";
+import { bccsFileCheck } from "./16-bccs-parser.js";
 import { keepMatchedReport, noteLockedAllMatch, reconcileSourceHtml, storeSharedDraft } from "./18b-keep-report.js";
 import { approvedCardLines, approvedCardsHtml } from "./18c-approved-cards.js";
 import { isLockedReconcile, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
@@ -347,7 +348,10 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
         ? `✓ Kiểm tra tổng file báo cáo: Tổng các nhân viên bóc tách (${fmt(sumInc)} đ) KHỚP 100% dòng Tổng cộng của file (${fmt(fileReportedTotal)} đ)!`
         : `⚠️ Đối chiếu dòng Tổng cộng của file (${fmt(fileReportedTotal)} đ) vs. tổng các NV khớp (${fmt(sumInc)} đ): lệch ${fmtSigned(fDiff)} đ (có thể do bỏ qua NV lạ chưa gán).`;
     } else {
-      fileChkEl.style.display = "none";
+      const chk = bccsFileCheck(payload);
+      fileChkEl.style.display = chk ? "block" : "none";
+      fileChkEl.className = `rec-file-check is-${chk && chk.ok ? "ok" : "warn"}`;
+      fileChkEl.textContent = chk ? chk.text : "";
     }
   }
 

@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V28.4` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V28.5` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ. Kiểm tra tự động báo lỗi khi số phiên bản ở đây khác số của app; thay đổi của từng bản nằm trong `release-notes/`.
 
@@ -125,6 +125,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - Hệ thống tự đọc **ngày báo cáo bên trong file** để cảnh báo nếu file khác ngày đang mở hoặc nếu file là báo cáo tổng hợp **nhiều ngày** (`Từ ngày ≠ Đến ngày`).
 - **Xử lý nhân viên mới phát sinh:** Nếu file có nhân viên chưa nằm trong bảng Nhân sự tháng, modal **Phát sinh nhân viên mới** sẽ mở để bạn chọn: gán vào 1 cột trống chỉ **riêng ngày hôm nay** (không làm ảnh hưởng ngày khác) hoặc tích **`Lưu vào Nhân sự cả tháng`**.
 - **Hóa đơn 098 (`Alt + H` hoặc modal Hóa đơn 098):** Tự động tạo từ dữ liệu BCCS2, gộp các mặt hàng trùng tên (trừ các nhóm dịch vụ anh em không thuộc HĐ 098) và xuất file **`LAP_HD_098_dd.mm.yyyy.xlsx`** chuẩn công thức để đẩy lên hệ thống xuất hóa đơn.
+- **Đối chiếu tổng file BCCS2** *(V28.5)*: nạp xong app ghi `✓ Khớp dòng Tổng cộng của file`, hoặc báo số tiền nằm ngoài `DV 098`, `Bank` và chuyển chủ quyền (của ai, nhóm nào) để bạn kiểm tra. App không tự cộng khoản này cho ai.
 
 ### 3. Đối soát, phân xử tranh chấp & thao tác hộ nhân viên
 - **Hộp thoại Đối soát Quản lý vs. Nhân viên (`#managerReconcileModal`):** Khi Quản lý nạp lại báo cáo mà cột nhân viên trên bảng đã có số khác, bảng đối soát sẽ hiển thị từng nhân viên lệch. Bạn có thể bấm **`☑ Chọn tất cả dòng lệch`** để ghi đè theo báo cáo, chọn từng dòng, hoặc bấm **`Chỉ xem đối soát (Không sửa gì)`**.

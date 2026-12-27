@@ -230,7 +230,7 @@ test("Hóa đơn 098: kéo thả file BCCS2, file không có tiền, file hỏng
   sb.openHd098Modal(12); sb.downloadHd098Excel(); assert.ok(kit.said("Chưa có dữ liệu Hóa đơn 098"));
   const drop = async (f) => { sb.hd098Drop({ dataTransfer: { types: ["Files"], files: [f] }, preventDefault() {}, stopPropagation() {} }); await wait(120); };
   sb.hd098Drop({ dataTransfer: { types: ["text"] } });
-  await drop(file("bccs2.xlsx", buildSyntheticBccs2Xlsx())); assert.match($("hd098Log").textContent, /dòng hóa đơn|KHÁC tổng/);
+  await drop(file("bccs2.xlsx", buildSyntheticBccs2Xlsx({ fromDate: "12/12/2026", toDate: "12/12/2026" }))); assert.match($("hd098Log").textContent, /dòng hóa đơn|KHÁC tổng/);
   sb.closeHd098Modal(); sb.openHd098Modal(12); assert.match($("hd098Log").textContent, /lấy tự động từ báo cáo BCCS2/);
   await drop(file("loi.xlsx", new Error("không mở được"))); assert.match($("hd098Log").textContent, /✖/);
   const lines = (await sb.parseXlsxToTSV(buildSyntheticBccs2Xlsx())).split("\n");
