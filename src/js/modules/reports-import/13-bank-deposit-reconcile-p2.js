@@ -89,13 +89,18 @@ export function renderBankReconcileBody() {
       <span class="${d === 0 ? "u-c-15803d" : "u-c-b45309"}">Chênh (tiền vào − giấy nộp): <strong>${fmtSigned(d)}</strong> đ</span></div></div>`;
   };
   const c = rec.counts;
+  /** @param {string} acc */
+  const covTxt = (acc) => {
+    const days = (bd?.rng[acc] || []).filter(r => r[0] <= 31).map(([a, b]) => `${a}–${Math.min(b, 31)}`);
+    return days.length ? ` • TK ${bankAccLabel(acc)} ngày ${days.join(", ")}` : "";
+  };
   const summaryHtml = bd ? `
     <div class="summary-kpi-grid u-mt-6px">
       ${totCard("bm")}${totCard("dv")}
       <div class="summary-kpi-item"><div class="sk-lbl">Trạng thái giấy nộp</div>
         <div class="u-fs-12_5px_lh-1_6">✅ Khớp: <strong>${c.ok}</strong><br>⚠️ Lệch: <strong>${c.diff}</strong><br>🚨 Chưa thấy tiền vào: <strong>${c.missing}</strong><br>⏳ Chờ sao kê: <strong>${c.pending + c.nodata}</strong></div></div>
     </div>
-    <div class="u-fs-11_5px_c-64748b_mt-4px">Tổng chỉ tính tiền vào trong tháng này. Sao kê đã nạp: ${escXml(bd.files.join(", ") || "—")}${bd.cov.bm ? ` • TK Bán máy tới ngày ${Math.min(bd.cov.bm, 31)}` : ""}${bd.cov.dv ? ` • TK Dịch vụ tới ngày ${Math.min(bd.cov.dv, 31)}` : ""}</div>` : `
+    <div class="u-fs-11_5px_c-64748b_mt-4px">Tổng chỉ tính tiền vào trong tháng này. Sao kê đã nạp: ${escXml(bd.files.join(", ") || "—")}${covTxt("bm")}${covTxt("dv")}</div>` : `
     <div class="u-m-8px-0_p-10px_b-f8fafc-bc9e">
       Chưa nạp sao kê cho tháng này. Tải <strong>Báo cáo chi tiết số dư tài khoản ngân hàng của siêu thị</strong> (chọn nhiều ngày cũng được) của <strong>TK Bán máy</strong> và <strong>TK Dịch vụ</strong>, rồi chọn cả 2 file ở nút bên dưới.
       App chỉ lấy tiền <strong>nộp tại quầy (mã TT…)</strong> và <strong>nộp CRM</strong>; tiền khách chuyển khoản vào TK Dịch vụ được bỏ qua.</div>`;
@@ -194,7 +199,7 @@ export async function handleBankReconcileFiles(fileList) {
       const lines = text.split(/\r\n?|\n/).filter(l => l.trim());
       const res = parseBankDepositStatement(lines, file.name || "file");
       if (!res.ok) { errs.push(`${file.name}: ${res.error}`); continue; }
-      if (!res.deposits?.length) { errs.push(`${file.name}: không có khoản nộp tiền tại quầy / CRM nào.`); continue; }
+      if (!res.deposits?.length && !(res.fromP && res.toP)) { errs.push(`${file.name}: không có khoản nộp tiền tại quầy / CRM nào.`); continue; }
       bankRecPendingFiles.push(res);
     } catch (e) {
       if (isStale()) { if (getMonthKey() !== targetMk) closeBankReconcileModal(); return; }

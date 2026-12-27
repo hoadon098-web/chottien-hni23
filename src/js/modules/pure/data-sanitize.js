@@ -273,7 +273,21 @@ export function sanitizeCardPool(arr) {
   return out.slice(0, 800);
 }
 
-/** @param {any} raw @returns {{ items: HniBankDep[], cov: Record<string, number>, files: string[], at: number } | null} */
+/** V29.0: các đoạn ngày sao kê đã phủ, nối đoạn chồng hoặc liền nhau. Ngày > số ngày của tháng là ngày của tháng sau. @param {unknown} raw @returns {Array<[number, number]>} */
+export function joinDayRanges(raw) {
+  const list = (Array.isArray(raw) ? raw : []).map(r => (Array.isArray(r) ? [Math.max(1, Math.trunc(Number(r[0])) || 0), Math.min(62, Math.trunc(Number(r[1])) || 0)] : [1, 0]))
+    .filter(([f, t]) => f <= t).sort((a, b) => a[0] - b[0]);
+  /** @type {Array<[number, number]>} */
+  const out = [];
+  for (const [f, t] of list) {
+    const last = out[out.length - 1];
+    if (last && f <= last[1] + 1) last[1] = Math.max(last[1], t);
+    else out.push([f, t]);
+  }
+  return out;
+}
+
+/** @param {any} raw @returns {{ items: HniBankDep[], cov: Record<string, number>, rng: Record<string, Array<[number, number]>>, files: string[], at: number } | null} */
 export function sanitizeBankDeps(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const items = /** @type {HniBankDep[]} */ ((Array.isArray(raw.items) ? raw.items : []).map((/** @type {any} */ it) => {
@@ -290,18 +304,25 @@ export function sanitizeBankDeps(raw) {
     if (desc) out.desc = desc;
     return out;
   }).filter(Boolean));
-  if (!items.length) return null;
   items.sort((x, y) => ((x.n || 0) - (y.n || 0)) || (x.d - y.d) || String(x.t).localeCompare(String(y.t)) || x.a.localeCompare(y.a) || String(x.ref).localeCompare(String(y.ref)));
   /** @type {Record<string, number>} */
   const cov = {};
+  /** @type {Record<string, Array<[number, number]>>} */
+  const rng = {};
   ["bm", "dv"].forEach(k => {
     const v = parseInt(raw.cov && raw.cov[k], 10);
-    if (Number.isInteger(v) && v >= 1 && v <= 62) cov[k] = v;
+    if (!(Number.isInteger(v) && v >= 1 && v <= 62)) return;
+    // Bản trước V29.0 chỉ lưu ngày cuối: hiểu là đã phủ từ ngày 1.
+    const own = joinDayRanges(raw.rng && raw.rng[k]);
+    rng[k] = own.length ? own : [[1, v]];
+    cov[k] = rng[k][rng[k].length - 1][1];
   });
+  if (!items.length && !Object.keys(cov).length) return null;
   const files = (Array.isArray(raw.files) ? raw.files : []).map((/** @type {unknown} */ f) => cleanTextCap(String(f || ""), 80)).filter(Boolean).slice(-8);
   return {
     items: items.slice(0, BANK_DEP_MAX_ITEMS),
     cov,
+    rng,
     files,
     at: Math.max(0, Math.min(4102444800000, Math.round(Number(raw.at) || 0)))
   };

@@ -19,10 +19,13 @@ function mergeBankDepsThreeWay(base, local, remote) {
   if (JSON.stringify(local) === JSON.stringify(base)) return remote;
   if (!local || !remote || JSON.stringify(remote) === JSON.stringify(base)) return local;
   const b = base || { items: [], files: [], cov: {}, at: 0 };
+  /** @param {string} k */
+  const rngOf = k => [...(local.rng?.[k] || []), ...(remote.rng?.[k] || [])];
   return sanitizeBankDeps({
     items: mergeListThreeWay(b.items, local.items, remote.items, it => [it.a, it.n || 0, it.d, it.t, String(it.ref || "").toUpperCase(), it.amt].join("|")),
     files: mergeListThreeWay(b.files || [], local.files || [], remote.files || [], String),
     cov: Object.fromEntries(["bm", "dv"].map(k => [k, Math.max(Number(local.cov?.[k]) || 0, Number(remote.cov?.[k]) || 0)])),
+    rng: { bm: rngOf("bm"), dv: rngOf("dv") },
     at: Math.max(Number(local.at) || 0, Number(remote.at) || 0)
   });
 }

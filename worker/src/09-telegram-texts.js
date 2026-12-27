@@ -148,7 +148,7 @@ export function buildMonthTotalText({ storeName, year, month, days, monthStaff, 
       const due = slotDueAmount(vals, i);
       const c = slotCash(d, i);
       const cf = confirmOf(d, i);
-      if (!due.total && !c && !(cf && cf.ts)) continue;
+      if (!due.bm && !due.dv && !c && !(cf && cf.ts)) continue; // V29.0: BM và DV bù trừ nhau vẫn phải tính
       dayHas = true;
       bm += due.bm;
       dv += due.dv;
@@ -232,11 +232,11 @@ export function buildStaffDayText({ storeName, dateStr, dayObj, slot, name }) {
   const due = slotDueAmount(vals, slot);
   const note = String((Array.isArray(d.staffNotes) && d.staffNotes[slot]) || "").trim();
   const lines = [`👤 ${name} — ${storeName}`, `📅 Ngày ${dateStr}${d.locked ? " • 🔒 Đã khóa sổ" : ""}`];
-  if (!cf && !cash && !due.total) {
+  if (!cf && !cash && !due.bm && !due.dv) {
     lines.push("Chưa có số liệu chốt tiền của nhân viên này trong ngày.");
     return lines.join("\n");
   }
-  if (due.total) lines.push(`💰 Phải nộp: ${fmtVnd(due.total)}đ (BM ${fmtVnd(due.bm)}đ • DV ${fmtVnd(due.dv)}đ)`);
+  if (due.bm || due.dv) lines.push(`💰 Phải nộp: ${fmtVnd(due.total)}đ (BM ${fmtVnd(due.bm)}đ • DV ${fmtVnd(due.dv)}đ)`);
   if (cf && cf.ts) {
     const changed = changedAfterConfirm(cf, due.total, cash);
     const nop = changed ? cash : cf.nop ?? cash;

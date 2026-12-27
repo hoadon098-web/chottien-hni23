@@ -36,7 +36,7 @@ interface HniStaffConfirm {
 interface HniMgrReceipt { ts: number; time: string; who: string; sig: string; [k: string]: any }
 
 /** Khoản nộp ngân hàng đã nạp để đối chiếu (month.bankDeps.items). */
-interface HniBankDeps { items: HniBankDep[]; cov: Record<string, number>; files?: string[]; at?: number }
+interface HniBankDeps { items: HniBankDep[]; cov: Record<string, number>; rng?: Record<string, Array<[number, number]>>; files?: string[]; at?: number }
 interface HniBankDep { a: "bm" | "dv"; d: number; t: string; ref: string; amt: number; n?: 1; crm?: 1; desc?: string }
 
 /** Dòng giao dịch ngân hàng của báo cáo chuyển khoản (ckDvReport). */

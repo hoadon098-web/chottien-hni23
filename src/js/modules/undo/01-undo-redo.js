@@ -158,6 +158,13 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
   return true;
 }
 
+/** V29.0: tiền của ngày đã về y như trước lần sửa thì trả lại cả bản chia tờ lần sửa đó đã bỏ.
+ * Ngày nộp gộp thì không: bản chia còn phụ thuộc các ngày trước. @param {HniDay} a @param {HniDay} b */
+function isSameDayCash(a, b) {
+  const sig = (/** @type {HniDay} */ d) => JSON.stringify([d.vals, d.staffDenoms, d.debtOverride, d.debtMerge, d.satSubmit, d.nopDay_ERP, d.nopDay_DV]);
+  return a.debtMerge !== "on" && sig(a) === sig(b);
+}
+
 // Hoàn tác / làm lại phạm vi 1 ngày: kiểm tra ngày khóa sổ / hạn sửa / cột NV rồi khôi phục dữ liệu ngày.
 // Trả về false khi phải hủy (đã tự trả lại bước hoàn tác).
 /** @param {HniUndoCtx} uctx */
@@ -306,6 +313,7 @@ export function applyUndoRedoDayScope(uctx) {
     }
 
     if (appliedSingleField) {
+      if (!curDay.splitBM && !curDay.splitDV && isSameDayCash(curDay, restoredDay)) { curDay.splitBM = restoredDay.splitBM || null; curDay.splitDV = restoredDay.splitDV || null; }
       targetM.days[di] = curDay;
       touchedSlots.forEach(sI => clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI));
     } else {

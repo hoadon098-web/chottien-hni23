@@ -204,7 +204,10 @@ export function renderMonthSearchResults() {
   setMonthSearchLastResults(filtered);
   const distinctDays = new Set(filtered.map(x => x.day)).size;
   const hasMixedValAndDetail = (monthSearchCategory === "all" && counts.val > 0 && (counts.card > 0 || counts.ck_dv > 0));
-  const totalAmt = filtered.reduce((s, x) => s + (x.amount !== null && x.subType !== "ck_dv_excl" ? x.amount : 0), 0);
+  // V29.0: khoản CCQ đã cộng thì nằm sẵn trong ô DV 098 của người đó, ô đó có trong kết quả thì không cộng lần nữa.
+  const dv098Cells = new Set(filtered.filter(x => x.subType === "val" && x.key === "dv098").map(x => `${x.day}/${x.staffIdx}`));
+  const inDv098 = (/** @type {HniSearchRow} */ x) => x.subType === "bccs_ccq" && x.staffIdx >= 0 && dv098Cells.has(`${x.day}/${x.staffIdx}`);
+  const totalAmt = filtered.reduce((s, x) => s + (x.amount !== null && x.subType !== "ck_dv_excl" && !inDv098(x) ? x.amount : 0), 0);
   const hasAmtItems = filtered.some(x => x.amount !== null);
   const presetLabel = monthSearchPresetMode === "high10m" ? " (Bộ lọc: Giao dịch ≥ 10 triệu)" : "";
 

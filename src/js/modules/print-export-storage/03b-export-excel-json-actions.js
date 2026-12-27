@@ -19,7 +19,9 @@ import { getSplitStatusBanner } from "../pure/deposit-split.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { getVisibleStaffIndices } from "../core/staff-day-status.js";
 import { getPendingCardAdjByStaff } from "../core/report-queries.js";
+import { cloudLoadedMonths } from "../state/cloud-sync.js";
 import { syncedDirHandle } from "../state/device-files.js";
+import { cloudUser } from "../state/session.js";
 import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { markMonthBackedUp, monthHasLocalData, renderMonthBackupBanner } from "./00-export-core-helpers.js";
 import { xmlCell } from "./03-export-excel-json.js";
@@ -162,7 +164,9 @@ export function exportJSON(fromCtrlS) {
     downloadBlobFile(content, fileName, "application/json;charset=utf-8");
     try {
       const curMk = getMonthKey();
-      Object.keys((snap && snap.db) || {}).filter(k => isValidMonthKey(k) && k < curMk && monthHasLocalData(k)).forEach(k => markMonthBackedUp(k));
+      Object.keys((snap && snap.db) || {}).filter(k => isValidMonthKey(k) && k < curMk && monthHasLocalData(k)
+        && (!cloudUser || cloudLoadedMonths.has(k))) // tháng chưa tải bản mới từ Cloud: file có thể thiếu số mới, chưa tính là đã sao lưu
+        .forEach(k => markMonthBackedUp(k));
       renderMonthBackupBanner();
     } catch (e) { swallow(e, "03b-export-excel-json-actions:158"); }
     if (syncedDirHandle) {

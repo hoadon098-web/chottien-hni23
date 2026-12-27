@@ -1,6 +1,7 @@
 // Nợ chuyển ngày, chia tiền nộp MB/DV, gộp nhiều ngày, cài đặt tháng và ngày lễ.
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
+import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth } from "../core/02-month-day-calc.js";
 import { getAllDepositorsMap } from "../core/custom-depositors.js";
@@ -27,6 +28,18 @@ import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput, 
 import { freezeAutoDebtMerge, invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { applyMonthCfgPatch } from "./08b-month-cfg-guard.js";
 
+/** V29.0: sửa công nợ làm đổi số phải nộp của giấy nộp gộp (ngày này và các ngày nghỉ liền sau) thì bỏ bản chia tờ đã lưu để chia lại.
+ * Ngày không nộp gộp thì giữ nguyên bản Quản lý đã chia. Trả về các phần cần lưu. @param {HniMonth} m @param {HniDay} d @param {number} dayN @param {HniDayCalc} before @returns {string[]} */
+function dropSplitAfterDebtChange(m, d, dayN, before) {
+  const mk = getMonthKey(), keys = [`${mk}/day/${dayN}`];
+  invalidatePerfCaches();
+  const now = calcDay(dayN);
+  if (now.splitTargetBM === before.splitTargetBM && now.splitTargetDV === before.splitTargetDV && now.totalDebtERP === before.totalDebtERP && now.totalDebtDV === before.totalDebtDV) return keys;
+  if (now.debtMerged || before.debtMerged) { d.splitBM = null; d.splitDV = null; }
+  if (invalidateMergeSplitIfInRange(m, dayN)) keys.push(`${mk}/meta`);
+  return keys;
+}
+
 /** @param {number} day @param {string} field @param {string} val @param {HTMLInputElement} el */
 export function updDebtOverride(day, field, val, el) {
   const dayN = parseStrictIntIndex(day);
@@ -49,7 +62,7 @@ export function updDebtOverride(day, field, val, el) {
   emitSignal("undoPoint", `Sửa công nợ ${labels[field]} (Ngày ${dayN})`, `debt-${dayN}-${field}`);
   d.debtOverride[field] = parsed.value;
   addDayActivityLog(dayN, `✏️ Sửa tay công nợ ${labels[field]} → ${fmt(parsed.value)}đ`);
-  saveDB(`${getMonthKey()}/day/${dayN}`);
+  saveDB(dropSplitAfterDebtChange(m, d, dayN, curCalc));
   emitSignal("renderTabs");
   safeRenderApp();
 }
@@ -72,9 +85,10 @@ export function resetDebtOverride(day, field) {
     if (!d || !d.debtOverride || typeof d.debtOverride !== "object" || Array.isArray(d.debtOverride)) return;
     if (d.debtOverride[field] === null) return;
     emitSignal("undoPoint", `Trả về tự động ${labels[field]} (Ngày ${dayN})`, `debt-${dayN}-${field}`, dayN);
+    const before = calcDay(dayN);
     d.debtOverride[field] = null;
     addDayActivityLog(dayN, `↺ Trả công nợ ${labels[field]} về tự động`);
-    saveDB(`${targetMk}/day/${dayN}`);
+    saveDB(dropSplitAfterDebtChange(m, d, dayN, before));
     emitSignal("renderTabs");
     emitSignal("render");
     showQuickToast(`↺ Đã trả ${labels[field]} về dữ liệu tự động`);
