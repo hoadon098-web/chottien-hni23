@@ -407,7 +407,7 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt, isLive
             total: res.totalReport,
             uploadedAt: bccsTs || getCloudNowMs()
           });
-        }
+        } else day.hd098 = null; // báo cáo mới không còn dòng DV 098 nào
       } catch (e) { swallow(e, "06-remote-apply:557"); }
     }
   }

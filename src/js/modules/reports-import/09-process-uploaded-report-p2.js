@@ -129,7 +129,8 @@ export async function processUploadedReportInner() {
   /** @type {HniCardItem[]} */ let knownCardItems = [];
   /** @type {HniCardPoolItem[]} */ let cardPoolItems = [];
   /** @type {HniCcqItem[]} */ let knownCcqItems = [];
-  const bccsInfo = { userHeaders: 0, fileTotal: 0, dv: 0, bank: 0 }; // nhận diện BCCS tổng cửa hàng (không chia theo NV)
+  /** @type {HniReportCtx["bccsInfo"]} */
+  const bccsInfo = { userHeaders: 0, fileTotal: 0, dv: 0, bank: 0, read: 0, outside: [] }; // nhận diện BCCS tổng cửa hàng (không chia theo NV)
   let fileReportedTotal = /** @type {number | null} */ (null);
   let hasBankInFile = false; // chỉ dùng cho BCCS: file có mục BankPlus không
 
@@ -196,6 +197,7 @@ export async function processUploadedReportInner() {
     hasBankInFile: (type !== "bccs" || !!hasBankInFile),
     sharedReportDraft: typeof sharedReportDraft !== "undefined" ? sharedReportDraft : null,
     source: describeReportSource(m.days[day], type, lines),
+    bccsCheck: type === "bccs" ? bccsInfo : null,
     hd098Lines: (type === "bccs" ? lines : null),
     hd098FileName: (type === "bccs" ? (uploadContext.fileName || "") : "")
   };

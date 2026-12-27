@@ -336,7 +336,7 @@ interface HniReportCtx {
   lines: string[];
   unknownMap: Record<string, HniUnknownStaff>;
   getOrCreateUnknown: (info: Partial<HniUnknownStaff>) => HniUnknownStaff;
-  bccsInfo: { userHeaders: number; fileTotal: number; dv: number; bank: number; };
+  bccsInfo: HniBccsCheck & { userHeaders: number; dv: number; bank: number; };
   knownCcqItems: HniCcqItem[];
   m: HniMonth;
   knownSums: Record<string, number[]>;
@@ -345,6 +345,13 @@ interface HniReportCtx {
   cardPoolItems: HniCardPoolItem[];
   fileReportedTotal: number | null;
   hasBankInFile: boolean;
+}
+
+/** V28.5: số trong file BCCS2 đã vào bảng chưa. outside là tiền ngoài DV 098, Bank, chuyển chủ quyền. */
+interface HniBccsCheck {
+  fileTotal: number;
+  read: number;
+  outside: { slot: number; name: string; amt: number; groups: string; }[];
 }
 
 /** Báo cáo đã đọc xong, chờ ghi vào ngày. */
@@ -361,6 +368,7 @@ interface HniImportPayload {
   fileReportedTotal: number | null;
   hasBankInFile: boolean;
   sharedReportDraft: HniSharedDraft | null;
+  bccsCheck?: HniBccsCheck | null;
   hd098Lines: string[] | null;
   hd098FileName: string;
   approvedCards?: HniApprovedCard[];

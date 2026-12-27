@@ -119,10 +119,11 @@ export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
   try {
     if (!canStoreHd098()) return null;
     const res = buildHd098FromLines(lines);
-    if (!res.rows.length) return null;
     const m = ensureMonth();
     const d = m.days[day];
     if (!d) return null;
+    // Báo cáo mới không còn dòng nào có tiền thì hóa đơn của báo cáo cũ cũng hết đúng.
+    if (!res.rows.length) { d.hd098 = null; return null; }
     d.hd098 = sanitizeHd098Obj({ rows: res.rows, period: res.period, fileName, total: res.totalReport, uploadedAt: getCloudNowMs() });
     if (!(opts && opts.skipSave)) saveDB(`${getMonthKey()}/day/${day}`);
     return d.hd098;
@@ -132,8 +133,15 @@ export function saveHd098ForDayFromLines(day, lines, fileName, opts) {
   }
 }
 
-/** @param {HniHd098Row[]} rows @param {number} dayNum */
-export function downloadHd098Rows(rows, dayNum) {
+/** Tổng hóa đơn khác tổng DV 098 của báo cáo thì trả về câu báo, khớp thì "". @param {HniHd098Row[]} rows @param {number | null} total */
+function hd098MismatchText(rows, total) {
+  const sum = rows.reduce((s, g) => s + (Number(g.amt) || 0), 0);
+  return total == null || Math.round(total) === Math.round(sum) ? ""
+    : `⚠️ Tổng hóa đơn ${fmt(sum)} đ KHÁC tổng DV 098 (CTV/ĐL làm dịch vụ) của báo cáo ${fmt(total)} đ — hãy kiểm tra lại trước khi up!`;
+}
+
+/** @param {HniHd098Row[]} rows @param {number} dayNum @param {number | null} [total] */
+export function downloadHd098Rows(rows, dayNum, total = null) {
   if (!rows || !rows.length) return;
   const blob = buildHd098XlsxBlob(rows);
   const a = document.createElement("a");
@@ -143,7 +151,7 @@ export function downloadHd098Rows(rows, dayNum) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  showQuickToast(`📄 Đã tải Hóa đơn 098 ngày ${hd098DayTag(dayNum)} — sẵn sàng up lên hệ thống!`);
+  showQuickToast(hd098MismatchText(rows, total) || `📄 Đã tải Hóa đơn 098 ngày ${hd098DayTag(dayNum)} — sẵn sàng up lên hệ thống!`);
 }
 
 /** @param {number} dayNum */
@@ -151,7 +159,7 @@ export function downloadHd098ForDay(dayNum) {
   if (blockIfStaffCloudAccount("Tải Hóa đơn 098")) return;
   const h = getHd098Store(dayNum);
   if (!h) { openHd098Modal(dayNum); return; }
-  downloadHd098Rows(h.rows, dayNum);
+  downloadHd098Rows(h.rows, dayNum, h.total);
 }
 
 /** @param {number} dayNum */
@@ -165,10 +173,11 @@ export function openHd098Modal(dayNum) {
   if (ttlH) ttlH.textContent = `📄 Hóa đơn 098 — ngày ${hd098DayTag(hd098ModalDay)}`;
   const log = document.getElementById("hd098Log");
   if (log) {
-    log.style.color = h ? "#15803d" : "#b45309";
-    log.textContent = h
+    const bad = h ? hd098MismatchText(h.rows, h.total) : "";
+    log.style.color = h && !bad ? "#15803d" : "#b45309";
+    log.textContent = bad || (h
       ? `✅ Đã lấy tự động từ báo cáo BCCS2 đã nạp${h.fileName ? " (" + h.fileName + ")" : ""}${h.uploadedAt ? " lúc " + new Date(h.uploadedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : ""}.`
-      : "ℹ️ Ngày này chưa nạp báo cáo BCCS2. Kéo thả file BCCS2 vào khung trên để lập Hóa đơn 098.";
+      : "ℹ️ Ngày này chưa nạp báo cáo BCCS2. Kéo thả file BCCS2 vào khung trên để lập Hóa đơn 098.");
   }
   const dz = document.getElementById("hd098DropZone");
   if (dz) dz.classList.remove("is-dragover", "has-file");
@@ -232,17 +241,19 @@ export async function processHd098File(file) {
     const sum = res.rows.reduce((s, g) => s + g.amt, 0);
     const locked = isDayLocked(targetDay);
     let saved = false;
-    if (res.rows.length && canStoreHd098() && !locked) {
+    const dayTag = `${String(targetDay).padStart(2, "0")}/${targetMk.slice(5, 7)}/${targetMk.slice(0, 4)}`;
+    const otherDay = !!res.period && res.period !== dayTag;
+    if (res.rows.length && canStoreHd098() && !locked && !otherDay) {
       saved = !!saveHd098ForDayFromLines(targetDay, lines, file.name);
       if (saved) emitSignal("render");
     }
-    const savedTxt = saved ? ` • đã lưu vào ngày ${targetDay}` : (res.rows.length && canStoreHd098() && locked ? ` • 🔒 ngày ${targetDay} đang khóa (chỉ xem trước, chưa lưu)` : "");
+    const savedTxt = otherDay ? ` • ⚠️ báo cáo của kỳ ${res.period}, không phải ngày ${dayTag}: chỉ xem trước, chưa lưu` : saved ? ` • đã lưu vào ngày ${targetDay}` : (res.rows.length && canStoreHd098() && locked ? ` • 🔒 ngày ${targetDay} đang khóa (chỉ xem trước, chưa lưu)` : "");
     if (!res.rows.length) {
       if (log) { log.style.color = "#b91c1c"; log.textContent = "⚠️ Báo cáo không có dòng nào có tiền (Tiền có VAT) để lập hóa đơn."; }
-    } else if (res.totalReport != null && Math.round(res.totalReport) !== Math.round(sum)) {
-      if (log) { log.style.color = "#b45309"; log.textContent = `⚠️ Tổng hóa đơn ${fmt(sum)} đ KHÁC tổng DV 098 (CTV/ĐL làm dịch vụ) của báo cáo ${fmt(res.totalReport)} đ — hãy kiểm tra lại trước khi up!${savedTxt}`; }
+    } else if (hd098MismatchText(res.rows, res.totalReport)) {
+      if (log) { log.style.color = "#b45309"; log.textContent = hd098MismatchText(res.rows, res.totalReport) + savedTxt; }
     } else if (log) {
-      log.style.color = "#15803d";
+      log.style.color = otherDay ? "#b45309" : "#15803d";
       log.textContent = `✅ ${res.rows.length} dòng hóa đơn • Tổng ${fmt(sum)} đ` + (res.totalReport != null ? " — khớp tổng DV 098 của báo cáo ✓" : "") + savedTxt;
     }
   } catch (err) {
@@ -284,7 +295,7 @@ export function downloadHd098Excel() {
     showQuickToast("⚠️ Chưa có dữ liệu Hóa đơn 098 để tải xuống!");
     return;
   }
-  downloadHd098Rows(hd098State.rows, hd098ModalDay);
+  downloadHd098Rows(hd098State.rows, hd098ModalDay, hd098State.totalReport);
 }
 
 /** @param {DragEvent} e */

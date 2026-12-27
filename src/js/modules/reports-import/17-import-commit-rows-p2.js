@@ -34,6 +34,7 @@ import { closeUploadModal } from "./01-upload-parse-files.js";
 import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
 import { markDayUndoAfter, saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
 import { mergeCardPoolInto } from "./11-card-claims.js";
+import { bccsFileCheck } from "./16-bccs-parser.js";
 import { applySelectedExtraStaffToSums, commitBccsImportRows, handleDroppedDuplicateCardItems, remapCardClaimsToNewIds, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
 
 /**
@@ -179,6 +180,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
 
   if (type === "bccs") {
     const bankPreserved = payload.hasBankInFile === false;
+    const chk = bccsFileCheck(payload, isStaffMode ? appliedSlotIndices[0] : -1);
     const summaryLines = appliedSlotIndices
       .map(idx => ({ name: getDayStaffName(m, day, idx), dv: finalSums.dv098[idx], bk: bankPreserved ? Math.round(Number(d.vals.bank?.[idx]) || 0) : finalSums.bank[idx] }))
       .filter(x => x.dv !== 0 || x.bk !== 0)
@@ -191,7 +193,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     const ccqAlertSuffix = pendingRelevantCcq.length > 0
       ? `\n\n⚠️ PHÁT HIỆN ${pendingRelevantCcq.length} DÒNG "CHUYỂN CHỦ QUYỀN KHÔNG CẤP SIM" (${fmt(ccqTotal)} đ)!\n→ Hệ thống sẽ mở ngay hộp kiểm bên DV 098 để bạn chọn nhân viên cộng thêm.`
       : (relevantCcq.length > 0 ? `\n\nℹ️ ${relevantCcq.length} dòng "Chuyển chủ quyền không cấp SIM" giữ nguyên trạng thái đã chọn trước đó.` : "");
-    uiAlert(testPrefix + `Nạp BCCS2 thành công vào Ngày ${day}:\n\n` + (summaryLines.length ? summaryLines.join("\n") : "(Không có dòng CTV/BankPlus phát sinh)") + ccqAlertSuffix + staffScopeNote);
+    uiAlert(testPrefix + `Nạp BCCS2 thành công vào Ngày ${day}:\n\n` + (summaryLines.length ? summaryLines.join("\n") : "(Không có dòng CTV/BankPlus phát sinh)") + (chk ? "\n\n" + chk.text : "") + ccqAlertSuffix + staffScopeNote);
   } else if (type === "erp") {
     const erpLines = appliedSlotIndices
       .map(idx => ({ name: getDayStaffName(m, day, idx), amt: finalSums.erp[idx] }))
