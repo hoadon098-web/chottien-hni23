@@ -12,6 +12,7 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { getStaffFullDisplayName } from "../pure/staff-full-name.js";
 import { flushActiveInputBeforeAction } from "../core/active-input.js";
+import { getPendingCardClaimState } from "../pure/card-claims.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { UNSAFE_OBJ_KEYS } from "../pure/app-constants.js";
 import { createEmptyDay, hasOwn, safeDayForMeaningfulCheck } from "../pure/data-sanitize.js";
@@ -156,6 +157,15 @@ export function onClearStaffDayChange() {
   renderClearDataPreview();
 }
 
+/** V29.0: khoản lên hộ đang chờ duyệt giữa người bị xóa và người khác cũng mất theo, tiền của người kia đổi nên phải báo trước.
+ * @param {(HniDay | null | undefined)[]} days @param {number} sIdx @param {(slot: number) => string} nameOf */
+function pendingClaimNote(days, sIdx, nameOf) {
+  const claims = days.flatMap(d => (d ? getPendingCardClaimState(d).list : [])).filter(c => c.slot === sIdx || c.from === sIdx);
+  if (!claims.length) return "";
+  const others = [...new Set(claims.map(c => (c.slot === sIdx ? c.from : c.slot)).filter(i => i >= 0))].map(nameOf).join(", ");
+  return `<div class="u-mt-4px">• Có <strong>${claims.length}</strong> khoản thẻ lên hộ đang chờ duyệt sẽ bị hủy theo${others ? `, số phải nộp của <strong>${escXml(others)}</strong> sẽ đổi` : ""}.</div>`;
+}
+
 export function renderClearDataPreview() {
   const m = ensureMonth();
   const box = document.getElementById("clearDataPreviewBox");
@@ -206,6 +216,7 @@ export function renderClearDataPreview() {
           <div>• Ghi chú riêng NV: <strong>${hasNote ? "Có (sẽ xóa)" : "Không"}</strong></div>
         </div>
         ${ccqCnt > 0 ? `<div class="u-mt-4px">• Có <strong>${ccqCnt}</strong> khoản CCQ không cấp SIM đã gán cho ${escXml(stName)} → sẽ tự trả về trạng thái <strong>Chưa chọn NV</strong> để gán lại nếu cần.</div>` : ""}
+        ${pendingClaimNote([d], sIdx, i => getDayStaffName(m, dayNum, i))}
       `);
       btn.disabled = false;
       btn.textContent = `🗑️ Xóa dữ liệu [${stName}] — Ngày ${dayNum}`;
@@ -235,6 +246,7 @@ export function renderClearDataPreview() {
         <div><strong>⚠️ Sẽ xóa dữ liệu của [${escXml(stName)}] trên ${unlockDays.length} ngày chưa khóa trong Tháng ${String(currentMonth).padStart(2, "0")}/${currentYear}:</strong></div>
         <div class="u-mt-5px">• Các ngày sẽ xóa: <strong>Ngày ${unlockDays.join(", ")}</strong></div>
         <div>• Tổng tiền nộp Mục II sẽ xóa: <strong>${fmt(totalNopMonth)} đ</strong> (cùng toàn bộ cột Bảng I, khoản Thẻ &amp; ghi chú riêng của ${escXml(stName)})</div>
+        ${pendingClaimNote(unlockDays.map(di => m.days[di]), sIdx, i => m.staff[i]?.name || ("NV" + (i + 1)))}
         ${lockedDays.length ? `<div class="u-mt-4px_c-92400e">🔒 Tự động giữ nguyên <strong>${lockedDays.length} ngày đã khóa sổ</strong> (Ngày ${lockedDays.join(", ")}).</div>` : ""}
       `);
       btn.disabled = false;

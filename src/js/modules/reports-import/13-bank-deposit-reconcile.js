@@ -1,5 +1,4 @@
 // @chunk reports
-import { getCloudNowMs } from "../core/cloud-clock.js";
 import { getInheritedTemplateForNewMonth } from "../core/01-core-dialogs-state-p2.js";
 import { calcDay, ensureMonth, getDayMeta } from "../core/02-month-day-calc.js";
 import { swallow } from "../core/diag.js";
@@ -8,7 +7,6 @@ import { getDebtMergeCarriedMap } from "../core/merge-split.js";
 import { findNextMonthMerge } from "../core/prev-month-cash.js";
 import { BANK_FIXED_HOLIDAYS } from "../pure/app-constants.js";
 import { hasOwn, sanitizeBankDeps } from "../pure/data-sanitize.js";
-import { vnDateParts } from "../pure/format-vn.js";
 import { stripAccentsVN } from "../pure/report-text.js";
 import { isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-bank-text.js";
 import { currentMonth, currentYear, db } from "../state/core.js";
@@ -103,7 +101,16 @@ export function mergeBankDepsForMonth(existing, files, year, month) {
   const items = base.items.slice();
   const keys = new Set(items.map(bankDepItemKey));
   const cov = { ...base.cov };
+  /** @type {Record<string, Array<[number, number]>>} */
+  const rng = { bm: [...(base.rng?.bm || [])], dv: [...(base.rng?.dv || [])] };
   const nextM = month === 12 ? 1 : month + 1, nextY = month === 12 ? year + 1 : year;
+  const dim = new Date(year, month, 0).getDate();
+  /** Số ngày tính từ đầu tháng đang đối chiếu (0 = trước tháng, > số ngày tháng = tháng sau). @param {{ d: number; mo: number; y: number }} p */
+  const absDay = p => {
+    if (p.y === year && p.mo === month) return p.d;
+    if (p.y < year || (p.y === year && p.mo < month)) return 0;
+    return Math.min(62, p.y === nextY && p.mo === nextM ? dim + p.d : dim + 31);
+  };
   let added = 0, skipped = 0;
   (files || []).forEach(f => {
     const a = f.account === "bm" ? "bm" : "dv";
@@ -121,19 +128,14 @@ export function mergeBankDepsForMonth(existing, files, year, month) {
       if (keys.has(k)) return;
       keys.add(k); items.push(clean.items[0]); added++;
     });
-    // Sao kê phủ tới ngày nào (để biết giấy nộp nào đã quá hạn mà chưa thấy tiền vào)
+    // Sao kê phủ từ ngày nào tới ngày nào (để biết giấy nộp nào đã quá hạn mà chưa thấy tiền vào)
     if (f.toP) {
-      let c = 0;
-      if (f.toP.y === year && f.toP.mo === month) c = f.toP.d;
-      else if ((f.toP.y > year) || (f.toP.y === year && f.toP.mo > month)) {
-        const dim = new Date(year, month, 0).getDate();
-        c = (f.toP.y === nextY && f.toP.mo === nextM) ? dim + f.toP.d : dim + 31;
-      }
-      if (c > 0) cov[a] = Math.min(62, Math.max(cov[a] || 0, c));
+      const to = absDay(f.toP), from = f.fromP ? Math.max(1, absDay(f.fromP)) : 1;
+      if (to >= from) { rng[a].push([from, to]); cov[a] = Math.max(cov[a] || 0, to); }
     }
   });
   const fileNames = (base.files || []).concat((files || []).map(f => f.fileName || "").filter(Boolean));
-  const out = sanitizeBankDeps({ items, cov, files: Array.from(new Set(fileNames)), at: Date.now() });
+  const out = sanitizeBankDeps({ items, cov, rng, files: Array.from(new Set(fileNames)), at: Date.now() });
   const truncated = Math.max(0, items.length - ((out && out.items) ? out.items.length : 0));
   return { bankDeps: out, added, skipped, truncated };
 }
@@ -230,11 +232,10 @@ export function buildBankDepositSlips(calcFn, metaFn, year, month) {
 }
 
 // Đối chiếu thuần (không đụng DOM) -> rows theo từng giấy nộp, khoản tiền vào chưa khớp, CRM theo ngày.
-/** @param {HniBankSlip[]} slips @param {HniBankDeps | null} bankDeps @param {{ daysInMonth?: number; todayAbs?: number }} opts */
+/** @param {HniBankSlip[]} slips @param {HniBankDeps | null} bankDeps @param {{ daysInMonth?: number }} opts */
 export function reconcileBankDeposits(slips, bankDeps, opts) {
   const o = opts || {};
   const dim = Number(o.daysInMonth) || 31;
-  const todayAbs = Number(o.todayAbs) || 0;
   /** @type {HniBankDeps} */
   const bd = sanitizeBankDeps(bankDeps) || { items: [], cov: {} };
   const deps = bd.items.map((it, i) => ({ ...it, idx: i, abs: it.n ? dim + it.d : it.d, used: false }));
@@ -252,13 +253,14 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
     /** @param {HniBankSlip} s @param {number} prevDay @param {boolean} isLast */
     const crmFor = (s, prevDay, isLast) => crm.filter(x => x.a === acc && !x.used && x.abs > prevDay
       && (x.abs <= s.day || (isLast && x.n && x.abs <= s.exp)));
-    // B1: khớp đúng số tiền, ưu tiên đúng ngày nộp dự kiến
-    ss.forEach(s => {
-      const cands = pool.filter(x => !x.used && inWin(s, x) && x.amt === s.amt);
-      if (!cands.length) return;
-      const pick = cands.find(x => x.abs === s.exp) || cands[0];
+    // B1: khớp đúng số tiền. V29.0: xét hết các giấy nộp có tiền vào ĐÚNG ngày dự kiến trước, rồi mới tới giấy nộp trễ;
+    // nếu không, giấy nộp bị thiếu tiền sẽ lấy mất khoản cùng số tiền của ngày sau và app báo thiếu nhầm ngày.
+    [true, false].forEach(onTime => ss.forEach(s => {
+      if (s.st) return;
+      const pick = pool.find(x => !x.used && inWin(s, x) && x.amt === s.amt && (!onTime || x.abs === s.exp));
+      if (!pick) return;
       pick.used = true; s.deps = [pick]; s.st = "ok";
-    });
+    }));
     // B2: 1 lần nộp cho 2–4 giấy nộp liên tiếp chưa khớp (VD in phiếu riêng từng ngày nhưng nộp chung)
     for (let i = 0; i < ss.length; i++) {
       if (ss[i].st) continue;
@@ -300,10 +302,9 @@ export function reconcileBankDeposits(slips, bankDeps, opts) {
         pick.used = true; s.deps = [pick]; s.st = "diff";
         return;
       }
-      const covTo = Number(bd.cov && bd.cov[acc]) || 0;
-      const hasAcc = covTo > 0 || pool.length > 0;
-      if (!hasAcc) s.st = "nodata";
-      else if (covTo >= s.exp || (todayAbs && todayAbs > s.exp + 1 && covTo >= todayAbs - 1)) s.st = "missing";
+      const seen = bd.rng?.[acc] || [];
+      if (!seen.length && !pool.length) s.st = "nodata";
+      else if (seen.some(([f, t]) => s.exp >= f && s.exp <= t)) s.st = "missing";
       else s.st = "pending";
     });
     ss.forEach(s => {
@@ -344,11 +345,7 @@ export function computeBankReconcileForCurrentMonth() {
   const m = ensureMonth();
   const dim = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
   const slips = buildBankDepositSlips(calcDay, getDayMeta, currentYear, currentMonth);
-  const vn = vnDateParts(getCloudNowMs());
-  let todayAbs = 0;
-  if (vn.year === currentYear && vn.month === currentMonth) todayAbs = vn.day;
-  else if (currentYear < vn.year || (currentYear === vn.year && currentMonth < vn.month)) todayAbs = dim + 31;
-  return reconcileBankDeposits(slips, m.bankDeps, { daysInMonth: dim, todayAbs });
+  return reconcileBankDeposits(slips, m.bankDeps, { daysInMonth: dim });
 }
 
 // ---------- Giao diện ----------

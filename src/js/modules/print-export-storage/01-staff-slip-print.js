@@ -108,6 +108,14 @@ export function getStaffSlipCkLines(d, staffIdx) {
   }));
 }
 
+/** V29.0: người làm thay chưa ghi mã ERP riêng thì để trống, không in mã của người cũ. @param {HniDay} d @param {HniStaff} st @param {number} staffIdx */
+function slipErpCode(d, st, staffIdx) {
+  const ov = st.isDayTemp ? d.dayStaffOverrides?.[String(staffIdx)] : null;
+  if (ov && !ov.erpCode && !(Array.isArray(ov.erpHashes) && ov.erpHashes.length)) return "";
+  if (!isStaffCloudAccount()) return st.erpCode || "";
+  return st.erpCode || (Array.isArray(st.erpHashes) && st.erpHashes.length) ? "••••••" : "";
+}
+
 /** @param {number} dayNum @param {number} staffIdx */
 export function buildStaffSlipData(dayNum, staffIdx) {
   const m = ensureMonth();
@@ -197,7 +205,7 @@ export function buildStaffSlipData(dayNum, staffIdx) {
     dowText: c.meta.dowText,
     staffName: st.name || "",
     fullName,
-    erpCode: isStaffCloudAccount() ? ((st.erpCode || (Array.isArray(st.erpHashes) && st.erpHashes.length)) ? "••••••" : "") : (st.erpCode || ""),
+    erpCode: slipErpCode(d, st, staffIdx),
     shiftLabel,
     managerName,
     slipNote,
