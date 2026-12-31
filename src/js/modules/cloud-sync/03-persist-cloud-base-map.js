@@ -15,6 +15,7 @@ import { sha256Hex } from "../pure/password-hash.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { cloudAppCheckActivatedKey, cloudBaseMapLoadedOnce, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudLastSyncedMap, cloudPersistedEqDbKeys, fbActiveConfigKey, fbApp, fbAuthUnsubscribe, setCloudAppCheckActivatedKey, setCloudLastSyncedMap, setFbActiveConfigKey, setFbApp, setFbAuth, setFbAuthUnsubscribe, setFbDb, needApp } from "../state/cloud-sync.js";
 import { cloudUser } from "../state/session.js";
+import { otherTabActive } from "../state/pwa-boot.js";
 import { db } from "../state/core.js";
 import { activateAppCheckOnInstance, buildCloudSecurityPayloadObj, ensureFirebaseSDKLoaded } from "./02-firebase-sdk-session.js";
 import { getCloudConflictBackups, loadPersistedCloudBaseMap, pruneCloudBaseMap, trackDirtyMetaOnSave } from "./03-conflict-backup.js";
@@ -96,6 +97,7 @@ export function materializeCloudBaseForDirty(dirtyHint) {
 }
 
 export function persistCloudBaseMap() {
+  if (otherTabActive) return; // V30.2: tab đã nhường không ghi số xuống máy nên cũng không được ghi mốc, nếu không mốc và số lệch nhau
   pruneCloudBaseMap();
   const isStaff = isRealStaffAccount();
   /** @type {Record<string, unknown>} */

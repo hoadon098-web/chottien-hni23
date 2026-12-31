@@ -16,7 +16,7 @@ function openMonth(role = "region") {
   kit.reset({ year: 2026, month: 12, day: 12 });
   kit.login(role);
   ev(`{ const m = ensureMonth(); m.days = {}; m.holidays = []; m.conflicts = []; m.defaultSatSubmit = "Có"; m.mergeFrom = null; m.mergeTo = null; m.mergeSplitBM = null; m.mergeSplitDV = null; m.prevERP = 0; m.prevDV = 0; ensureMonth();
-    cloudLastSyncedMap = {}; cloudRemoteDayStaffCache = {}; cloudRemoteDaySharedCache = {}; cloudPendingDirtyKeys.clear(); }`);
+    cloudLastSyncedMap = {}; cloudRemoteDayStaffCache = {}; cloudRemoteDaySharedCache = {}; cloudPendingDirtyKeys.clear(); cloudForceOverwriteKeys.clear(); cloudMergeHolds.clear(); }`);
 }
 let r0; // lượt tải đang chạy
 /** Chạy trong app: D(f) = 1 ngày dạng Cloud, N(o, ts) = 1 nút Cloud do máy khác ghi. */
