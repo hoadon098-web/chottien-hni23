@@ -139,8 +139,11 @@ export function computeStaffSlotHistory(m, idx) {
 export function findLatestStaffSwap(m, idxN) {
   if (!m || !m.days || !Array.isArray(m.staff) || !m.staff[idxN]) return null;
   const curName = normalizeStr(m.staff[idxN].name || "");
+  // V30.3: người hiện tại đã làm từ ngày nào thì người ghi riêng ở các ngày SAU đó chỉ là người tạm, không phải lần đổi.
+  let firstCur = 1;
+  while (firstCur <= 31 && (!hasStaffDayData(firstCur, idxN) || normalizeStr(getEffectiveStaffForDay(m, firstCur, idxN).name) !== curName)) firstCur++;
   let lastDay = 0, snap = null;
-  for (let dN = 31; dN >= 1; dN--) {
+  for (let dN = Math.min(31, firstCur); dN >= 1; dN--) {
     const d = hasOwn(m.days, String(dN)) ? m.days[dN] : null;
     const ov = d && d.dayStaffOverrides && typeof d.dayStaffOverrides === "object" ? d.dayStaffOverrides[String(idxN)] : null;
     if (ov && typeof ov === "object" && String(ov.name || "").trim() && normalizeStr(ov.name) !== curName) { lastDay = dN; snap = ov; break; }
@@ -351,7 +354,7 @@ export async function updStaffCfg(idx, field, val) {
   if (!Array.isArray(m.staff) || !m.staff[idxN] || typeof m.staff[idxN] !== "object") return;
   const cleanVal = cleanTextCap(String(val ?? "").trim(), maxLens[field]);
   /** @type {Record<string, any>} */
-  const slotCfg = m.staff[idxN];
+  let slotCfg = m.staff[idxN];
   if (slotCfg[field] === cleanVal) return;
   if (field === "erpCode" && cleanVal) {
     const conflictMsg = findStaffErpConflict(m, idxN, cleanVal);
@@ -374,6 +377,7 @@ export async function updStaffCfg(idx, field, val) {
       if (!canEditStaffCfgNow()) return;
       m = ensureMonth();
       if (!Array.isArray(m.staff) || !m.staff[idxN] || typeof m.staff[idxN] !== "object") return;
+      slotCfg = m.staff[idxN]; // V30.3: Cloud có thể vừa thay cả danh sách lúc hộp hỏi đang mở
       if (isSwap) {
         const vn = vnDateParts(getCloudNowMs());
         const tabDay = (typeof currentTab === "string" && /^day-\d+$/.test(currentTab)) ? Number(currentTab.slice(4)) : 0;
