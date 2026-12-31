@@ -9,7 +9,7 @@ import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { isSameSliceExceptCcqList, mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
 import { applyStaffSlotOverlayToDay, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
+import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudMonthDaySlotRef, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
 import { clearStaffPendingSlots } from "../core/staff-pending.js";
@@ -19,6 +19,7 @@ import { noteStaffSlotCommitted } from "./12-conflict-history.js";
 import { buildStaffSlotCkDvOpt, fetchFreshStaffSlotProjection, pushStaffSharedSliceToCloud } from "./13-push-staff.js";
 import { noteStaffSlotVersion, replaceLiveStaffSlot } from "./13b-staff-slot-catchup.js";
 import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
+import { isDayRemovalQueued } from "./09b-remote-queue.js";
 
 // Bước 3b (TK Nhân viên): đẩy 1 ngày = phần chung dayShared + từng cột NV mình được ghi (dayStaff/<ngày>/<cột>).
 // Cloud từ chối (khóa sổ / quá hạn / sai cột) -> lưu bản xung đột và gửi vào "📨 Số gửi sau khóa sổ" cho Quản lý.
@@ -211,8 +212,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       // M2-C3/C4: ngày đã có trên Cloud (lượt thử trước còn thấy nhánh NV, hoặc có bản chiếu daySlots), nay nhánh biến mất VÀ Quản lý đã XÓA cả ngày
       // (dayPublic bị xóa, đang xếp hàng chờ áp dụng) -> không tạo lại nhánh NV trên ngày đã xóa;
       // số liệu cục bộ được giữ trong bản sao xung đột khi áp dụng lệnh xóa.
-      const qRemoved = cloudQueuedRemoteNodes[`${item.mk}/day/${item.dk}`];
-      if ((txSawRemoteSlot || fallbackSlotProjObj) && qRemoved && (qRemoved.kind === "dayPubRemoved" || qRemoved.kind === "dayRemoved")) {
+      if ((txSawRemoteSlot || fallbackSlotProjObj) && isDayRemovalQueued(item.mk, item.dk)) {
         txNoChangeNeeded = true;
         return;
       }

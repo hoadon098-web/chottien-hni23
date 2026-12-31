@@ -8,7 +8,7 @@ import { isValidDayKey } from "../pure/data-sanitize.js";
 import { buildMonthClearUpdates, dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { clearAllowPayloadMatchSelfDeletes, clearPendingDirtyMetaMonth, recordSelfDeletedDayNode } from "./01-cloud-config-core.js";
@@ -17,7 +17,7 @@ import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js
 import { clearCloudDayCaches, deleteRecentlyResetMetaBase, setRecentlyResetMetaBase } from "./01-has-month-custom-meta.js";
 import { buildCloudDayNode } from "./03-conflict-backup.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
-import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
+import { forgetCloud, forgetCloudPrefix, rememberCloud } from "../state/cloud-known.js";
 
 // Bước 0b: chia việc của lượt đẩy. Mục ghi đè cứng (làm lại tháng, khôi phục, xóa trắng ngày) gom vào 1 lệnh update
 // (pushCtx.batch*); còn lại trả về để ghi từng mục bằng transaction có gộp 3 chiều.
@@ -264,8 +264,8 @@ export async function finalizePendingPrunedMonths(pushCtx, storeId, staffOnlyWri
     });
     forgetCloud("dayStaff", [pmk]);
     forgetCloud("dayShared", [pmk]);
-    Object.keys(cloudLastSharedSyncedMap).forEach(k => { if (k.startsWith(`${pmk}/dayShared/`)) forgetCloud("sharedSent", [k]); });
-    Object.keys(cloudLastSlotSyncedMap).forEach(k => { if (k.startsWith(`${pmk}/dayStaff/`)) forgetCloud("slotSent", [k]); });
+    forgetCloudPrefix("sharedSent", `${pmk}/dayShared/`);
+    forgetCloudPrefix("slotSent", `${pmk}/dayStaff/`);
     let canClearPrune = !(pushCtx.uncommittedPruneMonths && pushCtx.uncommittedPruneMonths.has(pmk));
     if (db && db[pmk] && typeof db[pmk] === "object") {
       if (!(Number(db[pmk].prunedAt) > 0)) {

@@ -60,7 +60,7 @@ const PUBLIC_STATE_SETTERS = new Set([
   // V24.3: cloud-sync/ báo Cloud từ chối đọc về cho session/ (V25.5: phần đăng nhập đã nằm hẳn trong session/)
   "setCloudReadDenied",
   // V29.5: core/ và sao lưu tháng vốn đã ghi thẳng vào sổ nhớ bản Cloud, nay ghi qua cửa state/cloud-known.js (luật Q)
-  "rememberCloud", "forgetCloud"
+  "rememberCloud", "forgetCloud", "forgetCloudPrefix"
 ]);
 const MAX_FN_LINES = 200;
 const MUTATING_METHODS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"]);
@@ -474,18 +474,19 @@ for (const { rel, ast } of modules) {
 
 // ---- Q. Bảng "máy này biết gì về Cloud" chỉ có một cửa ghi (đọc thì tự do) ----
 {
-  const DOOR = "modules/state/cloud-known.js";
+  const DOOR = "modules/state/cloud-known.js", QUEUE_DOOR = "modules/cloud-sync/09b-remote-queue.js";
   const KNOWN = new Set(["cloudLastSyncedMap", "cloudLastDayCommittedTsMap", "cloudLastSlotSyncedMap", "cloudLastSlotCommittedTsMap", "cloudLastSharedSyncedMap",
     "cloudRemoteDayStaffCache", "cloudRemoteDaySharedCache", "cloudRemoteDayPublicCache", "cloudRemoteDaySlotProjCache"]);
-  if (!modules.some(m => m.rel === DOOR)) errors.push(`[Q] không thấy ${DOOR} — đổi tên file thì sửa luật Q`);
+  for (const f of [DOOR, QUEUE_DOOR]) if (!modules.some(m => m.rel === f)) errors.push(`[Q] không thấy ${f} — đổi tên file thì sửa luật Q`);
   for (const { rel, ast } of modules) {
-    if (rel === DOOR) continue;
+    if (rel === DOOR || rel === QUEUE_DOOR) continue;
     estraverse.traverse(ast, { enter(n) {
       let t = n.type === "AssignmentExpression" ? n.left : (n.type === "UpdateExpression" || (n.type === "UnaryExpression" && n.operator === "delete")) ? n.argument : null;
       if (t && t.type === "ChainExpression") t = t.expression;
       if (!t || t.type !== "MemberExpression") return;
       while (t.type === "MemberExpression") t = t.object;
       if (t.type === "Identifier" && KNOWN.has(t.name)) errors.push(`[Q] ${rel}:${n.loc.start.line} ghi thẳng ${t.name}[...] — dùng rememberCloud / forgetCloud trong ${DOOR}`);
+      if (t.type === "Identifier" && t.name === "cloudQueuedRemoteNodes") errors.push(`[Q] ${rel}:${n.loc.start.line} ghi thẳng hàng chờ — dùng queueIfPushing(...) trong ${QUEUE_DOOR}`);
     } });
   }
 }

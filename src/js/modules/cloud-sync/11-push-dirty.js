@@ -10,7 +10,7 @@ import { hasMeaningfulData, hasSingleDayMeaningfulData } from "../pure/day-has-d
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { applyStaffSlotOverlayToDay, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
-import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudQueuedRemoteNodes, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
+import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { otherTabActive } from "../state/pwa-boot.js";
@@ -25,7 +25,8 @@ import { scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh
 import { syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
 import { finalizePendingPrunedMonths, planCloudPushBatch, pushBatchUpdatesToCloud, pushManagerMetaItemToCloud } from "./11b-push-batch.js";
 import { pushStaffDayItemToCloud } from "./13-push-staff-p2.js";
-import { applyQueuedRemoteNodesAfterPush } from "./13-push-staff.js";
+import { isStaffSharedQueued } from "./09b-remote-queue.js";
+import { applyQueuedRemoteNodesAfterPush } from "./09c-apply-queued.js";
 import { pushManagerDayItemToCloud } from "./14-push-manager-day-boot-p2.js";
 import { cloudChipHtml, updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 import { isCloudBlockedByStoreSwitch, isStoreSwitching } from "../core/app-globals.js";
@@ -53,10 +54,7 @@ export function scheduleCloudDirtySync() {
 // V25.5: báo cáo NV vừa nạp, đang xếp hàng chờ gộp -> chưa ghi đè dayShared, lượt đẩy sau (đã gộp) mới ghi.
 /** @param {string} mk @param {string[]} dks */
 function daysWithQueuedStaffShared(mk, dks) {
-  return dks.filter(dk => {
-    const q = cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`];
-    return !!(q && q.val && !q.val.byManager);
-  });
+  return dks.filter(dk => isStaffSharedQueued(mk, dk));
 }
 
 // V25.5: bản ngày trước khi QL sửa; bản NV tới trong lúc đang đẩy được gộp với bản này để không mất số của bên nào.

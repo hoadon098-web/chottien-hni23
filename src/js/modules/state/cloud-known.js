@@ -37,3 +37,9 @@ export function forgetCloud(table, path) {
   for (const k of path.slice(0, -1)) o = /** @type {Record<string, unknown> | undefined} */ (o?.[k]);
   if (o) delete o[path[path.length - 1]];
 }
+
+/** Quên mọi mục có khóa bắt đầu bằng prefix (dùng cho các bảng một tầng: base, slotSent, slotTs, sharedSent). @param {CloudTable} table @param {string} prefix @returns {void} */
+export function forgetCloudPrefix(table, prefix) {
+  const t = TABLES[table]();
+  Object.keys(t).forEach((k) => { if (k.startsWith(prefix)) delete t[k]; });
+}

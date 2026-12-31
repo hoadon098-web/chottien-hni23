@@ -5,13 +5,14 @@ import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { cloudApplyingRemote, cloudConnRef, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudSelfDeletedDayNodes, cloudServerTimeOffsetRef, cloudVersionRef, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudApplyingRemote, setCloudConnRef, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudQueuedRemoteNodes, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudVersionRef, cloudLoadedMonths, cloudMergeHolds } from "../state/cloud-sync.js";
+import { cloudApplyingRemote, cloudConnRef, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSyncedMap, cloudMonthDaySharedRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudSelfDeletedDayNodes, cloudServerTimeOffsetRef, cloudVersionRef, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudApplyingRemote, setCloudConnRef, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudVersionRef, cloudLoadedMonths, cloudMergeHolds } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { clearPendingDirtyMetaMonth } from "./01-cloud-config-core.js";
 import { deleteRecentlyResetMetaBase } from "./01-has-month-custom-meta.js";
 import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
 import { rememberCloud } from "../state/cloud-known.js";
+import { clearQueuedRemote } from "./09b-remote-queue.js";
 
 // chạy fn trong lúc bật cờ "đang áp dữ liệu từ Cloud" (không đánh dấu bẩn / không đẩy ngược), luôn tắt cờ khi xong.
 /**
@@ -52,7 +53,7 @@ export function detachCloudListeners() {
   cloudInFlightKeys.clear();
   cloudHydratedFlushPending.clear();
   cloudSelfDeletedDayNodes.clear();
-  setCloudQueuedRemoteNodes({});
+  clearQueuedRemote();
   cloudLoadedMonths.clear();
   cloudMergeHolds.clear();
 }

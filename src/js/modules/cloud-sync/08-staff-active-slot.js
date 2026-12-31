@@ -9,7 +9,7 @@ import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudStaffExtraRefs, cloudSyncTimer, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq, needDb } from "../state/cloud-sync.js";
+import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudRemoteDayPublicCache, cloudStaffExtraRefs, cloudSyncTimer, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
@@ -19,6 +19,7 @@ import { applyRemoteDaySlotProjectionNode } from "./07-staff-projections.js";
 import { collectStaffHydrationDayKeys, detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 import { forgetCloud } from "../state/cloud-known.js";
+import { queueIfPushing } from "./09b-remote-queue.js";
 
 // Tải đầy đủ cột NV s của tháng mk từ Cloud (daySlots/$s + dayStaff của các ngày liên quan) rồi áp vào máy.
 // Trả { anyChanged } khi tải xong; null khi bị hủy giữa chừng (đổi cột/tháng), quá giờ hoặc lỗi — khi đó đánh dấu cần tải lại.
@@ -166,10 +167,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[`${mk}/daySlots/${s}/${dk}`] = { kind: "daySlot", mk, dk, slot: s, val };
-      return;
-    }
+    if (queueIfPushing({ kind: "daySlot", mk, dk, slot: s, val })) return;
     let res = { changed: false, needsPushBack: false };
     setCloudApplyingRemote(true);
     try { res = applyRemoteDaySlotProjectionNode(mk, dk, s, val); }
@@ -193,10 +191,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
-    if (cloudInFlightKeys.has(`${mk}/day/${dk}`)) {
-      cloudQueuedRemoteNodes[`${mk}/daySlots/${s}/${dk}`] = { kind: "daySlotRemoved", mk, dk, slot: s };
-      return;
-    }
+    if (queueIfPushing({ kind: "daySlotRemoved", mk, dk, slot: s })) return;
     forgetCloud("daySlots", [mk, dk, s]);
   };
   const monthDaySlotRef = needDb().ref(`stores/${storeId}/months/${mk}/daySlots/${s}`);
@@ -220,18 +215,12 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
       if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
       const dKey = `${mk}/day/${dk}`;
       if (!val) {
-        if (cloudInFlightKeys.has(dKey)) {
-          cloudQueuedRemoteNodes[`${mk}/dayStaff/${dk}/${s}`] = { kind: "dayStaffSlotRemoved", mk, dk, slot: s };
-          return;
-        }
+        if (queueIfPushing({ kind: "dayStaffSlotRemoved", mk, dk, slot: s })) return;
         forgetAbsorbedStaffSlot(mk, String(dk), s);
         return;
       }
       if (typeof val.payload !== "string" || val.clientId === CLOUD_CLIENT_ID) return;
-      if (cloudInFlightKeys.has(dKey)) {
-        cloudQueuedRemoteNodes[`${mk}/dayStaff/${dk}/${s}`] = { kind: "dayStaff", mk, dk, isPartial: true, val: { [String(s)]: val } };
-        return;
-      }
+      if (queueIfPushing({ kind: "dayStaff", mk, dk, slot: s, isPartial: true, val: { [String(s)]: val } })) return;
       let res = { changed: false, needsPushBack: false };
       setCloudApplyingRemote(true);
       try { res = applyRemoteDayStaffGroup(mk, dk, { [String(s)]: val }, true); }

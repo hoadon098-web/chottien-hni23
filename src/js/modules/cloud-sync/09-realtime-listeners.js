@@ -12,7 +12,7 @@ import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnected, cloudConnRef, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnected, setCloudConnRef, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef, needDb } from "../state/cloud-sync.js";
+import { cloudActiveListenIsStaff, cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudConnected, cloudConnRef, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, cloudMonthDaySharedRef, cloudMonthDaySlotRef, cloudMonthDaysRef, cloudMonthDayStaffRef, cloudMonthMetaRef, cloudNextRetryAt, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudRetryInterval, cloudSecurityPublicRef, cloudSecurityRef, cloudServerTimeOffsetRef, cloudStaffSlotNeedsHydration, cloudSyncTimer, cloudVersionRef, fbDb, setCloudActiveListenIsStaff, setCloudActiveListenMonth, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudConnected, setCloudConnRef, setCloudLastSyncTimeStr, setCloudMonthDaySharedRef, setCloudMonthDaysRef, setCloudMonthDayStaffRef, setCloudMonthMetaRef, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteVersionNotice, setCloudRetryBackoffMs, setCloudRetryInterval, setCloudSecurityPublicRef, setCloudSecurityRef, setCloudServerTimeOffsetMs, setCloudServerTimeOffsetRef, setCloudStaffSlotNeedsHydration, setCloudSyncTimer, setCloudVersionRef, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { clearAllowPayloadMatchSelfDeletes, isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
@@ -29,6 +29,7 @@ import { hasRetryablePendingPruneMonths } from "./11b-push-batch.js";
 import { applyRemoteDayRemoval, handleRemoteMetaRemoved } from "./13-push-staff.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 import { forgetCloud } from "../state/cloud-known.js";
+import { queueIfPushing } from "./09b-remote-queue.js";
 
 // Gắn các bộ nghe realtime của Firebase cho tháng đang xem.
 // Thứ tự: (A) bộ nghe kết nối/bảo mật/phiên bản/vòng thử lại (gắn 1 lần cho cả phiên),
@@ -244,10 +245,7 @@ export function handleCloudDaySharedRemoved(mk, snap) {
   const dk = snap.key;
   if (!isValidDayKey(dk)) return;
   if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
-  if (cloudInFlightKeys.has(`${mk}/day/${dk}`)) {
-    cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`] = { kind: "daySharedRemoved", mk, dk };
-    return;
-  }
+  if (queueIfPushing({ kind: "daySharedRemoved", mk: String(mk), dk })) return;
   forgetAbsorbedShared(String(mk), String(dk));
 }
 
@@ -281,10 +279,7 @@ export function attachStaffMonthListeners(storeId, mk) {
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[dKey] = { kind: "dayPublic", mk, dk, val };
-      return;
-    }
+    if (queueIfPushing({ kind: "dayPublic", mk, dk, val })) return;
     let res = { changed: false, needsPushBack: false };
     setCloudApplyingRemote(true);
     try { res = applyRemoteDayPublicNode(mk, dk, val); }
@@ -297,10 +292,7 @@ export function attachStaffMonthListeners(storeId, mk) {
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[dKey] = { kind: "dayPubRemoved", mk, dk };
-      return;
-    }
+    if (queueIfPushing({ kind: "dayPubRemoved", mk, dk })) return;
     if (applyRemoteDayRemoval(mk, dk)) {
       commitCloudRemotePatch(true, false, `Xóa Ngày ${dk}/${mk.slice(5)}`, null);
     }
@@ -318,10 +310,7 @@ export function attachStaffMonthListeners(storeId, mk) {
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`] = { kind: "dayShared", mk, dk, val };
-      return;
-    }
+    if (queueIfPushing({ kind: "dayShared", mk, dk, val })) return;
     let res = { changed: false, needsPushBack: false };
     setCloudApplyingRemote(true);
     try { res = applyRemoteDaySharedNode(mk, dk, val); }
@@ -353,18 +342,12 @@ export function attachManagerMonthListeners(storeId, mk) {
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const mKey = `${mk}/meta`;
     if (!val) {
-      if (cloudInFlightKeys.has(mKey)) {
-        cloudQueuedRemoteNodes[mKey] = { kind: "metaRemoved", mk };
-        return;
-      }
+      if (queueIfPushing({ kind: "metaRemoved", mk })) return;
       if (handleRemoteMetaRemoved(mk)) commitCloudRemotePatch(true, false, `Xóa Tháng ${mk}`, null);
       return;
     }
     if (val.clientId === CLOUD_CLIENT_ID) return;
-    if (cloudInFlightKeys.has(mKey)) {
-      cloudQueuedRemoteNodes[mKey] = { kind: "meta", mk, val };
-      return;
-    }
+    if (queueIfPushing({ kind: "meta", mk, val })) return;
     let res = { changed: false, needsPushBack: false };
     setCloudApplyingRemote(true);
     try { res = applyRemoteMetaNode(mk, val); }
@@ -381,10 +364,7 @@ export function attachManagerMonthListeners(storeId, mk) {
     clearCloudProjWriteCache(mk, dk); // máy khác vừa sửa ngày này -> lần đẩy sau ghi đủ bản chiếu
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[dKey] = { kind: "day", mk, dk, val };
-      return;
-    }
+    if (queueIfPushing({ kind: "day", mk, dk, val })) return;
     let res = { changed: false, needsPushBack: false };
     setCloudApplyingRemote(true);
     try { res = applyRemoteDayNode(mk, dk, val); }
@@ -400,10 +380,7 @@ export function attachManagerMonthListeners(storeId, mk) {
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
     const val = (snap && typeof snap.val === "function") ? snap.val() : null;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[dKey] = { kind: "dayRemoved", mk, dk, val };
-      return;
-    }
+    if (queueIfPushing({ kind: "dayRemoved", mk, dk, val })) return;
     if (isSelfDeletedDayEcho(dKey, val)) return;
     if (applyRemoteDayRemoval(mk, dk)) {
       commitCloudRemotePatch(true, false, `Xóa Ngày ${dk}/${mk.slice(5)}`, null);
@@ -423,10 +400,7 @@ export function attachManagerMonthListeners(storeId, mk) {
     if (!isValidDayKey(dk) || !slotMap || typeof slotMap !== "object") return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[`${mk}/dayStaff/${dk}`] = { kind: "dayStaff", mk, dk, val: slotMap };
-      return;
-    }
+    if (queueIfPushing({ kind: "dayStaff", mk, dk, val: slotMap })) return;
     // M2-C3/C4: Quản lý vừa XÓA TRẮNG ngày này và lệnh xóa chưa kịp đẩy lên Cloud -> không gộp nhánh NV vào ngày đã xóa
     // (lượt đẩy sắp tới sẽ xóa cả dayStaff/${dk}).
     if (cloudForceOverwriteKeys.has(dKey) && !hasSingleDayMeaningfulData(db?.[mk]?.days?.[dk])) return;
@@ -441,10 +415,7 @@ export function attachManagerMonthListeners(storeId, mk) {
     const dk = snap.key;
     if (!isValidDayKey(dk)) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
-    if (cloudInFlightKeys.has(`${mk}/day/${dk}`)) {
-      cloudQueuedRemoteNodes[`${mk}/dayStaff/${dk}`] = { kind: "dayStaffRemoved", mk, dk };
-      return;
-    }
+    if (queueIfPushing({ kind: "dayStaffRemoved", mk, dk })) return;
     forgetCloud("dayStaff", [mk, dk]);
     for (let s = 0; s <= 8; s++) forgetCloud("slotSent", [`${mk}/dayStaff/${dk}/${s}`]);
   };
@@ -461,10 +432,7 @@ export function attachManagerMonthListeners(storeId, mk) {
     if (!isValidDayKey(dk) || !val || val.clientId === CLOUD_CLIENT_ID) return;
     if (managerPreviewStaffMode) { setPreviewDeferredCloudPull(true); return; }
     const dKey = `${mk}/day/${dk}`;
-    if (cloudInFlightKeys.has(dKey)) {
-      cloudQueuedRemoteNodes[`${mk}/dayShared/${dk}`] = { kind: "dayShared", mk, dk, val };
-      return;
-    }
+    if (queueIfPushing({ kind: "dayShared", mk, dk, val })) return;
     let res = { changed: false, needsPushBack: false };
     setCloudApplyingRemote(true);
     try { res = applyRemoteDaySharedNode(mk, dk, val); }
