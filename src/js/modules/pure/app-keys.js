@@ -12,6 +12,8 @@ export const CLIENT_ERR_MAX_PER_SESSION = 15;
 
 // V25.2: số nhân viên nhập mà chưa gửi được lúc bị đăng xuất từ xa (core/staff-rescue.js). KHÔNG xóa khi đăng xuất.
 export const STAFF_RESCUE_KEY = "hni23_staff_rescue_v1";
+// V30.1: số trên máy đang là bảng rút gọn của nhân viên nào (chỉ có cột của người đó). Máy Quản lý gặp dấu này thì bỏ bảng đó, lấy số Cloud.
+export const LOCAL_STAFF_VIEW_KEY = "hni23_local_staff_view_v1";
 
 export const STORAGE_KEY = "hni23_v29_offline_full_v1";
 

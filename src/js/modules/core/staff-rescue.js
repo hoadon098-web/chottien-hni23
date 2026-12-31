@@ -44,13 +44,13 @@ export function staffSlotOwnedText(dayRaw, slot) {
 
 /**
  * Cất các cột nhân viên còn chờ gửi. Trả về số ngày đã cất.
- * @param {{ skipDenied?: boolean }} [opts] skipDenied: người dùng tự đăng xuất, ngày Cloud đã từ chối thì Quản lý đã nhận ở "Số gửi sau khóa sổ"
+ * @param {{ skipDenied?: boolean, ownerEmail?: string }} [opts] ownerEmail: chủ của số trên máy khi khác người đang đăng nhập (V30.1). skipDenied: người dùng tự đăng xuất, ngày Cloud đã từ chối thì Quản lý đã nhận ở "Số gửi sau khóa sổ"
  */
 export function stashUnsentStaffWork(opts) {
   try {
     if (managerPreviewStaffMode || !cloudUser || !cloudUser.email) return 0;
-    setStaffRescueHandledUid(cloudUser.uid || "");
-    const owner = staffRescueOwner(cloudUser.email);
+    if (!opts?.ownerEmail) setStaffRescueHandledUid(cloudUser.uid || "");
+    const owner = staffRescueOwner(opts?.ownerEmail || cloudUser.email);
     const pending = readStaffPendingSlots();
     /** @type {HniStaffRescueItem[]} */
     const fresh = [];

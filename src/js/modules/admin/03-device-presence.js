@@ -17,6 +17,7 @@ import { firebaseSdk, needSdk } from "../core/app-globals.js";
 import { getActiveSessionsSummary } from "./03-active-sessions-summary.js";
 import { hniDeviceLabel, buildCurrentDevicePresenceMeta } from "./03-this-device-info.js";
 import { countUnsyncedDaysThisMonth } from "../core/staff-pending.js";
+import { resetCloudLinkWatch, reviveStuckCloudLink, shouldProbeCloudNow, watchCloudReply } from "../core/cloud-link-watch.js";
 
 // ==================== TRẠNG THÁI TỪNG MÁY TRÊN CLOUD (mục 25) ====================
 
@@ -35,6 +36,7 @@ export function stopDeviceStatusReporter() {
   if (devStatusTimer) { clearInterval(devStatusTimer); setDevStatusTimer(null); }
   if (devPingDebounce) { clearTimeout(devPingDebounce); setDevPingDebounce(null); }
   setDevStatusTickFn(null);
+  resetCloudLinkWatch();
   setDevSessionLoginAt(0);
   const ref = devStatusRef;
   setDevStatusRef(null);
@@ -81,14 +83,15 @@ export function startDeviceStatusReporter(storeId) {
   setDevStatusLastSig("");
   const tick = () => {
     if (!devStatusRef || !cloudUser) return;
+    reviveStuckCloudLink();
     const days = countUnsyncedDaysThisMonth();
     const meta = buildCurrentDevicePresenceMeta();
     const mk = getMonthKey();
     const sig = `${mk}|${days.join(",")}|${meta.role}|${meta.staffSlot}|${meta.staffName}|${meta.actAsName}|${meta.tab}|${meta.pinnedSlot}|${meta.sharedMachine ? 1 : 0}`;
-    if (sig === devStatusLastSig && Date.now() - devStatusLastAt < 45000) return;
+    if (sig === devStatusLastSig && Date.now() - devStatusLastAt < 45000 && !shouldProbeCloudNow()) return;
     setDevStatusLastSig(sig);
     setDevStatusLastAt(Date.now());
-    devStatusRef.set({
+    watchCloudReply(devStatusRef.set({
       by: cloudUser.email,
       at: needSdk().database.ServerValue.TIMESTAMP,
       online: true,
@@ -106,7 +109,7 @@ export function startDeviceStatusReporter(storeId) {
       pending: days.length,
       label: hniDeviceLabel().slice(0, 40),
       app: getAppVersion()
-    }).catch(() => {});
+    }));
   };
   setDevStatusTickFn(tick);
   tick();

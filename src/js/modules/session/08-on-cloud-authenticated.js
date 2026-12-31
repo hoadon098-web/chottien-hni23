@@ -29,6 +29,7 @@ import { activateAppCheckOnInstance, enforcePersonalStaffSessionPersistence, isA
 import { loadPersistedCloudBaseMap } from "../cloud-sync/03-conflict-backup.js";
 import { seedCloudFingerprintsFromLocal } from "../cloud-sync/03-persist-cloud-base-map.js";
 import { signOutFirebaseCloud } from "./05-login-gate-signout-p2.js";
+import { dropStaffViewLeftOnMachine } from "./08-drop-staff-view.js";
 import { publishCloudVersionIfNewer } from "../cloud-sync/05-app-version-notice.js";
 import { showCloudLoginGate } from "./05-login-gate-signout.js";
 import { detachCloudListeners } from "../cloud-sync/06-remote-apply.js";
@@ -116,6 +117,7 @@ async function runCloudAuthenticated(isInteractiveLogin, hold, onReady) {
   try { await enforcePersonalStaffSessionPersistence(); } catch (e) { swallow(e, "10-pull-auth:463"); }
   if (isStaleAuth()) return { ok: false, aborted: true };
 
+  dropStaffViewLeftOnMachine(storeId);
   const openedEarly = !!(onReady && !cloudRoleFetchFailed && canOpenWithLocalData(storeId));
   if (openedEarly) {
     startCloudSessionServices(storeId);

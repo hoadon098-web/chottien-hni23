@@ -4,6 +4,7 @@ import { createEmptyDay } from "./data-sanitize.js";
 import { diffDayCells, hasManagerBusinessDayDiff, readDayCell } from "./sync-conflicts.js";
 import { extractDayForCloud } from "./sync-core.js";
 import { mergeDayThreeWay } from "./sync-merge.js";
+import { scrubDayForStaffRole } from "./sync-slot-projection.js";
 
 /**
  * Ô tiền / tờ: máy này đã đổi so với mốc và khác Cloud. Phần còn lại (ghi chú, xác nhận, báo cáo...): gộp 3 chiều vào bản Cloud
@@ -21,7 +22,8 @@ export function wouldLoseLocalDayEdits(baseRaw, localRaw, remoteRaw, ignorePrune
 }
 
 /**
- * Bản cất do app cũ báo nhầm: mọi ô tiền trong bản cất đều trống, hoặc không còn ô nào khác số đang dùng; và không có nội dung nào khác bị mất.
+ * Bản cất do app cũ báo nhầm: mọi ô tiền trong bản cất đều trống, hoặc không còn ô nào khác số đang dùng, hoặc (V30.1) chỉ là bảng rút gọn
+ * của một nhân viên (đúng cột người đó, các cột khác trống); và không có nội dung nào khác bị mất.
  * @param {unknown} savedDay @param {unknown} liveDay
  */
 export function isEmptyFalseBackup(savedDay, liveDay) {
@@ -30,5 +32,7 @@ export function isEmptyFalseBackup(savedDay, liveDay) {
   const isMoney = (c) => c.t !== "lock";
   const nothingDiffers = !diffDayCells(liveDay, savedDay).some(isMoney);
   const savedIsBlank = !diffDayCells(createEmptyDay(), savedDay).some(isMoney);
-  return (nothingDiffers || savedIsBlank) && !wouldLoseLocalDayEdits(null, savedDay, liveDay);
+  const isStaffView = () => Array.from({ length: 9 }, (_, s) => s)
+    .some(s => !diffDayCells(scrubDayForStaffRole(liveDay, s), savedDay).some(isMoney));
+  return (nothingDiffers || savedIsBlank || isStaffView()) && !wouldLoseLocalDayEdits(null, savedDay, liveDay);
 }
