@@ -11,8 +11,7 @@ import { fmt, vnDateParts } from "../pure/format-vn.js";
 import { sanitizeSharedReports } from "../pure/sync-core.js";
 import { setLastUploadCommitOutcome } from "../state/reports-import.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
-import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
-import { mergeCardPoolInto } from "./11-card-claims.js";
+import { findReportKind } from "./19-report-kinds.js";
 import { approvedCardLines } from "./18c-approved-cards.js";
 import { openLockedDayToWrite, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
 
@@ -33,9 +32,7 @@ export function keepMatchedReport(payload) {
   const d = ensureMonth().days[payload.day];
   if (!draft || !draft.text || !d) return;
   storeSharedDraft(d, payload, draft);
-  if (payload.type === "bccs" && Array.isArray(payload.hd098Lines) && payload.hd098Lines.length) {
-    saveHd098ForDayFromLines(payload.day, payload.hd098Lines, payload.hd098FileName || "", { skipSave: true });
-  }
+  findReportKind(payload.type)?.storeInvoice?.(payload.day, payload);
   addDayActivityLog(payload.day, `📄 Báo cáo ${String(payload.type).toUpperCase()} mới khớp với bảng, thay báo cáo đã lưu`);
   saveDB(`${getMonthKey()}/day/${payload.day}`);
   emitSignal("render");
@@ -47,7 +44,7 @@ export function storeSharedDraft(d, payload, draft) {
     text: draft.text, fileName: draft.fileName, uploadedAt: getCloudNowMs(), by: draft.by, ...(draft.sums ? { sums: draft.sums } : {})
   };
   d.sharedReports = sanitizeSharedReports(d.sharedReports);
-  if (payload.type === "card" && Array.isArray(payload.cardPoolItems) && payload.cardPoolItems.length) mergeCardPoolInto(d, payload.cardPoolItems);
+  findReportKind(payload.type)?.storeWithReport?.(d, payload);
 }
 /** Đối soát ngày đã khóa mà mọi cột đều khớp: không hỏi gì, chỉ ghi vào bảng tổng kết.
  * @param {HniImportPayload} payload @param {HniDay} d @param {number} n @param {HniCcqItem[]} ccqNew dòng chuyển chủ quyền có trong file mà bảng chưa có */

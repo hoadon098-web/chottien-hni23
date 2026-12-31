@@ -10,10 +10,9 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml, showQuickToast } from "../core/ui-toast.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { isStaffProtected } from "../core/staff-protect.js";
-import { CARD_RULES } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
-import { clampImportMoneyInt, isConfiguredSlot, stripAccentsVN } from "../pure/report-text.js";
+import { isConfiguredSlot } from "../pure/report-text.js";
 import { currentMonth, currentYear } from "../state/core.js";
 import { lockedReconcile, managerReconcileResolveFn, pendingManagerReconcileState, setLastUploadCommitOutcome, setManagerReconcileResolveFn, setPendingManagerReconcileState } from "../state/reports-import.js";
 import { isEffectiveReportRowsLocked } from "../core/edit-guards.js";
@@ -27,6 +26,7 @@ import { bccsFileCheck } from "./16-bccs-parser.js";
 import { keepMatchedReport, noteLockedAllMatch, reconcileSourceHtml, storeSharedDraft } from "./18b-keep-report.js";
 import { approvedCardLines, approvedCardsHtml } from "./18c-approved-cards.js";
 import { isLockedReconcile, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
+import { addKindValues, comparedKeys, copyKindSums, reportKind } from "./19-report-kinds.js";
 import { dropDaySplit, restoreDaySplit } from "../pure/day-split.js";
 
 /** @param {number} dayNum */
@@ -79,125 +79,35 @@ export function undoDayImport(dayNum) {
   return doUndo();
 }
 
-/** @param {HniCcqItem} x */
-export function ccqItemSig(x) {
-  return `${stripAccentsVN(x && x.label ? x.label : "")}|${Math.round(Number(x && x.amount) || 0)}|${x && x.hintStaffIdx !== undefined ? x.hintStaffIdx : -1}`;
-}
-
-/** @param {HniCcqItem[]} prevList @param {HniCcqItem[]} incomingList */
-export function matchCcqPairsDetailed(prevList, incomingList) {
-  const prev = Array.isArray(prevList) ? prevList : [];
-  const inc = Array.isArray(incomingList) ? incomingList : [];
-  const usedPrev = new Set();
-  const matchedPrevForInc = new Array(inc.length).fill(null);
-  const prevIdxById = new Map();
-  prev.forEach((x, idx) => {
-    if (x && x.id && !prevIdxById.has(x.id)) prevIdxById.set(x.id, idx);
-  });
-  inc.forEach((c, idx) => {
-    if (!c || !c.id) return;
-    const pi = prevIdxById.get(c.id);
-    if (pi !== undefined && !usedPrev.has(pi)) {
-      usedPrev.add(pi);
-      matchedPrevForInc[idx] = prev[pi];
-    }
-  });
-  const prevQueueBySig = new Map();
-  prev.forEach((x, idx) => {
-    if (!x || usedPrev.has(idx)) return;
-    const sig = ccqItemSig(x);
-    if (!prevQueueBySig.has(sig)) prevQueueBySig.set(sig, []);
-    prevQueueBySig.get(sig).push(idx);
-  });
-  inc.forEach((c, idx) => {
-    if (!c || matchedPrevForInc[idx]) return;
-    const sig = ccqItemSig(c);
-    const q = prevQueueBySig.get(sig);
-    if (q && q.length) {
-      const pi = q.shift();
-      usedPrev.add(pi);
-      matchedPrevForInc[idx] = prev[pi];
-    }
-  });
-  return { matched: matchedPrevForInc, usedPrev };
-}
-
-/** @param {HniCcqItem[]} prevList @param {HniCcqItem[]} incomingList */
-export function matchCcqPairs(prevList, incomingList) {
-  return matchCcqPairsDetailed(prevList, incomingList).matched;
-}
-
 /** @param {HniImportPayload} payload @param {HniSelectedExtra[]} selectedExtras @param {HniDay} dayObj */
 export function buildCombinedImportPreview(payload, selectedExtras, dayObj) {
-  const { type, knownSums } = payload;
-  /** @type {Record<string, number[]>} */
-  const combinedSums = {};
-  if (type === "erp") {
-    combinedSums.erp = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.erp?.[s]));
-  } else if (type === "card") {
-    CARD_RULES.forEach(r => { combinedSums[r.key] = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums[r.key]?.[s])); });
-  } else if (type === "bccs") {
-    combinedSums.dv098 = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.dv098?.[s]));
-    combinedSums.bank = Array.from({ length: 9 }, (_, s) => clampImportMoneyInt(knownSums.bank?.[s]));
-  }
-  const combinedCardItems = (type === "card" && Array.isArray(payload.knownCardItems)) ? [...payload.knownCardItems] : [];
-  (selectedExtras || []).forEach((item) => {
-    const slot = item.targetSlot;
-    if (slot < 0 || slot > 8) return;
-    if (type === "erp") {
-      combinedSums.erp[slot] = clampImportMoneyInt(combinedSums.erp[slot] + (item.values.erp || 0));
-    } else if (type === "card") {
-      CARD_RULES.forEach(r => { combinedSums[r.key][slot] = clampImportMoneyInt(combinedSums[r.key][slot] + (item.values[r.key] || 0)); });
-      if (Array.isArray(item.items)) {
-        item.items.forEach((ci) => combinedCardItems.push({ ...ci, staffIdx: slot }));
-      }
-    } else if (type === "bccs") {
-      combinedSums.dv098[slot] = clampImportMoneyInt(combinedSums.dv098[slot] + (item.values.dv098 || 0));
-      combinedSums.bank[slot] = clampImportMoneyInt(combinedSums.bank[slot] + (item.values.bank || 0));
-    }
+  const kind = reportKind(payload.type), extras = selectedExtras || [];
+  const combinedSums = copyKindSums(kind, payload.knownSums);
+  extras.forEach((item) => {
+    if (item.targetSlot >= 0 && item.targetSlot <= 8) addKindValues(kind, combinedSums, item.targetSlot, item.values);
   });
-  if (type === "bccs" && dayObj && Array.isArray(dayObj.bccsCcqItems) && dayObj.bccsCcqItems.length) {
-    const ccqInPayload = Array.isArray(payload.knownCcqItems) ? payload.knownCcqItems : [];
-    const matchedPrev = matchCcqPairs(dayObj.bccsCcqItems, ccqInPayload);
-    ccqInPayload.forEach((c, idx) => {
-      const prev = matchedPrev[idx];
-      if (c && prev && prev.status === "applied") {
-        const aIdx = Number(prev.assignedStaffIdx);
-        if (Number.isInteger(aIdx) && aIdx >= 0 && aIdx <= 8) {
-          combinedSums.dv098[aIdx] = clampImportMoneyInt(combinedSums.dv098[aIdx] + clampImportMoneyInt(c.amount));
-        }
-      }
-    });
-  }
+  const combinedCardItems = kind.previewItems ? kind.previewItems(payload, extras) : [];
+  kind.adjustPreview?.(combinedSums, payload, dayObj);
   return { combinedSums, combinedCardItems };
 }
 
+/** @param {unknown} v */
+const toInt = (v) => Math.round(Number(v) || 0);
+
 /** @param {HniDay} d @param {string} type @param {number} sIdx @param {boolean} hasBankInFile */
 export function getStaffReportCurrentTotal(d, type, sIdx, hasBankInFile) {
-  if (!d || !d.vals) return 0;
-  if (type === "erp") return Math.round(Number(d.vals.erp?.[sIdx]) || 0);
-  if (type === "card") return CARD_RULES.reduce((s, r) => s + Math.round(Number(d.vals[r.key]?.[sIdx]) || 0), 0);
-  if (type === "bccs") return Math.round(Number(d.vals.dv098?.[sIdx]) || 0) + (hasBankInFile === false ? 0 : Math.round(Number(d.vals.bank?.[sIdx]) || 0));
-  return 0;
+  return d && d.vals ? getStaffReportIncomingTotal(d.vals, type, sIdx, hasBankInFile) : 0;
 }
 
 /** * @param {Record<string, number[]>} combinedSums @param {string} type @param {number} sIdx @param {boolean} hasBankInFile */
 export function getStaffReportIncomingTotal(combinedSums, type, sIdx, hasBankInFile) {
-  if (type === "erp") return Math.round(Number(combinedSums.erp?.[sIdx]) || 0);
-  if (type === "card") return CARD_RULES.reduce((s, r) => s + Math.round(Number(combinedSums[r.key]?.[sIdx]) || 0), 0);
-  if (type === "bccs") return Math.round(Number(combinedSums.dv098?.[sIdx]) || 0) + (hasBankInFile === false ? 0 : Math.round(Number(combinedSums.bank?.[sIdx]) || 0));
-  return 0;
+  return comparedKeys(reportKind(type), hasBankInFile).reduce((s, k) => s + toInt(combinedSums[k]?.[sIdx]), 0);
 }
 
 /** @param {HniDay} d @param {string} type @param {boolean} hasBankInFile */
 export function hasAnyExistingDataForReportType(d, type, hasBankInFile) {
   if (!d || !d.vals) return false;
-  for (let s = 0; s < 9; s++) {
-    if (type === "erp" && Math.round(Number(d.vals.erp?.[s]) || 0) !== 0) return true;
-    if (type === "card" && CARD_RULES.some(r => Math.round(Number(d.vals[r.key]?.[s]) || 0) !== 0)) return true;
-    if (type === "bccs" && (Math.round(Number(d.vals.dv098?.[s]) || 0) !== 0 || (hasBankInFile !== false && Math.round(Number(d.vals.bank?.[s]) || 0) !== 0))) return true;
-  }
-  return false;
+  return comparedKeys(reportKind(type), hasBankInFile).some(k => Array.from({ length: 9 }, (_, s) => toInt(d.vals[k]?.[s])).some(v => v !== 0));
 }
 
 export function waitForManagerReconcileModalResolution() {
@@ -225,8 +135,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
   const { day, type, fileReportedTotal } = payload;
   const d = m.days[day];
   const { combinedSums, combinedCardItems } = buildCombinedImportPreview(payload, selectedExtras, d);
-  /** @type {Record<string, string>} */
-  const typeNames = { erp: "Báo cáo ERP (Doanh số bán)", card: "Báo cáo Thanh toán Thẻ / QR", bccs: "Báo cáo BCCS2 (DV 098 & Bank)" };
+  const kind = reportKind(type), keys = comparedKeys(kind, payload.hasBankInFile);
   const dateLbl = `${String(day).padStart(2, "0")}/${String(currentMonth).padStart(2, "0")}/${currentYear}`;
 
   const rows = [];
@@ -236,39 +145,15 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
   for (let s = 0; s < 9; s++) {
     const curTotal = getStaffReportCurrentTotal(d, type, s, payload.hasBankInFile);
     const incTotal = getStaffReportIncomingTotal(combinedSums, type, s, payload.hasBankInFile);
-    let subDiffs = [];
-    let hasSubDiff = false;
-    if (type === "card") {
-      CARD_RULES.forEach(r => {
-        const cv = Math.round(Number(d.vals[r.key]?.[s]) || 0);
-        const iv = Math.round(Number(combinedSums[r.key]?.[s]) || 0);
-        if (cv !== iv) {
-          hasSubDiff = true;
-          subDiffs.push(`${r.label}: ${fmt(cv)} → ${fmt(iv)} (${fmtSigned(iv - cv)})`);
-        }
-      });
-    } else if (type === "bccs") {
-      const cDv = Math.round(Number(d.vals.dv098?.[s]) || 0);
-      const iDv = Math.round(Number(combinedSums.dv098?.[s]) || 0);
-      const cBk = payload.hasBankInFile === false ? 0 : Math.round(Number(d.vals.bank?.[s]) || 0);
-      const iBk = payload.hasBankInFile === false ? 0 : Math.round(Number(combinedSums.bank?.[s]) || 0);
-      if (cDv !== iDv || cBk !== iBk) {
-        hasSubDiff = true;
-        if (cDv !== iDv) subDiffs.push(`DV 098: ${fmt(cDv)} → ${fmt(iDv)} (${fmtSigned(iDv - cDv)})`);
-        if (cBk !== iBk) subDiffs.push(`Bank: ${fmt(cBk)} → ${fmt(iBk)} (${fmtSigned(iBk - cBk)})`);
-      }
-    }
-
-    const curHasAny = (type === "card")
-      ? CARD_RULES.some(r => Math.round(Number(d.vals[r.key]?.[s]) || 0) !== 0)
-      : (type === "bccs"
-          ? (Math.round(Number(d.vals.dv098?.[s]) || 0) !== 0 || (payload.hasBankInFile !== false && Math.round(Number(d.vals.bank?.[s]) || 0) !== 0))
-          : curTotal !== 0);
-    const incHasAny = (type === "card")
-      ? CARD_RULES.some(r => Math.round(Number(combinedSums[r.key]?.[s]) || 0) !== 0)
-      : (type === "bccs"
-          ? (Math.round(Number(combinedSums.dv098?.[s]) || 0) !== 0 || (payload.hasBankInFile !== false && Math.round(Number(combinedSums.bank?.[s]) || 0) !== 0))
-          : incTotal !== 0);
+    /** @type {string[]} */
+    const subDiffs = [];
+    keys.forEach(k => {
+      const cv = toInt(d.vals[k]?.[s]), iv = toInt(combinedSums[k]?.[s]);
+      if (cv !== iv && kind.diffLabels) subDiffs.push(`${kind.diffLabels[k]}: ${fmt(cv)} → ${fmt(iv)} (${fmtSigned(iv - cv)})`);
+    });
+    const hasSubDiff = subDiffs.length > 0;
+    const curHasAny = keys.some(k => toInt(d.vals[k]?.[s]) !== 0);
+    const incHasAny = keys.some(k => toInt(combinedSums[k]?.[s]) !== 0);
 
     if (!curHasAny && !incHasAny) continue;
 
@@ -297,7 +182,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
       cntOk++;
     }
 
-    const missingCardDetail = (type === "card" && status === "ok" && incHasAny && !(Array.isArray(d.cardItems) && d.cardItems.some(it => it.staffIdx === s)) && combinedCardItems.some(it => it.staffIdx === s));
+    const missingCardDetail = status === "ok" && incHasAny && !!kind.missesDetail?.(d, combinedCardItems, s);
     rows.push({
       sIdx: s,
       dispName,
@@ -313,9 +198,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
 
   const locked = isLockedReconcile(day);
   if (locked && !rows.some(r => r.status !== "ok")) {
-    const ccqIn = type === "bccs" && Array.isArray(payload.knownCcqItems) ? payload.knownCcqItems : [];
-    const matched = matchCcqPairs(d.bccsCcqItems || [], ccqIn);
-    noteLockedAllMatch(payload, d, rows.length, ccqIn.filter((c, i) => c && !matched[i]));
+    noteLockedAllMatch(payload, d, rows.length, kind.itemsNotInDay?.(payload, d) || []);
     return;
   }
   setPendingManagerReconcileState({
@@ -329,7 +212,7 @@ export function openManagerReconcileModal(payload, selectedExtras, saveExtraToCo
   });
 
   const titleEl = document.getElementById("managerReconcileTitle");
-  if (titleEl) titleEl.textContent = `⚖️ ĐỐI SOÁT ${locked ? "SAU KHÓA SỔ: " : ""}${typeNames[type].toUpperCase()} — NGÀY ${dateLbl}`;
+  if (titleEl) titleEl.textContent = `⚖️ ĐỐI SOÁT ${locked ? "SAU KHÓA SỔ: " : ""}${kind.longName.toUpperCase()} — NGÀY ${dateLbl}`;
 
   const descEl = document.getElementById("managerReconcileDesc");
   if (descEl) {

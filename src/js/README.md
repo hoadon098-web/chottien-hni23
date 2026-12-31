@@ -46,7 +46,8 @@ Các thư mục module:
 - `modules/device-files/` — **file trên máy** (V24.0, tách từ nhóm in): đồng bộ thư mục / file, bản chụp toàn bộ dữ liệu, tự cập nhật phiên bản.
 - `modules/cloud-sync/` — **đồng bộ Cloud** (sơ đồ trong `modules/cloud-sync/README.md`).
 - `modules/data-mutations/` — **sửa dữ liệu**.
-- `modules/reports-import/` — **nạp báo cáo**.
+- `modules/reports-import/` — **nạp báo cáo**. V29.3: việc riêng của ERP / Thẻ / BCCS2 nằm trong `19-kind-<loại>.js` (đọc file, ghi số, câu thông báo), luồng nạp
+  chung gọi qua `19-report-kinds.js`. Mô tả các việc: `HniReportKind` trong `tools/lint/types/contexts.d.ts`.
 
 | Module thuần | Nội dung |
 |---|---|
@@ -123,6 +124,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 - **L.** (V24.0) Nhóm nào được import nhóm nào ghi ở `architecture-baseline.json` (mục `groups`). Thêm hướng phụ thuộc mới là CI
   báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu. Từ V24.3 `core/` không import nhóm tính năng nào.
 - **N.** (V29.2) `day.splitBM` / `day.splitDV` chỉ được ghi trong `pure/day-split.js`. Chỗ nào làm đổi số tiền hoặc số tờ thì gọi `dropDaySplit(day)`.
+- **O.** (V29.3) Luồng nạp báo cáo chung không so `type === "erp" / "card" / "bccs"`; ba file `19-kind-*` không import lẫn nhau.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` / `chunk-setup.js` ghi
   `// @chunk reports|export|admin|setup` ở dòng đầu; file không ghi thuộc khối chính.
   V25.4 chuyển thêm các phần ít dùng: `admin` nhận file cấu hình Cloud, bảng Nhân sự, đổi người, Cài đặt đầu tháng, người nộp tiền, Nộp gộp, Kiểm tra 31 ngày,

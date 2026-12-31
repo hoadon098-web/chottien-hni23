@@ -10,11 +10,10 @@ import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { safeRenderApp } from "../core/safe-render.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
-import { CARD_RULES } from "../pure/app-constants.js";
 import { buildCkItemIdMap } from "../pure/ckdv-merge.js";
 import { cleanIdStr, cleanTextCap } from "../pure/data-sanitize.js";
 import { ckDvHash12, ckDvSigEx, parseCkDvPTx } from "../pure/ckdv-sanitize.js";
-import { getDayStaffName, slotOf } from "../pure/day-staff.js";
+import { getDayStaffName } from "../pure/day-staff.js";
 import { fmt, fmtSigned } from "../pure/format-vn.js";
 import { clampImportMoneyInt } from "../pure/report-text.js";
 import { isCrmDepositAcc, parseCkDvBankReport } from "../pure/report-bank-text.js";
@@ -31,28 +30,24 @@ import { ckItemTxKey, ckUniqExclByRef, countCkDvTxDuplicates, dedupeCkDvReportIt
 import { isImportLocked, isLockedReconcile, reviewLockedCkDv } from "./18-locked-day-reconcile.js";
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { markDayUndoAfter, saveDayUndoSnapshot } from "./05-staff-matching-p2.js";
-import { matchCcqPairs } from "./06-import-commit.js";
-import { openCardPickModal } from "./11-card-claims-p2.js";
-import { mergeCardPoolInto, openCkDvDetailModal } from "./11-card-claims.js";
+import { openCkDvDetailModal } from "./11-card-claims.js";
 import { commitImportPayload } from "./17-import-commit-rows-p2.js";
+import { reportKind } from "./19-report-kinds.js";
 import { dropDaySplit } from "../pure/day-split.js";
 
 // Tài khoản Nhân viên nạp báo cáo: chỉ nạp phần của chính NV đó; không có phần của mình thì lưu thành báo cáo chung
 // (và danh sách thẻ / CCQ chung) để NV khác tự lấy. Không đụng số của NV khác.
 /** @param {HniImportPayload} payload @param {HniMonth} m */
 export function commitStaffUploadedReport(payload, m) {
-  const { day, type, knownSums, knownMatchedRows, unknownList, knownCardItems, cardPoolItems, knownCcqItems } = payload;
+  const { day, type, knownMatchedRows, unknownList } = payload;
   const myIdx = getActiveStaffSelfEditIdx(getMonthKey(), day);
   if (myIdx < 0) {
     ensureStaffIdentityVerifiedOnView();
     return;
   }
   const myName = getDayStaffName(m, day, myIdx);
-  const hasMyData = (type === "erp")
-    ? (Math.round(Number(knownSums.erp[myIdx]) || 0) !== 0)
-    : (type === "card")
-      ? (CARD_RULES.some(r => Math.round(Number(knownSums[r.key][myIdx]) || 0) !== 0) || knownCardItems.some((it) => it.staffIdx === myIdx))
-      : ((Math.round(Number(knownSums.dv098[myIdx]) || 0) !== 0) || (Math.round(Number(knownSums.bank[myIdx]) || 0) !== 0) || knownCcqItems.some((it) => it.hintStaffIdx === myIdx || slotOf(it.hintStaffIdx) < 0));
+  const kind = reportKind(type);
+  const hasMyData = kind.hasStaffData(payload, myIdx);
 
   /** @param {HniDay} dd */
   const saveSharedDraftIfPresent = (dd) => {
@@ -74,39 +69,16 @@ export function commitStaffUploadedReport(payload, m) {
     return !!(storedRep && storedRep.uploadedAt === Math.floor(upTs));
   };
 
-  if (!hasMyData && type === "card" && cardPoolItems.length) {
-    // NV không có khoản thẻ nào của mình vẫn lưu danh sách chung để tìm & nhận khoản NV khác lên hộ
-    const dd = m.days[day];
-    const added = mergeCardPoolInto(dd, cardPoolItems);
-    const wroteShared = saveSharedDraftIfPresent(dd);
-    if (added > 0 || wroteShared) {
-      setLastUploadCommitOutcome("reconciled_only");
-      saveDB(`${getMonthKey()}/day/${day}`);
-    }
-    closeUploadModal && closeUploadModal();
-    emitSignal("render");
-    uiAlert(`ℹ️ File không có khoản thẻ nào đứng tên [${myName}].\n\nĐã lưu danh sách ${cardPoolItems.length} khoản thẻ của cửa hàng — mở [🔎 Khoản thẻ NV khác lên hộ] để tích khoản người khác lên hộ cho bạn.`);
-    if (!uploadContext.fromShared && !smartMultiImportRunning) openCardPickModal(day);
-    return;
-  }
+  if (!hasMyData && kind.saveForOthers?.({ payload, d: m.days[day], myName, saveShared: saveSharedDraftIfPresent })) return;
   if (!hasMyData) {
     let wroteShared = false;
     let ccqAdded = 0;
-    const hasOtherStaffData = (knownMatchedRows > 0 || unknownList.length > 0 || (type === "bccs" && knownCcqItems.length > 0));
-    if ((type === "erp" || type === "bccs") && hasOtherStaffData) {
+    const hasOtherStaffData = (knownMatchedRows > 0 || unknownList.length > 0 || (kind.pendingItems ? kind.pendingItems(payload).length > 0 : false));
+    if (kind.sharesForOthers && hasOtherStaffData) {
       const dd = m.days[day];
       if (dd) {
         wroteShared = saveSharedDraftIfPresent(dd);
-        if (type === "bccs" && knownCcqItems.length) {
-          const prevCcq = Array.isArray(dd.bccsCcqItems) ? dd.bccsCcqItems : [];
-          const matched = matchCcqPairs(prevCcq, knownCcqItems);
-          const toAdd = knownCcqItems.filter((x, idx) => x && !matched[idx]);
-          if (toAdd.length) {
-            dd.bccsCcqItems = [...prevCcq, ...JSON.parse(JSON.stringify(toAdd))];
-            ccqAdded = toAdd.length;
-            wroteShared = true;
-          }
-        }
+        ccqAdded = kind.addNewItems?.(dd, payload) || 0;
         if (wroteShared || ccqAdded > 0) {
           setLastUploadCommitOutcome("reconciled_only");
           saveDB(`${getMonthKey()}/day/${day}`);
