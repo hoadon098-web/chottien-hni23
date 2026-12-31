@@ -11,8 +11,10 @@ import { extractDayForCloud } from "../pure/sync-core.js";
 import { mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
 import { applyStaffSlotOverlayToDay, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
-import { cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, needDb } from "../state/cloud-sync.js";
+import { cloudLastSlotCommittedTsMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, needDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
+import { setCcqItems } from "../pure/ccq-items.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 /**
  * Các bản của cột mình mà máy này đã gửi hoặc đã nhận về, kèm mốc giờ. Bản chiếu mang mốc T là "bản của mình tới mốc T + phần Quản lý sửa",
@@ -76,8 +78,8 @@ export function forgetAbsorbedStaffSlot(mk, dk, s) {
   const ks = String(s), own = cloudRemoteDayStaffCache?.[mk]?.[dk]?.[ks];
   const proj = cloudRemoteDaySlotProjCache?.[mk]?.[dk]?.[ks];
   if (own && own.clientId === CLOUD_CLIENT_ID && proj && typeof proj.slotMergedAt === "number" && proj.slotMergedAt < (Number(own.updatedAt) || 0)) return;
-  if (own) delete cloudRemoteDayStaffCache[mk][dk][ks];
-  delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${ks}`];
+  if (own) forgetCloud("dayStaff", [mk, dk, ks]);
+  forgetCloud("slotSent", [`${mk}/dayStaff/${dk}/${ks}`]);
 }
 
 /** Như trên, cho phần chung của ngày (file CK DV, báo cáo, CCQ). @param {string} mk @param {string} dk */
@@ -86,8 +88,8 @@ export function forgetAbsorbedShared(mk, dk) {
   if (own && isRealStaffAccount() && typeof pub?.payload === "string") {
     try { if ((Number(JSON.parse(pub.payload).sharedMergedAt) || 0) < (Number(own.updatedAt) || 0)) return; } catch (e) { swallow(e, "13b:shared"); }
   }
-  if (own) delete cloudRemoteDaySharedCache[mk][dk];
-  delete cloudLastSharedSyncedMap[`${mk}/dayShared/${dk}`];
+  if (own) forgetCloud("dayShared", [mk, dk]);
+  forgetCloud("sharedSent", [`${mk}/dayShared/${dk}`]);
 }
 
 /**
@@ -103,7 +105,7 @@ export function keepNewerKnownShared(remoteDay, baseDay) {
   if (at(baseDay.ckDvReport) > at(out.ckDvReport)) out.ckDvReport = baseDay.ckDvReport;
   Object.entries(baseDay.sharedReports || {}).forEach(([t, r]) => { if (at(r) > at(out.sharedReports[t])) out.sharedReports[t] = r; });
   const have = new Set((out.bccsCcqItems || []).map((x) => x?.id));
-  out.bccsCcqItems = [...(out.bccsCcqItems || []), ...(baseDay.bccsCcqItems || []).filter((x) => x && !have.has(x.id))];
+  setCcqItems(out, [...(out.bccsCcqItems || []), ...(baseDay.bccsCcqItems || []).filter((x) => x && !have.has(x.id))]);
   return out;
 }
 

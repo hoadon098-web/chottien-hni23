@@ -3,9 +3,10 @@ import { getCloudStoreId, getSavedCloudConfig } from "./cloud-config.js";
 import { swallow } from "./diag.js";
 import { isRealStaffAccount } from "./session-role.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
-import { cloudLastSlotSyncedMap, cloudRemoteDayStaffCache, fbDb, cloudForceOverwriteKeys, cloudSoftForceKeys } from "../state/cloud-sync.js";
+import { cloudRemoteDayStaffCache, fbDb, cloudForceOverwriteKeys, cloudSoftForceKeys } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 /**
  * @param {string} mk
@@ -19,9 +20,9 @@ export function clearCloudStaffSlotOverlay(mk, dk, slot) {
   const dKeyStr = String(dk);
   const rTs = Math.round(Number(cloudRemoteDayStaffCache?.[mk]?.[dKeyStr]?.[ks]?.updatedAt) || 0);
   if (cloudRemoteDayStaffCache?.[mk]?.[dKeyStr]) {
-    delete cloudRemoteDayStaffCache[mk][dKeyStr][ks];
+    forgetCloud("dayStaff", [mk, dKeyStr, ks]);
   }
-  delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dKeyStr}/${ks}`];
+  forgetCloud("slotSent", [`${mk}/dayStaff/${dKeyStr}/${ks}`]);
   const dayObj = db?.[mk]?.days?.[dk];
   let seenTs = rTs;
   if (dayObj && typeof dayObj === "object") {

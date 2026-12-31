@@ -22,7 +22,7 @@ import { CLOUD_CLIENT_ID, CLOUD_WARN_RATIO, PRUNE_KEEP_RECENT_MONTHS } from "../
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { fmtBytesVN, vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
-import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, needDb } from "../state/cloud-sync.js";
+import { cloudBaseMapLoadedOnce, cloudForceOverwriteKeys, cloudLastSyncedMap, fbDb, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { auditLog } from "../core/audit-log.js";
@@ -33,6 +33,7 @@ import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
+import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
 
 // ==================== V5.5.2 + V10.0: SAO LƯU THEO THÁNG • CẢNH BÁO DUNG LƯỢNG • DỌN THÁNG CŨ (>3 THÁNG) ====================
 
@@ -218,7 +219,7 @@ export async function pruneOldMonthData(mk, opts) {
       const metaObj = extractMonthMetaForCloud(m);
       const metaStr = JSON.stringify(metaObj);
       updates[`months/${mk}/meta`] = { payload: metaStr, updatedAt: srvTs, updatedBy: who, clientId: CLOUD_CLIENT_ID };
-      cloudLastSyncedMap[metaKey] = metaStr;
+      rememberCloud("base", [metaKey], metaStr);
       /** @type {Record<string, HniDay>} */
       const projDayMap = {};
       /** @type {string[]} */
@@ -230,14 +231,14 @@ export async function pruneOldMonthData(mk, opts) {
           if (!hasSingleDayMeaningfulData(dClean)) {
             deletedDks.push(dk);
             updates[`months/${mk}/days/${dk}`] = null;
-            delete cloudLastSyncedMap[`${mk}/day/${dk}`];
+            forgetCloud("base", [`${mk}/day/${dk}`]);
             cloudForceOverwriteKeys.delete(`${mk}/day/${dk}`);
             return;
           }
           stampManagerMergedTimestamps(dClean, null, nowTs, true, mk, dk);
           const dStr = JSON.stringify(dClean);
           updates[`months/${mk}/days/${dk}`] = buildCloudDayNode(dStr, srvTs, who);
-          cloudLastSyncedMap[`${mk}/day/${dk}`] = dStr;
+          rememberCloud("base", [`${mk}/day/${dk}`], dStr);
           projDayMap[dk] = dClean;
         });
       }
@@ -256,8 +257,8 @@ export async function pruneOldMonthData(mk, opts) {
       });
       persistDbToLocalStorage();
       await syncStaffProjectionsForMonthDays(storeId, mk, metaObj, projDayMap, deletedDks.length ? deletedDks : null, who);
-      if (cloudRemoteDayStaffCache[mk]) delete cloudRemoteDayStaffCache[mk];
-      if (cloudRemoteDaySharedCache[mk]) delete cloudRemoteDaySharedCache[mk];
+      forgetCloud("dayStaff", [mk]);
+      forgetCloud("dayShared", [mk]);
       const newVal = (await needDb().ref(`stores/${storeId}/months/${mk}`).once("value")).val();
       recordCloudMonthSize(mk, newVal);
       persistCloudBaseMap();
@@ -272,12 +273,12 @@ export async function pruneOldMonthData(mk, opts) {
         // Trả lại mốc đồng bộ TRƯỚC khi nén (ngày chưa có mốc thì lấy bản máy trước khi nén) rồi gửi lại theo đường gộp 3 chiều:
         // phần báo cáo thô bị xóa là thay đổi của máy này nên được áp lên Cloud, không bị bản Cloud cũ hồi sinh;
         // ngày trở thành rỗng vẫn còn mốc nên được xóa trên Cloud thay vì bị bỏ qua.
-        if (typeof prevMetaBase === "string") cloudLastSyncedMap[metaKey] = prevMetaBase;
-        else delete cloudLastSyncedMap[metaKey];
+        if (typeof prevMetaBase === "string") rememberCloud("base", [metaKey], prevMetaBase);
+        else forgetCloud("base", [metaKey]);
         cloudPendingDirtyKeys.add(metaKey);
         Object.keys(prePruneDayStr).forEach(dk => {
           const dKey = `${mk}/day/${dk}`;
-          cloudLastSyncedMap[dKey] = typeof prevDayBases[dk] === "string" ? prevDayBases[dk] : prePruneDayStr[dk];
+          rememberCloud("base", [dKey], typeof prevDayBases[dk] === "string" ? prevDayBases[dk] : prePruneDayStr[dk]);
           cloudPendingDirtyKeys.add(dKey);
         });
         // Chưa nén xong trên Cloud (dayStaff / dayShared cũ còn đó) -> bỏ dấu "đã nén" & ghi nhớ dọn nốt khi đồng bộ lại.

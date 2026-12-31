@@ -15,7 +15,8 @@ import { setCloudSharedMachinePref, togglePwVisibility } from "./cloud-sync/02-f
 import { exportCloudConflictBackups } from "./cloud-sync/03-persist-cloud-base-map.js";
 import { downloadCloudProfileTemplate, exportCloudProfileFile } from "./cloud-sync/04-cloud-profile-file.js";
 import { dismissCloudVersionBanner } from "./cloud-sync/05-dismiss-cloud-version-banner.js";
-import { manualCloudPullAll, manualCloudPushAll } from "./cloud-sync/10-pull-auth-p2.js";
+import { manualCloudPullAll } from "./cloud-sync/10-pull-auth-p2.js";
+import { manualCloudPushAll } from "./cloud-sync/10c-push-all.js";
 import { applyConflictCell, closeConflictCenter, dismissConflictRecord, openConflictCenter, switchConflictCenterTab, undoHistoryEntry } from "./cloud-sync/12b-conflict-history-ui.js";
 import { closeCloudSyncModal, copyFirebaseRules, openCloudSyncModal, unlockCloudSetupPanel } from "./cloud-sync/15-cloud-modal-ui-p2.js";
 import { switchCloudModalTab } from "./cloud-sync/15-cloud-modal-ui.js";

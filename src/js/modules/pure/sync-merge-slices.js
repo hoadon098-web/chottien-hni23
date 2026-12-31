@@ -4,6 +4,8 @@ import { extractMonthMetaForCloud, sanitizeSharedReports } from "./sync-core.js"
 import { buildDayWithSingleSlotSlice, extractStaffSlotSlice, normalizeSharedDaySlice, toSlotSet } from "./sync-slot-projection.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
 import { clampMoneyInt, sanitizeBankDeps } from "./data-sanitize.js";
+import { addCcqListToSlot, ccqListSum } from "./ccq-items.js";
+import { mergeSharedCcqItems } from "./sync-merge-ccq.js";
 import { mergeCkDvReportForStaff } from "./ckdv-merge.js";
 import { mergeCardPoolThreeWay, mergeDayThreeWay } from "./sync-merge.js";
 
@@ -135,58 +137,14 @@ export function mergeSharedDaySliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
     merged.cardPool = mergeCardPoolThreeWay(base.cardPool, local.cardPool, remote.cardPool, !!isStaffMode, null);
     anyChanged = true;
   }
-  if (JSON.stringify(local.bccsCcqItems) !== JSON.stringify(base.bccsCcqItems)) {
-    const baseById = new Map((base.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
-    const remoteById = new Map((remote.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
-    const outCcq = (remote.bccsCcqItems || []).map((rIt) => {
-      const lIt = (local.bccsCcqItems || []).find((x) => x && x.id === rIt.id);
-      const bIt = baseById.get(rIt.id);
-      if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) {
-        if (isStaffMode) {
-          if (JSON.stringify(lIt) === JSON.stringify(rIt)
-              || (lIt.status === "applied" && rIt.status === "applied" && rIt.assignedStaffIdx === lIt.assignedStaffIdx)) {
-            return rIt;
-          }
-          const rApplied = rIt.status === "applied" && rIt.assignedStaffIdx >= 0;
-          const selfUnapplyOk = rApplied && lIt.status !== "applied"
-            && (!allowedSet || allowedSet.has(rIt.assignedStaffIdx))
-            && !!(bIt && bIt.status === "applied" && bIt.assignedStaffIdx === rIt.assignedStaffIdx);
-          const ownedByOther = rApplied && rIt.assignedStaffIdx !== lIt.assignedStaffIdx && !selfUnapplyOk;
-          const decidedSkipped = rIt.status === "skipped";
-          const slotBad = !!(allowedSet && ((lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) || (bIt && bIt.status === "applied" && bIt.assignedStaffIdx >= 0 && !allowedSet.has(bIt.assignedStaffIdx))));
-          if (ownedByOther || decidedSkipped || slotBad) {
-            if (lIt.status === "applied" && lIt.assignedStaffIdx >= 0 && (!allowedSet || allowedSet.has(lIt.assignedStaffIdx)) && (!bIt || bIt.status !== "applied" || bIt.assignedStaffIdx !== lIt.assignedStaffIdx)) {
-              rejectedCcqClaims.push({ id: rIt.id, amount: clampMoneyInt(lIt.amount), slot: lIt.assignedStaffIdx, winnerSlot: rIt.assignedStaffIdx });
-            }
-            return rIt;
-          }
-        }
-        anyChanged = true;
-        return JSON.parse(JSON.stringify(lIt));
-      }
-      return rIt;
-    });
-    (local.bccsCcqItems || []).forEach((lIt) => {
-      const isNew = lIt && lIt.id && !remoteById.has(lIt.id)
-        && (remotePartialCcq ? JSON.stringify(lIt) !== JSON.stringify(baseById.get(lIt.id)) : !baseById.has(lIt.id));
-      if (isNew) {
-        if (isStaffMode && allowedSet && lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) {
-          return;
-        }
-        outCcq.push(JSON.parse(JSON.stringify(lIt)));
-        anyChanged = true;
-      }
-    });
-    merged.bccsCcqItems = outCcq;
-  }
+  if (mergeSharedCcqItems({ base, local, remote, merged, isStaffMode, allowedSet, remotePartialCcq, rejectedCcqClaims })) anyChanged = true;
   return { merged: normalizeSharedDaySlice(merged), anyChanged, rejectedCcqClaims };
 }
 /** Cột NV với số DV 098 chưa gồm khoản CCQ. @param {{ vals?: Record<string, number>, ccqApplied?: HniCcqItem[] }} slice */
 function withoutCcq(slice) {
   const { ccqApplied, ...rest } = slice;
   if (!Array.isArray(ccqApplied) || !ccqApplied.length) return slice;
-  const sum = ccqApplied.reduce((/** @type {number} */ t, /** @type {HniCcqItem} */ c) => t + clampMoneyInt(c?.amount), 0);
-  return { ...rest, vals: { ...(slice.vals || {}), dv098: clampMoneyInt((Number(slice.vals?.dv098) || 0) - sum) } };
+  return { ...rest, vals: { ...(slice.vals || {}), dv098: clampMoneyInt((Number(slice.vals?.dv098) || 0) - ccqListSum(ccqApplied)) } };
 }
 /**
  * @param {unknown} baseSliceRaw
@@ -246,7 +204,7 @@ export function mergeStaffSlotSliceThreeWay(baseSliceRaw, localSliceRaw, remoteS
       }
     });
   }
-  mergedDay.vals.dv098[s] = clampMoneyInt(mergedDay.vals.dv098[s] + Array.from(ccqMap.values()).reduce((sum, c) => sum + c.amount, 0));
+  addCcqListToSlot(mergedDay, s, Array.from(ccqMap.values()));
   const outSlice = extractStaffSlotSlice(mergedDay, s);
   if (!outSlice) return null; // ô NV không hợp lệ
   if (ccqMap.size === 0) return outSlice;

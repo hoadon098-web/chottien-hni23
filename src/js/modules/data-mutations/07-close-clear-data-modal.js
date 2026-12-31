@@ -6,6 +6,7 @@ import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnClockDay } from "../pure/format-vn.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
 import { dropDaySplit } from "../pure/day-split.js";
+import { unassignCcqOfClearedSlot } from "../pure/ccq-items.js";
 
 // ==================== XÓA DỮ LIỆU 1 NGÀY / 1 NHÂN VIÊN (CHỈ QUẢN LÝ) ====================
 
@@ -34,15 +35,7 @@ export function clearSingleStaffInDayObj(dayObj, sIdx) {
   if (Array.isArray(dayObj.cardItems)) {
     dayObj.cardItems = dayObj.cardItems.filter(it => !it || it.staffIdx !== sN);
   }
-  if (Array.isArray(dayObj.bccsCcqItems)) {
-    dayObj.bccsCcqItems.forEach(it => {
-      if (it && it.status === "applied" && it.assignedStaffIdx === sN) {
-        it.assignedStaffIdx = -1;
-        it.status = "pending";
-        it.applied = false;
-      }
-    });
-  }
+  unassignCcqOfClearedSlot(dayObj, sN);
   if (dayObj.dayStaffOverrides && typeof dayObj.dayStaffOverrides === "object") {
     delete dayObj.dayStaffOverrides[String(sN)];
   }

@@ -47,7 +47,7 @@ const STATE_DIR = path.join(MODULES_DIR, "state");
 const STATE_MODULE_GROUP = {
   "core.js": "core", "render.js": "render-views", "undo.js": "undo", "session.js": "session", "admin.js": "admin", "approvals.js": "approvals", "notify.js": "notify",
   "data-mutations.js": "data-mutations", "reports-import.js": "reports-import",
-  "print-export-storage.js": "print-export-storage", "app-lock.js": "app-lock", "device-files.js": "device-files", "cloud-sync.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
+  "print-export-storage.js": "print-export-storage", "app-lock.js": "app-lock", "device-files.js": "device-files", "cloud-sync.js": "cloud-sync", "cloud-known.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
 };
 // Hàm set được nhóm khác gọi (cửa công khai, có từ V16.3). Thêm vào đây = cố ý mở cho nhóm khác đổi biến đó.
 const PUBLIC_STATE_SETTERS = new Set([
@@ -58,7 +58,9 @@ const PUBLIC_STATE_SETTERS = new Set([
   "setPreviewSavedNav", "setPreviewDeferredCloudPull", "setManagerActAsStaffSlot", "setMonthSettingsUnlocked",
   "setPendingFocusFid", "setDeferRenderForBtn", "setMonthSearchCorpusCache", "setStaffConfigUnlocked", "setFolderSyncTimer",
   // V24.3: cloud-sync/ báo Cloud từ chối đọc về cho session/ (V25.5: phần đăng nhập đã nằm hẳn trong session/)
-  "setCloudReadDenied"
+  "setCloudReadDenied",
+  // V29.5: core/ và sao lưu tháng vốn đã ghi thẳng vào sổ nhớ bản Cloud, nay ghi qua cửa state/cloud-known.js (luật Q)
+  "rememberCloud", "forgetCloud", "forgetCloudPrefix"
 ]);
 const MAX_FN_LINES = 200;
 const MUTATING_METHODS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"]);
@@ -412,10 +414,13 @@ for (const f of fs.readdirSync(WORKER_SRC).filter((x) => x.endsWith(".js"))) {
 }
 
 // ---- N. Trường dữ liệu ngày chỉ có một cửa ghi ----
-/** Tên trường -> [file được ghi, cách ghi đúng]. @type {Record<string, [string, string]>} */
+/** Tên trường -> [các file được ghi, cách ghi đúng]. @type {Record<string, [string[], string]>} */
 const SINGLE_WRITER = {
-  splitBM: ["modules/pure/day-split.js", "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"],
-  splitDV: ["modules/pure/day-split.js", "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"]
+  splitBM: [["modules/pure/day-split.js"], "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"],
+  splitDV: [["modules/pure/day-split.js"], "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"],
+  // data-sanitize.js chỉ gỡ khoản trùng mã khi dọn dữ liệu cũ (ccq-items.js import nó nên không gọi ngược lại được).
+  bccsCcqItems: [["modules/pure/ccq-items.js", "modules/pure/data-sanitize.js"], "setCcqItemsKeepRaw(day, items, slots) để tiền đi theo, setCcqItems(day, items) nếu chỉ thay danh sách"],
+  assignedStaffIdx: [["modules/pure/ccq-items.js"], "moveCcqItem(day, it, slot) để tiền đi theo, setCcqOwner / copyCcqChoice nếu chỉ đổi người nhận"]
 };
 /** Tên trường bị ghi bởi vế trái x.f, x["f"], x.f[i]. @param {any} t @returns {string | null} */
 const writtenField = (t) => {
@@ -430,7 +435,7 @@ for (const { rel, ast } of modules) {
   estraverse.traverse(ast, { enter(n) {
     const target = n.type === "AssignmentExpression" ? n.left : (n.type === "UpdateExpression" || (n.type === "UnaryExpression" && n.operator === "delete")) ? n.argument : null;
     const f = target && writtenField(target);
-    if (f && rel !== SINGLE_WRITER[f][0]) errors.push(`[N] ${rel}:${n.loc.start.line} ghi thẳng .${f} — chỉ ${SINGLE_WRITER[f][0]} được ghi: dùng ${SINGLE_WRITER[f][1]}`);
+    if (f && !SINGLE_WRITER[f][0].includes(rel)) errors.push(`[N] ${rel}:${n.loc.start.line} ghi thẳng .${f} — chỉ ${SINGLE_WRITER[f][0].join(", ")} được ghi: dùng ${SINGLE_WRITER[f][1]}`);
   } });
 }
 
@@ -451,6 +456,52 @@ for (const { rel, ast } of modules) {
     if (own) for (const t of importGraph.get(rel) || []) {
       const other = /19-kind-(erp|card|bccs)/.exec(t);
       if (other && other[1] !== own[1]) errors.push(`[O] ${rel} import ${t} — ba loại báo cáo không được gọi lẫn nhau`);
+    }
+  }
+}
+
+// ---- P. Ô DV 098 có tiền CCQ bên trong: ghi thẳng vals.dv098[...] ngoài pure/ccq-items.js dễ mất hoặc cộng hai lần khoản CCQ ----
+for (const { rel, ast } of modules) {
+  if (rel === "modules/pure/ccq-items.js") continue;
+  const isProp = (t, name) => t && t.type === "MemberExpression" && !t.computed && t.property.name === name;
+  estraverse.traverse(ast, { enter(n) {
+    const t = n.type === "AssignmentExpression" ? n.left : n.type === "UpdateExpression" ? n.argument : null;
+    if (t && t.type === "MemberExpression" && t.computed && isProp(t.object, "dv098") && isProp(t.object.object, "vals")) {
+      errors.push(`[P] ${rel}:${n.loc.start.line} ghi thẳng vals.dv098[...] — dùng writeDv098FromRaw(day, s, số gốc) hoặc moveCcqItem(day, it, slot) trong pure/ccq-items.js`);
+    }
+  } });
+}
+
+// ---- Q. Bảng "máy này biết gì về Cloud" chỉ có một cửa ghi (đọc thì tự do) ----
+{
+  const DOOR = "modules/state/cloud-known.js", QUEUE_DOOR = "modules/cloud-sync/09b-remote-queue.js";
+  const KNOWN = new Set(["cloudLastSyncedMap", "cloudLastDayCommittedTsMap", "cloudLastSlotSyncedMap", "cloudLastSlotCommittedTsMap", "cloudLastSharedSyncedMap",
+    "cloudRemoteDayStaffCache", "cloudRemoteDaySharedCache", "cloudRemoteDayPublicCache", "cloudRemoteDaySlotProjCache"]);
+  for (const f of [DOOR, QUEUE_DOOR]) if (!modules.some(m => m.rel === f)) errors.push(`[Q] không thấy ${f} — đổi tên file thì sửa luật Q`);
+  for (const { rel, ast } of modules) {
+    if (rel === DOOR || rel === QUEUE_DOOR) continue;
+    estraverse.traverse(ast, { enter(n) {
+      let t = n.type === "AssignmentExpression" ? n.left : (n.type === "UpdateExpression" || (n.type === "UnaryExpression" && n.operator === "delete")) ? n.argument : null;
+      if (t && t.type === "ChainExpression") t = t.expression;
+      if (!t || t.type !== "MemberExpression") return;
+      while (t.type === "MemberExpression") t = t.object;
+      if (t.type === "Identifier" && KNOWN.has(t.name)) errors.push(`[Q] ${rel}:${n.loc.start.line} ghi thẳng ${t.name}[...] — dùng rememberCloud / forgetCloud trong ${DOOR}`);
+      if (t.type === "Identifier" && t.name === "cloudQueuedRemoteNodes") errors.push(`[Q] ${rel}:${n.loc.start.line} ghi thẳng hàng chờ — dùng queueIfPushing(...) trong ${QUEUE_DOOR}`);
+    } });
+  }
+}
+
+// ---- R. Đồng bộ Cloud: phần gửi và phần nhận không gọi lẫn nhau ----
+{
+  const DIR = "modules/cloud-sync/";
+  const SEND = ["06-remote-apply-p2.js", "07-staff-projections.js", "07b-projection-queue.js", "07c-projection-retry.js", "10c-push-all.js", "11b-push-batch.js",
+    "13-push-staff.js", "13-push-staff-p2.js", "14-push-manager-day-boot.js", "14-push-manager-day-boot-p2.js"].map(f => DIR + f);
+  const RECEIVE = ["06-remote-apply.js", "06-schedule-safe-remote-uirefresh.js", "07d-remote-projections.js", "08-apply-remote-day.js", "08-staff-active-slot.js", "08c-remote-removal.js",
+    "09-realtime-listeners.js", "09c-apply-queued.js", "10-pull-auth.js", "10-pull-auth-p2.js", "10b-month-on-demand.js"].map(f => DIR + f);
+  for (const f of [...SEND, ...RECEIVE]) if (!modules.some(m => m.rel === f)) errors.push(`[R] không thấy ${f} — đổi tên file thì sửa danh sách SEND / RECEIVE của luật R`);
+  for (const [own, other, ownName, otherName] of [[SEND, RECEIVE, "gửi", "nhận"], [RECEIVE, SEND, "nhận", "gửi"]]) {
+    for (const f of own) for (const t of importGraph.get(f) || []) {
+      if (other.includes(t)) errors.push(`[R] ${f} (phần ${ownName}) import ${t} (phần ${otherName}) — chỉ 11-push-dirty.js điều phối cả hai; dùng chung thì để ở file chung`);
     }
   }
 }

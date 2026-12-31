@@ -1,39 +1,7 @@
-import { clampMoneyInt } from "./data-sanitize.js";
-import { dropDaySplit } from "./day-split.js";
+import { ALL_STAFF_SLOTS, setCcqItemsKeepRaw } from "./ccq-items.js";
 
 // V27.3: Nhân viên bỏ nhận khoản CCQ (tiền chờ quyết toán của BCCS2). Module thuần.
 // Bản cột NV đã trừ tiền khoản đó, nên khoản cũng phải về trạng thái chờ. Nếu máy Quản lý giữ "đã nhận" thì mất tiền ở cả hai nơi.
-
-/**
- * V28.4: ô DV 098 của mỗi NV luôn = số gốc + tiền các khoản CCQ NV đó đang nhận. Mọi bước gộp tính riêng số gốc và danh sách khoản
- * rồi cộng lại bằng hai hàm dưới. Trước đây mỗi bước tự cộng/trừ từng khoản nên hai máy đổi cùng lúc thì bị thiếu hoặc trừ hai lần.
- * @param {HniDay} day @param {number} s @returns {number} tiền các khoản NV s đang nhận
- */
-export function ccqSumOfSlot(day, s) {
-  return (Array.isArray(day?.bccsCcqItems) ? day.bccsCcqItems : [])
-    .reduce((sum, x) => sum + ((x && x.status === "applied" && Number(x.assignedStaffIdx) === s) ? clampMoneyInt(x.amount) : 0), 0);
-}
-/** Số DV 098 gốc của NV s, chưa gồm khoản CCQ. @param {HniDay} day @param {number} s */
-export const ccqFreeDv098 = (day, s) => (Number(day?.vals?.dv098?.[s]) || 0) - ccqSumOfSlot(day, s);
-
-/**
- * Thay danh sách khoản CCQ của ngày (sửa tại chỗ), số gốc giữ nguyên. Trả về các cột có số đổi.
- * @param {HniDay} day @param {HniCcqItem[]} items @param {Iterable<number>} slots các cột máy này đang giữ số
- * @returns {number[]}
- */
-export function setCcqItemsKeepRaw(day, items, slots) {
-  if (!day || !Array.isArray(day.vals?.dv098) || !Array.isArray(items) || typeof slots?.[Symbol.iterator] !== "function") return [];
-  const raw = Array.from(slots, (s) => /** @type {[number, number]} */ ([s, ccqFreeDv098(day, s)]));
-  day.bccsCcqItems = items;
-  return raw.filter(([s, r]) => {
-    const next = clampMoneyInt(r + ccqSumOfSlot(day, s));
-    if (next === (Number(day.vals.dv098[s]) || 0)) return false;
-    day.vals.dv098[s] = next;
-    dropDaySplit(day);
-    return true;
-  }).map(([s]) => s);
-}
-export const ALL_STAFF_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 /**
  * Các khoản ngày đang ghi NV đã nhận, nhưng chính NV đó đã bỏ: cột NV mới nhất (đã gộp vào ngày, Quản lý chưa sửa lại) không còn khoản này.

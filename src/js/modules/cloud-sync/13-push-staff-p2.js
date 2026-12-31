@@ -9,7 +9,7 @@ import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
 import { isSameSliceExceptCcqList, mergeStaffSlotSliceThreeWay } from "../pure/sync-merge-slices.js";
 import { applyStaffSlotOverlayToDay, extractSharedDaySlice, extractStaffSlotSlice, hasStaffSlotContent, isSameStaffSlotOwnedFields, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMonthDaySlotRef, cloudQueuedRemoteNodes, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
+import { cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratingStaffSlots, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudMonthDaySlotRef, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { sendLateSubmitToCloud } from "../admin/04-send-late-submit-to-cloud.js";
 import { clearStaffPendingSlots } from "../core/staff-pending.js";
@@ -18,6 +18,8 @@ import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { noteStaffSlotCommitted } from "./12-conflict-history.js";
 import { buildStaffSlotCkDvOpt, fetchFreshStaffSlotProjection, pushStaffSharedSliceToCloud } from "./13-push-staff.js";
 import { noteStaffSlotVersion, replaceLiveStaffSlot } from "./13b-staff-slot-catchup.js";
+import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
+import { isDayRemovalQueued } from "./09b-remote-queue.js";
 
 // Bước 3b (TK Nhân viên): đẩy 1 ngày = phần chung dayShared + từng cột NV mình được ghi (dayStaff/<ngày>/<cột>).
 // Cloud từ chối (khóa sổ / quá hạn / sai cột) -> lưu bản xung đột và gửi vào "📨 Số gửi sau khóa sổ" cho Quản lý.
@@ -104,11 +106,11 @@ export async function pushStaffDayItemToCloud(pushCtx, item) {
           pushCtx.needUiRefresh = true;
         }
         if (staffAnyWrite || staffAnySlotAbsorbed) {
-          cloudLastSyncedMap[item.key] = scrubbedStr;
+          rememberCloud("base", [item.key], scrubbedStr);
           if (!staffAnyWrite) pushCtx.anyBaseAbsorbed = true;
         }
       } else if (staffAnyWrite) {
-        cloudLastSyncedMap[item.key] = item.localStr;
+        rememberCloud("base", [item.key], item.localStr);
       }
       cloudPendingDirtyKeys.delete(item.key);
     }
@@ -128,7 +130,7 @@ function advanceStaffBaseAfterPush(item, baseObj, pushedSlots) {
     base = applyStaffSlotOverlayToDay({ ...base, locked: false, slotMergedAt: {} }, s, { payload, updatedAt: 1 }).day;
   });
   base.slotMergedAt = slotTs;
-  cloudLastSyncedMap[item.key] = JSON.stringify(extractDayForCloud(base));
+  rememberCloud("base", [item.key], JSON.stringify(extractDayForCloud(base)));
 }
 // Bước 3b.2: 1 cột NV (dayStaff/<ngày>/<cột>) — transaction gộp 3 bên với bản Cloud / bản chiếu daySlots.
 /**
@@ -162,7 +164,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   if (!isSlotPushBack
       && ((cloudKnownSlotStr !== null ? sliceStr === cloudKnownSlotStr : (sliceStr === baseSliceStr && !item.forceOverwrite))
           || sliceStr === lastSlotStr || sliceStr === cachedSlotPayload)) {
-    if (sliceStr === cachedSlotPayload) cloudLastSlotSyncedMap[slotKey] = sliceStr;
+    if (sliceStr === cachedSlotPayload) rememberCloud("slotSent", [slotKey], sliceStr);
     dayCtx.pushedSlotSlices.set(s, sliceStr);
     return;
   }
@@ -210,8 +212,7 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
       // M2-C3/C4: ngày đã có trên Cloud (lượt thử trước còn thấy nhánh NV, hoặc có bản chiếu daySlots), nay nhánh biến mất VÀ Quản lý đã XÓA cả ngày
       // (dayPublic bị xóa, đang xếp hàng chờ áp dụng) -> không tạo lại nhánh NV trên ngày đã xóa;
       // số liệu cục bộ được giữ trong bản sao xung đột khi áp dụng lệnh xóa.
-      const qRemoved = cloudQueuedRemoteNodes[`${item.mk}/day/${item.dk}`];
-      if ((txSawRemoteSlot || fallbackSlotProjObj) && qRemoved && (qRemoved.kind === "dayPubRemoved" || qRemoved.kind === "dayRemoved")) {
+      if ((txSawRemoteSlot || fallbackSlotProjObj) && isDayRemovalQueued(item.mk, item.dk)) {
         txNoChangeNeeded = true;
         return;
       }
@@ -271,27 +272,23 @@ export async function pushStaffSlotSliceToCloud(dayCtx, item, pushCtx, s) {
   }
   if (txNoChangeNeeded || (txRes && txRes.committed)) {
     if (txRes && txRes.committed) {
-      if (!cloudRemoteDayStaffCache[item.mk]) cloudRemoteDayStaffCache[item.mk] = {};
-      if (!cloudRemoteDayStaffCache[item.mk][item.dk]) cloudRemoteDayStaffCache[item.mk][item.dk] = {};
       const slotSnapVal = (txRes.snapshot && typeof txRes.snapshot.val === "function") ? txRes.snapshot.val() : null;
       const slotCommittedTs = Number(slotSnapVal?.updatedAt) > 0 ? Math.round(Number(slotSnapVal.updatedAt)) : getCloudNowMs();
-      cloudRemoteDayStaffCache[item.mk][item.dk][String(s)] = { payload: finalSlotStr, updatedAt: slotCommittedTs, updatedBy: pushCtx.who, clientId: CLOUD_CLIENT_ID, slot: s };
-      cloudLastSlotCommittedTsMap[slotKey] = slotCommittedTs;
+      rememberCloud("dayStaff", [item.mk, item.dk, s], { payload: finalSlotStr, updatedAt: slotCommittedTs, updatedBy: pushCtx.who, clientId: CLOUD_CLIENT_ID, slot: s });
+      rememberCloud("slotTs", [slotKey], slotCommittedTs);
       if (txProjUsed) noteStaffSlotVersion(slotKey, getProjMergedTs(fallbackSlotProjNode), fallbackSlotProjNode?.payload);
       noteStaffSlotVersion(slotKey, slotCommittedTs, finalSlotStr);
     } else if (txNoChangeNeeded && txRemoteNodeObj) {
-      if (!cloudRemoteDayStaffCache[item.mk]) cloudRemoteDayStaffCache[item.mk] = {};
-      if (!cloudRemoteDayStaffCache[item.mk][item.dk]) cloudRemoteDayStaffCache[item.mk][item.dk] = {};
-      cloudRemoteDayStaffCache[item.mk][item.dk][String(s)] = txRemoteNodeObj;
+      rememberCloud("dayStaff", [item.mk, item.dk, s], txRemoteNodeObj);
       if (Number(txRemoteNodeObj.updatedAt) > 0) {
-        cloudLastSlotCommittedTsMap[slotKey] = Math.max(Number(cloudLastSlotCommittedTsMap[slotKey]) || 0, Math.round(Number(txRemoteNodeObj.updatedAt)));
+        rememberCloud("slotTs", [slotKey], Math.max(Number(cloudLastSlotCommittedTsMap[slotKey]) || 0, Math.round(Number(txRemoteNodeObj.updatedAt))));
       }
     } else if (txNoChangeNeeded && !txRemoteNodeObj) {
       if (cloudRemoteDayStaffCache?.[item.mk]?.[item.dk]) {
-        delete cloudRemoteDayStaffCache[item.mk][item.dk][String(s)];
+        forgetCloud("dayStaff", [item.mk, item.dk, s]);
       }
     }
-    cloudLastSlotSyncedMap[slotKey] = finalSlotStr;
+    rememberCloud("slotSent", [slotKey], finalSlotStr);
     cloudStaffSlotPushBackKeys.delete(slotKey);
     dayCtx.pushedSlotSlices.set(s, finalSlotStr);
     if (txRes && txRes.committed) {

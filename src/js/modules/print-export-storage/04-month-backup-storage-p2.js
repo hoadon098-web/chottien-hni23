@@ -10,7 +10,7 @@ import { persistCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js"
 import { applyCloudProfileFromText } from "../session/08-cloud-profile-login.js";
 import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { cancelScheduledCloudPush } from "../cloud-sync/11-cancel-scheduled-cloud-push.js";
-import { clearCloudMonthStateLocal } from "../cloud-sync/13-push-staff.js";
+import { clearCloudMonthStateLocal } from "../cloud-sync/08c-remote-removal.js";
 import { openCloudSyncModal } from "../cloud-sync/15-cloud-modal-ui-p2.js";
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { getMonthKey, sanitizeAndValidateDb } from "../core/01-core-dialogs-state.js";

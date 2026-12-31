@@ -6,27 +6,22 @@ import { getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "../core/cl
 import { swallow } from "../core/diag.js";
 import { isRealStaffAccount } from "../core/session-role.js";
 import { emitSignal } from "../core/signals.js";
-import { uiAlert, uiConfirm, uiPrompt } from "../core/ui-dialogs.js";
+import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { autoSwitchToRestoredMonthIfNeeded } from "../core/restored-month.js";
 import { updateAuthButtons } from "../app-lock/05-update-auth-buttons.js";
-import { buildFullSnapshot, syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
+import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { flushActiveInputBeforeAction } from "../core/active-input.js";
-import { downloadBlobFile } from "../core/download-file.js";
 import { hasMeaningfulData, hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
-import { CLOUD_CLIENT_ID, SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
+import { SNAPSHOT_TS_KEY } from "../pure/app-keys.js";
 import { createEmptyDay, isValidMonthKey } from "../pure/data-sanitize.js";
-import { vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { cloudForceOverwriteKeys, cloudInFlightKeys, cloudLastSyncedMap, cloudLastSyncTimeStr, cloudLoadedMonths, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPermissionBlocked } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { auditLog } from "../core/audit-log.js";
 import { getCloudUidHelpText } from "../core/cloud-login-memo.js";
-import { blockIfNotRegion, blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMonths } from "../core/cloud-pending.js";
 import { setMetaPseudoBase } from "../core/cloud-meta-base.js";
-import { getCloudNowMs } from "../core/cloud-clock.js";
 import { addPendingDirtyMetaMonth, clearCloudDayCaches, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
 import { applyCloudSecurityKeepingLocalEdits } from "./03-apply-cloud-security-payload-obj.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
@@ -34,10 +29,11 @@ import { requireStaffPwForCloud } from "../core/cloud-action-pw.js";
 import { scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
 import { applyRemoteMonthObject } from "./08-apply-remote-day.js";
 import { attachCloudRealtimeListeners } from "./09-realtime-listeners.js";
-import { pushAllLocalToCloud, readCloudStoreBranches } from "./10-pull-auth.js";
-import { applyRemoteDayRemoval, clearCloudMonthStateLocal } from "./13-push-staff.js";
+import { readCloudStoreBranches } from "./10-pull-auth.js";
+import { applyRemoteDayRemoval, clearCloudMonthStateLocal } from "./08c-remote-removal.js";
 import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 /**
  * @param {any} branches
@@ -102,7 +98,7 @@ export function applyCloudBranchesToLocal(branches, opts) {
               // V27.3: máy khác đã xóa ngày này -> cất bản máy này để Quản lý xem lại, không đẩy cả ngày lên cho sống lại.
               // Mốc cũ là ngày trống (Cloud chỉ dọn nút trống) thì số trên máy là số mới nhập: giữ và gửi lên.
               if (hasSingleDayMeaningfulData(JSON.parse(cloudLastSyncedMap[dKey]))) { if (applyRemoteDayRemoval(mk, dStr, true)) anyApplied = true; }
-              else delete cloudLastSyncedMap[dKey];
+              else forgetCloud("base", [dKey]);
             } else {
               if (dHas) { db[mk].days[dk] = createEmptyDay(); anyApplied = true; }
               clearCloudDayCaches(mk, dStr);
@@ -119,7 +115,7 @@ export function applyCloudBranchesToLocal(branches, opts) {
                 ? JSON.stringify(isRealStaffAccount() ? extractMonthMetaStaffForCloud(db[mk]) : extractMonthMetaForCloud(db[mk]))
                 : "";
               const hasLocalMetaEdit = !!(db[mk] && !isRealStaffAccount() && oldBaseMetaStr && curMetaStr !== oldBaseMetaStr);
-              delete cloudLastSyncedMap[mKey];
+              forgetCloud("base", [mKey]);
               setMetaPseudoBase(mk, null);
               if (hasLocalMetaEdit) {
                 addPendingDirtyMetaMonth(mk);
@@ -192,31 +188,6 @@ export function showCloudNoRoleWarning() {
     "\n\nTrong lúc chờ cấp quyền, số liệu vẫn được lưu an toàn trên máy này và sẽ tự đồng bộ khi đăng nhập lại.";
   setCloudModalMsg(msg.replace(/\n/g, " "), true);
   try { uiAlert(msg); } catch (e) { swallow(e, "10-pull-auth:431"); }
-}
-export function manualCloudPushAll() {
-  if (blockIfStaffCloudAccount("Đẩy ghi đè toàn bộ dữ liệu lên Cloud")) return;
-  if (blockIfNotRegion("Đẩy ghi đè toàn bộ dữ liệu máy này lên Cloud")) return;
-  try { auditLog("Đẩy ghi đè toàn bộ Cloud", "Từ máy " + CLOUD_CLIENT_ID); } catch (e) { swallow(e, "10-pull-auth:559"); }
-  if (!fbDb || !cloudUser) { uiAlert("Hãy đăng nhập Firebase Cloud trước!"); return; }
-  requireStaffPwForCloud("Đẩy toàn bộ dữ liệu máy này lên Cloud", async () => {
-    flushActiveInputBeforeAction();
-    const typed = (await uiPrompt("⚠️ ĐẨY GHI ĐÈ TOÀN BỘ CLOUD bằng dữ liệu của máy này?\n\n• Số liệu các máy khác nhập mà máy này CHƯA có sẽ BỊ MẤT.\n• Thông thường KHÔNG cần dùng nút này — app đã tự gộp từng ô.\n\nNếu chắc chắn, gõ đúng chữ: GHI DE", ""));
-    if (typed === null) return;
-    if (String(typed).trim().toUpperCase() !== "GHI DE") { uiAlert("Đã hủy — chưa gõ đúng chữ GHI DE."); return; }
-    try {
-      const vp = vnDateParts(getCloudNowMs());
-      const stamp = `${vp.isoDate}-${String(vp.h).padStart(2, "0")}-${String(vp.m).padStart(2, "0")}-${String(vp.s).padStart(2, "0")}`;
-      downloadBlobFile(JSON.stringify(buildFullSnapshot(), null, 2), `Truoc_Khi_Ghi_De_Cloud_${stamp}.json`, "application/json;charset=utf-8");
-    } catch (e) { swallow(e, "10-pull-auth:570"); }
-    try {
-      setCloudModalMsg("⏳ Đang đẩy dữ liệu lên Cloud...", false);
-      await pushAllLocalToCloud();
-      setCloudModalMsg(`✅ Đã đẩy toàn bộ dữ liệu lên Cloud thành công lúc ${cloudLastSyncTimeStr}!`, false);
-      showQuickToast("⬆️ Đã đẩy toàn bộ dữ liệu lên Cloud!");
-    } catch (err) {
-      setCloudModalMsg("✖ Lỗi đẩy lên Cloud: " + (err ? err.message : err), true);
-    }
-  }, { alwaysPrompt: true });
 }
 export function manualCloudPullAll() {
   if (managerPreviewStaffMode) {

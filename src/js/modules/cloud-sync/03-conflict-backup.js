@@ -12,6 +12,7 @@ import { readPendingResetMetaBaselines } from "../core/cloud-pending.js";
 import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { addPendingDirtyMetaMonth, buildInheritedMetaBaselineForMonth, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
 import { applyParsedCloudBaseMap } from "./03-apply-parsed-cloud-base-map.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 // ==================== SAO LƯU XUNG ĐỘT CLOUD (không còn mất trắng số liệu nhập trên máy khi Cloud thay thế) ====================
 /** @returns {CloudConflictRecord[]} */
@@ -101,11 +102,11 @@ export function pruneCloudBaseMap() {
   const emptyDayFp = JSON.stringify(extractDayForCloud(createEmptyDay()));
   Object.keys(cloudLastSyncedMap).forEach(k => {
     if (k !== "security" && k !== "securityPublic" && !/^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])\/(?:meta|day\/(?:[1-9]|[12]\d|3[01]))$/.test(k)) {
-      delete cloudLastSyncedMap[k];
+      forgetCloud("base", [k]);
       return;
     }
     if (k.includes("/day/") && cloudLastSyncedMap[k] === emptyDayFp) {
-      delete cloudLastSyncedMap[k];
+      forgetCloud("base", [k]);
     }
   });
 }

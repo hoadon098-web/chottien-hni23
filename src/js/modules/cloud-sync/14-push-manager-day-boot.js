@@ -5,7 +5,7 @@ import { swallow } from "../core/diag.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { extractDayForCloud, stripDayHeavyDetails } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
-import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
+import { cloudInFlightKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { noteRemoteDelta } from "../core/undo-remote-delta.js";
@@ -13,6 +13,7 @@ import { cleanupStaffSlotsAfterLock } from "../admin/04-late-submits-audit-backu
 import { showQuickToast } from "../core/ui-toast.js";
 import { recordSelfDeletedDayNode, removeSelfDeletedDayEntry } from "./01-cloud-config-core.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 export const dayPushAttemptGenMap = new Map();
 export const dayPushCommitGenMap = new Map();
@@ -85,8 +86,8 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
       // "Số gửi sau khóa sổ" để Quản lý xem lại, không xóa mất.
       const seenSharedTs = Math.max(Number(item.localObj.sharedMergedAt) || 0, Number(txPriorRemoteObj?.sharedMergedAt) || 0,
         Number(cloudRemoteDaySharedCache[item.mk]?.[item.dk]?.updatedAt) || 0);
-      if (cloudRemoteDayStaffCache[item.mk]) delete cloudRemoteDayStaffCache[item.mk][item.dk];
-      if (cloudRemoteDaySharedCache[item.mk]) delete cloudRemoteDaySharedCache[item.mk][item.dk];
+      forgetCloud("dayStaff", [item.mk, item.dk]);
+      forgetCloud("dayShared", [item.mk, item.dk]);
       const fMk = item.mk, fDk = item.dk, fKey = item.key, fStr = finalMergedStr;
       const hasCommitMeta = !!(commitMetaOpt && typeof commitMetaOpt === "object");
       const txStartAttemptGen = hasCommitMeta ? (Number(commitMetaOpt.attemptGen) || 0) : 0;
@@ -124,7 +125,7 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
               const sameAttemptGen = !hasCommitMeta || (dayPushAttemptGenMap.get(fKey) || 0) === txStartAttemptGen;
               const sameCommitGen = !hasCommitMeta || (dayPushCommitGenMap.get(fKey) || 0) === txStartCommitGen;
               if (sameBase && sameRunOrNotInFlight && sameCommittedTs && sameAttemptGen && sameCommitGen) {
-                delete cloudLastSyncedMap[fKey];
+                forgetCloud("base", [fKey]);
                 if (!pushCtx.isActive) persistCloudBaseMap();
               }
             } else if (pendingSelfDelEntry) {
@@ -140,8 +141,8 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         }
       });
     } else if (mergedObjCheck && mergedObjCheck.locked) {
-      if (cloudRemoteDayStaffCache[item.mk]) delete cloudRemoteDayStaffCache[item.mk][item.dk];
-      if (cloudRemoteDaySharedCache[item.mk]) delete cloudRemoteDaySharedCache[item.mk][item.dk];
+      forgetCloud("dayStaff", [item.mk, item.dk]);
+      forgetCloud("dayShared", [item.mk, item.dk]);
       const lockMk = item.mk, lockDk = item.dk;
       // không xóa thẳng cả nhánh dayStaff — chỉ xóa ô đã gộp; ô NV gửi đúng lúc khóa được cứu sang lateSubmits.
       const seenSlotMergedAt = collectSeenSlotMergedAt(item.localObj, txPriorRemoteObj);
@@ -159,8 +160,8 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
         const cachedSt = cloudRemoteDayStaffCache?.[item.mk]?.[item.dk]?.[ks];
         const cachedStStale = !!(cachedSt && mergedSlotTs > 0 && mergedSlotTs >= (Number(cachedSt.updatedAt) || 0));
         if (slotModifiedInTx || cachedStStale) {
-          if (cloudRemoteDayStaffCache?.[item.mk]?.[item.dk]) delete cloudRemoteDayStaffCache[item.mk][item.dk][ks];
-          delete cloudLastSlotSyncedMap[`${item.mk}/dayStaff/${item.dk}/${ks}`];
+          forgetCloud("dayStaff", [item.mk, item.dk, ks]);
+          forgetCloud("slotSent", [`${item.mk}/dayStaff/${item.dk}/${ks}`]);
           const stRef = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayStaff/${item.dk}/${ks}`);
           pushCtx.deferredPostProjCleanups.push(() =>
             stRef.transaction(/** @returns {unknown} */ (cur) => {
@@ -176,8 +177,8 @@ export function scheduleManagerDayPostCommitCleanups(pushCtx, item, finalMergedS
       const cachedSh = cloudRemoteDaySharedCache?.[item.mk]?.[item.dk];
       const cachedShStale = !!(cachedSh && mergedSharedTs > 0 && mergedSharedTs >= (Number(cachedSh.updatedAt) || 0));
       if (mergedSharedTs > priorSharedTs || cachedShStale) {
-        if (cloudRemoteDaySharedCache?.[item.mk]) delete cloudRemoteDaySharedCache[item.mk][item.dk];
-        delete cloudLastSharedSyncedMap[`${item.mk}/dayShared/${item.dk}`];
+        forgetCloud("dayShared", [item.mk, item.dk]);
+        forgetCloud("sharedSent", [`${item.mk}/dayShared/${item.dk}`]);
         const shRef = needDb().ref(`stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
         pushCtx.deferredPostProjCleanups.push(() =>
           shRef.transaction(/** @returns {unknown} */ (cur) => {

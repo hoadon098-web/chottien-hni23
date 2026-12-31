@@ -19,6 +19,7 @@ import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { notifyBccsCcqModalResolved } from "./06b-extra-staff-modal.js";
 import { dropDaySplit } from "../pure/day-split.js";
+import { ccqOwner, moveCcqItem } from "../pure/ccq-items.js";
 
 /** V29.1: giá trị ô chọn người khi Quản lý chủ động bỏ qua khoản. Ô chưa chọn (-1) là để sau: khoản vẫn chờ và app nhắc tiếp. */
 const CCQ_PICK_SKIP = -2;
@@ -128,21 +129,12 @@ export function applyBccsCcqSelection() {
 
   d.bccsCcqItems.forEach((it, i) => {
     if (selections[i].lockedOther) return;
-    const amt = clampImportMoneyInt(it.amount);
-    const wasApplied = (it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0 && slotOf(it.assignedStaffIdx) <= 8);
-    const oldIdx = wasApplied ? slotOf(it.assignedStaffIdx) : -1;
+    const amt = clampImportMoneyInt(it.amount), oldStatus = it.status, oldIdx = ccqOwner(it), wasApplied = oldIdx >= 0;
     const { checked: nowChecked, staffIdx: newIdx } = selections[i];
 
-    if (wasApplied && (!nowChecked || oldIdx !== newIdx)) {
-      d.vals.dv098[oldIdx] = clampImportMoneyInt((Number(d.vals.dv098[oldIdx]) || 0) - amt);
-      touchedSlots.add(oldIdx);
-      anyChanged = true;
-    }
-    if (nowChecked && (!wasApplied || oldIdx !== newIdx)) {
-      d.vals.dv098[newIdx] = clampImportMoneyInt((Number(d.vals.dv098[newIdx]) || 0) + amt);
-      touchedSlots.add(newIdx);
-      anyChanged = true;
-    }
+    const moved = moveCcqItem(d, it, newIdx, selections[i].status === "skipped" ? "skipped" : "pending");
+    moved.forEach((s) => touchedSlots.add(s));
+    if (moved.length) anyChanged = true;
 
     const oldName = oldIdx >= 0 ? getDayStaffName(m, dayNum, oldIdx) : "";
     const newName = newIdx >= 0 ? getDayStaffName(m, dayNum, newIdx) : "";
@@ -159,14 +151,10 @@ export function applyBccsCcqSelection() {
     } else if (wasApplied && !nowChecked) {
       addDayActivityLog(dayNum, `📡 ${ccqActorTag} Bỏ chọn trừ lại ${fmt(amt)}đ DV 098 (${oldName})`);
       toastParts.push(`Trừ lại ${fmt(amt)}đ (${oldName})`);
-    } else if (it.status !== selections[i].status) {
+    } else if (oldStatus !== selections[i].status) {
       anyChanged = true;
       if (!isStaffCcq) addDayActivityLog(dayNum, `📡 ${ccqActorTag} ${selections[i].status === "skipped" ? "Bỏ qua, không nhắc nữa" : "Chờ chọn nhân viên"}: ${fmt(amt)}đ`);
     }
-
-    it.assignedStaffIdx = nowChecked ? newIdx : -1;
-    it.status = selections[i].status;
-    it.applied = nowChecked;
   });
 
   if (anyChanged) {

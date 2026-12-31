@@ -9,7 +9,7 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { MAX_UNDO_STEPS, REPORT_AUTO_KEYS, STAFF_ALWAYS_OPEN_KEYS } from "../pure/app-keys.js";
-import { ccqFreeDv098, ccqSumOfSlot } from "../pure/ccq-release.js";
+import { restoreCcqOfSlot } from "../pure/ccq-items.js";
 import { createEmptyDay } from "../pure/data-sanitize.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
@@ -136,24 +136,7 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
     const mine = restoredDay.cardItems.filter(it => it && Number(it.staffIdx) === myIdx).map(it => JSON.parse(JSON.stringify(it)));
     curDay.cardItems = others.concat(mine);
   }
-  // V28.4: số gốc theo bản khôi phục, tiền CCQ theo danh sách khoản sau khi khôi phục (khoản có thể đã sang người khác)
-  const rawDv098 = Array.isArray(restoredDay.vals?.dv098) ? ccqFreeDv098(restoredDay, myIdx) : 0;
-  if (Array.isArray(curDay.bccsCcqItems) && Array.isArray(restoredDay.bccsCcqItems)) {
-    const resMap = new Map(restoredDay.bccsCcqItems.filter(x => x && x.id).map(x => [x.id, x]));
-    curDay.bccsCcqItems.forEach(it => {
-      if (!it || !it.id) return;
-      const rIt = resMap.get(it.id);
-      if (!rIt) return;
-      const curOwner = Number(it.assignedStaffIdx);
-      const resOwner = Number(rIt.assignedStaffIdx);
-      if ((curOwner === myIdx && (resOwner === -1 || resOwner === myIdx)) || (curOwner === -1 && resOwner === myIdx)) {
-        it.assignedStaffIdx = resOwner;
-        it.status = rIt.status || (resOwner >= 0 ? "applied" : "pending");
-        it.applied = !!rIt.applied;
-      }
-    });
-  }
-  if (Array.isArray(restoredDay.vals?.dv098)) curDay.vals.dv098[myIdx] = rawDv098 + ccqSumOfSlot(curDay, myIdx);
+  restoreCcqOfSlot(curDay, restoredDay, myIdx);
   dropDaySplit(curDay);
   return true;
 }

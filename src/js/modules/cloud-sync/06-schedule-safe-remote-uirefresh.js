@@ -18,7 +18,7 @@ import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { applyStaffSlotOverlayToDay, extractStaffSlotSlice, hasStaffSlotContent, normalizeSharedDaySlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { buildHd098FromLines } from "../pure/hd098-lines.js";
 import { upsertCrmNote } from "../core/report-queries.js";
-import { cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPendingRemoteRender, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, setCloudPendingRemoteRender } from "../state/cloud-sync.js";
+import { cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPendingRemoteRender, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, setCloudPendingRemoteRender } from "../state/cloud-sync.js";
 import { managerPreviewStaffMode } from "../state/session.js";
 import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { isAuthenticatedCloudManager } from "../core/manager-guard.js";
@@ -31,7 +31,9 @@ import { slotOf } from "../pure/day-staff.js";
 import { noteRemoteDayMoneyChange } from "../core/merge-split.js";
 import { isMgrSlotEdited, mergeStaffNodeIntoEditedSlot } from "./06b-mgr-slot-merge.js";
 import { isUnconfirmedStaffClaim, noteStaffCcqClaims, staffKnewCcq } from "./06c-ccq-staff-known.js";
-import { ALL_STAFF_SLOTS, isUnsentOwnCcqChoice, listStaffReleasedCcq, releaseCcqItems, setCcqItemsKeepRaw, syncedCcqById } from "../pure/ccq-release.js";
+import { ALL_STAFF_SLOTS, setCcqItemsKeepRaw } from "../pure/ccq-items.js";
+import { isUnsentOwnCcqChoice, listStaffReleasedCcq, releaseCcqItems, syncedCcqById } from "../pure/ccq-release.js";
+import { rememberCloud } from "../state/cloud-known.js";
 
 /**
  * V28.1: tin của máy khác xếp hàng trong lúc máy này đang gửi, mà bản máy này vừa ghi còn mới hơn (đã gộp tin đó): bỏ qua,
@@ -52,16 +54,15 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !slotMap || typeof slotMap !== "object") {
     return { changed: false, needsPushBack: false };
   }
-  if (!cloudRemoteDayStaffCache[mk]) cloudRemoteDayStaffCache[mk] = {};
-  const own = cloudRemoteDayStaffCache[mk][String(dk)] || {};
+  const own = cloudRemoteDayStaffCache[mk]?.[String(dk)] || {};
   slotMap = Object.fromEntries(Object.entries(slotMap).map(([ks, node]) => [ks, node && isOlderThanOwnNode(own[ks], node) ? own[ks] : node]));
   if (isPartial) {
-    const prev = (cloudRemoteDayStaffCache[mk][String(dk)] && typeof cloudRemoteDayStaffCache[mk][String(dk)] === "object")
-      ? cloudRemoteDayStaffCache[mk][String(dk)]
+    const prev = (cloudRemoteDayStaffCache[mk]?.[String(dk)] && typeof cloudRemoteDayStaffCache[mk]?.[String(dk)] === "object")
+      ? cloudRemoteDayStaffCache[mk]?.[String(dk)]
       : {};
-    cloudRemoteDayStaffCache[mk][String(dk)] = { ...prev, ...slotMap };
+    rememberCloud("dayStaff", [mk, dk], { ...prev, ...slotMap });
   } else {
-    cloudRemoteDayStaffCache[mk][String(dk)] = slotMap;
+    rememberCloud("dayStaff", [mk, dk], slotMap);
   }
   noteStaffCcqClaims(mk, dk, slotMap);
   const m = ensureRemoteMonthContainer(mk);
@@ -87,7 +88,7 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
     const node = slotMap[String(s)];
     if (!node || typeof node.payload !== "string") continue;
     const prevSlotPayload = cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`];
-    cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`] = node.payload;
+    rememberCloud("slotSent", [`${mk}/dayStaff/${dk}/${s}`], node.payload);
     const slotSliceDirty = pendSet.has(s) && JSON.stringify(extractStaffSlotSlice(localClean, s)) !== JSON.stringify(extractStaffSlotSlice(baseDayObj, s));
     const slotEmptyLocal = !pendSet.has(s) && !hasStaffSlotContent(localClean, s) && (Number(localClean.slotMergedAt?.[String(s)]) || 0) === 0;
     if (node.clientId === CLOUD_CLIENT_ID && !forceSelfClientOpt && !slotEmptyLocal) continue;
@@ -147,9 +148,9 @@ export function applyRemoteDayStaffGroup(mk, dk, slotMap, isPartial, forceSelfCl
   if (isSt && !anySlotAdjusted && (!baseStr
       ? localCleanStr === JSON.stringify(extractDayForCloud(createEmptyDay()))
       : baseStr === localCleanStr)) {
-    cloudLastSyncedMap[syncKey] = finalStr;
+    rememberCloud("base", [syncKey], finalStr);
   } else if (isSt && !anySlotAdjusted && updatedBaseFromSelf) {
-    cloudLastSyncedMap[syncKey] = JSON.stringify(updatedBaseFromSelf);
+    rememberCloud("base", [syncKey], JSON.stringify(updatedBaseFromSelf));
   }
   const needsPushBack = (!isSt || anySlotAdjusted) && !cur.locked;
   if (isSt && anySlotAdjusted && !cur.locked) {
@@ -185,10 +186,9 @@ export function applyRemoteDaySharedNode(mk, dk, shNode) {
   if (isMonthPendingPruneOrPruned(mk)) {
     return { changed: false, needsPushBack: false };
   }
-  if (!cloudRemoteDaySharedCache[mk]) cloudRemoteDaySharedCache[mk] = {};
-  if (isOlderThanOwnNode(cloudRemoteDaySharedCache[mk][String(dk)], shNode)) return { changed: false, needsPushBack: false };
-  cloudRemoteDaySharedCache[mk][String(dk)] = shNode;
-  cloudLastSharedSyncedMap[`${mk}/dayShared/${dk}`] = shNode.payload;
+  if (isOlderThanOwnNode(cloudRemoteDaySharedCache[mk]?.[String(dk)], shNode)) return { changed: false, needsPushBack: false };
+  rememberCloud("dayShared", [mk, dk], shNode);
+  rememberCloud("sharedSent", [`${mk}/dayShared/${dk}`], shNode.payload);
   if (shNode.clientId === CLOUD_CLIENT_ID) return { changed: false, needsPushBack: false };
   const m = ensureRemoteMonthContainer(mk);
   const existingLocal = m.days[dk] || createEmptyDay();
@@ -221,7 +221,7 @@ export function applyRemoteDaySharedNode(mk, dk, shNode) {
         && (!cloudLastSyncedMap[syncKey]
             ? localCleanStr === JSON.stringify(extractDayForCloud(createEmptyDay()))
             : cloudLastSyncedMap[syncKey] === localCleanStr)) {
-      cloudLastSyncedMap[syncKey] = finalStr;
+      rememberCloud("base", [syncKey], finalStr);
     }
   }
   return {
@@ -285,7 +285,7 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
       }
       if (ov.ccqAdjusted) ccqAdjusted = true;
       if (ov.ckAdjusted) ckAdjusted = true;
-      cloudLastSlotSyncedMap[`${mk}/dayStaff/${dk}/${s}`] = node.payload;
+      rememberCloud("slotSent", [`${mk}/dayStaff/${dk}/${s}`], node.payload);
     }
   }
   const suppressSharedOverlay = isMonthPendingPruneOrPruned(mk);
@@ -297,7 +297,7 @@ export function overlayCachedStaffAndSharedOnDay(mk, dk, dayObj, protectedSlotsO
       overlaid = true;
     }
     if (ovSh.ccqAdjusted) ccqAdjusted = true;
-    cloudLastSharedSyncedMap[`${mk}/dayShared/${dk}`] = shNode.payload;
+    rememberCloud("sharedSent", [`${mk}/dayShared/${dk}`], shNode.payload);
   }
   return { day: cur, overlaid, ccqAdjusted, ckAdjusted };
 }

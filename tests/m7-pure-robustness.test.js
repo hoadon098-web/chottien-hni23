@@ -29,7 +29,10 @@ const INTERNAL_HELPERS = new Set([
   "sync-merge.js#mergeDayCardsAndReports", "sync-merge.js#mergeDayDebtShiftCkConfirm", "sync-merge.js#mergeDayMoneyDenomsNotes",
   "sync-merge.js#mergeDayOverridesCalcLogDayLog",
   // V29.2: nhận ngày / ngữ cảnh gộp đã làm sạch từ hàm gọi, giống lệnh gán thẳng day.splitBM = null trước đây.
-  "day-split.js#dropDaySplit", "day-split.js#setDaySplit", "day-split.js#restoreDaySplit", "day-split.js#mergeDaySplit"
+  "day-split.js#dropDaySplit", "day-split.js#setDaySplit", "day-split.js#restoreDaySplit", "day-split.js#mergeDaySplit",
+  // V29.4: nhận ngày và khoản CCQ đã làm sạch từ hàm gọi, trước đây là lệnh gán thẳng trong từng hàm đó.
+  "ccq-items.js#setCcqOwner", "ccq-items.js#copyCcqChoice", "ccq-items.js#setCcqItems", "ccq-items.js#writeDv098FromRaw", "ccq-items.js#addCcqListToSlot",
+  "ccq-items.js#moveCcqItem", "ccq-items.js#unassignCcqOfClearedSlot", "ccq-items.js#restoreCcqOfSlot", "sync-merge-ccq.js#mergeSharedCcqItems"
 ]);
 
 // Hàm băm mật khẩu kéo giãn (2.000 / 30.000 vòng) chạy chậm cố ý: đã có bài riêng trong core.test.js, bỏ khỏi bảng gọi hàng loạt.

@@ -1,22 +1,21 @@
 // Tách từ 11-push-dirty.js (V21.2): chia lô và gửi thay đổi lên Cloud, gửi thông tin tháng của Quản lý, hoàn tất nén tháng cũ.
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { swallow } from "../core/diag.js";
-import { isRealStaffAccount } from "../core/session-role.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
-import { isValidDayKey } from "../pure/data-sanitize.js";
 import { buildMonthClearUpdates, dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudSoftForceKeys, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { clearAllowPayloadMatchSelfDeletes, clearPendingDirtyMetaMonth, recordSelfDeletedDayNode } from "./01-cloud-config-core.js";
-import { clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud, readPendingPruneMonths } from "../core/cloud-pending.js";
+import { clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud } from "../core/cloud-pending.js";
 import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { clearCloudDayCaches, deleteRecentlyResetMetaBase, setRecentlyResetMetaBase } from "./01-has-month-custom-meta.js";
 import { buildCloudDayNode } from "./03-conflict-backup.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
+import { forgetCloud, forgetCloudPrefix, rememberCloud } from "../state/cloud-known.js";
 
 // Bước 0b: chia việc của lượt đẩy. Mục ghi đè cứng (làm lại tháng, khôi phục, xóa trắng ngày) gom vào 1 lệnh update
 // (pushCtx.batch*); còn lại trả về để ghi từng mục bằng transaction có gộp 3 chiều.
@@ -78,7 +77,7 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
   if (Object.keys(pushCtx.batchUpdates).length > 0) {
     await needDb().ref(`stores/${pushCtx.storeId}`).update(pushCtx.batchUpdates);
     pushCtx.batchMetaItems.forEach((item) => {
-      cloudLastSyncedMap[item.key] = item.localStr;
+      rememberCloud("base", [item.key], item.localStr);
       if (getMetaPseudoBase(item.mk)) setMetaPseudoBase(item.mk, null);
       cloudForceOverwriteKeys.delete(item.key);
       clearPendingDirtyMetaMonth(item.mk);
@@ -90,7 +89,7 @@ export async function pushBatchUpdatesToCloud(pushCtx) {
     });
     pushCtx.batchDayItems.forEach((item) => {
       clearAllowPayloadMatchSelfDeletes(item.key);
-      cloudLastSyncedMap[item.key] = item.localStr;
+      rememberCloud("base", [item.key], item.localStr);
       cloudForceOverwriteKeys.delete(item.key);
       cloudSoftForceKeys.delete(item.key);
       pushCtx.committedDayKeys.add(item.key);
@@ -178,7 +177,7 @@ export async function pushManagerMetaItemToCloud(pushCtx, item) {
   });
 
   if (txRes && txRes.committed) {
-    cloudLastSyncedMap[item.key] = finalMergedMetaStr;
+    rememberCloud("base", [item.key], finalMergedMetaStr);
     if (getMetaPseudoBase(item.mk)) setMetaPseudoBase(item.mk, null);
     cloudForceOverwriteKeys.delete(item.key);
     clearPendingDirtyMetaMonth(item.mk);
@@ -217,30 +216,6 @@ export async function pushManagerMetaItemToCloud(pushCtx, item) {
     setCloudPushNeedsRetry(true);
   }
 }
-export function hasRetryablePendingPruneMonths() {
-  if (isRealStaffAccount()) return false;
-  const prunes = readPendingPruneMonths();
-  if (!prunes.length) return false;
-  const deniedKeys = Array.from(cloudDeniedKeys.keys());
-  return prunes.some(pmk => {
-    const pfx = `${pmk}/day/`;
-    const metaKey = `${pmk}/meta`;
-    const hasDenied = deniedKeys.some(k => k.startsWith(pfx) || k === metaKey);
-    if (!hasDenied) return true;
-    const days = db?.[pmk]?.days;
-    if (!days || typeof days !== "object") return false;
-    return Object.keys(days).some(dk => {
-      if (!isValidDayKey(dk) || !days[dk]) return false;
-      const dKey = `${pmk}/day/${dk}`;
-      const dObj = extractDayForCloud(days[dk]);
-      const hasBase = !!cloudLastSyncedMap[dKey];
-      if (!hasSingleDayMeaningfulData(dObj) && !hasBase && !cloudForceOverwriteKeys.has(dKey)) return false;
-      const dStr = JSON.stringify(dObj);
-      if (cloudDeniedKeys.has(dKey) && cloudDeniedKeys.get(dKey) === dStr) return false;
-      return dStr !== cloudLastSyncedMap[dKey] || cloudForceOverwriteKeys.has(dKey);
-    });
-  });
-}
 // Hoàn tất nén tháng cũ bị gián đoạn mạng trước đó: sau khi mọi ngày của tháng đã đẩy gộp 3 chiều xong,
 // dọn nhánh dayStaff / dayShared cũ, đóng dấu prunedAt và đồng bộ meta lên Cloud.
 /**
@@ -261,10 +236,10 @@ export async function finalizePendingPrunedMonths(pushCtx, storeId, staffOnlyWri
       [`months/${pmk}/dayStaff`]: null,
       [`months/${pmk}/dayShared`]: null
     });
-    delete cloudRemoteDayStaffCache[pmk];
-    delete cloudRemoteDaySharedCache[pmk];
-    Object.keys(cloudLastSharedSyncedMap).forEach(k => { if (k.startsWith(`${pmk}/dayShared/`)) delete cloudLastSharedSyncedMap[k]; });
-    Object.keys(cloudLastSlotSyncedMap).forEach(k => { if (k.startsWith(`${pmk}/dayStaff/`)) delete cloudLastSlotSyncedMap[k]; });
+    forgetCloud("dayStaff", [pmk]);
+    forgetCloud("dayShared", [pmk]);
+    forgetCloudPrefix("sharedSent", `${pmk}/dayShared/`);
+    forgetCloudPrefix("slotSent", `${pmk}/dayStaff/`);
     let canClearPrune = !(pushCtx.uncommittedPruneMonths && pushCtx.uncommittedPruneMonths.has(pmk));
     if (db && db[pmk] && typeof db[pmk] === "object") {
       if (!(Number(db[pmk].prunedAt) > 0)) {

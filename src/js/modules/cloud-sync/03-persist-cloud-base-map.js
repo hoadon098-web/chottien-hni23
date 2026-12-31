@@ -21,6 +21,7 @@ import { getCloudConflictBackups, loadPersistedCloudBaseMap, pruneCloudBaseMap, 
 import { detachCloudListeners } from "./06-remote-apply.js";
 import { afterConflictRecordSaved, CONFLICT_LOCAL_KEEP, newConflictRecordId, updateConflictBadge } from "./12-conflict-history.js";
 import { firebaseSdk, skipFirebaseAuthPopupFrame, needSdk } from "../core/app-globals.js";
+import { rememberCloud } from "../state/cloud-known.js";
 
 export function updateConflictCountLabel() {
   updateConflictBadge();
@@ -179,18 +180,18 @@ export function seedCloudFingerprintsFromLocal() {
     if (!isValidMonthKey(mk)) return;
     const m = db[mk];
     if (!m || typeof m !== "object") return;
-    cloudLastSyncedMap[`${mk}/meta`] = JSON.stringify(extractMonthMetaForCloud(m));
+    rememberCloud("base", [`${mk}/meta`], JSON.stringify(extractMonthMetaForCloud(m)));
     if (m.days && typeof m.days === "object") {
       Object.keys(m.days).forEach(dk => {
         if (!isValidDayKey(dk) || !m.days[dk]) return;
         const dClean = extractDayForCloud(m.days[dk]);
         if (hasSingleDayMeaningfulData(dClean)) {
-          cloudLastSyncedMap[`${mk}/day/${dk}`] = JSON.stringify(dClean);
+          rememberCloud("base", [`${mk}/day/${dk}`], JSON.stringify(dClean));
         }
       });
     }
   });
-  cloudLastSyncedMap["security"] = JSON.stringify(buildCloudSecurityPayloadObj());
+  rememberCloud("base", ["security"], JSON.stringify(buildCloudSecurityPayloadObj()));
   persistCloudBaseMap();
 }
 
