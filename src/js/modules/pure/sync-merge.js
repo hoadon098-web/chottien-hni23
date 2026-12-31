@@ -7,6 +7,9 @@ import { sanitizeCardClaimList, sanitizeCardPool } from "./data-sanitize.js";
 import { mergeClaimSetThreeWay, mergeDayCardItemsAndValsThreeWay, reconcileCkClaimsAndValsThreeWay } from "./sync-merge-claims.js";
 import { mergeDayBccsCcqItems } from "./sync-merge-ccq.js";
 
+/** mine là chính lần xác nhận trong other, chỉ thêm dấu Quản lý duyệt lệch. @param {HniStaffConfirm | null} mine @param {HniStaffConfirm | null} other */
+const isApprovalOfSameConfirm = (mine, other) => !!(mine && other && mine.apTs && !other.apTs && mine.ts === other.ts && mine.sig === other.sig);
+
 /**
  * @typedef {Object} MergeDayContext
  * @property {HniDay} base
@@ -217,8 +220,10 @@ export function mergeDayDebtShiftCkConfirm(mctx) {
     if (JSON.stringify(mctx.local.staffConfirms[s]) !== JSON.stringify(mctx.base.staffConfirms[s])) {
       // cả máy này và Cloud cùng đổi xác nhận của NV -> giữ bản có mốc (xác nhận / duyệt) mới hơn; bằng nhau giữ Cloud.
       // VD: máy này chỉ có xác nhận gốc của NV, máy QL khác đã bấm "Duyệt lệch" / "Chấp nhận số mới" -> giữ bản đã duyệt.
-      if (mctx.remoteSlotDecidedNewer(s)) continue;
-      if (!mctx.hasStrictStaffSlot && JSON.stringify(mctx.remote.staffConfirms[s]) !== JSON.stringify(mctx.base.staffConfirms[s])) {
+      // V29.1: bản cột NV gửi lại đúng lúc Quản lý vừa bấm duyệt (cùng lần xác nhận, cùng số) chưa có dấu duyệt -> dấu duyệt của máy này còn nguyên.
+      const justApproved = !mctx.hasStrictStaffSlot && isApprovalOfSameConfirm(mctx.local.staffConfirms[s], mctx.remote.staffConfirms[s]);
+      if (!justApproved && mctx.remoteSlotDecidedNewer(s)) continue;
+      if (!justApproved && !mctx.hasStrictStaffSlot && JSON.stringify(mctx.remote.staffConfirms[s]) !== JSON.stringify(mctx.base.staffConfirms[s])) {
         const lSt = mctx.confirmStamp(mctx.local.staffConfirms[s]);
         const rSt = mctx.confirmStamp(mctx.remote.staffConfirms[s]);
         if (rSt >= lSt) continue;

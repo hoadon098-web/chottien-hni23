@@ -18,7 +18,7 @@ import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { applyStaffSlotOverlayToDay, extractStaffSlotSlice, hasStaffSlotContent, normalizeSharedDaySlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
 import { buildHd098FromLines } from "../pure/hd098-lines.js";
 import { upsertCrmNote } from "../core/report-queries.js";
-import { cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPendingRemoteRender, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, setCloudPendingRemoteRender } from "../state/cloud-sync.js";
+import { cloudLastSharedSyncedMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudPendingRemoteRender, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys, setCloudPendingRemoteRender } from "../state/cloud-sync.js";
 import { managerPreviewStaffMode } from "../state/session.js";
 import { noteRemoteDelta } from "../core/undo-remote-delta.js";
 import { isAuthenticatedCloudManager } from "../core/manager-guard.js";
@@ -364,7 +364,11 @@ export function applySharedOverlayToDay(dayRaw, sharedNode, mkOpt, dkOpt, isLive
   }
   let ccqAdjusted = false;
   let needsPushBack = false;
-  if (Array.isArray(norm.bccsCcqItems) && norm.bccsCcqItems.length) {
+  // V29.1: Quản lý vừa giao khoản thì dayPublic mới tới trước, dayShared đang giữ còn là bản cũ Quản lý ghi lần trước. Lấy bản cũ đó thì khoản
+  // trở lại "chờ", máy NV tưởng mình vừa bỏ nhận rồi gửi lên, và lựa chọn của Quản lý bị mất trên mọi máy.
+  const pubTs = Number(cloudRemoteDayPublicCache?.[String(mkOpt)]?.[String(dkOpt)]?.updatedAt) || 0;
+  const isOldMgrCopy = isSt && isByMgr && pubTs > nodeTs;
+  if (!isOldMgrCopy && Array.isArray(norm.bccsCcqItems) && norm.bccsCcqItems.length) {
     const incById = new Map(norm.bccsCcqItems.filter(x => x && x.id).map(x => [x.id, x]));
     // V28.1: máy NV cũng phải xét. Cột mình vừa gửi đã trừ tiền khoản bỏ nhận, trừ thêm lần nữa là DV 098 thành số âm.
     const synced = syncedCcqById(cloudLastSyncedMap[`${mkOpt}/day/${dkOpt}`]);
