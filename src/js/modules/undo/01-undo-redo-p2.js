@@ -29,7 +29,7 @@ export function applyUndoRedoEntry(entry, isUndo) {
       if (isUndo) { redoHistoryStack.pop(); undoHistoryStack.push(entry); }
       else { undoHistoryStack.pop(); redoHistoryStack.push(entry); }
     };
-    const curState = captureUndoPayload(entry.scope === "day" ? entry.dayNum : (entry.scope === "meta" ? "meta" : null));
+    const curState = captureUndoPayload(entry.scope === "day" ? entry.dayNum : (entry.scope === "meta" ? "meta" : null), entry);
     curState.label = entry.label;
     curState.focusFid = entry.focusFid;
     if (isUndo) {

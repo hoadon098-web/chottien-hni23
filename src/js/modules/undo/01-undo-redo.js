@@ -21,10 +21,13 @@ import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
 import { dropDaySplit, restoreDaySplit, setDaySplit } from "../pure/day-split.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
-/** @param {string | number | null | undefined} dayScopeNum @returns {HniUndoEntry} */
-export function captureUndoPayload(dayScopeNum) {
-  const mk = getMonthKey();
-  const m = ensureMonth();
+/** V30.3: `other` = bước hoàn tác của tháng KHÁC tháng đang xem: chụp đúng tháng đó, không chụp tháng đang xem.
+ * @param {string | number | null | undefined} dayScopeNum @param {HniUndoEntry} [other] @returns {HniUndoEntry} */
+export function captureUndoPayload(dayScopeNum, other) {
+  const src = other && other.mk !== getMonthKey() && db[other.mk] ? other : null;
+  const mk = src ? src.mk : getMonthKey();
+  const m = src ? db[src.mk] : ensureMonth();
+  const { month, year, tab } = src || { month: currentMonth, year: currentYear, tab: currentTab };
   if (dayScopeNum === "meta") {
     const metaSnap = extractMonthMetaForCloud(m);
     return {
@@ -33,9 +36,9 @@ export function captureUndoPayload(dayScopeNum) {
       at: Date.now(),
       remoteRev: currentRemoteRev(),
       mk,
-      month: currentMonth,
-      year: currentYear,
-      tab: currentTab,
+      month,
+      year,
+      tab,
       snapshotJson: JSON.stringify(metaSnap)
     };
   }
@@ -48,9 +51,9 @@ export function captureUndoPayload(dayScopeNum) {
       at: Date.now(),
       remoteRev: currentRemoteRev(),
       mk,
-      month: currentMonth,
-      year: currentYear,
-      tab: currentTab,
+      month,
+      year,
+      tab,
       snapshotJson: JSON.stringify(dayClone)
     };
   }
@@ -60,9 +63,9 @@ export function captureUndoPayload(dayScopeNum) {
     at: Date.now(),
     remoteRev: currentRemoteRev(),
     mk,
-    month: currentMonth,
-    year: currentYear,
-    tab: currentTab,
+    month,
+    year,
+    tab,
     snapshotJson: JSON.stringify(m)
   };
 }
