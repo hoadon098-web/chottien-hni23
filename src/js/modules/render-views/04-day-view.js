@@ -29,6 +29,7 @@ import { renderDayStaffTableHtml } from "./05-day-tables.js";
 import { renderDayDepositGridHtml, renderDayManagerBottomHtml } from "./05b-day-deposit-bottom.js";
 import { renderDiffWarnBar } from "./07-summary-settings-views.js";
 import { dropDaySplit } from "../pure/day-split.js";
+import { setCcqItems } from "../pure/ccq-items.js";
 
 // Bản xem riêng tư cho NV quầy — số liệu của NV khác & số tổng của cửa hàng được làm trống trước khi hiển thị
 /** @param {HniDay} dayObj @param {number} slot */
@@ -54,7 +55,7 @@ export function buildStaffPrivateDayView(dayObj, slot) {
     v.cardPool = pool;
   }
   v.cardItems = (Array.isArray(v.cardItems) ? v.cardItems : []).filter((/** @type {HniCardItem} */ it) => it && keep(Number(it.staffIdx)));
-  v.bccsCcqItems = (Array.isArray(v.bccsCcqItems) ? v.bccsCcqItems : []).filter((/** @type {HniCardItem} */ it) => it && (it.status === "applied" ? keep(Number(it.assignedStaffIdx)) : (Number(it.hintStaffIdx) < 0 || keep(Number(it.hintStaffIdx)))));
+  setCcqItems(v, (Array.isArray(v.bccsCcqItems) ? v.bccsCcqItems : []).filter((/** @type {HniCardItem} */ it) => it && (it.status === "applied" ? keep(Number(it.assignedStaffIdx)) : (Number(it.hintStaffIdx) < 0 || keep(Number(it.hintStaffIdx))))));
   v.ckDvReport = null;
   v.hd098 = null;
   dropDaySplit(v);

@@ -59,6 +59,7 @@ Các thư mục module:
 | `login-name.js`, `version-compare.js` | (V24.3) Đổi tên đăng nhập và email, so sánh số phiên bản |
 | `format-vn.js` | Định dạng tiền, giờ VN, đọc số thành chữ, ghi chú NV |
 | `deposit-split.js` | Chia mệnh giá nộp tiền, chuẩn hóa người nộp |
+| `ccq-items.js` | (V29.4) Khoản CCQ và tiền của nó trong ô DV 098: nơi duy nhất được ghi `bccsCcqItems`, người nhận khoản và `vals.dv098[s]` (luật N, P) |
 | `day-split.js` | (V29.2) Bản chia tờ giấy nộp MB: nơi duy nhất được ghi `splitBM` / `splitDV` (luật N) |
 | `password-hash.js` | SHA-256 thuần JS, băm mật khẩu kéo giãn |
 | `erp-hash.js` | Băm mã ERP của NV (mã cửa hàng do app cài qua `setErpHashStoreIdProvider`) |
@@ -73,7 +74,7 @@ Các thư mục module:
 | `ckdv-sanitize.js` | (V24.4) Làm sạch báo cáo CK DV, mã rút gọn của từng bút toán |
 | `report-bank-text.js` | (V24.4) Đọc báo cáo chuyển khoản ngân hàng, nhận bút toán nộp quầy / CRM |
 | `sync-merge-claims.js` | (V24.4) Gộp 3 chiều khoản thẻ và khoản CK DV nhân viên nhận |
-| `sync-merge-ccq.js` | (V24.4) Gộp 3 chiều danh sách khoản CCQ |
+| `sync-merge-ccq.js` | (V24.4) Gộp 3 chiều danh sách khoản CCQ của ngày và của phần chung (V29.4) |
 | `sync-merge.js` | (V18.4) Gộp 3 chiều, so sánh khác biệt |
 | `hd098-lines.js` | (V24.4) Đọc báo cáo doanh thu theo loại hàng thành hóa đơn dịch vụ 098 |
 | `firebase-auth-error.js` | (V24.4) Lời báo lỗi đăng nhập Firebase bằng tiếng Việt |
@@ -125,6 +126,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu. Từ V24.3 `core/` không import nhóm tính năng nào.
 - **N.** (V29.2) `day.splitBM` / `day.splitDV` chỉ được ghi trong `pure/day-split.js`. Chỗ nào làm đổi số tiền hoặc số tờ thì gọi `dropDaySplit(day)`.
 - **O.** (V29.3) Luồng nạp báo cáo chung không so `type === "erp" / "card" / "bccs"`; ba file `19-kind-*` không import lẫn nhau.
+- **P.** (V29.4) `vals.dv098[s]` chỉ được ghi trong `pure/ccq-items.js`, vì ô này gồm số gốc và tiền khoản CCQ. Luật N cũng áp dụng cho `bccsCcqItems` và `assignedStaffIdx`.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` / `chunk-setup.js` ghi
   `// @chunk reports|export|admin|setup` ở dòng đầu; file không ghi thuộc khối chính.
   V25.4 chuyển thêm các phần ít dùng: `admin` nhận file cấu hình Cloud, bảng Nhân sự, đổi người, Cài đặt đầu tháng, người nộp tiền, Nộp gộp, Kiểm tra 31 ngày,

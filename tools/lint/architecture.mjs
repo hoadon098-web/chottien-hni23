@@ -412,10 +412,13 @@ for (const f of fs.readdirSync(WORKER_SRC).filter((x) => x.endsWith(".js"))) {
 }
 
 // ---- N. Trường dữ liệu ngày chỉ có một cửa ghi ----
-/** Tên trường -> [file được ghi, cách ghi đúng]. @type {Record<string, [string, string]>} */
+/** Tên trường -> [các file được ghi, cách ghi đúng]. @type {Record<string, [string[], string]>} */
 const SINGLE_WRITER = {
-  splitBM: ["modules/pure/day-split.js", "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"],
-  splitDV: ["modules/pure/day-split.js", "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"]
+  splitBM: [["modules/pure/day-split.js"], "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"],
+  splitDV: [["modules/pure/day-split.js"], "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"],
+  // data-sanitize.js chỉ gỡ khoản trùng mã khi dọn dữ liệu cũ (ccq-items.js import nó nên không gọi ngược lại được).
+  bccsCcqItems: [["modules/pure/ccq-items.js", "modules/pure/data-sanitize.js"], "setCcqItemsKeepRaw(day, items, slots) để tiền đi theo, setCcqItems(day, items) nếu chỉ thay danh sách"],
+  assignedStaffIdx: [["modules/pure/ccq-items.js"], "moveCcqItem(day, it, slot) để tiền đi theo, setCcqOwner / copyCcqChoice nếu chỉ đổi người nhận"]
 };
 /** Tên trường bị ghi bởi vế trái x.f, x["f"], x.f[i]. @param {any} t @returns {string | null} */
 const writtenField = (t) => {
@@ -430,7 +433,7 @@ for (const { rel, ast } of modules) {
   estraverse.traverse(ast, { enter(n) {
     const target = n.type === "AssignmentExpression" ? n.left : (n.type === "UpdateExpression" || (n.type === "UnaryExpression" && n.operator === "delete")) ? n.argument : null;
     const f = target && writtenField(target);
-    if (f && rel !== SINGLE_WRITER[f][0]) errors.push(`[N] ${rel}:${n.loc.start.line} ghi thẳng .${f} — chỉ ${SINGLE_WRITER[f][0]} được ghi: dùng ${SINGLE_WRITER[f][1]}`);
+    if (f && !SINGLE_WRITER[f][0].includes(rel)) errors.push(`[N] ${rel}:${n.loc.start.line} ghi thẳng .${f} — chỉ ${SINGLE_WRITER[f][0].join(", ")} được ghi: dùng ${SINGLE_WRITER[f][1]}`);
   } });
 }
 
@@ -453,6 +456,18 @@ for (const { rel, ast } of modules) {
       if (other && other[1] !== own[1]) errors.push(`[O] ${rel} import ${t} — ba loại báo cáo không được gọi lẫn nhau`);
     }
   }
+}
+
+// ---- P. Ô DV 098 có tiền CCQ bên trong: ghi thẳng vals.dv098[...] ngoài pure/ccq-items.js dễ mất hoặc cộng hai lần khoản CCQ ----
+for (const { rel, ast } of modules) {
+  if (rel === "modules/pure/ccq-items.js") continue;
+  const isProp = (t, name) => t && t.type === "MemberExpression" && !t.computed && t.property.name === name;
+  estraverse.traverse(ast, { enter(n) {
+    const t = n.type === "AssignmentExpression" ? n.left : n.type === "UpdateExpression" ? n.argument : null;
+    if (t && t.type === "MemberExpression" && t.computed && isProp(t.object, "dv098") && isProp(t.object.object, "vals")) {
+      errors.push(`[P] ${rel}:${n.loc.start.line} ghi thẳng vals.dv098[...] — dùng writeDv098FromRaw(day, s, số gốc) hoặc moveCcqItem(day, it, slot) trong pure/ccq-items.js`);
+    }
+  } });
 }
 
 // ---- D. Độ dài hàm ----

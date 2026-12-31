@@ -31,7 +31,8 @@ import { slotOf } from "../pure/day-staff.js";
 import { noteRemoteDayMoneyChange } from "../core/merge-split.js";
 import { isMgrSlotEdited, mergeStaffNodeIntoEditedSlot } from "./06b-mgr-slot-merge.js";
 import { isUnconfirmedStaffClaim, noteStaffCcqClaims, staffKnewCcq } from "./06c-ccq-staff-known.js";
-import { ALL_STAFF_SLOTS, isUnsentOwnCcqChoice, listStaffReleasedCcq, releaseCcqItems, setCcqItemsKeepRaw, syncedCcqById } from "../pure/ccq-release.js";
+import { ALL_STAFF_SLOTS, setCcqItemsKeepRaw } from "../pure/ccq-items.js";
+import { isUnsentOwnCcqChoice, listStaffReleasedCcq, releaseCcqItems, syncedCcqById } from "../pure/ccq-release.js";
 
 /**
  * V28.1: tin của máy khác xếp hàng trong lúc máy này đang gửi, mà bản máy này vừa ghi còn mới hơn (đã gộp tin đó): bỏ qua,

@@ -14,6 +14,7 @@ import { getMonthKey } from "./01-core-dialogs-state.js";
 import { saveDB } from "./01-save-db.js";
 import { getAllDepositorsMap } from "./custom-depositors.js";
 import { swallow } from "./diag.js";
+import { setCcqItems } from "../pure/ccq-items.js";
 
 /** @returns {HniMonth} */
 export function ensureMonth() {
@@ -157,7 +158,7 @@ export function ensureMonth() {
         migrated = true;
       }
       if (!Array.isArray(dayObj.bccsCcqItems)) {
-        dayObj.bccsCcqItems = [];
+        setCcqItems(dayObj, []);
         migrated = true;
       }
       if (!dayObj.dayStaffOverrides || typeof dayObj.dayStaffOverrides !== "object" || Array.isArray(dayObj.dayStaffOverrides)) {

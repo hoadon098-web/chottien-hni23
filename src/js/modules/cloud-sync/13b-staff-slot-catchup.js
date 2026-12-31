@@ -13,6 +13,7 @@ import { applyStaffSlotOverlayToDay, extractStaffSlotSlice } from "../pure/sync-
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, needDb } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
+import { setCcqItems } from "../pure/ccq-items.js";
 
 /**
  * Các bản của cột mình mà máy này đã gửi hoặc đã nhận về, kèm mốc giờ. Bản chiếu mang mốc T là "bản của mình tới mốc T + phần Quản lý sửa",
@@ -103,7 +104,7 @@ export function keepNewerKnownShared(remoteDay, baseDay) {
   if (at(baseDay.ckDvReport) > at(out.ckDvReport)) out.ckDvReport = baseDay.ckDvReport;
   Object.entries(baseDay.sharedReports || {}).forEach(([t, r]) => { if (at(r) > at(out.sharedReports[t])) out.sharedReports[t] = r; });
   const have = new Set((out.bccsCcqItems || []).map((x) => x?.id));
-  out.bccsCcqItems = [...(out.bccsCcqItems || []), ...(baseDay.bccsCcqItems || []).filter((x) => x && !have.has(x.id))];
+  setCcqItems(out, [...(out.bccsCcqItems || []), ...(baseDay.bccsCcqItems || []).filter((x) => x && !have.has(x.id))]);
   return out;
 }
 

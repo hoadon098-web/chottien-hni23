@@ -1,10 +1,11 @@
 // V24.4: gộp 3 chiều danh sách khoản CCQ của BCCS (tách từ sync-merge.js).
 // Module thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
-import { ALL_STAFF_SLOTS, ccqFreeDv098, ccqSumOfSlot } from "./ccq-release.js";
+import { ALL_STAFF_SLOTS, ccqFreeDv098, setCcqItems, writeDv098FromRaw } from "./ccq-items.js";
 import { clampMoneyInt } from "./data-sanitize.js";
 import { dropDaySplit } from "./day-split.js";
 
 /** @typedef {import("./sync-merge.js").MergeDayContext} MergeDayContext */
+/** @typedef {{ bccsCcqItems: (HniCcqItem & { assignedStaffIdx: number })[] }} CcqHolder phần chung đã làm sạch: người nhận luôn là số, -1 = chưa ai */
 
 // Bước 7 (CCQ): gộp danh sách khoản CCQ BCCS theo mã, kèm điều chỉnh dv098 khi khoản được gán/bỏ gán NV.
 // Hàm thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
@@ -48,7 +49,7 @@ export function mergeDayBccsCcqItems(mctx) {
             }
           }
         });
-        mctx.merged.bccsCcqItems = outCcq;
+        setCcqItems(mctx.merged, outCcq);
       }
     } else {
       if (localCcqChanged) {
@@ -63,7 +64,7 @@ export function mergeDayBccsCcqItems(mctx) {
           });
         const added = (mctx.local.bccsCcqItems || []).filter((lIt) => lIt && lIt.id && !remoteById.has(lIt.id)
           && (!baseById.has(lIt.id) || JSON.stringify(lIt) !== JSON.stringify(baseById.get(lIt.id)))).map(clone);
-        mctx.merged.bccsCcqItems = [...kept, ...added];
+        setCcqItems(mctx.merged, [...kept, ...added]);
         mctx.anyLocalDiffApplied = true;
       }
     }
@@ -72,9 +73,57 @@ export function mergeDayBccsCcqItems(mctx) {
   ALL_STAFF_SLOTS.forEach((s) => {
     if (!mctx.canWriteSlot(s)) return;
     const lRaw = ccqFreeDv098(mctx.local, s), bRaw = ccqFreeDv098(mctx.base, s);
-    const next = clampMoneyInt((lRaw !== bRaw ? lRaw : ccqFreeDv098(mctx.remote, s)) + ccqSumOfSlot(mctx.merged, s));
-    if (next === mctx.merged.vals.dv098[s]) return;
-    mctx.merged.vals.dv098[s] = next;
-    dropDaySplit(mctx.merged);
+    if (writeDv098FromRaw(mctx.merged, s, lRaw !== bRaw ? lRaw : ccqFreeDv098(mctx.remote, s))) dropDaySplit(mctx.merged);
   });
+}
+
+/** Phần chung của ngày (dayShared): gộp danh sách khoản. NV không giành được khoản người khác đã nhận hoặc Quản lý đã bỏ qua, khoản bị từ chối ghi vào rejectedCcqClaims.
+ * @param {{ base: CcqHolder, local: CcqHolder, remote: CcqHolder, merged: CcqHolder, isStaffMode: boolean, allowedSet: Set<number> | null,
+ *   remotePartialCcq: boolean, rejectedCcqClaims: { id: string, amount: number, slot: number, winnerSlot: number }[] }} p @returns {boolean} máy này có thay đổi cần gửi */
+export function mergeSharedCcqItems({ base, local, remote, merged, isStaffMode, allowedSet, remotePartialCcq, rejectedCcqClaims }) {
+  if (JSON.stringify(local.bccsCcqItems) === JSON.stringify(base.bccsCcqItems)) return false;
+  let anyChanged = false;
+  const baseById = new Map((base.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+  const remoteById = new Map((remote.bccsCcqItems || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+  const outCcq = (remote.bccsCcqItems || []).map((rIt) => {
+    const lIt = (local.bccsCcqItems || []).find((x) => x && x.id === rIt.id);
+    const bIt = baseById.get(rIt.id);
+    if (lIt && JSON.stringify(lIt) !== JSON.stringify(bIt)) {
+      if (isStaffMode) {
+        if (JSON.stringify(lIt) === JSON.stringify(rIt)
+            || (lIt.status === "applied" && rIt.status === "applied" && rIt.assignedStaffIdx === lIt.assignedStaffIdx)) {
+          return rIt;
+        }
+        const rApplied = rIt.status === "applied" && rIt.assignedStaffIdx >= 0;
+        const selfUnapplyOk = rApplied && lIt.status !== "applied"
+          && (!allowedSet || allowedSet.has(rIt.assignedStaffIdx))
+          && !!(bIt && bIt.status === "applied" && bIt.assignedStaffIdx === rIt.assignedStaffIdx);
+        const ownedByOther = rApplied && rIt.assignedStaffIdx !== lIt.assignedStaffIdx && !selfUnapplyOk;
+        const decidedSkipped = rIt.status === "skipped";
+        const slotBad = !!(allowedSet && ((lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) || (bIt && bIt.status === "applied" && bIt.assignedStaffIdx >= 0 && !allowedSet.has(bIt.assignedStaffIdx))));
+        if (ownedByOther || decidedSkipped || slotBad) {
+          if (lIt.status === "applied" && lIt.assignedStaffIdx >= 0 && (!allowedSet || allowedSet.has(lIt.assignedStaffIdx)) && (!bIt || bIt.status !== "applied" || bIt.assignedStaffIdx !== lIt.assignedStaffIdx)) {
+            rejectedCcqClaims.push({ id: rIt.id, amount: clampMoneyInt(lIt.amount), slot: lIt.assignedStaffIdx, winnerSlot: rIt.assignedStaffIdx });
+          }
+          return rIt;
+        }
+      }
+      anyChanged = true;
+      return JSON.parse(JSON.stringify(lIt));
+    }
+    return rIt;
+  });
+  (local.bccsCcqItems || []).forEach((lIt) => {
+    const isNew = lIt && lIt.id && !remoteById.has(lIt.id)
+      && (remotePartialCcq ? JSON.stringify(lIt) !== JSON.stringify(baseById.get(lIt.id)) : !baseById.has(lIt.id));
+    if (isNew) {
+      if (isStaffMode && allowedSet && lIt.status === "applied" && !allowedSet.has(lIt.assignedStaffIdx)) {
+        return;
+      }
+      outCcq.push(JSON.parse(JSON.stringify(lIt)));
+      anyChanged = true;
+    }
+  });
+  setCcqItems(merged, outCcq);
+  return anyChanged;
 }

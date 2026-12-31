@@ -11,12 +11,12 @@ import { saveHd098ForDayFromLines } from "./02-hd098-invoice.js";
 import { openBccsCcqModal } from "./07b-bccs-ccq-modal.js";
 import { bccsFileCheck, parseBccsReportLines } from "./16-bccs-parser.js";
 import { matchCcqPairs, matchCcqPairsDetailed } from "./19-ccq-match.js";
+import { copyCcqChoice, setCcqItems, writeDv098FromRaw } from "../pure/ccq-items.js";
 
 // Ghi số báo cáo BCCS vào ngày: DV 098 / BankPlus cho từng NV được phép ghi và danh sách khoản CCQ.
 /** @param {HniImportCtx} ictx */
 export function commitBccsImportRows(ictx) {
   ictx.appliedSlotIndices.forEach((s) => {
-    ictx.d.vals.dv098[s] = clampImportMoneyInt(ictx.finalSums.dv098[s]);
     if (ictx.payload.hasBankInFile !== false) ictx.d.vals.bank[s] = clampImportMoneyInt(ictx.finalSums.bank[s]);
   });
   const prevCcq = Array.isArray(ictx.d.bccsCcqItems) ? ictx.d.bccsCcqItems : [];
@@ -25,12 +25,7 @@ export function commitBccsImportRows(ictx) {
     const matched = matchCcqPairs(prevCcq, list);
     return JSON.parse(JSON.stringify(list)).map((/** @type {HniCcqItem} */ c, /** @type {number} */ idx) => {
       const prev = matched[idx];
-      if (prev && (prev.status === "applied" || prev.status === "skipped")) {
-        c.status = prev.status;
-        c.applied = !!prev.applied;
-        c.assignedStaffIdx = Number(prev.assignedStaffIdx);
-      }
-      return c;
+      return prev && (prev.status === "applied" || prev.status === "skipped") ? copyCcqChoice(c, prev) : c;
     });
   };
   if (ictx.isStaffMode) {
@@ -40,10 +35,10 @@ export function commitBccsImportRows(ictx) {
     if (myCcqIncoming.length > 0) {
       const matched = matchCcqPairs(prevCcq, myCcqIncoming);
       const toAdd = myCcqIncoming.filter((it, idx) => it && !matched[idx]);
-      if (toAdd.length) ictx.d.bccsCcqItems = [...prevCcq, ...JSON.parse(JSON.stringify(toAdd))];
+      if (toAdd.length) setCcqItems(ictx.d, [...prevCcq, ...JSON.parse(JSON.stringify(toAdd))]);
     }
   } else if (!ictx.allowedSlotSet || ictx.appliedSlotIndices.length === 9) {
-    ictx.d.bccsCcqItems = mergeCcqListPreserve(ictx.ccqListInPayload);
+    setCcqItems(ictx.d, mergeCcqListPreserve(ictx.ccqListInPayload));
   } else {
     const okSlotSet = new Set(ictx.reconcileMeta?.okModalSlots || []);
     const hasUncheckedDiffs = ictx.reconcileMeta ? !!ictx.reconcileMeta.hasUncheckedDiffs : true;
@@ -62,20 +57,13 @@ export function commitBccsImportRows(ictx) {
       return hasUncheckedDiffs;
     });
     const toAdd = ictx.ccqListInPayload.filter((c, idx) => c && !matched[idx]);
-    ictx.d.bccsCcqItems = [
-      ...JSON.parse(JSON.stringify(keptPrev)),
-      ...JSON.parse(JSON.stringify(toAdd))
-    ];
+    setCcqItems(ictx.d, JSON.parse(JSON.stringify([...keptPrev, ...toAdd])));
   }
-  if (Array.isArray(ictx.d.bccsCcqItems)) {
-    ictx.d.bccsCcqItems.forEach((it) => {
-      if (it && it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0 && slotOf(it.assignedStaffIdx) <= 8 && ictx.shouldUpdateSlot(slotOf(it.assignedStaffIdx))) {
-        const ccqAmt = clampImportMoneyInt(it.amount);
-        ictx.d.vals.dv098[slotOf(it.assignedStaffIdx)] = clampImportMoneyInt((Number(ictx.d.vals.dv098[slotOf(it.assignedStaffIdx)]) || 0) + ccqAmt);
-        ictx.finalSums.dv098[slotOf(it.assignedStaffIdx)] = clampImportMoneyInt((Number(ictx.finalSums.dv098[slotOf(it.assignedStaffIdx)]) || 0) + ccqAmt);
-      }
-    });
-  }
+  // File BCCS là số gốc, khoản CCQ đang có người nhận thì cộng thêm vào cột người đó.
+  ictx.appliedSlotIndices.forEach((s) => {
+    writeDv098FromRaw(ictx.d, s, clampImportMoneyInt(ictx.finalSums.dv098[s]));
+    ictx.finalSums.dv098[s] = ictx.d.vals.dv098[s];
+  });
   ictx.clearCalcLogsForKeys(ictx.payload.hasBankInFile !== false ? ["dv098", "bank"] : ["dv098"]);
 }
 
@@ -127,7 +115,7 @@ export const bccsKind = {
   },
   addNewItems(d, payload) {
     const toAdd = bccsKind.itemsNotInDay?.(payload, d) || [];
-    if (toAdd.length) d.bccsCcqItems = [...(Array.isArray(d.bccsCcqItems) ? d.bccsCcqItems : []), ...JSON.parse(JSON.stringify(toAdd))];
+    if (toAdd.length) setCcqItems(d, [...(Array.isArray(d.bccsCcqItems) ? d.bccsCcqItems : []), ...JSON.parse(JSON.stringify(toAdd))]);
     return toAdd.length;
   },
   // Khoản CCQ đã chia trên bảng thì cộng vào người đang nhận trước khi so.
