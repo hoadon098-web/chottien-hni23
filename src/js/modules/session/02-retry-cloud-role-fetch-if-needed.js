@@ -14,6 +14,7 @@ import { showQuickToast } from "../core/ui-toast.js";
 import { fbAuth, fbDb, needDb } from "../state/cloud-sync.js";
 import { acctLoginTimeMs, acctWatchBaselineRole, acctWatchRoleFailed, cloudAccountLocked, cloudRoleFetchFailed, cloudServerRole, cloudStaffPinnedSlot, cloudStaffPinnedSlotKnown, cloudUser, retryRoleFetchInFlight, setAcctLoginTimeMs, setAcctWatchBaselineRole, setAcctWatchKickRef, setAcctWatchRoleFailed, setAcctWatchRoleRef, setAcctWatchSlotRef, setRetryRoleFetchInFlight } from "../state/session.js";
 import { stopAccountWatchers } from "./02-roles-login-session.js";
+import { hasStaffViewLeftOnMachine } from "./08-drop-staff-view.js";
 import { fetchCloudServerRole } from "./05-admin-accounts-roles.js";
 import { closeStaffErpUnlockModal } from "../core/close-modals.js";
 import { getStoreSwitchError, getStoreSwitchResult } from "../core/app-globals.js";
@@ -111,6 +112,12 @@ export async function retryCloudRoleFetchIfNeeded() {
       return;
     }
     if (!cloudRoleFetchFailed && role) {
+      // V30.1: lúc đăng nhập chưa đọc được quyền nên chưa bỏ bảng của nhân viên còn trên máy: tải lại để vào đúng trình tự.
+      if (hasStaffViewLeftOnMachine(storeId)) {
+        showQuickToast("🔁 Đã xác nhận quyền Quản lý, đang tải lại số từ Cloud...");
+        setTimeout(() => location.reload(), 1500);
+        return;
+      }
       setAcctWatchBaselineRole(role);
       setAcctWatchRoleFailed(false);
       setStoredCloudVerifiedUid(cloudUser.uid, storeId, role);

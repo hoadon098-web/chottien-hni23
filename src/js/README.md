@@ -87,6 +87,7 @@ Các thư mục module:
 | `core/active-input.js` | Ô tiền đang gõ dở: nhận biết có thay đổi chưa ghi và ghi nhận trước khi chạy thao tác khác |
 | `core/close-modals.js` | Đóng hộp thoại của mọi nhóm — khóa app, đăng xuất, phím Esc đều gọi, nên đặt ở lõi (chỉ gỡ lớp hiển thị và xóa ô nhập) |
 | `core/cloud-action-pw.js` | Hỏi mật khẩu trước thao tác quan trọng (xóa, khôi phục, đổi cấu hình) — mọi nhóm đều dùng |
+| `core/cloud-link-watch.js` | (V30.1) Phát hiện đường nối Cloud bị treo (gửi mà không có trả lời) và tự nối lại |
 | `core/cloud-login-memo.js` | Máy này đã xác nhận tài khoản nào với Cloud, khi nào phải hiện cổng đăng nhập |
 | `core/cloud-marks.js` | Đánh dấu phần số cần gửi đè lên Cloud / bỏ bản của nhân viên khi Quản lý vừa sửa (chỉ ghi dấu, việc gửi do cloud-sync/) |
 | `core/cloud-usage.js` | Dung lượng từng tháng trên Cloud, ghi nhớ trên máy này |

@@ -1,9 +1,10 @@
 // Phần 2 của 01-core-dialogs-state.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
 import { emitSignal } from "./signals.js";
 import { DEFAULT_STAFF } from "../pure/app-constants.js";
-import { CLIENT_ERR_LOCAL_KEY, CLIENT_ERR_MAX_PER_SESSION, LOCAL_MIRROR_MAX_BYTES, LOCAL_STORAGE_META_KEY, STORAGE_KEY } from "../pure/app-keys.js";
+import { CLIENT_ERR_LOCAL_KEY, CLIENT_ERR_MAX_PER_SESSION, LOCAL_MIRROR_MAX_BYTES, LOCAL_STAFF_VIEW_KEY, LOCAL_STORAGE_META_KEY, STORAGE_KEY } from "../pure/app-keys.js";
 import { hasOwn, isValidMonthKey } from "../pure/data-sanitize.js";
 import { _hniIdbAvailable, _hniIdbLastPersistTs, _hniIdbLastWritePromise, clientErrCount, clientErrQueue, clientErrSeen, db, dbDataRevision, setCalcDayRenderCache, setClientErrCount, setDb, setDbDataRevision, setHniIdbLastPersistTs, setHniIdbLastWritePromise } from "../state/core.js";
+import { cloudServerRole, cloudUser } from "../state/session.js";
 import { otherTabActive } from "../state/pwa-boot.js";
 import { monthSearchCorpusCache, setMonthSearchCorpusCache } from "../state/reports-import.js";
 import { flushClientErrors } from "./client-errors.js";
@@ -29,6 +30,8 @@ export function persistDbToLocalStorage() {
   const compact = buildCompactDbForStorage(db);
   if (isRealStaffAccount()) {
     scrubCompactDbForStaffStorage(compact);
+    // Chỉ khi máy chủ xác nhận là nhân viên: Quản lý chưa đọc được quyền cũng tạm bị coi là nhân viên.
+    if (cloudServerRole === "staff" && cloudUser?.email) safeStorageSet(LOCAL_STAFF_VIEW_KEY, cloudUser.email);
   }
   const jsonStr = JSON.stringify(compact);
   const hasIdb = (typeof indexedDB !== "undefined" && indexedDB !== null && _hniIdbAvailable);
