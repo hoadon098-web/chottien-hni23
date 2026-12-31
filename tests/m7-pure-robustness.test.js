@@ -27,7 +27,9 @@ const INTERNAL_HELPERS = new Set([
   "sync-merge-claims.js#reconcileCkClaimsAndValsThreeWay",
   "sync-merge.js#mergeCardPoolThreeWay", "sync-merge.js#mergeDayAdminAndSplit", "sync-merge-ccq.js#mergeDayBccsCcqItems",
   "sync-merge.js#mergeDayCardsAndReports", "sync-merge.js#mergeDayDebtShiftCkConfirm", "sync-merge.js#mergeDayMoneyDenomsNotes",
-  "sync-merge.js#mergeDayOverridesCalcLogDayLog"
+  "sync-merge.js#mergeDayOverridesCalcLogDayLog",
+  // V29.2: nhận ngày / ngữ cảnh gộp đã làm sạch từ hàm gọi, giống lệnh gán thẳng day.splitBM = null trước đây.
+  "day-split.js#dropDaySplit", "day-split.js#setDaySplit", "day-split.js#restoreDaySplit", "day-split.js#mergeDaySplit"
 ]);
 
 // Hàm băm mật khẩu kéo giãn (2.000 / 30.000 vòng) chạy chậm cố ý: đã có bài riêng trong core.test.js, bỏ khỏi bảng gọi hàng loạt.

@@ -23,6 +23,7 @@ import { ensureCkClaimsArr } from "./00-reports-core-helpers.js";
 import { findCkItemById, getCkClaimantsMap } from "../core/report-queries.js";
 import { addMgrNoteToConfirm } from "../core/late-report.js";
 import { getCkDvActionTargetMk, renderCkDvDetailModal } from "./12-ckdv-claims.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /** @param {number} dayNum @param {number} slot @param {string} id */
 export async function managerRemoveCkClaim(dayNum, slot, id) {
@@ -48,7 +49,7 @@ export async function managerRemoveCkClaim(dayNum, slot, id) {
   emitSignal("undoPoint", `QL bỏ khoản CK DV ${fmt(amt)}đ khỏi ${name}`, null, dayNum);
   d.ckClaims[slot] = d.ckClaims[slot].filter(x => x !== id);
   if (Array.isArray(d.vals.ck_dv)) d.vals.ck_dv[slot] = Math.max(0, Math.round(Number(d.vals.ck_dv[slot]) || 0) - amt);
-  d.splitBM = null; d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [slot]);

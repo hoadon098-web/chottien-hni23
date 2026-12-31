@@ -58,6 +58,7 @@ Các thư mục module:
 | `login-name.js`, `version-compare.js` | (V24.3) Đổi tên đăng nhập và email, so sánh số phiên bản |
 | `format-vn.js` | Định dạng tiền, giờ VN, đọc số thành chữ, ghi chú NV |
 | `deposit-split.js` | Chia mệnh giá nộp tiền, chuẩn hóa người nộp |
+| `day-split.js` | (V29.2) Bản chia tờ giấy nộp MB: nơi duy nhất được ghi `splitBM` / `splitDV` (luật N) |
 | `password-hash.js` | SHA-256 thuần JS, băm mật khẩu kéo giãn |
 | `erp-hash.js` | Băm mã ERP của NV (mã cửa hàng do app cài qua `setErpHashStoreIdProvider`) |
 | `report-text.js` | Đọc chữ báo cáo: tách dòng, số kiểu VN, đọc báo cáo CK DV / ERP |
@@ -121,6 +122,7 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
   `core/audit-log.js`, `core/activity-log.js`, `core/dyn-modal.js`, `core/staff-self-edit.js`, `core/cloud-config.js`; V24.4 thêm các file ở bảng "Lõi dùng chung").
 - **L.** (V24.0) Nhóm nào được import nhóm nào ghi ở `architecture-baseline.json` (mục `groups`). Thêm hướng phụ thuộc mới là CI
   báo lỗi: đưa hàm dùng chung xuống `pure/` / `core/`, hoặc phát tín hiệu. Từ V24.3 `core/` không import nhóm tính năng nào.
+- **N.** (V29.2) `day.splitBM` / `day.splitDV` chỉ được ghi trong `pure/day-split.js`. Chỗ nào làm đổi số tiền hoặc số tờ thì gọi `dropDaySplit(day)`.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` / `chunk-setup.js` ghi
   `// @chunk reports|export|admin|setup` ở dòng đầu; file không ghi thuộc khối chính.
   V25.4 chuyển thêm các phần ít dùng: `admin` nhận file cấu hình Cloud, bảng Nhân sự, đổi người, Cài đặt đầu tháng, người nộp tiền, Nộp gộp, Kiểm tra 31 ngày,

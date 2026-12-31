@@ -35,6 +35,7 @@ import { matchCcqPairs } from "./06-import-commit.js";
 import { openCardPickModal } from "./11-card-claims-p2.js";
 import { mergeCardPoolInto, openCkDvDetailModal } from "./11-card-claims.js";
 import { commitImportPayload } from "./17-import-commit-rows-p2.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 // Tài khoản Nhân viên nạp báo cáo: chỉ nạp phần của chính NV đó; không có phần của mình thì lưu thành báo cáo chung
 // (và danh sách thẻ / CCQ chung) để NV khác tự lấy. Không đụng số của NV khác.
@@ -218,7 +219,7 @@ function mergeCkDvIntoOldReport(day, targetMk, d, oldRep, parsed) {
     }
     let mergeInv = false;
     if (dedupeMutated && fixRes.changedSlots && fixRes.changedSlots.length) {
-      d.splitBM = null; d.splitDV = null;
+      dropDaySplit(d);
       mergeInv = !!invalidateMergeSplitIfInRange(day);
       if (!isStaffCloudAccount()) clearMgrTouchedStaffOverlays(targetMk, day, fixRes.changedSlots);
     }
@@ -378,7 +379,7 @@ export async function commitCkDvBankReport(day, lines) {
   };
   let mergeInv = false;
   if (!mergeMode || ckChangedSlots.length) {
-    d.splitBM = null; d.splitDV = null;
+    dropDaySplit(d);
     mergeInv = !!invalidateMergeSplitIfInRange(day);
     if (ckChangedSlots.length && !isStaffCloudAccount()) clearMgrTouchedStaffOverlays(targetMk, day, ckChangedSlots);
   }

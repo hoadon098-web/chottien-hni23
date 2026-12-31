@@ -18,6 +18,7 @@ import { getStaffEditBlockReason } from "../core/edit-guards.js";
 import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { notifyBccsCcqModalResolved } from "./06b-extra-staff-modal.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /** V29.1: giá trị ô chọn người khi Quản lý chủ động bỏ qua khoản. Ô chưa chọn (-1) là để sau: khoản vẫn chờ và app nhắc tiếp. */
 const CCQ_PICK_SKIP = -2;
@@ -169,8 +170,7 @@ export function applyBccsCcqSelection() {
   });
 
   if (anyChanged) {
-    d.splitBM = null;
-    d.splitDV = null;
+    dropDaySplit(d);
     const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();
     if (!isStaffCcq && touchedSlots.size) clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));

@@ -8,6 +8,7 @@ import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { emitSignal } from "../core/signals.js";
 import { uiConfirm } from "../core/ui-dialogs.js";
 import { currentMonth, currentYear } from "../state/core.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /** Các ngày có công nợ hoặc số phải nộp thay đổi khi áp phần cài đặt mới. @param {HniMonth} m @param {Partial<HniMonth>} patch @returns {number[]} */
 export function listDaysChangedByMonthCfg(m, patch) {
@@ -31,7 +32,7 @@ export function applyMonthCfgPatch(patch, undoLabel, done) {
     changed.forEach(dn => {
       const d = m.days[dn];
       if (d.locked || d.debtMerge !== "on" || (d.splitBM == null && d.splitDV == null)) return;
-      d.splitBM = null; d.splitDV = null; // số phải nộp đã đổi -> chia tờ lại
+      dropDaySplit(d); // số phải nộp đã đổi -> chia tờ lại
       keys.push(`${mk}/day/${dn}`);
     });
     changed.forEach(dn => invalidateMergeSplitIfInRange(m, dn));

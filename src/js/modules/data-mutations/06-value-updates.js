@@ -22,6 +22,7 @@ import { focusByFid, safeRenderApp } from "../core/safe-render.js";
 import { evalDenomQtyFormula, hasSplitNumbers } from "./05-calc-expression.js";
 import { resolveCalcInput } from "./05-money-calc-input.js";
 import { invalidateMergeSplitIfInRange } from "../core/merge-split.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 // V25.0: số NV gõ mà âm (trước đó không âm) hoặc từ 1 tỷ thì hỏi lại trước khi ghi.
 /** @param {number} next @param {number} prev */
@@ -151,7 +152,7 @@ export async function updVal(day, key, sIdx, val, el) {
     d.calcLog[logKey].push({ time: nowTime, expr: parsed.exprLabel, result: parsed.value });
     if (d.calcLog[logKey].length > 8) d.calcLog[logKey].shift();
   }
-  d.splitBM = null; d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = invalidateMergeSplitIfInRange(mNow, dayN);
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(targetMk, dayN, sN);
@@ -261,7 +262,7 @@ export function updStaffDenom(day, sIdx, dIdx, val) {
   const stName = getDayStaffName(m, dayN, sN);
   emitSignal("undoPoint", `Nhập tờ ${fmt(DENOMS[dN])}đ (${stName})`, `sd-${dayN}-${sN}-${dN}`);
   dRec.staffDenoms[sN][dN] = newCnt;
-  dRec.splitBM = null; dRec.splitDV = null;
+  dropDaySplit(dRec);
   const mergeInv = invalidateMergeSplitIfInRange(m, dayN);
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayN, sN);
@@ -364,8 +365,7 @@ export async function clearStaffDenoms(day, sIdx) {
   const stName2 = getDayStaffName(m2, dayN, sN);
   emitSignal("undoPoint", `Xóa bảng kê mệnh giá (${stName2})`, null, dayN);
   d2.staffDenoms[sN] = Array(9).fill(0);
-  d2.splitBM = null;
-  d2.splitDV = null;
+  dropDaySplit(d2);
   const mergeInv = invalidateMergeSplitIfInRange(m2, dayN);
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(targetMk, dayN, sN);

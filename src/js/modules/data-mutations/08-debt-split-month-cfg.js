@@ -27,6 +27,7 @@ import { resolveCalcInput } from "./05-money-calc-input.js";
 import { blockIfDayLockedUI, consumePendingFocusIfNoRender, parseDenomQtyInput, restoreDenomQtyInput } from "./06-value-updates.js";
 import { freezeAutoDebtMerge, invalidateMergeSplitIfInRange } from "../core/merge-split.js";
 import { applyMonthCfgPatch } from "./08b-month-cfg-guard.js";
+import { dropDaySplit, setDaySplit } from "../pure/day-split.js";
 
 /** V29.0: sửa công nợ làm đổi số phải nộp của giấy nộp gộp (ngày này và các ngày nghỉ liền sau) thì bỏ bản chia tờ đã lưu để chia lại.
  * Ngày không nộp gộp thì giữ nguyên bản Quản lý đã chia. Trả về các phần cần lưu. @param {HniMonth} m @param {HniDay} d @param {number} dayN @param {HniDayCalc} before @returns {string[]} */
@@ -35,7 +36,7 @@ function dropSplitAfterDebtChange(m, d, dayN, before) {
   invalidatePerfCaches();
   const now = calcDay(dayN);
   if (now.splitTargetBM === before.splitTargetBM && now.splitTargetDV === before.splitTargetDV && now.totalDebtERP === before.totalDebtERP && now.totalDebtDV === before.totalDebtDV) return keys;
-  if (now.debtMerged || before.debtMerged) { d.splitBM = null; d.splitDV = null; }
+  if (now.debtMerged || before.debtMerged) dropDaySplit(d);
   if (invalidateMergeSplitIfInRange(m, dayN)) keys.push(`${mk}/meta`);
   return keys;
 }
@@ -155,7 +156,7 @@ export function updDayMeta(day, field, val, el) {
   // V27.3: đổi tiền nộp trong ngày hoặc đổi "nộp T7" là đổi số tiền phải nộp -> bỏ bản chia tờ cũ, cả phiếu gộp của ngày sau.
   let metaChanged = false;
   if (field === "satSubmit" || field === "nopDay_ERP" || field === "nopDay_DV") {
-    dRec.splitBM = null; dRec.splitDV = null;
+    dropDaySplit(dRec);
     metaChanged = invalidateMergeSplitIfInRange(m, dayN);
   }
   saveDB(metaChanged ? [`${getMonthKey()}/day/${dayN}`, `${getMonthKey()}/meta`] : `${getMonthKey()}/day/${dayN}`); if (field === "satSubmit") emitSignal("renderTabs"); safeRenderApp();
@@ -189,10 +190,11 @@ export function updSplit(day, side, idx, val) {
   freezeAutoDebtMerge(dRec, c);
   const safeSrcBM = (Array.isArray(dRec.splitBM) && dRec.splitBM.length === 9) ? dRec.splitBM : c.splitBM;
   const safeSrcDV = (Array.isArray(dRec.splitDV) && dRec.splitDV.length === 9) ? dRec.splitDV : c.splitDV;
-  dRec.splitBM = Array.from({ length: 9 }, (_, i) => clampDenomQty(safeSrcBM[i]));
-  dRec.splitDV = Array.from({ length: 9 }, (_, i) => clampDenomQty(safeSrcDV[i]));
-  if (side === "bm") dRec.splitBM[idxN] = v;
-  else dRec.splitDV[idxN] = v;
+  const newBM = Array.from({ length: 9 }, (_, i) => clampDenomQty(safeSrcBM[i]));
+  const newDV = Array.from({ length: 9 }, (_, i) => clampDenomQty(safeSrcDV[i]));
+  if (side === "bm") newBM[idxN] = v;
+  else newDV[idxN] = v;
+  setDaySplit(dRec, newBM, newDV);
   saveDB(`${getMonthKey()}/day/${dayN}`); safeRenderApp();
 }
 /** @param {number} day */
@@ -210,8 +212,7 @@ export function autoFillRemainingToDV(day) {
     ? Array.from({ length: 9 }, (_, i) => clampDenomQty(dRec.splitBM?.[i]))
     : [...c.splitBM];
   freezeAutoDebtMerge(dRec, c);
-  dRec.splitBM = bm;
-  dRec.splitDV = Array.from({ length: 9 }, (_, i) => clampDenomQty((Number((c.splitPool || c.totalDenoms)[i]) || 0) - bm[i]));
+  setDaySplit(dRec, bm, Array.from({ length: 9 }, (_, i) => clampDenomQty((Number((c.splitPool || c.totalDenoms)[i]) || 0) - bm[i])));
   saveDB(`${getMonthKey()}/day/${dayN}`); emitSignal("render");
 }
 /** @param {number} day @param {string} mode */
@@ -226,7 +227,7 @@ export function setDebtMergeMode(day, mode) {
   if (!dRec) return;
   emitSignal("undoPoint", mode === "on" ? `Gộp công nợ N-1 vào giấy nộp (Ngày ${dayN})` : `Chỉ nộp tiền trong ngày (Ngày ${dayN})`, null, dayN);
   dRec.debtMerge = mode;
-  dRec.splitBM = null; dRec.splitDV = null; // đổi kho tờ tiền -> chia lại tự động
+  dropDaySplit(dRec); // đổi kho tờ tiền -> chia lại tự động
   try { addDayActivityLog(dayN, mode === "on" ? "🔗 Gộp công nợ N-1/N-2 vào chia mệnh giá & giấy nộp" : "✂️ Chỉ chia tiền trong ngày (không gộp công nợ)"); } catch (e) { swallow(e, "08-debt-split-month-cfg:251"); }
   saveDB(`${getMonthKey()}/day/${dayN}`); emitSignal("render");
   const c = calcDay(dayN);
@@ -242,7 +243,7 @@ export function resetSplit(day) {
   const dRec = (m && m.days && hasOwn(m.days, String(dayN))) ? m.days[dayN] : null;
   if (!dRec) return;
   emitSignal("undoPoint", `Đặt lại chia tiền (Ngày ${dayN})`, null, dayN);
-  dRec.splitBM = null; dRec.splitDV = null;
+  dropDaySplit(dRec);
   saveDB(`${getMonthKey()}/day/${dayN}`); emitSignal("render");
 }
 /** @param {string} field @param {string | number} val */

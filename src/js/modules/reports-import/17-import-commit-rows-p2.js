@@ -36,6 +36,7 @@ import { markDayUndoAfter, saveDayUndoSnapshot } from "./05-staff-matching-p2.js
 import { mergeCardPoolInto } from "./11-card-claims.js";
 import { bccsFileCheck } from "./16-bccs-parser.js";
 import { applySelectedExtraStaffToSums, commitBccsImportRows, handleDroppedDuplicateCardItems, remapCardClaimsToNewIds, saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /**
  * @param {HniImportPayload} payload
@@ -147,8 +148,7 @@ export function commitImportPayload(payload, selectedExtras, saveExtraToConfig, 
     saveHd098ForDayFromLines(day, payload.hd098Lines, payload.hd098FileName || "", { skipSave: true });
   }
 
-  d.splitBM = null;
-  d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(day);
   if (!isStaffMode) clearMgrTouchedStaffOverlays(getMonthKey(), day, appliedSlotIndices);
   const tempTag = replacedTempLog.length ? ` • Đổi cột ngày ${day}: ${replacedTempLog.join(", ")}` : "";

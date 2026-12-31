@@ -27,6 +27,7 @@ import { bccsFileCheck } from "./16-bccs-parser.js";
 import { keepMatchedReport, noteLockedAllMatch, reconcileSourceHtml, storeSharedDraft } from "./18b-keep-report.js";
 import { approvedCardLines, approvedCardsHtml } from "./18c-approved-cards.js";
 import { isLockedReconcile, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
+import { dropDaySplit, restoreDaySplit } from "../pure/day-split.js";
 
 /** @param {number} dayNum */
 export function undoDayImport(dayNum) {
@@ -60,8 +61,7 @@ export function undoDayImport(dayNum) {
     const plan = planDayImportUndo(snap, d);
     emitSignal("undoPoint", `Hoàn tác nạp báo cáo (Ngày ${dayNum})`, null, dayNum);
     restoreDayUndoParts(d, snap, plan.restore);
-    d.splitBM = plan.untouched && snap.splitBM ? [...snap.splitBM] : null;
-    d.splitDV = plan.untouched && snap.splitDV ? [...snap.splitDV] : null;
+    if (plan.untouched) restoreDaySplit(d, snap); else dropDaySplit(d);
     d.undoSnapshot = null;
     const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();

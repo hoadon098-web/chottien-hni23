@@ -24,6 +24,7 @@ import { queueDayLock } from "../core/queue-day-lock.js";
 import { dropStaleMgrReceipt } from "../core/staff-day-status.js";
 import { isLockedDayAdminOnly, isPastDayCutoff } from "../core/locked-day-rules.js";
 import { lockedReconcile } from "../state/reports-import.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /** @type {{ id: ReturnType<typeof setTimeout> | 0 }} */
 const lockWatch = { id: 0 };
@@ -90,12 +91,12 @@ export function toggleDayLock(day, opts) {
     dNow.locked = !wasLocked;
     // V27.3: mở khóa ngày đã qua mốc 23h thì ghi luôn mốc tự khóa, để nhịp 20 giây sau không tự khóa lại khi đang sửa.
     if (wasLocked && !(Number(dNow.autoLocked) > 0) && isPastDayCutoff(targetMk, dayN)) dNow.autoLocked = getCloudNowMs();
-    if (wasLocked && o.resplit) { dNow.splitBM = null; dNow.splitDV = null; } // V28.0: số ngày trước đã đổi, bản chia tờ cũ không còn khớp
+    if (wasLocked && o.resplit) dropDaySplit(dNow); // V28.0: số ngày trước đã đổi, bản chia tờ cũ không còn khớp
     linked.forEach(j => {
       const dj = mNow.days[j];
       if (!dj || !dj.locked) return;
       dj.locked = false;
-      if (o.resplit) { dj.splitBM = null; dj.splitDV = null; }
+      if (o.resplit) dropDaySplit(dj);
       if (!(Number(dj.autoLocked) > 0) && isPastDayCutoff(targetMk, j)) dj.autoLocked = getCloudNowMs();
       addDayActivityLog(j, `🔓 Mở khóa cùng Ngày ${dayN} vì công nợ ngày này lấy số của Ngày ${dayN}`);
     });

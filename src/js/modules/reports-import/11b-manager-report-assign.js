@@ -20,6 +20,7 @@ import { openUploadModal } from "./01-upload-parse-files.js";
 import { processUploadedReport } from "./09-process-uploaded-report-p2.js";
 import { openCardPickModal, renderCardPickModal } from "./11-card-claims-p2.js";
 import { applyCardAssignmentToDay, closeCardPickModal, getOtherCardClaimants, resolvePoolCardSuggestedSlot } from "./11-card-claims.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /** @param {boolean} checked */
 export function setCardPickOnlyUnassigned(checked) {
@@ -102,8 +103,7 @@ export async function managerAssignCard(dayNum, id, el) {
   emitSignal("undoPoint", `QL gán khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
   const res = applyCardAssignmentToDay(m, d, dayNum, id, slot);
   if (!res.ok) return;
-  d.splitBM = null;
-  d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots || []);
@@ -149,8 +149,7 @@ export async function managerQuickAssignPoolCard(dayNum, id, targetSlot) {
   emitSignal("undoPoint", `QL gán khoản thẻ ${fmt(amt)}đ → ${toName}`, null, dayNum);
   const res = applyCardAssignmentToDay(m, d, dayNum, id, slot);
   if (!res.ok) return;
-  d.splitBM = null;
-  d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, res.touchedSlots || []);
@@ -223,8 +222,7 @@ export async function managerAssignAllMatchedPoolCards(dayNum) {
     }
   });
   if (!appliedN) return;
-  d.splitBM = null;
-  d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(allTouched));
@@ -287,8 +285,7 @@ export async function managerUnassignCardItem(dayNum, id) {
     }
   }
 
-  d.splitBM = null;
-  d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, Array.from(touchedSlots));

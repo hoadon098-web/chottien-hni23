@@ -6,6 +6,7 @@ import { ccqSumOfSlot } from "./ccq-release.js";
 import { sanitizeCkDvReportObj } from "./ckdv-sanitize.js";
 import { reconcileOverlaySlotCkClaims } from "./ckdv-merge.js";
 import { extractDayForCloud, extractDayPublicForCloud, sanitizeSharedReports } from "./sync-core.js";
+import { dropDaySplit } from "./day-split.js";
 
 /** @param {unknown} v @returns {Set<number>} */
 export function toSlotSet(v) {
@@ -121,8 +122,7 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
     valsOrDenomsChanged = true;
   }
   if (valsOrDenomsChanged) {
-    day.splitBM = null;
-    day.splitDV = null;
+    dropDaySplit(day);
   }
 
   const reSlot = new RegExp(`-${s}$`);
@@ -256,8 +256,7 @@ export function scrubDayForStaffRole(dayRaw, allowedSlot) {
     const reSlot = new RegExp(`-${s}$`);
     Object.keys(d.calcLog || {}).forEach(lk => { if (reSlot.test(lk)) delete d.calcLog[lk]; });
   }
-  d.splitBM = null;
-  d.splitDV = null;
+  dropDaySplit(d);
   d.nopN1_ERP = 0;
   d.nopN1_DV = 0;
   delete d.nopDay_ERP;

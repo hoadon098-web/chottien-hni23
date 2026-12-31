@@ -19,6 +19,7 @@ import { currentTab, db } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
 import { auditLog } from "../core/audit-log.js";
 import { conflictKeyOf, dropConflictRecord, getAllConflictRecords, HISTORY_KEEP_PER_DAY, loadCloudConflictRecords, updateConflictBadge } from "./12-conflict-history.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 const MODAL_ID = "conflictCenterModal";
 /** @type {{ mk: string, dk: string, rows: any[], loading: boolean, err: string }} */
@@ -223,8 +224,7 @@ function setDayCellAndSave(mk, dk, c, value, why) {
   if (!day) { showQuickToast("Ngày này không còn trên máy."); return false; }
   if (day.locked) { showQuickToast("🔒 Ngày đã khóa sổ — mở khóa trước nếu cần đổi số."); return false; }
   if (!writeDayCell(day, c, value)) return false;
-  day.splitBM = null;
-  day.splitDV = null;
+  dropDaySplit(day);
   const mergeInv = invalidateMergeSplitIfInRange(db?.[mk], Number(dk));
   saveDB(mergeInv ? [`${mk}/day/${dk}`, `${mk}/meta`] : `${mk}/day/${dk}`);
   safeRenderApp();
@@ -286,8 +286,7 @@ export function undoHistoryEntry(i) {
   const attachedNote = attached ? `${attached} ô có khoản thẻ / CK / CCQ đi kèm thì không hoàn tác ở đây, hãy bỏ khoản đó trong bảng.` : "";
   if (!done && attached) { showQuickToast(`⚠️ Chưa hoàn tác: ${attachedNote}`); return; }
   if (!done) { showQuickToast("Không có ô nào hoàn tác được (các ô đã bị sửa tiếp sau lần này)."); return; }
-  day.splitBM = null;
-  day.splitDV = null;
+  dropDaySplit(day);
   const mergeInv = invalidateMergeSplitIfInRange(db?.[h.mk], Number(h.dk));
   saveDB(mergeInv ? [`${h.mk}/day/${h.dk}`, `${h.mk}/meta`] : `${h.mk}/day/${h.dk}`);
   safeRenderApp();

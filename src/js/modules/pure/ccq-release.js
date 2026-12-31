@@ -1,4 +1,5 @@
 import { clampMoneyInt } from "./data-sanitize.js";
+import { dropDaySplit } from "./day-split.js";
 
 // V27.3: Nhân viên bỏ nhận khoản CCQ (tiền chờ quyết toán của BCCS2). Module thuần.
 // Bản cột NV đã trừ tiền khoản đó, nên khoản cũng phải về trạng thái chờ. Nếu máy Quản lý giữ "đã nhận" thì mất tiền ở cả hai nơi.
@@ -28,7 +29,7 @@ export function setCcqItemsKeepRaw(day, items, slots) {
     const next = clampMoneyInt(r + ccqSumOfSlot(day, s));
     if (next === (Number(day.vals.dv098[s]) || 0)) return false;
     day.vals.dv098[s] = next;
-    day.splitBM = null; day.splitDV = null;
+    dropDaySplit(day);
     return true;
   }).map(([s]) => s);
 }

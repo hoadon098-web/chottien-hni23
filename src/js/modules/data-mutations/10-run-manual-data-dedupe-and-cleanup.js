@@ -14,6 +14,7 @@ import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
 import { showQuickToast } from "../core/ui-toast.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 export function runManualDataDedupeAndCleanup() {
   if (blockIfStaffCloudAccount("Gỡ trùng lặp & dọn sạch dữ liệu tháng")) return;
@@ -28,8 +29,7 @@ export function runManualDataDedupeAndCleanup() {
       const r = dedupeCkDvReportItems(dd);
       if (r.removed) { stats.totalFixed += r.removed; addDayActivityLog(i, `🏦 Gỡ ${r.removed} khoản CK DV trùng mã giao dịch (−${fmt(r.removedAmt)}đ)`); }
       if (r.changedSlots && r.changedSlots.length) {
-        dd.splitBM = null;
-        dd.splitDV = null;
+        dropDaySplit(dd);
         invalidateMergeSplitIfInRange(m, i);
         clearMgrTouchedStaffOverlays(mk, i, r.changedSlots);
       }

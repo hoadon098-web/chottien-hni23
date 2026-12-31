@@ -4,6 +4,7 @@ import { VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { buildCkItemIdMap, buildCkTargetInfo, ckItemBaseId, hasActiveUnprunedCkDvItems, mapCkClaimsToTarget } from "./ckdv-merge.js";
 import { parseCkDvPTx } from "./ckdv-sanitize.js";
 import { clampMoneyInt, sanitizeCkClaimList } from "./data-sanitize.js";
+import { dropDaySplit } from "./day-split.js";
 
 /**
  * @template T
@@ -155,8 +156,7 @@ export function mergeDayCardItemsAndValsThreeWay(base, local, remote, merged, ca
     }
   }
   if (valsAdjusted || (lChanged && rChanged)) {
-    merged.splitBM = null;
-    merged.splitDV = null;
+    dropDaySplit(merged);
   }
   return lChanged && (JSON.stringify(mergedCards) !== JSON.stringify(rCardList) || valsDiffFromRemote);
 }
@@ -323,14 +323,12 @@ export function reconcileCkClaimsAndValsThreeWay(mctx) {
       const curVal = clampMoneyInt(merged.vals?.ck_dv?.[s]);
       if (Array.isArray(merged.vals?.ck_dv) && nextVal !== curVal) {
         merged.vals.ck_dv[s] = nextVal;
-        mctx.merged.splitBM = null;
-        mctx.merged.splitDV = null;
+        dropDaySplit(mctx.merged);
         mctx.valsOrDenomsTouched = true;
       }
       if (nextVal !== rVal || ckChangedFromRemote) {
         mctx.anyLocalDiffApplied = true;
-        mctx.merged.splitBM = null;
-        mctx.merged.splitDV = null;
+        dropDaySplit(mctx.merged);
         mctx.valsOrDenomsTouched = true;
       }
     } else if (ckChangedFromRemote) {
