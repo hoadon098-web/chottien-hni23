@@ -3,14 +3,16 @@
 // báo xung đột nhầm ở ngày đã khóa sổ, và có thể ghi 0 đè lên ngày chưa khóa. Nên bỏ bảng đó, lấy số Cloud làm gốc.
 import { invalidatePerfCaches } from "../core/01-core-dialogs-state-p2.js";
 import { getStoredCloudVerifiedEntry } from "../core/cloud-login-memo.js";
-import { lsGet, lsRemove, readStaffPendingSlots } from "../core/diag.js";
+import { lsGet, lsRemove, readStaffPendingSlots, swallow } from "../core/diag.js";
 import { stashUnsentStaffWork } from "../core/staff-rescue.js";
 import { showQuickToast } from "../core/ui-toast.js";
 import { LOCAL_STAFF_VIEW_KEY } from "../pure/app-keys.js";
 import { displayLoginName } from "../pure/login-name.js";
+import { restoreManagerParts } from "../pure/sync-lost-edits.js";
 import { clearPersistedCloudBaseMap } from "../cloud-sync/03-persist-cloud-base-map.js";
 import { clearCloudSyncMemory } from "../cloud-sync/05b-reset-on-signout.js";
-import { cloudPendingDirtyKeys, setDb } from "../state/core.js";
+import { cloudLastSyncedMap } from "../state/cloud-sync.js";
+import { cloudPendingDirtyKeys, db, setDb } from "../state/core.js";
 import { cloudServerRole, managerPreviewStaffMode } from "../state/session.js";
 import { setRedoHistoryStack, setUndoHistoryStack } from "../state/undo.js";
 
@@ -38,4 +40,27 @@ export function dropStaffViewLeftOnMachine(storeId) {
   lsRemove(LOCAL_STAFF_VIEW_KEY);
   if (kept) showQuickToast(`⚠️ ${displayLoginName(ownerEmail)} còn số của ${kept} ngày chưa gửi trên máy này. App đã giữ lại, nhờ người đó đăng nhập lại ở máy này để gửi.`);
   return true;
+}
+
+/**
+ * V30.2: số trên máy Quản lý bị bản app cũ lưu thiếu (lưu đúng lúc chưa đọc được quyền): lấy lại phần thiếu theo mốc đồng bộ trước khi gộp,
+ * nếu không app tưởng Quản lý vừa xóa ghi chú, Hóa đơn 098... và xóa luôn trên Cloud. Trả về số ngày đã sửa.
+ */
+export function restoreManagerPartsOnMachine() {
+  if (managerPreviewStaffMode || (cloudServerRole !== "manager" && cloudServerRole !== "region")) return 0;
+  let fixed = 0;
+  for (const [key, baseStr] of Object.entries(cloudLastSyncedMap || {})) {
+    const [mk, kind, dk] = key.split("/");
+    const day = kind === "day" ? db?.[mk]?.days?.[dk] : null;
+    if (!day || typeof baseStr !== "string") continue;
+    try {
+      const full = restoreManagerParts(JSON.parse(baseStr), day);
+      if (!full) continue;
+      full.undoSnapshot = day.undoSnapshot || null;
+      db[mk].days[dk] = full;
+      fixed++;
+    } catch (e) { swallow(e, "08-drop-staff-view:restore"); }
+  }
+  if (fixed) invalidatePerfCaches();
+  return fixed;
 }
