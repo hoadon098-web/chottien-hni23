@@ -209,6 +209,14 @@ test("V14.1 Gộp 3 chiều máy QL: dấu duyệt / quyết định của máy 
   assert.deepEqual(out.cardClaims[4], [], "Yêu cầu thẻ đã từ chối không sống lại");
   assert.equal(out.staffNotes[4], "", "Ghi chú theo quyết định mới hơn");
 
+  // V29.1: Quản lý vừa duyệt trên máy này, bản cột NV gửi lại (cùng lần xác nhận, chưa có dấu duyệt) tới sau -> dấu duyệt còn nguyên.
+  const baseDuyet = JSON.parse(JSON.stringify(local)), localDuyet = JSON.parse(JSON.stringify(remote)), remoteDuyet = JSON.parse(JSON.stringify(local));
+  localDuyet.slotMergedAt = { "4": 1001 }; remoteDuyet.slotMergedAt = { "4": 1300 };
+  assert.equal(sb.mergeDayThreeWay(baseDuyet, localDuyet, remoteDuyet, false, -1).merged.staffConfirms[4].apTs, 2000, "Bản NV gửi lại không xóa dấu duyệt");
+  // NV xác nhận lại với số khác thì phải duyệt lại.
+  remoteDuyet.staffConfirms[4] = { ...cf, ts: 1200, sig: "100|80", diff: -20 };
+  assert.equal(sb.mergeDayThreeWay(baseDuyet, localDuyet, remoteDuyet, false, -1).merged.staffConfirms[4].apTs, undefined, "Lần xác nhận mới cần duyệt lại");
+
   // Không có slotMergedAt mới hơn: cả 2 bên đổi xác nhận -> bản có mốc mới hơn thắng (NV xác nhận lại sau khi QL duyệt).
   const remote2 = JSON.parse(JSON.stringify(base));
   remote2.staffConfirms[4] = { ...cf, apTs: 1500, apBy: "ql@x", apSig: "100|90" };
