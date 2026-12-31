@@ -7,11 +7,12 @@ import { DEFAULT_STAFF } from "../pure/app-constants.js";
 import { PENDING_DIRTY_META_MONTHS_KEY, PENDING_MONTH_PRUNES_KEY, PENDING_MONTH_RESETS_KEY, PENDING_RESET_META_BASE_KEY, RECENTLY_RESET_META_BASE_KEY } from "../pure/app-keys.js";
 import { isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRecentlyResetMetaBases, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudRecentlyResetMetaBases, cloudSoftForceKeys, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
 import { db } from "../state/core.js";
 import { clearStaffPendingSlots } from "../core/staff-pending.js";
 import { clearPendingDirtyMetaMonth, getRecentlyResetMetaBase, readRecentlyResetMetaBasesObj } from "./01-cloud-config-core.js";
 import { readPendingDirtyMetaMonths, readPendingPruneMonths, readPendingResetMetaBaselines, readPendingResetMonths } from "../core/cloud-pending.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 /**
  * @param {string} mk
@@ -157,17 +158,17 @@ export function markMonthPrunePendingForCloud(mk) {
  */
 export function clearCloudDayCaches(mk, dk, opts) {
   const dStr = String(dk);
-  if (!(opts && opts.keepDayBase)) delete cloudLastSyncedMap[`${mk}/day/${dStr}`];
-  if (cloudRemoteDayPublicCache[mk]) delete cloudRemoteDayPublicCache[mk][dStr];
-  if (cloudRemoteDaySlotProjCache[mk]) delete cloudRemoteDaySlotProjCache[mk][dStr];
-  if (cloudRemoteDayStaffCache[mk]) delete cloudRemoteDayStaffCache[mk][dStr];
-  if (cloudRemoteDaySharedCache[mk]) delete cloudRemoteDaySharedCache[mk][dStr];
+  if (!(opts && opts.keepDayBase)) forgetCloud("base", [`${mk}/day/${dStr}`]);
+  forgetCloud("dayPublic", [mk, dStr]);
+  forgetCloud("daySlots", [mk, dStr]);
+  forgetCloud("dayStaff", [mk, dStr]);
+  forgetCloud("dayShared", [mk, dStr]);
   for (let s = 0; s <= 8; s++) {
-    delete cloudLastSlotSyncedMap[`${mk}/dayStaff/${dStr}/${s}`];
-    delete cloudLastSlotCommittedTsMap[`${mk}/dayStaff/${dStr}/${s}`];
+    forgetCloud("slotSent", [`${mk}/dayStaff/${dStr}/${s}`]);
+    forgetCloud("slotTs", [`${mk}/dayStaff/${dStr}/${s}`]);
     cloudStaffSlotPushBackKeys.delete(`${mk}/dayStaff/${dStr}/${s}`);
   }
-  delete cloudLastSharedSyncedMap[`${mk}/dayShared/${dStr}`];
+  forgetCloud("sharedSent", [`${mk}/dayShared/${dStr}`]);
   cloudDeniedKeys.delete(`${mk}/day/${dStr}`);
   cloudForceOverwriteKeys.delete(`${mk}/day/${dStr}`);
   cloudSoftForceKeys.delete(`${mk}/day/${dStr}`);

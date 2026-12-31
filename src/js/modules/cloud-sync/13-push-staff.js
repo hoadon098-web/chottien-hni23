@@ -17,7 +17,7 @@ import { hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
 import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
 import { mergeSharedDaySliceThreeWay } from "../pure/sync-merge-slices.js";
 import { extractSharedDaySlice, pickCkTaken, sharedPayloadBody } from "../pure/sync-slot-projection.js";
-import { cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudSelfDeletedDayNodes, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPushNeedsRetry, setCloudQueuedRemoteNodes, needDb } from "../state/cloud-sync.js";
+import { cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastDayCommittedTsMap, cloudLastSharedSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudSelfDeletedDayNodes, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, fbDb, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudPushNeedsRetry, setCloudQueuedRemoteNodes, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { clearPendingDirtyMetaMonth, isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
@@ -32,6 +32,7 @@ import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode } from "./07
 import { forgetAbsorbedShared, forgetAbsorbedStaffSlot } from "./13b-staff-slot-catchup.js";
 import { applyRemoteDayNode } from "./08-apply-remote-day.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
 
 // Áp dụng các thay đổi từ Cloud đã xếp hàng trong lúc lượt đẩy chạy (listener không áp ngay để tránh đè số đang gửi).
 // Trả về true nếu có nút cần đẩy ngược lại lên Cloud.
@@ -61,12 +62,12 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
         if (q.kind === "dayStaffSlotRemoved") {
           forgetAbsorbedStaffSlot(q.mk, String(q.dk), q.slot);
         } else if (q.kind === "dayStaffRemoved") {
-          if (cloudRemoteDayStaffCache[q.mk]) delete cloudRemoteDayStaffCache[q.mk][String(q.dk)];
-          for (let si = 0; si <= 8; si++) delete cloudLastSlotSyncedMap[`${q.mk}/dayStaff/${q.dk}/${si}`];
+          forgetCloud("dayStaff", [q.mk, q.dk]);
+          for (let si = 0; si <= 8; si++) forgetCloud("slotSent", [`${q.mk}/dayStaff/${q.dk}/${si}`]);
         } else if (q.kind === "daySharedRemoved") {
           forgetAbsorbedShared(q.mk, String(q.dk));
         } else if (q.kind === "daySlotRemoved") {
-          if (cloudRemoteDaySlotProjCache?.[q.mk]?.[String(q.dk)]) delete cloudRemoteDaySlotProjCache[q.mk][String(q.dk)][String(q.slot)];
+          forgetCloud("daySlots", [q.mk, q.dk, q.slot]);
         } else if (q.kind === "metaRemoved") {
           if (handleRemoteMetaRemoved(q.mk, true)) r = { changed: true, needsPushBack: false };
           else qTouchedBase = true;
@@ -102,7 +103,7 @@ export function applyQueuedRemoteNodesAfterPush(storeId, committedDayKeys, commi
                       invalidatePerfCaches(); persistDbToLocalStorage(); persistCloudBaseMap(); syncLocalDiskOnly(); updateCloudStatusUI(); scheduleSafeRemoteUIRefresh();
                     }
                   } else if (!pubExists && anyStaffExists) {
-                    if (cloudRemoteDayPublicCache?.[q.mk]) delete cloudRemoteDayPublicCache[q.mk][String(q.dk)];
+                    forgetCloud("dayPublic", [q.mk, q.dk]);
                   }
                 }).catch(() => {});
             }
@@ -240,18 +241,16 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
       }
     });
     if (shTx && shTx.committed && !shSkipped) {
-      if (!cloudRemoteDaySharedCache[item.mk]) cloudRemoteDaySharedCache[item.mk] = {};
       const shSnapVal = (shTx.snapshot && typeof shTx.snapshot.val === "function") ? shTx.snapshot.val() : null;
       const shCommittedTs = Number(shSnapVal?.updatedAt) > 0 ? Math.round(Number(shSnapVal.updatedAt)) : getCloudNowMs();
-      cloudRemoteDaySharedCache[item.mk][item.dk] = { payload: finalShStr, updatedAt: shCommittedTs, updatedBy: pushCtx.who, clientId: CLOUD_CLIENT_ID };
-      cloudLastSharedSyncedMap[shKey] = finalShStr;
+      rememberCloud("dayShared", [item.mk, item.dk], { payload: finalShStr, updatedAt: shCommittedTs, updatedBy: pushCtx.who, clientId: CLOUD_CLIENT_ID });
+      rememberCloud("sharedSent", [shKey], finalShStr);
       pushCtx.addCommittedStaffPath(item.key, `stores/${pushCtx.storeId}/months/${item.mk}/dayShared/${item.dk}`);
       dayCtx.staffAnyWrite = true;
       pushCtx.anySucceeded = true;
     } else if (shSkipped && latestRemoteShNode && typeof latestRemoteShNode.payload === "string") {
-      if (!cloudRemoteDaySharedCache[item.mk]) cloudRemoteDaySharedCache[item.mk] = {};
-      cloudRemoteDaySharedCache[item.mk][item.dk] = latestRemoteShNode;
-      cloudLastSharedSyncedMap[shKey] = latestRemoteShNode.payload;
+      rememberCloud("dayShared", [item.mk, item.dk], latestRemoteShNode);
+      rememberCloud("sharedSent", [shKey], latestRemoteShNode.payload);
     }
     if (shMergeRes && Array.isArray(shMergeRes.rejectedCcqClaims) && shMergeRes.rejectedCcqClaims.length) {
       const curDayLive = db?.[item.mk]?.days?.[item.dk];
@@ -268,7 +267,7 @@ export async function pushStaffSharedSliceToCloud(dayCtx, item, pushCtx) {
       showQuickToast("⚠️ Khoản CCQ không cấp SIM đã có người khác nhận trước — đã tự trừ khỏi DV 098 để tránh cộng trùng!");
     }
   } else if (localShStr === sharedPayloadBody(cachedShPayload)) {
-    cloudLastSharedSyncedMap[shKey] = localShStr;
+    rememberCloud("sharedSent", [shKey], localShStr);
   }
 }
 
@@ -341,14 +340,12 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
         const cachedTs = Number(node?.updatedAt) || 0;
         const freshTs = Number(pVal.updatedAt) || 0;
         if (!node || typeof node.payload !== "string" || freshTs >= cachedTs) {
-          if (!cloudRemoteDaySlotProjCache[item.mk]) cloudRemoteDaySlotProjCache[item.mk] = {};
-          if (!cloudRemoteDaySlotProjCache[item.mk][item.dk]) cloudRemoteDaySlotProjCache[item.mk][item.dk] = {};
-          cloudRemoteDaySlotProjCache[item.mk][item.dk][String(s)] = pVal;
+          rememberCloud("daySlots", [item.mk, item.dk, s], pVal);
           node = pVal;
         }
       } else if (!pVal) {
         if (cloudRemoteDaySlotProjCache?.[item.mk]?.[item.dk]) {
-          delete cloudRemoteDaySlotProjCache[item.mk][item.dk][String(s)];
+          forgetCloud("daySlots", [item.mk, item.dk, s]);
         }
         node = null;
       }
@@ -360,10 +357,10 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
  * @param {string | number} mk
  */
 export function clearCloudMonthStateLocal(mk) {
-  delete cloudRemoteDayStaffCache[mk];
-  delete cloudRemoteDaySharedCache[mk];
-  delete cloudRemoteDayPublicCache[mk];
-  delete cloudRemoteDaySlotProjCache[mk];
+  forgetCloud("dayStaff", [mk]);
+  forgetCloud("dayShared", [mk]);
+  forgetCloud("dayPublic", [mk]);
+  forgetCloud("daySlots", [mk]);
   const pfx = mk + "/";
   [cloudLastSyncedMap, cloudLastSlotSyncedMap, cloudLastSlotCommittedTsMap, cloudLastSharedSyncedMap].forEach(m => {
     if (m && typeof m === "object") Object.keys(m).forEach(k => { if (k.startsWith(pfx)) delete m[k]; });
@@ -428,7 +425,7 @@ export function handleRemoteMetaRemoved(mk, skipPersist) {
   const hasLocalMetaEdit = !!(m && !isRealStaffAccount() && curMetaStr !== oldBaseMetaStr);
   const hasUnsynced = hasLocalMetaEdit || !!(m && m.days && Object.keys(m.days).some(dk => isValidDayKey(dk) && m.days[dk] && hasSingleDayMeaningfulData(m.days[dk]) && (!cloudLastSyncedMap[`${mk}/day/${dk}`] || JSON.stringify(extractDayForCloud(m.days[dk])) !== cloudLastSyncedMap[`${mk}/day/${dk}`])));
   if (hasUnsynced) {
-    delete cloudLastSyncedMap[mKey];
+    forgetCloud("base", [mKey]);
     setMetaPseudoBase(mk, null);
     if (hasLocalMetaEdit || (m && !isRealStaffAccount() && hasMonthCustomMeta(mk, m))) {
       addPendingDirtyMetaMonth(mk);

@@ -11,7 +11,7 @@ import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
-import { cloudForceOverwriteKeys, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudSoftForceKeys, fbDb, setCloudLastSyncTimeStr, needDb } from "../state/cloud-sync.js";
+import { cloudForceOverwriteKeys, cloudLastSyncedMap, cloudSoftForceKeys, fbDb, setCloudLastSyncTimeStr, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, needUser, setCloudReadDenied } from "../state/session.js";
 import { currentMonth, currentTab, currentYear, db } from "../state/core.js";
 import { clearPendingDirtyMetaMonth } from "./01-cloud-config-core.js";
@@ -25,6 +25,7 @@ import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
 import { scrubLegacyMonthsForStaff, syncStaffProjectionsForMonthDays } from "./07-staff-projections.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
 
 export async function pushAllLocalToCloud() {
   if (managerPreviewStaffMode) return;
@@ -105,7 +106,7 @@ export async function pushAllLocalToCloud() {
   }
 
   await fbDb.ref(`stores/${storeId}`).update(updates);
-  Object.entries(newBases).forEach(([k, v]) => { if (v === null) delete cloudLastSyncedMap[k]; else cloudLastSyncedMap[k] = v; });
+  Object.entries(newBases).forEach(([k, v]) => { if (v === null) forgetCloud("base", [k]); else rememberCloud("base", [k], v); });
   Object.keys(projByMonth).forEach(pmk => {
     const pm = projByMonth[pmk];
     const localDays = db?.[pmk]?.days;
@@ -123,8 +124,8 @@ export async function pushAllLocalToCloud() {
       deleteRecentlyResetMetaBase(pmk);
       if (getMetaPseudoBase(pmk)) setMetaPseudoBase(pmk, null);
     }
-    if (cloudRemoteDayStaffCache[pmk]) delete cloudRemoteDayStaffCache[pmk];
-    if (cloudRemoteDaySharedCache[pmk]) delete cloudRemoteDaySharedCache[pmk];
+    forgetCloud("dayStaff", [pmk]);
+    forgetCloud("dayShared", [pmk]);
   });
   persistDbToLocalStorage();
   if (!isRealStaffAccount()) {

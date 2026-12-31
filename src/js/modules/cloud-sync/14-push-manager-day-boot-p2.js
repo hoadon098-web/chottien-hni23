@@ -22,6 +22,7 @@ import { rebaseAbsorbedSlots } from "./06b-mgr-slot-merge.js";
 import { stampManagerMergedTimestamps } from "./06-remote-apply-p2.js";
 import { noteManagerDayCommitted, recordDayCellConflicts } from "./12-conflict-history.js";
 import { dayPushAttemptGenMap, dayPushCommitGenMap, reconcileLocalDayAfterManagerPush, scheduleManagerDayPostCommitCleanups } from "./14-push-manager-day-boot.js";
+import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
 
 // Bước 3a (Quản lý / Admin): đẩy 1 ngày đầy đủ (days/<ngày>) bằng transaction gộp 3 bên; tôn trọng khóa sổ của máy khác.
 /**
@@ -148,7 +149,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
   }
 
   if (emptyNoRemote && !(txRes && txRes.committed && txRes.snapshot && txRes.snapshot.val())) {
-    delete cloudLastSyncedMap[item.key];
+    forgetCloud("base", [item.key]);
     cloudPendingDirtyKeys.delete(item.key);
     cloudForceOverwriteKeys.delete(item.key);
     cloudSoftForceKeys.delete(item.key);
@@ -180,7 +181,7 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
       db[item.mk].days[item.dk] = nextLocalDay;
       persistDbToLocalStorage();
     }
-    cloudLastSyncedMap[item.key] = remoteLockedCleanStr;
+    rememberCloud("base", [item.key], remoteLockedCleanStr);
     pushCtx.anyBaseAbsorbed = true;
     const needsPrunePushOnLocked = effectivePruneLocked && (nextLocalDayStr !== remoteLockedCleanStr || dayHasUnprunedHeavyDetails(nextLocalDay));
     if (needsPrunePushOnLocked) {
@@ -201,10 +202,10 @@ export async function pushManagerDayItemToCloud(pushCtx, item) {
   if (txRes && txRes.committed) {
     clearAllowPayloadMatchSelfDeletes(item.key);
     const prevSyncedStr = cloudLastSyncedMap[item.key];
-    cloudLastSyncedMap[item.key] = finalMergedStr;
+    rememberCloud("base", [item.key], finalMergedStr);
     try {
       const dSnap = (txRes.snapshot && typeof txRes.snapshot.val === "function") ? txRes.snapshot.val() : null;
-      cloudLastDayCommittedTsMap[item.key] = Number(dSnap?.updatedAt) > 0 ? Math.round(Number(dSnap.updatedAt)) : getCloudNowMs();
+      rememberCloud("baseTs", [item.key], Number(dSnap?.updatedAt) > 0 ? Math.round(Number(dSnap.updatedAt)) : getCloudNowMs());
     } catch (e) { swallow(e, "14-push-manager-day-boot:200"); }
     const txStartCommittedTs = noteCcqAssigned(item.mk, item.dk, prevSyncedStr, finalMergedStr, Number(cloudLastDayCommittedTsMap[item.key]) || 0);
     const myCommitGen = (dayPushCommitGenMap.get(item.key) || 0) + 1;

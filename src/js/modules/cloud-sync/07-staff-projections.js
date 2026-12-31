@@ -21,6 +21,7 @@ import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { clearProjectionPending, markProjectionPending } from "./07b-projection-queue.js";
 import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { overlayCachedStaffAndSharedOnDay } from "./06-schedule-safe-remote-uirefresh.js";
+import { rememberCloud } from "../state/cloud-known.js";
 
 /**
  * @param {string} key
@@ -282,7 +283,7 @@ export function applyRemoteMetaStaffNode(mk, metaStaffNode) {
     m.defaultSatSubmit = sanitizedStaffMeta.defaultSatSubmit;
     m.holidays = sanitizedStaffMeta.holidays;
     m.staff = sanitizedStaffMeta.staff.map(st => ({ ...st, erpCode: "" }));
-    cloudLastSyncedMap[metaKey] = nextMetaStr;
+    rememberCloud("base", [metaKey], nextMetaStr);
     return { changed: curLocalSnap !== nextMetaStr, needsPushBack: false };
   } catch {
     return { changed: false, needsPushBack: false };
@@ -357,9 +358,9 @@ export function finalizeStaffDayMerge(mk, dk, remoteDayRaw, baseDayObj, hasLocal
   const dKey = `${mk}/day/${dk}`;
   const needsPushBack = !!(anySlotAdjusted && !finalDay.locked && isRealStaffAccount() && writerSlots.length > 0);
   if (!anySlotAdjusted) {
-    cloudLastSyncedMap[dKey] = remoteBaseStr;
+    rememberCloud("base", [dKey], remoteBaseStr);
   } else {
-    cloudLastSyncedMap[dKey] = preAdjBaseStr;
+    rememberCloud("base", [dKey], preAdjBaseStr);
     if (needsPushBack) {
       writerSlots.forEach((ws) => {
         const slotKey = `${mk}/dayStaff/${dk}/${ws}`;
@@ -411,10 +412,8 @@ export function applyRemoteDayPublicNode(mk, dk, pubNode) {
     if (mySlot >= 0 && slotProjMergedTs > 0) {
       (remoteDay.slotMergedAt ||= {})[String(mySlot)] = Math.max(Number(remoteDay.slotMergedAt?.[String(mySlot)]) || 0, slotProjMergedTs);
     }
-    if (!cloudRemoteDaySlotProjCache[mk]) cloudRemoteDaySlotProjCache[mk] = {};
-    cloudRemoteDaySlotProjCache[mk][String(dk)] = cloudRemoteDaySlotProjCache[mk][String(dk)] || {};
-    cloudRemoteDayPublicCache[mk] = cloudRemoteDayPublicCache[mk] || {};
-    cloudRemoteDayPublicCache[mk][String(dk)] = pubNode;
+    rememberCloud("daySlots", [mk, dk], cloudRemoteDaySlotProjCache[mk]?.[String(dk)] || {});
+    rememberCloud("dayPublic", [mk, dk], pubNode);
 
     const pendArr = (readStaffPendingSlots()[`${mk}/${dk}`] || []);
     const hasLocalChanges = (!baseDayStr && hasSingleDayMeaningfulData(localClean))
@@ -443,9 +442,7 @@ export function applyRemoteDaySlotProjectionNode(mk, dk, slot, slotNode) {
   if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !Number.isInteger(s) || s < 0 || s > 8 || !slotNode || typeof slotNode.payload !== "string") {
     return { changed: false, needsPushBack: false };
   }
-  if (!cloudRemoteDaySlotProjCache[mk]) cloudRemoteDaySlotProjCache[mk] = {};
-  if (!cloudRemoteDaySlotProjCache[mk][String(dk)]) cloudRemoteDaySlotProjCache[mk][String(dk)] = {};
-  cloudRemoteDaySlotProjCache[mk][String(dk)][String(s)] = slotNode;
+  rememberCloud("daySlots", [mk, dk, s], slotNode);
   const activeSlot = getActiveStaffSelfEditIdx(mk, Number(dk));
   if (isRealStaffAccount() && activeSlot !== s) return { changed: false, needsPushBack: false };
   const pubNode = cloudRemoteDayPublicCache?.[mk]?.[String(dk)];

@@ -38,6 +38,7 @@ import { pushAllLocalToCloud, readCloudStoreBranches } from "./10-pull-auth.js";
 import { applyRemoteDayRemoval, clearCloudMonthStateLocal } from "./13-push-staff.js";
 import { setCloudModalMsg } from "./15-cloud-modal-ui.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 /**
  * @param {any} branches
@@ -102,7 +103,7 @@ export function applyCloudBranchesToLocal(branches, opts) {
               // V27.3: máy khác đã xóa ngày này -> cất bản máy này để Quản lý xem lại, không đẩy cả ngày lên cho sống lại.
               // Mốc cũ là ngày trống (Cloud chỉ dọn nút trống) thì số trên máy là số mới nhập: giữ và gửi lên.
               if (hasSingleDayMeaningfulData(JSON.parse(cloudLastSyncedMap[dKey]))) { if (applyRemoteDayRemoval(mk, dStr, true)) anyApplied = true; }
-              else delete cloudLastSyncedMap[dKey];
+              else forgetCloud("base", [dKey]);
             } else {
               if (dHas) { db[mk].days[dk] = createEmptyDay(); anyApplied = true; }
               clearCloudDayCaches(mk, dStr);
@@ -119,7 +120,7 @@ export function applyCloudBranchesToLocal(branches, opts) {
                 ? JSON.stringify(isRealStaffAccount() ? extractMonthMetaStaffForCloud(db[mk]) : extractMonthMetaForCloud(db[mk]))
                 : "";
               const hasLocalMetaEdit = !!(db[mk] && !isRealStaffAccount() && oldBaseMetaStr && curMetaStr !== oldBaseMetaStr);
-              delete cloudLastSyncedMap[mKey];
+              forgetCloud("base", [mKey]);
               setMetaPseudoBase(mk, null);
               if (hasLocalMetaEdit) {
                 addPendingDirtyMetaMonth(mk);

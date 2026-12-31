@@ -28,6 +28,7 @@ Hàm "cửa" mà phần còn lại của app dùng thay cho việc ghi biến:
 | `../pure/sync-merge.js` | (V18.4, tách từ `sync-core.js`) Gộp 3 chiều ngày/tháng/ô NV/phần dùng chung và so sánh khác biệt. `mergeDayThreeWay` chia thành 6 bước có tên (`mergeDayMoneyDenomsNotes` … `mergeDayOverridesCalcLogDayLog`). |
 | `../pure/sync-merge-slices.js` | (V21.2, tách từ `sync-merge.js`) Gộp 3 chiều thông tin tháng (`mergeMonthMetaThreeWay`), lát dùng chung (`mergeSharedDaySliceThreeWay`) và lát theo ô NV (`mergeStaffSlotSliceThreeWay`). |
 | `../pure/sync-slot-projection.js` | (V21.2, tách từ `sync-core.js`) Tách / ghép lát theo ô NV và phần dùng chung, bản chiếu cho NV (`extractStaffSlotSlice`, `applyStaffSlotOverlayToDay`, `buildDayFromPublicAndSlotProjection`, ...). |
+| `../state/cloud-known.js` | (V29.5) Cửa duy nhất ghi các bảng máy này biết về Cloud: bản nhận gần nhất và bản đã gửi (`rememberCloud`, `forgetCloud`, luật Q). Đọc thì import từ `../state/cloud-sync.js`. |
 | `01-cloud-config-core.js` | Cấu hình Firebase lưu trên máy (mã hóa), giờ máy chủ, danh sách tháng chờ làm lại / meta chờ đẩy. |
 | `02-firebase-sdk-session.js` | Nạp SDK Firebase, cách lưu phiên đăng nhập (máy dùng chung / cá nhân), dựng gói cấu hình bảo mật. |
 | `03-conflict-backup.js` | Bản "base" của gộp 3 chiều (lưu lại bản Cloud lần cuối máy đã thấy), sao lưu khi xung đột, nạp cấu hình bảo mật từ Cloud. |

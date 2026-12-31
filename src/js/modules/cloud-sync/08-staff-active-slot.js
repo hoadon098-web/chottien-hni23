@@ -9,7 +9,7 @@ import { syncLocalDiskOnly } from "../device-files/07-build-full-snapshot.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
-import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffExtraRefs, cloudSyncTimer, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq, needDb } from "../state/cloud-sync.js";
+import { cloudActiveListenMonth, cloudActiveListenStaffSlot, cloudActiveSlotHydratedOk, cloudBootBranchesChecked, cloudConnected, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudMonthDaySlotRef, cloudNextRetryAt, cloudPushNeedsRetry, cloudQueuedRemoteNodes, cloudRemoteDayPublicCache, cloudStaffExtraRefs, cloudSyncTimer, fbDb, setCloudActiveListenStaffSlot, setCloudActiveSlotHydratedOk, setCloudApplyingRemote, setCloudLastSyncTimeStr, setCloudMonthDaySlotRef, setCloudPushNeedsRetry, setCloudStaffSlotNeedsHydration, staffSlotSyncSeq, needDb } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
@@ -18,6 +18,7 @@ import { applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-sche
 import { applyRemoteDaySlotProjectionNode } from "./07-staff-projections.js";
 import { collectStaffHydrationDayKeys, detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
+import { forgetCloud } from "../state/cloud-known.js";
 
 // Tải đầy đủ cột NV s của tháng mk từ Cloud (daySlots/$s + dayStaff của các ngày liên quan) rồi áp vào máy.
 // Trả { anyChanged } khi tải xong; null khi bị hủy giữa chừng (đổi cột/tháng), quá giờ hoặc lỗi — khi đó đánh dấu cần tải lại.
@@ -196,7 +197,7 @@ export async function syncActiveStaffSlotFromCloud(mkOpt, slotOpt, opts) {
       cloudQueuedRemoteNodes[`${mk}/daySlots/${s}/${dk}`] = { kind: "daySlotRemoved", mk, dk, slot: s };
       return;
     }
-    if (cloudRemoteDaySlotProjCache?.[mk]?.[dk]) delete cloudRemoteDaySlotProjCache[mk][dk][String(s)];
+    forgetCloud("daySlots", [mk, dk, s]);
   };
   const monthDaySlotRef = needDb().ref(`stores/${storeId}/months/${mk}/daySlots/${s}`);
   setCloudMonthDaySlotRef(monthDaySlotRef);

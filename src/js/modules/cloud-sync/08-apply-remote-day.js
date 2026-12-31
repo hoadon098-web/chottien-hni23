@@ -20,8 +20,9 @@ import { dayHasUnprunedHeavyDetails, extractDayForCloud, hasPostPruneReportDetai
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { wouldLoseLocalDayEdits } from "../pure/sync-lost-edits.js";
 import { extractStaffSlotSlice, scrubDayForStaffRole } from "../pure/sync-slot-projection.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudRemoteDaySharedCache, cloudRemoteDayStaffCache, cloudStaffSlotPushBackKeys } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys } from "../state/core.js";
+import { rememberCloud } from "../state/cloud-known.js";
 
 /**
  * @param {string} mk
@@ -127,7 +128,7 @@ export function applyRemoteDayNode(mk, dk, node) {
     m.days[dk] = finalDay;
     noteRemoteDelta(mk, dk, localCleanStr, finalCleanStr);
     if (ovRes.overlaid) noteRemoteDayMoneyChange(mk, dk, remoteClean, finalDay);
-    cloudLastSyncedMap[key] = remoteCleanStr;
+    rememberCloud("base", [key], remoteCleanStr);
     return { changed: (finalCleanStr !== localCleanStr), needsPushBack };
   } catch {
     return { changed: false, needsPushBack: false };
@@ -146,24 +147,22 @@ export function applyRemoteMonthObject(mk, cloudMonthVal) {
   const pushBackKeys = [];
   ensureRemoteMonthContainer(mk);
   if (cloudMonthVal.dayStaff && typeof cloudMonthVal.dayStaff === "object") {
-    cloudRemoteDayStaffCache[mk] = cloudMonthVal.dayStaff;
+    rememberCloud("dayStaff", [mk], cloudMonthVal.dayStaff);
   }
   if (cloudMonthVal.dayShared && typeof cloudMonthVal.dayShared === "object") {
-    cloudRemoteDaySharedCache[mk] = cloudMonthVal.dayShared;
+    rememberCloud("dayShared", [mk], cloudMonthVal.dayShared);
   }
   if (cloudMonthVal.__v101Projection) {
     if (cloudMonthVal.dayPublic && typeof cloudMonthVal.dayPublic === "object") {
-      cloudRemoteDayPublicCache[mk] = cloudMonthVal.dayPublic;
+      rememberCloud("dayPublic", [mk], cloudMonthVal.dayPublic);
     }
     if (cloudMonthVal.daySlots && typeof cloudMonthVal.daySlots === "object") {
       Object.keys(cloudMonthVal.daySlots).forEach(s => {
         const dm = cloudMonthVal.daySlots[s];
         if (!dm || typeof dm !== "object") return;
-        if (!cloudRemoteDaySlotProjCache[mk]) cloudRemoteDaySlotProjCache[mk] = {};
         Object.keys(dm).forEach(dk => {
           if (!isValidDayKey(dk)) return;
-          if (!cloudRemoteDaySlotProjCache[mk][dk]) cloudRemoteDaySlotProjCache[mk][dk] = {};
-          cloudRemoteDaySlotProjCache[mk][dk][String(s)] = dm[dk];
+          rememberCloud("daySlots", [mk, dk, s], dm[dk]);
         });
       });
     }

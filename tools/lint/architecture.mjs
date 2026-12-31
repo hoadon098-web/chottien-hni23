@@ -47,7 +47,7 @@ const STATE_DIR = path.join(MODULES_DIR, "state");
 const STATE_MODULE_GROUP = {
   "core.js": "core", "render.js": "render-views", "undo.js": "undo", "session.js": "session", "admin.js": "admin", "approvals.js": "approvals", "notify.js": "notify",
   "data-mutations.js": "data-mutations", "reports-import.js": "reports-import",
-  "print-export-storage.js": "print-export-storage", "app-lock.js": "app-lock", "device-files.js": "device-files", "cloud-sync.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
+  "print-export-storage.js": "print-export-storage", "app-lock.js": "app-lock", "device-files.js": "device-files", "cloud-sync.js": "cloud-sync", "cloud-known.js": "cloud-sync", "pwa-boot.js": "pwa-boot"
 };
 // Hàm set được nhóm khác gọi (cửa công khai, có từ V16.3). Thêm vào đây = cố ý mở cho nhóm khác đổi biến đó.
 const PUBLIC_STATE_SETTERS = new Set([
@@ -58,7 +58,9 @@ const PUBLIC_STATE_SETTERS = new Set([
   "setPreviewSavedNav", "setPreviewDeferredCloudPull", "setManagerActAsStaffSlot", "setMonthSettingsUnlocked",
   "setPendingFocusFid", "setDeferRenderForBtn", "setMonthSearchCorpusCache", "setStaffConfigUnlocked", "setFolderSyncTimer",
   // V24.3: cloud-sync/ báo Cloud từ chối đọc về cho session/ (V25.5: phần đăng nhập đã nằm hẳn trong session/)
-  "setCloudReadDenied"
+  "setCloudReadDenied",
+  // V29.5: core/ và sao lưu tháng vốn đã ghi thẳng vào sổ nhớ bản Cloud, nay ghi qua cửa state/cloud-known.js (luật Q)
+  "rememberCloud", "forgetCloud"
 ]);
 const MAX_FN_LINES = 200;
 const MUTATING_METHODS = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear"]);
@@ -468,6 +470,24 @@ for (const { rel, ast } of modules) {
       errors.push(`[P] ${rel}:${n.loc.start.line} ghi thẳng vals.dv098[...] — dùng writeDv098FromRaw(day, s, số gốc) hoặc moveCcqItem(day, it, slot) trong pure/ccq-items.js`);
     }
   } });
+}
+
+// ---- Q. Bảng "máy này biết gì về Cloud" chỉ có một cửa ghi (đọc thì tự do) ----
+{
+  const DOOR = "modules/state/cloud-known.js";
+  const KNOWN = new Set(["cloudLastSyncedMap", "cloudLastDayCommittedTsMap", "cloudLastSlotSyncedMap", "cloudLastSlotCommittedTsMap", "cloudLastSharedSyncedMap",
+    "cloudRemoteDayStaffCache", "cloudRemoteDaySharedCache", "cloudRemoteDayPublicCache", "cloudRemoteDaySlotProjCache"]);
+  if (!modules.some(m => m.rel === DOOR)) errors.push(`[Q] không thấy ${DOOR} — đổi tên file thì sửa luật Q`);
+  for (const { rel, ast } of modules) {
+    if (rel === DOOR) continue;
+    estraverse.traverse(ast, { enter(n) {
+      let t = n.type === "AssignmentExpression" ? n.left : (n.type === "UpdateExpression" || (n.type === "UnaryExpression" && n.operator === "delete")) ? n.argument : null;
+      if (t && t.type === "ChainExpression") t = t.expression;
+      if (!t || t.type !== "MemberExpression") return;
+      while (t.type === "MemberExpression") t = t.object;
+      if (t.type === "Identifier" && KNOWN.has(t.name)) errors.push(`[Q] ${rel}:${n.loc.start.line} ghi thẳng ${t.name}[...] — dùng rememberCloud / forgetCloud trong ${DOOR}`);
+    } });
+  }
 }
 
 // ---- D. Độ dài hàm ----

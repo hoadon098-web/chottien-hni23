@@ -11,6 +11,7 @@ import { clearPendingDirtyMetaMonth } from "./01-cloud-config-core.js";
 import { deleteRecentlyResetMetaBase } from "./01-has-month-custom-meta.js";
 import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
+import { rememberCloud } from "../state/cloud-known.js";
 
 // chạy fn trong lúc bật cờ "đang áp dữ liệu từ Cloud" (không đánh dấu bẩn / không đẩy ngược), luôn tắt cờ khi xong.
 /**
@@ -112,7 +113,7 @@ export function applyRemoteMetaNode(mk, metaNode) {
       if (keepLocalBackedUpAt > 0) { m.backedUpAt = keepLocalBackedUpAt; needsPushBack = true; }
     }
     noteRemoteDelta(mk, "meta", localMetaStr, JSON.stringify(extractMonthMetaForCloud(m)));
-    cloudLastSyncedMap[metaKey] = remoteMetaStr;
+    rememberCloud("base", [metaKey], remoteMetaStr);
     if (!needsPushBack) {
       clearPendingDirtyMetaMonth(mk);
       deleteRecentlyResetMetaBase(mk);

@@ -18,6 +18,7 @@ import { applyCloudRoleBodyClass } from "./04-cloud-role-class.js";
 import { setReportRowsLocked } from "../core/edit-guards.js";
 import { applyGatewayPublicConfigFromCloud } from "../notify/09-gateway-notify.js";
 import { buildCloudSecurityPayloadObj, buildCloudSecurityPublicPayloadObj } from "./02-firebase-sdk-session.js";
+import { rememberCloud } from "../state/cloud-known.js";
 
 // Đẩy 1 nút bảo mật bằng Transaction + gộp theo từng mục (không còn "máy nào ghi sau thắng" như V5.2)
 /**
@@ -59,12 +60,12 @@ export async function pushCloudSecNode(storeId, key, localObj, nowTs, who) {
     const v = txRes.snapshot.val();
     if (v && typeof v.payload === "string") finalStr = v.payload;
   }
-  cloudLastSyncedMap[key] = finalStr;
+  rememberCloud("base", [key], finalStr);
   if (finalStr !== localStr) {
     setCloudApplyingRemote(true);
     try { applyCloudSecurityPayloadObj(JSON.parse(finalStr), key); } catch (e) { swallow(e, "03-conflict-backup:128"); } finally { setCloudApplyingRemote(false); }
     // Sau khi gộp, so sánh lại bằng payload chuẩn của máy này để không đẩy lặp vô hạn
-    cloudLastSyncedMap[key] = JSON.stringify(key === "security" ? buildCloudSecurityPayloadObj() : buildCloudSecurityPublicPayloadObj());
+    rememberCloud("base", [key], JSON.stringify(key === "security" ? buildCloudSecurityPayloadObj() : buildCloudSecurityPublicPayloadObj()));
   }
 }
 
@@ -90,7 +91,7 @@ export function applyCloudSecurityKeepingLocalEdits(payload, secKey) {
   applyCloudSecurityPayloadObj(next, secKey);
   const now = build();
   kept.forEach(f => { now[f] = hasOwn(remote, f) ? remote[f] : null; });
-  cloudLastSyncedMap[secKey] = kept.length ? JSON.stringify(now) : payload;
+  rememberCloud("base", [secKey], kept.length ? JSON.stringify(now) : payload);
   return kept.length > 0;
 }
 
