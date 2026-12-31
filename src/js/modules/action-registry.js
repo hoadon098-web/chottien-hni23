@@ -67,6 +67,7 @@ import { triggerSmartMultiUpload } from "./reports-import/03-smart-import.js";
 import { closeManagerReconcileModal, toggleAllManagerReconcileDiffs, undoDayImport, updateManagerReconcileBtnLabel } from "./reports-import/06-import-commit.js";
 import { applyManagerReconcileSelection, closeExtraStaffModal, confirmExtraStaffImport } from "./reports-import/06b-extra-staff-modal.js";
 import { applyBccsCcqSelection, closeBccsCcqModal, onBccsCcqChkToggle, onBccsCcqStaffPick } from "./reports-import/07-bccs-ccq.js";
+import { openBccsCcqModal } from "./reports-import/07b-bccs-ccq-modal.js";
 import { processUploadedReport } from "./reports-import/09-process-uploaded-report-p2.js";
 import { closeCardDetailModal, debouncedRenderCardDetailModal, debouncedRenderCardPickModal, debouncedRenderCkDvDetailModal, openCardDetailModal, reassignCardItem } from "./reports-import/10b-card-detail-modal.js";
 import { applyMonthSearchQuickPreset, clearMonthSearchInput, closeMonthSearchModal, jumpToMonthSearchResult, loadMoreMonthSearchResults, onMonthSearchInput, openMonthSearchModal, renderMonthSearchResults, setMonthSearchCategory } from "./reports-import/10b-month-search-modal.js";
@@ -79,7 +80,6 @@ import { clearBankDepsForMonth, clearBankRecPendingFiles, handleBankReconcileFil
 import { closeBankReconcileModal } from "./reports-import/13-bank-deposit-reconcile.js";
 import { clearCardRecData, handleCardReconcileFiles, openCardReconcileModal, setCardRecFilter } from "./reports-import/14-card-report-reconcile-p2.js";
 import { closeCardReconcileModal } from "./reports-import/14-card-report-reconcile.js";
-import { openBccsCcqModal } from "./reports-import/17-import-commit-rows-p2.js";
 import { startLockedReconcile } from "./reports-import/18-locked-day-reconcile.js";
 import { lockManagerSessionFromChip } from "./session/02-roles-login-session.js";
 import { closeCloudChangePwModal, openCloudChangePwModal, submitCloudChangePw, submitForceChangePw, toggleCloudChangePwVisibility } from "./session/02c-change-password.js";

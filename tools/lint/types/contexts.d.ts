@@ -24,6 +24,8 @@ interface HniAuditRow { by?: string; at?: number; action?: string; detail?: stri
 interface HniUnknownStaff {
   key?: string; displayLabel?: string; shortName?: string; fullName?: string; erpCode?: string; bccs?: string; rows?: number;
   sums?: Record<string, number>; cardItems?: HniCardItem[]; ccqItems?: HniCcqItem[]; [k: string]: any;
+  values: Record<string, number>; total: number; rowCount: number;
+  items: { id: string; key: string; amount: number; detail?: string; _legacyId?: string }[];
 }
 
 /** Người mới được chọn cột để cộng số. */
@@ -253,6 +255,7 @@ interface HniCardDetailCtx {
 /** Trạng thái khi ghi báo cáo vào ngày. */
 interface HniImportCtx {
   payload: HniImportPayload;
+  m: HniMonth;
   d: HniDay;
   finalSums: Record<string, number[]>;
   isStaffMode: boolean;
@@ -263,6 +266,52 @@ interface HniImportCtx {
   reconcileMeta: HniReconcileMeta | null;
   selectedExtras: HniSelectedExtra[];
   ccqListInPayload: HniCcqItem[];
+}
+
+/** Nhân viên nạp file không có số của mình: dữ liệu để lưu lại cho người khác. */
+interface HniStaffShareCtx {
+  payload: HniImportPayload;
+  d: HniDay;
+  myName: string;
+  saveShared: (d: HniDay) => boolean;
+}
+
+/** Việc riêng của một loại báo cáo (ERP, Thẻ, BCCS2). Luồng nạp chung chỉ gọi qua đây; mục có dấu ? là loại đó không cần thì bỏ. */
+interface HniReportKind {
+  name: string;
+  longName: string;
+  /** Các dòng tiền của bảng mà loại báo cáo này ghi. */
+  keys: string[];
+  keysInFile?: (hasBankInFile: boolean) => string[];
+  diffLabels?: Record<string, string>;
+  /** Nhân viên nạp file không có số của mình vẫn lưu thành báo cáo chung. */
+  sharesForOthers?: boolean;
+  parse: (rctx: HniReportCtx) => void;
+  /** Trả true khi file không nạp được và đã báo người dùng. */
+  rejectFile?: (rctx: HniReportCtx, d: HniDay | undefined) => boolean;
+  draftSums?: (sums: Record<string, number[]>, hasBankInFile: boolean) => Record<string, number[]>;
+  /** File cùng loại nhưng chỉ để kiểm tra, không ghi vào bảng: xử lý xong thì trả true. */
+  handleCheckOnlyFile?: (day: number, lines: string[], fileName: string) => Promise<boolean>;
+  payloadFields?: (rctx: HniReportCtx, fileName: string) => Pick<HniImportPayload, "hasBankInFile" | "bccsCheck" | "hd098Lines" | "hd098FileName">;
+  unknownHtml: (values: Record<string, number>) => string;
+  hasStaffData: (payload: HniImportPayload, slot: number) => boolean;
+  saveForOthers?: (sctx: HniStaffShareCtx) => boolean;
+  takeApproved?: (d: HniDay | undefined, rctx: HniReportCtx) => NonNullable<HniImportPayload["approvedCards"]>;
+  moveApproved?: (d: HniDay | undefined, payload: HniImportPayload) => NonNullable<HniImportPayload["approvedCards"]>;
+  /** Khoản trong file còn chờ chọn người. */
+  pendingItems?: (payload: HniImportPayload) => HniCcqItem[];
+  itemsNotInDay?: (payload: HniImportPayload, d: HniDay) => HniCcqItem[];
+  addNewItems?: (d: HniDay, payload: HniImportPayload) => number;
+  previewItems?: (payload: HniImportPayload, extras: HniSelectedExtra[]) => HniCardItem[];
+  adjustPreview?: (sums: Record<string, number[]>, payload: HniImportPayload, d: HniDay) => void;
+  missesDetail?: (d: HniDay, items: HniCardItem[], slot: number) => boolean;
+  storeWithReport?: (d: HniDay, payload: HniImportPayload) => void;
+  storeInvoice?: (day: number, payload: HniImportPayload) => void;
+  saveUnmatched?: (day: number, payload: HniImportPayload, d: HniDay) => boolean;
+  write: (ictx: HniImportCtx) => void;
+  parsedTotal?: (sums: Record<string, number[]>) => number;
+  doneText: (ictx: HniImportCtx, notes: { fileTotal: string; staffScope: string }) => string;
+  afterDone?: (ictx: HniImportCtx) => void;
 }
 
 /** Trạng thái khi đọc từng dòng báo cáo thẻ. */

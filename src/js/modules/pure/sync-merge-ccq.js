@@ -2,6 +2,7 @@
 // Module thuần: chỉ đọc/ghi qua mctx (xem mergeDayThreeWay).
 import { ALL_STAFF_SLOTS, ccqFreeDv098, ccqSumOfSlot } from "./ccq-release.js";
 import { clampMoneyInt } from "./data-sanitize.js";
+import { dropDaySplit } from "./day-split.js";
 
 /** @typedef {import("./sync-merge.js").MergeDayContext} MergeDayContext */
 
@@ -74,6 +75,6 @@ export function mergeDayBccsCcqItems(mctx) {
     const next = clampMoneyInt((lRaw !== bRaw ? lRaw : ccqFreeDv098(mctx.remote, s)) + ccqSumOfSlot(mctx.merged, s));
     if (next === mctx.merged.vals.dv098[s]) return;
     mctx.merged.vals.dv098[s] = next;
-    mctx.merged.splitBM = null; mctx.merged.splitDV = null;
+    dropDaySplit(mctx.merged);
   });
 }

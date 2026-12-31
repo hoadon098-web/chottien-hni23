@@ -1,15 +1,13 @@
 // @chunk reports
 // Phần 2 của 09-process-uploaded-report.js (V22.0: tách để mỗi file dưới 450 dòng code). File này chỉ import từ file gốc, file gốc không import ngược lại.
-import { moveApprovedCardsToHolder, takeApprovedUnknownCards } from "../pure/card-claims.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { ensureMonth } from "../core/02-month-day-calc.js";
 import { isStaffCloudAccount } from "../core/session-role.js";
 import { getActiveStaffSelfEditIdx } from "../core/staff-self-edit.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { CARD_RULES, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
+import { SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TYPES } from "../pure/app-constants.js";
 import { getDayStaffName } from "../pure/day-staff.js";
-import { fmt } from "../pure/format-vn.js";
 import { detectReportDateFromText } from "../pure/report-date.js";
 import { currentMonth, currentYear, uploadContext } from "../state/core.js";
 import { reportAutoImportTimer, reportUploadRunning, setLastUploadCommitOutcome, setReportAutoImportTimer, setReportUploadRunning } from "../state/reports-import.js";
@@ -19,11 +17,8 @@ import { isImportLocked, isLockedReconcile, setLockedReconcileNote } from "./18-
 import { closeUploadModal } from "./01-upload-parse-files.js";
 import { readReportFileToText } from "./03-smart-import.js";
 import { openExtraStaffModal, routeManagerImportOrReconcile } from "./06b-extra-staff-modal.js";
-import { handleErpProductSummaryReport } from "./08-report-parsers.js";
 import { commitCkDvBankReport, commitStaffUploadedReport } from "./09-process-uploaded-report.js";
-import { parseCardReportLines, parseErpReportLines } from "./15-erp-card-parsers.js";
-import { parseBccsReportLines } from "./16-bccs-parser.js";
-import { saveUnmatchedCardPoolForManager } from "./17-import-commit-rows.js";
+import { findReportKind } from "./19-report-kinds.js";
 import { mustEl } from "../core/dom.js";
 
 /**
@@ -92,9 +87,8 @@ export async function processUploadedReportInner() {
     return;
   }
 
-  if (type === "erp" && await handleErpProductSummaryReport(day, lines, uploadContext.fileName || "")) {
-    return;
-  }
+  const kind = findReportKind(type);
+  if (await kind?.handleCheckOnlyFile?.(day, lines, uploadContext.fileName || "")) return;
 
   // Chuẩn bị bản nháp BÁO CÁO CHUNG — chỉ lưu khi dữ liệu được commit thật sự
   /** @type {HniSharedDraft | null} */
@@ -109,17 +103,20 @@ export async function processUploadedReportInner() {
   if (type === "ck_dv") {
     await commitCkDvBankReport(day, lines); return;
   }
+  if (!kind) {
+    uiAlert("Không khớp được nhân sự nào trong bảng NHÂN SỰ và cũng không phát hiện nhân sự mới. Kiểm tra lại dữ liệu nạp.");
+    return;
+  }
   let knownMatchedRows = 0;
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, HniUnknownStaff>} */
   const unknownMap = {};
 
   /** @param {Partial<HniUnknownStaff>} info */
   function getOrCreateUnknown(info) {
     const key = String(info.key);
     if (!unknownMap[key]) {
-      const values = type === "erp" ? { erp: 0 }
-        : type === "bccs" ? { dv098: 0, bank: 0 }
-        : CARD_RULES.reduce((acc, r) => { acc[r.key] = 0; return acc; }, /** @type {Record<string, number>} */ ({}));
+      /** @type {Record<string, number>} */
+      const values = Object.fromEntries((kind ? kind.keys : []).map(k => [k, 0]));
       unknownMap[key] = { ...info, values, total: 0, rowCount: 0, items: [] };
     }
     return unknownMap[key];
@@ -146,40 +143,12 @@ export async function processUploadedReportInner() {
     get hasBankInFile() { return hasBankInFile; }, set hasBankInFile(v) { hasBankInFile = v; },
   };
 
-  if (type === "erp") {
-    parseErpReportLines(rctx);
-  } else if (type === "card") {
-    parseCardReportLines(rctx);
-  } else if (type === "bccs") {
-    parseBccsReportLines(rctx);
-  }
+  kind.parse(rctx);
+  if (kind.rejectFile?.(rctx, m.days[day])) return;
 
-  // File BCCS tổng cửa hàng (không có dòng "2200240005 | USER - Tên NV") -> không thể chia cho từng NV: báo rõ & đối chiếu tổng
-  if (type === "bccs" && bccsInfo.userHeaders === 0) {
-    setLastUploadCommitOutcome("reconciled_only");
-    const dd = m.days[day];
-    let curDv = 0, curBank = 0;
-    if (dd && dd.vals) for (let s = 0; s < 9; s++) { curDv += Math.round(Number(dd.vals.dv098?.[s]) || 0); curBank += Math.round(Number(dd.vals.bank?.[s]) || 0); }
-    /** @param {string} label @param {number} f @param {number} c */
-    const line1 = (label, f, c) => `• ${label}: file ${fmt(f)} — các NV đang có ${fmt(c)} → ` + (f === c ? "✅ KHỚP" : `⚠️ LỆCH ${c - f > 0 ? "+" : ""}${fmt(c - f)}`);
-    let cmp = "";
-    if (bccsInfo.dv || bccsInfo.bank || bccsInfo.fileTotal) {
-      cmp = `\n\nĐối chiếu ngày ${day} (chỉ để kiểm tra, KHÔNG nạp):\n` + line1("DV 098 (CTV/ĐL làm dịch vụ)", bccsInfo.dv, curDv) +
-        (bccsInfo.bank ? "\n" + line1("BankPlus thu tại quầy", bccsInfo.bank, curBank) : `\n• BankPlus: file không có mục này (các NV đang có ${fmt(curBank)})`) +
-        (bccsInfo.fileTotal ? `\n• Tổng cộng file (Tiền có VAT): ${fmt(bccsInfo.fileTotal)}` : "");
-    }
-    closeUploadModal && closeUploadModal();
-    uiAlert(`ℹ️ Đây là báo cáo BCCS TỔNG CỬA HÀNG (không chia theo từng nhân viên) nên không nạp được vào từng NV.\n\nHãy xuất báo cáo BCCS theo NHÂN VIÊN (có dòng "2200240005 | MÃ_USER - Họ tên") rồi nạp lại.${cmp}`);
-    return;
-  }
-
-  if (sharedReportDraft && type !== "card") {
-    // V25.0: file BCCS không có mục BankPlus thì không ghi tổng Bank (tránh so với số 0)
-    const ks = /** @type {Record<string, number[]>} */ (knownSums);
-    sharedReportDraft.sums = type === "erp" ? { erp: ks.erp } : { dv098: ks.dv098, ...(hasBankInFile ? { bank: ks.bank } : {}) };
-  }
-  // V28.3: khoản của thu ngân chưa có trong Nhân sự nhưng đã duyệt cho NV khác thì tính cho người nhận.
-  const approvedUnknown = type === "card" ? takeApprovedUnknownCards(m.days[day]?.cardItems, cardPoolItems, unknownMap, knownCardItems, knownSums) : [];
+  const draftSums = kind.draftSums?.(knownSums, hasBankInFile);
+  if (sharedReportDraft && draftSums) sharedReportDraft.sums = draftSums;
+  const approvedUnknown = kind.takeApproved?.(m.days[day], rctx) || [];
   knownMatchedRows += approvedUnknown.length;
   const unknownList = Object.values(unknownMap).filter(u => u.total > 0);
   /** @type {HniImportPayload} */
@@ -194,12 +163,9 @@ export async function processUploadedReportInner() {
     cardPoolItems,
     knownCcqItems,
     fileReportedTotal,
-    hasBankInFile: (type !== "bccs" || !!hasBankInFile),
     sharedReportDraft: typeof sharedReportDraft !== "undefined" ? sharedReportDraft : null,
     source: describeReportSource(m.days[day], type, lines),
-    bccsCheck: type === "bccs" ? bccsInfo : null,
-    hd098Lines: (type === "bccs" ? lines : null),
-    hd098FileName: (type === "bccs" ? (uploadContext.fileName || "") : "")
+    ...(kind.payloadFields ? kind.payloadFields(rctx, uploadContext.fileName || "") : { hasBankInFile: true, bccsCheck: null, hd098Lines: null, hd098FileName: "" })
   };
 
   // CHẾ ĐỘ USER NHÂN VIÊN: Chỉ lấy & nạp đúng dữ liệu gắn với nhân viên đang xác nhận ca — KHÔNG nạp sang nhân viên khác, KHÔNG hỏi gán NV1/NV2/NV3!
@@ -207,8 +173,7 @@ export async function processUploadedReportInner() {
     commitStaffUploadedReport(payload, m); return;
   }
 
-  // V28.3: khoản lên hộ Quản lý đã duyệt thì tính cho người nhận trước khi so. Máy nhân viên tự xử lý lúc ghi (commitCardImportRows).
-  if (type === "card") payload.approvedCards = [...approvedUnknown, ...moveApprovedCardsToHolder(m.days[day]?.cardItems, knownCardItems, knownSums)];
+  if (kind.moveApproved) payload.approvedCards = [...approvedUnknown, ...kind.moveApproved(m.days[day], payload)];
 
   // CHẾ ĐỘ QUẢN LÝ: Nếu có nhân viên mới -> hỏi gán NV1/NV2/NV3 trước, sau đó tự kiểm tra đối soát với số nhân viên đã nhập!
   if (unknownList.length > 0) {
@@ -216,14 +181,13 @@ export async function processUploadedReportInner() {
     return;
   }
 
-  if (knownMatchedRows > 0 || (type === "bccs" && knownCcqItems.length > 0)) {
+  if (knownMatchedRows > 0 || (kind.pendingItems ? kind.pendingItems(payload).length > 0 : false)) {
     routeManagerImportOrReconcile(payload, [], false, false);
   } else if (isLockedReconcile(day)) {
     setLastUploadCommitOutcome("reconciled_only");
     closeUploadModal();
     setLockedReconcileNote("warn", cardPoolItems.length ? `${cardPoolItems.length} khoản thẻ trong file không khớp nhân viên nào` : "File không có số của nhân viên nào trong bảng");
-  } else if (type === "card" && Array.isArray(cardPoolItems) && cardPoolItems.length > 0 && m.days?.[day]) {
-    saveUnmatchedCardPoolForManager(day, payload, m.days[day]);
+  } else if (m.days?.[day] && kind.saveUnmatched?.(day, payload, m.days[day])) {
     uiAlert(`Chưa khớp được nhân sự nào trong bảng NHÂN SỰ, nhưng đã lưu ${cardPoolItems.length} khoản thẻ từ file vào danh sách chờ gán (bấm «Nhận / Gán thẻ» hoặc mục Thẻ trên bảng ngày để gán trực tiếp cho nhân viên).`);
   } else {
     uiAlert("Không khớp được nhân sự nào trong bảng NHÂN SỰ và cũng không phát hiện nhân sự mới. Kiểm tra lại dữ liệu nạp.");

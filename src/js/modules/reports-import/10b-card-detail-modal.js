@@ -24,6 +24,7 @@ import { compileSearchTokens } from "./10-month-search-card-detail.js";
 import { renderCardPickModal } from "./11-card-claims-p2.js";
 import { renderCkDvDetailModal } from "./12-ckdv-claims.js";
 import { mustEl } from "../core/dom.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /**
  * @param {number} dayNum
@@ -174,8 +175,7 @@ export function reassignCardItem(itemId) {
       }
     });
   }
-  d.splitBM = null;
-  d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   clearMgrTouchedStaffOverlays(mkNow, dayNum, [staffIdx, targetIdx]);

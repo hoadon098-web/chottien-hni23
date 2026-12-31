@@ -4,6 +4,7 @@ import { managerPreviewStaffMode } from "../state/session.js";
 import { calcDay, ensureMonth, getDayMeta } from "./02-month-day-calc.js";
 import { findNextMonthMerge } from "./prev-month-cash.js";
 import { isRealStaffAccount } from "./session-role.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 // ngày đang TỰ ĐỘNG gộp công nợ vào phiếu nộp -> khi QL sửa chia tờ / khóa sổ thì chốt cứng "on" để phiếu không đổi kiểu.
 /** @param {HniDay} dRec @param {HniDayCalc} c */
@@ -47,8 +48,7 @@ function clearLaterMergedSplits(m, dayNum) {
     if (!meta.valid || !meta.isOff) break;
     const d = m.days[j];
     if (!d || d.locked || d.debtMerge !== "on" || (d.splitBM == null && d.splitDV == null)) continue;
-    d.splitBM = null;
-    d.splitDV = null;
+    dropDaySplit(d);
     if (!managerPreviewStaffMode) cloudPendingDirtyKeys.add(`${mk}/day/${j}`);
     out.push(j);
   }

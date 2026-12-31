@@ -28,6 +28,7 @@ import { checkPreLockTargetMk, closePreLockGuardModal, renderPreLockGuardModalBo
 import { freezeAutoDebtMerge } from "../core/merge-split.js";
 import { isAutoLockDisabledForTest } from "../core/app-globals.js";
 import { dropStaleMgrReceipt } from "../core/staff-day-status.js";
+import { setDaySplit } from "../pure/day-split.js";
 
 /** @param {number} dayNum */
 export async function preLockQuickApproveCards(dayNum) {
@@ -92,8 +93,7 @@ export function preLockQuickFixMbSplit(dayNum) {
   const dv = pool.map((t, i) => Math.max(0, t - bm[i]));
   emitSignal("undoPoint", `Chia tối ưu MB Ngày ${dayN}`, null, dayN);
   freezeAutoDebtMerge(d, c);
-  d.splitBM = bm;
-  d.splitDV = dv;
+  setDaySplit(d, bm, dv);
   saveDB(`${getMonthKey()}/day/${dayN}`);
   emitSignal("render");
   renderPreLockGuardModalBody();

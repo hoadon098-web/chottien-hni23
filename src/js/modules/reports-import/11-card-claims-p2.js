@@ -29,6 +29,7 @@ import { closeCardPickModal, ensureCardPickModalEl, renderCardPickActionCell, re
 import { getCkAssignableSlots } from "./12-ckdv-claims.js";
 import { mustEl } from "../core/dom.js";
 import { addMgrNoteToConfirm } from "../core/late-report.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 /** @param {number} dayNum @param {boolean} [onlyPending] @param {boolean} [onlyUnassigned] */
 export function openCardPickModal(dayNum, onlyPending, onlyUnassigned) {
@@ -192,7 +193,7 @@ export async function toggleMyCardClaim(dayNum, id, el) {
   const nowTs = getCloudNowMs();
   if (mine) d.cardClaims[slot] = d.cardClaims[slot].filter(c => c.id !== id);
   else d.cardClaims[slot].push({ id, from: Number(it.staffIdx), ts: nowTs });
-  d.splitBM = null; d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   addDayActivityLog(dayNum, `💳 ${name} ${mine ? "bỏ xin nhận" : "xin nhận"} khoản thẻ ${fmt(amt)}đ do ${ownerName} lên hộ (chờ QL duyệt)`);
   const mkNow = getMonthKey();
@@ -265,7 +266,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
       addMgrNoteToConfirm(d, slot, `Quản lý từ chối bạn nhận khoản thẻ ${fmt(amt)}đ`);
       addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ`);
     }
-    d.splitBM = null; d.splitDV = null;
+    dropDaySplit(d);
     const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
     const mkNow = getMonthKey();
     saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`); emitSignal("render"); renderCardPickModal();
@@ -325,7 +326,7 @@ export async function managerDecideCardClaim(dayNum, slot, id, approve, noAsk) {
     addMgrNoteToConfirm(d, slot, `Quản lý từ chối bạn nhận khoản thẻ ${fmt(amt)}đ`);
     addDayActivityLog(dayNum, `✕ QL từ chối ${toName} nhận khoản thẻ ${fmt(amt)}đ (giữ cho ${fromName})`);
   }
-  d.splitBM = null; d.splitDV = null;
+  dropDaySplit(d);
   const mergeInv = !!invalidateMergeSplitIfInRange(dayNum);
   const mkNow = getMonthKey();
   saveDB(mergeInv ? [`${mkNow}/day/${dayNum}`, `${mkNow}/meta`] : `${mkNow}/day/${dayNum}`);

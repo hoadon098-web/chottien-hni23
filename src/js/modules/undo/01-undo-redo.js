@@ -18,6 +18,7 @@ import { isUndoRedoApplying, setRedoHistoryStack, undoHistoryStack } from "../st
 import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
 import { isEffectiveReportRowsLocked, isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
+import { dropDaySplit, restoreDaySplit, setDaySplit } from "../pure/day-split.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
 /** @param {string | number | null | undefined} dayScopeNum @returns {HniUndoEntry} */
@@ -153,8 +154,7 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
     });
   }
   if (Array.isArray(restoredDay.vals?.dv098)) curDay.vals.dv098[myIdx] = rawDv098 + ccqSumOfSlot(curDay, myIdx);
-  curDay.splitBM = null;
-  curDay.splitDV = null;
+  dropDaySplit(curDay);
   return true;
 }
 
@@ -222,7 +222,7 @@ export function applyUndoRedoDayScope(uctx) {
           if (!curDay.calcLog || typeof curDay.calcLog !== "object") curDay.calcLog = {};
           if (restoredDay.calcLog && restoredDay.calcLog[lk] !== undefined) curDay.calcLog[lk] = JSON.parse(JSON.stringify(restoredDay.calcLog[lk]));
           else delete curDay.calcLog[lk];
-          curDay.splitBM = null; curDay.splitDV = null;
+          dropDaySplit(curDay);
           staffSingleApplied = true;
         }
       } else if (mSd) {
@@ -234,7 +234,7 @@ export function applyUndoRedoDayScope(uctx) {
         }
         if (Array.isArray(restoredDay.staffDenoms?.[myIdx]) && Array.isArray(curDay.staffDenoms?.[myIdx])) {
           curDay.staffDenoms[myIdx][dI] = Number(restoredDay.staffDenoms[myIdx][dI]) || 0;
-          curDay.splitBM = null; curDay.splitDV = null;
+          dropDaySplit(curDay);
           staffSingleApplied = true;
         }
       } else if (mStn) {
@@ -283,18 +283,17 @@ export function applyUndoRedoDayScope(uctx) {
       if (!curDay.calcLog || typeof curDay.calcLog !== "object") curDay.calcLog = {};
       if (restoredDay.calcLog && restoredDay.calcLog[lk] !== undefined) curDay.calcLog[lk] = JSON.parse(JSON.stringify(restoredDay.calcLog[lk]));
       else delete curDay.calcLog[lk];
-      curDay.splitBM = null; curDay.splitDV = null;
+      dropDaySplit(curDay);
       touchedSlots.add(sI);
       appliedSingleField = true;
     } else if (mSd && restoredDay.staffDenoms?.[Number(mSd[1])]) {
       const sI = Number(mSd[1]), dI = Number(mSd[2]);
       curDay.staffDenoms[sI][dI] = Number(restoredDay.staffDenoms[sI][dI]) || 0;
-      curDay.splitBM = null; curDay.splitDV = null;
+      dropDaySplit(curDay);
       touchedSlots.add(sI);
       appliedSingleField = true;
     } else if (mSp) {
-      curDay.splitBM = restoredDay.splitBM ? [...restoredDay.splitBM] : null;
-      curDay.splitDV = restoredDay.splitDV ? [...restoredDay.splitDV] : null;
+      restoreDaySplit(curDay, restoredDay);
       appliedSingleField = true;
     } else if (mDebt && restoredDay.debtOverride) {
       if (!curDay.debtOverride || typeof curDay.debtOverride !== "object") curDay.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null };
@@ -302,7 +301,7 @@ export function applyUndoRedoDayScope(uctx) {
       appliedSingleField = true;
     } else if (mMeta && Object.prototype.hasOwnProperty.call(restoredDay, mMeta[1])) {
       curDay[mMeta[1]] = restoredDay[mMeta[1]];
-      if (mMeta[1] === "satSubmit" || mMeta[1].startsWith("nopDay_")) { curDay.splitBM = null; curDay.splitDV = null; } // V27.3
+      if (mMeta[1] === "satSubmit" || mMeta[1].startsWith("nopDay_")) dropDaySplit(curDay); // V27.3
       appliedSingleField = true;
     } else if (mStn && Array.isArray(restoredDay.staffNotes)) {
       const sI = Number(mStn[1]);
@@ -313,7 +312,7 @@ export function applyUndoRedoDayScope(uctx) {
     }
 
     if (appliedSingleField) {
-      if (!curDay.splitBM && !curDay.splitDV && isSameDayCash(curDay, restoredDay)) { curDay.splitBM = restoredDay.splitBM || null; curDay.splitDV = restoredDay.splitDV || null; }
+      if (!curDay.splitBM && !curDay.splitDV && isSameDayCash(curDay, restoredDay)) setDaySplit(curDay, restoredDay.splitBM || null, restoredDay.splitDV || null);
       targetM.days[di] = curDay;
       touchedSlots.forEach(sI => clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI));
     } else {

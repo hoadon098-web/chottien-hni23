@@ -8,9 +8,7 @@ import { isStaffCloudAccount } from "../core/session-role.js";
 import { uiAlert, uiConfirm } from "../core/ui-dialogs.js";
 import { escXml } from "../core/ui-toast.js";
 import { isStaffProtected } from "../core/staff-protect.js";
-import { CARD_RULES } from "../pure/app-constants.js";
 import { getDayStaffName, getEffectiveStaffForDay } from "../pure/day-staff.js";
-import { fmt } from "../pure/format-vn.js";
 import { isConfiguredSlot, normalizeStr, stripAccentsVN } from "../pure/report-text.js";
 import { hasStaffDayData } from "../core/staff-day-status.js";
 import { currentMonth, currentYear } from "../state/core.js";
@@ -22,6 +20,7 @@ import { closeManagerReconcileModal, hasAnyExistingDataForReportType, notifyMana
 import { isImportLocked, isLockedReconcile, logLockedReconcile, openLockedDayToWrite, reconcileRowText, setLockedReconcileNote } from "./18-locked-day-reconcile.js";
 import { approvedCardLines } from "./18c-approved-cards.js";
 import { commitImportPayload } from "./17-import-commit-rows-p2.js";
+import { reportKind } from "./19-report-kinds.js";
 import { mustEl } from "../core/dom.js";
 
 /** @param {HniImportPayload} payload */
@@ -85,17 +84,7 @@ export function openExtraStaffModal(payload) {
     }
     if (suggestedName) usedShortInBatch.add(stripAccentsVN(suggestedName));
 
-    let detailText = "";
-    if (type === "erp") {
-      detailText = `ERP: <strong>${fmt(u.values.erp)} đ</strong>`;
-    } else if (type === "bccs") {
-      detailText = `DV 098: <strong>${fmt(u.values.dv098)} đ</strong> | Bank: <strong>${fmt(u.values.bank)} đ</strong>`;
-    } else if (type === "card") {
-      detailText = CARD_RULES
-        .filter(r => (u.values[r.key] || 0) !== 0)
-        .map(r => `${r.label}: <strong>${fmt(u.values[r.key])} đ</strong>`)
-        .join(" | ");
-    }
+    const detailText = reportKind(type).unknownHtml(u.values);
 
     const orderedSlotIdx = [6, 7, 8, 0, 1, 2, 3, 4, 5];
     const slotOptions = orderedSlotIdx.map(sIdx => {

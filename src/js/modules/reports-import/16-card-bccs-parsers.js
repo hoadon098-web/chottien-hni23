@@ -164,7 +164,7 @@ export function handleCardReportLine(cl, line, lineIdx) {
       u.values[rule.key] = clampImportMoneyInt(u.values[rule.key] + amt);
       u.total = clampImportMoneyInt(u.total + Math.abs(amt));
       u.rowCount++;
-      /** @type {Omit<HniCardItem, "staffIdx">} */
+      /** @type {HniUnknownStaff["items"][number]} */
       const uItem = {
         id: cardId,
         key: rule.key,

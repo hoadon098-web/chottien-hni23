@@ -15,7 +15,7 @@ import { blockIfStaffCloudAccount } from "../core/manager-guard.js";
 import { buildMonthSearchCorpus, compileSearchTokens, doesItemMatchMonthSearch, highlightSearchText, prepareHighlightTokens } from "./10-month-search-card-detail.js";
 import { openCardDetailModal } from "./10b-card-detail-modal.js";
 import { openCkDvDetailModal } from "./11-card-claims.js";
-import { openBccsCcqModal } from "./17-import-commit-rows-p2.js";
+import { openBccsCcqModal } from "./07b-bccs-ccq-modal.js";
 import { mustEl } from "../core/dom.js";
 
 /** @param {string} [presetQuery] */

@@ -5,6 +5,7 @@ import { BM_ROWS, DV_ROWS } from "../pure/app-constants.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
 import { vnClockDay } from "../pure/format-vn.js";
 import { currentMonth, currentTab, currentYear } from "../state/core.js";
+import { dropDaySplit } from "../pure/day-split.js";
 
 // ==================== XÓA DỮ LIỆU 1 NGÀY / 1 NHÂN VIÊN (CHỈ QUẢN LÝ) ====================
 
@@ -55,8 +56,7 @@ export function clearSingleStaffInDayObj(dayObj, sIdx) {
     dayObj.cardClaims[sN] = [];
     dayObj.cardClaims = dayObj.cardClaims.map(arr => (Array.isArray(arr) ? arr.filter(c => c && Number(c.from) !== sN) : []));
   }
-  dayObj.splitBM = null;
-  dayObj.splitDV = null;
+  dropDaySplit(dayObj);
   return true;
 }
 

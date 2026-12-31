@@ -6,6 +6,7 @@ import { mergeCkDvReportForManager, mergeCkDvReportForStaff } from "./ckdv-merge
 import { sanitizeCardClaimList, sanitizeCardPool } from "./data-sanitize.js";
 import { mergeClaimSetThreeWay, mergeDayCardItemsAndValsThreeWay, reconcileCkClaimsAndValsThreeWay } from "./sync-merge-claims.js";
 import { mergeDayBccsCcqItems } from "./sync-merge-ccq.js";
+import { mergeDaySplit } from "./day-split.js";
 
 /** mine là chính lần xác nhận trong other, chỉ thêm dấu Quản lý duyệt lệch. @param {HniStaffConfirm | null} mine @param {HniStaffConfirm | null} other */
 const isApprovalOfSameConfirm = (mine, other) => !!(mine && other && mine.apTs && !other.apTs && mine.ts === other.ts && mine.sig === other.sig);
@@ -277,25 +278,7 @@ export function mergeDayAdminAndSplit(mctx) {
   }
 
   // 6. Gộp chia mệnh giá nộp MB (NV chỉ tự reset split về auto khi sửa số liệu/mệnh giá của chính mình)
-  if (mctx.hasStrictStaffSlot) {
-    if (mctx.valsOrDenomsTouched) {
-      mctx.merged.splitBM = null;
-      mctx.merged.splitDV = null;
-    }
-  } else {
-    if (JSON.stringify(mctx.local.splitBM) !== JSON.stringify(mctx.base.splitBM)) {
-      mctx.merged.splitBM = mctx.local.splitBM ? [...mctx.local.splitBM] : (mctx.valsOrDenomsTouched ? null : mctx.remote.splitBM);
-      mctx.anyLocalDiffApplied = true;
-    } else if (mctx.valsOrDenomsTouched && mctx.local.splitBM === null && mctx.remote.splitBM !== null) {
-      mctx.merged.splitBM = null;
-    }
-    if (JSON.stringify(mctx.local.splitDV) !== JSON.stringify(mctx.base.splitDV)) {
-      mctx.merged.splitDV = mctx.local.splitDV ? [...mctx.local.splitDV] : (mctx.valsOrDenomsTouched ? null : mctx.remote.splitDV);
-      mctx.anyLocalDiffApplied = true;
-    } else if (mctx.valsOrDenomsTouched && mctx.local.splitDV === null && mctx.remote.splitDV !== null) {
-      mctx.merged.splitDV = null;
-    }
-  }
+  mergeDaySplit(mctx);
 }
 
 /**

@@ -23,6 +23,9 @@
 //   L. (V24.0) Nhóm module chỉ được import những nhóm khác có trong architecture-baseline.json (mục "groups"). Muốn thêm hướng
 //      phụ thuộc mới: đưa hàm dùng chung xuống pure/ hoặc core/, hoặc phát tín hiệu; chỉ khi thật cần mới --update-baseline.
 //   M. (V24.1) Gateway (worker/src) chỉ dùng chung với app các module thuần (src/js/modules/pure/) và src/js/app-version.js.
+//   N. (V29.2) Bản chia tờ giấy nộp (day.splitBM / splitDV) chỉ được ghi trong pure/day-split.js: nơi khác gọi dropDaySplit / setDaySplit.
+//   O. (V29.3) Luồng nạp báo cáo chung không được rẽ nhánh theo loại ERP / Thẻ / BCCS2: việc riêng nằm trong
+//      reports-import/19-kind-<loại>.js, và ba file đó không import lẫn nhau.
 //   E. (V18.4, V21.2, V21.4, V22.0) Đếm dòng code (không tính dòng trống, chú thích, import). Không file JS nào trong
 //      src/js hay worker/src quá 450 dòng code; file mới tối đa 400, file cũ dài hơn 400 chỉ được ngắn đi
 //      (architecture-baseline.json, mục "files").
@@ -405,6 +408,50 @@ for (const f of fs.readdirSync(WORKER_SRC).filter((x) => x.endsWith(".js"))) {
       collect(n.arguments[0]);
       for (const id of lits) if (!ids.has(id)) errors.push(`[K] ${rel}:${n.loc.start.line} mustEl("${id}") nhưng không có phần tử id="${id}" nào trong HTML của app — nút bấm này sẽ báo lỗi`);
     } });
+  }
+}
+
+// ---- N. Trường dữ liệu ngày chỉ có một cửa ghi ----
+/** Tên trường -> [file được ghi, cách ghi đúng]. @type {Record<string, [string, string]>} */
+const SINGLE_WRITER = {
+  splitBM: ["modules/pure/day-split.js", "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"],
+  splitDV: ["modules/pure/day-split.js", "dropDaySplit(day) khi số đổi, setDaySplit(day, bm, dv) khi chia lại"]
+};
+/** Tên trường bị ghi bởi vế trái x.f, x["f"], x.f[i]. @param {any} t @returns {string | null} */
+const writtenField = (t) => {
+  while (t && t.type === "MemberExpression") {
+    const name = t.computed ? (t.property.type === "Literal" ? String(t.property.value) : "") : t.property.name;
+    if (Object.hasOwn(SINGLE_WRITER, name)) return name;
+    t = t.object;
+  }
+  return null;
+};
+for (const { rel, ast } of modules) {
+  estraverse.traverse(ast, { enter(n) {
+    const target = n.type === "AssignmentExpression" ? n.left : (n.type === "UpdateExpression" || (n.type === "UnaryExpression" && n.operator === "delete")) ? n.argument : null;
+    const f = target && writtenField(target);
+    if (f && rel !== SINGLE_WRITER[f][0]) errors.push(`[N] ${rel}:${n.loc.start.line} ghi thẳng .${f} — chỉ ${SINGLE_WRITER[f][0]} được ghi: dùng ${SINGLE_WRITER[f][1]}`);
+  } });
+}
+
+// ---- O. Mỗi loại báo cáo một file, luồng chung không rẽ nhánh theo loại ----
+{
+  const DIR = "modules/reports-import/";
+  const COMMON = new Set(["06-import-commit.js", "06b-extra-staff-modal.js", "09-process-uploaded-report.js", "09-process-uploaded-report-p2.js",
+    "17-import-commit-rows.js", "17-import-commit-rows-p2.js", "18b-keep-report.js", "19-report-kinds.js"].map(f => DIR + f));
+  const isKindName = (n) => n && n.type === "Literal" && ["erp", "card", "bccs"].includes(n.value);
+  for (const f of COMMON) if (!modules.some(m => m.rel === f)) errors.push(`[O] không thấy ${f} — đổi tên file thì sửa danh sách COMMON của luật O`);
+  for (const { rel, ast } of modules) {
+    if (COMMON.has(rel)) estraverse.traverse(ast, { enter(n) {
+      if ((n.type === "BinaryExpression" && ["===", "!==", "==", "!="].includes(n.operator) && (isKindName(n.left) || isKindName(n.right))) || (n.type === "SwitchCase" && isKindName(n.test))) {
+        errors.push(`[O] ${rel}:${n.loc.start.line} rẽ nhánh theo loại báo cáo ở luồng chung — đưa việc riêng vào reports-import/19-kind-<loại>.js`);
+      }
+    } });
+    const own = /19-kind-(erp|card|bccs)/.exec(rel);
+    if (own) for (const t of importGraph.get(rel) || []) {
+      const other = /19-kind-(erp|card|bccs)/.exec(t);
+      if (other && other[1] !== own[1]) errors.push(`[O] ${rel} import ${t} — ba loại báo cáo không được gọi lẫn nhau`);
+    }
   }
 }
 
