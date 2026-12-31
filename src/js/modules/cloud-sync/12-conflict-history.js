@@ -104,11 +104,25 @@ async function removeConflictFromCloud(rec) {
   try { await needDb().ref(`stores/${sid}/conflicts/${rec.mk}/${rec.id}`).remove(); } catch (e) { swallow(e, "12-conflict-history:drop"); }
 }
 
-// V27.0: bản cất do app cũ báo nhầm (toàn 0đ, hoặc đã giống số đang dùng) thì tự dọn. Bản có số khác thật thì giữ để Quản lý xem.
-/** @param {CloudConflictRecord} r */
-function isOldFalseBackup(r) {
-  if (r.kind === "conflict" || r.chk || !r.day || !cloudLoadedMonths.has(r.mk)) return false;
-  return isEmptyFalseBackup(r.day, db?.[r.mk]?.days?.[r.dk]);
+// V27.0: bản cất báo nhầm (toàn 0đ, hoặc đã giống số đang dùng) thì tự dọn. Bản có số khác thật thì giữ để Quản lý xem.
+// V30.2: xét mọi bản cất. Trước đây bản do V27.0 trở đi tạo (có dấu chk) bị bỏ qua, nên báo nhầm kiểu mới không bao giờ tự mất.
+// Tháng chưa mở trên máy (vd vừa sang tháng mới) thì so với ngày đang có trên Cloud.
+/** @param {CloudConflictRecord} r @param {Map<string, unknown>} cloudDays ngày đã đọc từ Cloud trong lượt này */
+async function isFalseBackup(r, cloudDays) {
+  if (r.kind === "conflict" || !r.day) return false;
+  if (cloudLoadedMonths.has(r.mk)) return isEmptyFalseBackup(r.day, db?.[r.mk]?.days?.[r.dk]);
+  const key = `${r.mk}/days/${r.dk}`;
+  if (!cloudDays.has(key)) {
+    try {
+      const node = (await needDb().ref(`stores/${storeIdNow()}/months/${key}`).once("value")).val();
+      cloudDays.set(key, node && typeof node.payload === "string" ? JSON.parse(node.payload) : null);
+    } catch (e) { swallow(e, "12-conflict-history:live-day"); cloudDays.set(key, null); }
+  }
+  return isEmptyFalseBackup(r.day, cloudDays.get(key));
+}
+async function dropFalseBackups() {
+  const cloudDays = new Map();
+  for (const r of getAllConflictRecords()) if (await isFalseBackup(r, cloudDays)) await dropConflictRecord(r);
 }
 
 // Gọi ngay sau khi 1 bản ghi được lưu trên máy (saveCloudConflictBackup / recordDayCellConflicts).
@@ -231,7 +245,7 @@ export async function loadCloudConflictRecords() {
   const local = getCloudConflictBackups();
   const kept = local.filter(r => !(r && r.up && complete.has(r.mk) && !complete.get(r.mk)?.has(r.id)));
   if (kept.length !== local.length) writeLocalConflictList(kept);
-  for (const r of getAllConflictRecords().filter(isOldFalseBackup)) await dropConflictRecord(r);
+  await dropFalseBackups();
   updateConflictBadge();
   return cloudConflictRemoteList;
 }

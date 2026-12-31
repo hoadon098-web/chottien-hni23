@@ -345,7 +345,7 @@ test("applyUndoRedoEntry under staff mode isolates only myIdx in both day and mo
   assert.equal(res.okMonth, true);
   assert.equal(res.prevMine, res.samePrev ? 250000 : 200000);
   assert.equal(res.todayMine, 250000);
-  assert.equal(res.prevCol, 900000);
+  assert.equal(res.prevCol, res.samePrev ? 950000 : 900000); // ngày 1: hôm qua thuộc tháng trước, bài thử dùng chính hôm nay
   assert.equal(res.todayCol, 950000);
   assert.equal(res.todayNote, "QL note new");
 });
@@ -1363,7 +1363,15 @@ test("V14.2 DV_ROWS theo đúng thứ tự yêu cầu, CMGS đổi tên Chuyển
   assert.equal(vm.runInContext(`STAFF_ALWAYS_OPEN_KEYS.has("sim_online")`, sb), true);
 });
 
+/** Các ngày trong bài đều phải là ngày đã qua: mở một tháng đã qua. Trả về hàm trả lại tháng đang mở. */
+function openPastMonth() {
+  const [y, m] = vm.runInContext("[currentYear, currentMonth]", sb);
+  vm.runInContext("currentYear = 2026; currentMonth = 11", sb);
+  return () => vm.runInContext(`currentYear = ${y}; currentMonth = ${m}`, sb);
+}
+
 test("V14.2 đổi người cùng STT giữa tháng: các ngày trước giữ tên + mã người cũ, từ ngày bắt đầu là người mới", () => {
+  const reopen = openPastMonth();
   const m = sb.ensureMonth();
   const savedStaff = JSON.stringify(m.staff);
   const savedDays = {};
@@ -1400,12 +1408,14 @@ test("V14.2 đổi người cùng STT giữa tháng: các ngày trước giữ t
     assert.equal(sb.getDayStaffName(m, 3, 2), "An");
     assert.equal(sb.getDayStaffName(m, 20, 2), "Bình");
   } finally {
+    reopen();
     JSON.parse(savedStaff).forEach((st, i) => { m.staff[i] = st; });
     Object.keys(savedDays).forEach(d => { if (savedDays[d]) m.days[d] = JSON.parse(savedDays[d]); else delete m.days[d]; });
   }
 });
 
 test("V14.2 Nhân sự 👥: lịch sử theo STT, tìm lần đổi gần nhất và hoàn tác trả lại người cũ", () => {
+  const reopen = openPastMonth();
   const m = sb.ensureMonth();
   const savedStaff = JSON.stringify(m.staff);
   const savedDays = {};
@@ -1436,6 +1446,7 @@ test("V14.2 Nhân sự 👥: lịch sử theo STT, tìm lần đổi gần nhấ
     assert.match(sb.findStaffErpConflict(m, 1, "778899"), /STT 4/);
     assert.equal(sb.findStaffErpConflict(m, 1, "112233"), "");
   } finally {
+    reopen();
     JSON.parse(savedStaff).forEach((st, i) => { m.staff[i] = st; });
     Object.keys(savedDays).forEach(d => { if (savedDays[d]) m.days[d] = JSON.parse(savedDays[d]); else delete m.days[d]; });
   }

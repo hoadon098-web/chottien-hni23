@@ -22,8 +22,8 @@ export function wouldLoseLocalDayEdits(baseRaw, localRaw, remoteRaw, ignorePrune
 }
 
 /**
- * Bản cất do app cũ báo nhầm: mọi ô tiền trong bản cất đều trống, hoặc không còn ô nào khác số đang dùng, hoặc (V30.1) chỉ là bảng rút gọn
- * của một nhân viên (đúng cột người đó, các cột khác trống); và không có nội dung nào khác bị mất.
+ * Bản cất do app cũ báo nhầm: mọi ô tiền trong bản cất đều trống, hoặc không còn ô nào khác số đang dùng, và không có nội dung nào khác bị mất;
+ * hoặc (V30.1) chỉ là bảng rút gọn của một nhân viên, xem isStaffViewOfDay.
  * @param {unknown} savedDay @param {unknown} liveDay
  */
 export function isEmptyFalseBackup(savedDay, liveDay) {
@@ -32,7 +32,51 @@ export function isEmptyFalseBackup(savedDay, liveDay) {
   const isMoney = (c) => c.t !== "lock";
   const nothingDiffers = !diffDayCells(liveDay, savedDay).some(isMoney);
   const savedIsBlank = !diffDayCells(createEmptyDay(), savedDay).some(isMoney);
-  const isStaffView = () => Array.from({ length: 9 }, (_, s) => s)
-    .some(s => !diffDayCells(scrubDayForStaffRole(liveDay, s), savedDay).some(isMoney));
-  return (nothingDiffers || savedIsBlank || isStaffView()) && !wouldLoseLocalDayEdits(null, savedDay, liveDay);
+  if ((nothingDiffers || savedIsBlank) && !wouldLoseLocalDayEdits(null, withManagerPartsOf(savedDay, liveDay), liveDay)) return true;
+  return isStaffViewOfDay(savedDay, liveDay);
+}
+
+/**
+ * V30.2: phần Quản lý mà app cũ tự bỏ khi lưu xuống máy (mã ERP của người thay ca) không phải số bị mất: lấy lại theo bản đang dùng.
+ * @param {unknown} savedDay @param {unknown} liveDay
+ */
+function withManagerPartsOf(savedDay, liveDay) {
+  const saved = extractDayForCloud(savedDay), live = extractDayForCloud(liveDay);
+  for (const [sk, ov] of Object.entries(saved.dayStaffOverrides || {})) {
+    if (ov && !ov.erpCode && live.dayStaffOverrides?.[sk]) saved.dayStaffOverrides[sk] = live.dayStaffOverrides[sk];
+  }
+  return saved;
+}
+
+/**
+ * V30.2: bản cất chỉ là bảng rút gọn của một nhân viên: số tiền và tờ tiền của người đó giống hệt bản đang dùng, mọi cột khác trống,
+ * không có ghi chú nào khác. Ngày đã khóa sổ thì xác nhận chốt, khoản đã nhận trong bản cất không dùng vào việc gì nữa.
+ * @param {unknown} savedDay @param {unknown} liveDay
+ */
+function isStaffViewOfDay(savedDay, liveDay) {
+  const saved = extractDayForCloud(savedDay), live = extractDayForCloud(liveDay);
+  if (!live.locked || saved.note) return false;
+  if (saved.staffNotes.some((t, s) => t && t !== live.staffNotes[s])) return false;
+  return Array.from({ length: 9 }, (_, s) => s)
+    .some(s => !diffDayCells(scrubDayForStaffRole(live, s), saved).some(c => c.t !== "lock"));
+}
+
+/**
+ * V30.2: bản trên máy bị app cũ lưu thiếu phần Quản lý (ghi chú ngày, Hóa đơn 098, dấu nhận tiền, mã ERP người thay ca bị bỏ cùng lúc)
+ * thì trả lại bản đủ theo mốc; các sửa đổi khác trên máy giữ nguyên. Không phải trường hợp đó thì trả về null.
+ * @param {unknown} baseRaw @param {unknown} localRaw @returns {HniDay | null}
+ */
+export function restoreManagerParts(baseRaw, localRaw) {
+  const base = extractDayForCloud(baseRaw), local = extractDayForCloud(localRaw);
+  if (local.note || local.hd098 || local.mgrReceipt) return null;
+  const baseOv = base.dayStaffOverrides || {}, localOv = local.dayStaffOverrides || {};
+  const codes = Object.keys(baseOv).filter(sk => baseOv[sk]?.erpCode && localOv[sk]);
+  if (codes.some(sk => localOv[sk].erpCode)) return null;
+  // Một mình ghi chú trống thì có thể do Quản lý tự xóa: chỉ nhận khi mất mã ERP, hoặc mất cùng lúc cả ba phần.
+  if (!codes.length && !(base.note && base.hd098 && base.mgrReceipt)) return null;
+  local.note = base.note;
+  local.hd098 = base.hd098;
+  local.mgrReceipt = base.mgrReceipt;
+  codes.forEach(sk => { localOv[sk].erpCode = baseOv[sk].erpCode; localOv[sk].erpHashes = baseOv[sk].erpHashes; });
+  return extractDayForCloud(local);
 }

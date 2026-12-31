@@ -6,7 +6,7 @@ import { isSharedReportFresh } from "./shared-report.js";
 import { db } from "../state/core.js";
 import { buildCompactDbForStorage, scrubCompactDbForStaffStorage } from "./01-core-dialogs-state.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";
-import { isRealStaffAccount } from "./session-role.js";
+import { shouldStoreStaffView } from "./session-role.js";
 import { emitSignal } from "./signals.js";
 import { showQuickToast } from "./ui-toast.js";
 
@@ -142,7 +142,7 @@ export function safeStorageSet(key, val) {
         });
         if (stripped) {
           const compact2 = buildCompactDbForStorage(db);
-          if (isRealStaffAccount()) {
+          if (shouldStoreStaffView()) {
             scrubCompactDbForStaffStorage(compact2);
           }
           val = JSON.stringify(compact2);

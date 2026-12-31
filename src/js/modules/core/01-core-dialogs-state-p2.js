@@ -13,7 +13,7 @@ import { getAllDepositorsMap } from "./custom-depositors.js";
 import { getCloudBaseStorageKey, getCloudStoreId, getSavedCloudConfig, safeStorageSet } from "./cloud-config.js";
 import { lsGet, lsRemove, lsSetStrict, swallow } from "./diag.js";
 import { noteLocalSaveResult } from "./local-save-status.js";
-import { isRealStaffAccount } from "./session-role.js";
+import { shouldStoreStaffView } from "./session-role.js";
 
 /** IndexedDB ghi hỏng: ghi đủ dữ liệu vào localStorage (lượt lưu mới hơn đã chạy thì để lượt đó lo). @param {string} jsonStr @param {number} snapTs @param {string} scope */
 function saveFullToLocalStorage(jsonStr, snapTs, scope) {
@@ -28,7 +28,7 @@ function saveFullToLocalStorage(jsonStr, snapTs, scope) {
 export function persistDbToLocalStorage() {
   if (otherTabActive) return; // tab này đã nhường cho tab khác -> chỉ xem, không ghi
   const compact = buildCompactDbForStorage(db);
-  if (isRealStaffAccount()) {
+  if (shouldStoreStaffView()) {
     scrubCompactDbForStaffStorage(compact);
     // Chỉ khi máy chủ xác nhận là nhân viên: Quản lý chưa đọc được quyền cũng tạm bị coi là nhân viên.
     if (cloudServerRole === "staff" && cloudUser?.email) safeStorageSet(LOCAL_STAFF_VIEW_KEY, cloudUser.email);
@@ -130,7 +130,7 @@ export async function hydrateDbFromIndexedDB() {
     setDb(sanitizeAndValidateDb(lsObj));
     invalidatePerfCaches();
     const compact = buildCompactDbForStorage(db);
-    if (isRealStaffAccount()) {
+    if (shouldStoreStaffView()) {
       scrubCompactDbForStaffStorage(compact);
     }
     const snapTs = Math.max(Date.now(), _hniIdbLastPersistTs + 1);

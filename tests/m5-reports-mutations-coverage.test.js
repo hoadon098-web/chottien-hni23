@@ -772,6 +772,7 @@ test("M5-CARD-MERGE-AUDIT-UNDO: 10b-card-detail-modal, 06-merge-audit-views & 01
     // 2. 06-merge-audit-views.js: renderMergeView, renderAuditView, debtMergeBar & slipNote
     sb.$eval(`{
       const m = ensureMonth();
+      m.days[1] = createEmptyDay(); // hôm nay là ngày 1 thì bỏ số của phần trên
       const d1 = m.days[1];
       d1.vals.erp[0] = 500000;
       d1.staffDenoms[0] = [1, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -783,6 +784,7 @@ test("M5-CARD-MERGE-AUDIT-UNDO: 10b-card-detail-modal, 06-merge-audit-views & 01
       d2.staffDenoms[0] = [0, 1, 0, 0, 0, 0, 0, 0, 0];
       d2.ckDvReport = { total: 50000, items: [] }; // ckDiff = -20k
       d2.debtMerge = "on";
+      m.days[3].debtMerge = "off"; // ngày 3 có thể rơi vào cuối tuần và gộp tiếp cả ngày 1, 2
       m.holidays = [2];
       m.mergeFrom = 1;
       m.mergeTo = 2;
@@ -800,7 +802,7 @@ test("M5-CARD-MERGE-AUDIT-UNDO: 10b-card-detail-modal, 06-merge-audit-views & 01
     assert.ok(sb.renderAuditView().includes("Chỉ Quản lý"));
 
     // 3. 01-undo-redo.js remaining single-field & staff month-scope branches
-    sb.$eval(`cloudUser = null; cloudServerRole = null; cloudStaffPinnedSlot = null;`);
+    sb.$eval(`cloudUser = null; cloudServerRole = null; cloudStaffPinnedSlot = null; ensureMonth().days[${td}] = createEmptyDay(); invalidatePerfCaches();`);
     sb.pushUndoState("Split", `sp-${td}-bm-0`);
     sb.$eval(`ensureMonth().days[${td}].splitBM = [9, 0, 0, 0, 0, 0, 0, 0, 0];`);
     assert.equal(sb.performAppUndo(), true);

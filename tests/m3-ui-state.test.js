@@ -762,6 +762,7 @@ test("M3-UI-CSS-5: FAB hover/focus/open chip lifting, non-FAB bottom padding, co
 });
 
 test("M3-RENDER-1 & M3-RENDER-2: FAB states, has-back-btn toggle, renderDay DOM IDs, staff isolation, and layoutSec2Grid", () => {
+  vm.runInContext("currentYear = 2026; currentMonth = 12", sb); // mở đúng tháng của bài trước khi lấy dữ liệu tháng
   const m = sb.ensureMonth();
   const savedDay = JSON.stringify(m.days[6] || null);
   try {
