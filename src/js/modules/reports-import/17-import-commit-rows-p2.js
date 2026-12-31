@@ -436,13 +436,15 @@ export function openBccsCcqModal(dayNum) {
           staffOpts = `<option value="-1" selected>-- Chưa xác nhận Mã NV --</option>`;
         }
       } else {
-        staffOpts = `<option value="-1" ${curSel < 0 ? "selected" : ""}>-- Chọn nhân viên --</option>` +
+        // V29.1: "để sau" (khoản vẫn chờ, app nhắc tiếp) tách riêng khỏi "bỏ qua"
+        const isSkipped = it.status === "skipped";
+        staffOpts = (it.status === "applied" && curSel >= 0 ? "" : `<option value="-1" ${curSel < 0 && !isSkipped ? "selected" : ""}>-- Chưa chọn, nhắc sau --</option>`) +
           m.staff.map((_, sIdx) => {
             const st = getEffectiveStaffForDay(m, dayNum, sIdx);
             const full = getStaffFullDisplayName(st, sIdx);
             const lbl = (full && normalizeStr(full) !== normalizeStr(st.name)) ? `${st.name} (${full})` : st.name;
             return `<option value="${sIdx}" ${sIdx === curSel ? "selected" : ""}>${escXml(lbl)}</option>`;
-          }).join("");
+          }).join("") + `<option value="-2" ${isSkipped ? "selected" : ""}>🚫 Bỏ qua, không nhắc nữa</option>`;
       }
 
       return `
@@ -453,7 +455,7 @@ export function openBccsCcqModal(dayNum) {
             ${hintTxt}
           </td>
           <td><strong class="u-c-1d4ed8">${fmt(it.amount)}</strong></td>
-          <td><select class="bccs-ccq-staff yellow-input" data-idx="${idx}" ${rowLocked || !isChecked || isStaffCcq ? "disabled" : ""}>${staffOpts}</select></td>
+          <td><select class="bccs-ccq-staff yellow-input" data-idx="${idx}" data-on="${curSel}" data-off="${it.status === "pending" ? -1 : -2}" ${rowLocked || isStaffCcq ? "disabled" : ""} data-act-change="onBccsCcqStaffPick(${idx}, this.value)">${staffOpts}</select></td>
         </tr>
       `;
     }).join(""));

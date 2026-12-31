@@ -1052,7 +1052,7 @@ test("M5-NEW-PARSERS-PRELOCK-SUMMARY: 08-report-parsers, 07-bccs-ccq, 04-data-mu
     sels[0].value = "0";
     chks[1].checked = false;
     sb.onBccsCcqChkToggle(1, false);
-    assert.equal(sels[1].disabled, true);
+    assert.equal(sels[1].value, "-2", "bỏ tích khoản đã cộng: ô chọn hiện Bỏ qua");
     sb.applyBccsCcqSelection();
     assert.equal(sb.$eval(`ensureMonth().days[${td}].vals.dv098[0]`), 55000);
     assert.equal(sb.$eval(`ensureMonth().days[${td}].bccsCcqItems[0].status`), "applied");

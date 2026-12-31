@@ -19,13 +19,26 @@ import { addDayActivityLog } from "../core/activity-log.js";
 import { clearMgrTouchedStaffOverlays } from "../core/cloud-marks.js";
 import { notifyBccsCcqModalResolved } from "./06b-extra-staff-modal.js";
 
+/** V29.1: giá trị ô chọn người khi Quản lý chủ động bỏ qua khoản. Ô chưa chọn (-1) là để sau: khoản vẫn chờ và app nhắc tiếp. */
+const CCQ_PICK_SKIP = -2;
+
 /** @param {number} idx @param {boolean} checked */
 export function onBccsCcqChkToggle(idx, checked) {
   const sel = document.querySelector(`.bccs-ccq-staff[data-idx="${idx}"]`);
-  if (sel) {
-    sel.disabled = !checked || isStaffCloudAccount();
-    if (checked && !sel.disabled && Number(sel.value) < 0) sel.focus();
+  if (!sel) return;
+  if (isStaffCloudAccount()) { sel.disabled = true; return; }
+  // Bỏ tích: khoản đang chờ thì vẫn chờ, khoản đã cộng thì thành bỏ qua. Tích lại: trở về người đang nhận.
+  if (!checked) sel.value = sel.dataset?.off || "-1";
+  else if (Number(sel.value) < 0) {
+    sel.value = sel.dataset?.on || "-1";
+    if (Number(sel.value) < 0) sel.focus();
   }
+}
+
+/** Chọn người thì tự tích ô Cộng?, chọn để sau hoặc bỏ qua thì tự bỏ tích. @param {number} idx @param {string} value */
+export function onBccsCcqStaffPick(idx, value) {
+  const chk = document.querySelector(`.bccs-ccq-chk[data-idx="${idx}"]`);
+  if (chk) chk.checked = Number(value) >= 0;
 }
 
 export function closeBccsCcqModal() {
@@ -74,24 +87,35 @@ export function applyBccsCcqSelection() {
     ensureStaffIdentityVerifiedOnView();
     return;
   }
-  /** @type {{ checked: boolean; staffIdx: any; lockedOther: boolean }[]} */
+  /** @type {{ checked: boolean; staffIdx: number; lockedOther: boolean; status: "applied" | "pending" | "skipped" }[]} */
   const selections = [];
+  let unpickedIdx = -1; // dòng đầu tiên Quản lý tích mà chưa chọn người
   for (let i = 0; i < d.bccsCcqItems.length; i++) {
     const it = d.bccsCcqItems[i];
     if (isStaffCcq && it.status === "applied" && slotOf(it.assignedStaffIdx) >= 0 && it.assignedStaffIdx !== myCcqIdx) {
-      selections.push({ checked: true, staffIdx: it.assignedStaffIdx, lockedOther: true });
+      selections.push({ checked: true, staffIdx: slotOf(it.assignedStaffIdx), lockedOther: true, status: "applied" });
       continue;
     }
     const chk = document.querySelector(`.bccs-ccq-chk[data-idx="${i}"]`);
     const sel = document.querySelector(`.bccs-ccq-staff[data-idx="${i}"]`);
-    const checked = !!(chk && chk.checked);
-    const staffIdx = isStaffCcq ? (checked ? myCcqIdx : -1) : (sel ? Number(sel.value) : -1);
-    if (checked && (isNaN(staffIdx) || staffIdx < 0 || staffIdx > 8)) {
-      uiAlert(`⚠️ Vui lòng chọn nhân viên cho dòng [${it.label || "Chuyển chủ quyền không cấp SIM"}] (${fmt(it.amount)} đ), hoặc bỏ tích ô Cộng? nếu không muốn cộng!`);
-      if (sel) sel.focus();
+    const ticked = !!(chk && chk.checked);
+    const picked = isStaffCcq ? (ticked ? myCcqIdx : -1) : (sel ? Number(sel.value) : -1);
+    const checked = ticked && picked >= 0 && picked <= 8;
+    if (ticked && !checked && unpickedIdx < 0) unpickedIdx = i;
+    // V29.1: chỉ "bỏ qua" khi Quản lý chọn bỏ qua hoặc gỡ khoản đã cộng. Chưa biết người nhận thì khoản vẫn chờ, app nhắc tiếp.
+    const skip = !isStaffCcq && !ticked && (picked === CCQ_PICK_SKIP || it.status === "applied");
+    selections.push({ checked, staffIdx: checked ? picked : -1, lockedOther: false, status: checked ? "applied" : (skip ? "skipped" : "pending") });
+  }
+  if (unpickedIdx >= 0) {
+    const it = d.bccsCcqItems[unpickedIdx];
+    // Còn dòng khác vừa được chọn thì lưu dòng đó, dòng này để chờ. Không có gì để lưu thì nhắc chọn người.
+    const hasOther = selections.some((s, i) => !s.lockedOther && i !== unpickedIdx
+      && (s.status !== d.bccsCcqItems[i].status || (s.checked && s.staffIdx !== slotOf(d.bccsCcqItems[i].assignedStaffIdx))));
+    if (it.status === "applied" || !hasOther) {
+      uiAlert(`⚠️ Vui lòng chọn nhân viên cho dòng [${it.label || "Chuyển chủ quyền không cấp SIM"}] (${fmt(it.amount)} đ). Chưa biết ai làm thì bấm "Để sau", app sẽ nhắc lại.`);
+      document.querySelector(`.bccs-ccq-staff[data-idx="${unpickedIdx}"]`)?.focus();
       return;
     }
-    selections.push({ checked, staffIdx, lockedOther: false });
   }
 
   const undoTopBefore = undoHistoryStack[undoHistoryStack.length - 1];
@@ -134,12 +158,13 @@ export function applyBccsCcqSelection() {
     } else if (wasApplied && !nowChecked) {
       addDayActivityLog(dayNum, `📡 ${ccqActorTag} Bỏ chọn trừ lại ${fmt(amt)}đ DV 098 (${oldName})`);
       toastParts.push(`Trừ lại ${fmt(amt)}đ (${oldName})`);
-    } else if (!nowChecked && it.status === "pending") {
+    } else if (it.status !== selections[i].status) {
       anyChanged = true;
+      if (!isStaffCcq) addDayActivityLog(dayNum, `📡 ${ccqActorTag} ${selections[i].status === "skipped" ? "Bỏ qua, không nhắc nữa" : "Chờ chọn nhân viên"}: ${fmt(amt)}đ`);
     }
 
     it.assignedStaffIdx = nowChecked ? newIdx : -1;
-    it.status = nowChecked ? "applied" : (isStaffCcq ? "pending" : "skipped");
+    it.status = selections[i].status;
     it.applied = nowChecked;
   });
 
@@ -155,6 +180,8 @@ export function applyBccsCcqSelection() {
     undoHistoryStack.pop();
   }
   closeBccsCcqModal();
+  const waiting = isStaffCcq ? 0 : d.bccsCcqItems.filter(it => it.status === "pending").length;
+  if (waiting) toastParts.push(`Còn ${waiting} khoản chưa chọn nhân viên, app sẽ nhắc tiếp`);
   if (toastParts.length) {
     showQuickToast(`📡 DV 098 (CCQ không cấp SIM): ${toastParts.join(" • ")}`);
   } else {

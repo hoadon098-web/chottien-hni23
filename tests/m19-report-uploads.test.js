@@ -167,8 +167,10 @@ test("Chuyển chủ quyền không cấp SIM: chọn người nhận, đổi ng
     pick[0] = { on: true, to: 1 }; sb.applyBccsCcqSelection(); assert.equal(d.vals.dv098[1], 55000);
     sb.openBccsCcqModal(12); pick[0] = { on: true, to: 2 }; sb.applyBccsCcqSelection(); assert.deepEqual([d.vals.dv098[1], d.vals.dv098[2]], [0, 55000]); assert.ok(d.dayLog.some((l) => /Toán → Trang/.test(l.msg)));
     sb.openBccsCcqModal(12); pick[0] = { on: false }; sb.applyBccsCcqSelection(); assert.equal(d.vals.dv098[2], 0);
-    sb.openBccsCcqModal(12); sb.applyBccsCcqSelection(); assert.ok(kit.said("Đã lưu trạng thái Chuyển chủ quyền"));
-    d.bccsCcqItems = [it()]; sb.openBccsCcqModal(12); sb.applyBccsCcqSelection(); assert.equal(d.bccsCcqItems[0].status, "skipped");
+    sb.openBccsCcqModal(12); pick[0] = { on: false, to: -2 }; sb.applyBccsCcqSelection(); assert.ok(kit.said("Đã lưu trạng thái Chuyển chủ quyền"));
+    d.bccsCcqItems = [it()]; pick[0] = { on: false }; sb.openBccsCcqModal(12); sb.applyBccsCcqSelection(); assert.equal(d.bccsCcqItems[0].status, "pending", "chưa chọn ai thì vẫn chờ");
+    sb.openBccsCcqModal(12); pick[0] = { on: false, to: -2 }; sb.applyBccsCcqSelection(); assert.equal(d.bccsCcqItems[0].status, "skipped"); assert.ok(d.dayLog.some((l) => /Bỏ qua, không nhắc nữa/.test(l.msg)));
+    sb.openBccsCcqModal(12); pick[0] = { on: false, to: -1 }; sb.applyBccsCcqSelection(); assert.equal(d.bccsCcqItems[0].status, "pending", "khoản đã bỏ qua mở lại được");
     d.locked = true; sb.openBccsCcqModal(12); ev("activeBccsCcqDay = 12"); sb.applyBccsCcqSelection(); assert.ok(kit.said("đang khóa chỉnh sửa")); d.locked = false;
     d.bccsCcqItems = []; ev("activeBccsCcqDay = 12"); sb.applyBccsCcqSelection(); assert.equal(ev("activeBccsCcqDay"), null);
     sb.openBccsCcqModal(12); assert.ok(kit.said("không có dòng Chuyển chủ quyền"));

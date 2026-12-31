@@ -66,7 +66,7 @@ import { handleReportFile, handleSmartMultiFileInput, pullMySharedReports } from
 import { triggerSmartMultiUpload } from "./reports-import/03-smart-import.js";
 import { closeManagerReconcileModal, toggleAllManagerReconcileDiffs, undoDayImport, updateManagerReconcileBtnLabel } from "./reports-import/06-import-commit.js";
 import { applyManagerReconcileSelection, closeExtraStaffModal, confirmExtraStaffImport } from "./reports-import/06b-extra-staff-modal.js";
-import { applyBccsCcqSelection, closeBccsCcqModal, onBccsCcqChkToggle } from "./reports-import/07-bccs-ccq.js";
+import { applyBccsCcqSelection, closeBccsCcqModal, onBccsCcqChkToggle, onBccsCcqStaffPick } from "./reports-import/07-bccs-ccq.js";
 import { processUploadedReport } from "./reports-import/09-process-uploaded-report-p2.js";
 import { closeCardDetailModal, debouncedRenderCardDetailModal, debouncedRenderCardPickModal, debouncedRenderCkDvDetailModal, openCardDetailModal, reassignCardItem } from "./reports-import/10b-card-detail-modal.js";
 import { applyMonthSearchQuickPreset, clearMonthSearchInput, closeMonthSearchModal, jumpToMonthSearchResult, loadMoreMonthSearchResults, onMonthSearchInput, openMonthSearchModal, renderMonthSearchResults, setMonthSearchCategory } from "./reports-import/10b-month-search-modal.js";
@@ -236,6 +236,7 @@ export const ACTIONS = Object.freeze({
   mgrTodoConfirmForStaff,
   mgrTodoOpenReceipt,
   onBccsCcqChkToggle,
+  onBccsCcqStaffPick,
   onCalMonthYearChange,
   onClearStaffDayChange,
   onClearStaffScopeChange,

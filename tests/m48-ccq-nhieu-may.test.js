@@ -41,14 +41,14 @@ async function nap(dev, f) {
   await run;
 }
 
-/** Bấm hộp chia CCQ. chon: { số tiền khoản: NV nhận, -1 = không ai } */
+/** Bấm hộp chia CCQ. chon: { số tiền khoản: NV nhận, -1 = không ai (để sau), -2 = bỏ qua, "tích" = tích mà chưa chọn người } */
 function chia(dev, chon) {
   const doc = dev.sb.document, goc = doc.querySelector, ds = dev.day().bccsCcqItems;
   doc.querySelector = (q) => {
     const m = /^\.bccs-ccq-(chk|staff)\[data-idx="(\d+)"\]/.exec(q);
     if (!m) return goc.call(doc, q);
     const to = chon[ds[m[2]].amount] ?? -1;
-    return m[1] === "chk" ? { checked: to >= 0 } : { value: String(to), focus() {} };
+    return m[1] === "chk" ? { checked: to >= 0 || to === "tích" } : { value: String(to), focus() {} };
   };
   dev.sb.openBccsCcqModal(D);
   dev.sb.applyBccsCcqSelection();
@@ -126,3 +126,57 @@ test("Chi nhận khoản rồi bỏ khi Quản lý mất mạng và nạp lại 
   await settle(...devs); await settle(...devs);
   kiem(devs, [300000, 200000, 0]);
 });
+
+const trangThai = (dev) => Object.fromEntries(dev.day().bccsCcqItems.map(x => [x.amount, x.status]));
+const nhac = (dev) => ({
+  viec: dev.ev(`getMgrTodoItems(${D}).filter(x => x.id === "ccq").map(x => x.title).join()`),
+  khoa: dev.ev(`buildPreLockChecklist(${D}).items.find(x => x.id === "bccs_ccq").status`)
+});
+
+for (const [ten, chua] of [["vẫn để tích", "tích"], ["bỏ tích", -1]]) {
+  test(`V29.1: mới biết người nhận 1 trong 2 khoản, khoản kia ${ten}: khoản kia vẫn chờ và app nhắc tiếp`, async (t) => {
+    const devs = await mo(t), [ql] = devs;
+    await nap(ql, bccs([200000, 200000, 0], [[1, 165000], [1, 110000]]));
+    chia(ql, { 165000: 0, 110000: chua });
+    await settle(...devs); await settle(...devs);
+    assert.deepEqual(trangThai(ql), { 165000: "applied", 110000: "pending" });
+    assert.match(nhac(ql).viec, /^1 dòng/);
+    assert.equal(nhac(ql).khoa, "warn");
+    kiem(devs, [200000, 200000, 0]);
+    // Nạp lại file: khoản vẫn chờ. Biết người rồi thì chia nốt.
+    await nap(ql, bccs([200000, 200000, 0], [[1, 165000], [1, 110000]]));
+    assert.equal(trangThai(ql)[110000], "pending");
+    chia(ql, { 165000: 0, 110000: 2 });
+    await settle(...devs); await settle(...devs);
+    assert.equal(nhac(ql).khoa, "ok");
+    kiem(devs, [200000, 200000, 0]);
+  });
+}
+
+test("V29.1: Quản lý chọn bỏ qua thì thôi nhắc; mở lại chọn nhắc sau thì nhắc tiếp, máy khác nhận đúng", async (t) => {
+  const devs = await mo(t), [ql, an] = devs;
+  await nap(ql, bccs([200000, 200000, 0], [[1, 165000]]));
+  chia(ql, { 165000: -2 });
+  await settle(...devs);
+  assert.equal(trangThai(ql)[165000], "skipped");
+  assert.equal(nhac(ql).khoa, "ok");
+  chia(ql, { 165000: -1 });
+  await settle(...devs); await settle(...devs);
+  assert.equal(trangThai(ql)[165000], "pending");
+  assert.equal(trangThai(an)[165000], "pending");
+  assert.equal(nhac(ql).khoa, "warn");
+  kiem(devs, [200000, 200000, 0]);
+});
+
+for (const napLai of [false, true]) {
+  test(`V29.1: khoản chờ đã đồng bộ, ${napLai ? "nạp lại file rồi " : ""}Quản lý mới chia: lựa chọn không bị máy nhân viên trả về chờ`, async (t) => {
+    const devs = await mo(t), [ql] = devs, file = () => bccs([200000, 200000, 0], [[1, 165000], [1, 110000]]);
+    await nap(ql, file());
+    await settle(...devs); await settle(...devs);
+    if (napLai) { await nap(ql, file()); await settle(...devs); }
+    chia(ql, { 165000: 0, 110000: 2 });
+    await settle(...devs); await settle(...devs);
+    devs.forEach(d => assert.deepEqual(d.day().bccsCcqItems.map(x => [x.status, x.assignedStaffIdx]), [["applied", 0], ["applied", 2]]));
+    kiem(devs, [200000, 200000, 0]);
+  });
+}

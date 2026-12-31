@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V29.0` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V29.1` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ. Kiểm tra tự động báo lỗi khi số phiên bản ở đây khác số của app; thay đổi của từng bản nằm trong `release-notes/`.
 
@@ -120,7 +120,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
   1. **ERP bán hàng theo nhân viên** (`DOANH SỐ BÁN`)
   2. **Tổng hợp bán hàng theo sản phẩm** — tự động đối soát chéo tổng doanh thu cửa hàng với bảng ERP theo nhân viên (báo khớp `100%` hoặc chỉ rõ dòng lệch)
   3. **Báo cáo thanh toán thẻ** (phân loại đúng từng cột Thẻ / QR, nhận diện giao dịch hoàn âm `TIỀN CHI`, giữ chi tiết khi cùng mã FT)
-  4. **Báo cáo BCCS2** (tính `DV 098`, `Sim đã thanh toán`, `Bank`, phát hiện các dòng **Chuyển chủ quyền không cấp SIM**)
+  4. **Báo cáo BCCS2** (tính `DV 098`, `Sim đã thanh toán`, `Bank`, phát hiện các dòng **Chuyển chủ quyền không cấp SIM**; dòng chưa chọn người thì app nhắc tiếp, chỉ thôi nhắc khi Quản lý chọn `🚫 Bỏ qua, không nhắc nữa`)
   5. **Sao kê ngân hàng `CK DV`** (tự cộng cột `Ghi có`, tự động loại dòng Ghi nợ, dòng nộp quầy `TT...` và dòng nộp máy `CRM` kèm ghi chú)
 - Hệ thống tự đọc **ngày báo cáo bên trong file** để cảnh báo nếu file khác ngày đang mở hoặc nếu file là báo cáo tổng hợp **nhiều ngày** (`Từ ngày ≠ Đến ngày`).
 - **Xử lý nhân viên mới phát sinh:** Nếu file có nhân viên chưa nằm trong bảng Nhân sự tháng, modal **Phát sinh nhân viên mới** sẽ mở để bạn chọn: gán vào 1 cột trống chỉ **riêng ngày hôm nay** (không làm ảnh hưởng ngày khác) hoặc tích **`Lưu vào Nhân sự cả tháng`**.
