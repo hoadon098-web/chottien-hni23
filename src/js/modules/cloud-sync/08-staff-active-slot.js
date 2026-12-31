@@ -15,7 +15,7 @@ import { cloudPendingDirtyKeys, currentTab } from "../state/core.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
-import { applyRemoteDaySlotProjectionNode } from "./07-staff-projections.js";
+import { applyRemoteDaySlotProjectionNode } from "./07d-remote-projections.js";
 import { collectStaffHydrationDayKeys, detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 import { forgetCloud } from "../state/cloud-known.js";

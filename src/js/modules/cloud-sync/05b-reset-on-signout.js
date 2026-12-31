@@ -2,7 +2,7 @@
 // không đổi thẳng biến trạng thái của đồng bộ.
 import { cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudRecentlyResetMetaBases, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, setCloudActiveSlotHydratedOk, setCloudBootBranchesChecked, setCloudConnected, setCloudLastSharedSyncedMap, setCloudLastSlotCommittedTsMap, setCloudLastSlotSyncedMap, setCloudLastSyncedMap, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushNeedsRetry, setCloudRemoteDayPublicCache, setCloudRemoteDaySharedCache, setCloudRemoteDaySlotProjCache, setCloudRemoteDayStaffCache, setCloudRetryBackoffMs, setCloudStaffSlotNeedsHydration } from "../state/cloud-sync.js";
 import { loadPersistedCloudBaseMap } from "./03-conflict-backup.js";
-import { clearCloudProjWriteCache } from "./07-staff-projections.js";
+import { clearCloudProjWriteCache } from "./07e-projection-write-cache.js";
 
 // Bản chiếu công khai theo ngày thuộc phiên cũ — bỏ đi để tài khoản kế tiếp không thấy dữ liệu chiếu cũ.
 export function dropCloudProjectionCaches() {

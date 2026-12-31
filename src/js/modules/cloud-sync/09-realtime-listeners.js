@@ -21,12 +21,13 @@ import { applyCloudSecurityKeepingLocalEdits } from "./03-apply-cloud-security-p
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { applyRemoteMetaNode } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
-import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode, clearCloudProjWriteCache } from "./07-staff-projections.js";
+import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode } from "./07d-remote-projections.js";
+import { clearCloudProjWriteCache } from "./07e-projection-write-cache.js";
 import { detachStaffActiveSlotListeners } from "./08-detach-staff-active-slot-listeners.js";
 import { syncActiveStaffSlotFromCloud } from "./08-staff-active-slot.js";
 import { applyRemoteDayNode } from "./08-apply-remote-day.js";
-import { hasRetryablePendingPruneMonths } from "./11b-push-batch.js";
-import { applyRemoteDayRemoval, handleRemoteMetaRemoved } from "./13-push-staff.js";
+import { hasRetryablePendingPruneMonths } from "./01b-prune-pending.js";
+import { applyRemoteDayRemoval, handleRemoteMetaRemoved } from "./08c-remote-removal.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 import { forgetCloud } from "../state/cloud-known.js";
 import { queueIfPushing } from "./09b-remote-queue.js";

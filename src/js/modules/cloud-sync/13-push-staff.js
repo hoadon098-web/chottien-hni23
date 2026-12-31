@@ -1,29 +1,17 @@
 // Đồng bộ Cloud (tách từ 11-push-dirty.js, V18.4): áp các nút Cloud đến trong lúc đang gửi, đẩy phần của
 // nhân viên (ngày, lát dùng chung, lát theo ô NV) và tải lại lát NV mới nhất khi cần.
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
-import { lsSetStrict, readStaffPendingSlots, swallow } from "../core/diag.js";
-import { isRealStaffAccount } from "../core/session-role.js";
+import { swallow } from "../core/diag.js";
 import { showQuickToast } from "../core/ui-toast.js";
-import { recordCloudMonthSize } from "../core/cloud-usage.js";
-import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
-import { CLOUD_CLIENT_ID, STAFF_PENDING_SLOTS_KEY } from "../pure/app-keys.js";
+import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
 import { setCcqItemsKeepRaw } from "../pure/ccq-items.js";
-import { createEmptyDay, isValidDayKey } from "../pure/data-sanitize.js";
-import { hasManagerBusinessDayDiff } from "../pure/sync-conflicts.js";
-import { extractDayForCloud, extractMonthMetaForCloud, extractMonthMetaStaffForCloud } from "../pure/sync-core.js";
+import { extractDayForCloud } from "../pure/sync-core.js";
 import { mergeSharedDaySliceThreeWay } from "../pure/sync-merge-slices.js";
 import { extractSharedDaySlice, pickCkTaken, sharedPayloadBody } from "../pure/sync-slot-projection.js";
-import { cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudLastSharedSyncedMap, cloudLastSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudSelfDeletedDayNodes, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, setCloudApplyingRemote, needDb } from "../state/cloud-sync.js";
-import { cloudPendingDirtyKeys, db } from "../state/core.js";
-import { clearPendingDirtyMetaMonth } from "./01-cloud-config-core.js";
-import { clearPendingMonthPruneForCloud } from "../core/cloud-pending.js";
+import { cloudConnected, cloudLastSharedSyncedMap, cloudRemoteDayPublicCache, cloudRemoteDaySharedCache, cloudRemoteDaySlotProjCache, cloudStaffSlotPushBackKeys, needDb } from "../state/cloud-sync.js";
+import { db } from "../state/core.js";
 import { getCloudNowMs } from "../core/cloud-clock.js";
-import { addPendingDirtyMetaMonth, clearCloudDayCaches, hasMonthCustomMeta } from "./01-has-month-custom-meta.js";
-import { setMetaPseudoBase } from "../core/cloud-meta-base.js";
-import { persistCloudBaseMap, saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
-import { ensureRemoteMonthContainer } from "./06-remote-apply.js";
-import { forgetCloud, forgetCloudPrefix, rememberCloud } from "../state/cloud-known.js";
-import { dropQueuedMonth } from "./09b-remote-queue.js";
+import { forgetCloud, rememberCloud } from "../state/cloud-known.js";
 
 // Bước 3b.1: phần chung của ngày (CCQ, ...) — transaction gộp 3 bên, khoản CCQ người khác đã nhận trước thì tự trừ khỏi DV 098.
 /**
@@ -184,87 +172,4 @@ export async function fetchFreshStaffSlotProjection(pushCtx, item, s, node) {
     }
   } catch (e) { swallow(e, "13-push-staff:603"); }
   return node;
-}
-/**
- * @param {string | number} mk
- */
-export function clearCloudMonthStateLocal(mk) {
-  forgetCloud("dayStaff", [mk]);
-  forgetCloud("dayShared", [mk]);
-  forgetCloud("dayPublic", [mk]);
-  forgetCloud("daySlots", [mk]);
-  const pfx = mk + "/";
-  for (const t of /** @type {const} */ (["base", "slotSent", "slotTs", "sharedSent"])) forgetCloudPrefix(t, pfx);
-  [cloudForceOverwriteKeys, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudPendingDirtyKeys, cloudHydratedFlushPending].forEach(st => {
-    Array.from(st).forEach(k => { if (k.startsWith(pfx)) st.delete(k); });
-  });
-  Array.from(cloudDeniedKeys.keys()).forEach(k => { if (k.startsWith(pfx)) cloudDeniedKeys.delete(k); });
-  Array.from(cloudSelfDeletedDayNodes.keys()).forEach(k => { if (k.startsWith(pfx)) cloudSelfDeletedDayNodes.delete(k); });
-  dropQueuedMonth(mk);
-  try {
-    const sp = readStaffPendingSlots();
-    let chg = false;
-    Object.keys(sp).forEach(k => { if (k.startsWith(pfx)) { delete sp[k]; chg = true; } });
-    if (chg) lsSetStrict(STAFF_PENDING_SLOTS_KEY, JSON.stringify(sp));
-  } catch (e) { swallow(e, "01-cloud-config-core:269"); }
-  try { clearPendingDirtyMetaMonth(mk); } catch (e) { swallow(e, "01-cloud-config-core:270"); }
-  try { clearPendingMonthPruneForCloud(mk); } catch (e) { swallow(e, "01-cloud-config-core:271"); }
-  try { setMetaPseudoBase(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:272"); }
-  try { recordCloudMonthSize(mk, null); } catch (e) { swallow(e, "01-cloud-config-core:273"); }
-}
-/**
- * @param {string} mk
- * @param {string | number} dk
- * @param {boolean} [skipPersist]
- */
-export function applyRemoteDayRemoval(mk, dk, skipPersist) {
-  const dKey = `${mk}/day/${dk}`;
-  const m = ensureRemoteMonthContainer(mk);
-  const localHas = hasSingleDayMeaningfulData(m.days[dk]);
-  const baseBefore = cloudLastSyncedMap[dKey];
-  if (localHas) {
-    try {
-      // Ngày chỉ có dấu khóa / nhật ký tự khóa thì không có số nào để mất.
-      if (hasManagerBusinessDayDiff(m.days[dk], baseBefore ? JSON.parse(baseBefore) : createEmptyDay(), false)) saveCloudConflictBackup(mk, dk, m.days[dk], "Ngày đã bị XÓA trên Cloud bởi máy khác trong khi máy này còn số liệu chưa đồng bộ");
-    } catch (e) { swallow(e, "01-cloud-config-core:353"); }
-  }
-  clearCloudDayCaches(mk, dk);
-  if (localHas) {
-    setCloudApplyingRemote(true);
-    try { m.days[dk] = createEmptyDay(); } finally { setCloudApplyingRemote(false); }
-    return true;
-  }
-  if (!skipPersist) persistCloudBaseMap();
-  return false;
-}
-/**
- * @param {string | number} mk
- * @param {boolean} [skipPersist]
- */
-export function handleRemoteMetaRemoved(mk, skipPersist) {
-  const mKey = `${mk}/meta`;
-  const oldBaseMetaStr = cloudLastSyncedMap[mKey];
-  const m = db?.[mk];
-  if (!oldBaseMetaStr) {
-    if (m && !isRealStaffAccount() && hasMonthCustomMeta(mk, m)) {
-      addPendingDirtyMetaMonth(mk);
-    }
-    return false;
-  }
-  const curMetaStr = m ? JSON.stringify(isRealStaffAccount() ? extractMonthMetaStaffForCloud(m) : extractMonthMetaForCloud(m)) : "";
-  const hasLocalMetaEdit = !!(m && !isRealStaffAccount() && curMetaStr !== oldBaseMetaStr);
-  const hasUnsynced = hasLocalMetaEdit || !!(m && m.days && Object.keys(m.days).some(dk => isValidDayKey(dk) && m.days[dk] && hasSingleDayMeaningfulData(m.days[dk]) && (!cloudLastSyncedMap[`${mk}/day/${dk}`] || JSON.stringify(extractDayForCloud(m.days[dk])) !== cloudLastSyncedMap[`${mk}/day/${dk}`])));
-  if (hasUnsynced) {
-    forgetCloud("base", [mKey]);
-    setMetaPseudoBase(mk, null);
-    if (hasLocalMetaEdit || (m && !isRealStaffAccount() && hasMonthCustomMeta(mk, m))) {
-      addPendingDirtyMetaMonth(mk);
-    }
-    if (!skipPersist) persistCloudBaseMap();
-    return false;
-  }
-  clearCloudMonthStateLocal(mk);
-  delete db[mk];
-  ensureRemoteMonthContainer(mk);
-  return true;
 }

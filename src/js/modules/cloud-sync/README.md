@@ -30,6 +30,7 @@ Hàm "cửa" mà phần còn lại của app dùng thay cho việc ghi biến:
 | `../pure/sync-slot-projection.js` | (V21.2, tách từ `sync-core.js`) Tách / ghép lát theo ô NV và phần dùng chung, bản chiếu cho NV (`extractStaffSlotSlice`, `applyStaffSlotOverlayToDay`, `buildDayFromPublicAndSlotProjection`, ...). |
 | `../state/cloud-known.js` | (V29.5) Cửa duy nhất ghi các bảng máy này biết về Cloud: bản nhận gần nhất và bản đã gửi (`rememberCloud`, `forgetCloud`, luật Q). Đọc thì import từ `../state/cloud-sync.js`. |
 | `01-cloud-config-core.js` | Cấu hình Firebase lưu trên máy (mã hóa), giờ máy chủ, danh sách tháng chờ làm lại / meta chờ đẩy. |
+| `01b-prune-pending.js` | (V30.0) Còn tháng cũ nào chờ nén mà gửi lại được không. |
 | `02-firebase-sdk-session.js` | Nạp SDK Firebase, cách lưu phiên đăng nhập (máy dùng chung / cá nhân), dựng gói cấu hình bảo mật. |
 | `03-conflict-backup.js` | Bản "base" của gộp 3 chiều (lưu lại bản Cloud lần cuối máy đã thấy), sao lưu khi xung đột, nạp cấu hình bảo mật từ Cloud. |
 | `04-cloud-profile-file.js` | Xuất / đọc file cấu hình Cloud (mã hóa bằng PIN). Nạp file rồi đăng nhập: `modules/session/08-cloud-profile-login.js` (V25.5). |
@@ -38,17 +39,26 @@ Hàm "cửa" mà phần còn lại của app dùng thay cho việc ghi biến:
 | `05c-session-doors.js` | (V25.5) Hàm cửa để `modules/session/` báo trạng thái đăng nhập / kết nối cho đồng bộ. |
 | `05-app-version-notice.js`, `05-dismiss-cloud-version-banner.js` | Báo số phiên bản, banner "có bản mới". |
 | `06-remote-apply.js` | Áp 1 nhánh Cloud vào `db` của máy (meta, ngày, ô NV, phần dùng chung) và hẹn vẽ lại giao diện an toàn. |
-| `07-staff-projections.js` | Bản chiếu cho NV (`metaStaff`, `dayPublic`, `daySlots/$cột`) — Quản lý ghi, NV đọc. |
+| `07-staff-projections.js` | **Gửi** bản chiếu cho NV (`metaStaff`, `dayPublic`, `daySlots/$cột`) — Quản lý ghi, NV đọc. |
+| `07d-remote-projections.js` | (V30.0) **Nhận** bản chiếu: máy NV áp `metaStaff`, `dayPublic`, `daySlots`. |
+| `07e-projection-write-cache.js` | (V30.0) Nhớ bản chiếu vừa ghi để không ghi lại y hệt. |
 | `08-staff-active-slot.js` | NV mở khóa cột: tải đầy đủ cột đó từ Cloud (`hydrateStaffSlotFromCloud`) rồi nghe thay đổi. |
 | `08-apply-remote-day.js` | Áp một ngày / một tháng nhận từ Cloud vào số liệu trên máy. |
+| `08c-remote-removal.js` | (V30.0) Ngày hoặc tháng bị máy khác xóa trên Cloud. |
 | `09-realtime-listeners.js` | Gắn bộ nghe realtime: (A) cả phiên, (B) đổi tháng, (C) theo vai trò NV / Quản lý. |
-| `10-pull-auth.js` | Kéo/đẩy toàn bộ bằng tay, đọc các nhánh lúc mở app. Trình tự sau khi đăng nhập: `modules/session/08-on-cloud-authenticated.js` (V25.5). |
+| `09b-remote-queue.js` | (V30.0) Hàng chờ thay đổi Cloud tới trong lúc máy đang gửi, cửa duy nhất được ghi (`queueIfPushing`). |
+| `09c-apply-queued.js` | (V30.0) Gửi xong thì áp hàng chờ, mỗi loại thay đổi một hàm. |
+| `10-pull-auth.js` | Tải toàn bộ về bằng tay, đọc các nhánh lúc mở app. Trình tự sau khi đăng nhập: `modules/session/08-on-cloud-authenticated.js` (V25.5). |
+| `10c-push-all.js` | (V30.0) Đẩy ghi đè toàn bộ bằng tay. |
 | `11-push-dirty.js` | Đẩy thay đổi của máy lên Cloud (xem mục 4): hẹn lượt đẩy, gom việc. |
 | `11b-push-batch.js` | (V21.2, tách từ `11-push-dirty.js`) Chia lô và gửi lô lên Cloud, đẩy thông tin tháng của Quản lý, hoàn tất nén tháng cũ. |
 | `12-conflict-history.js` | Xung đột đồng bộ và lịch sử sửa (V18.3). |
-| `13-push-staff.js` | (V18.4, tách từ `11`) Áp nhánh Cloud đến trong lúc đang gửi; đẩy phần của NV (ngày, lát dùng chung, lát ô NV). |
+| `13-push-staff.js` | (V18.4, tách từ `11`) Đẩy phần của NV (ngày, lát dùng chung, lát ô NV). |
 | `14-push-manager-day-boot.js` | (V18.4, tách từ `11`) Đẩy 1 ngày của Quản lý, dọn sau khi gửi. Theo dõi đăng nhập, khởi động lúc mở app: `modules/session/08-cloud-auth-boot.js` (V25.5). |
 | `15-cloud-modal-ui.js` | (V18.4, tách từ `03`) Hộp Đồng bộ Cloud: thanh trạng thái, khóa/mở phần cài đặt. Hỏi mật khẩu thao tác Cloud: `modules/session/07b-cloud-action-pw.js` (V25.5). |
+
+**Gửi và nhận tách nhau (V30.0).** File phần gửi không gọi file phần nhận và ngược lại (luật R trong `tools/lint/architecture.mjs`), nên sửa phần nhận không làm hỏng phần gửi.
+`11-push-dirty.js` điều phối: gửi xong thì gọi `09c-apply-queued.js` áp hàng chờ. Hai phần chỉ gặp nhau ở `../state/cloud-known.js` (sổ nhớ bản Cloud) và `09b-remote-queue.js`.
 
 ## 3. Dữ liệu trên Firebase (`stores/$store/…`)
 

@@ -1,18 +1,16 @@
 // Tách từ 11-push-dirty.js (V21.2): chia lô và gửi thay đổi lên Cloud, gửi thông tin tháng của Quản lý, hoàn tất nén tháng cũ.
 import { persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { swallow } from "../core/diag.js";
-import { isRealStaffAccount } from "../core/session-role.js";
 import { hasSingleDayMeaningfulData } from "../pure/day-has-data.js";
 import { CLOUD_CLIENT_ID } from "../pure/app-keys.js";
-import { isValidDayKey } from "../pure/data-sanitize.js";
 import { buildMonthClearUpdates, dayHasUnprunedHeavyDetails, extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { mergeDayThreeWay } from "../pure/sync-merge.js";
 import { mergeMonthMetaThreeWay } from "../pure/sync-merge-slices.js";
-import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudSoftForceKeys, fbDb, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
+import { cloudDeniedKeys, cloudForceOverwriteKeys, cloudLastDayCommittedTsMap, cloudLastSyncedMap, cloudSoftForceKeys, setCloudPushNeedsRetry, needDb } from "../state/cloud-sync.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { managerPreviewStaffMode, setPreviewDeferredCloudPull } from "../state/session.js";
 import { clearAllowPayloadMatchSelfDeletes, clearPendingDirtyMetaMonth, recordSelfDeletedDayNode } from "./01-cloud-config-core.js";
-import { clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud, readPendingPruneMonths } from "../core/cloud-pending.js";
+import { clearPendingMonthPruneForCloud, clearPendingMonthResetForCloud } from "../core/cloud-pending.js";
 import { getMetaPseudoBase, setMetaPseudoBase } from "../core/cloud-meta-base.js";
 import { clearCloudDayCaches, deleteRecentlyResetMetaBase, setRecentlyResetMetaBase } from "./01-has-month-custom-meta.js";
 import { buildCloudDayNode } from "./03-conflict-backup.js";
@@ -217,30 +215,6 @@ export async function pushManagerMetaItemToCloud(pushCtx, item) {
     cloudPendingDirtyKeys.add(item.key);
     setCloudPushNeedsRetry(true);
   }
-}
-export function hasRetryablePendingPruneMonths() {
-  if (isRealStaffAccount()) return false;
-  const prunes = readPendingPruneMonths();
-  if (!prunes.length) return false;
-  const deniedKeys = Array.from(cloudDeniedKeys.keys());
-  return prunes.some(pmk => {
-    const pfx = `${pmk}/day/`;
-    const metaKey = `${pmk}/meta`;
-    const hasDenied = deniedKeys.some(k => k.startsWith(pfx) || k === metaKey);
-    if (!hasDenied) return true;
-    const days = db?.[pmk]?.days;
-    if (!days || typeof days !== "object") return false;
-    return Object.keys(days).some(dk => {
-      if (!isValidDayKey(dk) || !days[dk]) return false;
-      const dKey = `${pmk}/day/${dk}`;
-      const dObj = extractDayForCloud(days[dk]);
-      const hasBase = !!cloudLastSyncedMap[dKey];
-      if (!hasSingleDayMeaningfulData(dObj) && !hasBase && !cloudForceOverwriteKeys.has(dKey)) return false;
-      const dStr = JSON.stringify(dObj);
-      if (cloudDeniedKeys.has(dKey) && cloudDeniedKeys.get(dKey) === dStr) return false;
-      return dStr !== cloudLastSyncedMap[dKey] || cloudForceOverwriteKeys.has(dKey);
-    });
-  });
 }
 // Hoàn tất nén tháng cũ bị gián đoạn mạng trước đó: sau khi mọi ngày của tháng đã đẩy gộp 3 chiều xong,
 // dọn nhánh dayStaff / dayShared cũ, đóng dấu prunedAt và đồng bộ meta lên Cloud.

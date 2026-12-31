@@ -127,7 +127,8 @@ Ranh giới được giữ bằng ESLint (`tools/lint/lint.mjs`) và `tools/lint
 - **N.** (V29.2) `day.splitBM` / `day.splitDV` chỉ được ghi trong `pure/day-split.js`. Chỗ nào làm đổi số tiền hoặc số tờ thì gọi `dropDaySplit(day)`.
 - **O.** (V29.3) Luồng nạp báo cáo chung không so `type === "erp" / "card" / "bccs"`; ba file `19-kind-*` không import lẫn nhau.
 - **P.** (V29.4) `vals.dv098[s]` chỉ được ghi trong `pure/ccq-items.js`, vì ô này gồm số gốc và tiền khoản CCQ. Luật N cũng áp dụng cho `bccsCcqItems` và `assignedStaffIdx`.
-- **Q.** (V29.5) Các bảng máy này biết về Cloud (`cloudLast…Map`, `cloudRemoteDay…Cache`) chỉ được ghi qua `rememberCloud` / `forgetCloud` trong `state/cloud-known.js`.
+- **Q.** (V29.5) Các bảng máy này biết về Cloud (`cloudLast…Map`, `cloudRemoteDay…Cache`) chỉ được ghi qua `rememberCloud` / `forgetCloud` trong `state/cloud-known.js`. Hàng chờ thay đổi Cloud chỉ được ghi trong `cloud-sync/09b-remote-queue.js` (V30.0).
+- **R.** (V30.0) Trong `cloud-sync/`, file phần gửi và file phần nhận không import lẫn nhau. Chỉ `11-push-dirty.js` điều phối cả hai. Danh sách file nằm trong luật R.
 - **Khối tải lười** (V22.1): file thuộc khối `chunk-reports.js` / `chunk-export.js` / `chunk-admin.js` / `chunk-setup.js` ghi
   `// @chunk reports|export|admin|setup` ở dòng đầu; file không ghi thuộc khối chính.
   V25.4 chuyển thêm các phần ít dùng: `admin` nhận file cấu hình Cloud, bảng Nhân sự, đổi người, Cài đặt đầu tháng, người nộp tiền, Nộp gộp, Kiểm tra 31 ngày,

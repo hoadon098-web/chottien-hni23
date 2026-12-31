@@ -1,4 +1,4 @@
-// V29.6: hàng chờ các thay đổi Cloud tới đúng lúc máy này đang gửi ngày / tháng đó (cloudInFlightKeys) — cửa duy nhất được ghi hàng chờ.
+// V30.0: hàng chờ các thay đổi Cloud tới đúng lúc máy này đang gửi ngày / tháng đó (cloudInFlightKeys) — cửa duy nhất được ghi hàng chờ.
 // Áp ngay thì đè số đang gửi, nên bộ nghe gọi queueIfPushing trước; gửi xong 09c-apply-queued.js lấy ra áp.
 // Cùng một nhánh mà tới nhiều lần thì bản sau thay bản trước. Luật Q trong tools/lint/architecture.mjs chặn ghi thẳng.
 import { cloudInFlightKeys, cloudQueuedRemoteNodes, setCloudQueuedRemoteNodes } from "../state/cloud-sync.js";

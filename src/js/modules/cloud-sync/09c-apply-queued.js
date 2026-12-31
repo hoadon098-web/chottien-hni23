@@ -1,4 +1,4 @@
-// V29.6: gửi xong thì áp các thay đổi Cloud đã xếp hàng trong lúc gửi (tách từ 13-push-staff.js). Mỗi loại thay đổi một hàm trong HANDLERS.
+// V30.0: gửi xong thì áp các thay đổi Cloud đã xếp hàng trong lúc gửi (tách từ 13-push-staff.js). Mỗi loại thay đổi một hàm trong HANDLERS.
 import { invalidatePerfCaches, persistDbToLocalStorage } from "../core/01-core-dialogs-state-p2.js";
 import { safeStorageSet } from "../core/cloud-config.js";
 import { emitSignal } from "../core/signals.js";
@@ -13,10 +13,10 @@ import { isSelfDeletedDayEcho } from "./01-cloud-config-core.js";
 import { persistCloudBaseMap } from "./03-persist-cloud-base-map.js";
 import { applyRemoteMetaNode } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, scheduleSafeRemoteUIRefresh } from "./06-schedule-safe-remote-uirefresh.js";
-import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode } from "./07-staff-projections.js";
+import { applyRemoteDayPublicNode, applyRemoteDaySlotProjectionNode } from "./07d-remote-projections.js";
 import { applyRemoteDayNode } from "./08-apply-remote-day.js";
 import { takeQueuedRemote } from "./09b-remote-queue.js";
-import { applyRemoteDayRemoval, handleRemoteMetaRemoved } from "./13-push-staff.js";
+import { applyRemoteDayRemoval, handleRemoteMetaRemoved } from "./08c-remote-removal.js";
 import { forgetAbsorbedShared, forgetAbsorbedStaffSlot } from "./13b-staff-slot-catchup.js";
 import { updateCloudStatusUI } from "./15-update-cloud-status-ui.js";
 

@@ -491,6 +491,21 @@ for (const { rel, ast } of modules) {
   }
 }
 
+// ---- R. Đồng bộ Cloud: phần gửi và phần nhận không gọi lẫn nhau ----
+{
+  const DIR = "modules/cloud-sync/";
+  const SEND = ["06-remote-apply-p2.js", "07-staff-projections.js", "07b-projection-queue.js", "07c-projection-retry.js", "10c-push-all.js", "11b-push-batch.js",
+    "13-push-staff.js", "13-push-staff-p2.js", "14-push-manager-day-boot.js", "14-push-manager-day-boot-p2.js"].map(f => DIR + f);
+  const RECEIVE = ["06-remote-apply.js", "06-schedule-safe-remote-uirefresh.js", "07d-remote-projections.js", "08-apply-remote-day.js", "08-staff-active-slot.js", "08c-remote-removal.js",
+    "09-realtime-listeners.js", "09c-apply-queued.js", "10-pull-auth.js", "10-pull-auth-p2.js", "10b-month-on-demand.js"].map(f => DIR + f);
+  for (const f of [...SEND, ...RECEIVE]) if (!modules.some(m => m.rel === f)) errors.push(`[R] không thấy ${f} — đổi tên file thì sửa danh sách SEND / RECEIVE của luật R`);
+  for (const [own, other, ownName, otherName] of [[SEND, RECEIVE, "gửi", "nhận"], [RECEIVE, SEND, "nhận", "gửi"]]) {
+    for (const f of own) for (const t of importGraph.get(f) || []) {
+      if (other.includes(t)) errors.push(`[R] ${f} (phần ${ownName}) import ${t} (phần ${otherName}) — chỉ 11-push-dirty.js điều phối cả hai; dùng chung thì để ở file chung`);
+    }
+  }
+}
+
 // ---- D. Độ dài hàm ----
 const lengths = {};
 for (const { rel, ast } of modules) {

@@ -5,7 +5,7 @@ import { saveCloudConflictBackup } from "./03-persist-cloud-base-map.js";
 import { isMgrSlotEdited, rebaseAbsorbedSlots } from "./06b-mgr-slot-merge.js";
 import { applyRemoteMetaNode, ensureRemoteMonthContainer } from "./06-remote-apply.js";
 import { applyRemoteDaySharedNode, applyRemoteDayStaffGroup, overlayCachedStaffAndSharedOnDay } from "./06-schedule-safe-remote-uirefresh.js";
-import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode } from "./07-staff-projections.js";
+import { applyRemoteDayPublicNode, applyRemoteMetaStaffNode } from "./07d-remote-projections.js";
 import { noteRemoteMergeConflicts } from "./12-conflict-history.js";
 import { readPendingPruneMonths } from "../core/cloud-pending.js";
 import { swallow } from "../core/diag.js";
