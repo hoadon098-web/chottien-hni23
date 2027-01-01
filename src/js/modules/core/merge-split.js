@@ -98,7 +98,7 @@ export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {
 export function noteRemoteDayMoneyChange(mk, dk, before, after) {
   if (isRealStaffAccount() || managerPreviewStaffMode || !db[mk]) return;
   /** @param {HniDay} d */
-  const sig = (d) => JSON.stringify([d.vals, d.staffDenoms, d.nopDay_ERP || 0, d.nopDay_DV || 0]);
+  const sig = (d) => JSON.stringify([d.vals, d.staffDenoms, d.nopDay_ERP || 0, d.nopDay_DV || 0, d.nopDay_Den || 0, d.nopDay_ERP || d.nopDay_DV ? d.staffShifts : 0]);
   if (sig(before) === sig(after)) return;
   if (invalidateMergeSplitIfInRange(db[mk], Number(dk))) cloudPendingDirtyKeys.add(`${mk}/meta`);
 }

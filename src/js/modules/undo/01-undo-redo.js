@@ -147,7 +147,7 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
 /** V29.0: tiền của ngày đã về y như trước lần sửa thì trả lại cả bản chia tờ lần sửa đó đã bỏ.
  * Ngày nộp gộp thì không: bản chia còn phụ thuộc các ngày trước. @param {HniDay} a @param {HniDay} b */
 function isSameDayCash(a, b) {
-  const sig = (/** @type {HniDay} */ d) => JSON.stringify([d.vals, d.staffDenoms, d.debtOverride, d.debtMerge, d.satSubmit, d.nopDay_ERP, d.nopDay_DV]);
+  const sig = (/** @type {HniDay} */ d) => JSON.stringify([d.vals, d.staffDenoms, d.debtOverride, d.debtMerge, d.satSubmit, d.nopDay_ERP, d.nopDay_DV, d.nopDay_Den]);
   return a.debtMerge !== "on" && sig(a) === sig(b);
 }
 
@@ -285,8 +285,9 @@ export function applyUndoRedoDayScope(uctx) {
       if (!curDay.debtOverride || typeof curDay.debtOverride !== "object") curDay.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null };
       curDay.debtOverride[mDebt[1]] = restoredDay.debtOverride[mDebt[1]] ?? null;
       appliedSingleField = true;
-    } else if (mMeta && Object.prototype.hasOwnProperty.call(restoredDay, mMeta[1])) {
-      curDay[mMeta[1]] = restoredDay[mMeta[1]];
+    } else if (mMeta && (mMeta[1] === "nopDay_Den" || Object.prototype.hasOwnProperty.call(restoredDay, mMeta[1]))) {
+      if (restoredDay[mMeta[1]] === undefined) delete curDay[mMeta[1]];
+      else curDay[mMeta[1]] = restoredDay[mMeta[1]];
       if (mMeta[1] === "satSubmit" || mMeta[1].startsWith("nopDay_")) dropDaySplit(curDay); // V27.3
       appliedSingleField = true;
     } else if (mStn && Array.isArray(restoredDay.staffNotes)) {

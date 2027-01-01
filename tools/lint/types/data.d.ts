@@ -122,6 +122,8 @@ interface HniDay {
   /** V20.1: tiền đã nộp trong ngày (trừ vào tổng công nợ ngày đó); chỉ có khi khác 0 */
   nopDay_ERP?: number;
   nopDay_DV?: number;
+  /** V30.4: số tờ đã mang đi nộp trong ngày (9 mệnh giá) do Quản lý nhập; không có = lấy theo Ca 1 */
+  nopDay_Den?: number[];
   debtOverride: Record<string, number | null>;
   satSubmit: string;
   debtMerge: string;
@@ -187,7 +189,7 @@ interface HniDayMeta {
 interface HniDebtSet<T> { n1_erp: T; n1_dv: T; n2_erp: T; n2_dv: T }
 
 /** Tiền chưa nộp cuối tháng trước, gộp vào giấy nộp ngày nghỉ đầu tháng (V27.5). fits: khớp tồn đầu tháng đang ghi. */
-interface HniPrevMonthCash { denoms: number[]; deposited: number; days: number[]; month: number; fits: boolean }
+interface HniPrevMonthCash { denoms: number[]; deposited: number; depositedKnown: number[]; depositedRest: number; days: number[]; month: number; fits: boolean }
 
 /** Kết quả tính tiền một ngày (calcDay). */
 interface HniDayCalc extends HniDebtSet<number> {
@@ -195,10 +197,10 @@ interface HniDayCalc extends HniDebtSet<number> {
   bmCash: number[]; dvCash: number[]; staffChot: number[]; staffNop: number[]; staffDiff: number[]; totalDenoms: number[];
   tongBM: number; tongDV: number; tongChot: number; tongNopNV: number; tongDiffNV: number;
   autoDebt: HniDebtSet<number>; debtManual: HniDebtSet<boolean>;
-  nopDayERP: number; nopDayDV: number; totalDebtERP: number; totalDebtDV: number;
+  nopDayERP: number; nopDayDV: number; nopDayDenoms: number[] | null; nopDayDenomsManual: boolean; totalDebtERP: number; totalDebtDV: number;
   splitBM: number[]; splitDV: number[]; remDenoms: number[];
   sumSplitBM: number; sumSplitDV: number; diffSplitBM: number; diffSplitDV: number;
-  splitPool: number[]; splitTargetBM: number; splitTargetDV: number; splitOffset: number; depositedDenoms: number[]; depositedBeforeAmt: number;
+  splitPool: number[]; splitTargetBM: number; splitTargetDV: number; splitOffset: number; depositedDenoms: number[]; depositedBeforeAmt: number; depositedGuessed: boolean;
   debtMerged: boolean; debtMergeMode: string; debtMergeAuto: boolean; hasCarriedDebt: boolean;
   debtChainDays: number[]; debtChainAll: number[]; debtChainHitsPrevMonth: boolean; debtPrevCash: HniPrevMonthCash | null;
 }

@@ -256,6 +256,11 @@ export function mergeDayAdminAndSplit(mctx) {
         mctx.anyLocalDiffApplied = true;
       }
     });
+    if (JSON.stringify(mctx.local.nopDay_Den || null) !== JSON.stringify(mctx.base.nopDay_Den || null)) {
+      if (mctx.local.nopDay_Den) mctx.merged.nopDay_Den = [...mctx.local.nopDay_Den];
+      else delete mctx.merged.nopDay_Den;
+      mctx.anyLocalDiffApplied = true;
+    }
     if (JSON.stringify(mctx.local.mgrReceipt || null) !== JSON.stringify(mctx.base.mgrReceipt || null)) {
       mctx.merged.mgrReceipt = mctx.local.mgrReceipt ? { ...mctx.local.mgrReceipt } : null;
       mctx.anyLocalDiffApplied = true;

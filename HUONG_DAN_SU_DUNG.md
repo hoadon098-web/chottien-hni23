@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V30.3` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V30.4` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ. Kiểm tra tự động báo lỗi khi số phiên bản ở đây khác số của app; thay đổi của từng bản nằm trong `release-notes/`.
 
@@ -144,7 +144,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 - **Mục IV (`Công nợ cuối ngày, tiền nộp trong ngày & ghi chú`):**
   - Tự tính công nợ trong ngày (`ERP` và `DV 098`), cuốn chiếu `N-1` / `N-2` (tự động xử lý ngày Thứ 7 nộp/không nộp, Chủ nhật nghỉ, và ngày lễ theo cài đặt đầu tháng).
   - Bấm trực tiếp vào ô `N-1` / `N-2` để chỉnh tay (nếu đã chỉnh tay sẽ hiện nút **`↺`** để trả về tự động khi cần).
-  - **Tiền nộp trong ngày ERP / 098** (từ V20.1): hôm nào đi nộp tiền 2 lần thì nhập số tiền đã nộp trước vào 2 ô này. App trừ số đó vào **Tổng công nợ** của ngày đó (dưới ô tổng hiện dòng *đã trừ nộp …*). Ngày nộp 1 lần thì để trống. Nếu hôm sau là ngày nghỉ (Thứ 7 không nộp, Chủ nhật, ngày lễ) thì ô `N-1` của ngày nghỉ cũng chỉ dồn phần chưa nộp. Từ V20.2, giấy nộp MB ở Mục V chỉ in **phần còn lại** (bằng Tổng công nợ đã trừ): app tự tách các tờ đã nộp trước ra khỏi tổng tờ rồi mới chia BM / DV, và ghi rõ đã tách bao nhiêu tờ mỗi loại ngay trên giấy nộp. Tab Tổng tháng cộng cả lần nộp trước vào tiền nộp thực tế; Đối chiếu sao kê ngân hàng coi lần nộp trước là một khoản nộp riêng trong ngày.
+  - **Tiền nộp trong ngày ERP / 098** (từ V20.1): hôm nào đi nộp tiền 2 lần thì nhập số tiền đã nộp trước vào 2 ô này. App trừ số đó vào **Tổng công nợ** của ngày đó (dưới ô tổng hiện dòng *đã trừ nộp …*). Ngày nộp 1 lần thì để trống. Nếu hôm sau là ngày nghỉ (Thứ 7 không nộp, Chủ nhật, ngày lễ) thì ô `N-1` của ngày nghỉ cũng chỉ dồn phần chưa nộp. Từ V20.2, giấy nộp MB ở Mục V chỉ in **phần còn lại** (bằng Tổng công nợ đã trừ): app tự tách các tờ đã nộp trước ra khỏi tổng tờ rồi mới chia BM / DV, và ghi rõ đã tách bao nhiêu tờ mỗi loại ngay trên giấy nộp. Từ V30.4, dưới 2 ô này có bảng **Số tờ đã nộp**, điền sẵn theo **tiền Ca 1 đã đếm** (nhân viên ca sáng cần chọn đúng **Ca 1**). Khác thực tế thì sửa số tờ; bấm **↺ Lấy theo Ca 1** để bỏ số đã sửa. Tab Tổng tháng cộng cả lần nộp trước vào tiền nộp thực tế; Đối chiếu sao kê ngân hàng coi lần nộp trước là một khoản nộp riêng trong ngày.
 - **Mục V (`Giấy nộp tiền Ngân hàng MB — Mẫu 1111`):**
   - Hệ thống tự chia tối ưu từng mệnh giá giữa 2 phiếu **Bán máy (ERP)** và **Dịch vụ (DV)**.
   - Có thể sửa tay số tờ từng phiếu, bấm **`⇄ Bù phần còn lại → DV`** để dồn nốt số tờ thừa sang phiếu Dịch vụ, hoặc **`Đặt lại mặc định`** để tính lại theo công thức tối ưu.

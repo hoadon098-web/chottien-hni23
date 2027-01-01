@@ -152,6 +152,7 @@ export function updDayMeta(day, field, val, el) {
     emitSignal("undoPoint", `Sửa ${fieldLabels[field] || field} (Ngày ${dayN})`, `meta-${dayN}-${field}`);
     if ((field === "nopDay_ERP" || field === "nopDay_DV") && parsed.value === 0) delete dRec[field];
     else dRec[field] = parsed.value;
+    if (!dRec.nopDay_ERP && !dRec.nopDay_DV) delete dRec.nopDay_Den; // V30.4: không còn nộp trong ngày thì bỏ luôn số tờ đã nhập
   }
   // V27.3: đổi tiền nộp trong ngày hoặc đổi "nộp T7" là đổi số tiền phải nộp -> bỏ bản chia tờ cũ, cả phiếu gộp của ngày sau.
   let metaChanged = false;

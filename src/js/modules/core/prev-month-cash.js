@@ -1,6 +1,7 @@
 // V27.5: ngày nghỉ đầu tháng (VD Tết Dương lịch 01/01) còn giữ tiền chưa nộp của cuối tháng trước.
 // Lấy tờ tiền của các ngày đó để giấy nộp đầu tháng gộp đủ, như ngày nghỉ giữa tháng.
 import { clampMoneyInt, hasOwn } from "../pure/data-sanitize.js";
+import { addDeposited } from "../pure/deposit-split.js";
 import { db } from "../state/core.js";
 
 /** Giữ 1 ngữ cảnh cho mỗi tháng để calcDay dùng lại được kết quả đã tính. @type {{ key: string, ctx: HniMonthCtx } | null} */
@@ -27,15 +28,17 @@ export function getPrevMonthCash(calcFn, m, year, month) {
   const last = calcFn(new Date(py, pm, 0).getDate(), ctx);
   if (last.debtChainHitsPrevMonth) return null; // nghỉ cả tháng: không đủ số để gộp
   const denoms = Array(9).fill(0);
+  const dep = { known: Array(9).fill(0), rest: 0 };
   let deposited = 0;
   last.debtChainAll.forEach(dn => {
     const c = calcFn(dn, ctx);
     for (let k = 0; k < 9; k++) denoms[k] += Number(c.totalDenoms[k]) || 0;
     deposited += (c.nopDayERP || 0) + (c.nopDayDV || 0);
+    addDeposited(dep, c);
   });
   // Tồn đầu tháng chưa lấy, hoặc đã sửa tay khác đi, thì không tự gộp.
   const fits = clampMoneyInt(m.prevERP) === clampMoneyInt(last.totalDebtERP) && clampMoneyInt(m.prevDV) === clampMoneyInt(last.totalDebtDV);
-  return { denoms, deposited, days: last.debtChainDays.slice(), month: pm, fits };
+  return { denoms, deposited, depositedKnown: dep.known, depositedRest: dep.rest, days: last.debtChainDays.slice(), month: pm, fits };
 }
 
 /** Tên các ngày trong giấy nộp gộp, VD "31/12, 1, 2". @param {HniDayCalc} c */

@@ -18,7 +18,7 @@ const INTERNAL_HELPERS = new Set([
   "ckdv-merge-tokens.js#countTokensBy", "ckdv-merge-tokens.js#mergeCkDvActiveFullTokens", "ckdv-merge-tokens.js#mergeCkDvActiveLegacy",
   "ckdv-merge-tokens.js#sigKey", "ckdv-merge.js#alignCkDvManualExcl", "ckdv-merge.js#mergeCkDvManualThreeWay",
   "ckdv-sanitize.js#countCkDvByKey", "ckdv-sanitize.js#detectWipedCkDvPrePruneDedupe", "ckdv-sanitize.js#serializeCkDvPTx",
-  "deposit-split.js#greedySplit", "deposit-split.js#removeDepositedFromPool", "format-vn.js#formatStaffNoteLine",
+  "deposit-split.js#greedySplit", "deposit-split.js#removeDepositedFromPool", "deposit-split.js#addDeposited", "deposit-split.js#depositedNotesForEdit", "format-vn.js#formatStaffNoteLine",
   "report-staff-names.js#compareRankTuples", "report-staff-names.js#doesSlotContradictInput", "report-staff-names.js#pickBestRankedIndex",
   // Cố ý ném lời báo tiếng Việt khi file không phải báo cáo doanh thu (nơi nạp báo cáo bắt và hiện cho người dùng).
   "hd098-lines.js#buildHd098FromLines", "hd098-lines.js#scanHd098ItemRows",

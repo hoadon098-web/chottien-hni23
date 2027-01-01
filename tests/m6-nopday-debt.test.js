@@ -213,3 +213,91 @@ test("V20.1 đối chiếu sao kê: lần nộp trước trong ngày là 1 kho�
   assert.deepEqual(r.s9.sort(), [["bm", 5_000_000, true], ["bm", 7_000_000, false], ["dv", 3_000_000, false]].sort());
   r.st.forEach(([acc, amt, st]) => assert.ok(String(st).startsWith("ok"), `${acc} ${amt} -> ${st}`));
 });
+
+// ---------- V30.4: tờ đã nộp trước lấy theo tiền ca 1 (lỗi ngày 31/12/2026) ----------
+function shiftDay(m, n, { erp, dv, nopE, nopD, den, ca1 }) {
+  setDay(m, n, { erp, dv, nopE, nopD });
+  den.forEach((row, s) => { m.days[n].staffDenoms[s] = row; });
+  ca1.forEach(s => { m.days[n].staffShifts[s] = "ca1"; });
+}
+function calcNotes(m, n, y = Y, mo = M) {
+  sb.__m6Month = m;
+  return JSON.parse(sb.$eval(`(() => { const c = calcDay(${n}, { m: __m6Month, year: ${y}, month: ${mo} }); return JSON.stringify({ dep: c.depositedDenoms, pool: c.splitPool, bm: c.splitBM, dv: c.splitDV, guess: c.depositedGuessed, ok: getSplitStatusBanner(c.diffSplitBM, c.diffSplitDV, c.remDenoms).cls }); })()`));
+}
+const CA1_A = [6, 8, 0, 0, 0, 0, 0, 0, 0], CA1_B = [3, 1, 1, 0, 0, 0, 0, 0, 0], CA2 = [102, 0, 4, 1, 0, 2, 0, 0, 0];
+const DAY31 = { erp: 53_810_000, dv: 4_060_000, nopE: 4_600_000, nopD: 1_800_000, den: [CA1_A, CA2, CA1_B], ca1: [0, 2] };
+
+test("V30.4: nộp hết tiền ca 1 giữa ngày -> giấy nộp cuối ngày chỉ còn đúng các tờ của ca 2", () => {
+  const m = newMonth();
+  shiftDay(m, 31, DAY31);
+  const c = calcNotes(m, 31);
+  assert.deepEqual(c.dep, [9, 9, 1, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(c.pool, CA2);
+  assert.deepEqual(c.bm, [98, 0, 2, 0, 0, 1, 0, 0, 0]);
+  assert.deepEqual(c.dv, [4, 0, 2, 1, 0, 1, 0, 0, 0]);
+  assert.equal(c.guess, false);
+  assert.equal(c.ok, "ok");
+});
+
+test("V30.4: tờ ca 1 không ghép được số đã nộp -> vẫn chia như cũ và báo là ước tính", () => {
+  const m = newMonth();
+  shiftDay(m, 30, { ...DAY31, ca1: [] });
+  const c = calcNotes(m, 30);
+  assert.deepEqual(c.dep, [12, 2, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(c.guess, true);
+  shiftDay(m, 29, { ...DAY31, nopE: 9_000_000 }); // nộp nhiều hơn tiền ca 1
+  assert.equal(calcNotes(m, 29).guess, true);
+});
+
+test("V30.4: ngày nghỉ gộp tiền hôm trước, nộp gộp nhiều ngày cũng trừ đúng tờ ca 1", () => {
+  const m = newMonth();
+  shiftDay(m, 19, DAY31); // Thứ Bảy
+  shiftDay(m, 20, { erp: 500_000, dv: 0, den: [[1, 0, 0, 0, 0, 0, 0, 0, 0]], ca1: [] }); // Chủ nhật
+  const conLai = CA2.map((x, k) => x + (k === 0 ? 1 : 0));
+  assert.deepEqual(calcNotes(m, 20).pool, conLai);
+  sb.__m6Month = m;
+  assert.deepEqual(JSON.parse(sb.$eval(`JSON.stringify(sumMergeRange(x => calcDay(x, { m: __m6Month, year: ${Y}, month: ${M} }), 19, 20).avail)`)), conLai);
+});
+
+test("V30.4: 01/01 nghỉ lễ gộp tiền 31/12 -> trừ đúng tờ đã nộp của tháng trước", () => {
+  const dec = newMonth();
+  shiftDay(dec, 31, DAY31);
+  const jan = newMonth({ holidays: [1], prevERP: 53_810_000 - 4_600_000, prevDV: 4_060_000 - 1_800_000 });
+  sb.__m6Dec = dec;
+  sb.$eval(`db["2026-12"] = __m6Dec`);
+  const c = calcNotes(jan, 1, 2027, 1);
+  assert.deepEqual(c.dep, [9, 9, 1, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(c.pool, CA2);
+});
+
+test("V30.4: số tờ Quản lý nhập thắng tờ Ca 1, nhập trống hoặc bỏ tiền nộp thì về tự động", () => {
+  const m = newMonth();
+  shiftDay(m, 31, DAY31);
+  m.days[31].nopDay_Den = [11, 4, 1, 0, 0, 0, 0, 0, 0]; // 6.400.000đ
+  let c = calcNotes(m, 31);
+  assert.deepEqual(c.dep, [11, 4, 1, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(c.pool, [100, 5, 4, 1, 0, 2, 0, 0, 0]);
+  assert.equal(c.ok, "ok");
+  m.days[30] = { ...m.days[31], nopDay_Den: Array(9).fill(0) };
+  assert.deepEqual(calcNotes(m, 30).dep, [9, 9, 1, 0, 0, 0, 0, 0, 0]);
+  m.days[29] = { ...m.days[31], nopDay_ERP: 0, nopDay_DV: 0 };
+  assert.deepEqual(calcNotes(m, 29).dep, Array(9).fill(0));
+  m.days[28] = { ...m.days[31], nopDay_Den: [0, 0, 0, 0, 0, 0, 0, 0, 99] }; // nhiều hơn số tờ đang có: không ra số âm
+  c = calcNotes(m, 28);
+  assert.ok(c.pool.every(x => x >= 0));
+});
+
+test("V30.4: số tờ đã nộp đồng bộ giữa các máy, nhân viên không sửa được, ngày cũ không đổi dữ liệu", () => {
+  const r = JSON.parse(sb.$eval(`(() => {
+    const c0 = extractDayForCloud(createEmptyDay());
+    const d1 = createEmptyDay(); d1.nopDay_ERP = 500000; d1.nopDay_Den = [1,0,0,0,0,0,0,0,0];
+    const c1 = extractDayForCloud(d1);
+    return JSON.stringify({ has0: "nopDay_Den" in c0, c1: c1.nopDay_Den,
+      them: mergeDayThreeWay(c0, c1, c0, false, -1).merged.nopDay_Den,
+      xoa: extractDayForCloud(mergeDayThreeWay(c1, c0, c1, false, -1).merged).nopDay_Den ?? null,
+      mayKhac: mergeDayThreeWay(c0, c0, c1, false, -1).merged.nopDay_Den,
+      nv: mergeDayThreeWay(c0, c1, c0, true, 0).merged.nopDay_Den ?? null });
+  })()`));
+  const mot = [1, 0, 0, 0, 0, 0, 0, 0, 0];
+  assert.deepEqual(r, { has0: false, c1: mot, them: mot, xoa: null, mayKhac: mot, nv: null });
+});

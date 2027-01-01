@@ -260,6 +260,7 @@ export function scrubDayForStaffRole(dayRaw, allowedSlot) {
   d.nopN1_DV = 0;
   delete d.nopDay_ERP;
   delete d.nopDay_DV;
+  delete d.nopDay_Den;
   d.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null };
   d.note = "";
   d.mgrReceipt = null;
