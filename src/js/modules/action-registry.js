@@ -32,6 +32,7 @@ import { appendStaffNotesToManagerNote, clearStaffDenoms, updStaffDenom, updStaf
 import { executeClearDataAction, onClearStaffDayChange, onClearStaffScopeChange, openClearDataModal, renderClearDataPreview, switchClearDataTab } from "./data-mutations/07-clear-data.js";
 import { autoFillMergeRemainingToDV, autoFillRemainingToDV, autoPullPrevMonthDebt, markDayHoliday, resetDebtOverride, resetMergeSplit, resetSplit, setDebtMergeMode, updDayMeta, updDebtOverride, updHolidays, updMergeRange, updMergeSplit, updMonthCfg, updMonthCfgMoney, updSplit } from "./data-mutations/08-debt-split-month-cfg.js";
 import { requestEditAutoDebt } from "./data-mutations/08-invalidate-merge-split-if-in-range.js";
+import { resetDepositedNotes, updDepositedNote } from "./data-mutations/08c-deposited-notes.js";
 import { openStaffSlotModal, submitStaffSlotLeave, submitStaffSlotSwap, undoLatestStaffSwap, updStaffCfg } from "./data-mutations/09-staff-slots.js";
 import { runManualDataDedupeAndCleanup } from "./data-mutations/10-run-manual-data-dedupe-and-cleanup.js";
 import { updDepositor } from "./depositors/03-render-depositor-selector-bar.js";
@@ -329,6 +330,7 @@ export const ACTIONS = Object.freeze({
   resetAuditLogFilters,
   resetCurrentMonth,
   resetDebtOverride,
+  resetDepositedNotes,
   resetDepositorForm,
   resetManagerStaffPreviewSandbox,
   resetMergeSplit,
@@ -416,6 +418,7 @@ export const ACTIONS = Object.freeze({
   unlockMyStaffConfirmToEdit,
   updDayMeta,
   updDebtOverride,
+  updDepositedNote,
   updDepositor,
   updHolidays,
   updMergeRange,

@@ -5,7 +5,7 @@ import { setMetaPseudoBase } from "./cloud-meta-base.js";
 import { BM_ROWS, DEFAULT_STAFF, DENOMS, DV_ROWS } from "../pure/app-constants.js";
 import { clampDenomQty, clampMoneyInt, createEmptyDay, dedupeMonthDataSilent, hasOwn } from "../pure/data-sanitize.js";
 import { parseStrictIntIndex } from "../pure/day-staff.js";
-import { autoSplit, netSplitTargets, splitPoolForBM } from "../pure/deposit-split.js";
+import { addDeposited, depositedFromShift1, manualDepositedNotes, netSplitTargets, removeDepositedFromPool, splitPoolForBM } from "../pure/deposit-split.js";
 import { extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { getPendingCardClaimState } from "../pure/card-claims.js";
 import { _calcDayCtxCache, calcDayRenderCache, currentMonth, currentYear, db, dbDataRevision, setCalcDayRenderCache } from "../state/core.js";
@@ -335,6 +335,8 @@ export function calcDay(dayNum, optCtx) {
   // V20.1: tiền đã nộp trong ngày (hôm đi nộp 2 lần) — trừ vào tổng công nợ cuối ngày.
   const nopDayERP = clampMoneyInt(d.nopDay_ERP);
   const nopDayDV = clampMoneyInt(d.nopDay_DV);
+  const manualNotes = nopDayERP + nopDayDV > 0 ? manualDepositedNotes(d) : null;
+  const nopDayDenoms = manualNotes || depositedFromShift1(d, nopDayERP + nopDayDV);
 
   // GỘP CÔNG NỢ N-1/N-2 VÀO PHIẾU NỘP. Ngày "không nộp" (CN, lễ, T7 không nộp) cộng dồn công nợ ngày trước;
   // tiền mặt của các ngày đó vẫn nằm trong két -> khi chia mệnh giá & in giấy nộp của ngày cuối chuỗi, lấy TỔNG tờ tiền
@@ -360,6 +362,7 @@ export function calcDay(dayNum, optCtx) {
   const debtMerged = hasEarlierCash && hasCarriedDebt && (debtMergeMode === "on" || (debtMergeMode === "" && debtMergeAuto));
   let splitPool = totalDenoms;
   let depositedBeforeAmt = 0; // tiền đã nộp trước trong ngày của các ngày trong chuỗi gộp (không kể ngày này)
+  const dep = { known: Array(9).fill(0), rest: 0 };
   const debtChainShown = [dN]; // các ngày trong chuỗi CÓ tiền (để hiển thị; ngày trống không ghi ra)
   if (debtChainDays.length > 1) {
     if (debtMerged) splitPool = totalDenoms.slice();
@@ -370,21 +373,24 @@ export function calcDay(dayNum, optCtx) {
       if (debtMerged) {
         for (let k = 0; k < 9; k++) splitPool[k] += (Number(pc.totalDenoms[k]) || 0);
         depositedBeforeAmt += (pc.nopDayERP || 0) + (pc.nopDayDV || 0);
+        addDeposited(dep, pc);
       }
     });
   }
   if (debtMerged && debtPrevCash) {
     splitPool = splitPool.map((t, k) => t + debtPrevCash.denoms[k]);
     depositedBeforeAmt += debtPrevCash.deposited;
+    dep.rest += debtPrevCash.depositedRest;
+    debtPrevCash.depositedKnown.forEach((n, k) => { dep.known[k] += n; });
   }
   // V20.1: hôm nộp 2 lần — giấy nộp cuối ngày chỉ in PHẦN CÒN LẠI. Tờ tiền NV đã đếm vẫn gồm cả số đã nộp trước,
   // nên tách bớt đúng số đã nộp trước (của ngày này + các ngày trong chuỗi gộp) khỏi tổng tờ rồi mới chia BM / DV.
+  // V30.4: trừ đúng tờ của ca 1 khi ghép được, chỉ phần không ghép được mới phải đoán.
   depositedBeforeAmt += nopDayERP + nopDayDV;
-  let depositedDenoms = Array(9).fill(0);
-  if (depositedBeforeAmt > 0) {
-    depositedDenoms = autoSplit(splitPool, depositedBeforeAmt);
-    splitPool = splitPool.map((t, k) => t - depositedDenoms[k]);
-  }
+  addDeposited(dep, /** @type {HniDayCalc} */ ({ nopDayDenoms, nopDayERP, nopDayDV }));
+  const cashBefore = splitPool;
+  if (depositedBeforeAmt > 0) splitPool = removeDepositedFromPool(splitPool, dep.rest, dep.known);
+  const depositedDenoms = cashBefore.map((t, k) => t - splitPool[k]);
   const net = netSplitTargets((debtMerged ? (tongBM + n1_erp + n2_erp) : tongBM) - nopDayERP,
     (debtMerged ? (tongDV + n1_dv + n2_dv) : tongDV) - nopDayDV);
   const splitTargetBM = net.bm, splitTargetDV = net.dv;
@@ -407,11 +413,11 @@ export function calcDay(dayNum, optCtx) {
     meta, bmCash, dvCash, staffChot, staffNop, staffDiff,
     totalDenoms, tongBM, tongDV, tongChot, tongNopNV, tongDiffNV,
     n1_erp, n1_dv, n2_erp, n2_dv, autoDebt, debtManual,
-    nopDayERP, nopDayDV,
+    nopDayERP, nopDayDV, nopDayDenoms, nopDayDenomsManual: !!manualNotes,
     totalDebtERP: tongBM + n1_erp + n2_erp - nopDayERP,
     totalDebtDV: tongDV + n1_dv + n2_dv - nopDayDV,
     splitBM, splitDV, remDenoms, sumSplitBM, sumSplitDV, diffSplitBM, diffSplitDV,
-    splitPool, splitTargetBM, splitTargetDV, splitOffset: net.offset, depositedDenoms, depositedBeforeAmt,
+    splitPool, splitTargetBM, splitTargetDV, splitOffset: net.offset, depositedDenoms, depositedBeforeAmt, depositedGuessed: dep.rest > 0,
     debtMerged, debtMergeMode, debtMergeAuto, hasCarriedDebt,
     debtChainDays: debtChainShown.sort((a, b) => a - b), debtChainAll: debtChainDays.slice().sort((a, b) => a - b), debtChainHitsPrevMonth, debtPrevCash
   };

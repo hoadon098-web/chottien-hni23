@@ -16,6 +16,7 @@ import { currentMonth } from "../state/core.js";
 import { isStaffDiffApproved } from "../core/staff-day-status.js";
 import { getDebtMergeSlipDateStr, renderDebtMergeBar, renderDebtMergeSlipNote } from "./06-merge-audit-views.js";
 import { renderOpeningDebtBar } from "./06-opening-debt-bar.js";
+import { renderDepositedNotesHtml } from "./05c-deposited-notes.js";
 
 // Màn hình ngày — lưới bảng kê tiền nộp từng NV (mệnh giá).
 /** @param {HniDayViewCtx} dv */
@@ -225,6 +226,7 @@ export function renderDayManagerBottomHtml(dv) {
           </div>
         </div>
         <p class="debt-nopday-hint">💡 Hôm nào đi nộp tiền 2 lần: nhập số tiền <strong>đã nộp trước</strong> trong ngày vào 2 ô trên (ERP và 098). App trừ số này vào <strong>Tổng công nợ</strong> của ngày đó. Ngày nộp 1 lần thì để trống.</p>
+        ${renderDepositedNotesHtml(dv)}
 
         ${dv.c.meta.isSat ? `
           <div class="u-mt-8px_p-8px_b-warn-bg_br-6px">
@@ -285,7 +287,7 @@ export function renderDayManagerBottomHtml(dv) {
       </div>
 
       ${renderDebtMergeSlipNote(dv.dayNum, dv.c)}
-      ${dv.c.depositedBeforeAmt > 0 ? `<div class="no-print debt-nopday-slip-note">💡 Hôm nay đã nộp trước <strong>${fmt(dv.c.depositedBeforeAmt)}đ</strong> (ô Tiền nộp trong ngày ở Mục IV). Giấy nộp dưới đây chỉ in <strong>phần còn lại</strong>; app đã tách sẵn các tờ đã nộp trước ra khỏi tổng tờ: ${escXml(DENOMS.map((den, k) => dv.c.depositedDenoms[k] ? `${fmt(den)}đ × ${dv.c.depositedDenoms[k]}` : "").filter(Boolean).join(", ") || "—")}.</div>` : ""}
+      ${dv.c.depositedBeforeAmt > 0 ? `<div class="no-print debt-nopday-slip-note">💡 Hôm nay đã nộp trước <strong>${fmt(dv.c.depositedBeforeAmt)}đ</strong> (ô Tiền nộp trong ngày ở Mục IV). Giấy nộp dưới đây chỉ in <strong>phần còn lại</strong>; ${dv.c.depositedGuessed ? "app <strong>ước tính</strong> các tờ đã nộp trước (tờ tiền của Ca 1 không ghép đúng số đã nộp), bạn nhập số tờ thật ở Mục IV" : (dv.c.nopDayDenomsManual ? "app đã trừ các tờ đã nộp theo số tờ bạn nhập ở Mục IV" : "app đã trừ các tờ đã nộp trước theo tiền Ca 1 đã đếm")}: ${escXml(DENOMS.map((den, k) => dv.c.depositedDenoms[k] ? `${fmt(den)}đ × ${dv.c.depositedDenoms[k]}` : "").filter(Boolean).join(", ") || "—")}.</div>` : ""}
       ${dv.c.splitOffset ? `<div class="no-print debt-nopday-slip-note">💡 ${dv.c.splitOffset > 0 ? "Dịch vụ" : "Bán máy (ERP)"} đang âm <strong>${fmt(Math.abs(dv.c.splitOffset))}đ</strong> (tiền chuyển khoản nhiều hơn tiền mặt), app đã trừ vào phiếu ${dv.c.splitOffset > 0 ? "Bán máy" : "Dịch vụ"}. Công nợ ở Mục IV giữ nguyên từng bên.</div>` : ""}
       ${(!dv.isStaffRole) ? renderBankDepositDayBadgeCore(dv.dayNum) : ""}
       ${renderDepositorSelectorBar()}

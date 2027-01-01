@@ -361,6 +361,48 @@ def t11_f39_01(h: HNI23Harness) -> None:
         s.close()
 
 
+def t11_f39_02(h: HNI23Harness) -> None:
+    # V30.4: bảng "Số tờ đã nộp": nhập số tờ thật thì giấy nộp còn đúng các tờ chưa nộp; hoàn tác và lấy lại tự động được
+    from tier1_features import _setup_day
+    s = _setup_day(h, 1)
+    try:
+        s.enter_sec1_cell(1, "erp", 0, "2000000")
+        s.enter_denom(1, 0, 0, 3)
+        s.enter_denom(1, 0, 2, 5)
+        s.expand_section("sec4")
+        assert s.page.locator(".nop-notes").count() == 0
+
+        def fill(fid: str, val: str) -> None:
+            inp = s.page.locator(f"input[data-fid='{fid}']")
+            inp.click()
+            inp.fill(val)
+            inp.press("Enter")
+            s.page.wait_for_timeout(250)
+
+        def slip() -> tuple[int, int]:
+            a, b = (int(s.page.locator(f"input[data-fid='sp-1-bm-{k}']").input_value()) for k in (0, 2))
+            return a, b
+
+        fill("meta-1-nopDay_ERP", "1000000")
+        box = s.page.locator(".nop-notes")
+        assert "ước tính" in box.inner_text() and slip() == (1, 5), (box.inner_text(), slip())
+        fill("nd-1-0", "1")
+        assert "Lệch" in box.inner_text(), box.inner_text()
+        fill("nd-1-2", "5")
+        assert "✓ Khớp 1.000.000đ" in box.inner_text(), box.inner_text()
+        assert slip() == (2, 0), slip()
+        s.page.evaluate("() => document.activeElement && document.activeElement.blur()")
+        s.page.keyboard.press("Control+z")
+        s.page.wait_for_timeout(300)
+        assert "Lệch" in box.inner_text(), box.inner_text()
+        box.get_by_role("button", name="Lấy theo Ca 1").click()
+        s.page.wait_for_timeout(250)
+        assert "ước tính" in box.inner_text() and slip() == (1, 5), (box.inner_text(), slip())
+        s.assert_no_runtime_errors()
+    finally:
+        s.close()
+
+
 # ==================== F40: 2 máy Quản lý cùng mở ====================
 
 def _track_writes(sess) -> list[str]:
@@ -515,6 +557,7 @@ def get_checks() -> list[CheckTuple]:
         ("T11-F38-01", "F38+V20", "Kiểm tra 31 ngày của QL chỉ hiện ghi chú QL, không hiện lý do lệch của NV", t11_f38_01),
         ("T11-F38-02", "F38+V20", "Phân quyền hiện Đăng nhập lần cuối (giờ VN); tài khoản chưa đăng nhập ghi chưa có dữ liệu", t11_f38_02),
         ("T11-F39-01", "F39+V20", "Hôm nộp 2 lần: công nợ trừ số đã nộp, giấy nộp BM chỉ chia phần còn lại, xóa ô nộp thì về như cũ", t11_f39_01),
+        ("T11-F39-02", "F39+V20", "V30.4: nhập số tờ đã nộp trong ngày, giấy nộp còn đúng tờ chưa nộp, hoàn tác và lấy theo Ca 1", t11_f39_02),
         ("T11-F40-01", "F40+SYNC+V20", "2 máy QL cùng mở: dayShared do máy QL kia ghi không gây vòng đồng bộ liên tục", t11_f40_01),
         ("T11-F40-02", "F40+V20", "Điện thoại: chip Cloud hiện trọn chữ, chấm online vẽ bằng CSS (không emoji)", t11_f40_02),
         ("T11-F41-01", "F41+V28", "Đối soát ngày đã khóa: bỏ qua giữ số cũ, lấy số mới thì ghi Cloud rồi tự khóa lại", t11_f41_01),

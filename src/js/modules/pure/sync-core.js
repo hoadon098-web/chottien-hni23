@@ -6,6 +6,7 @@
 // Module thuần: không gọi Firebase, giao diện hay localStorage, không đọc biến trạng thái của app — chỉ nhận dữ liệu
 // qua tham số và trả kết quả. ESLint (tools/lint/lint.mjs) chặn mọi tên không được import.
 
+import { manualDepositedNotes } from "./deposit-split.js";
 import { BM_ROWS, DAY_LOG_MAX, DEFAULT_STAFF, DV_ROWS, SHARED_REPORT_TEXT_CAP, SHARED_REPORT_TOTAL_CAP, SHARED_REPORT_TYPES, VALID_ALL_ROW_KEYS_SET, VALID_CARD_KEYS_SET } from "./app-constants.js";
 import { buildStaffErpHashes } from "./erp-hash.js";
 import { slotOf } from "./day-staff.js";
@@ -253,6 +254,8 @@ export function extractDayForCloud(dayObj) {
   const nopDayDV = clampMoneyInt(dayObj.nopDay_DV);
   if (nopDayERP !== 0) /** @type {HniDay} */ (clean).nopDay_ERP = nopDayERP;
   if (nopDayDV !== 0) /** @type {HniDay} */ (clean).nopDay_DV = nopDayDV;
+  const nopNotes = manualDepositedNotes(dayObj);
+  if (nopNotes) /** @type {HniDay} */ (clean).nopDay_Den = nopNotes;
   return clean;
 }
 

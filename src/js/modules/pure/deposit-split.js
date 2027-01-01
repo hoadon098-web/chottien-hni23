@@ -79,13 +79,51 @@ export function optimalSplit(avail, target) {
   return best;
 }
 
-// V20.1: tách số tiền đã nộp trước trong ngày (hôm nộp 2 lần) ra khỏi tổng tờ trước khi chia giấy nộp phần còn lại.
-/** @param {number[]} pool @param {number} amt @returns {number[]} */
-export function removeDepositedFromPool(pool, amt) {
+/**
+ * V30.4: tờ tiền đã nộp trước trong ngày. Tiền đi nộp giữa ngày là tiền ca 1 đã đếm, tiền ca 2 lúc đó chưa có,
+ * nên chỉ lấy trong số tờ của ca 1. null: tờ của ca 1 không ghép đúng được số đã nộp (hoặc chưa ai chọn ca 1).
+ * @param {{ staffDenoms?: unknown, staffShifts?: unknown }} day @param {number} amt @returns {number[] | null}
+ */
+export function depositedFromShift1(day, amt) {
   const a = Math.round(Number(amt) || 0);
-  if (!(a > 0)) return pool;
+  const shifts = day?.staffShifts, rows = day?.staffDenoms;
+  if (!(a > 0) || !Array.isArray(rows) || !Array.isArray(shifts)) return null;
+  const pool = Array(9).fill(0);
+  rows.forEach((row, s) => {
+    if (shifts[s] === "ca1" && Array.isArray(row)) for (let k = 0; k < 9; k++) pool[k] += clampDenomQty(row[k]);
+  });
   const dep = autoSplit(pool, a);
-  return pool.map((t, k) => t - (dep[k] || 0));
+  const sum = dep.reduce((t, c, k) => t + c * DENOMS[k], 0);
+  return Math.abs(sum - a) < DENOMS[8] ? dep : null;
+}
+
+/** Số tờ đã nộp do Quản lý nhập (9 mệnh giá). null: chưa nhập. @param {{ nopDay_Den?: unknown } | null | undefined} day @returns {number[] | null} */
+export function manualDepositedNotes(day) {
+  const raw = day?.nopDay_Den;
+  if (!Array.isArray(raw) || raw.length !== 9) return null;
+  const den = raw.map(x => clampDenomQty(x));
+  return den.some(x => x > 0) ? den : null;
+}
+
+/** Số tờ hiện ở bảng "Số tờ đã nộp": bản nhập tay, tờ Ca 1, hoặc ước tính từ tờ đã đếm trong ngày. @param {HniDayCalc} c @returns {number[]} */
+export function depositedNotesForEdit(c) {
+  return c.nopDayDenoms ? [...c.nopDayDenoms] : autoSplit(c.totalDenoms, c.nopDayERP + c.nopDayDV);
+}
+
+/** Cộng tiền nộp trước của một ngày vào phần đã biết tờ (known) hoặc phần phải đoán (rest). @param {{ known: number[], rest: number }} acc @param {HniDayCalc} c */
+export function addDeposited(acc, c) {
+  if (c.nopDayDenoms) c.nopDayDenoms.forEach((n, k) => { acc.known[k] += n; });
+  else acc.rest += (c.nopDayERP || 0) + (c.nopDayDV || 0);
+}
+
+// V20.1: tách số tiền đã nộp trước trong ngày (hôm nộp 2 lần) ra khỏi tổng tờ trước khi chia giấy nộp phần còn lại.
+/** @param {number[]} pool @param {number} amt phần chưa biết tờ, app tự đoán @param {number[]} [known] tờ đã biết chắc @returns {number[]} */
+export function removeDepositedFromPool(pool, amt, known) {
+  const left = known ? pool.map((t, k) => Math.max(0, t - (known[k] || 0))) : pool;
+  const a = Math.round(Number(amt) || 0);
+  if (!(a > 0)) return left;
+  const dep = autoSplit(left, a);
+  return left.map((t, k) => t - (dep[k] || 0));
 }
 
 /**
@@ -111,15 +149,17 @@ export function splitPoolForBM(pool, targetBM, offset) {
  * @returns {{ avail: number[], bm: number, dv: number, autoBM: number[] }} autoBM: tờ tiền tự chia cho phiếu ERP
  */
 export function sumMergeRange(calcFn, from, to) {
-  let avail = Array(9).fill(0), bm = 0, dv = 0, nop = 0;
+  let avail = Array(9).fill(0), bm = 0, dv = 0;
+  const dep = { known: Array(9).fill(0), rest: 0 };
   for (let i = Number(from); i <= Math.min(31, Number(to)); i++) {
     const c = typeof calcFn === "function" ? calcFn(i) : null;
     if (!c?.meta?.valid) continue;
     const nopE = c.nopDayERP || 0, nopD = c.nopDayDV || 0;
-    bm += c.tongBM - nopE; dv += c.tongDV - nopD; nop += nopE + nopD;
+    bm += c.tongBM - nopE; dv += c.tongDV - nopD;
+    addDeposited(dep, c);
     avail = avail.map((x, k) => x + c.totalDenoms[k]);
   }
-  avail = removeDepositedFromPool(avail, nop);
+  avail = removeDepositedFromPool(avail, dep.rest, dep.known);
   const net = netSplitTargets(bm, dv);
   return { avail, bm: net.bm, dv: net.dv, autoBM: splitPoolForBM(avail, net.bm, net.offset) };
 }
