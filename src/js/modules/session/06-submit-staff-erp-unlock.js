@@ -171,17 +171,30 @@ export function submitStaffErpUnlock() {
 }
 // V25.0: trang mở từ hôm qua -> sang ngày mới tự về hôm nay, tránh nhập nhầm / tưởng máy hỏng vì ngày cũ đã khóa.
 // Đang gõ dở hoặc đang mở hộp thoại thì chờ lần kiểm tra sau. NV tự mở ngày cũ để xem thì không bị kéo đi.
+// V30.5: máy Quản lý / Admin cũng tự chuyển (trước đây đứng yên ở tháng cũ nên mùng 1 không hỏi cài đặt đầu tháng), nhưng chờ
+// nghỉ tay 3 phút, vì sau 0 giờ Quản lý có thể còn làm nốt sổ hôm trước. Đang xem Tổng hợp tháng cũ thì sang tháng mới mới chuyển.
+const NEW_DAY_IDLE_MS = 3 * 60000;
+const AWAY_MS = 30 * 60000; // vắng lâu chừng này là đã nghỉ hẳn, không phải đang dừng tay đếm tiền
 let staffClockDay = "";
+let wasAway = false; // đã có lúc vắng lâu kể từ khi sang ngày mới
 export function jumpStaffToNewDay() {
   const vn = vnDateParts(getCloudNowMs());
   const today = `${vn.year}-${vn.month}-${vn.day}`;
   if (!staffClockDay) staffClockDay = today; // lần gọi đầu lúc mở trang: ghi nhớ ngày mở
-  if (today === staffClockDay || !isRealStaffAccount()) return false;
-  const viewing = String(currentTab || "").startsWith("day-") ? `${currentYear}-${currentMonth}-${currentTab.slice(4)}` : "";
-  if (viewing !== staffClockDay) { staffClockDay = today; return false; }
+  if (today === staffClockDay) return false;
+  const isStaff = isRealStaffAccount(), viewMonth = `${currentYear}-${currentMonth}-`;
+  const onOldDay = String(currentTab || "").startsWith("day-")
+    ? viewMonth + currentTab.slice(4) === staffClockDay
+    : !isStaff && staffClockDay.startsWith(viewMonth) && !today.startsWith(viewMonth);
+  if (!onOldDay) { staffClockDay = today; wasAway = false; return false; }
+  // sáng ra đóng hộp thoại để quên từ tối là chuyển ngay, không bắt chờ nghỉ tay thêm lần nữa
+  const idleMs = Date.now() - staffSelfEditCtx.lastTouch;
+  if (idleMs >= AWAY_MS) wasAway = true;
+  if (!isStaff && !wasAway && idleMs < NEW_DAY_IDLE_MS) return false;
   if (isUserCurrentlyTyping() && document.activeElement?.id !== "staffErpCodeInput") return false;
   if (document.querySelector(".modal-backdrop.open:not(#staffErpUnlockModal), .hni-dlg-bd")) return false;
   staffClockDay = today;
+  wasAway = false;
   jumpToToday();
   showQuickToast(`📅 Đã sang ngày mới, tự chuyển về hôm nay (${vn.day}/${vn.month})`);
   return true;

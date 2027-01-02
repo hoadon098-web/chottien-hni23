@@ -6,7 +6,7 @@ import { ccqListSum, setCcqItems, setCcqOwner, writeDv098FromRaw } from "./ccq-i
 import { sanitizeCkDvReportObj } from "./ckdv-sanitize.js";
 import { reconcileOverlaySlotCkClaims } from "./ckdv-merge.js";
 import { extractDayForCloud, extractDayPublicForCloud, sanitizeSharedReports } from "./sync-core.js";
-import { dropDaySplit } from "./day-split.js";
+import { dropDaySplit, shiftAffectsSplit } from "./day-split.js";
 
 /** @param {unknown} v @returns {Set<number>} */
 export function toSlotSet(v) {
@@ -102,7 +102,9 @@ export function applyStaffSlotOverlayToDay(dayRaw, slot, slotNode) {
     }
   }
   day.staffNotes[s] = cleanTextCap(parsed.staffNote || "", 1500);
-  day.staffShifts[s] = parsed.staffShift === "ca1" ? "ca1" : "ca2";
+  const nextShift = parsed.staffShift === "ca1" ? "ca1" : "ca2";
+  if (day.staffShifts[s] !== nextShift && shiftAffectsSplit(day)) valsOrDenomsChanged = true;
+  day.staffShifts[s] = nextShift;
   day.staffConfirms[s] = sanitizeStaffConfirm(parsed.staffConfirm);
   day.ckClaims[s] = sanitizeCkClaimList(parsed.ckClaims);
   const ckAdjusted = reconcileOverlaySlotCkClaims(day, s);

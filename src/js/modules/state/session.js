@@ -166,6 +166,7 @@ export function setMonthSettingsUnlocked(v) { return (monthSettingsUnlocked = v)
 export let staffSelfEditCtx = {
   erpCode: "",
   lastActivity: 0,
+  lastTouch: 0,
   endNote: "",
   mandatoryOpen: false,
   fails: 0,

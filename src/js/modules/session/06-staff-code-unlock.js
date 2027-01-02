@@ -38,5 +38,6 @@ export function flushStaffPendingSyncNow() {
 }
 
 export function noteStaffActivity() {
+  staffSelfEditCtx.lastTouch = Date.now();
   if (staffSelfEditCtx.erpCode) staffSelfEditCtx.lastActivity = Date.now();
 }

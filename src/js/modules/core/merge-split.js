@@ -4,7 +4,7 @@ import { managerPreviewStaffMode } from "../state/session.js";
 import { calcDay, ensureMonth, getDayMeta } from "./02-month-day-calc.js";
 import { findNextMonthMerge } from "./prev-month-cash.js";
 import { isRealStaffAccount } from "./session-role.js";
-import { dropDaySplit } from "../pure/day-split.js";
+import { dropDaySplit, shiftAffectsSplit } from "../pure/day-split.js";
 
 // ngày đang TỰ ĐỘNG gộp công nợ vào phiếu nộp -> khi QL sửa chia tờ / khóa sổ thì chốt cứng "on" để phiếu không đổi kiểu.
 /** @param {HniDay} dRec @param {HniDayCalc} c */
@@ -36,24 +36,33 @@ export function getDebtCarriedLabels() {
 
 // V27.3: phiếu nộp của ngày nghỉ gộp tiền các ngày liền trước. Số của ngày trước đổi thì bản chia tờ đã lưu của các ngày
 // nghỉ sau nó (chưa khóa) cũng phải bỏ để chia lại, nếu không giấy nộp in thiếu hoặc thừa tiền.
-/** @param {HniMonth} m @param {number} dayNum @returns {number[]} các ngày vừa bỏ bản chia tờ */
+// V30.5: chuỗi nghỉ chạy qua cuối tháng (VD 31/12 rồi mùng 1) thì xét tiếp các ngày nghỉ đầu tháng sau.
+/** @param {HniMonth} m @param {number} dayNum */
 function clearLaterMergedSplits(m, dayNum) {
-  /** @type {number[]} */
-  const out = [];
   const mk = Object.keys(db).find(k => db[k] === m) || "";
-  if (!mk || !m.days || isRealStaffAccount()) return out;
-  const ctx = { m, year: Number(mk.slice(0, 4)), month: Number(mk.slice(5)) };
-  for (let j = dayNum + 1; j <= 31; j++) {
+  if (!mk || !m.days || isRealStaffAccount()) return;
+  const year = Number(mk.slice(0, 4)), month = Number(mk.slice(5));
+  if (!clearOffDaySplits({ m, year, month }, dayNum + 1)) return;
+  const next = month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+  const nm = db[monthKeyOf(next.year, next.month)];
+  if (nm?.days) clearOffDaySplits({ m: nm, ...next }, 1);
+}
+
+/** Bỏ bản chia tờ của các ngày nghỉ liền nhau từ ngày from. @param {HniMonthCtx} ctx @param {number} from @returns {boolean} nghỉ tới hết tháng */
+function clearOffDaySplits(ctx, from) {
+  for (let j = from; ; j++) {
     const meta = getDayMeta(j, ctx);
-    if (!meta.valid || !meta.isOff) break;
-    const d = m.days[j];
+    if (!meta.valid) return true;
+    if (!meta.isOff) return false;
+    const d = ctx.m.days[j];
     if (!d || d.locked || d.debtMerge !== "on" || (d.splitBM == null && d.splitDV == null)) continue;
     dropDaySplit(d);
-    if (!managerPreviewStaffMode) cloudPendingDirtyKeys.add(`${mk}/day/${j}`);
-    out.push(j);
+    if (!managerPreviewStaffMode) cloudPendingDirtyKeys.add(`${monthKeyOf(ctx.year, ctx.month)}/day/${j}`);
   }
-  return out;
 }
+
+/** @param {number} year @param {number} month */
+const monthKeyOf = (year, month) => `${year}-${String(month).padStart(2, "0")}`;
 
 /** V27.5: ngày nghỉ liền sau (VD Chủ nhật) đang cộng công nợ của ngày này; lọc theo đã khóa / chưa khóa sổ.
  * @param {number} dayNum @param {boolean} locked @returns {number[]} */
@@ -91,6 +100,16 @@ export function invalidateMergeSplitIfInRange(mOrDay, dayOpt) {
   m.mergeSplitBM = null;
   m.mergeSplitDV = null;
   return true;
+}
+
+/** V30.5: đổi ca xong thì gọi: hôm đã nộp trước một phần, số tờ đã nộp lấy theo tiền Ca 1 nên bản chia giấy nộp cũ không còn đúng.
+ * @param {HniMonth} m @param {number} dayNum @returns {string[]} các phần cần lưu */
+export function saveKeysAfterShiftChange(m, dayNum) {
+  const mk = monthKeyOf(currentYear, currentMonth), keys = [`${mk}/day/${dayNum}`], d = m.days[dayNum];
+  if (!shiftAffectsSplit(d)) return keys;
+  dropDaySplit(d);
+  if (invalidateMergeSplitIfInRange(m, dayNum)) keys.push(`${mk}/meta`);
+  return keys;
 }
 
 /** V27.3: số tiền của ngày đổi do nhận từ máy khác -> bỏ bản chia tờ cũ như khi Quản lý tự sửa. Chỉ máy Quản lý làm.

@@ -62,12 +62,30 @@
   keys.forEach(function (k) { localStorage.removeItem(k); });
   /** @type {any} */
   var incoming = null;
-  try { incoming = JSON.parse(localStorage.getItem(STASH + p.to) || "null"); } catch (e) { incoming = null; }
+  /** @type {string | null} */
+  var stashRaw = null;
+  try { stashRaw = localStorage.getItem(STASH + p.to); incoming = JSON.parse(stashRaw || "null"); } catch (e) { incoming = null; }
   if (incoming && !Array.isArray(incoming) && incoming.data && typeof incoming.data === "object" && !Array.isArray(incoming.data)) {
-    Object.keys(incoming.data).forEach(function (k) {
-      if (!isStoreKey(k) || typeof incoming.data[k] !== "string") return;
-      try { localStorage.setItem(k, incoming.data[k]); } catch (e) {}
-    });
+    var names = Object.keys(incoming.data).filter(function (k) { return isStoreKey(k) && typeof incoming.data[k] === "string"; });
+    var copyBack = function () {
+      try { names.forEach(function (k) { localStorage.setItem(k, incoming.data[k]); }); return true; } catch (e) { return false; }
+    };
+    if (!copyBack()) {
+      // V30.5: bộ nhớ đầy -> bỏ bản cất để lấy chỗ rồi chép lại; vẫn không đủ thì trả mọi thứ về đúng như trước khi chuyển
+      localStorage.removeItem(STASH + p.to);
+      if (!copyBack()) {
+        names.forEach(function (k) { localStorage.removeItem(k); });
+        localStorage.removeItem(STASH + p.from);
+        localStorage.removeItem(PEND);
+        try {
+          localStorage.setItem(STASH + p.to, String(stashRaw));
+          keys.forEach(function (k) { if (typeof data[k] === "string") localStorage.setItem(k, String(data[k])); });
+        } catch (e) {}
+        window.__hni23BlockCloud = true;
+        window.__hni23StoreSwitchError = "Bộ nhớ trình duyệt đầy nên CHƯA lấy lại được số liệu " + p.to + ". Số liệu vẫn còn trên máy. Hãy tải Sao lưu rồi xóa bớt dữ liệu cũ.";
+        return;
+      }
+    }
   }
   try { localStorage.removeItem(STASH + p.to); } catch (e) {}
   try { localStorage.removeItem(PEND); } catch (e) {}

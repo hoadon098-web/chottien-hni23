@@ -15,7 +15,7 @@ import { isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { vnDateParts } from "../pure/format-vn.js";
 import { diffDayCells, findDayCellConflicts, packDayCells, readDayCell, unpackDayCells } from "../pure/sync-conflicts.js";
 import { extractDayForCloud } from "../pure/sync-core.js";
-import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudLoadedMonths, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs, needDb } from "../state/cloud-sync.js";
+import { cloudConflictRemoteList, cloudConnected, cloudForceOverwriteKeys, cloudInFlightKeys, cloudOversizedDays, cloudLoadedMonths, cloudPendingSinceTs, cloudPushInFlight, cloudPushNeedsRetry, cloudStaleWarnedTs, fbDb, setCloudConflictRemoteList, setCloudPendingSinceTs, setCloudStaleWarnedTs, needDb } from "../state/cloud-sync.js";
 import { cloudServerRole, cloudUser, managerPreviewStaffMode, needUser } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { displayLoginName } from "../pure/login-name.js";
@@ -321,6 +321,7 @@ export function pendingCloudCount() {
   if (typeof cloudForceOverwriteKeys !== "undefined" && cloudForceOverwriteKeys) {
     cloudForceOverwriteKeys.forEach(k => { if (k && k !== "__ALL__") keys.add(k); });
   }
+  cloudOversizedDays.forEach((_, k) => keys.add(k));
   try { readPendingResetMonths().forEach(mk => { if (mk) keys.add(`${mk}/meta`); }); } catch (e) { swallow(e, "12-conflict-history:211"); }
   if (keys.size > 0) return keys.size;
   if (hasAll || cloudPushInFlight || cloudPushNeedsRetry) return 1;

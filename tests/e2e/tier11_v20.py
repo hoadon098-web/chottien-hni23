@@ -6,6 +6,7 @@ Tier 11: tính năng V20.0–V20.3 qua giao diện thật (V20.5).
   F39 (V20-NOP2)    — Hôm nộp 2 lần: giấy nộp MB chỉ in phần còn lại
   F40 (V20-2QL)     — 2 máy Quản lý cùng mở: hết vòng đồng bộ liên tục, chip Cloud điện thoại không bị cắt
   F41 (V28.2)       — Đối soát ngày đã khóa sổ
+  F42 (V30.5)       — Máy Quản lý để mở qua đêm sang tháng mới; 2 máy Quản lý cùng sửa giấy nộp
 """
 
 from __future__ import annotations
@@ -548,6 +549,70 @@ def t11_f41_01(h: HNI23Harness) -> None:
         h.server.drop_ns(ns.ns)
 
 
+def t11_f42_01(h: HNI23Harness) -> None:
+    # Máy QL để mở từ tối 31/12: sáng 01/01 tự về mùng 1 và hỏi nhân sự đầu tháng, không phải chờ tải lại trang
+    vn = timezone(timedelta(hours=7))
+    night, morning = (int(datetime(y, m, d, hh, tzinfo=vn).timestamp() * 1000) for y, m, d, hh in ((2026, 12, 31, 22), (2027, 1, 1, 8)))
+    ns = h.server.create_ns("t11_f42_01")
+    _seed_cloud_roles(ns)
+    ns.set_now_ms(night)
+    s = h.open_session(mode="cloud_gate", ns=ns, now_ms=night)
+    try:
+        s.cloud_login("ql.toan@hni23.vn", "Manager123")
+        s.select_date(2026, 12, 31)
+        s.wait_cloud_synced(timeout_ms=15000)
+        ns.set_now_ms(morning)
+        s.context.clock.set_system_time(morning / 1000)
+        s.page.evaluate("() => window.dispatchEvent(new Event('focus'))")
+        s.page.wait_for_function("() => document.getElementById('selMonth').value === '1' && document.getElementById('inpYear').value === '2027'", timeout=8000)
+        modal = s.page.locator("#monthStaffReviewModal.open")
+        modal.wait_for(state="visible", timeout=12000)
+        assert "tháng 1/2027" in modal.inner_text(), modal.inner_text()
+        s.assert_no_runtime_errors()
+    finally:
+        s.close()
+        h.server.drop_ns(ns.ns)
+
+
+def t11_f42_02(h: HNI23Harness) -> None:
+    # Máy QL 1 mất mạng, tự chia tờ; máy QL 2 sửa số tờ. Có mạng lại: bản chia cũ phải bỏ, hai phiếu bằng đúng số phải nộp
+    ns = h.server.create_ns("t11_f42_02")
+    _seed_cloud_roles(ns)
+    a = h.open_session(mode="cloud_gate", ns=ns, allow_offline_errors=True)
+    b = h.open_session(mode="cloud_gate", ns=ns)
+    try:
+        for s in (a, b):
+            s.cloud_login("ql.toan@hni23.vn", "Manager123")
+            s.select_date(2026, 12, 6)
+        a.enter_sec1_cell(6, "erp", 0, "10000000")
+        a.enter_sec1_cell(6, "dv098", 0, "1000000")
+        a.enter_denom(6, 0, 0, 20)
+        a.enter_denom(6, 0, 2, 10)
+        a.wait_cloud_synced(timeout_ms=15000)
+        b.page.wait_for_function("() => HNI.calcDay(6).tongNopNV === 11000000", timeout=12000)
+        a.context.set_offline(True)
+        a.page.evaluate("() => window.dispatchEvent(new Event('offline'))")
+        a.expand_section("sec5")
+        sp = a.page.locator("input[data-fid='sp-6-bm-0']")
+        sp.click()
+        sp.fill("19")
+        sp.press("Enter")
+        b.enter_denom(6, 0, 0, 18)
+        b.enter_denom(6, 0, 1, 5)
+        b.wait_cloud_synced(timeout_ms=15000)
+        a.context.set_offline(False)
+        a.page.evaluate("() => window.dispatchEvent(new Event('online'))")
+        ok = "() => { const c = HNI.calcDay(6); return c.splitPool[0] === 18 && c.splitPool[1] === 5 && c.sumSplitBM === 10000000 && c.sumSplitDV === 1000000; }"
+        for s in (a, b):
+            s.page.wait_for_function(ok, timeout=20000)
+        a.wait_cloud_synced(timeout_ms=15000)
+        assert _server_day(ns, 6)["splitBM"] is None, _server_day(ns, 6)["splitBM"]
+    finally:
+        a.close()
+        b.close()
+        h.server.drop_ns(ns.ns)
+
+
 def get_checks() -> list[CheckTuple]:
     return [
         ("T11-F37-01", "F37+V20", "Thẻ ngoài DS vào danh sách chờ; QL gán, lọc chưa vào bảng, chuyển NV, gỡ — số trong bảng & Cloud đúng", t11_f37_01),
@@ -561,4 +626,6 @@ def get_checks() -> list[CheckTuple]:
         ("T11-F40-01", "F40+SYNC+V20", "2 máy QL cùng mở: dayShared do máy QL kia ghi không gây vòng đồng bộ liên tục", t11_f40_01),
         ("T11-F40-02", "F40+V20", "Điện thoại: chip Cloud hiện trọn chữ, chấm online vẽ bằng CSS (không emoji)", t11_f40_02),
         ("T11-F41-01", "F41+V28", "Đối soát ngày đã khóa: bỏ qua giữ số cũ, lấy số mới thì ghi Cloud rồi tự khóa lại", t11_f41_01),
+        ("T11-F42-01", "F42+V30", "Máy Quản lý để mở qua đêm: sáng 01/01 tự về mùng 1 và hỏi nhân sự đầu tháng", t11_f42_01),
+        ("T11-F42-02", "F42+V30", "2 máy Quản lý: máy này chia tờ lúc mất mạng, máy kia sửa số tờ; giấy nộp chia lại đúng số", t11_f42_02),
     ]

@@ -1,4 +1,5 @@
 // Nút nổi xác nhận đã chốt tiền (Nhân viên) và đã nhận tiền (Quản lý), kèm bảng Nhận tiền.
+import { saveKeysAfterShiftChange } from "../core/merge-split.js";
 import { autoSignOutPersonalStaffAfterPrint } from "../session/05-login-gate-signout-p2.js";
 import { clearCloudStaffSlotOverlay } from "../core/cloud-marks.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
@@ -261,7 +262,8 @@ export function finalizeStaffCashClose(info, reason) {
   // tự ghi đúng ca theo giờ chốt (trước 18:30 = Ca 1, từ 18:30 = Ca 2) — phiếu in vẫn đổi được
   const autoShift = guessShiftByTime(now);
   if (!Array.isArray(d.staffShifts) || d.staffShifts.length !== 9) d.staffShifts = Array(9).fill("ca2");
-  if (d.staffShifts[slot] !== autoShift) d.staffShifts[slot] = autoShift;
+  const shiftChanged = d.staffShifts[slot] !== autoShift;
+  d.staffShifts[slot] = autoShift;
   /** @type {HniStaffConfirm} */
   const cf = { ts: now.getTime(), time, who: (cloudUser && cloudUser.email) ? cloudUser.email : "", sig: getStaffConfirmSig(c, slot) };
   if (diff !== 0) cf.diff = diff;
@@ -278,7 +280,7 @@ export function finalizeStaffCashClose(info, reason) {
   if (!isRealStaffAccount() && !(typeof managerPreviewStaffMode !== "undefined" && managerPreviewStaffMode)) {
     clearCloudStaffSlotOverlay(getMonthKey(), dayNum, slot);
   }
-  saveDB(`${getMonthKey()}/day/${dayNum}`);
+  saveDB(shiftChanged ? saveKeysAfterShiftChange(m, dayNum) : `${getMonthKey()}/day/${dayNum}`);
   try {
     const mInfo = ensureMonth();
     const dInfo = mInfo && mInfo.days ? mInfo.days[dayNum] : null;
