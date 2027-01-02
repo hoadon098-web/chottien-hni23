@@ -16,13 +16,14 @@ export function dropDaySplit(day) {
   day.splitDV = null;
 }
 
-/** V30.5: số tờ đã nộp giữa ngày lấy theo tiền Ca 1, trừ khi Quản lý đã nhập tay. @param {SplitMoney} day @returns {boolean} đổi ca có làm đổi giấy nộp không */
+/** V30.5: số tờ đã nộp giữa ngày lấy theo tiền Ca 1, trừ khi Quản lý đã nhập tay. @param {SplitMoney | null | undefined} day @returns {boolean} đổi ca có làm đổi giấy nộp không */
 export function shiftAffectsSplit(day) {
-  return !!(day.nopDay_ERP || day.nopDay_DV) && !manualDepositedNotes(day);
+  return !!(day && (day.nopDay_ERP || day.nopDay_DV)) && !manualDepositedNotes(day);
 }
 
-/** Mọi số quyết định giấy nộp của một ngày. @param {SplitMoney} d @returns {string} */
-export function splitMoneySig(d) {
+/** Mọi số quyết định giấy nộp của một ngày. @param {SplitMoney | null | undefined} day @returns {string} */
+export function splitMoneySig(day) {
+  const d = day || {};
   return JSON.stringify([d.vals, d.staffDenoms, d.nopDay_ERP || 0, d.nopDay_DV || 0, d.nopDay_Den || 0, d.satSubmit || "",
     d.debtMerge === "on" ? d.debtOverride : 0, shiftAffectsSplit(d) ? d.staffShifts : 0]);
 }
