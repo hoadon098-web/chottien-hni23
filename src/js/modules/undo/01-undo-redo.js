@@ -18,7 +18,7 @@ import { isUndoRedoApplying, setRedoHistoryStack, undoHistoryStack } from "../st
 import { ensureStaffIdentityVerifiedOnView } from "../session/06-get-staff-edit-block-reason.js";
 import { isEffectiveReportRowsLocked, isStaffSlotSoftLocked } from "../core/edit-guards.js";
 import { getStaffDayEditRestriction } from "../core/staff-day-window.js";
-import { dropDaySplit, restoreDaySplit, setDaySplit } from "../pure/day-split.js";
+import { dropDaySplit, restoreDaySplit, setDaySplit, splitMoneySig } from "../pure/day-split.js";
 
 // ==================== HỆ THỐNG HOÀN TÁC NHANH CTRL + Z / CTRL + Y ====================
 /** V30.3: `other` = bước hoàn tác của tháng KHÁC tháng đang xem: chụp đúng tháng đó, không chụp tháng đang xem.
@@ -147,8 +147,8 @@ export function restoreStaffSlotInDay(curDay, restoredDay, myIdx) {
 /** V29.0: tiền của ngày đã về y như trước lần sửa thì trả lại cả bản chia tờ lần sửa đó đã bỏ.
  * Ngày nộp gộp thì không: bản chia còn phụ thuộc các ngày trước. @param {HniDay} a @param {HniDay} b */
 function isSameDayCash(a, b) {
-  const sig = (/** @type {HniDay} */ d) => JSON.stringify([d.vals, d.staffDenoms, d.debtOverride, d.debtMerge, d.satSubmit, d.nopDay_ERP, d.nopDay_DV, d.nopDay_Den]);
-  return a.debtMerge !== "on" && sig(a) === sig(b);
+  const debt = (/** @type {HniDay} */ d) => JSON.stringify([d.debtOverride, d.debtMerge]);
+  return a.debtMerge !== "on" && debt(a) === debt(b) && splitMoneySig(a) === splitMoneySig(b);
 }
 
 // Hoàn tác / làm lại phạm vi 1 ngày: kiểm tra ngày khóa sổ / hạn sửa / cột NV rồi khôi phục dữ liệu ngày.
@@ -279,7 +279,9 @@ export function applyUndoRedoDayScope(uctx) {
       touchedSlots.add(sI);
       appliedSingleField = true;
     } else if (mSp) {
-      restoreDaySplit(curDay, restoredDay);
+      // V30.5: từ lúc chia tới giờ tiền hoặc ca đã đổi (đổi ca không có bước hoàn tác riêng) thì bản chia đó đã cũ
+      if (splitMoneySig(curDay) === splitMoneySig(JSON.parse(uctx.entry.snapshotJson))) restoreDaySplit(curDay, restoredDay);
+      else dropDaySplit(curDay);
       appliedSingleField = true;
     } else if (mDebt && restoredDay.debtOverride) {
       if (!curDay.debtOverride || typeof curDay.debtOverride !== "object") curDay.debtOverride = { n1_erp: null, n1_dv: null, n2_erp: null, n2_dv: null };
@@ -299,7 +301,7 @@ export function applyUndoRedoDayScope(uctx) {
     }
 
     if (appliedSingleField) {
-      if (!curDay.splitBM && !curDay.splitDV && isSameDayCash(curDay, restoredDay)) setDaySplit(curDay, restoredDay.splitBM || null, restoredDay.splitDV || null);
+      if (!mSp && !curDay.splitBM && !curDay.splitDV && isSameDayCash(curDay, restoredDay)) setDaySplit(curDay, restoredDay.splitBM || null, restoredDay.splitDV || null);
       targetM.days[di] = curDay;
       touchedSlots.forEach(sI => clearCloudStaffSlotOverlay(uctx.entry.mk, di, sI));
     } else {

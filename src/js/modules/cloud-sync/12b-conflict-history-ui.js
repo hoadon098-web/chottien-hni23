@@ -49,18 +49,21 @@ function staffNamesFor(mk, dk) {
  * @param {string} dk
  */
 export async function loadDayHistory(mk, dk) {
-  historyView = { mk, dk: String(dk), rows: [], loading: true, err: "" };
+  // V30.5: mạng chậm, ngày mở trước trả về sau: chỉ ghi vào đúng khung của ngày đó, không đổ vào ngày đang xem.
+  /** @type {typeof historyView} */
+  const view = { mk, dk: String(dk), rows: [], loading: true, err: "" };
+  historyView = view;
   renderConflictCenter();
   try {
     const snap = await needDb().ref(`stores/${storeIdNow()}/history/${mk}/${dk}`).limitToLast(HISTORY_KEEP_PER_DAY).once("value");
     const val = snap.val() || {};
-    historyView.rows = Object.entries(val).map(([id, n]) => ({ id, ts: Number(n?.at) || 0, who: String(n?.by || ""), kind: String(n?.kind || ""), changes: unpackDayCells(n?.changes) }))
+    view.rows = Object.entries(val).map(([id, n]) => ({ id, ts: Number(n?.at) || 0, who: String(n?.by || ""), kind: String(n?.kind || ""), changes: unpackDayCells(n?.changes) }))
       .sort((a, b) => b.ts - a.ts);
   } catch (err) {
-    historyView.err = String(err && err.message ? err.message : err);
+    view.err = String(err && err.message ? err.message : err);
   }
-  historyView.loading = false;
-  renderConflictCenter();
+  view.loading = false;
+  if (historyView === view) renderConflictCenter();
 }
 
 function ensureCenterModal() {

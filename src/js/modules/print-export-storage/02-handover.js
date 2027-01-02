@@ -1,4 +1,5 @@
 // @chunk export
+import { saveKeysAfterShiftChange } from "../core/merge-split.js";
 import { getMonthKey } from "../core/01-core-dialogs-state.js";
 import { saveDB } from "../core/01-save-db.js";
 import { calcDay, ensureMonth, isDayLocked } from "../core/02-month-day-calc.js";
@@ -50,8 +51,11 @@ export function setHandoverStaffShift(sIdx, shiftVal) {
   if (!Array.isArray(d.staffShifts) || d.staffShifts.length !== 9) {
     d.staffShifts = Array(9).fill("ca2");
   }
-  d.staffShifts[sIdx] = (shiftVal === "ca1") ? "ca1" : "ca2";
-  saveDB(`${getMonthKey()}/day/${activeHandoverDay}`);
+  const val = (shiftVal === "ca1") ? "ca1" : "ca2";
+  if (d.staffShifts[sIdx] !== val) {
+    d.staffShifts[sIdx] = val;
+    saveDB(saveKeysAfterShiftChange(m, activeHandoverDay));
+  }
   renderHandoverStaffShiftPicker();
   renderHandoverPreview();
 }
@@ -64,8 +68,10 @@ export function setAllHandoverStaffShift(shiftVal) {
   const d = m.days[activeHandoverDay];
   if (!d) return;
   const val = (shiftVal === "ca1") ? "ca1" : "ca2";
-  d.staffShifts = Array(9).fill(val);
-  saveDB(`${getMonthKey()}/day/${activeHandoverDay}`);
+  if (!Array.isArray(d.staffShifts) || d.staffShifts.length !== 9 || d.staffShifts.some(x => x !== val)) {
+    d.staffShifts = Array(9).fill(val);
+    saveDB(saveKeysAfterShiftChange(m, activeHandoverDay));
+  }
   renderHandoverStaffShiftPicker();
   renderHandoverPreview();
 }

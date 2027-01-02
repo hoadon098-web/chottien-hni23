@@ -15,7 +15,7 @@ export function listDaysChangedByMonthCfg(m, patch) {
   const before = { m, year: currentYear, month: currentMonth };
   const after = { m: /** @type {HniMonth} */ ({ ...m, ...patch }), year: currentYear, month: currentMonth };
   /** @param {number} dn @param {HniMonthCtx} ctx */
-  const sig = (dn, ctx) => { const c = calcDay(dn, ctx); return [c.totalDebtERP, c.totalDebtDV, c.debtMerged, c.splitTargetBM, c.splitTargetDV, c.debtChainAll].join("|"); };
+  const sig = (dn, ctx) => { const c = calcDay(dn, ctx); return [c.totalDebtERP, c.totalDebtDV, c.debtMerged, c.splitTargetBM, c.splitTargetDV, c.debtChainAll, c.debtMerged ? c.splitPool : ""].join("|"); };
   return Array.from({ length: 31 }, (_, i) => i + 1).filter(dn => m.days[dn] && calcDay(dn, before).meta.valid && sig(dn, before) !== sig(dn, after));
 }
 

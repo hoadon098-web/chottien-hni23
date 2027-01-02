@@ -66,13 +66,20 @@ export function needMonthStaffReview() {
   try { if (sessionStorage.getItem(STAFF_REVIEW_SNOOZE_KEY) === mk) return false; } catch (e) { swallow(e, "07-summary-settings-views:489"); }
   return true;
 }
+let staffReviewTimerMonth = "";
 export function scheduleMonthStaffReview() {
-  clearTimeout(staffReviewTimer || 0);
   const el = document.getElementById("monthStaffReviewModal");
   if (el && el.classList.contains("open") && !needMonthStaffReview()) el.classList.remove("open");
-  if (!needMonthStaffReview()) return;
+  const need = needMonthStaffReview();
+  // V30.5: đang chờ hỏi cho đúng tháng này thì để yên. Trước đây mỗi lần vẽ lại đều hẹn lại từ đầu, đang dùng app thì không bao giờ tới lượt hỏi.
+  if (need && staffReviewTimer && staffReviewTimerMonth === getMonthKey()) return;
+  clearTimeout(staffReviewTimer || 0);
+  setStaffReviewTimer(null);
+  if (!need) return;
+  staffReviewTimerMonth = getMonthKey();
   // chờ Cloud kịp tải nhân sự (nếu QL khác đã xác nhận trên máy khác thì không hỏi nữa)
   setStaffReviewTimer(setTimeout(async () => {
+    setStaffReviewTimer(null);
     if (!needMonthStaffReview()) return;
     if (cloudUser) {
       // V22.5: mở app không tải sẵn tháng trước nữa -> lấy nhân sự mới nhất của tháng trước rồi mới so sánh (chờ tối đa 4 giây)

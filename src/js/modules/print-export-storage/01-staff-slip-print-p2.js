@@ -31,6 +31,7 @@ import { flushActiveInputBeforeAction } from "../core/active-input.js";
 import { downloadBlobFile } from "../core/download-file.js";
 import { writeTextToSyncedFolder } from "../device-files/08-auto-update.js";
 import { mustEl } from "../core/dom.js";
+import { saveKeysAfterShiftChange } from "../core/merge-split.js";
 
 export function onStaffSlipShiftChange() {
   if (!activeStaffSlipCtx) return;
@@ -47,7 +48,7 @@ export function onStaffSlipShiftChange() {
       if (!Array.isArray(d.staffShifts) || d.staffShifts.length !== 9) d.staffShifts = Array(9).fill("ca2");
       if (d.staffShifts[staffIdx] !== val) {
         d.staffShifts[staffIdx] = val;
-        saveDB(`${getMonthKey()}/day/${dayNum}`);
+        saveDB(saveKeysAfterShiftChange(m, dayNum));
       }
     }
   }

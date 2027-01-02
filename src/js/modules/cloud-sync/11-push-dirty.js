@@ -10,7 +10,7 @@ import { hasMeaningfulData, hasSingleDayMeaningfulData } from "../pure/day-has-d
 import { createEmptyDay, isValidDayKey, isValidMonthKey } from "../pure/data-sanitize.js";
 import { extractDayForCloud, extractMonthMetaForCloud } from "../pure/sync-core.js";
 import { applyStaffSlotOverlayToDay, extractStaffSlotSlice } from "../pure/sync-slot-projection.js";
-import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
+import { cloudApplyingRemote, cloudConnected, cloudDeniedKeys, cloudForceOverwriteKeys, cloudHydratedFlushPending, cloudHydratingStaffSlots, cloudInFlightKeys, cloudLastSlotSyncedMap, cloudLastSyncedMap, cloudMergeHolds, cloudOversizedDays, cloudPermissionBlocked, cloudPushInFlight, cloudPushNeedsRetry, cloudPushPromise, cloudRemoteDaySlotProjCache, cloudRemoteDayStaffCache, cloudRetryBackoffMs, cloudSoftForceKeys, cloudStaffSlotPushBackKeys, cloudSyncTimer, fbDb, setCloudLastSyncTimeStr, setCloudNextRetryAt, setCloudPermissionBlocked, setCloudPushInFlight, setCloudPushNeedsRetry, setCloudPushPromise, setCloudRetryBackoffMs, setCloudSyncTimer } from "../state/cloud-sync.js";
 import { cloudUser, managerPreviewStaffMode } from "../state/session.js";
 import { cloudPendingDirtyKeys, db } from "../state/core.js";
 import { otherTabActive } from "../state/pwa-boot.js";
@@ -84,6 +84,8 @@ export function collectCloudDirtyWork() {
   const hadAll = cloudPendingDirtyKeys.has("__ALL__");
   const snapshotKeys = Array.from(cloudPendingDirtyKeys);
   const scanAll = (cloudPendingDirtyKeys.size === 0 || hadAll || cloudForceOverwriteKeys.size > 0);
+  const warnedSizes = new Map(cloudOversizedDays);
+  if (scanAll) cloudOversizedDays.clear();
   const candidateKeys = scanAll ? null : new Set(cloudPendingDirtyKeys);
   /** @type {unknown[]} */
   const cleanCheckedKeys = [];
@@ -116,6 +118,7 @@ export function collectCloudDirtyWork() {
   };
   /** @param {string} mk @param {HniMonth} m @param {string} dk */
   const checkDay = (mk, m, dk) => {
+    cloudOversizedDays.delete(`${mk}/day/${dk}`); // còn quá lớn thì ghi lại ở dưới
     if (!isValidMonthKey(mk) || !isValidDayKey(dk) || !m || !m.days || !m.days[dk]) return;
     const dKey = `${mk}/day/${dk}`;
     const dObj = extractDayForCloud(m.days[dk]);
@@ -148,7 +151,8 @@ export function collectCloudDirtyWork() {
       cloudDeniedKeys.delete(dKey);
     }
     if (dStr.length > 490000) {
-      showQuickToast(`⚠️ Ngày ${dk}/${mk.slice(5)} quá lớn (${Math.round(dStr.length / 1024)}KB > 490KB) — chưa đẩy lên Cloud, hãy xóa bớt chi tiết thẻ / báo cáo thừa!`);
+      if (warnedSizes.get(dKey) !== dStr.length) showQuickToast(`⚠️ Ngày ${dk}/${mk.slice(5)} quá lớn (${Math.round(dStr.length / 1024)}KB > 490KB) — chưa đẩy lên Cloud, hãy xóa bớt chi tiết thẻ / báo cáo thừa!`);
+      cloudOversizedDays.set(dKey, dStr.length);
       return;
     }
     if (dStr !== cloudLastSyncedMap[dKey] || isForce || staffSlotPushNeeded) {

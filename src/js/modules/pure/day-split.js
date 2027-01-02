@@ -3,14 +3,28 @@
 // Số tiền hoặc số tờ của ngày đổi mà giữ bản chia cũ thì giấy nộp in sai, nên chỗ nào đổi số đều phải gọi dropDaySplit.
 // Luật N trong tools/lint/architecture.mjs chặn gán thẳng .splitBM / .splitDV ở file khác.
 
+import { manualDepositedNotes } from "./deposit-split.js";
+
 /** @typedef {import("./sync-merge.js").MergeDayContext} MergeDayContext */
 /** @typedef {number[] | null} SplitSide */
 /** @typedef {{ splitBM?: SplitSide, splitDV?: SplitSide }} DaySplit */
+/** @typedef {Partial<Pick<HniDay, "vals" | "staffDenoms" | "staffShifts" | "nopDay_ERP" | "nopDay_DV" | "nopDay_Den" | "satSubmit" | "debtMerge" | "debtOverride">>} SplitMoney */
 
 /** Bỏ bản chia tờ cũ, app chia lại theo số mới. @param {DaySplit} day @returns {void} */
 export function dropDaySplit(day) {
   day.splitBM = null;
   day.splitDV = null;
+}
+
+/** V30.5: số tờ đã nộp giữa ngày lấy theo tiền Ca 1, trừ khi Quản lý đã nhập tay. @param {SplitMoney} day @returns {boolean} đổi ca có làm đổi giấy nộp không */
+export function shiftAffectsSplit(day) {
+  return !!(day.nopDay_ERP || day.nopDay_DV) && !manualDepositedNotes(day);
+}
+
+/** Mọi số quyết định giấy nộp của một ngày. @param {SplitMoney} d @returns {string} */
+export function splitMoneySig(d) {
+  return JSON.stringify([d.vals, d.staffDenoms, d.nopDay_ERP || 0, d.nopDay_DV || 0, d.nopDay_Den || 0, d.satSubmit || "",
+    d.debtMerge === "on" ? d.debtOverride : 0, shiftAffectsSplit(d) ? d.staffShifts : 0]);
 }
 
 /** Ghi bản chia tờ của cả hai phiếu. @param {DaySplit} day @param {SplitSide} bm @param {SplitSide} dv @returns {void} */
@@ -33,16 +47,13 @@ export function mergeDaySplit(mctx) {
     if (mctx.valsOrDenomsTouched) dropDaySplit(mctx.merged);
     return;
   }
-  if (JSON.stringify(mctx.local.splitBM) !== JSON.stringify(mctx.base.splitBM)) {
-    mctx.merged.splitBM = mctx.local.splitBM ? [...mctx.local.splitBM] : (mctx.valsOrDenomsTouched ? null : mctx.remote.splitBM);
-    mctx.anyLocalDiffApplied = true;
-  } else if (mctx.valsOrDenomsTouched && mctx.local.splitBM === null && mctx.remote.splitBM !== null) {
-    mctx.merged.splitBM = null;
-  }
-  if (JSON.stringify(mctx.local.splitDV) !== JSON.stringify(mctx.base.splitDV)) {
-    mctx.merged.splitDV = mctx.local.splitDV ? [...mctx.local.splitDV] : (mctx.valsOrDenomsTouched ? null : mctx.remote.splitDV);
-    mctx.anyLocalDiffApplied = true;
-  } else if (mctx.valsOrDenomsTouched && mctx.local.splitDV === null && mctx.remote.splitDV !== null) {
-    mctx.merged.splitDV = null;
-  }
+  const { local, base, remote, merged } = mctx;
+  const same = (/** @type {DaySplit} */ a, /** @type {DaySplit} */ b) => JSON.stringify([a.splitBM, a.splitDV]) === JSON.stringify([b.splitBM, b.splitDV]);
+  const localChanged = !same(local, base);
+  // Hai phiếu lấy từ cùng một máy: ghép phiếu BM của máy này với phiếu DV của máy kia thì cộng lại thừa hoặc thiếu tờ.
+  const from = localChanged && (local.splitBM || local.splitDV || !mctx.valsOrDenomsTouched) ? local : remote;
+  restoreDaySplit(merged, from);
+  if (localChanged) mctx.anyLocalDiffApplied = true;
+  // V30.5: số tiền sau khi gộp khác với số lúc máy đó chia tờ thì bản chia đã cũ, app chia lại.
+  if ((from === remote && mctx.valsOrDenomsTouched) || splitMoneySig(from) !== splitMoneySig(merged)) dropDaySplit(merged);
 }

@@ -380,6 +380,15 @@ export let cloudForceOverwriteKeys = new Set();
  */
 export function setCloudForceOverwriteKeys(v) { return (cloudForceOverwriteKeys = v); }
 
+// V30.5: ngày quá lớn nên chưa gửi được -> số ký tự lần đã nhắc. Chỉ để ô Cloud không báo nhầm "Đã đồng bộ";
+// không nằm trong hàng chờ gửi, vì hàng chờ còn số thì sao lưu hằng ngày, lưu Drive và đăng xuất đều dừng lại chờ.
+/** @type {Map<string, number>} */
+export let cloudOversizedDays = new Map();
+/**
+ * @param {typeof cloudOversizedDays} v
+ */
+export function setCloudOversizedDays(v) { return (cloudOversizedDays = v); }
+
 // ghi đè "mềm" (Xóa trắng ngày, Hoàn tác nạp báo cáo): vẫn ghi đè bằng bản máy này nhưng KHÔNG mở khóa ngày
 // đã bị máy khác khóa sổ, và số NV chưa gộp được chuyển sang "Số gửi sau khóa sổ" thay vì xóa mất.
 export let cloudSoftForceKeys = new Set();

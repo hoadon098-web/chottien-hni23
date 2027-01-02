@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng Hệ Thống Chốt Tiền HNI23
 
-> **Phiên bản áp dụng hiện tại:** `V30.4` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
+> **Phiên bản áp dụng hiện tại:** `V30.5` — Siêu thị **Viettel Store HNI23 (282 Minh Khai, Hà Nội)**
 >
 > **Quy tắc tài liệu sống:** File `HUONG_DAN_SU_DUNG.md` nằm trực tiếp trong thư mục dự án là tài liệu hướng dẫn chuẩn cho **Nhân viên quầy**, **Quản lý cửa hàng** và **Admin**. Mỗi lần dự án cập nhật giao diện, nút bấm, phân quyền, phím tắt hoặc luồng thao tác mới, tài liệu này phải được cập nhật đồng bộ. Kiểm tra tự động báo lỗi khi số phiên bản ở đây khác số của app; thay đổi của từng bản nằm trong `release-notes/`.
 
@@ -114,6 +114,7 @@ Trên bảng I, bạn chỉ thấy **duy nhất cột của mình**:
 1. Chọn đúng **Tháng / Năm** ở góc trên bên trái (hoặc bấm nút **`Lịch`** để xem nhanh 31 ngày, biết ngày nào đã khóa hay ngày lễ/cuối tuần).
 2. Mở **`Nhân sự (ERP & BCCS2)`**: kiểm tra danh sách tối đa 9 nhân viên, nhập chính xác **Tên**, **Mã ERP (6 số)** (hỗ trợ nhiều mã ngăn cách dấu phẩy), và **User BCCS2**. (Nếu phần này có khóa bảo vệ, nhập Mật khẩu Nhân sự để mở khóa sửa).
 3. Mở **`Cài đặt đầu tháng`**: cấu hình mặc định **nộp sáng Thứ 7**, cập nhật danh sách **ngày lễ** được nghỉ, và nhập **số tồn đầu tháng (ERP / DV)** chuyển từ cuối tháng trước sang.
+4. Từ `V30.5`: máy Quản lý / Admin để mở qua đêm thì app **tự chuyển về hôm nay** và hỏi nhân sự đầu tháng, không cần tải lại trang. Nếu sau 0 giờ bạn còn làm nốt sổ hôm trước thì app chờ bạn nghỉ tay 3 phút mới chuyển.
 
 ### 2. Nạp gộp báo cáo thông minh & Lập Hóa đơn 098
 - **Nạp gộp thông minh:** Bấm nút nạp nhiều file trên thanh công cụ ngày hoặc kéo thả cùng lúc 4–5 file báo cáo (`.xlsx`, `.xls`, `.csv`) vào màn hình ngày:
